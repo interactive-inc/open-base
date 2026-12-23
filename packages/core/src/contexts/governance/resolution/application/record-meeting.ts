@@ -1,12 +1,11 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
 import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
+import { MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
+import { FrozenReferencesValue } from "@open-base/core/governance/resolution/domain/values/frozen-references.value"
 import { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
-
-const resolutionReferencesService = new ResolutionReferencesService()
 
 type Deps = Readonly<{
   officerAdapter: ResolutionOfficerAdapter
@@ -87,35 +86,51 @@ export class RecordMeeting {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "today", "shareholderRevisions"])
+    const command = new MeetingChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      body: props.body,
+      title: props.title,
+      held_on: props.held_on,
+      opened_at: props.opened_at,
+      closed_at: props.closed_at,
+      place: props.place,
+      online_method: props.online_method,
+      chair_attendee_id: props.chair_attendee_id,
+      attendees: props.attendees,
+      agenda: props.agenda,
+      status: props.status,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.meetingsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(MeetingEntity.commandOf(loaded.replay.snapshot), command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const references = resolutionReferencesService.meetingReferences(command)
-    const officers = await this.deps.officerAdapter.freeze(references.officers, props.held_on)
+    const officers = await this.deps.officerAdapter.freeze(command.references, props.held_on)
 
     if (officers instanceof ApplicationError) {
       return officers
     }
 
-    const shareholders = resolutionReferencesService.freezeShareholders(
-      references.shareholders,
-      props.shareholderRevisions,
-    )
+    const shareholders = command.references.freezeShareholders(props.shareholderRevisions)
 
     if (shareholders instanceof ApplicationError) {
       return shareholders
     }
 
-    const meeting = MeetingEntity.change(loaded.latest, command, {
+    const context = {
       today: props.today,
-      frozen: { officers, shareholders },
-    })
+      frozen: new FrozenReferencesValue({ officers, shareholders }),
+    }
+
+    const meeting = loaded.latest
+      ? loaded.latest.change(command, context)
+      : MeetingEntity.open(command, context)
 
     if (meeting instanceof ApplicationError) {
       return meeting

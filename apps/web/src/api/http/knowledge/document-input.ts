@@ -1,5 +1,6 @@
 import { z } from "zod"
-import { articleRules } from "@open-base/core/knowledge/document/lib/article-rules"
+import { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
+import { ArticleContentValue } from "@open-base/core/knowledge/document/domain/values/article-content.value"
 
 const text = z.string().trim().min(1).max(200)
 
@@ -35,7 +36,7 @@ const contentSchema = z
       )
       .max(12),
   })
-  .refine(articleRules.isWellFormedContent)
+  .refine(ArticleContentValue.isWellFormed)
 
 /** 資料の一つの版。内容は下書きのときだけ渡す。 */
 export const documentInputSchema = z
@@ -47,4 +48,4 @@ export const documentInputSchema = z
     /** 理由。省ける。書いたときは版に残す。決定の記録（`decision`）は省けない。 */
     reason: z.string().trim().min(1).max(500).optional(),
   })
-  .refine(articleRules.isWellFormedChange)
+  .refine(ArticleChangeValue.isWellFormed)

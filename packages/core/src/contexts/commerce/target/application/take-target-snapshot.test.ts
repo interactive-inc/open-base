@@ -2,17 +2,15 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { TargetOutlookAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-outlook.adapter"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
-import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
-import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/domain/services/calculate-target-outlook.service"
 import { expect, test } from "vitest"
 import { TakeTargetSnapshot } from "@open-base/core/commerce/target/application/take-target-snapshot"
+import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
+import { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
+import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 import type { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
 import { ReadTargetOutlook } from "@open-base/core/commerce/target/interface/queries/read-target-outlook"
-
-type TargetSnapshot = ReturnType<typeof TargetRepository.revisionOf>
-type TargetProbabilitySnapshot = ReturnType<typeof TargetProbabilityRepository.revisionOf>
-type StoredTargetSnapshot = ReturnType<typeof TargetSnapshotRepository.revisionOf>
 
 function expectFailure(
   result: unknown,
@@ -25,31 +23,34 @@ function expectFailure(
 
 const creator = crypto.randomUUID()
 const opportunityId = crypto.randomUUID()
-const target: TargetSnapshot = {
-  id: crypto.randomUUID(),
-  expected_revision: 0,
-  title: "First half orders",
-  scope: { kind: "company" },
-  starts_on: "2027-04-01",
-  ends_on: "2027-09-30",
-  amount_yen: 1000000,
-  owner_id: crypto.randomUUID(),
-  objective: null,
-  visibility: { viewer_ids: [] },
-  action: "register",
-  reason: "Sales plan",
-  created_by: creator,
-  status: "active",
-}
-const probability: TargetProbabilitySnapshot = {
-  id: crypto.randomUUID(),
-  expected_revision: 1,
-  starts_on: "2027-04-01",
-  ends_on: "2027-09-30",
-  rates: { lead: 10, qualified: 40, negotiating: 70 },
-  action: "revise",
-  reason: "Sales plan",
-}
+const target = new TargetEntity({
+  version: new TargetChangeValue({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    title: "First half orders",
+    scope: { kind: "company" },
+    starts_on: "2027-04-01",
+    ends_on: "2027-09-30",
+    amount_yen: 1000000,
+    owner_id: crypto.randomUUID(),
+    objective: null,
+    visibility: { viewer_ids: [] },
+    action: "register",
+    reason: "Sales plan",
+  }),
+  createdBy: creator,
+})
+const probability = new TargetProbabilityEntity({
+  version: new TargetProbabilityChangeValue({
+    id: crypto.randomUUID(),
+    expected_revision: 1,
+    starts_on: "2027-04-01",
+    ends_on: "2027-09-30",
+    rates: { lead: 10, qualified: 40, negotiating: 70 },
+    action: "revise",
+    reason: "Sales plan",
+  }),
+})
 const command = {
   id: crypto.randomUUID(),
   target_id: target.id,
@@ -65,10 +66,7 @@ const reader = {
   canReadSales: true,
 }
 
-const built = {
-  target: { revision: 1, record: target },
-  probability: { revision: 2, record: probability },
-}
+const built = { target, probability }
 
 /** 商談一つを見込む見通し。 */
 function outlookOf() {
@@ -98,8 +96,8 @@ type Built = Awaited<ReturnType<TargetOutlookAdapter["execute"]>>
 
 function fake(state: {
   built?: Built
-  replay?: StoredTargetSnapshot
-  snapshots?: StoredTargetSnapshot[]
+  replay?: TargetSnapshotEntity
+  snapshots?: TargetSnapshotEntity[]
 }) {
   const saved: TargetSnapshotEntity[] = []
   const reads: unknown[] = []
@@ -171,7 +169,7 @@ test("再送は見通しを読まず、指示が同じときだけ保存済み�
     ...reader,
     key: crypto.randomUUID(),
   })
-  const stored = TargetSnapshotRepository.revisionOf(first.saved[0]!)
+  const stored = first.saved[0]!
   const replay = fake({ replay: stored })
   expect(
     await new TakeTargetSnapshot(unitContext, replay.context).execute({
@@ -203,7 +201,7 @@ test("見通しを読むと、取った写しを今の実績と比べて返す",
     ...reader,
     key: crypto.randomUUID(),
   })
-  const stored = TargetSnapshotRepository.revisionOf(first.saved[0]!)
+  const stored = first.saved[0]!
   const { context } = fake({ snapshots: [stored] })
   const result = await new ReadTargetOutlook(unitContext, context).execute({
     ...reader,

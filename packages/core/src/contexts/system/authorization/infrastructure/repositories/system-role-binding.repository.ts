@@ -5,10 +5,9 @@ import { accountChanges } from "@open-base/core/database/statements/system/ident
 import { RoleBindingAssignmentService } from "@open-base/core/system/authorization/domain/services/role-binding-assignment.service"
 import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-actor-role-guard.adapter"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-last-root-guard.adapter"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
-import type { RoleBindingId } from "@open-base/core/system/authorization/lib/role-binding"
 
 const roleBindingAssignmentService = new RoleBindingAssignmentService()
 
@@ -68,7 +67,7 @@ export class SystemRoleBindingRepository {
     }
   }
 
-  async find(bindingId: RoleBindingId): Promise<RoleBindingEntity | null | Error> {
+  async find(bindingId: RoleBindingEntity["id"]): Promise<RoleBindingEntity | null | Error> {
     try {
       const row = await toD1Statement(
         this.c.env.DB,

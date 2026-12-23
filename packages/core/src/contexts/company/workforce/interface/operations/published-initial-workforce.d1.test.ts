@@ -1,15 +1,18 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { PublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/published-initial-workforce"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 
 const item = {
-  employeeId: restoreOpaqueWorkforceId("employee", "8d0f7b9e-3c4a-4f1b-9e2d-6a5b4c3d2e10"),
-  employmentId: restoreOpaqueWorkforceId("employment", "3e7a1c5d-9b2f-4d6e-8a1c-0f9e8d7c6b52"),
+  employeeId: WorkforceIdValue.restoreOpaque("employee", "8d0f7b9e-3c4a-4f1b-9e2d-6a5b4c3d2e10"),
+  employmentId: WorkforceIdValue.restoreOpaque(
+    "employment",
+    "3e7a1c5d-9b2f-4d6e-8a1c-0f9e8d7c6b52",
+  ),
   officialName: "Example Person",
   employeeCode: "one",
   email: "you@example.com",

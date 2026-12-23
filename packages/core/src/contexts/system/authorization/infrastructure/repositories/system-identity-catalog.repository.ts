@@ -2,16 +2,18 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
-import {
-  type IdentityBindingSnapshot,
-  RestoreIdentityBindingSnapshotService,
-} from "@open-base/core/system/identity/domain/services/restore-identity-binding-snapshot.service"
+import { RestoreIdentityBindingSnapshotService } from "@open-base/core/system/identity/domain/services/restore-identity-binding-snapshot.service"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-last-root-guard.adapter"
 import { CheckActorAccountCoverage } from "@open-base/core/system/authorization/interface/queries/check-actor-account-coverage"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { IdentityId } from "@open-base/core/system/identity/lib/identity-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 
 const restoreIdentityBindingSnapshotService = new RestoreIdentityBindingSnapshotService()
+
+type IdentityBindingSnapshot = Exclude<
+  ReturnType<RestoreIdentityBindingSnapshotService["restore"]>,
+  Error
+>
 
 type IdentityRow = Readonly<{
   id: unknown

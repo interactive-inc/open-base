@@ -18,9 +18,7 @@ export class JournalEntryReferenceAdapter {
   }
 
   async execute(props: Props) {
-    const drafting = props.entry.change.type === "drafted" || props.entry.change.type === "revised"
-
-    const tax = drafting
+    const tax = props.entry.isDraft
       ? await new JournalTaxAdapter(this.c).execute({ entry: props.entry })
       : null
 
@@ -54,7 +52,7 @@ export class JournalEntryReferenceAdapter {
     return {
       tax,
       accounts,
-      closed: periods.some((period) => period.status === "closed"),
+      closed: periods.some((period) => period.isClosed),
       original,
     }
   }

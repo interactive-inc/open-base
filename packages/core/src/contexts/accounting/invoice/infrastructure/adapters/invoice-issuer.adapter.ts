@@ -14,13 +14,13 @@ export class InvoiceIssuerAdapter {
   }
 
   async execute(props: Props): Promise<boolean> {
-    if (props.invoice.status !== "issued") {
+    if (props.invoice.version.status !== "issued") {
       return true
     }
 
     return new IsTaxProfileVersionCurrent(this.c).execute({
-      id: props.invoice.issuer.profile.id,
-      revision: props.invoice.issuer.profile.revision,
+      id: props.invoice.taxing.issuer.profile.id,
+      revision: props.invoice.taxing.issuer.profile.revision,
     })
   }
 }

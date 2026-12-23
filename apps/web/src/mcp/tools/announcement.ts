@@ -1,14 +1,12 @@
 import { announcementInputSchema } from "@/api/http/knowledge/announcement-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
-import {
-  acknowledgmentCommandSchema,
-  reminderCommandSchema,
-} from "@/api/http/knowledge/announcement-receipt"
+import { acknowledgmentCommandSchema } from "@/api/http/knowledge/announcement-acknowledgment-input"
+import { reminderCommandSchema } from "@/api/http/knowledge/announcement-reminder-input"
 
 const path = (id: string, resource: "acknowledgments" | "reminders") =>
   `/knowledge/announcements/${segment(id)}/${resource}`
@@ -26,14 +24,14 @@ export function registerAnnouncementTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/knowledge/announcements", { query })),
   )
   server.tool(
     "announcement_save",
     "Draft, revise, publish, amend or withdraw a company announcement only with explicit user intent. Publishing starts the display today, fixes the recipients from today's active employees and primary organization units, and notifies them. After publishing only the title, body and end date can be amended; changing the title or body asks recipients to acknowledge again and notifies those who already did. Withdrawing is final; to remove an announcement entirely use announcement_delete. The reason is optional. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: announcementInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/knowledge/announcements", {
@@ -47,14 +45,14 @@ export function registerAnnouncementTools(server: McpServer) {
     "announcement_acknowledgments",
     "Show, for managers, which recipients acknowledged the latest content version of an announcement, which versions each person acknowledged, and the reminders already sent.",
     { id: z.uuid() },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ id }) => jsonResult(await apiRequest(path(id, "acknowledgments"))),
   )
   server.tool(
     "announcement_acknowledge",
     "Record that you read the given content version of an announcement you are addressed in, only with explicit user intent that you have read it. Only the latest content version of an announcement on display can be acknowledged. Retry with the same body and key.",
     { idempotency_key: z.uuid(), id: z.uuid(), record: acknowledgmentCommandSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, id, record }) =>
       jsonResult(
         await apiRequest(path(id, "acknowledgments"), {
@@ -68,7 +66,7 @@ export function registerAnnouncementTools(server: McpServer) {
     "announcement_remind",
     "Notify recipients who have not acknowledged the latest content version of an announcement on display, only with explicit user intent. Give the content version and, optionally, the reason. Retry with the same body and key; a retry never sends twice.",
     { idempotency_key: z.uuid(), id: z.uuid(), record: reminderCommandSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, id, record }) =>
       jsonResult(
         await apiRequest(path(id, "reminders"), {
@@ -82,7 +80,7 @@ export function registerAnnouncementTools(server: McpServer) {
     "announcement_delete",
     "Delete a company announcement with all its versions, its acknowledgments and its reminder records, only with explicit user intent. Drafts, announcements on display and withdrawn ones can be deleted. Notifications already delivered stay with their recipients. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/knowledge/announcements/${segment(id)}`, {

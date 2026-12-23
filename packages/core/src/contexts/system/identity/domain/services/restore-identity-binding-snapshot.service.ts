@@ -1,6 +1,6 @@
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
 
-export type IdentityBindingSnapshot = Readonly<
+type IdentityBindingSnapshot = Readonly<
   Pick<
     IdentityBindingEntity,
     | "accountId"

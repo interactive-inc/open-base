@@ -1,9 +1,6 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import {
-  InquiryRepository,
-  type InquiryRecord,
-} from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
+import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
 import { expect, test } from "vitest"
 import { EraseInquiry } from "@open-base/core/support/inquiry/application/erase-inquiry"
@@ -19,14 +16,6 @@ type InquiryErasureRecord = {
   revision: number
 }
 
-type InquiryState = Readonly<{
-  inquiry: InquiryRecord
-  revision: number
-  recordedAt: string
-  escalated: boolean
-  erased: boolean
-}>
-
 const inquiry = inquiryOf({ expected_revision: 3, status: "closed" })
 const record: InquiryErasureRecord = {
   inquiry_id: inquiry.id,
@@ -40,7 +29,7 @@ function fake(
   state: {
     replay?: InquiryErasureRecord
     erased?: InquiryErasureRecord
-    current?: Partial<Omit<InquiryState, "inquiry">>
+    current?: Parameters<typeof stateOf>[1]
   } = {},
 ) {
   const saved: InquiryErasureEntity[] = []

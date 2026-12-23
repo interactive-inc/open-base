@@ -1,132 +1,87 @@
-import { SurveyChangeValue } from "@open-base/core/talent/survey/domain/values/survey-change.value"
+import { ConflictError } from "@open-base/core/lib/errors"
+import type { SurveyChangeValue } from "@open-base/core/talent/survey/domain/values/survey-change.value"
 
-/** 直前の版のうち、次の版を確かめるのに使う項目。 */
-type Previous = Readonly<{
-  id: string
-  expected_revision: number
-  employee_id: string
-  status: "draft" | "open" | "closed" | "cancelled"
-  command: Readonly<{
-    name: string
-    questions: string[]
-    participants: string[]
-    deadline: string
-  }>
-}>
+type Props = Readonly<{ version: SurveyChangeValue; employeeId: string }>
 
-type Props = Readonly<{
-  id: string
-  baseRevision: number
-  employeeId: string
-  name: string
-  status: "cancelled" | "draft" | "closed" | "open"
-  action: "draft" | "close" | "cancel" | "open"
-  questions: string[]
-  participants: string[]
-  deadline: string
-  reason: string | undefined
-}>
-
+/** 調査の版。下書きで内容を決め、公開した後は締めるか取り消すことしかできない。 */
 export class SurveyEntity {
-  readonly id
-  readonly baseRevision
+  readonly version
   readonly employeeId
-  readonly name
-  readonly status
-  readonly action
-  readonly questions
-  readonly participants
-  readonly deadline
-  readonly reason
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
+  constructor(props: Props) {
+    this.version = props.version
     this.employeeId = props.employeeId
-    this.name = props.name
-    this.status = props.status
-    this.action = props.action
-    this.questions = props.questions
-    this.participants = props.participants
-    this.deadline = props.deadline
-    this.reason = props.reason
     Object.freeze(this)
   }
-  static change(
-    previous: Previous | null,
-    input: SurveyChangeValue,
-    employeeId: string,
-    now: Date,
-  ) {
-    const command = new SurveyChangeValue(input)
 
+  /** 最初の版。下書きから始める。 */
+  static open(command: SurveyChangeValue, employeeId: string, now: Date) {
+    if (command.expected_revision !== 0 || command.action !== "draft") {
+      return new ConflictError("invalid_survey_transition")
+    }
+
+    return new SurveyEntity({ version: command, employeeId }).checked(now)
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  get status() {
+    return this.version.status
+  }
+
+  /** 次の版。 */
+  change(command: SurveyChangeValue, employeeId: string, now: Date) {
     if (
-      previous
-        ? previous.employee_id !== employeeId ||
-          previous.id !== command.id ||
-          previous.expected_revision + 1 !== command.expected_revision
-        : command.expected_revision !== 0
+      this.employeeId !== employeeId ||
+      command.id !== this.id ||
+      command.expected_revision !== this.revision ||
+      this.status === "cancelled" ||
+      this.status === "closed"
     ) {
-      return null
+      return new ConflictError("invalid_survey_transition")
     }
 
-    if (command.participants.includes(employeeId)) {
-      return null
+    if (this.status === "open" && command.action !== "close" && command.action !== "cancel") {
+      return new ConflictError("invalid_survey_transition")
     }
 
-    if (!previous) {
-      if (command.action !== "draft") {
-        return null
-      }
-    } else {
-      if (previous.status === "open" && command.action !== "close" && command.action !== "cancel") {
-        return null
-      }
-
-      if (previous.status === "draft" && command.action === "close") {
-        return null
-      }
-
-      if (previous.status === "cancelled" || previous.status === "closed") {
-        return null
-      }
-
-      const old = previous.command
-
-      if (
-        command.action !== "draft" &&
-        (command.name !== old.name ||
-          command.deadline !== old.deadline ||
-          JSON.stringify(command.questions) !== JSON.stringify(old.questions) ||
-          JSON.stringify(command.participants) !== JSON.stringify(old.participants))
-      ) {
-        return null
-      }
+    if (this.status === "draft" && command.action === "close") {
+      return new ConflictError("invalid_survey_transition")
     }
 
+    if (command.action !== "draft" && !command.hasSameContent(this.version)) {
+      return new ConflictError("invalid_survey_transition")
+    }
+
+    return new SurveyEntity({ version: command, employeeId }).checked(now)
+  }
+
+  /** 招待された人か。 */
+  isInvited(employeeId: string) {
+    return this.version.participants.includes(employeeId)
+  }
+
+  /** 公開中で、締切の前か。 */
+  acceptsResponsesAt(at: Date) {
+    return this.status === "open" && this.version.deadline > at.toISOString()
+  }
+
+  /** 作成した人は回答者になれない。下書きと公開では締切が先の日時になる。 */
+  private checked(now: Date) {
     if (
-      (command.action === "open" || command.action === "draft") &&
-      command.deadline <= now.toISOString()
+      this.isInvited(this.employeeId) ||
+      ((this.status === "open" || this.status === "draft") &&
+        this.version.deadline <= now.toISOString())
     ) {
-      return null
+      return new ConflictError("invalid_survey_transition")
     }
 
-    return new SurveyEntity({
-      id: command.id,
-      baseRevision: command.expected_revision,
-      employeeId,
-      name: command.name,
-      status:
-        command.action === "close"
-          ? "closed"
-          : command.action === "cancel"
-            ? "cancelled"
-            : command.action,
-      action: command.action,
-      questions: command.questions,
-      participants: command.participants,
-      deadline: command.deadline,
-      reason: command.reason,
-    })
+    return this
   }
 }

@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { OrganizationalAuthorityEvidence } from "@open-base/core/company/organization/domain/values/organizational-authority.value"
+import type { OrganizationalAuthorityEvidence } from "@open-base/core/company/organization/domain/values/organizational-authority-evidence.value"
 
 export class CanonicalOrganizationAuthorityEvidenceAdapter {
   constructor(private readonly c: Context) {

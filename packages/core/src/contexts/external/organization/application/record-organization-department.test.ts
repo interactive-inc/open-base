@@ -4,8 +4,8 @@ import { OrganizationRepository } from "@open-base/core/external/organization/in
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 import { expect, test } from "vitest"
 import { RecordOrganizationDepartment } from "@open-base/core/external/organization/application/record-organization-department"
-import type { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
-import type { DepartmentRecord } from "@open-base/core/external/organization/lib/department-record"
+import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
+import { DepartmentChangeValue } from "@open-base/core/external/organization/domain/values/department-change.value"
 import {
   departmentOf,
   organizationId,
@@ -15,10 +15,15 @@ import {
 const parent = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 const child = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 
+type Fields = ReturnType<typeof departmentOf>
+
+const entityOf = (fields: Fields) =>
+  new DepartmentEntity({ version: new DepartmentChangeValue(fields) })
+
 function fake(
   state: {
-    latest?: DepartmentRecord
-    tree?: DepartmentRecord[] | ConflictError
+    latest?: Fields
+    tree?: Fields[] | ConflictError
     revisions?: number
     organization?: boolean
   } = {},
@@ -29,14 +34,14 @@ function fake(
       exists: async () => state.organization ?? true,
     }),
     departmentsRepository: repositoryFake(OrganizationDepartmentRepository, {
-      load: async () => ({ replay: null, latest: state.latest ?? null }),
+      load: async () => ({ replay: null, latest: state.latest ? entityOf(state.latest) : null }),
       readTree: async () =>
         state.tree instanceof ConflictError
           ? state.tree
-          : { departments: state.tree ?? [], revisions: state.revisions ?? 0 },
+          : { departments: (state.tree ?? []).map(entityOf), revisions: state.revisions ?? 0 },
       save: async (department: DepartmentEntity, _key: string, treeRevisions: number) => {
         saved.push({ department, treeRevisions })
-        return { id: department.id, revision: department.baseRevision + 1 }
+        return { id: department.id, revision: department.revision }
       },
     }),
   }
@@ -57,7 +62,7 @@ test("組織の木に差し替えて確かめ、読んだ木の版の数を保�
     id: child,
     revision: 1,
   })
-  expect(saved[0]?.department.organizationId).toBe(organizationId)
+  expect(saved[0]?.department.version.organization_id).toBe(organizationId)
   expect(saved[0]?.treeRevisions).toBe(3)
 })
 

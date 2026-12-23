@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyBootstrapRootSnapshotValue } from "@open-base/core/company/organization/domain/values/company-bootstrap-root-snapshot.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { sql, type SQL } from "drizzle-orm"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
@@ -37,7 +37,7 @@ export class CompanyBootstrapRootSnapshotAdapter {
   }
   private query(organizationUnitId: string): SQL {
     return sql`SELECT json_object(
-      'organizationRevision', (SELECT revision FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}),
+      'organizationRevision', (SELECT revision FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT}),
       'lifecycleRevision', (SELECT revision FROM ${organizationLifecycleState} WHERE id = 1),
       'pendingOperations', (SELECT count(*) FROM ${organizationChangeOperations} WHERE status = 'PENDING'),
       'organizationUnit', json_object('id', unit.id, 'createdAt', unit.created_at),

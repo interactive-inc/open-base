@@ -1,8 +1,12 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
-import type { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
-import type { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
-import type { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
+import { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
+import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
+import { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
+import { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
+import { IncidentJudgmentEntity } from "@open-base/core/compliance/incident/domain/entities/incident-judgment.entity"
+import { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
+import { IncidentReportEntity } from "@open-base/core/compliance/incident/domain/entities/incident-report.entity"
+import { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
 
 type IncidentChangeData = ConstructorParameters<typeof IncidentChange>[0]
 type IncidentEntryChangeData = ConstructorParameters<typeof IncidentEntryChange>[0]
@@ -122,3 +126,16 @@ export function reportOf(
 export function failureOf(value: unknown) {
   return value instanceof ApplicationError ? [value.constructor, value.code] : value
 }
+
+/** 送られた内容をそのまま保存した版。途中の状態から始める試験に使う。 */
+export const savedIncidentOf = (command: IncidentChangeData) =>
+  IncidentEntity.from(new IncidentChange(command))
+
+export const savedEntryOf = (command: IncidentEntryChangeData) =>
+  IncidentEntryEntity.from(new IncidentEntryChange(command))
+
+export const savedJudgmentOf = (command: IncidentJudgmentChangeData) =>
+  IncidentJudgmentEntity.from(new IncidentJudgmentChange(command))
+
+export const savedReportOf = (command: IncidentReportChangeData) =>
+  IncidentReportEntity.from(new IncidentReportChange(command))

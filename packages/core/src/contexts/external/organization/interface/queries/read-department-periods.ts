@@ -1,10 +1,16 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { desc, eq } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { organizationDepartmentRevisions as departments } from "@open-base/core/database/schema/external/organization"
-import { departmentRecordSchema } from "@open-base/core/external/organization/lib/department-record"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+/** 期間を確かめるのに使う、部署の版の項目。 */
+const departmentSchema = z.object({
+  organization_id: z.string(),
+  periods: z.array(z.object({ starts_on: z.string(), ends_on: z.string().nullable() })),
+})
 
 type Props = Readonly<{
   organizationId: string
@@ -43,7 +49,7 @@ export class ReadDepartmentPeriods {
       return null
     }
 
-    const department = departmentRecordSchema.parse(JSON.parse(row.snapshot_json))
+    const department = departmentSchema.parse(JSON.parse(row.snapshot_json))
 
     if (department.organization_id !== props.organizationId) {
       return null

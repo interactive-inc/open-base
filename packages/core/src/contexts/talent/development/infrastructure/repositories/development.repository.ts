@@ -2,53 +2,41 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { developmentCatalogRevisions } from "@open-base/core/database/schema/talent/development"
-import type { DevelopmentEntity } from "@open-base/core/talent/development/domain/entities/development.entity"
+import { DevelopmentChangeValue } from "@open-base/core/talent/development/domain/values/development-change.value"
+import { DevelopmentEntity } from "@open-base/core/talent/development/domain/entities/development.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
 const storage = { table: developmentCatalogRevisions, target: null }
 
-const label = z.string().trim().min(1).max(200)
-
-/** 版に残した依頼。 */
-const commandSchema = z
-  .strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: z.number().int().nonnegative().max(2147483646),
-    reason: z.string().trim().min(1).max(500).optional(),
-    name: label,
+/** 保存した版のJSONの形。`command` は受け取った変更で、ほかの項目は検索のために並べて置く。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  employee_id: z.string(),
+  command: z.strictObject({
+    id: z.string(),
+    expected_revision: z.number(),
+    reason: z.string().optional(),
+    name: z.string(),
     kind: z.enum(["skill", "qualification", "training"]),
     action: z.enum(["record", "enroll", "complete", "amend", "withdraw"]),
-    on: z.iso.date(),
-    expires_on: z.iso.date().nullable(),
-    evidence: label.nullable(),
-    level: z.number().int().min(1).max(5).nullable(),
-  })
-  .refine(
-    (c) =>
-      (!c.expires_on || c.on < c.expires_on) &&
-      (c.kind === "qualification" || !c.expires_on) &&
-      (c.kind === "skill") === (c.level !== null) &&
-      (c.kind !== "qualification" || !!c.evidence),
-  )
-
-/** 保存した一つの版。 */
-const recordSchema = z.strictObject({
-  id: z.uuid().lowercase(),
-  expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
-  command: commandSchema,
+    on: z.string(),
+    expires_on: z.string().nullable(),
+    evidence: z.string().nullable(),
+    level: z.number().nullable(),
+  }),
   name: z.string(),
   kind: z.enum(["skill", "qualification", "training"]),
   status: z.enum(["recorded", "enrolled", "completed", "withdrawn"]),
 })
 
-type DevelopmentRecord = z.infer<typeof recordSchema>
-
+/** 本人の育成の記録の版を保存する。 */
 export class DevelopmentRepository {
   constructor(private readonly c: Context) {}
+
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<DevelopmentRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -58,46 +46,30 @@ export class DevelopmentRepository {
       query,
     )
   }
-  load(id: string, key: string) {
-    return this.c.var.revisions.loadEmployee(
-      storage.table,
-      this.c.var.revisions.employeeId,
+
+  /** 同じ冪等キーで記録した版と、最新の版を読む。他の人の記録は無いものとして扱う。 */
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.load(storage.table, {
       id,
       key,
-      (value) => recordSchema.parse(value),
-    )
+      compare: "latest",
+      owner: sql`json_extract(${storage.table.snapshotJson}, '$.employee_id') = ${this.c.var.revisions.employeeId}`,
+    })
+
+    return {
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
+    }
   }
+
   save(entity: DevelopmentEntity, key: string) {
     if (entity.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
 
-    const command = {
-      id: entity.id,
-      expected_revision: entity.baseRevision,
-      employee_id: entity.employeeId,
-      command: {
-        id: entity.id,
-        expected_revision: entity.baseRevision,
-        name: entity.name,
-        kind: entity.kind,
-        action: entity.action,
-        on: entity.on,
-        expires_on: entity.expiresOn,
-        evidence: entity.evidence,
-        level: entity.level,
-        reason: entity.reason,
-      },
-      name: entity.name,
-      kind: entity.kind,
-      status: entity.status,
-    }
-
-    return this.c.var.revisions.save(storage, {
-      command,
-      key,
-    })
+    return this.c.var.revisions.save(storage, { command: this.toRow(entity), key })
   }
+
   /** 本人の育成の記録を全ての版ごと消す。他の人の記録は無いものとして扱う。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
@@ -105,5 +77,49 @@ export class DevelopmentRepository {
       expected_revision: command.expected_revision,
       owner: sql`json_extract(${storage.table.snapshotJson},'$.employee_id')=${this.c.var.revisions.employeeId}`,
     })
+  }
+
+  private toRow(entity: DevelopmentEntity): z.infer<typeof rowSchema> {
+    return {
+      id: entity.id,
+      expected_revision: entity.version.expected_revision,
+      employee_id: entity.employeeId,
+      command: {
+        id: entity.id,
+        expected_revision: entity.version.expected_revision,
+        name: entity.version.name,
+        kind: entity.version.kind,
+        action: entity.version.action,
+        on: entity.version.on,
+        expires_on: entity.version.expires_on,
+        evidence: entity.version.evidence,
+        level: entity.version.level,
+        reason: entity.version.reason,
+      },
+      name: entity.version.name,
+      kind: entity.version.kind,
+      status: entity.status,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    const stored = rowSchema.parse(JSON.parse(row.snapshot_json))
+
+    const entity = new DevelopmentEntity({
+      version: new DevelopmentChangeValue(stored.command),
+      employeeId: stored.employee_id,
+      status: stored.status,
+    })
+
+    if (
+      stored.id !== entity.id ||
+      stored.expected_revision !== entity.version.expected_revision ||
+      stored.name !== entity.version.name ||
+      stored.kind !== entity.version.kind
+    ) {
+      throw new Error("inconsistent development")
+    }
+
+    return entity
   }
 }

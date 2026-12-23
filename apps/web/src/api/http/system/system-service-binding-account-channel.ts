@@ -1,4 +1,4 @@
-import type { VerifiedExternalAccessTokenAccount } from "@open-base/core/system/identity/interface/queries/resolve-bearer-account"
+import type { VerifiedExternalAccount } from "@open-base/core/system/identity/domain/values/verified-external-account.value"
 
 /**
  * Service Binding RPCが検証済みの主体をHTTP appへ渡す表。
@@ -6,7 +6,7 @@ import type { VerifiedExternalAccessTokenAccount } from "@open-base/core/system/
  * Worker runtimeがHTTP要求へ渡すenvはここへ登録されないため、HTTP要求のheaderや本文、
  * binding名からこの表の値を引くことはできない。
  */
-const accounts = new WeakMap<object, VerifiedExternalAccessTokenAccount>()
+const accounts = new WeakMap<object, VerifiedExternalAccount>()
 
 /**
  * Service Binding RPCの検証済み主体を、app.fetchへ渡すenvの複製にだけ結び付けて読み出す。
@@ -18,7 +18,7 @@ export class SystemServiceBindingAccountChannel<Env extends object> {
   }
 
   /** 主体を結び付けたenvの複製を返す。元のenvは変更しない。 */
-  attach(account: VerifiedExternalAccessTokenAccount): Env {
+  attach(account: VerifiedExternalAccount): Env {
     const env = { ...this.c.env }
 
     accounts.set(env, Object.freeze({ ...account }))
@@ -27,7 +27,7 @@ export class SystemServiceBindingAccountChannel<Env extends object> {
   }
 
   /** envに結び付いた主体を返す。無ければnull。 */
-  read(): VerifiedExternalAccessTokenAccount | null {
+  read(): VerifiedExternalAccount | null {
     return accounts.get(this.c.env) ?? null
   }
 }

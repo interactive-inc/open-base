@@ -19,7 +19,7 @@ const devicePaths = new Set([
   "/device/deny",
 ])
 
-export const passkeyPaths = new Set([
+const passkeyPaths = new Set([
   "/passkey/generate-register-options",
   "/passkey/verify-registration",
   "/passkey/generate-authenticate-options",

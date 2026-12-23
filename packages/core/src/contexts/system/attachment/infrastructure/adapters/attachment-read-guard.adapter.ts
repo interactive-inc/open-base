@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 import type { SystemAttachmentRow } from "@open-base/core/database/schema/system/attachment"
 
 /**

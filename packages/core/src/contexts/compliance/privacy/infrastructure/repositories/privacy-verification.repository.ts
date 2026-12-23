@@ -1,19 +1,19 @@
-import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
 import { z } from "zod"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { privacyRequestVerifications as verifications } from "@open-base/core/database/schema/compliance/privacy"
-import type { PrivacyVerificationEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-verification.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { PrivacyVerificationEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-verification.entity"
+import { PrivacyVerificationValue } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
 const storage = { table: verifications, target: "privacy_verification" }
 
 /** 保存する本人確認の記録。 */
 const privacyVerificationRecordSchema = z.strictObject({
-  id: privacyFieldsRules.id,
+  id: z.string(),
   expected_revision: z.literal(0),
-  request_id: privacyFieldsRules.id,
+  request_id: z.string(),
   subject: z.enum(["requester", "agent"]),
   method: z.enum([
     "in_person_document",
@@ -23,22 +23,20 @@ const privacyVerificationRecordSchema = z.strictObject({
     "other",
   ]),
   result: z.enum(["verified", "failed"]),
-  verified_at: z.iso.datetime({ offset: true }),
-  note: privacyFieldsRules.text(1000).nullable(),
+  verified_at: z.string(),
+  note: z.string().nullable(),
 })
 
 type PrivacyVerificationRecord = z.infer<typeof privacyVerificationRecordSchema>
 
-const parse = (row: { snapshot_json: string }) =>
-  privacyVerificationRecordSchema.parse(JSON.parse(row.snapshot_json))
-
-export type PrivacyRecordPage = Omit<CatalogQuery, "search" | "history" | "id">
+/** 請求の記録を読む範囲。 */
+type Page = Omit<CatalogQuery, "search" | "history" | "id">
 
 export class PrivacyVerificationRepository {
   constructor(private readonly c: Context) {}
 
   /** 請求の本人確認を一覧する。読んだ識別子だけを監査に残す。 */
-  list(requestId: string, page: PrivacyRecordPage) {
+  list(requestId: string, page: Page) {
     return this.c.var.revisions.read<PrivacyVerificationRecord>(
       {
         ...storage,
@@ -58,15 +56,13 @@ export class PrivacyVerificationRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      existing: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      existing: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
-  /** 読んだ請求の版が最新のままであることを、保存と同じバッチで確かめる。 */
-  save(verification: PrivacyVerificationEntity, key: string) {
+  /** `requestRevision` は記録の前に読んだ請求の版。その版が最新のままであることを、保存と同じバッチで確かめる。 */
+  save(verification: PrivacyVerificationEntity, key: string, requestRevision: number) {
     const command = {
       id: verification.id,
       expected_revision: 0 as const,
@@ -84,9 +80,17 @@ export class PrivacyVerificationRepository {
       references: [
         new PrivacyRequestRepository(this.c).requireRevision(
           verification.requestId,
-          verification.requestRevision,
+          requestRevision,
         ),
       ],
     })
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    return PrivacyVerificationEntity.from(
+      new PrivacyVerificationValue(
+        privacyVerificationRecordSchema.parse(JSON.parse(stored.snapshot_json)),
+      ),
+    )
   }
 }

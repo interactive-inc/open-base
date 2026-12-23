@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { externalLinksSchema } from "@open-base/core/lib/validation/external-link.schema"
+import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
 
 const name = z.string().trim().min(1).max(200)
 const aliases = z
@@ -7,10 +7,26 @@ const aliases = z
   .max(20)
   .refine((items) => new Set(items).size === items.length, "duplicate aliases")
 
+/** 外部リンク。種類は小文字の英字と数字を間のハイフンでつなぎ、意味は解釈しない。同じ組は二度持てない。 */
+const links = z
+  .array(
+    z
+      .strictObject({
+        kind: z
+          .string()
+          .max(64)
+          .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "invalid link kind"),
+        id: z.string().trim().min(1).max(500),
+      })
+      .overwrite((link) => new ExternalLinkValue(link)),
+  )
+  .max(50)
+  .refine(ExternalLinkValue.areDistinct, "duplicate links")
+
 /** 外部リンクで照合する登録では、照合先を一件以上指定する。 */
 export const organizationRegistrationSchema = z.strictObject({
   name,
   aliases: aliases.default([]),
-  links: externalLinksSchema.min(1),
+  links: links.min(1),
   reason: z.string().trim().min(1).max(3000).optional(),
 })

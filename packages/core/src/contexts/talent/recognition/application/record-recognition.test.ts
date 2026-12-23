@@ -1,7 +1,8 @@
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ConflictError } from "@open-base/core/lib/errors"
 import { RecordRecognition } from "@open-base/core/talent/recognition/application/record-recognition"
-import type { RecognitionEntity } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
+import { RecognitionEntity } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
+import { RecognitionChangeValue } from "@open-base/core/talent/recognition/domain/values/recognition-change.value"
 import { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
 import { expect, test } from "vitest"
 
@@ -22,7 +23,11 @@ function fake(isRecorded: boolean) {
     recognitionRepository: repositoryFake(RecognitionRepository, {
       load: async () => ({
         replay: isRecorded
-          ? { revision: 1, snapshot: { ...gift, sender_id: sender, month: "2027-01" } }
+          ? new RecognitionEntity({
+              version: new RecognitionChangeValue(gift),
+              senderId: sender,
+              month: "2027-01",
+            })
           : null,
         original: null,
       }),

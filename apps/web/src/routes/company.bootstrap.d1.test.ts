@@ -1,4 +1,4 @@
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
@@ -26,19 +26,22 @@ import { createLocalD1Database } from "@tests/system/create-local-d1-database.te
 import { CompanyBootstrapRootSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-bootstrap-root-snapshot.adapter"
 import { SystemHTTPException } from "@/api/http/system/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
-import type { SystemHonoEnv } from "@/api/http/system/system-factory"
 import { POST as systemBootstrapPOST } from "@/routes/system.bootstrap"
-import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/system-access-token-issuer"
+import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { describe, expect, vi, test } from "vitest"
 import { hc } from "hono/client"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
 import type { ApplyDirectPersonnelAction } from "@open-base/core/company/personnel/application/apply-direct-personnel-action"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+
+type PersonnelActionInput = PersonnelActionInputValue["action"]
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 /** 組織単位の作成要求の ID。 */
 const UNIT_REQUEST_ID = "6f0d3c2a-1b4e-4a7d-9c8e-5d2f1a0b3c41"
@@ -84,7 +87,7 @@ async function fixture() {
   // 会社情報を事前設定する製品でも、確認済み入力と一致する場合だけ初期化する。
   await database
     .prepare(
-      `UPDATE company_organizations SET name = ?1, representative_name = ?2 WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+      `UPDATE company_organizations SET name = ?1, representative_name = ?2 WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
     )
     .bind(declaration.organization_name, declaration.representative_name)
     .run()
@@ -93,7 +96,7 @@ async function fixture() {
     organizationIds: string[]
     capabilities: ("company:admin" | "company:read")[]
   } = {
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:admin"],
   }
   const environment = {
@@ -172,11 +175,12 @@ async function fixture() {
     },
   })
   expect(Number(root.status)).toBe(201)
-  const token = await new SystemAccessTokenIssuer(environment.JWT_SECRET).issue({
+  const token = await new SystemAccessTokenAdapter(createContext(environment.DB)).issue({
     accountId: zAccountId.parse(
       z.object({ account_id: z.string() }).parse(await root.json()).account_id,
     ),
     tokenVersion: 0,
+    secret: environment.JWT_SECRET,
     now: clock.now,
   })
   if (token instanceof Error) {
@@ -204,7 +208,7 @@ async function fixture() {
     (SELECT count(*) FROM company_organization_unit_period_versions) AS periods,
     (SELECT count(*) FROM company_organization_assignment_period_versions) AS assignments,
     (SELECT count(*) FROM company_organization_responsibility_period_versions) AS responsibilities,
-    (SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}') AS revision`)
+    (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS revision`)
       .first<BootstrapState>()
   return {
     database,
@@ -227,7 +231,7 @@ describe("Company bootstrap through System authentication", () => {
     const response = await f.post()
     expect(Number(response.status)).toBe(201)
     const created = responseSchema.parse(await response.json())
-    const employeeId = restoreOpaqueWorkforceId("employee", created.employee_id)
+    const employeeId = WorkforceIdValue.restoreOpaque("employee", created.employee_id)
     const context: Context = {
       env: { ...f.environment, NOW: f.clock.now.toISOString() },
       var: {
@@ -370,7 +374,7 @@ describe("Company bootstrap through System authentication", () => {
     const profile = await f.client.company.profile.$get(
       {
         header: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         },
         query: {},
       },
@@ -380,7 +384,7 @@ describe("Company bootstrap through System authentication", () => {
     const beforeConfirmation = await f.client.company.profile.$get(
       {
         header: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         },
         query: { effective_on: declaration.hire_date },
       },
@@ -405,7 +409,7 @@ describe("Company bootstrap through System authentication", () => {
     const snapshot = await f.client.company["organization-snapshots"].$get(
       {
         header: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         },
         query: { as_of: f.observedOn },
       },
@@ -529,7 +533,7 @@ describe("Company bootstrap through System authentication", () => {
     expect(
       await f.database
         .prepare(
-          `SELECT name, representative_name FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+          `SELECT name, representative_name FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
         )
         .first<{ name: string; representative_name: string }>(),
     ).toEqual({
@@ -571,7 +575,7 @@ describe("Company bootstrap through System authentication", () => {
     ).toBe(401)
     f.authorization.organizationIds = ["01900060-0000-7000-8000-12268fccf2cc"]
     expect(Number((await f.post()).status)).toBe(403)
-    f.authorization.organizationIds = [COMPANY_DEFAULT_ORGANIZATION_ID]
+    f.authorization.organizationIds = [CompanyOrganizationIdValue.DEFAULT]
     f.authorization.capabilities = ["company:read"]
     expect(Number((await f.post()).status)).toBe(403)
     f.authorization.capabilities = ["company:admin"]
@@ -609,19 +613,19 @@ describe("Company bootstrap through System authentication", () => {
     ).toBe(409)
     await execSql(
       f.database,
-      `UPDATE company_organizations SET name = 'Existing Company' WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+      `UPDATE company_organizations SET name = 'Existing Company' WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
     )
     expect(Number((await f.post()).status)).toBe(409)
     expect(
       await f.database
         .prepare(
-          `SELECT name FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+          `SELECT name FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
         )
         .first<string>("name"),
     ).toBe("Existing Company")
     await f.database
       .prepare(
-        `UPDATE company_organizations SET name = ?1 WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        `UPDATE company_organizations SET name = ?1 WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
       )
       .bind(declaration.organization_name)
       .run()
@@ -645,7 +649,7 @@ describe("Company bootstrap through System authentication", () => {
           } else {
             await execSql(
               f.database,
-              `UPDATE company_organizations SET representative_name = 'Changed Representative' WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+              `UPDATE company_organizations SET representative_name = 'Changed Representative' WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
             )
           }
           return batch(statements)
@@ -671,7 +675,7 @@ async function responsibilityLifecycleFixture() {
   const response = await f.post({ ...declaration, initial_responsibilities: ["PEOPLE_OPERATIONS"] })
   expect(Number(response.status)).toBe(201)
   const created = responseSchema.parse(await response.json())
-  const employeeId = restoreOpaqueWorkforceId("employee", created.employee_id)
+  const employeeId = WorkforceIdValue.restoreOpaque("employee", created.employee_id)
   const context: Context = {
     env: { ...f.environment, NOW: f.clock.now.toISOString() },
     var: {
@@ -734,7 +738,7 @@ async function responsibilityLifecycleFixture() {
     const history = await new ReadCompanyResources(
       createContext(f.database),
     ).findEmploymentDependentHistory(
-      COMPANY_DEFAULT_ORGANIZATION_ID,
+      CompanyOrganizationIdValue.DEFAULT,
       (await f.state())?.revision ?? 0,
     )
     if (history instanceof Error) {
@@ -777,7 +781,7 @@ async function responsibilityLifecycleFixture() {
         header: {
           "idempotency-key": key,
           "if-match": String(revision ?? (await f.state())?.revision),
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         },
         json: { reason: "Confirm responsibility change", resources },
       },
@@ -785,7 +789,7 @@ async function responsibilityLifecycleFixture() {
     )
   const publicOn = async (date: string) => {
     const snapshot = await repository.findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["responsibility-assignment"],
       effectiveOn: CalendarDateValue.restore(date),
     })
@@ -1049,7 +1053,7 @@ test("初期化した責務を公開資格として解決し、確認前の資�
       readActiveAccountIds: async (ids) => new Set(ids.filter((id) => id === f.accountId)),
     },
     {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       asOf: CalendarDateValue.restore(f.observedOn),
       subjectEmployeeId: null,
       criteria: [
@@ -1423,7 +1427,7 @@ test.each(["responsibility", "authority-scope"] as const)(
       ),
     ).toBe(201)
     const definitions = await f.repository.findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: [type],
       effectiveOn: CalendarDateValue.restore(f.observedOn),
     })
@@ -1466,7 +1470,7 @@ test.each(["responsibility", "authority-scope"] as const)(
     const response = await f.client.company.definitions.$post(
       {
         header: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
           "idempotency-key": `responsibility:definition-void:${type}`,
           "if-match": String(before?.revision),
         },

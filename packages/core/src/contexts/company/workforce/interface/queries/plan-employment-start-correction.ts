@@ -1,11 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyEmploymentStartCorrectionValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction.value"
 import { ReadCompanyResourceRevisions } from "@open-base/core/company/revision/interface/queries/read-company-resource-revisions"
 import { CompanyWorkforceIdentityStartCorrectionValue } from "@open-base/core/company/workforce/domain/values/company-workforce-identity-start-correction.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 
 type Props = Readonly<{
   organizationId: string
@@ -18,7 +18,7 @@ type Props = Readonly<{
 }>
 
 type EmploymentStartCorrectionPlan = Readonly<{
-  resources: ReadonlyArray<ResourceRevisionInput>
+  resources: ReadonlyArray<CompanyResourceDraft>
   corrections: ReadonlyArray<CompanyResourceCorrection>
 }>
 
@@ -95,7 +95,7 @@ export class PlanEmploymentStartCorrection {
     type: "employee" | "person",
     resourceId: unknown,
   ): Promise<
-    ReadonlyArray<ResourceRevisionInput & Readonly<{ correctsRevision: number | null }>> | Error
+    ReadonlyArray<CompanyResourceDraft & Readonly<{ correctsRevision: number | null }>> | Error
   > {
     if (typeof resourceId !== "string") {
       return new CompanyResourceValidationError("invalid_resource")

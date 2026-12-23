@@ -1,8 +1,8 @@
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 
-export type ResourceHead = Readonly<{ type: CompanyResourceType; id: string; revision: number }>
+/** 台帳にある資源の、最新の版の番号。 */
+type ResourceHead = Readonly<{ type: string; id: string; revision: number }>
 
 type Props = Readonly<{ change: CompanyChangeValue }>
 

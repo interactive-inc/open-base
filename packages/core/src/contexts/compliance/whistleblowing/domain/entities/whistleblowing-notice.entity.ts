@@ -1,10 +1,13 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import { WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
 
 type WhistleblowingNoticeContent =
   | { type: "attachment"; attachment_id: string; sha256: string }
   | { type: "text_hash"; sha256: string }
   | null
+
+type RecordContext = Readonly<{ today: string; decidedByHuman: boolean }>
 
 type Props = Readonly<{
   id: string
@@ -46,35 +49,69 @@ export class WhistleblowingNoticeEntity {
     Object.freeze(this)
   }
 
-  static change(
-    current: WhistleblowingNoticeValue | null,
-    input: WhistleblowingNoticeValue,
-    context: Readonly<{ today: string; decidedByHuman: boolean }>,
-  ): WhistleblowingNoticeEntity | ApplicationError {
-    const next = new WhistleblowingNoticeValue(input)
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: WhistleblowingNoticeValue): WhistleblowingNoticeEntity {
+    return new WhistleblowingNoticeEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      informedOn: command.informed_on,
+      method: command.method,
+      audience: command.audience,
+      summary: command.summary,
+      content: command.content,
+      status: command.status,
+      reason: command.reason,
+    })
+  }
 
+  /** 周知を記録する。 */
+  static open(
+    command: WhistleblowingNoticeValue,
+    context: RecordContext,
+  ): WhistleblowingNoticeEntity | ApplicationError {
+    const notice = WhistleblowingNoticeEntity.from(command)
+
+    return (
+      notice.checkRecording(context) ??
+      (notice.status === "recorded"
+        ? notice
+        : new ConflictError("whistleblowing_notice_status_invalid"))
+    )
+  }
+
+  /** この版の次の版を記録する。 */
+  change(
+    command: WhistleblowingNoticeValue,
+    context: RecordContext,
+  ): WhistleblowingNoticeEntity | ApplicationError {
+    const notice = WhistleblowingNoticeEntity.from(command)
+
+    return (
+      notice.checkRecording(context) ??
+      (this.status === "voided"
+        ? new ConflictError("whistleblowing_notice_status_invalid")
+        : notice)
+    )
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: WhistleblowingNoticeValue) {
+    return sameJson(this, WhistleblowingNoticeEntity.from(command))
+  }
+
+  /** どの版にも共通の条件。記録するのは人の本人だけで、周知した日を会社の今日より後にしない。 */
+  private checkRecording(context: RecordContext) {
     if (!context.decidedByHuman) {
       return new ForbiddenError("whistleblowing_notice_human_required")
     }
 
-    if (next.informed_on > context.today) {
-      return new ConflictError("whistleblowing_notice_in_future")
-    }
-
-    if (current === null ? next.status !== "recorded" : current.status === "voided") {
-      return new ConflictError("whistleblowing_notice_status_invalid")
-    }
-
-    return new WhistleblowingNoticeEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      informedOn: next.informed_on,
-      method: next.method,
-      audience: next.audience,
-      summary: next.summary,
-      content: next.content,
-      status: next.status,
-      reason: next.reason,
-    })
+    return this.informedOn > context.today
+      ? new ConflictError("whistleblowing_notice_in_future")
+      : null
   }
 }

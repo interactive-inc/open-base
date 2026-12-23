@@ -16,8 +16,8 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { sql } from "drizzle-orm"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
@@ -73,11 +73,7 @@ export class CompanyBootstrapRepository {
 
     const digest = await ProposalDigestValue.create(canonical)
 
-    if (digest instanceof Error) {
-      return this.unavailable(digest)
-    }
-
-    const fingerprint = digest.toString()
+    const fingerprint = digest.value
 
     try {
       const replay = await this.replay(command.commandId, fingerprint)
@@ -143,7 +139,7 @@ export class CompanyBootstrapRepository {
 
     const employeeId = this.c.var.uuid()
     const employmentId = this.c.var.uuid()
-    const assignmentPeriodId = companyId.generateCompanyId("bootstrap-assignment", employeeId)
+    const assignmentPeriodId = CompanyIdValue.derive("bootstrap-assignment", employeeId)
 
     const companyResources = await new InitialCompanyResourceJournalAdapter(this.c).prepare(
       command,
@@ -156,8 +152,8 @@ export class CompanyBootstrapRepository {
       return companyResources
     }
 
-    const actionId = companyId.generateCompanyId("bootstrap-employee", employeeId)
-    const organizationActionId = companyId.generateCompanyId("bootstrap-organization", employeeId)
+    const actionId = CompanyIdValue.derive("bootstrap-employee", employeeId)
+    const organizationActionId = CompanyIdValue.derive("bootstrap-organization", employeeId)
     const actionRecordedAt = Math.floor(command.recordedAt / 1_000)
 
     const summary = CanonicalSystemJsonValue.create({
@@ -179,10 +175,6 @@ export class CompanyBootstrapRepository {
     }
 
     const digest = await ProposalDigestValue.create(summary)
-
-    if (digest instanceof Error) {
-      return digest
-    }
 
     const summaryJson = summary.toString()
     const changeCount = 3 + command.initialResponsibilities.length
@@ -218,7 +210,7 @@ export class CompanyBootstrapRepository {
         db,
         sql`SELECT CASE WHEN
         NOT EXISTS (SELECT 1 FROM company_employees) AND
-        EXISTS (SELECT 1 FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND revision = 0 AND name IN ('', ${command.organizationName}) AND representative_name IN ('', ${command.representativeName})) AND
+        EXISTS (SELECT 1 FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT} AND revision = 0 AND name IN ('', ${command.organizationName}) AND representative_name IN ('', ${command.representativeName})) AND
         (SELECT count(*) FROM ${organizationUnits}) = 1 AND
         (SELECT count(*) FROM ${organizationUnitPeriodVersions}) = 1 AND
         NOT EXISTS (SELECT 1 FROM ${organizationAssignmentPeriodVersions}) AND
@@ -247,7 +239,7 @@ export class CompanyBootstrapRepository {
           eventOn: command.effectiveOn,
           recordedAt: actionRecordedAt,
           recordedByAccountId: command.accountId,
-          payloadFingerprint: digest.toString(),
+          payloadFingerprint: digest.value,
           summaryJson,
         }),
       ),
@@ -297,7 +289,7 @@ export class CompanyBootstrapRepository {
           db,
           sql`INSERT INTO ${organizationResponsibilityPeriodVersions}
         (period_id, revision, employment_id, employee_id, organization_unit_id, responsibility_type, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        VALUES (${companyId.generateCompanyId("bootstrap-responsibility", responsibilityType.toLowerCase(), employeeId)},
+        VALUES (${CompanyIdValue.derive("bootstrap-responsibility", responsibilityType.toLowerCase(), employeeId)},
           1, ${employmentId}, ${employeeId}, ${companyResources.root.organizationUnitId}, ${responsibilityType},
           ${command.observedOn}, NULL, 0, ${organizationActionId}, ${command.recordedAt})`,
         ),
@@ -333,7 +325,7 @@ export class CompanyBootstrapRepository {
       (await toD1Statement(
         this.c.env.DB,
         sql`SELECT 1 FROM company_employees
-      UNION ALL SELECT 1 FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}
+      UNION ALL SELECT 1 FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT}
         AND (revision > 0 OR name NOT IN ('', ${command.organizationName}) OR representative_name NOT IN ('', ${command.representativeName}))
       UNION ALL SELECT 1 WHERE (SELECT count(*) FROM ${organizationUnits}) <> 1
         OR (SELECT count(*) FROM ${organizationUnitPeriodVersions}) <> 1

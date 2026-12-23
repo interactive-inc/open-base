@@ -1,3 +1,4 @@
+import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -47,7 +48,7 @@ export class DevelopmentChangeValue {
   readonly expires_on
   readonly evidence
   readonly level
-  declare readonly reason?: Props["reason"]
+  readonly reason
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -61,11 +62,29 @@ export class DevelopmentChangeValue {
     this.expires_on = value.expires_on
     this.evidence = value.evidence
     this.level = value.level
-
-    if (value.reason !== undefined) {
-      this.reason = value.reason
-    }
+    this.reason = value.reason
 
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: DevelopmentChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** 名前、日付、段階、証拠のどれも前の版から変えていないか。取り下げで内容を書き換えさせない。 */
+  hasSameContent(other: DevelopmentChangeValue) {
+    return (
+      this.name === other.name &&
+      this.on === other.on &&
+      this.level === other.level &&
+      this.evidence === other.evidence &&
+      this.expires_on === other.expires_on
+    )
   }
 }

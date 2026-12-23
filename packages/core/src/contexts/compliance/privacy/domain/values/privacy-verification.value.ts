@@ -1,5 +1,7 @@
 import { z } from "zod"
-import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
+
+const id = z.uuid().lowercase()
+const text = (max: number) => z.string().trim().min(1).max(max)
 
 /** 本人確認の対象。請求者本人か代理人。 */
 const PRIVACY_VERIFICATION_SUBJECTS = ["requester", "agent"] as const
@@ -18,14 +20,14 @@ const PRIVACY_VERIFICATION_METHODS = [
  * 人が判断した結果で、書類の真偽をこの基盤は判定しない。やり直したときは新しい記録を足し、最後の記録を使う。
  */
 const schema = z.strictObject({
-  id: privacyFieldsRules.id,
+  id,
   expected_revision: z.literal(0),
-  request_id: privacyFieldsRules.id,
+  request_id: id,
   subject: z.enum(PRIVACY_VERIFICATION_SUBJECTS),
   method: z.enum(PRIVACY_VERIFICATION_METHODS),
   result: z.enum(["verified", "failed"]),
   verified_at: z.iso.datetime({ offset: true }),
-  note: privacyFieldsRules.text(1000).nullable(),
+  note: text(1000).nullable(),
 })
 
 type Props = Readonly<{

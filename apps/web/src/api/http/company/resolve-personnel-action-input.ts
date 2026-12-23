@@ -1,127 +1,16 @@
 import { ReadPersonnelPosition } from "@open-base/core/company/personnel/interface/queries/read-personnel-position"
 import {
-  type PersonnelActionInput,
-  nonCorrectionPersonnelActionInputSchema,
-  personnelActionInputSchema,
-} from "@open-base/core/company/personnel/lib/lifecycle-types"
-import {
   CompanyOperationError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { z } from "zod"
+import type { z } from "zod"
+import type { wirePersonnelActionInputSchema } from "@/api/http/company/personnel-action-input"
+import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
-const code = z.string().trim().min(1).max(64)
-const date = z.string().date()
-const eventFields = { employeeCode: code, eventOn: date }
-const assignmentFields = {
-  departmentCode: code,
-  positionCode: code.nullable(),
-  managerEmployeeCode: code.nullable(),
-}
-const assignmentTargetFields = {
-  departmentCode: code,
-  assignmentType: z.enum(["primary", "concurrent"]),
-}
-const hire = z.strictObject({
-  kind: z.literal("hire"),
-  employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
-  employeeCode: code,
-  employeeName: z.string().trim().min(1).max(200),
-  eventOn: date,
-  departmentCode: code.nullable().optional(),
-  positionCode: code.nullable().optional(),
-  managerEmployeeCode: code.nullable().optional(),
-})
-const rehire = z.strictObject({
-  kind: z.literal("rehire"),
-  employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
-  ...eventFields,
-  departmentCode: code.nullable().optional(),
-  positionCode: code.nullable().optional(),
-  managerEmployeeCode: code.nullable().optional(),
-})
-const primaryAssignmentStarted = z.strictObject({
-  kind: z.literal("primary_assignment_started"),
-  ...eventFields,
-  ...assignmentFields,
-})
-const transferred = z.strictObject({
-  kind: z.literal("transferred"),
-  ...eventFields,
-  ...assignmentFields,
-})
-const concurrentAssignmentStarted = z.strictObject({
-  kind: z.literal("concurrent_assignment_started"),
-  ...eventFields,
-  ...assignmentFields,
-})
-const assignmentEnded = z.strictObject({
-  kind: z.literal("assignment_ended"),
-  ...eventFields,
-  ...assignmentTargetFields,
-})
-const positionChanged = z.strictObject({
-  kind: z.literal("position_changed"),
-  ...eventFields,
-  ...assignmentTargetFields,
-  positionCode: code,
-  changeType: z.enum(["promotion", "demotion", "lateral", "other"]),
-})
-const managerChanged = z.strictObject({
-  kind: z.literal("manager_changed"),
-  ...eventFields,
-  ...assignmentTargetFields,
-  managerEmployeeCode: code.nullable(),
-})
-const departmentResponsibilityStarted = z.strictObject({
-  kind: z.literal("department_responsibility_started"),
-  ...eventFields,
-  departmentCode: code,
-})
-const departmentResponsibilityEnded = z.strictObject({
-  kind: z.literal("department_responsibility_ended"),
-  ...eventFields,
-  departmentCode: code,
-})
-const leaveStarted = z.strictObject({ kind: z.literal("leave_started"), ...eventFields })
-const returned = z.strictObject({ kind: z.literal("returned"), ...eventFields })
-const retired = z.strictObject({
-  kind: z.literal("retired"),
-  employeeCode: code,
-  retirementOn: date,
-})
-
-const nonCorrectionSchemas = [
-  hire,
-  rehire,
-  primaryAssignmentStarted,
-  transferred,
-  concurrentAssignmentStarted,
-  assignmentEnded,
-  positionChanged,
-  managerChanged,
-  departmentResponsibilityStarted,
-  departmentResponsibilityEnded,
-  leaveStarted,
-  returned,
-  retired,
-] as const
-
-const nonCorrectionWireSchema = z.discriminatedUnion("kind", nonCorrectionSchemas)
-export const wirePersonnelActionInputSchema = z.discriminatedUnion("kind", [
-  ...nonCorrectionSchemas,
-  z.strictObject({
-    kind: z.literal("corrected"),
-    eventOn: date,
-    correctsActionId: z.string().uuid(),
-    reason: z.string().trim().min(1).max(2_000),
-    replacementAction: nonCorrectionWireSchema,
-  }),
-])
-
-type NonCorrectionWireInput = z.infer<typeof nonCorrectionWireSchema>
 type WirePersonnelActionInput = z.infer<typeof wirePersonnelActionInputSchema>
+
+type NonCorrectionWireInput = Exclude<WirePersonnelActionInput, { kind: "corrected" }>
 
 async function resolveNonCorrection(
   positions: ReadPersonnelPosition,
@@ -156,7 +45,7 @@ export async function resolvePersonnelActionInput(
   context: Context,
   wire: WirePersonnelActionInput,
   organizationRevision: number,
-): Promise<PersonnelActionInput | CompanyOperationError> {
+): Promise<PersonnelActionInputValue["action"] | CompanyOperationError> {
   const positions = new ReadPersonnelPosition(context)
   if (wire.kind === "corrected") {
     const replacement = await resolveNonCorrection(
@@ -167,30 +56,13 @@ export async function resolvePersonnelActionInput(
     if (replacement instanceof CompanyOperationError) {
       return replacement
     }
-    const parsedReplacement = nonCorrectionPersonnelActionInputSchema.safeParse(replacement)
-    if (!parsedReplacement.success) {
-      return new CompanyValidationError("人事発令が不正です", "personnel_action_invalid", {
-        cause: parsedReplacement.error,
-      })
-    }
-    const parsed = personnelActionInputSchema.safeParse({
-      ...wire,
-      replacementAction: parsedReplacement.data,
-    })
-    return parsed.success
-      ? parsed.data
-      : new CompanyValidationError("人事発令が不正です", "personnel_action_invalid", {
-          cause: parsed.error,
-        })
+    const corrected = PersonnelActionInputValue.create({ ...wire, replacementAction: replacement })
+    return corrected instanceof CompanyValidationError ? corrected : corrected.action
   }
   const resolved = await resolveNonCorrection(positions, wire, organizationRevision)
   if (resolved instanceof CompanyOperationError) {
     return resolved
   }
-  const parsed = personnelActionInputSchema.safeParse(resolved)
-  return parsed.success
-    ? parsed.data
-    : new CompanyValidationError("人事発令が不正です", "personnel_action_invalid", {
-        cause: parsed.error,
-      })
+  const input = PersonnelActionInputValue.create(resolved)
+  return input instanceof CompanyValidationError ? input : input.action
 }

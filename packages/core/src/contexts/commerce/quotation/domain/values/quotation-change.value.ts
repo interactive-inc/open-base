@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -72,6 +73,7 @@ const schema = z
     "quotation total mismatch",
   )
 
+/** 利用者が送る見積の一つの版。総額は明細の合計と一致する。 */
 export class QuotationChangeValue {
   readonly id
   readonly expected_revision
@@ -106,5 +108,20 @@ export class QuotationChangeValue {
     this.status = value.status
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 承認に回す取引の条件。版の番号、状態、理由は含めない。項目の順番も承認した本文と照らす。 */
+  get termsJson() {
+    return JSON.stringify(omitKeys(this, ["id", "expected_revision", "status", "reason"]))
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: QuotationChangeValue) {
+    return sameJson(this, other)
   }
 }

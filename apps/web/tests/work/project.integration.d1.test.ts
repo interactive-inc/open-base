@@ -17,6 +17,7 @@ import { employedApiFixture } from "@tests/employed-api"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { recordExternalOrganization } from "@tests/external-subject"
+import { ProjectReferenceSourceValue } from "@open-base/core/work/project/domain/values/project-reference-source.value"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import { projectInputSchema } from "@/api/http/work/project-input"
 import type { z } from "zod"
@@ -45,8 +46,8 @@ test("records project effort, computes forecasts, and retains corrected revision
         new RecordClientProject(c, { clientProjectRepository: store }).execute({
           ...command,
           key,
-          customerSource: { kind: "local" },
-          offeringSource: { kind: "local" },
+          customerSource: new ProjectReferenceSourceValue({ external: null }),
+          offeringSource: new ProjectReferenceSourceValue({ external: null }),
           isCustomerActive:
             command.kind === "project" &&
             (await new IsPartyActive(c).execute({

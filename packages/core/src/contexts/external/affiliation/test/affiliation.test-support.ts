@@ -1,6 +1,10 @@
 import type { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
-import type { AffiliationNoteRecord } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
-import type { AffiliationRoleRecord } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
+import type { AffiliationNoteChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-note-change.value"
+import type { AffiliationRoleChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-role-change.value"
+
+type AffiliationFields = ConstructorParameters<typeof AffiliationChangeValue>[0]
+type AffiliationNoteFields = ConstructorParameters<typeof AffiliationNoteChangeValue>[0]
+type AffiliationRoleFields = ConstructorParameters<typeof AffiliationRoleChangeValue>[0]
 
 export const personId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 export const organizationId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -15,9 +19,7 @@ export function nextId() {
 }
 
 /** 部署の無い、終わっていない有効な所属。 */
-export function affiliationOf(
-  extra: Partial<AffiliationChangeValue> = {},
-): Readonly<AffiliationChangeValue> {
+export function affiliationOf(extra: Partial<AffiliationFields> = {}): AffiliationFields {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -37,8 +39,8 @@ export function affiliationOf(
 /** 名刺を根拠にした決裁の役割。 */
 export function roleOf(
   affiliationId: string,
-  extra: Partial<AffiliationRoleRecord> = {},
-): AffiliationRoleRecord {
+  extra: Partial<AffiliationRoleFields> = {},
+): AffiliationRoleFields {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -55,8 +57,8 @@ export function roleOf(
 /** 所属へのメモ。 */
 export function noteOf(
   affiliationId: string,
-  extra: Partial<AffiliationNoteRecord> = {},
-): AffiliationNoteRecord {
+  extra: Partial<AffiliationNoteFields> = {},
+): AffiliationNoteFields {
   return {
     id: nextId(),
     expected_revision: 0,

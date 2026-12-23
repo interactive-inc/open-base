@@ -2,13 +2,9 @@ import type { CreateSystemPasswordResetChallengeAdapter } from "@open-base/core/
 import type { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/password-reset-email.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PasswordResetRequestApplicationError } from "@open-base/core/system/identity/application/errors"
-import { hashPasswordResetToken } from "@open-base/core/system/identity/lib/hash-password-reset-token"
-import { generateOpaqueToken } from "@open-base/core/system/identity/lib/generate-opaque-token"
+import { PasswordResetTokenValue } from "@open-base/core/system/identity/domain/values/password-reset-token.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import type {
-  SystemEmailContext,
-  SystemRequestAudit,
-} from "@open-base/core/system/identity/lib/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
 
 type Recipient = Readonly<{
   accountId: string
@@ -26,7 +22,7 @@ type Props = Readonly<{
   recipient: Recipient | null
   auditContext: SystemRequestAudit
   /** 配備のメールの送信の設定。 */
-  mail: SystemEmailContext
+  mail: Parameters<PasswordResetEmailAdapter["send"]>[0]
   /** 応答の後も処理を継続させる。受け取るtaskは失敗してもrejectしない。 */
   runAfterResponse: (task: Promise<void>) => void
 }>
@@ -69,8 +65,8 @@ export class CreatePasswordResetChallenge {
 
   private async issue(props: Props, recipient: Recipient): Promise<void | Error> {
     const now = this.c.var.now()
-    const rawToken = generateOpaqueToken()
-    const tokenHash = await hashPasswordResetToken(rawToken)
+    const token = PasswordResetTokenValue.generate()
+    const tokenHash = await token.hash()
 
     if (tokenHash instanceof Error) {
       return new PasswordResetRequestApplicationError(tokenHash)
@@ -104,7 +100,7 @@ export class CreatePasswordResetChallenge {
     const emailResult = await this.deps.emails.send(props.mail, {
       to: recipient.email,
       origin: props.origin,
-      token: rawToken,
+      token: token.value,
     })
 
     if (emailResult instanceof Error) {

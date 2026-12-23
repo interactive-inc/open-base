@@ -1,0 +1,18 @@
+/** 人事の発令の種類。`initial_state` は記録を始めた時点の状態、`employment_revised` は公開の雇用の改訂を写した記録。 */
+export type PersonnelActionKind =
+  | "hire"
+  | "rehire"
+  | "primary_assignment_started"
+  | "transferred"
+  | "concurrent_assignment_started"
+  | "assignment_ended"
+  | "position_changed"
+  | "manager_changed"
+  | "department_responsibility_started"
+  | "department_responsibility_ended"
+  | "leave_started"
+  | "returned"
+  | "retired"
+  | "corrected"
+  | "initial_state"
+  | "employment_revised"

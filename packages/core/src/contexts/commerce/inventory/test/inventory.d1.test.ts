@@ -503,14 +503,14 @@ test("読んだ後に同じ組の増減が足されたら、確かめた入出�
     ...receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }]),
     key: key(),
   })
-  const entries = await c.inventoryEntryAdapter.readEntries({ item_id: item.id })
+  const ledger = await c.inventoryEntryAdapter.readLedger({ item_id: item.id })
   const concurrent = receiptOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }])
   await insertRaw(db, "inventory_movements", accountId, concurrent)
-  const guard = c.inventoryEntryAdapter.requireCount({ item_id: item.id }, entries.length)
+  const guard = c.inventoryEntryAdapter.requireCount({ item_id: item.id }, ledger.entries.length)
   await expect(db.batch([guard])).rejects.toThrow()
   expect(
     await db.batch([
-      c.inventoryEntryAdapter.requireCount({ item_id: item.id }, entries.length + 1),
+      c.inventoryEntryAdapter.requireCount({ item_id: item.id }, ledger.entries.length + 1),
     ]),
   ).toHaveLength(1)
 })

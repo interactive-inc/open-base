@@ -4,9 +4,9 @@ import { CompanyWorkforceResourceProjection } from "@open-base/core/company/work
 import { CompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/company-account-resource-projection"
 import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-organization-resource-projection.adapter"
 import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
-import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 export class OrganizationRevisionProjectionAdapter {
   constructor(private readonly c: Context) {}
@@ -55,7 +55,7 @@ export class OrganizationRevisionProjectionAdapter {
       return { kind: "unavailable", cause: new Error("empty organization change") }
     }
 
-    const types: ReadonlyArray<CompanyResourceType> = [
+    const types: ReadonlyArray<ResourceRevisionValue["type"]> = [
       "legal-entity",
       "site",
       "workplace",

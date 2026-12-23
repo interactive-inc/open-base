@@ -1,3 +1,4 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -7,13 +8,13 @@ import { createSystemWorkTestFixture } from "@tests/system/create-system-work-te
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { SystemHTTPException } from "@/api/http/system/errors"
-import { AccessTokenService } from "@open-base/core/system/identity/lib/access-token-service"
-import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@open-base/core/system/identity/lib/system-access-token-profile"
+import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { GET } from "@/routes/system.proposals.$number.versions.$version"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 async function fixture(subjectContext?: string) {
   const f = await createSystemWorkTestFixture()
@@ -46,7 +47,7 @@ async function fixture(subjectContext?: string) {
         evidenceKind: "qualification",
         evidenceId: "qualification:1",
         evidenceVersion: "1",
-        eligibilityDigest: proposalDigestSchema.parse("a".repeat(64)),
+        eligibilityDigest: new ProposalDigestValue({ value: "a".repeat(64) }).value,
         eligibleFrom: null,
         resolvedAt: f.clock.now,
       },
@@ -109,11 +110,12 @@ async function fixture(subjectContext?: string) {
     "86bb9cb9-9f16-4b64-865d-2e7954cf484d",
     "282b84eb-787d-4655-a88b-c072960fc970",
   ]) {
-    const token = await new AccessTokenService({ profile: SYSTEM_ACCESS_TOKEN_PROFILE }).create(
-      { accountId: account, tokenVersion: 0 },
+    const token = await new SystemAccessTokenAdapter(createContext(f.db)).issue({
+      accountId: zAccountId.parse(account),
+      tokenVersion: 0,
       secret,
-      new Date(f.claims(account).issuedAtMs),
-    )
+      now: new Date(f.claims(account).issuedAtMs),
+    })
     if (token instanceof Error) {
       throw token
     }

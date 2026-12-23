@@ -1,18 +1,25 @@
 import { SystemAttachmentPreservationHttpError } from "@/api/http/system/errors"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
-import { attachmentPreservationCommandSchema } from "@open-base/core/system/attachment/lib/attachment-preservation"
+import { attachmentPreservationInputSchema } from "@/api/http/system/attachment-preservation-input"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import { AttachmentPreservationAuthorizationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-preservation-authorization.adapter"
 import { toAttachmentPreservationHttpFailure } from "@/api/http/system/to-attachment-preservation-http-failure"
-import {
-  attachmentPreservationListResponseSchema,
-  attachmentPreservationResponseSchema,
-} from "@/api/http/system/attachment-preservation-response-schemas"
+import { attachmentPreservationSchema } from "@/api/http/system/attachment-preservation.schema"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const attachmentPreservationResponseSchema = z.strictObject({
+  preservation: attachmentPreservationSchema,
+  replayed: z.boolean(),
+})
+
+const attachmentPreservationListResponseSchema = z.strictObject({
+  preservations: z.array(attachmentPreservationSchema).max(100),
+  next_cursor: z.uuid().nullable(),
+})
 
 const parameters = z.strictObject({ attachmentId: z.string().min(1).max(64) })
 
@@ -68,13 +75,7 @@ export const POST = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   requireSystemStepUp,
   zValidator("param", parameters),
-  zValidator(
-    "json",
-    attachmentPreservationCommandSchema.omit({
-      attachmentId: true,
-      actorAccountId: true,
-    }),
-  ),
+  zValidator("json", attachmentPreservationInputSchema),
   async (context) => {
     const now = context.var.now()
     const authorization = new AttachmentPreservationAuthorizationAdapter(context)

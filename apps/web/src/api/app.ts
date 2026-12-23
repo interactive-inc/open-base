@@ -883,5 +883,3 @@ export const app = createAppBase()
   .route("/", routePart33)
   .route("/", routePart34)
   .route("/", routePart35)
-
-export type AppType = typeof app

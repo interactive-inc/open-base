@@ -2,7 +2,6 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { ArticleRepository } from "@open-base/core/knowledge/document/infrastructure/repositories/article.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
 
 type Deps = Readonly<{
   articleRepository: ArticleRepository
@@ -32,7 +31,7 @@ export class DeleteArticle {
       return new NotFoundError("article_not_found")
     }
 
-    if (ArticleEntity.isDecision(latest.snapshot.content)) {
+    if (latest.content.isDecision) {
       return new ConflictError("decision_article_retained")
     }
 

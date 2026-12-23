@@ -2,15 +2,23 @@ import { AccountDirectoryReadAdapter } from "@/api/http/accounts/account-directo
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
-import {
-  DEFAULT_LIST_LIMIT,
-  MAX_LIST_LIMIT,
-  MAX_LIST_OFFSET,
-  toBoundedInt,
-} from "@/lib/to-bounded-int"
-import { zAppAccountDirectoryList } from "@/api/http/company/response-schemas"
+import { toListPage } from "@/lib/to-list-page"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+/** System Account と Company Employee を合成した管理用ディレクトリの行。 */
+const zAppAccountDirectoryItem = z.object({
+  account_id: z.string().min(1).max(255),
+  name: z.string().min(1),
+  email: z.string().email().nullable(),
+  status: z.enum(["active", "suspended", "locked"]),
+})
+
+/** 管理用アカウントディレクトリ一覧。 */
+const zAppAccountDirectoryList = z.object({
+  data: z.array(zAppAccountDirectoryItem),
+  total: z.number().int().nonnegative(),
+})
 
 const querySchema = z.object({
   status: z.enum(["active", "suspended", "locked"]).optional(),
@@ -33,18 +41,7 @@ export const GET = factory.createHandlers(
 
     const query = context.req.valid("query")
     const status = query.status ?? null
-    const limit = toBoundedInt({
-      raw: query.limit,
-      fallback: DEFAULT_LIST_LIMIT,
-      min: 1,
-      max: MAX_LIST_LIMIT,
-    })
-    const offset = toBoundedInt({
-      raw: query.offset,
-      fallback: 0,
-      min: 0,
-      max: MAX_LIST_OFFSET,
-    })
+    const { limit, offset } = toListPage({ limit: query.limit, offset: query.offset })
     const repository = new AccountDirectoryReadAdapter(context)
     const page = await repository.list({ status, limit, offset })
     if (page instanceof Error) {

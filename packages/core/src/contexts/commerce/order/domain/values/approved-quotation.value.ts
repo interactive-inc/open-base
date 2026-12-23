@@ -1,4 +1,4 @@
-import { type Agreement, agreementRules } from "@open-base/core/commerce/order/lib/agreement-rules"
+import { OrderAgreementValue } from "@open-base/core/commerce/order/domain/values/order-agreement.value"
 import type { OrderChangeValue } from "@open-base/core/commerce/order/domain/values/order-change.value"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 
@@ -25,7 +25,7 @@ export class ApprovedQuotationValue {
   }
 
   /** 依頼が指す見積の版と申請番号が承認と一致するときだけ、合意した条件を返す。 */
-  agreementFor(change: OrderChangeValue): Agreement | null {
+  agreementFor(change: OrderChangeValue): OrderAgreementValue | null {
     if (
       this.payload.quotation_id !== change.quotationId ||
       this.payload.quotation_revision !== change.quotationRevision ||
@@ -34,7 +34,7 @@ export class ApprovedQuotationValue {
       return null
     }
 
-    const agreement = agreementRules.schema.parse(JSON.parse(this.payload.quotation_terms))
+    const agreement = new OrderAgreementValue(JSON.parse(this.payload.quotation_terms))
 
     return agreement.currency === this.payload.currency &&
       agreement.total_minor === this.payload.total_minor

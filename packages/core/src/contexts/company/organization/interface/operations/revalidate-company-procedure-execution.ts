@@ -3,8 +3,8 @@ import { SystemProposals } from "@open-base/core/system/workflow/interface/queri
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
 import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import {
   CompanyForbiddenError,
@@ -14,7 +14,7 @@ import {
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type Input = Readonly<{
   applicationId: number
@@ -239,7 +239,7 @@ export class RevalidateCompanyProcedureExecution {
       var: { ...this.c.var, now: () => executedAt },
     }).find({
       kind: "by_account",
-      accountId: restoreOpaqueWorkforceId("system_account", accountId),
+      accountId: WorkforceIdValue.restoreOpaque("system_account", accountId),
     })
 
     if (!links.ok) {

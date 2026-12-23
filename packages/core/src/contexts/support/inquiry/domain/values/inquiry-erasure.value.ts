@@ -1,10 +1,11 @@
 import { z } from "zod"
-import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
+
+const id = z.uuid().lowercase()
 
 type Props = Readonly<{ inquiry_id: string; basis: "retention_expired" | "individual_number" }>
 
 const schema = z.strictObject({
-  inquiry_id: inquiryFieldsRules.id,
+  inquiry_id: id,
   basis: z.enum(["retention_expired", "individual_number"]),
 })
 

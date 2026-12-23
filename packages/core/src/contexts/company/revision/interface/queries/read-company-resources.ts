@@ -6,17 +6,13 @@ import {
 } from "@open-base/core/database/schema/company/revision"
 import { sql, type SQL } from "drizzle-orm"
 import type { ReferencePeriod } from "@open-base/core/company/revision/domain/values/reference-period.value"
-import {
-  type CompanyJsonObject,
-  ResourceRevisionValue,
-} from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 
-export type CompanyResourceQuery = Readonly<{
+type CompanyResourceQuery = Readonly<{
   organizationId: string
-  types: ReadonlyArray<CompanyResourceType>
+  types: ReadonlyArray<ResourceRevisionValue["type"]>
   ids?: ReadonlyArray<string>
   codes?: ReadonlyArray<string>
   /** 雇用の版を確定した後、その版の従業員で絞る。 */
@@ -358,7 +354,7 @@ export class ReadCompanyResources {
 
   private async findResourceHistory(
     organizationId: string,
-    types: ReadonlyArray<CompanyResourceType>,
+    types: ReadonlyArray<ResourceRevisionValue["type"]>,
     revision: number,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
     const history = await toD1Statement(
@@ -456,7 +452,7 @@ export class ReadCompanyResources {
       state: row.state,
       effectiveFrom: row.effective_from as CalendarDate,
       effectiveTo: row.effective_to as CalendarDate | null,
-      attributes: attributes as CompanyJsonObject,
+      attributes: { ...attributes },
     })
   }
 }

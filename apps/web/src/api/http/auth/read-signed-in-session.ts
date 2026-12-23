@@ -1,5 +1,5 @@
 import type { SignInMethod } from "./sign-in-method"
-import type { SystemSignedInSession } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
+import type { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import { readSessionAuthenticatedAt } from "@/api/http/auth/read-session-authenticated-at"
 
 type BetterAuthState = Readonly<{
@@ -21,7 +21,7 @@ type BetterAuthState = Readonly<{
 export function readSignedInSession(
   state: BetterAuthState | null,
   selectedMethod?: SignInMethod | null,
-): SystemSignedInSession | null {
+): ReturnType<SystemSignedInSessionChannel<object>["read"]> {
   if (state === null) {
     return null
   }

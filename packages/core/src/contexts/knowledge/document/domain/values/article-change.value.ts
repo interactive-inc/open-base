@@ -1,12 +1,13 @@
 import { z } from "zod"
-import { articleRules } from "@open-base/core/knowledge/document/lib/article-rules"
+import { omitKeys } from "@open-base/core/lib/utils"
+import { ArticleContentValue } from "@open-base/core/knowledge/document/domain/values/article-content.value"
 
 type Props = Readonly<{
   id: string
   expected_revision: number
   action: "draft" | "publish" | "verify" | "dispute" | "withdraw"
   content?:
-    | {
+    | Readonly<{
         kind:
           | "document"
           | "rule"
@@ -31,80 +32,66 @@ type Props = Readonly<{
           locator: string
           relation: "supports" | "disputes" | "answers" | "replaces"
         }[]
-      }
+      }>
     | undefined
   reason?: string | undefined
 }>
 
-const text = z.string().trim().min(1).max(200)
-
-const contentSchema = z
-  .strictObject({
-    kind: z.enum([
-      "document",
-      "minutes",
-      "procedure",
-      "rule",
-      "decision",
-      "report",
-      "issue",
-      "proposal",
-      "summary",
-    ]),
-    name: text,
-    body: z.string().trim().min(1).max(12000),
-    origin: z.enum(["authored", "observation", "statement", "inference"]),
-    attribution: text,
-    subject: text,
-    effective_from: z.iso.date(),
-    effective_until: z.iso.date().nullable(),
-    readers: z.array(z.uuid().lowercase()).max(50),
-    sources: z
-      .array(
-        z.strictObject({
-          id: z.uuid().lowercase(),
-          revision: z.number().int().positive(),
-          locator: text,
-          relation: z.enum(["supports", "disputes", "answers", "replaces"]),
-        }),
-      )
-      .max(12),
-  })
-  .refine(articleRules.isWellFormedContent)
-
-const schema = z
-  .strictObject({
+/** 利用者が送る資料の一つの版。下書きだけが内容を持ち、公開、確認、異議、撤回は前の版の内容に対して行う。 */
+export class ArticleChangeValue {
+  private static readonly schema = z.strictObject({
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().nonnegative().max(2147483646),
     action: z.enum(["draft", "publish", "verify", "dispute", "withdraw"]),
-    content: contentSchema.optional(),
     /** 理由。省ける。書いたときは版に残す。決定の記録（`decision`）は省けない。 */
     reason: z.string().trim().min(1).max(500).optional(),
   })
-  .refine(articleRules.isWellFormedChange)
 
-export class ArticleChangeValue {
   readonly id
   readonly expected_revision
   readonly action
-  declare readonly content?: Props["content"]
+  declare readonly content?: ArticleContentValue
   declare readonly reason?: Props["reason"]
 
   constructor(props: Props) {
-    const value = schema.parse(props)
+    const value = ArticleChangeValue.schema.parse(omitKeys(props, ["content"]))
 
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.action = value.action
 
-    if (value.content !== undefined) {
-      this.content = value.content
+    if (props.content !== undefined) {
+      this.content = new ArticleContentValue(props.content)
     }
 
     if (value.reason !== undefined) {
       this.reason = value.reason
     }
 
+    if (!ArticleChangeValue.isWellFormed(this)) {
+      throw new Error("invalid article")
+    }
+
     Object.freeze(this)
+  }
+
+  /** 下書きだけが内容を持ち、自分を出典に挙げないか。 */
+  static isWellFormed(
+    this: void,
+    props: Readonly<{
+      id: string
+      action: string
+      content?: Readonly<{ sources: ReadonlyArray<{ id: string }> }> | undefined
+    }>,
+  ) {
+    return (
+      (props.action === "draft") === (props.content !== undefined) &&
+      !props.content?.sources.some((source) => source.id === props.id)
+    )
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
   }
 }

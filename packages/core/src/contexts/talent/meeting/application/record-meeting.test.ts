@@ -1,7 +1,8 @@
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ConflictError } from "@open-base/core/lib/errors"
 import { RecordMeeting } from "@open-base/core/talent/meeting/application/record-meeting"
-import type { MeetingEntity } from "@open-base/core/talent/meeting/domain/entities/meeting.entity"
+import { MeetingEntity } from "@open-base/core/talent/meeting/domain/entities/meeting.entity"
+import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
 import { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
 import { expect, test } from "vitest"
 
@@ -21,24 +22,15 @@ const session = { key: "key", employeeId, now: new Date("2027-01-01T00:00:00Z") 
 
 function fake(isRecorded: boolean) {
   const saved: MeetingEntity[] = []
-  const recorded = {
-    revision: 1,
-    snapshot: {
-      id: meeting.id,
-      expected_revision: 0,
-      employee_id: employeeId,
-      command: meeting,
-      name: meeting.name,
-      partner_id: meeting.partner_id,
-      status: "scheduled" as const,
-    },
-  }
+  const recorded = new MeetingEntity({
+    version: new MeetingChangeValue(meeting),
+    employeeId,
+  })
   const useCase = new RecordMeeting(unitContext, {
     meetingRepository: repositoryFake(MeetingRepository, {
       load: async () => ({
         replay: isRecorded ? recorded : null,
-        previous: null,
-        recordedAt: undefined,
+        latest: null,
       }),
       save: async (entity: MeetingEntity) => {
         saved.push(entity)

@@ -6,7 +6,6 @@ import { ReadSystemWorkflowReferences } from "@open-base/core/system/workflow/in
 import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
-import { personnelActionInputSchema } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import {
   CompanyUnexpectedError,
@@ -14,7 +13,8 @@ import {
   CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
 type Props = Readonly<
   { session: CompanyPersonnelSession } & ({ id: string } | { applicationId: number })
@@ -131,10 +131,10 @@ export class FindPersonnelActionRequest {
         )
       }
 
-      const action = personnelActionInputSchema.safeParse(payload)
+      const action = PersonnelActionInputValue.create(payload)
 
       if (
-        !action.success ||
+        action instanceof Error ||
         row.system_proposal_series_id === null ||
         row.system_proposal_series_id !== workflow.seriesId ||
         row.payload_fingerprint === null ||
@@ -156,7 +156,7 @@ export class FindPersonnelActionRequest {
         targetEmployeeName: row.target_employee_name,
         targetDepartmentCode: row.target_department_code,
         kind: row.kind,
-        action: action.data,
+        action: action.action,
         payloadFingerprint: row.payload_fingerprint,
         requestedByEmployeeId: row.requested_by_employee_id,
         requestedByEmployeeCode: row.requested_by_employee_code,

@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { targetProbabilityInputSchema } from "@/api/http/commerce/target-input"
+import { targetProbabilityInputSchema } from "@/api/http/commerce/target-probability-input"
 import { RecordTargetProbability } from "@open-base/core/commerce/target/application/record-target-probability"
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 

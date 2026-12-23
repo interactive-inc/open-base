@@ -1,10 +1,11 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { ShiftRepository } from "@open-base/core/attendance/shift/infrastructure/repositories/shift.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { ShiftEntity } from "@open-base/core/attendance/shift/domain/entities/shift.entity"
+import { ShiftChangeValue } from "@open-base/core/attendance/shift/domain/values/shift-change.value"
 
 type Deps = Readonly<{
   shiftRepository: ShiftRepository
@@ -47,31 +48,30 @@ export class RecordShift {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "accountId",
-      "procedure",
-      "submission",
-      "employeeId",
-      "now",
-      "zone",
-    ])
+    const command = new ShiftChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      reason: props.reason,
+      action: props.action,
+      application_number: props.application_number,
+      correction: props.correction,
+    })
 
     const loaded = await this.deps.shiftRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot.command, change)
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.previous ? loaded.previous.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("stale_shift_revision")
     }
 
     const approval =
       props.action === "apply" &&
-      loaded.previous?.approval_payload &&
+      loaded.latest?.approvalPayload &&
       loaded.recordedAt &&
       props.application_number
         ? ApprovedSubmission.verify({
@@ -92,17 +92,20 @@ export class RecordShift {
       return new ConflictError("attendance_approval_invalid", undefined, { cause: approval })
     }
 
-    const entity = ShiftEntity.change(
-      loaded.previous,
-      change,
-      props.employeeId,
-      props.now,
-      props.zone,
-      approval,
-    )
+    const shift = loaded.latest
+      ? loaded.latest.change(command, {
+          employeeId: props.employeeId,
+          now: props.now,
+          approval,
+        })
+      : ShiftEntity.open(command, {
+          employeeId: props.employeeId,
+          now: props.now,
+          zone: props.zone,
+        })
 
-    return entity
-      ? this.deps.shiftRepository.save(entity, props.key)
+    return shift
+      ? this.deps.shiftRepository.save(shift, props.key)
       : new ConflictError("invalid_shift_transition")
   }
 }

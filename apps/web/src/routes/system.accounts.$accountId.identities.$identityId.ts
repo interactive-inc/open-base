@@ -1,6 +1,6 @@
 /** /system/accounts/:accountId/identities/:identityId */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
   SystemIdentityNotFoundError,
@@ -9,14 +9,17 @@ import {
   SystemLastActiveIdentityError,
   SystemLastRootIdentityError,
 } from "@/api/http/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-identity-catalog.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
+import { z } from "zod"
+
+const zIdentityId = z.uuid().brand<"IdentityId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization permission iam:read - 一つのIdentity bindingと公開profileだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
@@ -98,9 +101,9 @@ export const DELETE = systemFactory.createHandlers(
     if (beforeJson instanceof Error) {
       throw new SystemIdentityUnavailableError()
     }
-    const auditEvent = createAuditEvent(context.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
-      action: SYSTEM_AUDIT_ACTIONS.systemIdentityRevoked,
+      action: new SystemAuditActionValue({ name: "systemIdentityRevoked" }).value,
       targetType: "system:identity",
       targetId: identity.binding.id,
       outcome: "succeeded",

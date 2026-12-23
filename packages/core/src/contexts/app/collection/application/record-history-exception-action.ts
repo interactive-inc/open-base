@@ -1,8 +1,6 @@
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
-import type {
-  HistoryExceptionRepository,
-  ExceptionAccess,
-} from "@open-base/core/app/collection/infrastructure/repositories/history-exception.repository"
+import type { HistoryExceptionRepository } from "@open-base/core/app/collection/infrastructure/repositories/history-exception.repository"
+import type { ExceptionAccess } from "@open-base/core/app/collection/infrastructure/repositories/exception-access"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AuditNoticeAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-notice.adapter"
 import { omitKeys } from "@open-base/core/lib/utils"

@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IncidentReportEntity } from "@open-base/core/compliance/incident/domain/entities/incident-report.entity"
+import { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
 
 type Deps = Readonly<{
   incidentsRepository: IncidentRepository
@@ -40,11 +41,12 @@ export class RecordIncidentReport {
   }
 
   async execute(props: Props) {
+    const command = new IncidentReportChange(omitKeys(props, ["key", "now", "decidedByHuman"]))
     const loaded = await this.deps.reportsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "now", "decidedByHuman"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.isSameAs(command)
+        ? { id: props.id, revision: 1 }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -63,12 +65,11 @@ export class RecordIncidentReport {
         ? { corrected: null, alreadyCorrected: false }
         : await this.deps.reportsRepository.readCorrected(props.corrects_id)
 
-    const report = IncidentReportEntity.append(omitKeys(props, ["key", "now", "decidedByHuman"]), {
+    const report = IncidentReportEntity.append(command, {
       now: props.now,
       decidedByHuman: props.decidedByHuman,
       status: state.incident.status,
-      incidentRevision: state.revision,
-      discoveredAt: state.incident.discovered_at,
+      discoveredAt: state.incident.discoveredAt,
       ...correction,
     })
 
@@ -76,6 +77,6 @@ export class RecordIncidentReport {
       return report
     }
 
-    return this.deps.reportsRepository.save(report, props.key)
+    return this.deps.reportsRepository.save(report, props.key, state.revision)
   }
 }

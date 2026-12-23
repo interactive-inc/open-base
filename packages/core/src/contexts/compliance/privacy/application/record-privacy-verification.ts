@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { PrivacyVerificationRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-verification.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { PrivacyVerificationValue } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
 import { PrivacyVerificationEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-verification.entity"
 
 type Deps = Readonly<{
@@ -43,12 +44,12 @@ export class RecordPrivacyVerification {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "now", "recordedByHuman"])
+    const command = new PrivacyVerificationValue(omitKeys(props, ["key", "now", "recordedByHuman"]))
     const loaded = await this.deps.verificationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.isSameAs(command)
+        ? { id: props.id, revision: 1 }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -63,9 +64,7 @@ export class RecordPrivacyVerification {
     }
 
     const verification = PrivacyVerificationEntity.record(command, {
-      requestRevision: state.revision,
-      status: state.request.status,
-      hasAgent: state.request.agent !== null,
+      request: state.request,
       now: props.now,
       recordedByHuman: props.recordedByHuman,
     })
@@ -74,6 +73,6 @@ export class RecordPrivacyVerification {
       return verification
     }
 
-    return this.deps.verificationsRepository.save(verification, props.key)
+    return this.deps.verificationsRepository.save(verification, props.key, state.revision)
   }
 }

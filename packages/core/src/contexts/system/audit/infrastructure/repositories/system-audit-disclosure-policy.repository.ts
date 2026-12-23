@@ -1,4 +1,3 @@
-import { auditDisclosurePolicyFields } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy-fields"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -8,7 +7,7 @@ import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operat
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 /** 入口が確かめた管理資格の証明。参照と公開のたびに、同じバッチで先に検査し直す。 */
-export type SystemAuditDisclosurePolicyAuthorization = Readonly<{
+type Authorization = Readonly<{
   assertions: ReadonlyArray<D1PreparedStatement>
 }>
 
@@ -18,7 +17,7 @@ export class SystemAuditDisclosurePolicyRepository {
     Object.freeze(this)
   }
 
-  async findCommand(authorization: SystemAuditDisclosurePolicyAuthorization, commandId: string) {
+  async findCommand(authorization: Authorization, commandId: string) {
     return this.read(
       authorization,
       toD1Statement(
@@ -30,7 +29,7 @@ export class SystemAuditDisclosurePolicyRepository {
     )
   }
 
-  async findCurrent(authorization: SystemAuditDisclosurePolicyAuthorization, scope: string) {
+  async findCurrent(authorization: Authorization, scope: string) {
     return this.read(
       authorization,
       toD1Statement(
@@ -43,7 +42,7 @@ export class SystemAuditDisclosurePolicyRepository {
   }
 
   private async read(
-    authorization: SystemAuditDisclosurePolicyAuthorization,
+    authorization: Authorization,
     statement: D1PreparedStatement,
   ): Promise<SystemAuditDisclosurePolicyEntity | null | Error> {
     try {
@@ -76,7 +75,7 @@ export class SystemAuditDisclosurePolicyRepository {
   }
 
   async append(
-    authorization: SystemAuditDisclosurePolicyAuthorization,
+    authorization: Authorization,
     entity: SystemAuditDisclosurePolicyEntity,
     before: SystemAuditDisclosurePolicyEntity | null,
   ): Promise<void | SystemAuditDisclosureError> {
@@ -86,8 +85,6 @@ export class SystemAuditDisclosurePolicyRepository {
       return new SystemAuditDisclosureError("invalid", audit)
     }
 
-    const value = auditDisclosurePolicyFields(entity)
-
     try {
       const statements = [
         ...authorization.assertions,
@@ -96,7 +93,7 @@ export class SystemAuditDisclosurePolicyRepository {
           this.c.env.DB,
           sql`INSERT INTO system_audit_disclosure_policy_revisions
         (id, scope, revision, command_id, enabled, allowed_fields_json, allowed_target_types_json, allowed_purposes_json, expires_at, reason, actor_account_id, recorded_at, audit_event_id)
-        VALUES (${this.c.var.uuid()}, ${value.scope}, ${value.revision}, ${value.commandId}, ${value.enabled ? 1 : 0}, ${JSON.stringify(value.allowedFields)}, ${value.allowedTargetTypes === null ? null : JSON.stringify(value.allowedTargetTypes)}, ${value.allowedPurposes === null ? null : JSON.stringify(value.allowedPurposes)}, ${value.expiresAt === null ? null : Date.parse(value.expiresAt)}, ${value.reason}, ${value.actorAccountId}, ${Date.parse(value.recordedAt)}, ${value.auditEventId})`,
+        VALUES (${this.c.var.uuid()}, ${entity.scope}, ${entity.revision}, ${entity.commandId}, ${entity.enabled ? 1 : 0}, ${JSON.stringify(entity.allowedFields)}, ${entity.allowedTargetTypes === null ? null : JSON.stringify(entity.allowedTargetTypes)}, ${entity.allowedPurposes === null ? null : JSON.stringify(entity.allowedPurposes)}, ${entity.expiresAt === null ? null : Date.parse(entity.expiresAt)}, ${entity.reason}, ${entity.actorAccountId}, ${Date.parse(entity.recordedAt)}, ${entity.auditEventId})`,
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
       ]

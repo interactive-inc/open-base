@@ -7,7 +7,7 @@ import { ReadShareholderRegister } from "@open-base/core/governance/shareholder/
 import {
   lineOf,
   movementOf,
-  registerOf,
+  versionsOf,
   shareClassOf,
   shareholderOf,
 } from "@open-base/core/governance/shareholder/test/shareholder.test-support"
@@ -16,7 +16,7 @@ function fake() {
   const common = shareClassOf()
   const alice = shareholderOf()
   const acme = shareholderOf({ kind: "corporation", name: "Example Holdings" })
-  const register = registerOf({
+  const register = versionsOf({
     classes: [[common]],
     shareholders: [[alice], [acme]],
     movements: [

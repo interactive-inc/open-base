@@ -1,4 +1,4 @@
-import { WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import type { WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 
 type WhistleblowingReportIdentity =
   | { type: "anonymous" }
@@ -59,17 +59,16 @@ export class WhistleblowingReportEntity {
 
     return date.toISOString().slice(0, 10)
   }
-  static receive(input: WhistleblowingSubmissionValue): WhistleblowingReportEntity {
-    const next = new WhistleblowingSubmissionValue(input)
 
+  static receive(submission: WhistleblowingSubmissionValue): WhistleblowingReportEntity {
     return new WhistleblowingReportEntity({
-      kind: next.kind,
-      identity: next.identity,
-      relationship: next.relationship,
-      subject: next.subject,
-      body: next.body,
-      personnelActionIds: next.personnel_action_ids,
-      sensitiveInformationConsent: next.sensitive_information_consent,
+      kind: submission.kind,
+      identity: submission.identity,
+      relationship: submission.relationship,
+      subject: submission.subject,
+      body: submission.body,
+      personnelActionIds: submission.personnel_action_ids,
+      sensitiveInformationConsent: submission.sensitive_information_consent,
     })
   }
 }

@@ -1,14 +1,3 @@
-/** CLIがデバイス認証で名乗るclient ID。MCPはCLIのログインを共有する。 */
-export const BASE_CLI_CLIENT_ID = "base-cli"
-
-/** OIDCのサインインを受け取るBetter Authのendpoint。 */
-export const OIDC_CALLBACK_PATH = "/oidc/callback"
-
-/** CLIのサインインをブラウザへ引き継ぐBetter Authのendpoint。 */
-export const CLI_BROWSER_CODE_PATH = "/cli/browser-code"
-
-export const CLI_BROWSER_CALLBACK_PATH = "/cli/callback"
-
 type AuthSessionMethod = "password" | "passkey" | "oidc" | "device"
 
 /**
@@ -23,11 +12,11 @@ export function readAuthSessionMethod(path: string | undefined): AuthSessionMeth
   if (path === "/sign-in/email") {
     return "password"
   }
-  if (path === OIDC_CALLBACK_PATH) {
+  if (path === "/oidc/callback") {
     return "oidc"
   }
   // CLIから引き継いだセッションは、デバイス認証と同じく委任として扱い、直前の本人確認に使わせない。
-  if (path === "/device/token" || path === CLI_BROWSER_CALLBACK_PATH) {
+  if (path === "/device/token" || path === "/cli/callback") {
     return "device"
   }
   return null

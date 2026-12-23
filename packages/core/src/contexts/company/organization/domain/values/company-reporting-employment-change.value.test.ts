@@ -3,7 +3,7 @@ import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/v
 import { CompanyReportingEmploymentChangeValue } from "@open-base/core/company/organization/domain/values/company-reporting-employment-change.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 function version(
   revision: number,
@@ -12,7 +12,7 @@ function version(
   state: "active" | "void" = "active",
 ) {
   const resource = ResourceRevisionValue.create({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "reporting-relation",
     id: "reporting:one",
     revision,

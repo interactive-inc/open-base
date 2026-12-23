@@ -10,7 +10,7 @@ import {
 import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 // @authorization permission - company:read capabilityで組織所属者を読む
 export const GET = companyFactory.createHandlers(
@@ -25,7 +25,7 @@ export const GET = companyFactory.createHandlers(
       throw new CompanyAuthenticationRequiredError()
     }
     if (
-      !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
       !actor.hasCapability("company:read")
     ) {
       throw new CompanyReadForbiddenError()

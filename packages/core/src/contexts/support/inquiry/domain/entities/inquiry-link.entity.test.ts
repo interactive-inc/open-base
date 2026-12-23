@@ -1,5 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
+import { InquiryLinkValue } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
 import { InquiryLinkEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-link.entity"
 import {
   corporateNumber,
@@ -7,7 +8,26 @@ import {
   linkOf,
   organizationId,
   personId,
+  savedInquiryOf,
+  savedLinkOf,
 } from "@open-base/core/support/inquiry/test/inquiry.test-support"
+
+type Fields = ReturnType<typeof linkOf>
+type Evidence = Omit<Parameters<typeof InquiryLinkEntity.open>[1], "inquiry">
+
+/** 前の版があれば続きの版を、無ければ最初の版を作る。 */
+function change(
+  previous: Fields | null,
+  input: Fields,
+  linked: ReturnType<typeof inquiryOf>,
+  evidence: Evidence,
+) {
+  const command = new InquiryLinkValue(input)
+  const context = { ...evidence, inquiry: savedInquiryOf(linked) }
+  return previous
+    ? savedLinkOf(previous).change(command, context)
+    : InquiryLinkEntity.open(command, context)
+}
 
 const inquiry = inquiryOf()
 const human = { confirmedByHuman: true, organizationCorporateNumber: null }
@@ -21,31 +41,26 @@ const byNumber = (id = inquiry.id) =>
 
 test("人の確認による確定は人の本人だけができ、代理のAIは提案だけができる", () => {
   const link = linkOf(inquiry.id)
-  expect(InquiryLinkEntity.change(null, link, inquiry, human)).toBeInstanceOf(InquiryLinkEntity)
-  const inquiryLinkHumanConfirmationRequired = InquiryLinkEntity.change(
-    null,
-    link,
-    inquiry,
-    delegated,
-  )
+  expect(change(null, link, inquiry, human)).toBeInstanceOf(InquiryLinkEntity)
+  const inquiryLinkHumanConfirmationRequired = change(null, link, inquiry, delegated)
   expect(inquiryLinkHumanConfirmationRequired).toBeInstanceOf(ConflictError)
   expect(inquiryLinkHumanConfirmationRequired).toMatchObject({
     code: "inquiry_link_human_confirmation_required",
   })
-  expect(
-    InquiryLinkEntity.change(null, { ...link, status: "proposed" }, inquiry, delegated),
-  ).toBeInstanceOf(InquiryLinkEntity)
+  expect(change(null, { ...link, status: "proposed" }, inquiry, delegated)).toBeInstanceOf(
+    InquiryLinkEntity,
+  )
 })
 
 test("法人番号の一致による確定は、名乗った番号と組織の番号が同じときだけ", () => {
   const link = byNumber()
   expect(
-    InquiryLinkEntity.change(null, link, inquiry, {
+    change(null, link, inquiry, {
       confirmedByHuman: false,
       organizationCorporateNumber: corporateNumber,
     }),
   ).toBeInstanceOf(InquiryLinkEntity)
-  const inquiryLinkCorporateNumberMismatch = InquiryLinkEntity.change(null, link, inquiry, {
+  const inquiryLinkCorporateNumberMismatch = change(null, link, inquiry, {
     confirmedByHuman: true,
     organizationCorporateNumber: "7000000000002",
   })
@@ -56,27 +71,17 @@ test("法人番号の一致による確定は、名乗った番号と組織の�
   const unnumbered = inquiryOf({
     requester: { type: "unknown", name: "Example", address: null, corporate_number: null },
   })
-  const inquiryLinkCorporateNumberMissing = InquiryLinkEntity.change(
-    null,
-    byNumber(unnumbered.id),
-    unnumbered,
-    {
-      confirmedByHuman: true,
-      organizationCorporateNumber: corporateNumber,
-    },
-  )
+  const inquiryLinkCorporateNumberMissing = change(null, byNumber(unnumbered.id), unnumbered, {
+    confirmedByHuman: true,
+    organizationCorporateNumber: corporateNumber,
+  })
   expect(inquiryLinkCorporateNumberMissing).toBeInstanceOf(ConflictError)
   expect(inquiryLinkCorporateNumberMissing).toMatchObject({
     code: "inquiry_link_corporate_number_missing",
   })
   expect(() => linkOf(inquiry.id, { basis: "corporate_number_match" })).not.toThrow()
   expect(() =>
-    InquiryLinkEntity.change(
-      null,
-      linkOf(inquiry.id, { basis: "corporate_number_match" }),
-      inquiry,
-      human,
-    ),
+    change(null, linkOf(inquiry.id, { basis: "corporate_number_match" }), inquiry, human),
   ).toThrow()
 })
 
@@ -87,26 +92,17 @@ test("提案は確定か却下へ、確定は取り下げだけへ進み、相�
     expected_revision: from.expected_revision + 1,
     status,
   })
-  expect(InquiryLinkEntity.change(proposed, step("confirmed"), inquiry, human)).toBeInstanceOf(
-    InquiryLinkEntity,
-  )
-  expect(InquiryLinkEntity.change(proposed, step("rejected"), inquiry, delegated)).toBeInstanceOf(
-    InquiryLinkEntity,
-  )
-  const inquiryLinkTransitionInvalid = InquiryLinkEntity.change(
-    proposed,
-    step("withdrawn"),
-    inquiry,
-    human,
-  )
+  expect(change(proposed, step("confirmed"), inquiry, human)).toBeInstanceOf(InquiryLinkEntity)
+  expect(change(proposed, step("rejected"), inquiry, delegated)).toBeInstanceOf(InquiryLinkEntity)
+  const inquiryLinkTransitionInvalid = change(proposed, step("withdrawn"), inquiry, human)
   expect(inquiryLinkTransitionInvalid).toBeInstanceOf(ConflictError)
   expect(inquiryLinkTransitionInvalid).toMatchObject({ code: "inquiry_link_transition_invalid" })
   const confirmed = { ...proposed, status: "confirmed" as const }
-  expect(
-    InquiryLinkEntity.change(confirmed, step("withdrawn", confirmed), inquiry, delegated),
-  ).toBeInstanceOf(InquiryLinkEntity)
+  expect(change(confirmed, step("withdrawn", confirmed), inquiry, delegated)).toBeInstanceOf(
+    InquiryLinkEntity,
+  )
   const rejected = { ...proposed, status: "rejected" as const }
-  const inquiryLinkTransitionInvalid2 = InquiryLinkEntity.change(
+  const inquiryLinkTransitionInvalid2 = change(
     rejected,
     step("confirmed", rejected),
     inquiry,
@@ -114,7 +110,7 @@ test("提案は確定か却下へ、確定は取り下げだけへ進み、相�
   )
   expect(inquiryLinkTransitionInvalid2).toBeInstanceOf(ConflictError)
   expect(inquiryLinkTransitionInvalid2).toMatchObject({ code: "inquiry_link_transition_invalid" })
-  const inquiryLinkSubjectFixed = InquiryLinkEntity.change(
+  const inquiryLinkSubjectFixed = change(
     proposed,
     { ...step("confirmed"), target: { type: "person", person_id: inquiry.id } },
     inquiry,
@@ -122,7 +118,7 @@ test("提案は確定か却下へ、確定は取り下げだけへ進み、相�
   )
   expect(inquiryLinkSubjectFixed).toBeInstanceOf(ConflictError)
   expect(inquiryLinkSubjectFixed).toMatchObject({ code: "inquiry_link_subject_fixed" })
-  const inquiryLinkTransitionInvalid3 = InquiryLinkEntity.change(
+  const inquiryLinkTransitionInvalid3 = change(
     null,
     { ...proposed, status: "rejected" },
     inquiry,
@@ -134,7 +130,7 @@ test("提案は確定か却下へ、確定は取り下げだけへ進み、相�
 
 test("結び付けは台帳にいない相手の問い合わせに限る", () => {
   const known = inquiryOf({ requester: { type: "person", person_id: personId, contact_id: null } })
-  const inquiryRequesterNotUnknown = InquiryLinkEntity.change(null, linkOf(known.id), known, human)
+  const inquiryRequesterNotUnknown = change(null, linkOf(known.id), known, human)
   expect(inquiryRequesterNotUnknown).toBeInstanceOf(ConflictError)
   expect(inquiryRequesterNotUnknown).toMatchObject({ code: "inquiry_requester_not_unknown" })
 })

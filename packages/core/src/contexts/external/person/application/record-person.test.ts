@@ -1,18 +1,21 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
-import {
-  PersonNoteRepository,
-  type PersonNoteRecord,
-} from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
+import { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
 import { expect, test } from "vitest"
 import { RecordPerson } from "@open-base/core/external/person/application/record-person"
 import { RecordPersonNote } from "@open-base/core/external/person/application/record-person-note"
-import type { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
-import type { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
-import type { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
+import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
+import { PersonNoteChangeValue } from "@open-base/core/external/person/domain/values/person-note-change.value"
+import { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
+import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 
-const person: Readonly<PersonChangeValue> = {
+type Fields = ConstructorParameters<typeof PersonChangeValue>[0]
+type NoteFields = ConstructorParameters<typeof PersonNoteChangeValue>[0]
+
+const entityOf = (fields: Fields) => new PersonEntity({ version: new PersonChangeValue(fields) })
+
+const person: Fields = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   expected_revision: 0,
   name: "Alex Example",
@@ -20,7 +23,7 @@ const person: Readonly<PersonChangeValue> = {
   status: "active",
   reason: "Exchanged cards",
 }
-const note: PersonNoteRecord = {
+const note: NoteFields = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   expected_revision: 0,
   person_id: person.id,
@@ -29,19 +32,18 @@ const note: PersonNoteRecord = {
   reason: "Meeting memo",
 }
 
-function people(state: {
-  latest?: Readonly<PersonChangeValue>
-  replay?: { snapshot: Readonly<PersonChangeValue>; revision: number }
-  holders?: PersonChangeValue[]
-}) {
+function people(state: { latest?: Fields; replay?: Fields; holders?: Fields[] }) {
   const saved: PersonEntity[] = []
   const context = {
     peopleRepository: repositoryFake(PersonRepository, {
-      load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
-      findByLinks: async () => state.holders ?? [],
+      load: async () => ({
+        replay: state.replay ? entityOf(state.replay) : null,
+        latest: state.latest ? entityOf(state.latest) : null,
+      }),
+      findByLinks: async () => (state.holders ?? []).map(entityOf),
       save: async (entity: PersonEntity) => {
         saved.push(entity)
-        return { id: entity.id, revision: entity.baseRevision + 1 }
+        return { id: entity.id, revision: entity.revision }
       },
     }),
   }
@@ -61,7 +63,7 @@ test("人物の版を足し、再送は保存済みの版を返し、内容が�
     revision: 1,
   })
   expect(saved).toHaveLength(1)
-  const replayed = people({ replay: { snapshot: person, revision: 1 }, latest: person })
+  const replayed = people({ replay: person, latest: person })
   expect(
     await new RecordPerson(unitContext, replayed.context).execute({
       ...person,
@@ -95,7 +97,7 @@ test("人物の版を足し、再送は保存済みの版を返し、内容が�
 test("メモの最初の版では人物の記録を確かめ、訂正では確かめ直さない", async () => {
   const asked: string[] = []
   const saved: PersonNoteEntity[] = []
-  const context = (exists: boolean, latest: PersonNoteRecord | null) => ({
+  const context = (exists: boolean, latest: NoteFields | null) => ({
     peopleRepository: repositoryFake(PersonRepository, {
       exists: async () => {
         asked.push("person")
@@ -103,10 +105,15 @@ test("メモの最初の版では人物の記録を確かめ、訂正では確�
       },
     }),
     notesRepository: repositoryFake(PersonNoteRepository, {
-      load: async () => ({ replay: null, latest }),
+      load: async () => ({
+        replay: null,
+        latest: latest
+          ? new PersonNoteEntity({ version: new PersonNoteChangeValue(latest) })
+          : null,
+      }),
       save: async (entity: PersonNoteEntity) => {
         saved.push(entity)
-        return { id: entity.id, revision: entity.baseRevision + 1 }
+        return { id: entity.id, revision: entity.revision }
       },
     }),
   })
@@ -158,7 +165,7 @@ test("別の人物の最新の版が持つ外部リンクは持てず、省い�
     key: "key",
     internalEmails: [],
   })
-  expect(own.saved[0]).toMatchObject({ aliases: ["A. Example"], links: [mail] })
+  expect(own.saved[0]?.version).toMatchObject({ aliases: ["A. Example"], links: [mail] })
 })
 
 test("新しく持たせるメールアドレスが社内の人のものなら拒否し、前の版が持つものは確かめ直さない", async () => {
@@ -203,7 +210,7 @@ test("新しく持たせるメールアドレスが社内の人のものなら�
 test("保存した後に社内の人のメールアドレスになっても、同じ冪等キーの再送は保存済みの版を返す", async () => {
   const staff = { kind: "email", id: "staff@example.com" }
   const command = { ...person, aliases: [], links: [staff] }
-  const replayed = people({ replay: { snapshot: command, revision: 1 }, latest: command })
+  const replayed = people({ replay: command, latest: command })
   expect(
     await new RecordPerson(unitContext, replayed.context).execute({
       ...command,

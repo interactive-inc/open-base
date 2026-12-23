@@ -1,37 +1,8 @@
-import {
-  type ApplicationError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "@open-base/core/lib/errors"
-import { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
-import type { WrittenResolutionVersion } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
-import {
-  writtenResolutionStateRules,
-  type StoredWrittenConsent,
-} from "@open-base/core/governance/resolution/lib/written-resolution-state-rules"
+import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
+import type { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
+import type { WrittenResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
 
-/** 意思表示を記録するときに読む、提案の最新の版、記録した意思表示、今の時刻、要求の主体。 */
-type WrittenConsentContext = Readonly<{
-  proposal: WrittenResolutionVersion | null
-  consents: ReadonlyArray<StoredWrittenConsent>
-  now: Date
-  /** 届いた日時を会社の暦日に直す。 */
-  dateOf: (instant: string) => string
-  decidedByHuman: boolean
-}>
-
-type Props = Readonly<{
-  id: string
-  writtenResolutionId: string
-  proposalRevision: number
-  targetId: string
-  kind: "consent" | "objection"
-  declaredAt: string
-  form: "paper" | "electronic"
-  document: { attachment_id: string; sha256: string } | null
-  note: string | null
-}>
+type Props = Readonly<{ version: WrittenConsentValue }>
 
 /**
  * 決議の省略への意思表示の記録。提案中の提案の最新の版に対して、対象者は同意を、監査役は異議を、一人に一つだけ記録する。
@@ -39,40 +10,31 @@ type Props = Readonly<{
  * しない。記録は人の本人に限る。
  */
 export class WrittenConsentEntity {
-  readonly id
-  readonly writtenResolutionId
-  readonly proposalRevision
-  readonly targetId
-  readonly kind
-  readonly declaredAt
-  readonly form
-  readonly document
-  readonly note
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.writtenResolutionId = props.writtenResolutionId
-    this.proposalRevision = props.proposalRevision
-    this.targetId = props.targetId
-    this.kind = props.kind
-    this.declaredAt = props.declaredAt
-    this.form = props.form
-    this.document = props.document
-    this.note = props.note
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
   static record(
-    input: WrittenConsentValue,
-    context: WrittenConsentContext,
-  ): WrittenConsentEntity | ApplicationError {
-    const command = new WrittenConsentValue(input)
-
+    command: WrittenConsentValue,
+    context: Readonly<{
+      /** 提案の最新の版。 */
+      proposal: WrittenResolutionEntity | null
+      /** 記録した意思表示。 */
+      consents: readonly WrittenConsentEntity[]
+      now: Date
+      /** 届いた日時を会社の暦日に直す。 */
+      dateOf: (instant: string) => string
+      decidedByHuman: boolean
+    }>,
+  ) {
     if (!context.proposal) {
       return new NotFoundError("resolution_written_not_found")
     }
 
-    if (context.proposal.snapshot.status !== "proposed") {
+    if (context.proposal.version.status !== "proposed") {
       return new ConflictError("resolution_written_closed")
     }
 
@@ -80,20 +42,11 @@ export class WrittenConsentEntity {
       return new ConflictError("resolution_written_revision_changed")
     }
 
-    const asked =
-      command.kind === "consent"
-        ? context.proposal.snapshot.targets.some((target) => target.id === command.target_id)
-        : context.proposal.snapshot.auditors.some((auditor) => auditor.id === command.target_id)
-
-    if (!asked) {
+    if (!context.proposal.version.asks(command.target_id, command.kind)) {
       return new ConflictError("resolution_written_target_invalid")
     }
 
-    const state = writtenResolutionStateRules.writtenResolutionState(
-      context.proposal.snapshot,
-      context.consents,
-      context.dateOf,
-    )
+    const state = context.proposal.stateOf(context.consents, context.dateOf)
 
     if (state.status === "resolved") {
       return new ConflictError("resolution_written_resolved")
@@ -103,7 +56,7 @@ export class WrittenConsentEntity {
       return new ConflictError("resolution_written_objected")
     }
 
-    if (context.consents.some((consent) => consent.target_id === command.target_id)) {
+    if (context.consents.some((consent) => consent.version.target_id === command.target_id)) {
       return new ConflictError("resolution_written_target_recorded")
     }
 
@@ -111,7 +64,7 @@ export class WrittenConsentEntity {
       return new ConflictError("resolution_written_declared_in_future")
     }
 
-    if (context.dateOf(command.declared_at) < context.proposal.snapshot.proposed_on) {
+    if (context.dateOf(command.declared_at) < context.proposal.version.proposed_on) {
       return new ConflictError("resolution_written_declared_before_proposal")
     }
 
@@ -119,16 +72,15 @@ export class WrittenConsentEntity {
       return new ForbiddenError("resolution_human_decision_required")
     }
 
-    return new WrittenConsentEntity({
-      id: command.id,
-      writtenResolutionId: command.written_resolution_id,
-      proposalRevision: command.proposal_revision,
-      targetId: command.target_id,
-      kind: command.kind,
-      declaredAt: command.declared_at,
-      form: command.form,
-      document: command.document,
-      note: command.note,
-    })
+    return new WrittenConsentEntity({ version: command })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  /** 追記だけの記録なので、版は一つだけ。 */
+  get revision() {
+    return 1
   }
 }

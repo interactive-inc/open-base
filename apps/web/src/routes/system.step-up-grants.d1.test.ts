@@ -1,13 +1,8 @@
+import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
-import {
-  SystemSignedInSessionChannel,
-  type SystemSignedInSession,
-} from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import { SystemHTTPException } from "@/api/http/system/errors"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
-import * as verifySystemPasswordModule from "@open-base/core/system/identity/lib/verify-system-password"
-import type { SystemHonoEnv } from "@/api/http/system/system-factory"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import { POST } from "@/routes/system.step-up-grants"
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
 import { createSystemIdentityToken } from "@tests/system/create-system-identity-token.test-support"
@@ -16,6 +11,11 @@ import { SystemSessionTestContext } from "@tests/system/system-session-test-cont
 import { afterAll, afterEach, describe, expect, vi, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
+import { z } from "zod"
+
+type SystemSignedInSession = NonNullable<ReturnType<SystemSignedInSessionChannel<object>["read"]>>
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
 const nowEpoch = Math.floor(now.getTime() / 1_000)
@@ -31,16 +31,17 @@ const pepper = "step-up-test-pepper"
 const passwordSubject = "step-up-owner@example.test"
 const attemptWindowMilliseconds = 15 * 60 * 1_000
 const maxAttempts = 10
-const passwordHash = await hashPassword(password, pepper)
+const passwordHash = (await PasswordHashValue.derive(password, pepper)).value
 const secondPassword = "second-step-up-password"
 const pendingPassword = "pending-step-up-password"
 const revokedPassword = "revoked-step-up-password"
 const otherAccountPassword = "other-account-step-up-password"
 const otherAccountId = zAccountId.parse("8b1a7f4d-9e6c-4d2b-a0f1-4c3b5a6f7e8d")
-const secondPasswordHash = await hashPassword(secondPassword, pepper)
-const pendingPasswordHash = await hashPassword(pendingPassword, pepper)
-const revokedPasswordHash = await hashPassword(revokedPassword, pepper)
-const otherAccountPasswordHash = await hashPassword(otherAccountPassword, pepper)
+const secondPasswordHash = (await PasswordHashValue.derive(secondPassword, pepper)).value
+const pendingPasswordHash = (await PasswordHashValue.derive(pendingPassword, pepper)).value
+const revokedPasswordHash = (await PasswordHashValue.derive(revokedPassword, pepper)).value
+const otherAccountPasswordHash = (await PasswordHashValue.derive(otherAccountPassword, pepper))
+  .value
 
 describe("POST /system/step-up-grants", () => {
   test("直前に認証した外部Identity tokenを現在のAccountへ束縛し、replay・古い認証・認証時刻なしを拒否する", async () => {
@@ -109,7 +110,7 @@ describe("POST /system/step-up-grants", () => {
 
 describe("POST /system/step-up-grants (password の試行制限)", () => {
   afterEach(() => {
-    verifySystemPasswordSpy.mockClear()
+    verifyPasswordSpy.mockClear()
   })
 
   test("上限まで誤ったパスワードを送ると、正しいパスワードでも検証せず 429 にし、窓の経過で回復する", async () => {
@@ -127,7 +128,7 @@ describe("POST /system/step-up-grants (password の試行制限)", () => {
       })
       expect(Number(wrong.status)).toBe(401)
     }
-    expect(verifySystemPasswordSpy).toHaveBeenCalledTimes(maxAttempts)
+    expect(verifyPasswordSpy).toHaveBeenCalledTimes(maxAttempts)
 
     const limited = await client.system["step-up-grants"].$post({
       json: { method: "password", password },
@@ -136,7 +137,7 @@ describe("POST /system/step-up-grants (password の試行制限)", () => {
       status: 429,
       body: { code: "authentication_rate_limited" },
     })
-    expect(verifySystemPasswordSpy).toHaveBeenCalledTimes(maxAttempts)
+    expect(verifyPasswordSpy).toHaveBeenCalledTimes(maxAttempts)
     expect(await countIssuedGrants(fixture)).toEqual({ grants: 0, audits: 0 })
 
     const recovered = await createApp(
@@ -170,7 +171,7 @@ describe("POST /system/step-up-grants (password の試行制限)", () => {
       json: { method: "password", password },
     })
     expect(issued.status).toBe(201)
-    verifySystemPasswordSpy.mockClear()
+    verifyPasswordSpy.mockClear()
 
     const statuses = await Promise.all(
       Array.from({ length: 15 }, async () => {
@@ -182,14 +183,14 @@ describe("POST /system/step-up-grants (password の試行制限)", () => {
     )
     expect(statuses.filter((status) => status === 401)).toHaveLength(maxAttempts)
     expect(statuses.filter((status) => status === 429)).toHaveLength(5)
-    expect(verifySystemPasswordSpy).toHaveBeenCalledTimes(maxAttempts)
+    expect(verifyPasswordSpy).toHaveBeenCalledTimes(maxAttempts)
     expect(await countReauthenticationAttempts(fixture)).toBe(maxAttempts)
   })
 })
 
 describe("POST /system/step-up-grants (複数のpassword login ID)", () => {
   afterEach(() => {
-    verifySystemPasswordSpy.mockClear()
+    verifyPasswordSpy.mockClear()
   })
 
   test("有効なlogin IDのどちらのpasswordでも再認証でき、pending・失効・別Account・誤りは拒否し、試行は1回だけ数える", async () => {
@@ -229,7 +230,7 @@ describe("POST /system/step-up-grants (複数のpassword login ID)", () => {
     expect(Number(wrong.status)).toBe(401)
     // 候補が2件でも試行は1回として数え、有効な2件だけを照合する。
     expect(await countReauthenticationAttempts(fixture)).toBe(1)
-    expect(verifySystemPasswordSpy).toHaveBeenCalledTimes(2)
+    expect(verifyPasswordSpy).toHaveBeenCalledTimes(2)
 
     for (const rejected of [pendingPassword, revokedPassword, otherAccountPassword]) {
       const response = await client.system["step-up-grants"].$post({
@@ -250,10 +251,10 @@ describe("POST /system/step-up-grants (複数のpassword login ID)", () => {
   })
 })
 
-const verifySystemPasswordSpy = vi.spyOn(verifySystemPasswordModule, "verifySystemPassword")
+const verifyPasswordSpy = vi.spyOn(PasswordHashValue.prototype, "verify")
 
 afterAll(() => {
-  verifySystemPasswordSpy.mockRestore()
+  verifyPasswordSpy.mockRestore()
 })
 
 async function seedPasswordIdentity(fixture: SystemSessionTestContext): Promise<void> {

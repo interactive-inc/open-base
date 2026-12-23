@@ -1,4 +1,4 @@
-import { assetChange } from "@open-base/core/asset/equipment/lib/asset-constraints"
+import { z } from "zod"
 
 type Props = Readonly<{
   id: string
@@ -13,7 +13,31 @@ type Props = Readonly<{
   reason?: string | undefined
 }>
 
+/** 利用者が送る備品か施設の一つの版。登録、変更、点検、貸与、返却、修理、復帰、廃棄を `action` で区別する。 */
 export class AssetChangeValue {
+  private static readonly schema = z.strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().nonnegative().max(2147483646),
+    tag: z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/),
+    kind: z.enum(["equipment", "facility"]),
+    name: z.string().trim().min(1).max(200),
+    location: z.string().trim().min(1).max(200),
+    action: z.enum([
+      "register",
+      "amend",
+      "inspect",
+      "lend",
+      "return",
+      "repair",
+      "restore",
+      "retire",
+    ]),
+    holder_id: z.uuid().lowercase().nullable(),
+    due_on: z.iso.date().nullable(),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(1000).optional(),
+  })
+
   readonly id
   readonly expected_revision
   readonly tag
@@ -26,7 +50,7 @@ export class AssetChangeValue {
   readonly reason?
 
   constructor(props: Props) {
-    const change = assetChange.parse(props)
+    const change = AssetChangeValue.schema.parse(props)
 
     this.id = change.id
     this.expected_revision = change.expected_revision
@@ -39,5 +63,25 @@ export class AssetChangeValue {
     this.due_on = change.due_on
     this.reason = change.reason
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 施設を予約できなくする版か。終わっていない予約が無いことを確かめる。 */
+  get closesFacility() {
+    return this.kind === "facility" && (this.action === "repair" || this.action === "retire")
+  }
+
+  /** 名前と置き場所が同じか。変更のほかの版は、これらを変えられない。 */
+  hasSameDescription(other: AssetChangeValue) {
+    return this.name === other.name && this.location === other.location
+  }
+
+  /** 貸し出した相手と返す日が同じか。 */
+  hasSameHolder(other: AssetChangeValue) {
+    return this.holder_id === other.holder_id && this.due_on === other.due_on
   }
 }

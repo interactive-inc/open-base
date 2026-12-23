@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
+import { WhistleblowingReportRevisionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 
 type Deps = Readonly<{
   contents: JsonSealer
@@ -36,7 +37,10 @@ export class ChangeWhistleblowingReport {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "handler", "decidedByHuman"])
+    const command = new WhistleblowingReportRevisionValue(
+      omitKeys(props, ["key", "handler", "decidedByHuman"]),
+    )
+
     const access = { ...props.handler, contents: this.deps.contents }
 
     const replay = await this.deps.reportsRepository.load(props.id, props.key, access)
@@ -46,7 +50,7 @@ export class ChangeWhistleblowingReport {
     }
 
     if (replay) {
-      return sameJson(replay.snapshot, command)
+      return replay.isSameAs(command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -65,7 +69,8 @@ export class ChangeWhistleblowingReport {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const revision = WhistleblowingReportRevisionEntity.change(state.status, command, {
+    const revision = WhistleblowingReportRevisionEntity.record(command, {
+      current: state.status,
       decidedByHuman: props.decidedByHuman,
     })
 

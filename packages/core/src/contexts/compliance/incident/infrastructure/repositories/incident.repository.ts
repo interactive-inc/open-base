@@ -1,65 +1,54 @@
-import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting-input-rules"
-import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
 import { z } from "zod"
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import {
-  IncidentNotificationAdapter,
-  type IncidentReminder,
-} from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
+import { IncidentNotificationAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
 import { incidentRevisions as incidents } from "@open-base/core/database/schema/compliance/incident"
-import type { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
+import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
+import { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: incidents, target: "incident" }
 
-/** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
-const asGiven = (max: number) =>
-  z
-    .string()
-    .min(1)
-    .max(max)
-    .refine((value) => value.trim().length > 0, "blank")
-
 /** 保存する事故の版。 */
 const incidentRecordSchema = z.strictObject({
-  id: incidentFields.id,
-  expected_revision: incidentFields.revision,
-  title: incidentFields.text(200),
-  summary: incidentFields.text(3000),
+  id: z.string(),
+  expected_revision: z.number(),
+  title: z.string(),
+  summary: z.string(),
   kind: z.enum(["leak", "loss", "damage", "unauthorized_access", "mis_sending", "other"]),
-  discovered_at: incidentFields.instant,
+  discovered_at: z.string(),
   discoverer: z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal("principal"), principal_id: incidentFields.id }),
-    z.strictObject({ type: z.literal("text"), description: asGiven(500) }),
+    z.strictObject({ type: z.literal("principal"), principal_id: z.string() }),
+    z.strictObject({ type: z.literal("text"), description: z.string() }),
   ]),
-  assignee_employee_id: incidentFields.id.nullable(),
-  affected_records: incidentFields.distinct(
+  assignee_employee_id: z.string().nullable(),
+  affected_records: z.array(
     z.strictObject({
-      owner: z.string().regex(/^[a-z][a-z0-9-]{0,49}(?:\/[a-z][a-z0-9-]{0,49})?$/u, "owner kind"),
-      id: z.string().min(1).max(200).regex(/^\S+$/u, "no whitespace"),
-      revision: z.number().int().positive().max(2147483647),
+      owner: z.string(),
+      id: z.string(),
+      revision: z.number(),
     }),
-    200,
   ),
   affected_people: z
     .strictObject({
-      estimate: z.number().int().min(0).max(1_000_000_000),
-      basis: incidentFields.text(1000),
+      estimate: z.number(),
+      basis: z.string(),
     })
     .nullable(),
-  categories: reportingInputRules.incidentCategoriesSchema,
+  categories: z.strictObject({
+    special_care: z.boolean(),
+    financial_damage: z.boolean(),
+    unlawful_purpose: z.boolean(),
+    over_thousand: z.boolean(),
+  }),
   status: z.enum(["open", "closed"]),
-  reason: incidentFields.text(3000),
+  reason: z.string(),
 })
 
 type IncidentRecord = z.infer<typeof incidentRecordSchema>
-
-const parse = (row: { snapshot_json: string }) =>
-  incidentRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一覧の絞り込み。名前や本文では検索しない。 */
 type IncidentQuery = Readonly<{
@@ -72,7 +61,7 @@ type IncidentQuery = Readonly<{
 
 /** 書き込みの前に読む、事故の最新の版。 */
 type IncidentState = Readonly<{
-  incident: IncidentRecord
+  incident: IncidentEntity
   revision: number
   recordedAt: string
 }>
@@ -80,30 +69,28 @@ type IncidentState = Readonly<{
 type Row = Omit<IncidentRecord, "expected_revision"> &
   Readonly<{ record_id: string; revision: number; recorded_at: string; actor_account_id: string }>
 
-/** 一覧に返す項目。概要、発見者、影響を受けた記録、人数の見込みの根拠は詳細だけで返す。 */
-function summaryOf(row: Row) {
-  return {
-    id: row.id,
-    revision: row.revision,
-    title: row.title,
-    kind: row.kind,
-    status: row.status,
-    discovered_at: row.discovered_at,
-    assignee_employee_id: row.assignee_employee_id,
-    affected_people_estimate: row.affected_people?.estimate ?? null,
-    categories: row.categories,
-    recorded_at: row.recorded_at,
-  }
-}
-
 export class IncidentRepository {
   constructor(private readonly c: Context) {}
 
-  /** 事故の最新の版を一覧し、一覧の項目だけを返す。読んだ識別子と版だけを監査に残す。 */
+  /**
+   * 事故の最新の版を一覧する。概要、発見者、影響を受けた記録、人数の見込みの根拠は詳細だけで返す。読んだ識別子と版だけを
+   * 監査に残す。
+   */
   async list(query: IncidentQuery) {
     const rows = await this.read(query, false)
 
-    return rows.map(summaryOf)
+    return rows.map((row) => ({
+      id: row.id,
+      revision: row.revision,
+      title: row.title,
+      kind: row.kind,
+      status: row.status,
+      discovered_at: row.discovered_at,
+      assignee_employee_id: row.assignee_employee_id,
+      affected_people_estimate: row.affected_people?.estimate ?? null,
+      categories: row.categories,
+      recorded_at: row.recorded_at,
+    }))
   }
 
   /** 事故のすべての版を、記録した人と時刻とともに返す。読んだ識別子と版を監査に残す。 */
@@ -112,8 +99,10 @@ export class IncidentRepository {
   }
 
   /** 対応中の事故の最新の版を、期限を求めるために読む。 */
-  open(query: Readonly<{ offset: number; limit: number }>) {
-    return this.read({ ...query, status: "open" }, false)
+  async open(query: Readonly<{ offset: number; limit: number }>) {
+    const rows = await this.read({ ...query, status: "open" }, false)
+
+    return rows.map((row) => this.fromRecord(row))
   }
 
   private read(query: IncidentQuery, history: boolean) {
@@ -139,7 +128,7 @@ export class IncidentRepository {
       .replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay) : null,
       state: await this.readState(id),
     }
   }
@@ -167,7 +156,7 @@ export class IncidentRepository {
       return null
     }
 
-    return { incident: parse(row), revision: row.revision, recordedAt: row.recorded_at }
+    return { incident: this.restore(row), revision: row.revision, recordedAt: row.recorded_at }
   }
 
   /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
@@ -182,7 +171,7 @@ export class IncidentRepository {
    * 担当者に期限を知らせる通知の文を、読んだ事故の版が最新のままであることを確かめる文と、知らせたことの監査と
    * 同じバッチで実行する。読んだ後に事故の版が増えていれば何もせず競合を返す。
    */
-  async remind(reminder: IncidentReminder) {
+  async remind(reminder: Parameters<IncidentNotificationAdapter["publication"]>[0]) {
     const notification = new IncidentNotificationAdapter(this.c).publication(
       reminder,
       this.c.var.revisions.access.now,
@@ -234,5 +223,32 @@ export class IncidentRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 一覧で読んだ行から事故の版を組み立てる。 */
+  private fromRecord(record: Row) {
+    return IncidentEntity.from(
+      new IncidentChange({
+        id: record.id,
+        expected_revision: record.revision - 1,
+        title: record.title,
+        summary: record.summary,
+        kind: record.kind,
+        discovered_at: record.discovered_at,
+        discoverer: record.discoverer,
+        assignee_employee_id: record.assignee_employee_id,
+        affected_records: record.affected_records,
+        affected_people: record.affected_people,
+        categories: record.categories,
+        status: record.status,
+        reason: record.reason,
+      }),
+    )
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = incidentRecordSchema.parse(JSON.parse(stored.snapshot_json))
+
+    return IncidentEntity.from(new IncidentChange(row))
   }
 }

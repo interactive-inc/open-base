@@ -3,12 +3,12 @@ import type { HonoEnv } from "@/bindings"
 import type { Context, MiddlewareHandler, Next } from "hono"
 import { controlHandlers } from "@/api/http/risk/control-operation"
 
-export type RouteMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
+type RouteMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
 type RouteHandler = (c: Context<HonoEnv>, next: Next) => unknown
 type RouteModule = Partial<Record<RouteMethod, unknown>>
 /** route moduleを動的importで読む関数。生成物は1関数ずつこの型で宣言し、型検査を局所に保つ。 */
-export type RouteModuleLoader = () => Promise<RouteModule>
+type RouteModuleLoader = () => Promise<RouteModule>
 
 /**
  * route moduleを最初の要求時に読み込み、その handler 列を静的登録と同じ規則で実行する。

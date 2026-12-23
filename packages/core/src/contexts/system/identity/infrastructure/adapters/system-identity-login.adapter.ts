@@ -2,9 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
-import type { IdentityProvider } from "@open-base/core/system/identity/lib/identity-provider"
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
-import type { IdentitySubject } from "@open-base/core/system/identity/lib/identity-subject"
 
 type Row = Readonly<{
   account_id: unknown
@@ -32,8 +30,8 @@ export class SystemIdentityLoginAdapter {
   }
 
   async find(
-    provider: IdentityProvider,
-    subject: IdentitySubject,
+    provider: IdentityBindingEntity["provider"],
+    subject: IdentityBindingEntity["subject"],
   ): Promise<SystemIdentityLogin | null | Error> {
     try {
       const row = await toD1Statement(

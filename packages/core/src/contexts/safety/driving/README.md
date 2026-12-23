@@ -15,7 +15,7 @@ HTTPは `/api/safety/driving`、MCPは `driving_` で始まるツールから使
 - `driving_log_revisions` は運転者、車両、運転の開始と終了の日時、書かれたときだけの運転した距離を持つ。
 - 誰の何の記録か（段階、運転者、指す検知器）は最初の版から変えず、二つ目からの版は理由を持ち、取り消した記録には版を足さない。どれもtriggerでも確かめ、更新と削除を拒否する。
 - 従業員と車両は保存の前に確かめる。同じ冪等キーの再送はその前に見分ける。同じ記録を同時に直した衝突は、版の番号の一意制約とtriggerで防ぐ。
-- 保存の期間は `lib/retention/driving-retention.rule`、選任が要る台数と届出の期限は `lib/manager/driving-manager.rule` が規則の版で持つ。台数の規則は判定に使わない。消去の操作はまだ持たない。
+- 保存の期間は `DrivingRetentionValue`、選任が要る台数と届出の期限は `DrivingManagerEntity` が、それぞれのファイルに持つ規則の版で決める。台数の規則は判定に使わない。消去の操作はまだ持たない。
 - 読み書きはSystemの監査に識別子と版を残す。
 - 社用車を消すときは、確認と日誌のどれかの版が車両を指しているかを入口が `interface/queries/is-vehicle-referenced-by-driving` で読み、削除のユースケースに真偽を渡す。このcontextの記録は追記だけのまま変えない。
 

@@ -1,4 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ReadSystemPrincipal } from "@open-base/core/system/identity/interface/queries/read-system-principal"
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"

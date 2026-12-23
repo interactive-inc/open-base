@@ -2,11 +2,11 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { CompanyEmploymentMovementsValue } from "@open-base/core/company/employment/domain/values/company-employment-movements.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const rowSchema = z.object({
   resource_id: z.string(),
@@ -53,7 +53,7 @@ export class ReadEmploymentMovements {
           sql`SELECT count(*) AS missing FROM company_employments employment
           LEFT JOIN company_workforce_resource_bindings binding
             ON binding.resource_type = 'employment' AND binding.resource_id = employment.id
-          WHERE (binding.organization_id = ${props.organizationId} OR (binding.organization_id IS NULL AND ${props.organizationId} = ${COMPANY_DEFAULT_ORGANIZATION_ID}))
+          WHERE (binding.organization_id = ${props.organizationId} OR (binding.organization_id IS NULL AND ${props.organizationId} = ${CompanyOrganizationIdValue.DEFAULT}))
             AND NOT EXISTS (SELECT 1 FROM company_resource_revisions creation
               WHERE creation.organization_id = ${props.organizationId} AND creation.resource_type = 'employment'
                 AND creation.resource_id = employment.id AND creation.revision = 1
@@ -92,7 +92,7 @@ export class ReadEmploymentMovements {
         return rows.error
       }
 
-      const histories = new Map<string, ResourceRevisionInput[]>()
+      const histories = new Map<string, CompanyResourceDraft[]>()
 
       for (const row of rows.data) {
         const attributes = z.record(z.string(), z.json()).safeParse(JSON.parse(row.attributes_json))

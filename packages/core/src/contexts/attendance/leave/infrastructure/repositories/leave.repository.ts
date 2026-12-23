@@ -1,41 +1,40 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
+import { z } from "zod"
 import { leaveCatalogRevisions } from "@open-base/core/database/schema/attendance/leave"
-import {
-  leaveSnapshotSchema,
-  type LeaveSnapshot,
-  type LeaveEntity,
-} from "@open-base/core/attendance/leave/domain/entities/leave.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { LeaveEntity } from "@open-base/core/attendance/leave/domain/entities/leave.entity"
+import { LeaveChangeValue } from "@open-base/core/attendance/leave/domain/values/leave-change.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
 const storage = { table: leaveCatalogRevisions, target: "leave" }
-export class LeaveRepository {
-  static revisionOf(entity: LeaveEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      employee_id: entity.employeeId,
-      business_date: entity.businessDate,
-      time_zone: entity.timeZone,
-      command: {
-        id: entity.id,
-        expected_revision: entity.expectedRevision,
-        reason: entity.reason,
-        action: entity.action,
-        starts_at: entity.startsAt,
-        ends_at: entity.endsAt,
-        category: entity.category,
-        ...(entity.reference === undefined ? {} : { reference: entity.reference }),
-      },
-      starts_at: entity.startsAt,
-      ends_at: entity.endsAt,
-      status: entity.status,
-    }
-  }
 
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.number().int().nonnegative(),
+  employee_id: z.uuid(),
+  business_date: z.iso.date(),
+  time_zone: z.string(),
+  command: z.strictObject({
+    id: z.string(),
+    expected_revision: z.number(),
+    reason: z.string(),
+    action: z.enum(["notify", "reschedule", "take", "cancel", "correct"]),
+    starts_at: z.string(),
+    ends_at: z.string(),
+    category: z.enum(["annual", "special", "other"]),
+    reference: z.string().optional(),
+  }),
+  starts_at: z.iso.datetime(),
+  ends_at: z.iso.datetime(),
+  status: z.enum(["notified", "taken", "cancelled"]),
+})
+
+export class LeaveRepository {
   constructor(private readonly c: Context) {}
+
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<LeaveSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -45,23 +44,55 @@ export class LeaveRepository {
       query,
     )
   }
-  load(id: string, key: string) {
-    return this.c.var.revisions.loadEmployee(
+
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.loadEmployee(
       storage.table,
       this.c.var.revisions.employeeId,
       id,
       key,
-      (value) => leaveSnapshotSchema.parse(value),
+      (value) => this.restore(value),
     )
+
+    return { replay: loaded.replay?.snapshot ?? null, latest: loaded.previous }
   }
-  save(entity: LeaveEntity, key: string) {
-    if (entity.employeeId !== this.c.var.revisions.employeeId) {
+
+  save(leave: LeaveEntity, key: string) {
+    if (leave.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
 
-    return this.c.var.revisions.save(storage, {
-      command: LeaveRepository.revisionOf(entity),
-      key,
+    return this.c.var.revisions.save(storage, { command: this.toRow(leave), key })
+  }
+
+  private toRow(leave: LeaveEntity): z.infer<typeof rowSchema> {
+    return {
+      id: leave.id,
+      expected_revision: leave.version.expected_revision,
+      employee_id: leave.employeeId,
+      business_date: leave.businessDate,
+      time_zone: leave.timeZone,
+      command: leave.version,
+      starts_at: leave.version.starts_at,
+      ends_at: leave.version.ends_at,
+      status: leave.status,
+    }
+  }
+
+  /** 保存したJSONから休暇の版を組み立てる。状態と業務日は版から決まるので、食い違う行は壊れた記録として断る。 */
+  private restore(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    const leave = new LeaveEntity({
+      version: new LeaveChangeValue(row.command),
+      employeeId: row.employee_id,
+      timeZone: row.time_zone,
     })
+
+    if (leave.status !== row.status || leave.businessDate !== row.business_date) {
+      throw new Error("inconsistent leave")
+    }
+
+    return leave
   }
 }

@@ -1,13 +1,13 @@
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 
 /** 固定した判断候補と現在の会社資格を照合し、委任先も同じ範囲だけを読めるようにする。 */
 export class ReviewReadAuthorityAdapter {
@@ -111,7 +111,7 @@ export class ReviewReadAuthorityAdapter {
       return new ForbiddenError("review_not_visible")
     }
 
-    const subjectEmployeeId = restoreOpaqueWorkforceId("employee", sheet.employeeId)
+    const subjectEmployeeId = WorkforceIdValue.restoreOpaque("employee", sheet.employeeId)
 
     const valid = await new RevalidateCompanyProcedureAuthority(this.c).revalidate({
       step,

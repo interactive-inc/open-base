@@ -1,7 +1,6 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { AttachmentReconciliationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-reconciliation.adapter"
 import { describe, expect, test } from "vitest"
-import { ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS } from "@open-base/core/system/attachment/lib/attachment-reconciliation"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
@@ -201,7 +200,7 @@ describe("System attachment reconciliation", () => {
       .run()
 
     expect(await f.run()).toEqual({ status: "busy" })
-    f.advance(ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS)
+    f.advance(15 * 60 * 1000)
     expect(await f.run()).toMatchObject({ status: "completed", checked: 1 })
     expect((await f.jobs()).map((job) => [job.status, job.message?.failure ?? null])).toEqual([
       ["failed", "lease_expired"],

@@ -1,11 +1,9 @@
+import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/domain/values/system-decision-task-view.value"
+import type { SystemAttestationView } from "@open-base/core/system/workflow/domain/values/system-attestation-view.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import {
-  type SystemAttestationView,
-  type SystemDecisionTaskView,
-} from "@open-base/core/system/workflow/domain/values/system-task-view.value"
 
 /** 証言と候補は追記専用。可変のAccount・Principal・委任を実行まで固定する。 */
 

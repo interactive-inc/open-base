@@ -6,9 +6,10 @@ import {
 } from "@open-base/core/lib/errors"
 import type { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
+import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 
 type Deps = Readonly<{
   directoryAdapter: IncidentDirectoryAdapter
@@ -52,17 +53,20 @@ export class RecordIncident {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "now", "today"])
+    const command = new IncidentChange(omitKeys(props, ["key", "now", "today"]))
     const loaded = await this.deps.incidentsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const previous = loaded.state?.incident ?? null
-    const incident = IncidentEntity.change(previous, command, props.now)
+
+    const incident = previous
+      ? previous.change(command)
+      : IncidentEntity.open(command, { now: props.now })
 
     if (incident instanceof ApplicationError) {
       return incident
@@ -82,7 +86,7 @@ export class RecordIncident {
 
     if (
       props.assignee_employee_id !== null &&
-      props.assignee_employee_id !== previous?.assignee_employee_id
+      props.assignee_employee_id !== previous?.assigneeEmployeeId
     ) {
       const account = await this.deps.directoryAdapter.recipientOf(
         props.assignee_employee_id,

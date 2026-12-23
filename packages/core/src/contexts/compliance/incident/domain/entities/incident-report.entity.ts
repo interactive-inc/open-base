@@ -1,30 +1,23 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
-import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
-import {
-  CheckIncidentCorrectionService,
-  type IncidentCorrection,
-} from "@open-base/core/compliance/incident/domain/services/check-incident-correction.service"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
+import type { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
+import { CheckIncidentCorrectionService } from "@open-base/core/compliance/incident/domain/services/check-incident-correction.service"
 
 const checkIncidentCorrectionService = new CheckIncidentCorrectionService()
 
-type IncidentReportContext = IncidentCorrection<IncidentReportChange> &
-  Readonly<{
-    now: Date
-    decidedByHuman: boolean
-    status: IncidentChange["status"]
-    incidentRevision: number
-    discoveredAt: string
-  }>
+type IncidentReportContext = Readonly<{
+  now: Date
+  /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
+  decidedByHuman: boolean
+  status: IncidentEntity["status"]
+  discoveredAt: string
+  /** 訂正する記録。訂正でなければ null、見つからなければ undefined。 */
+  corrected: IncidentReportEntity | null | undefined
+  /** 訂正する記録を、すでに別の記録が訂正しているか。 */
+  alreadyCorrected: boolean
+}>
 
-/** 報告の種類ごとに許す相手。 */
-const RECIPIENTS: Readonly<Record<IncidentReportChange["kind"], readonly string[]>> = {
-  preliminary_report: ["regulator"],
-  final_report: ["regulator"],
-  gdpr_notification: ["regulator"],
-  person_notice: ["affected_people"],
-  other: ["regulator", "affected_people", "other"],
-}
 type IncidentReportRecipient = {
   type: "other" | "regulator" | "affected_people"
   description: string | null
@@ -36,8 +29,6 @@ type IncidentReportContent =
 type Props = Readonly<{
   id: string
   incidentId: string
-  /** 記録の前に読んだ事故の版。 */
-  incidentRevision: number
   kind: "other" | "preliminary_report" | "final_report" | "gdpr_notification" | "person_notice"
   recipient: IncidentReportRecipient
   sentAt: string
@@ -53,9 +44,17 @@ type Props = Readonly<{
  * の外で、ここからは何も送らない。
  */
 export class IncidentReportEntity {
+  /** 報告の種類ごとに許す相手。 */
+  private static readonly RECIPIENTS: Readonly<Record<Props["kind"], readonly string[]>> = {
+    preliminary_report: ["regulator"],
+    final_report: ["regulator"],
+    gdpr_notification: ["regulator"],
+    person_notice: ["affected_people"],
+    other: ["regulator", "affected_people", "other"],
+  }
+
   readonly id
   readonly incidentId
-  readonly incidentRevision
   readonly kind
   readonly recipient
   readonly sentAt
@@ -66,7 +65,6 @@ export class IncidentReportEntity {
   private constructor(props: Props) {
     this.id = props.id
     this.incidentId = props.incidentId
-    this.incidentRevision = props.incidentRevision
     this.kind = props.kind
     this.recipient = props.recipient
     this.sentAt = props.sentAt
@@ -77,11 +75,9 @@ export class IncidentReportEntity {
   }
 
   static append(
-    input: IncidentReportChange,
+    command: IncidentReportChange,
     context: IncidentReportContext,
   ): IncidentReportEntity | ApplicationError {
-    const next = new IncidentReportChange(input)
-
     if (!context.decidedByHuman) {
       return new ForbiddenError("incident_human_decision_required")
     }
@@ -91,13 +87,13 @@ export class IncidentReportEntity {
     }
 
     if (
-      !RECIPIENTS[next.kind].includes(next.recipient.type) ||
-      (next.recipient.type === "other" && next.recipient.description === null)
+      !IncidentReportEntity.RECIPIENTS[command.kind].includes(command.recipient.type) ||
+      (command.recipient.type === "other" && command.recipient.description === null)
     ) {
       return new ConflictError("incident_report_recipient_invalid")
     }
 
-    const sentAt = Date.parse(next.sent_at)
+    const sentAt = Date.parse(command.sent_at)
 
     if (sentAt > context.now.getTime()) {
       return new ConflictError("incident_report_sent_in_future")
@@ -107,22 +103,32 @@ export class IncidentReportEntity {
       return new ConflictError("incident_report_sent_before_discovery")
     }
 
-    const correction = checkIncidentCorrectionService.checkIncidentCorrection(next, context)
+    const report = IncidentReportEntity.from(command)
+    const correction = checkIncidentCorrectionService.checkIncidentCorrection(report, context)
 
     if (correction) {
       return correction
     }
 
+    return report
+  }
+
+  /** 送られた内容のとおりの版。保存した版を読み戻すときにも使う。 */
+  static from(command: IncidentReportChange) {
     return new IncidentReportEntity({
-      id: next.id,
-      incidentId: next.incident_id,
-      incidentRevision: context.incidentRevision,
-      kind: next.kind,
-      recipient: next.recipient,
-      sentAt: next.sent_at,
-      content: next.content,
-      note: next.note,
-      correctsId: next.corrects_id,
+      id: command.id,
+      incidentId: command.incident_id,
+      kind: command.kind,
+      recipient: command.recipient,
+      sentAt: command.sent_at,
+      content: command.content,
+      note: command.note,
+      correctsId: command.corrects_id,
     })
+  }
+
+  /** 同じ冪等キーで送られた内容が、この記録と同じか。 */
+  isSameAs(command: IncidentReportChange) {
+    return sameJson(this, IncidentReportEntity.from(command))
   }
 }

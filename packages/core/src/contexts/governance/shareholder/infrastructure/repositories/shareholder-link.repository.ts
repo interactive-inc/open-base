@@ -1,44 +1,35 @@
-import { shareholderFieldsRules } from "@open-base/core/governance/shareholder/lib/shareholder-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { shareholderLinkRevisions as links } from "@open-base/core/database/schema/governance/shareholder"
-import type { ShareholderLinkEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-link.entity"
+import { ShareholderLinkEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-link.entity"
+import { ShareholderLinkValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-link.value"
 
 const storage = { table: links, target: "shareholder_link" }
 
-/** 結び付けの行に保存する記録の形。保存済みの行を読むための約束。 */
-const recordSchema = z.strictObject({
-  shareholder_id: shareholderFieldsRules.id,
-  expected_revision: shareholderFieldsRules.revision,
+/** 保存した版のJSONの形。`id` は台帳の記録の識別子で、株主の識別子と同じ値を持つ。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  shareholder_id: z.string(),
+  expected_revision: z.number(),
   subject: z
     .discriminatedUnion("type", [
-      z.strictObject({ type: z.literal("person"), person_id: shareholderFieldsRules.id }),
-      z.strictObject({
-        type: z.literal("organization"),
-        organization_id: shareholderFieldsRules.id,
-      }),
+      z.strictObject({ type: z.literal("person"), person_id: z.string() }),
+      z.strictObject({ type: z.literal("organization"), organization_id: z.string() }),
     ])
     .nullable(),
   evidence: z.enum(["document", "meeting", "call", "self_declared", "corporate_number", "other"]),
-  evidence_note: shareholderFieldsRules.text(500),
-  reason: shareholderFieldsRules.text(1000),
-  id: z.uuid(),
+  evidence_note: z.string(),
+  reason: z.string(),
 })
-
-type ShareholderLinkRecord = Readonly<z.infer<typeof recordSchema>>
-
-/** 保存した版から、記録の識別子として足した株主の識別子を除く。 */
-const parse = (row: { snapshot_json: string }) =>
-  omitKeys(recordSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
 
 export class ShareholderLinkRepository {
   constructor(private readonly c: Context) {}
 
   /** 一つの記載の結び付けのすべての版を、記録した人と時刻とともに返す。読んだ版を監査に残す。 */
   history(shareholderId: string) {
-    return this.c.var.revisions.read<ShareholderLinkRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       { ...storage, predicate: () => sql`0` },
       { id: shareholderId, history: true, offset: 0, limit: 100 },
     )
@@ -53,24 +44,31 @@ export class ShareholderLinkRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   save(link: ShareholderLinkEntity, key: string) {
-    const command = {
-      id: link.shareholderId,
-      shareholder_id: link.shareholderId,
-      expected_revision: link.baseRevision,
-      subject: link.subject,
-      evidence: link.evidence,
-      evidence_note: link.evidenceNote,
-      reason: link.reason,
-    }
+    return this.c.var.revisions.save(storage, { command: this.toRow(link), key })
+  }
 
-    return this.c.var.revisions.save(storage, { command, key })
+  private toRow(link: ShareholderLinkEntity): z.infer<typeof rowSchema> {
+    return {
+      id: link.id,
+      shareholder_id: link.version.shareholder_id,
+      expected_revision: link.version.expected_revision,
+      subject: link.version.subject,
+      evidence: link.version.evidence,
+      evidence_note: link.version.evidence_note,
+      reason: link.version.reason,
+    }
+  }
+
+  /** 保存したJSONから結び付けの版を組み立てる。 */
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
+
+    return new ShareholderLinkEntity({ version: new ShareholderLinkValue(omitKeys(row, ["id"])) })
   }
 }

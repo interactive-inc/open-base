@@ -1,15 +1,72 @@
-import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import {
+  ApplicationError,
+  ConflictError,
+  UnavailableError,
+  UnprocessableError,
+} from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
 import { reviewSheetRevisions, reviewSheets } from "@open-base/core/database/schema/talent/review"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
+import type { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
+import { z } from "zod"
 import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
+/** 保存したJSONの形。目標や評価の内容の検証はEntityが行う。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  cycle_id: z.string(),
+  owner_account_id: z.string(),
+  employee_id: z.string(),
+  revision: z.number(),
+  status: z.enum([
+    "draft",
+    "goals_pending",
+    "goals_returned",
+    "goals_rejected",
+    "goals_approved",
+    "evaluation_pending",
+    "evaluation_returned",
+    "evaluation_rejected",
+    "finalized",
+    "cancelled",
+  ]),
+  goals: z.array(
+    z.strictObject({
+      id: z.string(),
+      title: z.string(),
+      success_criteria: z.string(),
+      weight: z.number(),
+      section_key: z.string().optional(),
+    }),
+  ),
+  evaluation_policy: z.unknown().optional(),
+  self_assessments: z.array(
+    z.strictObject({
+      goal_id: z.string(),
+      score: z.number(),
+      comment: z.string(),
+      actual: z.string(),
+    }),
+  ),
+  approval: z
+    .strictObject({
+      number: z.number(),
+      proposal_id: z.string(),
+      case_id: z.string(),
+      phase: z.enum(["goals", "evaluation"]),
+    })
+    .nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+})
+
+/** 評価シートの現在の版と、版ごとの変更不能な履歴を保存する。 */
 export class ReviewSheetRepository {
   constructor(private readonly c: Context) {}
+
   async find(id: string) {
     const row = (
       await this.c.var.database
@@ -19,8 +76,9 @@ export class ReviewSheetRepository {
         .limit(1)
     )[0]
 
-    return row === undefined ? null : ReviewSheetEntity.restore(JSON.parse(row.snapshotJson))
+    return row === undefined ? null : this.toEntity(row.snapshotJson)
   }
+
   async list(accountId: string, cycleId: string | undefined, all: boolean, limit = 50, offset = 0) {
     const rows = await this.c.var.database
       .select({ snapshotJson: reviewSheets.snapshotJson })
@@ -38,7 +96,7 @@ export class ReviewSheetRepository {
     const records = []
 
     for (const row of rows) {
-      const record = restoreRecord(row.snapshotJson)
+      const record = this.toEntity(row.snapshotJson)
 
       if (record instanceof ApplicationError) {
         return record
@@ -49,7 +107,8 @@ export class ReviewSheetRepository {
 
     return records
   }
-  async replay(accountId: string, command: ReviewCommand) {
+
+  async replay(accountId: string, command: ReviewCommandValue) {
     const row = (
       await this.c.var.database
         .select({
@@ -70,12 +129,13 @@ export class ReviewSheetRepository {
       return null
     }
 
-    if (row.commandDigest !== command.digest) {
+    if (!command.hasDigest(row.commandDigest)) {
       return new ConflictError("idempotency_key_reused")
     }
 
-    return restoreRecord(row.snapshotJson)
+    return this.toEntity(row.snapshotJson)
   }
+
   /** 権限と版が変わっていないことを確かめる。変わっていなければ null。 */
   async verify(guards: ReadonlyArray<D1PreparedStatement>): Promise<ConflictError | null> {
     try {
@@ -86,23 +146,25 @@ export class ReviewSheetRepository {
       return new ConflictError("review_authorization_changed", undefined, { cause: error })
     }
   }
+
   guard(id: string, revision: number) {
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM ${reviewSheets} WHERE ${reviewSheets.id} = ${id} AND ${reviewSheets.revision} = ${revision}) THEN 1 ELSE json_extract('{}', 'review_revision_conflict') END`,
     )
   }
+
   statements(
     accountId: string,
     sheet: ReviewSheetEntity,
     expectedRevision: number,
-    command: ReviewCommand,
+    command: ReviewCommandValue,
     reflection?:
       | { kind: "submission"; seriesId: string }
       | { kind: "decision"; caseId: string; phase: "goals" | "evaluation" },
   ) {
     const db = this.c.env.DB,
-      data = toReviewSheetRecord(sheet)
+      data = this.toRow(sheet)
 
     const audit = this.c.var.auditContext
 
@@ -143,6 +205,7 @@ export class ReviewSheetRepository {
       ),
     ]
   }
+
   /**
    * `reveal` は同じ冪等キーの再送で前の結果を返す前に呼び、今もシートを読めることを確かめる文を返す。読めなければ
    * その失敗を返し、前の結果を返さない。
@@ -151,7 +214,7 @@ export class ReviewSheetRepository {
     accountId: string,
     sheet: ReviewSheetEntity,
     expectedRevision: number,
-    command: ReviewCommand,
+    command: ReviewCommandValue,
     guards: ReadonlyArray<D1PreparedStatement>,
     reveal: () => Promise<ReadonlyArray<D1PreparedStatement> | ApplicationError>,
   ) {
@@ -192,8 +255,9 @@ export class ReviewSheetRepository {
       )
     }
 
-    return toReviewSheetRecord(sheet)
+    return sheet
   }
+
   async history(id: string, limit = 50, offset = 0) {
     const t = reviewSheetRevisions
 
@@ -214,32 +278,64 @@ export class ReviewSheetRepository {
       .limit(limit)
       .offset(offset)
 
-    return rows.map((source) => ({
-      ...omitKeys(source, ["detail_json", "snapshot_json"]),
-      detail: JSON.parse(source.detail_json),
-      snapshot: JSON.parse(source.snapshot_json),
-    }))
+    const revisions = []
+
+    for (const source of rows) {
+      const sheet = this.toEntity(source.snapshot_json)
+
+      if (sheet instanceof ApplicationError) {
+        return sheet
+      }
+
+      const detail: unknown = JSON.parse(source.detail_json)
+
+      revisions.push({
+        ...omitKeys(source, ["detail_json", "snapshot_json"]),
+        detail,
+        sheet,
+      })
+    }
+
+    return revisions
   }
-}
 
-function restoreRecord(snapshotJson: string) {
-  const sheet = ReviewSheetEntity.restore(JSON.parse(snapshotJson))
-  return sheet instanceof ApplicationError ? sheet : toReviewSheetRecord(sheet)
-}
+  private toEntity(snapshotJson: string): ReviewSheetEntity | UnprocessableError {
+    const row = rowSchema.safeParse(JSON.parse(snapshotJson))
 
-function toReviewSheetRecord(value: ReviewSheetEntity) {
-  return {
-    id: value.id,
-    cycle_id: value.cycleId,
-    owner_account_id: value.ownerAccountId,
-    employee_id: value.employeeId,
-    revision: value.revision,
-    status: value.status,
-    goals: value.goals,
-    evaluation_policy: value.evaluationPolicy,
-    self_assessments: value.selfAssessments,
-    approval: value.approval,
-    created_at: value.createdAt,
-    updated_at: value.updatedAt,
+    if (!row.success) {
+      return new UnprocessableError("invalid_sheet", undefined, { cause: row.error })
+    }
+
+    return ReviewSheetEntity.restore({
+      id: row.data.id,
+      cycleId: row.data.cycle_id,
+      ownerAccountId: row.data.owner_account_id,
+      employeeId: row.data.employee_id,
+      revision: row.data.revision,
+      status: row.data.status,
+      goals: row.data.goals,
+      evaluationPolicy: row.data.evaluation_policy,
+      selfAssessments: row.data.self_assessments,
+      approval: row.data.approval,
+      createdAt: row.data.created_at,
+      updatedAt: row.data.updated_at,
+    })
+  }
+
+  private toRow(sheet: ReviewSheetEntity): z.infer<typeof rowSchema> {
+    return {
+      id: sheet.id,
+      cycle_id: sheet.cycleId,
+      owner_account_id: sheet.ownerAccountId,
+      employee_id: sheet.employeeId,
+      revision: sheet.revision,
+      status: sheet.status,
+      goals: sheet.goals,
+      evaluation_policy: sheet.evaluationPolicy,
+      self_assessments: sheet.selfAssessments,
+      approval: sheet.approval,
+      created_at: sheet.createdAt,
+      updated_at: sheet.updatedAt,
+    }
   }
 }

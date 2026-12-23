@@ -2,15 +2,15 @@ import { CompanyChangeRepository } from "@open-base/core/company/change/infrastr
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
 import { ApplyOrganizationChange } from "@open-base/core/company/change/application/apply-organization-change"
-import type { CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const actor = CompanyActorValue.restore({
   accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
   employeeId: "b4b9edaa-1e08-46d5-b0bc-1798cc369fd1",
-  organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+  organizationIds: [CompanyOrganizationIdValue.DEFAULT],
   capabilities: ["company:write"],
   permissions: ["org:write"],
 })
@@ -38,7 +38,7 @@ test("ApplyOrganizationChangeは永続化経路の例外をunavailableへ閉じ�
     recordedAt: 1,
     resources: [
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "organization-unit",
         id: "organization-unit-period:root",
         revision: 1,
@@ -64,7 +64,7 @@ test("限定資格は人物を変更できるが法人資源との混在は再�
   const workforceActor = CompanyActorValue.restore({
     accountId: "76e2eea1-f607-4020-90cf-7433ebf4d242",
     employeeId: null,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:workforce:update"],
   })
   let writeAttempts = 0
@@ -75,7 +75,7 @@ test("限定資格は人物を変更できるが法人資源との混在は再�
     }),
   })
   const person = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "person" as const,
     id: "person:one",
     revision: 2,
@@ -124,7 +124,7 @@ test("限定資格は人物を変更できるが法人資源との混在は再�
     resources: [
       person,
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "legal-entity" as const,
         id: "legal-entity:one",
         revision: 1,
@@ -148,7 +148,7 @@ test("限定人事資格は根拠と訂正元を持つ雇用期間の取消・�
   const workforceActor = CompanyActorValue.restore({
     accountId: "76e2eea1-f607-4020-90cf-7433ebf4d242",
     employeeId: null,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:workforce:update"],
   })
   let writeAttempts = 0
@@ -159,7 +159,7 @@ test("限定人事資格は根拠と訂正元を持つ雇用期間の取消・�
     }),
   })
   const employment = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "employment" as const,
     id: "employment:one",
     state: "active" as const,
@@ -205,14 +205,14 @@ test("限定人事資格は根拠と訂正元を持つ雇用期間の取消・�
 
 test("company:writeだけでは組織・報告関係・等級割当を変更できず、資源種別の個別権限を要求する", async () => {
   const resource = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     revision: 1,
     state: "active" as const,
     effectiveFrom: CalendarDateValue.restore("2026-01-01"),
     effectiveTo: null,
   }
   const cases: ReadonlyArray<{
-    resource: CompanyChangeInput["resources"][number]
+    resource: CompanyResourceDraft
     permission: "org:write" | "employee:write:attributes"
   }> = [
     {
@@ -280,7 +280,7 @@ test("company:writeだけでは組織・報告関係・等級割当を変更で�
         actor: CompanyActorValue.restore({
           accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
           employeeId: null,
-          organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+          organizationIds: [CompanyOrganizationIdValue.DEFAULT],
           capabilities: ["company:write"],
           permissions,
         }),

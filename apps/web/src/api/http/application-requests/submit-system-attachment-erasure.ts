@@ -1,10 +1,9 @@
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import {
-  ApplicationError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
@@ -16,10 +15,7 @@ import { parseSystemProcedurePolicy } from "@/api/http/application-templates/par
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-erasure-request.adapter"
-import {
-  type SystemApplicationResult,
-  startSystemApplication,
-} from "@/api/http/application-requests/start-system-application"
+import { startSystemApplication } from "@/api/http/application-requests/start-system-application"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { toErasureApplicationError } from "@/api/http/application-requests/to-erasure-application-error"
 
@@ -34,7 +30,7 @@ export async function submitSystemAttachmentErasure(
     reason: string
     createdAt: Date
   }>,
-): Promise<SystemApplicationResult | ApplicationError> {
+): ReturnType<typeof startSystemApplication> {
   const definition = await new ReadSystemProcedure(c).execute({ key: input.templateCode })
   if (definition instanceof Error) {
     return new UnexpectedError("failed to find application template", { cause: definition })

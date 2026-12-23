@@ -1,11 +1,11 @@
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { EmployeeEntity } from "@open-base/core/company/workforce/domain/entities/employee.entity"
 import { InvalidEmployeeError } from "@open-base/core/company/workforce/domain/errors"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { describe, expect, test } from "vitest"
 
 const canonical = {
-  id: restoreWorkforceId("employee", testLiteralId("employee:1")),
+  id: WorkforceIdValue.restore("employee", testLiteralId("employee:1")),
   officialName: "山田 太郎",
   employeeCode: "E-001",
   email: "taro@example.com",

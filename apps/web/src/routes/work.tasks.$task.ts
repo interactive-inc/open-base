@@ -6,8 +6,10 @@ import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infras
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
-import { systemWorkItemResponseSchema } from "@/api/http/work/work-item-response-schemas"
+import { workItemSchema } from "@/api/http/work/work-item.schema"
 import { DeleteSystemWorkItem } from "@open-base/core/work/task/application/delete-system-work-item"
+
+const workItemResponseSchema = z.strictObject({ workItem: workItemSchema })
 
 // @authorization service - 現在の参加者または管理者に作業の最新版を開示する
 export const GET = systemFactory.createHandlers(
@@ -37,7 +39,7 @@ export const GET = systemFactory.createHandlers(
     if (workItem === null) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
     }
-    return context.json(systemWorkItemResponseSchema.parse({ workItem: workItem }), 200)
+    return context.json(workItemResponseSchema.parse({ workItem: workItem }), 200)
   },
 )
 

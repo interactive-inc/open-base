@@ -5,7 +5,7 @@ import {
   UnexpectedError,
   ValidationError,
 } from "@open-base/core/lib/errors"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { ReadOrganizationLifecycleRevision } from "@open-base/core/company/organization/interface/queries/read-organization-lifecycle-revision"
 import { ReadEmployeeLifecycleState } from "@open-base/core/company/personnel/interface/queries/read-employee-lifecycle-state"

@@ -1,6 +1,5 @@
 import { ReadForecastOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/read-forecast-opportunities"
 import { ReadConfirmedOrderTotals } from "@open-base/core/commerce/order/interface/queries/read-confirmed-order-totals"
-import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { calendarDate } from "@open-base/core/lib/utils"
 
@@ -9,6 +8,9 @@ type Props = Readonly<{
   endsOn: string
   timeZone: string
 }>
+
+/** 見通しに数える商談と受注の、それぞれの上限。超えると見通しを出さない。 */
+const MAX_SOURCES = 500
 
 /** 暦日を日数だけずらした UTC の0時の時刻。 */
 const midnight = (day: string, days: number) => {
@@ -26,14 +28,14 @@ export class TargetSalesAdapter {
   async execute(props: Props) {
     const forecast = await new ReadForecastOpportunities(this.c).execute({
       range: { from: props.startsOn, to: props.endsOn },
-      limit: TargetChangeValue.MAX_TARGET_SOURCES,
+      limit: MAX_SOURCES,
     })
 
     const totals = await new ReadConfirmedOrderTotals(this.c).execute({
       from: midnight(props.startsOn, -1),
       before: midnight(props.endsOn, 2),
       opportunityIds: forecast.opportunities.map((item) => item.id),
-      limit: TargetChangeValue.MAX_TARGET_SOURCES,
+      limit: MAX_SOURCES,
     })
 
     await this.c.var.revisions.access.disclose(

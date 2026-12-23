@@ -7,21 +7,116 @@ import {
   invoiceIssues as issues,
   invoiceRevisions as invoices,
 } from "@open-base/core/database/schema/accounting/invoice"
-import {
-  invoiceSnapshotSchema,
-  type InvoiceSnapshot,
-  InvoiceEntity,
-} from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
-import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/domain/services/check-invoice-original.service"
-import { invoiceTaxRules } from "@open-base/core/accounting/invoice/lib/invoice-tax-rules"
+import { z } from "zod"
+import { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
+import { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
+import { InvoiceTaxingValue } from "@open-base/core/accounting/invoice/domain/values/invoice-taxing.value"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import type { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: invoices, target: "invoice" }
-const parse = (row: { snapshot_json: string }) =>
-  invoiceSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+const ratioSchema = z.strictObject({ numerator: z.number(), denominator: z.number() })
+
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  kind: z.enum(["invoice", "return"]),
+  original: z.strictObject({ invoice_id: z.string() }).nullable(),
+  basis: z
+    .discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("order"), order_id: z.string() }),
+      z.strictObject({
+        type: z.literal("contract"),
+        contract_id: z.string(),
+        contract_revision: z.number(),
+        period: z.strictObject({ starts_on: z.string(), ends_on: z.string() }),
+      }),
+    ])
+    .nullable(),
+  counterparty: z.strictObject({ id: z.string(), revision: z.number(), name: z.string() }),
+  /** 連絡先を足す前に保存した版は持たない。 */
+  contact: z.strictObject({ id: z.string(), revision: z.number() }).nullable().default(null),
+  issued_on: z.string(),
+  due_on: z.string().nullable(),
+  price_basis: z.enum(["exclusive", "inclusive"]),
+  lines: z.array(
+    z.strictObject({
+      description: z.string(),
+      quantity: z.number(),
+      unit_minor: z.number(),
+      discount_minor: z.number(),
+      amount_minor: z.number(),
+      tax: z.strictObject({
+        category: z.string(),
+        taxed_on: z.string(),
+        date_basis: z.string(),
+        transitional: z.record(z.string(), z.string()).nullable(),
+      }),
+      order_line: z.number().nullable(),
+    }),
+  ),
+  note: z.string().nullable(),
+  status: z.enum(["draft", "issued", "voided", "discarded"]),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("drafted") }),
+    z.strictObject({ type: z.literal("revised") }),
+    z.strictObject({ type: z.literal("issued"), application_number: z.number() }),
+    z.strictObject({ type: z.literal("voided"), application_number: z.number() }),
+    z.strictObject({ type: z.literal("discarded") }),
+  ]),
+  reason: z.string(),
+  issuer: z.strictObject({
+    name: z.string(),
+    registration_number: z.string(),
+    profile: z.strictObject({ id: z.string(), revision: z.number() }),
+  }),
+  tax_result: z.strictObject({
+    currency: z.literal("JPY"),
+    price_basis: z.enum(["exclusive", "inclusive"]),
+    rounding: z.enum(["floor", "ceil", "half_up"]),
+    groups: z.array(
+      z.strictObject({
+        kind: z.string(),
+        reduced: z.boolean(),
+        rate: ratioSchema.nullable(),
+        rate_percent: z.number().nullable(),
+        national_rate: ratioSchema.nullable(),
+        consideration_minor: z.number(),
+        tax_minor: z.number(),
+        total_minor: z.number(),
+        lines: z.array(z.number()),
+      }),
+    ),
+    consideration_minor: z.number(),
+    tax_minor: z.number(),
+    total_minor: z.number(),
+    lines: z.array(
+      z.strictObject({
+        index: z.number(),
+        category: z.string(),
+        taxed_on: z.string(),
+        date_basis: z.string(),
+        transitional: z.record(z.string(), z.string()).nullable(),
+        rule_version: z.string(),
+        rate: ratioSchema.nullable(),
+        reduced: z.boolean(),
+      }),
+    ),
+    rule_versions: z.array(z.string()),
+  }),
+  total_minor: z.number().int().positive(),
+  prepared_by: z.uuid(),
+  approval: z
+    .strictObject({
+      application_number: z.number().int().positive().max(2147483647),
+      invoice_revision: z.number().int().min(1),
+    })
+    .nullable(),
+})
 
 /** データベースのtriggerが拒否した理由。保存の時の競合で、事前の確認をすり抜けたものを返す。 */
 const TRIGGER_FAILURES = [
@@ -45,8 +140,8 @@ type InvoiceQuery = CatalogQuery &
     from?: string
     to?: string
     counterparty_id?: string
-    status?: InvoiceSnapshot["status"]
-    kind?: InvoiceSnapshot["kind"]
+    status?: "draft" | "issued" | "voided" | "discarded"
+    kind?: "invoice" | "return"
   }>
 
 /** 最新の版。`latest` の別名で、記録ごとに最も大きい版を選ぶ。 */
@@ -73,7 +168,7 @@ export class InvoiceRepository {
       ...(query.kind === undefined ? [] : [sql`${field("$.kind")} = ${query.kind}`]),
     ]
 
-    const rows = await this.c.var.revisions.read<InvoiceSnapshot>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -94,14 +189,11 @@ export class InvoiceRepository {
         "request_id",
       ])
 
-      const parsed = invoiceSnapshotSchema.parse({
-        ...snapshot,
-        expected_revision: row.revision - 1,
-      })
+      const invoice = this.restore({ ...snapshot, expected_revision: row.revision - 1 })
 
       return {
         ...row,
-        approval_payload: InvoiceEntity.approvalPayloadOf(parsed),
+        approval_payload: invoice.approvalPayload,
         issue: numbers.get(row.record_id) ?? null,
       }
     })
@@ -146,19 +238,17 @@ export class InvoiceRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      latest: loaded.current ? this.parse(loaded.current) : null,
       recordedAt: loaded.current?.recorded_at ?? null,
     }
   }
 
   /**
-   * 元の請求書の最新の版と、他の返還の請求書のうち交付して取り消していないもので返した、税率の組ごとの
-   * 税込の額。照合に使い、利用者には返さない。
+   * 元の請求書の最新の版と、他の返還の請求書のうち交付して取り消していないものの税額。照合に使い、利用者には
+   * 返さない。
    */
-  async findOriginal(id: string, excluding: string): Promise<InvoiceOriginalTarget | null> {
+  async findOriginal(id: string, excluding: string) {
     const original = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -191,24 +281,12 @@ export class InvoiceRepository {
       return null
     }
 
-    const snapshot = parse(row)
-    const totals = new Map<string, bigint>()
-
-    for (const item of returned?.results ?? []) {
-      for (const group of parse(item).tax_result.groups) {
-        const key = invoiceTaxRules.groupKey(group)
-
-        totals.set(key, (totals.get(key) ?? 0n) + BigInt(group.total_minor))
-      }
-    }
+    const invoice = this.parse(row)
 
     return {
-      kind: snapshot.kind,
-      status: snapshot.status,
-      counterparty_id: snapshot.counterparty.id,
-      issued_on: snapshot.issued_on,
-      tax_result: snapshot.tax_result,
-      returned: [...totals].map((entry) => ({ key: entry[0], total_minor: Number(entry[1]) })),
+      invoice: invoice.version,
+      taxing: invoice.taxing,
+      returned: (returned?.results ?? []).map((item) => this.parse(item).taxing),
     }
   }
 
@@ -217,9 +295,6 @@ export class InvoiceRepository {
    * 振り、返還の上限、修正の結び付き、受注の明細と契約の期間の二重の請求をデータベースでも拒否する。
    */
   private statements(entity: InvoiceEntity, key: string) {
-    const snapshot = entity.toSnapshot()
-    const revision = snapshot.expected_revision + 1
-
     const columns = [
       invoices.recordId,
       invoices.revision,
@@ -231,13 +306,13 @@ export class InvoiceRepository {
     ].map((column) => sql.identifier(column.name))
 
     const values = [
-      snapshot.id,
-      revision,
+      entity.id,
+      entity.revision,
       this.c.var.revisions.access.accountId,
       this.c.var.revisions.access.requestId,
       key,
       this.c.var.revisions.access.now.toISOString(),
-      JSON.stringify(snapshot),
+      JSON.stringify(this.toRow(entity)),
     ]
 
     const insert = toD1Statement(
@@ -251,7 +326,7 @@ export class InvoiceRepository {
     return [
       ...this.c.var.revisions.access.guards,
       insert,
-      ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
+      ...this.c.var.revisions.access.audit(storage.target, entity.id, entity.revision),
     ]
   }
 
@@ -264,9 +339,6 @@ export class InvoiceRepository {
     key: string,
     journal: ReturnType<InvoiceJournal["invoice"]> | null,
   ) {
-    const snapshot = entity.toSnapshot()
-    const revision = snapshot.expected_revision + 1
-
     const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
 
     if (prepared instanceof ApplicationError) {
@@ -276,7 +348,7 @@ export class InvoiceRepository {
     try {
       await this.c.env.DB.batch([...this.statements(entity, key), ...(prepared?.statements ?? [])])
 
-      return { id: snapshot.id, revision }
+      return { id: entity.id, revision: entity.revision }
     } catch (error) {
       const replay = toD1Statement(
         this.c.env.DB,
@@ -306,7 +378,7 @@ export class InvoiceRepository {
       const prior = result?.results[0]
 
       if (prior) {
-        return prior.snapshot_json === JSON.stringify(snapshot)
+        return prior.snapshot_json === JSON.stringify(this.toRow(entity))
           ? { id: prior.record_id, revision: prior.revision }
           : new ConflictError("idempotency_key_reused")
       }
@@ -324,5 +396,52 @@ export class InvoiceRepository {
 
       throw error
     }
+  }
+
+  private toRow(entity: InvoiceEntity) {
+    return {
+      id: entity.version.id,
+      expected_revision: entity.version.expected_revision,
+      kind: entity.version.kind,
+      original: entity.version.original,
+      basis: entity.version.basis,
+      counterparty: entity.version.counterparty,
+      contact: entity.version.contact,
+      issued_on: entity.version.issued_on,
+      due_on: entity.version.due_on,
+      price_basis: entity.version.price_basis,
+      lines: entity.version.lines,
+      note: entity.version.note,
+      status: entity.version.status,
+      change: entity.version.change,
+      reason: entity.version.reason,
+      issuer: entity.taxing.issuer,
+      tax_result: entity.taxing.tax,
+      total_minor: entity.taxing.tax.total_minor,
+      prepared_by: entity.preparedBy,
+      approval: entity.approval,
+    }
+  }
+
+  private parse(row: Readonly<{ snapshot_json: string }>) {
+    return this.restore(JSON.parse(row.snapshot_json))
+  }
+
+  /** 保存したJSONから版を組み立てる。合計は税額から決まるので、食い違う行は壊れた記録として断る。 */
+  private restore(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    if (row.total_minor !== row.tax_result.total_minor) {
+      throw new Error("inconsistent invoice")
+    }
+
+    return new InvoiceEntity({
+      version: new InvoiceChangeValue(
+        omitKeys(row, ["issuer", "tax_result", "total_minor", "prepared_by", "approval"]),
+      ),
+      taxing: new InvoiceTaxingValue({ issuer: row.issuer, tax: row.tax_result }),
+      preparedBy: row.prepared_by,
+      approval: row.approval,
+    })
   }
 }

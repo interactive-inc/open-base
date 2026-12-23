@@ -3,7 +3,7 @@ import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/or
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const january = CalendarDateValue.restore("2030-01-01")
 const march = CalendarDateValue.restore("2030-03-01")
@@ -22,7 +22,7 @@ function version(
   state: "active" | "void" = "active",
 ) {
   const resource = ResourceRevisionValue.create({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "reporting-relation",
     id: scope.resourceId,
     revision,

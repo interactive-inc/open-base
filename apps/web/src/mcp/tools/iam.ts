@@ -1,8 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
-import { intentNote, organizationId, pathId, stepUpNote, stepUpToken } from "@/mcp/lib/tool-inputs"
+import { intentNote } from "@/mcp/lib/intent-note"
+import { organizationId } from "@/mcp/lib/organization-id"
+import { pathId } from "@/mcp/lib/path-id"
+import { stepUpNote } from "@/mcp/lib/step-up-note"
+import { stepUpToken } from "@/mcp/lib/step-up-token"
 
 const roleId = z.uuid().describe("System Role ID")
 const permissionKeys = z
@@ -42,21 +47,21 @@ export function registerIamTools(server: McpServer) {
   registerApiTool(server, {
     name: "roles_list",
     description: "List System Roles and their permission keys. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/system/roles" }),
   })
   registerApiTool(server, {
     name: "roles_show",
     description: "Read one System Role with its permission keys. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { role_id: roleId },
     request: ({ role_id }) => ({ path: `/system/roles/${segment(role_id)}` }),
   })
   registerApiTool(server, {
     name: "roles_create",
     description: `Create a custom System Role. Permissions you do not hold cannot be added. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       key: z
         .string()
@@ -77,7 +82,7 @@ export function registerIamTools(server: McpServer) {
   registerApiTool(server, {
     name: "roles_update",
     description: `Replace the name, description and permission keys of a custom System Role. Managed Roles are immutable. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: { role_id: roleId, ...roleBody, step_up_token: stepUpToken },
     request: ({ role_id, step_up_token, ...body }) => ({
       path: `/system/roles/${segment(role_id)}`,
@@ -89,7 +94,7 @@ export function registerIamTools(server: McpServer) {
   registerApiTool(server, {
     name: "roles_delete",
     description: `Delete a custom System Role without active bindings. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: { role_id: roleId, step_up_token: stepUpToken },
     request: ({ role_id, step_up_token }) => ({
       path: `/system/roles/${segment(role_id)}`,
@@ -100,14 +105,14 @@ export function registerIamTools(server: McpServer) {
   registerApiTool(server, {
     name: "permission_definitions_list",
     description: "List the technical permission keys this deployment defines.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/system/permission-definitions" }),
   })
   registerApiTool(server, {
     name: "company_capabilities",
     description: "Read the Company API version and capability catalog. Contains no company data.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/capabilities" }),
   })
@@ -115,7 +120,7 @@ export function registerIamTools(server: McpServer) {
     name: "authority_resolutions_resolve",
     description:
       "Resolve which Company employees currently hold the given responsibilities on a date, separately from technical permissions. Reads a snapshot and records nothing. Requires company:read in the organization.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       organization_id: organizationId,
       as_of: z.iso.date(),
@@ -143,21 +148,21 @@ export function registerIamTools(server: McpServer) {
   registerApiTool(server, {
     name: "principals_list",
     description: "List non-human and human Principal classifications. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/system/principals" }),
   })
   registerApiTool(server, {
     name: "principals_show",
     description: "Read one Principal classification. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { principal_id: pathId },
     request: ({ principal_id }) => ({ path: `/system/principals/${segment(principal_id)}` }),
   })
   registerApiTool(server, {
     name: "principals_create",
     description: `Create an agent, service or connector Principal with its own Account. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       principal: z.discriminatedUnion("kind", [
         z.strictObject({ kind: z.literal("agent"), name: principalName }),
@@ -180,7 +185,7 @@ export function registerIamTools(server: McpServer) {
   registerApiTool(server, {
     name: "principals_rename",
     description: `Rename a Principal at the revision you read. Requires iam:write and every permission of the target Account. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       principal_id: pathId,
       name: principalName,
@@ -199,7 +204,7 @@ export function registerIamTools(server: McpServer) {
     name: "machine_credentials_list",
     description:
       "List machine credential metadata of a Principal. Secrets are never returned. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { principal_id: pathId },
     request: ({ principal_id }) => ({
       path: `/system/principals/${segment(principal_id)}/machine-credentials`,
@@ -208,7 +213,7 @@ export function registerIamTools(server: McpServer) {
   registerApiTool(server, {
     name: "machine_credentials_create",
     description: `Issue a machine credential for a Principal. The raw secret is returned once; store it immediately and do not repeat it. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       principal_id: pathId,
       name: principalName,
@@ -226,7 +231,7 @@ export function registerIamTools(server: McpServer) {
   registerApiTool(server, {
     name: "machine_credentials_revoke",
     description: `Revoke a machine credential of a Principal and keep its history. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: {
       principal_id: pathId,
       credential_id: pathId,

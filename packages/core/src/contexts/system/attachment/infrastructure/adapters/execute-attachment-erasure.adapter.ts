@@ -1,14 +1,13 @@
+import { ExecutionGrantValue } from "@open-base/core/system/workflow/domain/values/execution-grant.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/execution-authorization-snapshot"
 import { ExecuteAuthorizedCase } from "@open-base/core/system/workflow/interface/operations/execute-authorized-case"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { createExecutionAuthorizationId } from "@open-base/core/system/workflow/lib/execution-authorization-id"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 import { AttachmentKeyDestructionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-key-destruction.adapter"
@@ -132,9 +131,9 @@ export class ExecuteAttachmentErasureAdapter {
       return new AttachmentErasureError("invalid", { cause: destroy })
     }
 
-    const audit = createAuditEvent(this.c.var.uuid(), {
+    const audit = SystemAuditEventValue.create(this.c.var.uuid(), {
       actorAccountId: input.authentication.accountId,
-      action: SYSTEM_AUDIT_ACTIONS.systemAttachmentKeyDestroyed,
+      action: new SystemAuditActionValue({ name: "systemAttachmentKeyDestroyed" }).value,
       targetType: "system:attachment-erasure",
       targetId: request.body.requestId,
       outcome: "succeeded",
@@ -159,15 +158,14 @@ export class ExecuteAttachmentErasureAdapter {
       return new AttachmentErasureError("invalid", { cause: audit })
     }
 
-    const authorization = restoreExecutionAuthorizationSnapshot({
-      id: await createExecutionAuthorizationId("attachment-erasure", input.proposal.caseId),
+    const authorization = ExecutionGrantValue.create({
+      id: await ExecutionGrantValue.deriveId("attachment-erasure", input.proposal.caseId),
       caseId: input.proposal.caseId,
       operationKey: AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY,
       proposalDigest: input.proposal.digest,
       grantedToAccountId: input.authentication.accountId,
       grantedAt: input.at,
       expiresAt: new Date(input.at.getTime() + 60_000),
-      usedAt: null,
     })
 
     if (authorization instanceof Error) {

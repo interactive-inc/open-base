@@ -1,3 +1,4 @@
+import { SealedRows } from "@open-base/core/lib/d1/sealed-rows"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -8,15 +9,12 @@ import {
   whistleblowingReporterMessages as messages,
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing"
-import { countSealedRows } from "@open-base/core/lib/d1/count-sealed-rows"
-import { resealSealedRows } from "@open-base/core/lib/d1/reseal-sealed-rows"
-import type { SealedRowsTarget } from "@open-base/core/lib/d1/sealed-rows-target"
 
 /**
  * 封筒を持つ表と、暗号文を結び付けた行。通報は版0、通報者が足した情報は情報の番号、版と記録と除外は行の版に結び付く。
  * 担当者の指定と周知の記録は暗号化しないので含めない。
  */
-const TARGETS: ReadonlyArray<SealedRowsTarget> = [
+const TARGETS = [
   { table: reports, column: reports.contentJson, id: reports.id, revision: 0 },
   {
     table: messages,
@@ -53,7 +51,7 @@ export class WhistleblowingContentResealAdapter {
 
   /** 鍵の識別子を使う行の数を表ごとに返す。 */
   count(keyId: number) {
-    return countSealedRows(this.c.env.DB, TARGETS, keyId)
+    return new SealedRows(this.c.env.DB, TARGETS).count(keyId)
   }
 
   /**
@@ -64,7 +62,7 @@ export class WhistleblowingContentResealAdapter {
     actor: Readonly<{ accountId: string; requestId: string; now: Date; today: string }>,
     sealer: JsonSealer,
   ) {
-    return resealSealedRows({ db: this.c.env.DB, sealer }, TARGETS, input, (reseal) =>
+    return new SealedRows(this.c.env.DB, TARGETS).reseal(sealer, input, (reseal) =>
       new WhistleblowingAccessEventRepository(this.c).prepare({
         actor: "operator",
         accountId: actor.accountId,

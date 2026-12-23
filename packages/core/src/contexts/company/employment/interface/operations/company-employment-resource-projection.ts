@@ -6,10 +6,7 @@ import { employmentPeriodVersions } from "@open-base/core/database/schema/compan
 import { sql } from "drizzle-orm"
 import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import {
-  CompanyEmploymentResourceHistory,
-  type CompanyEmploymentResourceHistoryEntry,
-} from "@open-base/core/company/employment/interface/queries/company-employment-resource-history"
+import { CompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/queries/company-employment-resource-history"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
@@ -18,7 +15,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 
 const date = z.string().refine(CalendarDateValue.isValid)
 const periodRow = z.object({
@@ -92,19 +89,17 @@ export class CompanyEmploymentResourceProjection {
 
     const timeline = CompanyEmploymentResourceTimelineValue.create([
       ...history,
-      ...props.stagedHistory.map(
-        (staged): CompanyEmploymentResourceHistoryEntry => ({
-          organizationId: staged.organizationId,
-          type: staged.type,
-          id: staged.id,
-          revision: staged.revision,
-          state: staged.state,
-          effectiveFrom: staged.effectiveFrom,
-          effectiveTo: staged.effectiveTo,
-          attributes: staged.attributes,
-          correctsRevision: stagedCorrections.get(staged.revision) ?? null,
-        }),
-      ),
+      ...props.stagedHistory.map((staged) => ({
+        organizationId: staged.organizationId,
+        type: staged.type,
+        id: staged.id,
+        revision: staged.revision,
+        state: staged.state,
+        effectiveFrom: staged.effectiveFrom,
+        effectiveTo: staged.effectiveTo,
+        attributes: staged.attributes,
+        correctsRevision: stagedCorrections.get(staged.revision) ?? null,
+      })),
     ])
 
     if (timeline instanceof Error) {
@@ -424,11 +419,7 @@ export class CompanyEmploymentResourceProjection {
 
       const digest = await ProposalDigestValue.create(key)
 
-      if (digest instanceof Error) {
-        return digest
-      }
-
-      periods.set(companyId.generateCompanyId("resource-status", digest.toString()), period)
+      periods.set(CompanyIdValue.derive("resource-status", digest.value), period)
     }
 
     const previousById = new Map(props.previous.map((period) => [period.period_id, period]))

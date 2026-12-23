@@ -1,12 +1,12 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { describe, expect, test } from "vitest"
 
 const OPENED_AT = new Date("2026-08-16T00:00:00.000Z")
-const DIGEST = proposalDigestSchema.parse("a".repeat(64))
+const DIGEST = new ProposalDigestValue({ value: "a".repeat(64) }).value
 
 function taskInput(overrides: Readonly<Record<string, unknown>> = {}) {
   return {

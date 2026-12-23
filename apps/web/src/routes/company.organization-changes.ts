@@ -1,8 +1,6 @@
 import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
 import { ApplyOrganizationChange } from "@open-base/core/company/change/application/apply-organization-change"
-import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
   CompanyAccessDeniedError,
@@ -20,6 +18,7 @@ import {
 import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 // @authorization service
 export const POST = companyFactory.createHandlers(
@@ -54,7 +53,7 @@ export const POST = companyFactory.createHandlers(
       corrections: z
         .array(
           z.strictObject({
-            type: z.enum(companyResourceTypes),
+            type: z.enum(ResourceRevisionValue.types),
             id: z.string().regex(/^\S{1,255}$/),
             revision: z.number().int().min(2),
             correctsRevision: z.number().int().min(1),
@@ -402,7 +401,7 @@ export const POST = companyFactory.createHandlers(
         effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
           resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
-        attributes: resource.attributes as CompanyJsonObject,
+        attributes: resource.attributes,
       })),
     }
     const companyChangeRepository = new CompanyChangeRepository(c)

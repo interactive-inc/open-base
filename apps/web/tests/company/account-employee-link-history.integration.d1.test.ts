@@ -1,7 +1,6 @@
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
@@ -11,13 +10,16 @@ import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/inte
 import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import * as links from "@/routes/company.account-employee-links"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 async function fixture() {
   const f = await createGovernanceTaskTestContext()
@@ -33,10 +35,10 @@ async function fixture() {
     ...source,
     type: "account-employee-link",
     attributes: { accountId: person.accountId, employeeId: person.employeeId },
-  } satisfies ResourceRevisionInput
+  } satisfies CompanyResourceDraft
   let actor: CompanyActorValue | undefined = CompanyActorValue.restore({
     ...f.creator,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:admin"],
   })
   const app = new Hono<CompanyHttpEnvironment>()
@@ -67,7 +69,7 @@ async function fixture() {
   const revision = async () => {
     const value = await f.database
       .prepare(
-        `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
       )
       .first<number>("revision")
     if (value === null) {
@@ -92,7 +94,7 @@ async function fixture() {
   const persisted = () =>
     f.database
       .prepare(`SELECT json_array(
-    (SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'),
+    (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'),
     (SELECT count(*) FROM company_resource_revisions), (SELECT count(*) FROM company_resource_heads),
     (SELECT count(*) FROM company_command_receipts), (SELECT count(*) FROM company_account_employee_links),
     (SELECT count(*) FROM company_account_employee_resource_bindings)) AS snapshot`)
@@ -101,7 +103,7 @@ async function fixture() {
     const asOf = CalendarDateValue.restore(date)
     const found = await new ReadAccountEmployeeLink(f.context).find({
       kind: "by_account",
-      accountId: restoreOpaqueWorkforceId("system_account", person.accountId),
+      accountId: WorkforceIdValue.restoreOpaque("system_account", person.accountId),
       asOf,
     })
     expect(found).toMatchObject({ ok: true, records: present ? [{ link: person }] : [] })
@@ -117,17 +119,17 @@ async function fixture() {
       throw snapshot.cause
     }
     expect(
-      snapshot.schedules.find((entry) => entry.employee.id === person.employeeId)?.accountLink,
+      snapshot.members.find((entry) => entry.employee.id === person.employeeId)?.accountLink,
     ).toEqual(
       present
         ? {
             ...person,
-            accountId: restoreOpaqueWorkforceId("system_account", person.accountId),
+            accountId: WorkforceIdValue.restoreOpaque("system_account", person.accountId),
           }
         : null,
     )
     const published = await new RevisionFixture({ database: f.database }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["account-employee-link"],
       ids: [resource.id],
       effectiveOn: asOf,
@@ -208,7 +210,7 @@ describe("Account対応の公開履歴と会社の参照", () => {
     })
     const query = {
       kind: "by_account",
-      accountId: restoreOpaqueWorkforceId("system_account", f.person.accountId),
+      accountId: WorkforceIdValue.restoreOpaque("system_account", f.person.accountId),
     } satisfies Parameters<typeof before.find>[0]
     expect(await before.find(query)).toMatchObject({ records: [{ link: f.person }] })
     expect(await after.find(query)).toMatchObject({ records: [] })
@@ -278,7 +280,7 @@ describe("Account対応の公開履歴と会社の参照", () => {
   test("新しい対応の保存失敗で公開履歴・対応・証跡を全て戻し、再試行できる", async () => {
     const f = await fixture()
     const common = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       revision: 1,
       state: "active",
       effectiveFrom: CalendarDateValue.restore("2030-01-01"),
@@ -367,7 +369,7 @@ describe("Account対応の公開履歴と会社の参照", () => {
       [
         CompanyActorValue.restore({
           ...f.creator,
-          organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+          organizationIds: [CompanyOrganizationIdValue.DEFAULT],
           capabilities: ["company:read"],
         }),
         403,

@@ -6,13 +6,15 @@ import { CompanyAssignmentResourceHistory } from "@open-base/core/company/organi
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-canonical-organization-authority.adapter"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+
+type PersonnelActionInput = PersonnelActionInputValue["action"]
 
 const correctionEvidence = [
   { context: "company", kind: "confirmed-test-history", id: "assignment-correction", version: "1" },
@@ -97,7 +99,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     await f.initializeAssignment()
     await f.assignEmployeeCode(f.people[1]!.employeeId, "MANAGER-001")
     const relation = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "reporting-relation",
       id: "reporting:reserved",
       revision: 1,
@@ -266,7 +268,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       { length: 101 },
       (_, index) =>
         ({
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "reporting-relation",
           id: `reporting:many:${index}`,
           revision: 1,
@@ -400,7 +402,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     await f.initializeAssignment()
     const managerId = f.people[1]!.employeeId
     const relation = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "reporting-relation",
       id: "reporting:employment-guard",
       revision: 1,
@@ -419,7 +421,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       ),
     ).toBe(201)
     const snapshot = await new RevisionFixture({ database: f.database }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["employment", "collective-body-membership"],
     })
     if (!snapshot.ok) {
@@ -477,7 +479,7 @@ describe("公開Assignmentと業務の所属期間", () => {
             header: {
               "idempotency-key": "reporting:shorten-only",
               "if-match": String(await f.companyRevision()),
-              "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+              "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
             },
             json: { reason: "Shorten employment", resources: [shortened] },
           })
@@ -640,7 +642,7 @@ describe("公開Assignmentと業務の所属期間", () => {
           await f.write(
             [
               {
-                organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+                organizationId: CompanyOrganizationIdValue.DEFAULT,
                 type: "reporting-relation",
                 id: first.id,
                 revision: first.revision + 1,
@@ -741,7 +743,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     ).toBe(422)
     expect(await f.persisted()).toEqual(before)
     const relation = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "reporting-relation",
       id: reporting.id,
       revision: reporting.revision + 1,
@@ -811,7 +813,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     expect(await f.personnel(input, "reporting:initial")).toMatchObject({ replayed: false })
     const first = (await f.publicReporting("2030-03-01"))[0]!
     const future = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "reporting-relation",
       id: first.id,
       revision: first.revision + 1,
@@ -963,7 +965,7 @@ describe("公開Assignmentと業務の所属期間", () => {
           await f.write(
             [
               {
-                organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+                organizationId: CompanyOrganizationIdValue.DEFAULT,
                 type: "reporting-relation",
                 id: "reporting:independent",
                 revision: 1,
@@ -1081,7 +1083,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     await f.initializeAssignment()
     await f.assignEmployeeCode(f.people[1]!.employeeId, "MANAGER-001")
     const backward = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "reporting-relation",
       id: "reporting:backward",
       revision: 1,
@@ -1190,7 +1192,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const f = await createCompanyAssignmentResourceTestContext()
     await f.initializeAssignment()
     const unit = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "organization-unit",
       revision: 1,
       state: "active",
@@ -1267,7 +1269,7 @@ describe("公開Assignmentと業務の所属期間", () => {
           await f.write(
             [
               {
-                organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+                organizationId: CompanyOrganizationIdValue.DEFAULT,
                 type: "organization-unit",
                 id: "0190005f-0000-7000-8000-0e0100000004",
                 revision: 1,
@@ -1373,7 +1375,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       recordedAt: f.at.getTime(),
       resources: [
         {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "employment",
           id: source.attributes.employmentId,
           revision: employment.revision + 1,
@@ -1585,7 +1587,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         (
           await f.write([
             {
-              organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+              organizationId: CompanyOrganizationIdValue.DEFAULT,
               type: "organization-unit",
               id: "0190005f-0000-7000-8000-0e0100000008",
               revision: 1,
@@ -1701,7 +1703,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         (
           await f.write([
             {
-              organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+              organizationId: CompanyOrganizationIdValue.DEFAULT,
               type: "organization-unit",
               id: "0190005f-0000-7000-8000-0e0100000009",
               revision: 1,
@@ -2089,7 +2091,7 @@ describe("公開Assignmentと業務の所属期間", () => {
   test("組織の作成と配属を一つの変更で保存し、主務の重複は全体を巻き戻す", async () => {
     const f = await createCompanyAssignmentResourceTestContext()
     const unit = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "organization-unit",
       id: "0190005f-0000-7000-8000-0e010000000b",
       revision: 1,

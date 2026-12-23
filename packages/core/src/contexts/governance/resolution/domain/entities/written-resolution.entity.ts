@@ -1,68 +1,25 @@
-import { writtenResolutionContentRules } from "@open-base/core/governance/resolution/lib/written-resolution-content-rules"
-import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  WrittenResolutionValue,
-  type WrittenTarget,
-} from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
-import {
-  storedWrittenResolutionRules,
-  type StoredWrittenResolutionCommand,
-} from "@open-base/core/governance/resolution/lib/stored-written-resolution-rules"
-import {
-  frozenReferencesRules,
-  type FrozenReferences,
-} from "@open-base/core/governance/resolution/lib/frozen-references-rules"
-import { omitKeys } from "@open-base/core/lib/utils"
-import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
-import {
-  writtenResolutionStateRules,
-  type StoredWrittenConsent,
-} from "@open-base/core/governance/resolution/lib/written-resolution-state-rules"
-
-const resolutionReferencesService = new ResolutionReferencesService()
-
-/** 記録した提案の版。 */
-export type WrittenResolutionVersion = Readonly<{
-  revision: number
-  snapshot: StoredWrittenResolutionCommand
-}>
-
-/** 提案の版を足すときに読む、会社の今日、固定した版、提案した日に有効な定款の定め、記録した意思表示。 */
-type WrittenResolutionContext = Readonly<{
-  today: string
-  frozen: FrozenReferences
-  /** 提案した日に有効な定款の定めの版。取締役会の提案だけが使う。 */
-  articles: Readonly<{ revision: number; board_written_resolution: boolean }> | null
-  consents: ReadonlyArray<StoredWrittenConsent>
-}>
-
-/** 取り下げのほかは前の版と同じであることを確かめる内容。 */
-const content = (value: WrittenResolutionValue | StoredWrittenResolutionCommand) =>
-  JSON.stringify([
-    value.proposed_on,
-    value.proposer,
-    value.subject,
-    value.content,
-    value.targets,
-    value.auditors,
-  ])
+import { ConflictError } from "@open-base/core/lib/errors"
+import type { FrozenReferencesValue } from "@open-base/core/governance/resolution/domain/values/frozen-references.value"
+import type { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
+import { RetentionPeriodValue } from "@open-base/core/governance/resolution/domain/values/retention-period.value"
+import type { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
+import type { WrittenResolutionValue } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
 
 type Props = Readonly<{
-  frozen: FrozenReferences
+  /** 利用者が送った版。 */
+  version: WrittenResolutionValue
+  /** 対象者、監査役、提案した人ごとに固定した、提案した日の版。 */
+  frozen: FrozenReferencesValue
+  /** 提案した日に有効な定款の定めの版。取締役会の提案だけが持つ。 */
   articlesRevision: number | null
-  id: string
-  baseRevision: number
-  body: "shareholders" | "board"
-  proposedOn: string
-  proposer:
-    | { kind: "director"; officer_id: string }
-    | { kind: "shareholder"; shareholder_id: string }
-  subject: string
-  content: string
-  targets: WrittenTarget[]
-  auditors: { id: string; officer_id: string }[]
-  status: "withdrawn" | "proposed"
-  reason: string
+}>
+
+/** 提案の版を足すときに読む、会社の今日、固定した版、提案した日に有効な定款の定め。 */
+type WrittenResolutionContext = Readonly<{
+  today: string
+  frozen: FrozenReferencesValue
+  /** 提案した日に有効な定款の定めの版。取締役会の提案だけが使う。 */
+  articles: ResolutionArticlesEntity | null
 }>
 
 /**
@@ -72,143 +29,149 @@ type Props = Readonly<{
  * 一人を一度だけ数え、再任の日に前と後の任期で同じ人を重ねると拒む。提案した人は対象者を兼ねてよい。
  */
 export class WrittenResolutionEntity {
+  readonly version
   readonly frozen
   readonly articlesRevision
-  readonly id
-  readonly baseRevision
-  readonly body
-  readonly proposedOn
-  readonly proposer
-  readonly subject
-  readonly content
-  readonly targets
-  readonly auditors
-  readonly status
-  readonly reason
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
+    this.version = props.version
     this.frozen = props.frozen
     this.articlesRevision = props.articlesRevision
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.body = props.body
-    this.proposedOn = props.proposedOn
-    this.proposer = props.proposer
-    this.subject = props.subject
-    this.content = props.content
-    this.targets = props.targets
-    this.auditors = props.auditors
-    this.status = props.status
-    this.reason = props.reason
     Object.freeze(this)
   }
 
-  /** 保存した版から、受け取った内容だけを取り出す。 */
-  static commandOf(stored: StoredWrittenResolutionCommand): WrittenResolutionValue {
-    const command = omitKeys(stored, ["frozen", "articles_revision"])
-
-    return command
-  }
-
-  static change(
-    previous: WrittenResolutionVersion | null,
-    input: WrittenResolutionValue,
-    context: WrittenResolutionContext,
-  ): WrittenResolutionEntity | ApplicationError {
-    const command = new WrittenResolutionValue(input)
-
-    if ((previous?.revision ?? 0) !== command.expected_revision) {
+  /** 最初の版。 */
+  static open(command: WrittenResolutionValue, context: WrittenResolutionContext) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("resolution_written_revision_conflict")
     }
 
-    if (previous) {
-      if (previous.snapshot.body !== command.body) {
-        return new ConflictError("resolution_written_body_fixed")
-      }
+    return WrittenResolutionEntity.settle(command, context)
+  }
 
-      if (previous.snapshot.status === "withdrawn") {
-        return new ConflictError("resolution_written_closed")
-      }
+  get id() {
+    return this.version.id
+  }
 
-      const state = writtenResolutionStateRules.writtenResolutionState(
-        previous.snapshot,
-        context.consents,
-        (at) => at.slice(0, 10),
-      )
+  get revision() {
+    return this.version.revision
+  }
 
-      if (state.status === "resolved") {
-        return new ConflictError("resolution_written_resolved")
-      }
-
-      if (
-        context.consents.length > 0 &&
-        (command.status !== "withdrawn" || content(previous.snapshot) !== content(command))
-      ) {
-        return new ConflictError("resolution_written_declared")
-      }
+  /**
+   * 記録した意思表示から求めた、提案の状態。取り下げた、監査役が異議を述べた、同意を待っている、決議があったとみなされた。
+   * 決議になるのは、提案中のまま対象者の全員の同意がそろい、監査役の異議が無いときだけ。決議の日時は最後の同意が届いた
+   * 日時にする。`dateOf` は届いた日時を会社の暦日に直す関数で、合成側が会社の時刻の地域で用意する。決議が有効かは判定
+   * しない。
+   */
+  stateOf(consents: readonly WrittenConsentEntity[], dateOf: (instant: string) => string) {
+    if (this.version.status === "withdrawn") {
+      return { status: "withdrawn" as const }
     }
 
+    const objected = consents
+      .filter(
+        (consent) =>
+          consent.version.kind === "objection" &&
+          this.version.asks(consent.version.target_id, "objection"),
+      )
+      .map((consent) => consent.version.target_id)
+
+    if (objected.length > 0) {
+      return { status: "objected" as const, objected_by: objected }
+    }
+
+    const consented = new Map(
+      consents
+        .filter((consent) => consent.version.kind === "consent")
+        .map((consent) => [consent.version.target_id, consent.version.declared_at]),
+    )
+
+    const missing = this.version.targets
+      .map((target) => target.id)
+      .filter((targetId) => !consented.has(targetId))
+
+    if (missing.length > 0) {
+      return { status: "pending" as const, missing }
+    }
+
+    const resolvedAt = this.version.targets
+      .map((target) => consented.get(target.id)!)
+      .reduce((latest, at) => (Date.parse(at) > Date.parse(latest) ? at : latest))
+
+    const resolvedOn = dateOf(resolvedAt)
+
+    return {
+      status: "resolved" as const,
+      resolved_at: resolvedAt,
+      resolved_on: resolvedOn,
+      // 同意の書面は、決議があったとみなされた日から本店に10年（会社法319条2項、371条1項）。
+      retention: [
+        new RetentionPeriodValue({
+          document: "written_consents",
+          place: "head_office",
+          years: 10,
+          from: resolvedOn,
+        }),
+      ],
+    }
+  }
+
+  /** 次の版。意思表示が記録された提案は、内容を変えずに取り下げることだけを許す。 */
+  change(
+    command: WrittenResolutionValue,
+    context: WrittenResolutionContext & Readonly<{ consents: readonly WrittenConsentEntity[] }>,
+  ) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("resolution_written_revision_conflict")
+    }
+
+    if (command.body !== this.version.body) {
+      return new ConflictError("resolution_written_body_fixed")
+    }
+
+    if (this.version.status === "withdrawn") {
+      return new ConflictError("resolution_written_closed")
+    }
+
+    // 決議になったかだけを見るので、決議の日の暦日は使わない。
+    if (this.stateOf(context.consents, (at) => at.slice(0, 10)).status === "resolved") {
+      return new ConflictError("resolution_written_resolved")
+    }
+
+    if (
+      context.consents.length > 0 &&
+      (command.status !== "withdrawn" || !command.hasSameContent(this.version))
+    ) {
+      return new ConflictError("resolution_written_declared")
+    }
+
+    return WrittenResolutionEntity.settle(command, context)
+  }
+
+  /** 最初の版と次の版に共通の確かめ。固定した版が相手と合わないのは、組み立てる側の誤りなので例外にする。 */
+  private static settle(command: WrittenResolutionValue, context: WrittenResolutionContext) {
     if (command.proposed_on > context.today) {
       return new ConflictError("resolution_written_proposed_in_future")
     }
 
-    let articlesRevision: number | null = null
+    const articles = command.body === "board" ? context.articles : null
 
-    if (command.body === "board") {
-      if (!context.articles?.board_written_resolution) {
-        return new ConflictError("resolution_articles_not_provided")
-      }
-
-      articlesRevision = context.articles.revision
+    if (command.body === "board" && !articles?.version.board_written_resolution) {
+      return new ConflictError("resolution_articles_not_provided")
     }
 
-    if (
-      !resolutionReferencesService.frozenMatchesReferences(
-        resolutionReferencesService.writtenReferences(command),
-        context.frozen,
-      )
-    ) {
+    if (!command.references.isFrozenBy(context.frozen)) {
       throw new Error("frozen references do not match the targets")
     }
 
-    if (
-      frozenReferencesRules.duplicateOfficerHolders(context.frozen.officers, [
-        writtenResolutionContentRules.PROPOSER_REFERENCE_ID,
-      ]).length > 0
-    ) {
+    if (command.asksHolderTwice(context.frozen)) {
       return new ConflictError("resolution_officer_holder_duplicate")
     }
 
-    const next = storedWrittenResolutionRules.schema.parse({
-      id: command.id,
-      expected_revision: command.expected_revision,
-      body: command.body,
-      proposed_on: command.proposed_on,
-      proposer: command.proposer,
-      subject: command.subject,
-      content: command.content,
-      targets: command.targets,
-      auditors: command.auditors,
-      status: command.status,
-      reason: command.reason,
-      frozen: context.frozen,
-      articles_revision: articlesRevision,
-    })
-
     return new WrittenResolutionEntity({
-      frozen: next.frozen,
-      articlesRevision: next.articles_revision,
-      id: next.id,
-      baseRevision: next.expected_revision,
-      body: next.body,
-      proposedOn: next.proposed_on,
-      proposer: next.proposer,
-      subject: next.subject,
-      content: next.content,
-      targets: next.targets,
-      auditors: next.auditors,
-      status: next.status,
-      reason: next.reason,
+      version: command,
+      frozen: context.frozen,
+      articlesRevision: articles?.revision ?? null,
     })
   }
 }

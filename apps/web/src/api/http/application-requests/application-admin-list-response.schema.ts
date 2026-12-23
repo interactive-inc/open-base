@@ -1,0 +1,22 @@
+import { zEmployeeId } from "@/api/http/company/employee-id.schema"
+import { z } from "zod"
+
+/** 全社申請一覧（GET /application-requests/admin）の 1 件。applicant_name と template_code を含む。 */
+const zAppApplicationAdminItem = z.object({
+  id: z.number(),
+  template_code: z.string(),
+  template_name: z.string(),
+  template_category: z.string(),
+  applicant_id: zEmployeeId,
+  applicant_name: z.string(),
+  applicant_dept_name: z.string().nullable(),
+  current_step: z.string().nullable(),
+  status: z.enum(["pending", "approved", "rejected"]),
+  created_at: z.string(),
+})
+
+/** 全社申請一覧（GET /application-requests/admin）のレスポンス。 */
+export const zAppApplicationAdminList = z.object({
+  data: z.array(zAppApplicationAdminItem),
+  total: z.number(),
+})

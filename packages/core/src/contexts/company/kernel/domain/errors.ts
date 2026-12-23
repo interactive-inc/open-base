@@ -1,4 +1,3 @@
-import { type WorkforceIdKind } from "@open-base/core/company/kernel/lib/workforce-id"
 import { DomainError } from "@open-base/core/lib/errors"
 
 type CompanyResourceValidationCode =
@@ -104,7 +103,7 @@ export class InvalidBusinessDateError extends DomainError {
 export class InvalidWorkforceIdError extends DomainError {
   readonly code = "invalid_workforce_id"
 
-  constructor(readonly kind: WorkforceIdKind) {
+  constructor(readonly kind: string) {
     super(`invalid ${kind} id`)
     this.name = "InvalidWorkforceIdError"
   }

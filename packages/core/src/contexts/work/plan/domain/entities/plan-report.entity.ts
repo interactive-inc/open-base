@@ -1,39 +1,21 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
-import type { PlanPhaseSnapshot } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
+import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import type { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
+import type { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
 
-/** 記録した作業報告の版。案件、報告した人、状態は、版ごとに導いた項目。 */
-export type PlanReportSnapshot = PlanReportChangeValue &
-  Readonly<{
-    /** 工程を置いた案件。記録した後は変えない。 */
-    project_id: string
-    /** 報告した従業員。記録した後は変えない。 */
-    reporter_id: string
-    status: "recorded" | "void"
-  }>
-
-type PlanReportChangeContext = Readonly<{
-  /** 記録する人の従業員。 */
+/** 報告する人と日、報告する工程の最新の版。訂正で工程を移すときは移す先の工程。 */
+type Reporting = Readonly<{
   employeeId: string
   /** 会社の今日の日付。 */
   today: string
-  /** 報告する工程の最新の版。訂正で工程を移すときは移す先の工程。 */
-  phase: PlanPhaseSnapshot
+  phase: PlanPhaseEntity
 }>
 
 type Props = Readonly<{
-  id: string
-  baseRevision: number
-  phaseId: string
-  reportedOn: string
-  minutes: number
-  work: string
-  issues: string
-  action: "void" | "record" | "correct"
-  reason: string
+  version: PlanReportChangeValue
+  /** 工程を置いた案件。記録した後は変えない。 */
   projectId: string
+  /** 報告した従業員。記録した後は変えない。 */
   reporterId: string
-  status: "void" | "recorded"
 }>
 
 /**
@@ -42,124 +24,121 @@ type Props = Readonly<{
  * には版を足さず、取消は工程も内容も変えない。
  */
 export class PlanReportEntity {
-  readonly id
-  readonly baseRevision
-  readonly phaseId
-  readonly reportedOn
-  readonly minutes
-  readonly work
-  readonly issues
-  readonly action
-  readonly reason
+  readonly version
   readonly projectId
   readonly reporterId
-  readonly status
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.phaseId = props.phaseId
-    this.reportedOn = props.reportedOn
-    this.minutes = props.minutes
-    this.work = props.work
-    this.issues = props.issues
-    this.action = props.action
-    this.reason = props.reason
+  constructor(props: Props) {
+    this.version = props.version
     this.projectId = props.projectId
     this.reporterId = props.reporterId
-    this.status = props.status
     Object.freeze(this)
   }
 
-  static change(
-    previous: PlanReportSnapshot | null,
-    input: PlanReportChangeValue,
-    context: PlanReportChangeContext,
+  /** 最初の版。 */
+  static open(
+    command: PlanReportChangeValue,
+    reporting: Reporting,
   ): PlanReportEntity | ApplicationError {
-    const next = new PlanReportChangeValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("plan_report_revision_conflict")
     }
 
-    if (!previous) {
-      if (next.action !== "record") {
-        return new ConflictError("invalid_plan_report_transition")
-      }
+    if (command.action !== "record" || reporting.phase.id !== command.phase_id) {
+      return new ConflictError("invalid_plan_report_transition")
+    }
 
-      if (context.phase.id !== next.phase_id) {
-        return new ConflictError("invalid_plan_report_transition")
-      }
+    const refused = PlanReportEntity.refuseReporting(reporting)
 
-      if (context.phase.status !== "active") {
-        return new ConflictError("plan_phase_cancelled")
-      }
+    if (refused) {
+      return refused
+    }
 
-      if (context.phase.assignee_id !== context.employeeId) {
-        return new ConflictError("plan_reporter_not_assigned")
-      }
+    if (command.reported_on > reporting.today) {
+      return new ConflictError("plan_report_in_future")
+    }
 
-      if (next.reported_on > context.today) {
-        return new ConflictError("plan_report_in_future")
-      }
-    } else {
-      if (previous.reporter_id !== context.employeeId) {
-        return new ConflictError("plan_reporter_required")
-      }
+    return new PlanReportEntity({
+      version: command,
+      projectId: reporting.phase.version.project_id,
+      reporterId: reporting.employeeId,
+    })
+  }
 
-      if (previous.status !== "recorded") {
-        return new ConflictError("plan_report_void")
-      }
+  get id() {
+    return this.version.id
+  }
 
+  get revision() {
+    return this.version.revision
+  }
+
+  get status() {
+    return this.version.action === "void" ? "void" : "recorded"
+  }
+
+  /** 次の版。 */
+  change(
+    command: PlanReportChangeValue,
+    reporting: Reporting,
+  ): PlanReportEntity | ApplicationError {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("plan_report_revision_conflict")
+    }
+
+    if (this.reporterId !== reporting.employeeId) {
+      return new ConflictError("plan_reporter_required")
+    }
+
+    if (this.status !== "recorded") {
+      return new ConflictError("plan_report_void")
+    }
+
+    const isMoved = command.phase_id !== this.version.phase_id
+
+    if (
+      command.id !== this.id ||
+      command.action === "record" ||
+      command.reported_on !== this.version.reported_on ||
+      (command.action === "void" &&
+        (isMoved ||
+          command.minutes !== this.version.minutes ||
+          command.work !== this.version.work ||
+          command.issues !== this.version.issues))
+    ) {
+      return new ConflictError("invalid_plan_report_transition")
+    }
+
+    if (isMoved) {
       if (
-        previous.id !== next.id ||
-        next.action === "record" ||
-        previous.reported_on !== next.reported_on
+        reporting.phase.id !== command.phase_id ||
+        reporting.phase.version.project_id !== this.projectId
       ) {
         return new ConflictError("invalid_plan_report_transition")
       }
 
-      if (
-        next.action === "void" &&
-        (previous.phase_id !== next.phase_id ||
-          previous.minutes !== next.minutes ||
-          previous.work !== next.work ||
-          previous.issues !== next.issues)
-      ) {
-        return new ConflictError("invalid_plan_report_transition")
-      }
+      const refused = PlanReportEntity.refuseReporting(reporting)
 
-      if (previous.phase_id !== next.phase_id) {
-        if (
-          context.phase.id !== next.phase_id ||
-          context.phase.project_id !== previous.project_id
-        ) {
-          return new ConflictError("invalid_plan_report_transition")
-        }
-
-        if (context.phase.status !== "active") {
-          return new ConflictError("plan_phase_cancelled")
-        }
-
-        if (context.phase.assignee_id !== context.employeeId) {
-          return new ConflictError("plan_reporter_not_assigned")
-        }
+      if (refused) {
+        return refused
       }
     }
 
     return new PlanReportEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      phaseId: next.phase_id,
-      reportedOn: next.reported_on,
-      minutes: next.minutes,
-      work: next.work,
-      issues: next.issues,
-      action: next.action,
-      reason: next.reason,
-      projectId: previous?.project_id ?? context.phase.project_id,
-      reporterId: previous?.reporter_id ?? context.employeeId,
-      status: next.action === "void" ? ("void" as const) : ("recorded" as const),
+      version: command,
+      projectId: this.projectId,
+      reporterId: this.reporterId,
     })
+  }
+
+  /** 報告できるのは、有効な工程の今の担当者だけにする。 */
+  private static refuseReporting(reporting: Reporting): ConflictError | null {
+    if (reporting.phase.status !== "active") {
+      return new ConflictError("plan_phase_cancelled")
+    }
+
+    return reporting.phase.version.assignee_id === reporting.employeeId
+      ? null
+      : new ConflictError("plan_reporter_not_assigned")
   }
 }

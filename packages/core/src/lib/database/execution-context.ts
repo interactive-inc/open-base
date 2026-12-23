@@ -1,4 +1,4 @@
-import type { RevisionPort } from "@open-base/core/lib/d1/revision-store"
+import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import type { SystemDatabase } from "@open-base/core/lib/database/system-database"
 

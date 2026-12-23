@@ -12,7 +12,9 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2027-04-01T00:00:00.000Z")
 const accountId = zAccountId.parse(testAccountId("operation-control"))

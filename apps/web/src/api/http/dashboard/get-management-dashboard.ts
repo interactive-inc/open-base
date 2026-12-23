@@ -3,10 +3,8 @@ import { ReadEmploymentMovements } from "@open-base/core/company/personnel/inter
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import { UnexpectedError } from "@open-base/core/lib/errors"
-import type { ApplicationError } from "@open-base/core/lib/errors"
-import type { AppManagementDashboard } from "@/api/http/company/response-schemas"
 import { CountPendingSystemCasesAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/count-pending-system-cases.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /**
  * 経営ダッシュボードの横断集計。予測・計算は持たず、在籍・入退社・申請の件数を数えるだけ。
@@ -18,7 +16,7 @@ export class GetManagementDashboard {
     private readonly c: Context & { readonly var: Pick<Variables, "companyBusinessDate"> },
   ) {}
 
-  async run(): Promise<AppManagementDashboard | ApplicationError> {
+  async run() {
     const nowIso = this.c.env.NOW ?? new Date().toISOString()
 
     const businessDate = this.c.var.companyBusinessDate.resolve({
@@ -54,7 +52,7 @@ export class GetManagementDashboard {
       }
 
       const movements = await new ReadEmploymentMovements(this.c).execute({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         organizationRevision: companySnapshot.companyRevision,
         from: since,
         through: businessDate,

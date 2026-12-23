@@ -1,108 +1,195 @@
-import type { OrganizationChangeSet } from "@open-base/core/company/organization/domain/values/organization-change.value"
+import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
-import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/lib/organization-unit"
-import type { OrganizationUnitId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
+import type { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
+import type { OrganizationUnitSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-unit-snapshot.value"
+import type { WorkforceMemberValue } from "@open-base/core/company/organization/domain/values/workforce-member.value"
+import { WorkforceRosterValue } from "@open-base/core/company/organization/domain/values/workforce-roster.value"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import { WorkforceScheduleValue } from "@open-base/core/company/workforce/domain/values/workforce-schedule.value"
 
+type Props = Readonly<{
+  change: OrganizationWorkforceChangeEntity
+  organization: OrganizationUnitSnapshotValue
+  members: ReadonlyArray<WorkforceMemberValue>
+}>
+
+type Result =
+  | Readonly<{ kind: "valid" }>
+  | Readonly<{ kind: "conflict"; actualRevision: number }>
+  | Readonly<{ kind: "invalid"; error: OrganizationChangeValidationError }>
+
+/** 読み取った組織と従業員の状態に変更を当てはめ、変更後の組織が成り立つかを確かめる。 */
 export class ValidateOrganizationChangeService {
-  validateRequest(change: OrganizationChangeSet): number | OrganizationChangeValidationError {
-    const count = this.count(change)
-
-    if (count === 0) {
-      return new OrganizationChangeValidationError("empty_change")
+  validate(props: Props): Result {
+    if (props.organization.revision !== props.change.expectedRevision) {
+      return { kind: "conflict", actualRevision: props.organization.revision }
     }
 
-    if (!this.hasCanonicalOperation(change)) {
-      return new OrganizationChangeValidationError("invalid_operation")
+    if (!this.hasKnownUnits(props)) {
+      return this.invalid("invalid_identity")
     }
 
-    if (!this.hasValidAuditMetadata(change)) {
-      return new OrganizationChangeValidationError("invalid_audit")
+    const units = this.replaceUnits(props.organization.units, props.change.unitPeriods)
+
+    if (units instanceof OrganizationChangeValidationError) {
+      return { kind: "invalid", error: units }
     }
 
-    return count
+    const structure = OrganizationStructureValue.restore({
+      revision: props.change.expectedRevision + props.change.periodCount,
+      asOf: props.change.asOf,
+      units,
+    })
+
+    if (!(structure instanceof OrganizationStructureValue)) {
+      return this.invalid("invalid_organization")
+    }
+
+    const members = this.applyToMembers(props.members, props.change)
+
+    if (members instanceof OrganizationChangeValidationError) {
+      return { kind: "invalid", error: members }
+    }
+
+    if (new WorkforceRosterValue({ members, organizationUnitPeriods: units }).violation !== null) {
+      return this.invalid("invalid_workforce")
+    }
+
+    return { kind: "valid" }
   }
 
-  validateIdentities(
-    currentPeriods: ReadonlyArray<OrganizationUnitPeriod>,
-    change: OrganizationChangeSet,
-  ): OrganizationChangeValidationError | null {
-    const currentUnitIds = new Set(currentPeriods.map((period) => period.organizationUnitId))
-    const newUnitIds = new Set<OrganizationUnitId>()
+  private invalid(code: OrganizationChangeValidationError["code"]): Result {
+    return { kind: "invalid", error: new OrganizationChangeValidationError(code) }
+  }
 
-    for (const identity of change.organizationUnits) {
-      if (
-        currentUnitIds.has(identity.id) ||
-        newUnitIds.has(identity.id) ||
-        !Number.isSafeInteger(identity.createdAt) ||
-        identity.createdAt < 0
-      ) {
-        return new OrganizationChangeValidationError("invalid_identity")
-      }
+  /** 新設する組織単位は未使用のIDと期間を持ち、期間は既存か新設の組織単位だけを指す。 */
+  private hasKnownUnits(props: Props): boolean {
+    const currentIds = new Set(props.organization.units.map((period) => period.organizationUnitId))
+    const newIds = new Set(props.change.organizationUnits.map((identity) => identity.id))
+    const periodIds = new Set(props.change.unitPeriods.map((period) => period.organizationUnitId))
 
-      newUnitIds.add(identity.id)
-    }
+    return (
+      [...newIds].every((id) => !currentIds.has(id) && periodIds.has(id)) &&
+      [...periodIds].every((id) => currentIds.has(id) || newIds.has(id))
+    )
+  }
+
+  private applyToMembers(
+    members: ReadonlyArray<WorkforceMemberValue>,
+    change: OrganizationWorkforceChangeEntity,
+  ): ReadonlyArray<WorkforceMemberValue> | OrganizationChangeValidationError {
+    const knownEmployeeIds = new Set(members.map((member) => member.employee.id))
 
     if (
-      change.unitPeriods.some(
-        (period) =>
-          !currentUnitIds.has(period.organizationUnitId) &&
-          !newUnitIds.has(period.organizationUnitId),
-      ) ||
-      [...newUnitIds].some(
-        (unitId) => !change.unitPeriods.some((period) => period.organizationUnitId === unitId),
+      [...change.assignments, ...change.responsibilities].some(
+        (period) => !knownEmployeeIds.has(period.employeeId),
       )
     ) {
-      return new OrganizationChangeValidationError("invalid_identity")
+      return new OrganizationChangeValidationError("unknown_employee")
     }
 
-    return null
-  }
+    const changed: WorkforceMemberValue[] = []
 
-  private count(change: OrganizationChangeSet): number {
-    return change.unitPeriods.length + change.assignments.length + change.responsibilities.length
-  }
-  private hasCanonicalOperation(change: OrganizationChangeSet): boolean {
-    return (
-      Number.isSafeInteger(change.expectedRevision) &&
-      change.expectedRevision >= 0 &&
-      Number.isSafeInteger(change.recordedAt) &&
-      change.recordedAt >= 0 &&
-      [...change.unitPeriods, ...change.assignments, ...change.responsibilities].every(
-        (period) =>
-          period.recordedByActionId === change.operationId &&
-          period.recordedAt === change.recordedAt,
+    for (const member of members) {
+      const assignments = this.replaceAssignments(
+        member.schedule.assignments,
+        change.assignments.filter((period) => period.employeeId === member.employee.id),
       )
+
+      if (assignments instanceof OrganizationChangeValidationError) {
+        return assignments
+      }
+
+      const responsibilities = this.replaceResponsibilities(
+        member.schedule.responsibilities,
+        change.responsibilities.filter((period) => period.employeeId === member.employee.id),
+      )
+
+      if (responsibilities instanceof OrganizationChangeValidationError) {
+        return responsibilities
+      }
+
+      changed.push(
+        member.withSchedule(
+          new WorkforceScheduleValue({
+            employeeId: member.schedule.employeeId,
+            baselineState: member.schedule.baselineState,
+            employments: member.schedule.employments,
+            statuses: member.schedule.statuses,
+            assignments,
+            responsibilities,
+          }),
+        ),
+      )
+    }
+
+    return changed
+  }
+
+  private replaceUnits(
+    current: ReadonlyArray<OrganizationUnitPeriodValue>,
+    additions: ReadonlyArray<OrganizationUnitPeriodValue>,
+  ) {
+    return this.replace(
+      current,
+      additions,
+      (previous, next) => previous.organizationUnitId === next.organizationUnitId,
     )
   }
-  private hasValidAuditMetadata(change: OrganizationChangeSet): boolean {
-    const actorIsValid =
-      change.actorAccountId.length >= 1 &&
-      change.actorAccountId.length <= 255 &&
-      change.actorAccountId.trim() === change.actorAccountId
 
-    const reasonIsValid =
-      change.reason.length >= 1 &&
-      change.reason.length <= 1_000 &&
-      change.reason.trim() === change.reason
-
-    const evidenceIsValid = change.evidenceReferences.every(
-      (reference) =>
-        reference.context.length >= 1 &&
-        reference.context.length <= 100 &&
-        reference.context.trim() === reference.context &&
-        reference.kind.length >= 1 &&
-        reference.kind.length <= 100 &&
-        reference.kind.trim() === reference.kind &&
-        reference.id.length >= 1 &&
-        reference.id.length <= 512 &&
-        reference.id.trim() === reference.id &&
-        reference.version.length >= 1 &&
-        reference.version.length <= 255 &&
-        reference.version.trim() === reference.version,
+  private replaceAssignments(
+    current: ReadonlyArray<OrgAssignmentPeriod>,
+    additions: ReadonlyArray<OrgAssignmentPeriod>,
+  ) {
+    return this.replace(
+      current,
+      additions,
+      (previous, next) =>
+        previous.employmentId === next.employmentId &&
+        previous.employeeId === next.employeeId &&
+        previous.organizationUnitId === next.organizationUnitId &&
+        previous.assignmentType === next.assignmentType,
     )
+  }
 
-    return (
-      actorIsValid && reasonIsValid && change.evidenceReferences.length <= 100 && evidenceIsValid
+  private replaceResponsibilities(
+    current: ReadonlyArray<OrgResponsibilityPeriod>,
+    additions: ReadonlyArray<OrgResponsibilityPeriod>,
+  ) {
+    return this.replace(
+      current,
+      additions,
+      (previous, next) =>
+        previous.employmentId === next.employmentId &&
+        previous.employeeId === next.employeeId &&
+        previous.organizationUnitId === next.organizationUnitId &&
+        previous.responsibilityType === next.responsibilityType,
     )
+  }
+
+  /** 期間の訂正は一つ前の版の続きに限り、期間の持ち主を変える訂正は受け付けない。 */
+  private replace<TPeriod extends Readonly<{ periodId: string; revision: number }>>(
+    current: ReadonlyArray<TPeriod>,
+    additions: ReadonlyArray<TPeriod>,
+    hasSameOwner: (previous: TPeriod, next: TPeriod) => boolean,
+  ): ReadonlyArray<TPeriod> | OrganizationChangeValidationError {
+    const latest = new Map(current.map((period) => [period.periodId, period]))
+
+    for (const addition of additions) {
+      const previous = latest.get(addition.periodId)
+
+      if (
+        addition.revision !== (previous?.revision ?? 0) + 1 ||
+        (previous !== undefined && !hasSameOwner(previous, addition))
+      ) {
+        return new OrganizationChangeValidationError("invalid_revision")
+      }
+
+      latest.set(addition.periodId, addition)
+    }
+
+    return [...latest.values()]
   }
 }

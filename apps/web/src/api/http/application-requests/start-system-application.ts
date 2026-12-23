@@ -1,10 +1,11 @@
+import { ProcedureInputSchemaValue } from "@open-base/core/system/workflow/domain/values/procedure-input-schema.value"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import type { CompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import type { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import {
@@ -14,14 +15,13 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import { normalizeProcedurePayload } from "@open-base/core/system/workflow/lib/normalize-procedure-payload"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { toProcedureApplicant } from "@/api/http/application-requests/to-procedure-applicant"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 
-export type SystemApplicationResult = Readonly<{
+type SystemApplicationResult = Readonly<{
   proposal: SystemProposalView
   applicantName: string
   approverRoles: ReadonlyArray<string>
@@ -32,7 +32,7 @@ export async function startSystemApplication(
   input: Readonly<{
     applicantId: EmployeeId
     schema: unknown
-    policy: CompanyProcedureDecisionPolicy
+    policy: CompanyProcedureDecisionValue
     procedureKey: string
     procedureRevision: number
     payload: unknown
@@ -46,9 +46,7 @@ export async function startSystemApplication(
   }>,
 ): Promise<SystemApplicationResult | ApplicationError> {
   const payload =
-    input.systemBody === true
-      ? input.payload
-      : normalizeProcedurePayload(input.schema, input.payload)
+    input.systemBody === true ? input.payload : toTemplatePayload(input.schema, input.payload)
   if (payload instanceof Error) {
     return new UnprocessableError("payload does not match template schema", "invalid_payload", {
       cause: payload,
@@ -123,4 +121,10 @@ export async function startSystemApplication(
     applicantName: applicant.officialName,
     approverRoles: input.policy.approverRoles,
   }
+}
+
+/** 利用者が入力した本文を、手続きの入力schemaに合わせて検査する。 */
+function toTemplatePayload(schema: unknown, payload: unknown) {
+  const inputSchema = ProcedureInputSchemaValue.create(schema)
+  return inputSchema instanceof Error ? inputSchema : inputSchema.normalize(payload)
 }

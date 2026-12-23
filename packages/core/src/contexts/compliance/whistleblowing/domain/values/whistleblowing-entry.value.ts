@@ -1,5 +1,14 @@
 import { z } from "zod"
-import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
+
+const id = z.uuid().lowercase()
+const date = z.iso.date()
+/** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
+const asGiven = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim().length > 0, "blank")
 
 /**
  * 担当者が追記する記録の種類。調査の経過、是正の措置、通報者への通知。通報者への通知だけが確認の番号で通報者に
@@ -13,13 +22,13 @@ const WHISTLEBLOWING_ENTRY_KINDS = [
 
 /** 担当者の記録の一件。追記だけで、訂正は同じ通報の同じ種類の記録を一度だけ指す新しい記録。 */
 const schema = z.strictObject({
-  id: whistleblowingFieldsRules.id,
+  id,
   expected_revision: z.literal(0),
-  report_id: whistleblowingFieldsRules.id,
+  report_id: id,
   kind: z.enum(WHISTLEBLOWING_ENTRY_KINDS),
-  occurred_on: whistleblowingFieldsRules.date,
-  body: whistleblowingFieldsRules.asGiven(10000),
-  corrects_id: whistleblowingFieldsRules.id.nullable(),
+  occurred_on: date,
+  body: asGiven(10000),
+  corrects_id: id.nullable(),
 })
 
 type Props = Readonly<{

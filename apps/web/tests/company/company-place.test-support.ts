@@ -1,22 +1,22 @@
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 /** 法人・拠点・勤務場所と安定した組織IDを持つ、独立した会社台帳を作る。 */
 export async function createCompanyPlaceTestContext() {
   const database = await createUnregisteredCompanyDatabase()
   const repository = new RevisionFixture({ database })
-  const common: Omit<ResourceRevisionInput, "type" | "id" | "attributes"> = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+  const common: Omit<CompanyResourceDraft, "type" | "id" | "attributes"> = {
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     revision: 1,
     state: "active",
     effectiveFrom: CalendarDateValue.restore("2030-01-01"),
     effectiveTo: null,
   }
-  const legalEntity: ResourceRevisionInput = {
+  const legalEntity: CompanyResourceDraft = {
     ...common,
     type: "legal-entity",
     id: "legal:primary",
@@ -27,7 +27,7 @@ export async function createCompanyPlaceTestContext() {
       defaultCurrencyCode: "JPY",
     },
   }
-  const site: ResourceRevisionInput = {
+  const site: CompanyResourceDraft = {
     ...common,
     type: "site",
     id: "site:office",
@@ -40,7 +40,7 @@ export async function createCompanyPlaceTestContext() {
       countryCode: "JP",
     },
   }
-  const unit: ResourceRevisionInput = {
+  const unit: CompanyResourceDraft = {
     ...common,
     type: "organization-unit",
     id: "0190005f-0000-7000-8000-0e0100000001",
@@ -52,7 +52,7 @@ export async function createCompanyPlaceTestContext() {
       parentOrganizationUnitId: null,
     },
   }
-  const workplace: ResourceRevisionInput = {
+  const workplace: CompanyResourceDraft = {
     ...common,
     type: "workplace",
     id: "workplace:office",
@@ -66,7 +66,7 @@ export async function createCompanyPlaceTestContext() {
   }
   const resources = [legalEntity, site, unit, workplace]
   const write = async (props: {
-    resources: ReadonlyArray<ResourceRevisionInput>
+    resources: ReadonlyArray<CompanyResourceDraft>
     expectedRevision: number
     commandId?: string
   }) => {

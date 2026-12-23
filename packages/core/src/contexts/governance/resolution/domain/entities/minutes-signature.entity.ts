@@ -1,32 +1,9 @@
-import { type ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
-import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
-import type { MinutesVersion } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
-import { minutesSignaturesRules } from "@open-base/core/governance/resolution/lib/minutes-signatures-rules"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import type { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
+import type { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
+import type { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
 
-/** 署名を記録するときに読む、議事録の最新の版、その版が指す会議の版、今の時刻。 */
-type MinutesSignatureContext = Readonly<{
-  minutes: MinutesVersion | null
-  /** 議事録の最新の版が固定した会議の版。 */
-  meeting: MeetingVersion | null
-  now: Date
-}>
-
-type Props = Readonly<{
-  id: string
-  meetingId: string
-  minutesRevision: number
-  attendeeId: string
-  method: "signature" | "name_and_seal" | "electronic_signature"
-  verification: {
-    attachment_id: string
-    sha256: string
-    outcome: "verified" | "failed"
-    verifier: string
-    verified_at: string
-  }
-  note: string | null
-}>
+type Props = Readonly<{ version: MinutesSignatureValue }>
 
 /**
  * 議事録の署名の記録。議事録の最新の版が下書きで、その版を指すときだけ記録する。署名する人は、その下書きが指す会議に
@@ -34,49 +11,38 @@ type Props = Readonly<{
  * 残す。
  */
 export class MinutesSignatureEntity {
-  readonly id
-  readonly meetingId
-  readonly minutesRevision
-  readonly attendeeId
-  readonly method
-  readonly verification
-  readonly note
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.meetingId = props.meetingId
-    this.minutesRevision = props.minutesRevision
-    this.attendeeId = props.attendeeId
-    this.method = props.method
-    this.verification = props.verification
-    this.note = props.note
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
   static record(
-    input: MinutesSignatureValue,
-    context: MinutesSignatureContext,
-  ): MinutesSignatureEntity | ApplicationError {
-    const command = new MinutesSignatureValue(input)
-
+    command: MinutesSignatureValue,
+    context: Readonly<{
+      minutes: MinutesEntity | null
+      /** 議事録の最新の版が固定した会議の版。 */
+      meeting: MeetingEntity | null
+      now: Date
+    }>,
+  ) {
     if (!context.minutes || !context.meeting) {
       return new NotFoundError("resolution_minutes_not_found")
     }
 
     if (
       context.minutes.revision !== command.minutes_revision ||
-      context.minutes.snapshot.status !== "draft"
+      context.minutes.version.status !== "draft"
     ) {
       return new ConflictError("resolution_signature_target_invalid")
     }
 
-    if (!minutesSignaturesRules.signerIds(context.meeting.snapshot).includes(command.attendee_id)) {
+    if (!context.meeting.version.signerIds.includes(command.attendee_id)) {
       return new ConflictError("resolution_signer_not_attendee")
     }
 
-    if (
-      !minutesSignaturesRules.signatureMethodFits(context.minutes.snapshot.form, command.method)
-    ) {
+    if (!command.fitsForm(context.minutes.version.form)) {
       return new ConflictError("resolution_signature_method_mismatch")
     }
 
@@ -84,14 +50,15 @@ export class MinutesSignatureEntity {
       return new ConflictError("resolution_signature_verified_in_future")
     }
 
-    return new MinutesSignatureEntity({
-      id: command.id,
-      meetingId: command.meeting_id,
-      minutesRevision: command.minutes_revision,
-      attendeeId: command.attendee_id,
-      method: command.method,
-      verification: command.verification,
-      note: command.note,
-    })
+    return new MinutesSignatureEntity({ version: command })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  /** 追記だけの記録なので、版は一つだけ。 */
+  get revision() {
+    return 1
   }
 }

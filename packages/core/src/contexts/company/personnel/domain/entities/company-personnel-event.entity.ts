@@ -1,25 +1,42 @@
-import { personnelActionKindSchema } from "@open-base/core/company/employment/lib/personnel-action-kind"
-import { personnelActionSummarySchema } from "@open-base/core/company/personnel/lib/personnel-action-summary"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
+import { PersonnelActionSummaryValue } from "@open-base/core/company/personnel/domain/values/personnel-action-summary.value"
 
 const schema = z
   .object({
     sequence: z.number().int().positive(),
     id: z.string().min(1).max(255),
     employeeId: z.string().min(1).max(255),
-    kind: personnelActionKindSchema,
+    kind: z.enum([
+      "hire",
+      "rehire",
+      "primary_assignment_started",
+      "transferred",
+      "concurrent_assignment_started",
+      "assignment_ended",
+      "position_changed",
+      "manager_changed",
+      "department_responsibility_started",
+      "department_responsibility_ended",
+      "leave_started",
+      "returned",
+      "retired",
+      "corrected",
+      "initial_state",
+      "employment_revised",
+    ]),
     eventOn: z.string().date(),
     recordedAt: z.number().int().nonnegative(),
     fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
     correctsActionId: z.string().nullable(),
     correctedByActionId: z.string().nullable(),
-    summary: personnelActionSummarySchema,
+    summary: z.unknown(),
   })
   .readonly()
 
-type Props = z.infer<typeof schema>
+type Props = Omit<z.infer<typeof schema>, "summary"> &
+  Readonly<{ summary: PersonnelActionSummaryValue["detail"] }>
 type CompanyEmploymentEffect = Readonly<{
   kind: "hire" | "rehire" | "retired"
   eventOn: string
@@ -62,7 +79,13 @@ export class CompanyPersonnelEventEntity {
       })
     }
 
-    const value = parsed.data
+    const summary = PersonnelActionSummaryValue.create(parsed.data.summary)
+
+    if (summary instanceof CompanyValidationError) {
+      return summary
+    }
+
+    const value = { ...parsed.data, summary: summary.detail }
 
     if (
       value.kind !== value.summary.kind ||
@@ -75,8 +98,6 @@ export class CompanyPersonnelEventEntity {
         "personnel_action_invalid",
       )
     }
-
-    Object.freeze(value.summary)
 
     return new CompanyPersonnelEventEntity(value)
   }

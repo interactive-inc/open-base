@@ -1,13 +1,13 @@
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyPlaceTestContext } from "@tests/company/company-place.test-support"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 /** 独立した二人の在籍と、組織を指定した上長関係の履歴を検証する。 */
 export async function createCompanyReportingReferenceTestContext() {
   const company = await createCompanyPlaceTestContext()
   const people = ["worker", "manager"].flatMap(
-    (id): ReadonlyArray<ResourceRevisionInput> => [
+    (id): ReadonlyArray<CompanyResourceDraft> => [
       {
         ...company.common,
         type: "person",
@@ -32,7 +32,7 @@ export async function createCompanyReportingReferenceTestContext() {
       },
     ],
   )
-  const reporting: ResourceRevisionInput = {
+  const reporting: CompanyResourceDraft = {
     ...company.common,
     type: "reporting-relation",
     id: "reporting:worker",
@@ -43,7 +43,7 @@ export async function createCompanyReportingReferenceTestContext() {
       organizationUnitId: "0190005f-0000-7000-8000-3d39a82ae356",
     },
   }
-  const closed: ResourceRevisionInput = {
+  const closed: CompanyResourceDraft = {
     ...reporting,
     revision: 2,
     state: "void",

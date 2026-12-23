@@ -1,5 +1,9 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
-import { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
+import type { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
+import { sameJson } from "@open-base/core/lib/utils"
+
+/** 版を記録する日と、確かめに使う記録。 */
+type RecordContext = Readonly<{ today: string; now: Date }>
 
 type Props = Readonly<{
   id: string
@@ -47,18 +51,59 @@ export class DrivingLogEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: DrivingLogChangeValue | null,
-    input: DrivingLogChangeValue,
-    context: Readonly<{ today: string; now: Date }>,
-  ): DrivingLogEntity | ApplicationError {
-    const next = new DrivingLogChangeValue(input)
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: DrivingLogChangeValue): DrivingLogEntity {
+    return new DrivingLogEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      driverEmployeeId: command.driver_employee_id,
+      vehicleId: command.vehicle_id,
+      startedAt: command.started_at,
+      endedAt: command.ended_at,
+      distanceKm: command.distance_km,
+      note: command.note,
+      recordedOn: command.recorded_on,
+      status: command.status,
+      reason: command.reason,
+    })
+  }
 
-    if (!previous && (next.status !== "recorded" || next.reason !== null)) {
+  /** 最初の版を記録する。 */
+  static open(
+    command: DrivingLogChangeValue,
+    context: RecordContext,
+  ): DrivingLogEntity | ApplicationError {
+    return DrivingLogEntity.advance(null, command, context)
+  }
+
+  /** この版の次の版を記録する。 */
+  change(
+    command: DrivingLogChangeValue,
+    context: RecordContext,
+  ): DrivingLogEntity | ApplicationError {
+    return DrivingLogEntity.advance(this, command, context)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: DrivingLogChangeValue) {
+    return sameJson(this, DrivingLogEntity.from(command))
+  }
+
+  private static advance(
+    previous: DrivingLogEntity | null,
+    command: DrivingLogChangeValue,
+    context: RecordContext,
+  ): DrivingLogEntity | ApplicationError {
+    if (!previous && (command.status !== "recorded" || command.reason !== null)) {
       return new ConflictError("driving_log_first_revision_invalid")
     }
 
-    if (previous && next.reason === null) {
+    if (previous && command.reason === null) {
       return new ConflictError("driving_log_reason_required")
     }
 
@@ -66,30 +111,18 @@ export class DrivingLogEntity {
       return new ConflictError("driving_log_voided")
     }
 
-    if (previous && previous.driver_employee_id !== next.driver_employee_id) {
+    if (previous && previous.driverEmployeeId !== command.driver_employee_id) {
       return new ConflictError("driving_log_driver_fixed")
     }
 
-    if (next.recorded_on !== context.today) {
+    if (command.recorded_on !== context.today) {
       return new ConflictError("driving_log_date_invalid")
     }
 
-    if (Date.parse(next.ended_at) > context.now.getTime()) {
+    if (Date.parse(command.ended_at) > context.now.getTime()) {
       return new ConflictError("driving_log_in_future")
     }
 
-    return new DrivingLogEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      driverEmployeeId: next.driver_employee_id,
-      vehicleId: next.vehicle_id,
-      startedAt: next.started_at,
-      endedAt: next.ended_at,
-      distanceKm: next.distance_km,
-      note: next.note,
-      recordedOn: next.recorded_on,
-      status: next.status,
-      reason: next.reason,
-    })
+    return DrivingLogEntity.from(command)
   }
 }

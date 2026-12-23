@@ -1,16 +1,14 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/domain/values/system-decision-task-view.value"
+import type { SystemAttestationView } from "@open-base/core/system/workflow/domain/values/system-attestation-view.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
-import type {
-  SystemProposalStatus,
-  SystemProposalView,
-} from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import type {
-  SystemAttestationView,
-  SystemDecisionTaskView,
-} from "@open-base/core/system/workflow/domain/values/system-task-view.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type SystemProposalList = Readonly<{
   proposals: ReadonlyArray<SystemProposalView>
@@ -23,7 +21,7 @@ type SystemProposalQuery = Readonly<{
     input: Readonly<{
       creatorAccountIds: ReadonlyArray<AccountId> | null
       actorAccountId: AccountId | null
-      statuses: ReadonlyArray<SystemProposalStatus> | null
+      statuses: ReadonlyArray<SystemProposalView["status"]> | null
       procedureKey: string | null
       createdFrom: Date | null
       createdTo: Date | null
@@ -79,7 +77,7 @@ type ProposalRow = Readonly<{
   created_at: number
   case_id: string
   subject_context: string
-  status: SystemProposalStatus
+  status: SystemProposalView["status"]
   updated_at: number
   current_task_key: string | null
   current_task_round: number | null
@@ -635,9 +633,8 @@ export class SystemProposals {
 
   private restoreProposal(row: ProposalRow): SystemProposalView | Error {
     const createdByAccountId = zAccountId.safeParse(row.created_by_account_id)
-    const digest = proposalDigestSchema.safeParse(row.digest)
 
-    if (!createdByAccountId.success || !digest.success) {
+    if (!createdByAccountId.success || !ProposalDigestValue.isValid(row.digest)) {
       return new Error("system proposal contains invalid identity data")
     }
 
@@ -657,7 +654,7 @@ export class SystemProposals {
       decisionPolicyJson: row.decision_policy_json,
       completionOperationKey: row.completion_operation_key,
       bodyJson: row.body_json,
-      digest: digest.data,
+      digest: row.digest,
       createdByAccountId: createdByAccountId.data,
       createdAt: new Date(row.created_at),
       caseId: row.case_id,

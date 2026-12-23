@@ -1,5 +1,5 @@
+import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
-import { affiliationRules } from "@open-base/core/external/affiliation/lib/affiliation-rules"
 
 type Props = Readonly<{
   id: string
@@ -42,7 +42,10 @@ const schema = z
     status: z.enum(["active", "voided"]),
     reason,
   })
-  .refine(affiliationRules.isWellFormedAffiliation, "invalid affiliation period")
+  .refine(
+    (affiliation) => AffiliationChangeValue.isWellFormed(affiliation),
+    "invalid affiliation period",
+  )
 
 /**
  * 社外の人物が、社外の組織の、任意の部署に、任意の役職でいた期間。期間は開始日を含み終了日を含まない。兼任は別の
@@ -51,9 +54,6 @@ const schema = z
  * 記録した所属は取消（voided）にし、版を足さない。自社が把握した情報で、社内の所属とは別に持つ。
  */
 export class AffiliationChangeValue {
-  /** 一人の人物について一度に読む所属の上限。期間の重なりと異動先の検査は人物の所属をすべて読む。 */
-  static readonly MAX_PERSON_AFFILIATIONS = 200
-
   readonly id
   readonly expected_revision
   readonly person_id
@@ -64,7 +64,7 @@ export class AffiliationChangeValue {
   readonly ends_on
   readonly ending
   readonly status
-  declare readonly reason?: Props["reason"]
+  readonly reason
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -79,11 +79,35 @@ export class AffiliationChangeValue {
     this.ends_on = value.ends_on
     this.ending = value.ending
     this.status = value.status
-
-    if (value.reason !== undefined) {
-      this.reason = value.reason
-    }
+    this.reason = value.reason
 
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: AffiliationChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** 終了日が開始日より後で、終わり方が終了日と対応し、異動先が自分でないか。 */
+  static isWellFormed(
+    this: void,
+    affiliation: {
+      id: string
+      starts_on: string
+      ends_on: string | null
+      ending: Props["ending"]
+    },
+  ) {
+    return (
+      (affiliation.ends_on === null || affiliation.starts_on < affiliation.ends_on) &&
+      (affiliation.ending === null) === (affiliation.ends_on === null) &&
+      (affiliation.ending?.type !== "transferred" || affiliation.ending.next_id !== affiliation.id)
+    )
   }
 }

@@ -1,65 +1,34 @@
-import { InventoryValuationRules } from "@open-base/core/commerce/inventory/lib/inventory-valuation.rule"
-import { inventoryFieldsRules } from "@open-base/core/commerce/inventory/lib/inventory-fields-rules"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { inventoryItemRevisions as items } from "@open-base/core/database/schema/commerce/inventory"
-import type { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
-import {
-  type StoredInventoryItem,
-  inventoryLedgerRules,
-} from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import { InventoryItemChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
+import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { z } from "zod"
 
 /** 保存した品目の版。 */
-const snapshotSchema = z.strictObject({
-  id: inventoryFieldsRules.id,
-  expected_revision: inventoryFieldsRules.revision,
-  /** 指す商品・サービスの識別子と、この版を決めたときに確かめた商品の版。 */
-  offering: z.strictObject({
-    id: inventoryFieldsRules.id,
-    revision: z.number().int().min(1).max(2147483647),
-  }),
-  /** 品目の名前。色や大きさなど、同じ商品の中で区別する名前を含めてよい。 */
-  name: inventoryFieldsRules.text(200),
-  code: inventoryFieldsRules.text(100).nullable(),
-  unit: inventoryFieldsRules.unitSchema,
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  offering: z.strictObject({ id: z.string(), revision: z.number() }),
+  name: z.string(),
+  code: z.string().nullable(),
+  unit: z.string(),
   negative_on_hand: z.enum(["reject", "allow"]).default("reject"),
-  valuation_method: z.enum(InventoryValuationRules.INVENTORY_VALUATION_METHODS).nullable(),
+  valuation_method: z.enum(["moving_average", "total_average"]).nullable(),
   status: z.enum(["active", "discontinued"]),
-  effective_on: inventoryFieldsRules.date,
-  /** 理由。省ける。書いたときは版に残す。 */
-  reason: inventoryFieldsRules.text(1000).optional(),
+  effective_on: z.string(),
+  reason: z.string().optional(),
 })
 
-type ItemSnapshot = z.infer<typeof snapshotSchema>
-
 const storage = { table: items, target: "inventory_item" }
-const parse = (row: { snapshot_json: string }) =>
-  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む版の数。 */
 const PAGE = 500
 
 export class InventoryItemRepository {
-  static revisionOf(entity: InventoryItemEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      offering: entity.offering,
-      name: entity.name,
-      code: entity.code,
-      unit: entity.unit,
-      negative_on_hand: entity.negativeOnHand,
-      valuation_method: entity.valuationMethod,
-      status: entity.status,
-      effective_on: entity.effectiveOn,
-      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
-    }
-  }
-
   constructor(private readonly c: Context) {}
 
   /** 品目の最新の版か、一つの品目のすべての版を返す。名前と符号で探し、商品の識別子で絞れる。読んだ識別子と版を監査に残す。 */
@@ -75,7 +44,7 @@ export class InventoryItemRepository {
   ) {
     const page = omitKeys(query, ["offering_id"])
 
-    return this.c.var.revisions.read<ItemSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -93,27 +62,29 @@ export class InventoryItemRepository {
    * 指した品目のすべての版を、品目ごとに版の昇順で読む。入出庫と棚卸を確かめるための読み取りで、監査に残すのは
    * 返す記録を決めた呼び出し側。
    */
-  async readVersions(ids: readonly string[]): Promise<Map<string, StoredInventoryItem[]>> {
+  async readVersions(ids: readonly string[]): Promise<InventoryItemEntity[]> {
     if (ids.length === 0) {
-      return new Map()
+      return []
     }
 
     const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
     const scope = sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`
-    const rows: StoredInventoryItem[] = []
+    const rows: InventoryItemEntity[] = []
 
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
-        .read<ItemSnapshot>(
+        .read<z.infer<typeof rowSchema>>(
           { ...storage, predicate: () => sql`0`, scope },
           { offset, limit: PAGE, history: true },
         )
 
-      rows.push(...page)
+      rows.push(
+        ...page.map((row) => this.toEntity({ ...row, expected_revision: row.revision - 1 })),
+      )
 
       if (page.length < PAGE) {
-        return inventoryLedgerRules.groupVersions(rows)
+        return rows
       }
     }
   }
@@ -131,20 +102,18 @@ export class InventoryItemRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   /** 品目の版を足す。`entryCount` は確かめた時に読んだ増減の数で、保存の時にも変わっていないことを同じバッチで確かめる。 */
   save(item: InventoryItemEntity, key: string, entryCount: number) {
     return this.c.var.revisions.save(storage, {
-      command: InventoryItemRepository.revisionOf(item),
+      command: this.toRow(item),
       key,
       references:
-        item.expectedRevision === 0
+        item.version.expected_revision === 0
           ? []
           : [new InventoryEntryAdapter(this.c).requireCount({ item_id: item.id }, entryCount)],
     })
@@ -156,5 +125,43 @@ export class InventoryItemRepository {
    */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, command)
+  }
+
+  private toRow(item: InventoryItemEntity): z.infer<typeof rowSchema> {
+    return {
+      id: item.id,
+      expected_revision: item.version.expected_revision,
+      offering: item.version.offering,
+      name: item.version.name,
+      code: item.version.code,
+      unit: item.version.unit,
+      negative_on_hand: item.version.negative_on_hand,
+      valuation_method: item.version.valuation_method,
+      status: item.version.status,
+      effective_on: item.version.effective_on,
+      reason: item.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return this.toEntity(rowSchema.parse(JSON.parse(row.snapshot_json)))
+  }
+
+  private toEntity(row: z.infer<typeof rowSchema>) {
+    return new InventoryItemEntity({
+      version: new InventoryItemChangeValue({
+        id: row.id,
+        expected_revision: row.expected_revision,
+        offering: row.offering,
+        name: row.name,
+        code: row.code,
+        unit: row.unit,
+        negative_on_hand: row.negative_on_hand,
+        valuation_method: row.valuation_method,
+        status: row.status,
+        effective_on: row.effective_on,
+        reason: row.reason,
+      }),
+    })
   }
 }

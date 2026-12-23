@@ -1,11 +1,7 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import {
-  InquiryRepository,
-  type InquiryRecord,
-} from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
+import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { expect, test } from "vitest"
 import { RecordInquiry } from "@open-base/core/support/inquiry/application/record-inquiry"
@@ -17,21 +13,17 @@ import {
   now,
   personId,
   principalId,
+  savedInquiryOf,
 } from "@open-base/core/support/inquiry/test/inquiry.test-support"
+import { z } from "zod"
 
-type InquiryState = Readonly<{
-  inquiry: InquiryRecord
-  revision: number
-  recordedAt: string
-  escalated: boolean
-  erased: boolean
-}>
+const zAccountId = z.uuid().brand<"AccountId">()
 
 function fake(
   state: {
     latest?: Readonly<InquiryChangeValue>
-    replay?: { snapshot: Readonly<InquiryChangeValue>; revision: number }
-    current?: Partial<Omit<InquiryState, "inquiry">>
+    replay?: Readonly<InquiryChangeValue>
+    current?: Parameters<typeof stateOf>[1]
     missing?: boolean
     assignee?: "inquiry_assignee_inactive"
     canReadEscalated?: boolean
@@ -48,7 +40,10 @@ function fake(
       accountStatus: async () => (state.assignee ? "inactive" : "active"),
     }),
     inquiriesRepository: repositoryFake(InquiryRepository, {
-      load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
+      load: async () => ({
+        replay: state.replay ? savedInquiryOf(state.replay) : null,
+        latest: state.latest ? savedInquiryOf(state.latest) : null,
+      }),
       readState: async () => (state.latest ? stateOf(state.latest, state.current) : null),
       save: async (inquiry: InquiryEntity) => {
         saved.push(inquiry)
@@ -117,7 +112,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   const inquiry = inquiryOf()
   // 保存の後に相手が消えても、再送は保存済みの版を返す。
   const { context, values, saved } = fake({
-    replay: { snapshot: inquiry, revision: 1 },
+    replay: inquiry,
     missing: true,
   })
   expect(

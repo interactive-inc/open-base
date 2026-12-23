@@ -3,42 +3,38 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import { expect, test } from "vitest"
 import { DeletePlanReport } from "@open-base/core/work/plan/application/delete-plan-report"
-import type { PlanReportSnapshot } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
+import { PlanReportEntity } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
+import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
 
-type PlanReportVersion = Readonly<{
-  revision: number
-  snapshot: PlanReportSnapshot
-}>
-
-const report: PlanReportSnapshot = {
-  id: crypto.randomUUID(),
-  expected_revision: 1,
-  phase_id: crypto.randomUUID(),
-  project_id: crypto.randomUUID(),
-  reporter_id: crypto.randomUUID(),
-  reported_on: "2027-04-01",
-  minutes: 240,
-  work: "Built the login screen",
-  issues: "",
-  action: "void",
-  reason: "Wrong phase",
-  status: "void",
-}
+const report = new PlanReportEntity({
+  version: new PlanReportChangeValue({
+    id: crypto.randomUUID(),
+    expected_revision: 1,
+    phase_id: crypto.randomUUID(),
+    reported_on: "2027-04-01",
+    minutes: 240,
+    work: "Built the login screen",
+    issues: "",
+    action: "void",
+    reason: "Wrong phase",
+  }),
+  projectId: crypto.randomUUID(),
+  reporterId: crypto.randomUUID(),
+})
 
 function fake(
   state: {
-    latest?: PlanReportVersion | null
+    latest?: PlanReportEntity | null
     result?: { id: string; deleted_revisions: number } | ConflictError
   } = {},
 ) {
-  const deleted: PlanReportVersion[] = []
+  const deleted: PlanReportEntity[] = []
   const deps = {
     reportsRepository: repositoryFake(PlanReportRepository, {
-      latest: async () =>
-        state.latest === undefined ? { revision: 2, snapshot: report } : state.latest,
-      delete: async (target: PlanReportVersion) => {
+      latest: async () => (state.latest === undefined ? report : state.latest),
+      delete: async (target: PlanReportEntity) => {
         deleted.push(target)
-        return state.result ?? { id: target.snapshot.id, deleted_revisions: target.revision }
+        return state.result ?? { id: target.id, deleted_revisions: target.revision }
       },
     }),
   }
@@ -53,7 +49,7 @@ test("作業報告を、取り消したものも含めて読んだ最新の版�
     id: report.id,
     deleted_revisions: 2,
   })
-  expect(found.deleted).toEqual([{ revision: 2, snapshot: report }])
+  expect(found.deleted).toEqual([report])
 })
 
 test("無い報告、古い版、読んだ後の変更では消さない", async () => {

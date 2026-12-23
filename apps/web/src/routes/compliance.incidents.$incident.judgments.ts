@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { incidentJudgmentInputSchema } from "@/api/http/compliance/incident-input"
+import { incidentJudgmentInputSchema } from "@/api/http/compliance/incident-judgment-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"

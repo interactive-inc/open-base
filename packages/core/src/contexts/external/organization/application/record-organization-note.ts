@@ -2,8 +2,8 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 import type { OrganizationNoteRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-note.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { OrganizationNoteChangeValue } from "@open-base/core/external/organization/domain/values/organization-note-change.value"
 import { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
 
 type Deps = Readonly<{
@@ -36,15 +36,27 @@ export class RecordOrganizationNote {
   }
 
   async execute(props: Props) {
+    const command = new OrganizationNoteChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      organization_id: props.organization_id,
+      department_id: props.department_id,
+      body: props.body,
+      status: props.status,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.notesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const note = OrganizationNoteEntity.change(loaded.latest, omitKeys(props, ["key"]))
+    const note = loaded.latest
+      ? loaded.latest.change(command)
+      : OrganizationNoteEntity.open(command)
 
     if (note instanceof ApplicationError) {
       return note

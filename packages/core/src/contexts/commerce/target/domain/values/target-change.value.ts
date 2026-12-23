@@ -1,3 +1,4 @@
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -76,12 +77,6 @@ const schema = z
 
 /** 営業目標の一つの版。登録、変更、取消を `action` で区別する。 */
 export class TargetChangeValue {
-  /** 見通しに数える商談と受注の、それぞれの上限。超えると見通しを出さない。 */
-  static readonly MAX_TARGET_SOURCES = 500
-
-  /** 確度を掛ける商談の段階。失注と取消は数えない。 */
-  static readonly FORECAST_STAGES = ["lead", "qualified", "negotiating"] as const
-
   readonly id
   readonly expected_revision
   readonly title
@@ -111,5 +106,22 @@ export class TargetChangeValue {
     this.action = value.action
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: TargetChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** 内容が同じか。変更の種類、理由、版の番号は比べない。取消が内容を変えていないことを確かめる。 */
+  hasSameContent(other: TargetChangeValue) {
+    const kinds = ["action", "reason", "expected_revision"] as const
+
+    return sameJson(omitKeys(this, kinds), omitKeys(other, kinds))
   }
 }

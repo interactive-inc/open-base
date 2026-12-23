@@ -1,17 +1,21 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { type ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
+import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { expect, test } from "vitest"
 import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 
+type Fields = ConstructorParameters<typeof ObjectiveChangeValue>[0]
+
 const creator = crypto.randomUUID()
 const owner = crypto.randomUUID()
-const registered: Readonly<ObjectiveChangeValue> = {
+const viewer = crypto.randomUUID()
+const unit = crypto.randomUUID()
+const registered: Fields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   level: "organization",
   title: "Raise the retention rate",
   description: "",
-  organization_id: crypto.randomUUID(),
+  organization_id: unit,
   owner_id: owner,
   starts_on: "2027-04-01",
   ends_on: "2028-03-31",
@@ -21,122 +25,104 @@ const registered: Readonly<ObjectiveChangeValue> = {
   reason: "Annual plan",
 }
 
-function saved(command: Readonly<ObjectiveChangeValue> = registered) {
-  const entity = ObjectiveEntity.change(null, command, { employeeId: creator })
-  if (entity instanceof ApplicationError) {
-    throw entity
+const versionOf = (extra: Partial<Fields> = {}) =>
+  new ObjectiveChangeValue({ ...registered, ...extra })
+
+function saved(result: ObjectiveEntity | ApplicationError) {
+  if (result instanceof ApplicationError) {
+    throw result
   }
-  return toObjectiveRecord(entity)
+  return result
 }
 
+const opened = (extra: Partial<Fields> = {}) =>
+  saved(ObjectiveEntity.open(versionOf(extra), { employeeId: creator }))
+
 test("登録は版0の register だけで、登録した人を固定し、組織、責任者、閲覧者、上位の目標を確かめる", () => {
-  const viewer = crypto.randomUUID()
-  const parent = { id: crypto.randomUUID(), revision: 1 }
-  expect(
-    ObjectiveEntity.change(
-      null,
-      { ...registered, parent, visibility: { organization: true, viewer_ids: [viewer] } },
-      { employeeId: creator },
-    ),
-  ).toMatchObject({
+  const command = versionOf({
+    parent: { id: crypto.randomUUID(), revision: 1 },
+    visibility: { organization: true, viewer_ids: [viewer] },
+  })
+  expect(ObjectiveEntity.open(command, { employeeId: creator })).toMatchObject({
     createdBy: creator,
     status: "active",
-    checksOrganization: true,
-    checksOwner: true,
-    addedViewers: [viewer],
-    checksParent: true,
   })
+  expect(command.changesOrganization(null)).toBe(true)
+  expect(command.changesOwner(null)).toBe(true)
+  expect(command.addedViewers(null)).toEqual([viewer])
+  expect(command.changesParent(null)).toBe(true)
   expect(
-    ObjectiveEntity.change(null, { ...registered, action: "amend" }, { employeeId: creator }),
+    ObjectiveEntity.open(versionOf({ action: "amend" }), { employeeId: creator }),
   ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_transition" })
   expect(
-    ObjectiveEntity.change(null, { ...registered, expected_revision: 1 }, { employeeId: creator }),
+    ObjectiveEntity.open(versionOf({ expected_revision: 1 }), { employeeId: creator }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_revision_conflict" })
 })
 
 test("期間の前後、会社の目標の上位、自分を上位にする指定はスキーマが拒否する", () => {
+  expect(() => versionOf({ ends_on: "2027-03-31" })).toThrow()
   expect(() =>
-    ObjectiveEntity.change(null, { ...registered, ends_on: "2027-03-31" }, { employeeId: creator }),
+    versionOf({ level: "company", parent: { id: crypto.randomUUID(), revision: 1 } }),
   ).toThrow()
-  expect(() =>
-    ObjectiveEntity.change(
-      null,
-      { ...registered, level: "company", parent: { id: crypto.randomUUID(), revision: 1 } },
-      { employeeId: creator },
-    ),
-  ).toThrow()
-  expect(() =>
-    ObjectiveEntity.change(
-      null,
-      { ...registered, parent: { id: registered.id, revision: 1 } },
-      { employeeId: creator },
-    ),
-  ).toThrow()
+  expect(() => versionOf({ parent: { id: registered.id, revision: 1 } })).toThrow()
 })
 
 test("変更は登録した人か今の責任者だけで、変えない組織や責任者は確かめ直さない", () => {
-  const previous = saved()
-  const amend = { ...registered, expected_revision: 1, action: "amend" as const, title: "New" }
-  expect(
-    ObjectiveEntity.change(previous, amend, { employeeId: crypto.randomUUID() }),
-  ).toMatchObject({ constructor: ConflictError, code: "objective_manager_required" })
-  expect(ObjectiveEntity.change(previous, amend, { employeeId: owner })).toMatchObject({
-    createdBy: creator,
-    title: "New",
-    checksOrganization: false,
-    checksOwner: false,
-    addedViewers: [],
-    checksParent: false,
+  const previous = opened()
+  const amend = versionOf({ expected_revision: 1, action: "amend", title: "New" })
+  expect(previous.change(amend, { employeeId: crypto.randomUUID() })).toMatchObject({
+    constructor: ConflictError,
+    code: "objective_manager_required",
   })
+  expect(previous.change(amend, { employeeId: owner })).toMatchObject({
+    createdBy: creator,
+    version: { title: "New" },
+  })
+  expect(amend.changesOrganization(previous.version)).toBe(false)
+  expect(amend.changesOwner(previous.version)).toBe(false)
+  expect(amend.addedViewers(previous.version)).toEqual([])
+  expect(amend.changesParent(previous.version)).toBe(false)
   expect(
-    ObjectiveEntity.change(
-      previous,
-      { ...amend, level: "company" as const },
-      { employeeId: creator },
-    ),
+    previous.change(versionOf({ expected_revision: 1, action: "amend", level: "company" }), {
+      employeeId: creator,
+    }),
   ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_transition" })
 })
 
 test("閉じると取り消すは内容を変えず、閉じた目標には版を足さない", () => {
-  const previous = saved()
-  const close = { ...registered, expected_revision: 1, action: "close" as const, reason: "Done" }
+  const previous = opened()
+  const close = (extra: Partial<Fields> = {}) =>
+    versionOf({ expected_revision: 1, action: "close", reason: "Done", ...extra })
+  expect(previous.change(close({ title: "Other" }), { employeeId: creator })).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_objective_transition",
+  })
+  const closed = saved(previous.change(close(), { employeeId: creator }))
+  expect(closed.status).toBe("closed")
+  expect(closed.version.changesOwner(previous.version)).toBe(false)
   expect(
-    ObjectiveEntity.change(previous, { ...close, title: "Other" }, { employeeId: creator }),
-  ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_transition" })
-  const closed = ObjectiveEntity.change(previous, close, { employeeId: creator })
-  if (closed instanceof ApplicationError) {
-    throw closed
-  }
-  expect(closed).toMatchObject({ status: "closed", checksOwner: false })
-  expect(
-    ObjectiveEntity.change(
-      toObjectiveRecord(closed),
-      { ...registered, expected_revision: 2, action: "amend" },
-      { employeeId: creator },
-    ),
+    closed.change(versionOf({ expected_revision: 2, action: "amend" }), { employeeId: creator }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_finalized" })
-  const cancel = { ...close, action: "cancel" as const }
-  expect(ObjectiveEntity.change(previous, cancel, { employeeId: owner })).toMatchObject({
+  expect(previous.change(close({ action: "cancel" }), { employeeId: owner })).toMatchObject({
     status: "cancelled",
   })
 })
 
-function toObjectiveRecord(value: ObjectiveEntity) {
-  return {
-    id: value.id,
-    expected_revision: value.baseRevision,
-    level: value.level,
-    title: value.title,
-    description: value.description,
-    organization_id: value.organizationId,
-    owner_id: value.ownerId,
-    starts_on: value.startsOn,
-    ends_on: value.endsOn,
-    parent: value.parent,
-    visibility: value.visibility,
-    action: value.action,
-    created_by: value.createdBy,
-    status: value.status,
-    reason: value.reason,
+test("既定では登録した人、責任者、明示した閲覧者だけが閲覧できる", () => {
+  const objective = opened({ visibility: { organization: false, viewer_ids: [viewer] } })
+  for (const employeeId of [creator, owner, viewer]) {
+    expect(objective.isVisibleTo({ employeeId, organizationUnitId: null })).toBe(true)
   }
-}
+  const member = { employeeId: crypto.randomUUID(), organizationUnitId: unit }
+  expect(objective.isVisibleTo(member)).toBe(false)
+  const shared = opened({ visibility: { organization: true, viewer_ids: [] } })
+  expect(shared.isVisibleTo(member)).toBe(true)
+  expect(shared.isVisibleTo({ ...member, organizationUnitId: crypto.randomUUID() })).toBe(false)
+})
+
+test("管理できるのは登録した人と今の責任者だけで、閲覧者は管理できない", () => {
+  const objective = opened({ visibility: { organization: false, viewer_ids: [viewer] } })
+  expect(objective.isManagedBy(creator)).toBe(true)
+  expect(objective.isManagedBy(owner)).toBe(true)
+  expect(objective.isManagedBy(viewer)).toBe(false)
+})

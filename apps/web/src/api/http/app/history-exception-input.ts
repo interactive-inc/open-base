@@ -1,0 +1,27 @@
+import { appKeySchema } from "@/api/http/app/app-key.schema"
+import { recordIdSchema } from "@/api/http/app/record-id.schema"
+import { z } from "zod"
+
+const common = {
+  appId: appKeySchema,
+  exceptionId: z.uuid(),
+  reason: z.string().trim().min(1).max(500),
+}
+
+/** 履歴の例外の発行、一度限りの閲覧、取消、確認の依頼。 */
+export const historyExceptionInputSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    ...common,
+    action: z.literal("issue"),
+    recipient: z.uuid(),
+    incident: recordIdSchema,
+    collectionId: appKeySchema,
+    recordId: recordIdSchema,
+    recordSequence: z.int().positive(),
+    expiresAt: z.int().positive(),
+  }),
+  z.strictObject({
+    ...common,
+    action: z.enum(["read", "revoke", "review"]),
+  }),
+])

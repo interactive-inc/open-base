@@ -1,17 +1,18 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 import { describe, expect, test } from "vitest"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const CREATED_AT = new Date("2026-08-16T00:00:00.000Z")
-const DIGEST = proposalDigestSchema.parse("a".repeat(64))
+const DIGEST = new ProposalDigestValue({ value: "a".repeat(64) }).value
 type SystemCaseInput = Parameters<typeof SystemCaseEntity.create>[0]
 
 function caseInput(overrides: Partial<SystemCaseInput> = {}): SystemCaseInput {
   return {
-    id: systemCaseIdSchema.parse(testLiteralId("case-1")),
+    id: testLiteralId("case-1"),
     subject: { context: "expense", kind: "expense", id: "expense-1", version: "4" },
     proposalDigest: DIGEST,
     createdByAccountId: zAccountId.parse(testAccountId("account-1")),
@@ -46,5 +47,12 @@ describe("SystemCaseEntity", () => {
     expect(systemCase.createdAt).toEqual(CREATED_AT)
     expect(Object.isFrozen(systemCase.subject)).toBe(true)
     expect(Object.isFrozen(systemCase)).toBe(true)
+  })
+
+  test("案件識別子は UUID のみを受け付ける", () => {
+    const id = crypto.randomUUID()
+
+    expect(requireCase(caseInput({ id })).id).toBe(id)
+    expect(SystemCaseEntity.create(caseInput({ id: "unknown" }))).toBeInstanceOf(Error)
   })
 })

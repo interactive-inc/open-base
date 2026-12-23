@@ -11,10 +11,8 @@ import { FindSystemPasswordResetRecipientAdapter } from "@open-base/core/system/
 import { systemFactory } from "@/api/http/system/system-factory"
 import { SystemApplicationError, SystemInternalServerError } from "@/api/http/system/errors"
 import { ApplicationError } from "@open-base/core/system/identity/application/errors"
-import {
-  passwordResetInputSchema,
-  passwordResetRequestInputSchema,
-} from "@/api/http/system/password-reset-input"
+import { passwordResetInputSchema } from "@/api/http/system/password-reset-input"
+import { passwordResetRequestInputSchema } from "@/api/http/system/password-reset-request-input"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

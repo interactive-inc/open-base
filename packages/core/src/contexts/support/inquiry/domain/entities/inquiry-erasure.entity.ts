@@ -1,11 +1,11 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { InquiryErasureValue } from "@open-base/core/support/inquiry/domain/values/inquiry-erasure.value"
-import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
+import type { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
 
 /** 消去を判断するときに読む、問い合わせの最新の版。 */
 type InquiryErasureTarget = Readonly<{
   revision: number
-  status: InquiryStatus
+  status: InquiryEntity["status"]
   /** 最新の版を記録した会社の日付。終了した問い合わせでは、終了した日になる。 */
   recordedOn: string
 }>

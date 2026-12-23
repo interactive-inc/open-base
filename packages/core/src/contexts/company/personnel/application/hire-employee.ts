@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import type { EmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-registration.adapter"
@@ -13,7 +13,7 @@ import {
   UnexpectedError,
   ValidationError,
 } from "@open-base/core/lib/errors"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
 
 type Deps = Readonly<{
@@ -279,9 +279,12 @@ export class HireEmployee {
       return new UnexpectedError("パスワード認証の設定がありません")
     }
 
-    return hashPassword(password.toString(), props.passwordPepper).catch(
-      (cause: unknown) => new UnexpectedError("パスワードをハッシュにできません", { cause }),
-    )
+    const passwordHash = await PasswordHashValue.derive(
+      password.toString(),
+      props.passwordPepper,
+    ).catch((cause: unknown) => new UnexpectedError("パスワードをハッシュにできません", { cause }))
+
+    return passwordHash instanceof ApplicationError ? passwordHash : passwordHash.value
   }
 
   private async findCompleted(

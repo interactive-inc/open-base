@@ -1,15 +1,12 @@
-import { personInputSchema, personNoteInputSchema } from "@/api/http/external/person-input"
+import { personInputSchema } from "@/api/http/external/person-input"
+import { personNoteInputSchema } from "@/api/http/external/person-note-input"
 import { personRegistrationSchema } from "@/api/http/external/person-registration.schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
-import {
-  externalLinkIdSchema,
-  externalLinkKindSchema,
-} from "@open-base/core/lib/validation/external-link.schema"
 
 const root = "/external/people"
 const page = {
@@ -30,17 +27,21 @@ export function registerPersonTools(server: McpServer) {
     {
       ...page,
       search: z.string().trim().min(1).max(200).optional(),
-      link_kind: externalLinkKindSchema.optional(),
-      link_id: externalLinkIdSchema.optional(),
+      link_kind: z
+        .string()
+        .max(64)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "invalid link kind")
+        .optional(),
+      link_id: z.string().trim().min(1).max(500).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(root, { query })),
   )
   server.tool(
     "external_person_save",
     "Register or correct a person outside your company only with explicit user intent. Expected revision 0 registers them. Links are kind and ID pairs naming the same person in another system; no other person may hold the same link. Omit aliases or links to keep the previous version's values, or send an empty list to remove them all. Never merge people because names or email addresses match, and never link them to employees automatically. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: personInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
@@ -50,7 +51,7 @@ export function registerPersonTools(server: McpServer) {
     "external_person_register",
     "Find or register a person outside your company by external links only with explicit user intent. If exactly one person's latest version holds any of the links, add the missing links and the given name and aliases as aliases, without changing their name, reading or status; nothing is added when nothing is missing. If none holds them, create one. If the links belong to different people, nothing is written and their IDs are returned so the user can decide. An email address matches only when sent as a link of kind email; names never match on their own. Retry with the same body and key.",
     { idempotency_key: z.uuid(), registration: personRegistrationSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, registration }) =>
       jsonResult(
         await apiRequest(`${root}/registrations`, {
@@ -64,7 +65,7 @@ export function registerPersonTools(server: McpServer) {
     "external_person_note_records",
     "Read notes on a person outside your company. Notes are personal data: reading needs the note permission and records the note IDs and revisions you read in the audit, never the note text.",
     { person_id: z.uuid(), ...page },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ person_id, ...query }) =>
       jsonResult(await apiRequest(`${root}/${segment(person_id)}/notes`, { query })),
   )
@@ -72,7 +73,7 @@ export function registerPersonTools(server: McpServer) {
     "external_person_note_save",
     "Write, correct or retract a note on a person outside your company only with explicit user intent. The person never changes and a retracted note takes no further versions. Do not put personal numbers or sensitive personal data in notes. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: personNoteInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(`${root}/${segment(record.person_id)}/notes`, {
@@ -86,7 +87,7 @@ export function registerPersonTools(server: McpServer) {
     "external_person_delete",
     "Delete a person outside your company with all versions, including an inactive one, together with their external links. A person still referenced by a note, affiliation, contact, counterparty, inquiry, privacy request or provision, or shareholder link is refused: delete or re-point those first. Registering again with the same key afterwards creates a new person. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`${root}/${segment(id)}`, {
@@ -103,7 +104,7 @@ export function registerPersonTools(server: McpServer) {
       id: z.uuid(),
       expected_revision: z.number().int().positive().max(2147483647),
     },
-    destructive,
+    toolAnnotations.destructive,
     async ({ person_id, id, expected_revision }) =>
       jsonResult(
         await apiRequest(`${root}/${segment(person_id)}/notes/${segment(id)}`, {

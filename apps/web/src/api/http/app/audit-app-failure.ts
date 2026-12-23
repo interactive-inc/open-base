@@ -1,16 +1,17 @@
 import { factory } from "@/api/http/factory"
 import { requestChannel } from "@/lib/request-channel"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { AuditArchiveAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-archive.adapter"
-import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
+import { appKeySchema } from "@/api/http/app/app-key.schema"
+import { applicationIdSchema } from "@/api/http/app/application-id.schema"
 import { z } from "zod"
 
 const target = z.object({
-  appId: collectionRules.applicationId,
+  appId: applicationIdSchema,
   exceptionId: z.uuid().optional(),
   grantId: z.uuid().optional(),
-  action: collectionRules.appKey.optional(),
-  view: collectionRules.appKey.optional(),
+  action: appKeySchema.optional(),
+  view: appKeySchema.optional(),
 })
 /** 業務バッチの失敗や認可拒否を、取り消された更新と別に記録する。 */
 export const auditAppFailure = factory.createMiddleware(async (c, next) => {
@@ -32,7 +33,7 @@ export const auditAppFailure = factory.createMiddleware(async (c, next) => {
     c.res = c.json({ error: "unavailable" }, 503)
   }
   const status = c.res.status
-  const event = createAuditEvent(c.var.uuid(), {
+  const event = SystemAuditEventValue.create(c.var.uuid(), {
     actorAccountId: auth.accountId,
     action: "apps.request",
     targetType: "app",

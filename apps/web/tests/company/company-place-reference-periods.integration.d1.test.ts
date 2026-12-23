@@ -1,10 +1,10 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
-import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { expect, test } from "vitest"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyPlaceTestContext } from "@tests/company/company-place.test-support"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 test.each(["legalEntity", "site", "unit"] as const)(
   "参照中の %s を短縮して勤務場所を期間外へ残す変更を拒否する",
@@ -83,7 +83,7 @@ test("勤務場所は組織の安定IDを参照し、期間IDや存在しない�
       }),
     ).toMatchObject({ kind: "invalid" })
   }
-  const optionalAffiliations: ReadonlyArray<CompanyJsonObject> = [
+  const optionalAffiliations: ReadonlyArray<ResourceRevisionValue["attributes"]> = [
     { code: "REMOTE", officialName: "Remote", kind: "remote", siteId: "site:office" },
     {
       code: "REMOTE",

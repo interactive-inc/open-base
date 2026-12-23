@@ -6,8 +6,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
-import { healthRecordInputSchema } from "@/api/http/safety/health-input"
+import { healthRecordInputSchema } from "@/api/http/safety/health-record-input"
 import { requireHealthHandler } from "@/api/http/safety/require-health-handler"
 import { AreShiftsOfEmployee } from "@open-base/core/attendance/shift/interface/queries/are-shifts-of-employee"
 import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
@@ -17,8 +16,8 @@ import { HealthRecordRepository } from "@open-base/core/safety/health/infrastruc
 const querySchema = z.strictObject({
   type: z.enum(["checkup", "interview", "stress_check_round", "stress_check_result"]),
   employee_id: z.uuid().lowercase().optional(),
-  offset: catalogQueryShape.offset,
-  limit: catalogQueryShape.limit,
+  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 
 // @authorization owner - 受諾した担当者の指定を持つ在籍の人の本人だけに、受け持つ範囲の記録の種類、従業員、日付、状態を返し、原本、意見、措置は含めず、返す前に読んだ識別子と版を閲覧の記録に残す

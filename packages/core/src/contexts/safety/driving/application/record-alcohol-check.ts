@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AlcoholCheckRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-check.repository"
 import type { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AlcoholCheckEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-check.entity"
+import { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
 
 type Deps = Readonly<{
   checksRepository: AlcoholCheckRepository
@@ -46,18 +47,14 @@ export class RecordAlcoholCheck {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "areEmployeesRegistered",
-      "isVehicleRegistered",
-      "today",
-      "now",
-    ])
+    const command = new AlcoholCheckChangeValue(
+      omitKeys(props, ["key", "areEmployeesRegistered", "isVehicleRegistered", "today", "now"]),
+    )
 
     const loaded = await this.deps.checksRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, change)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -70,11 +67,15 @@ export class RecordAlcoholCheck {
       ? await this.deps.detectorsRepository.readState(props.detector.detector_id)
       : null
 
-    const check = AlcoholCheckEntity.change(loaded.state?.check ?? null, change, {
+    const context = {
       today: props.today,
       now: props.now,
-      detector: detector?.detector ?? null,
-    })
+      detector,
+    }
+
+    const check = loaded.state
+      ? loaded.state.change(command, context)
+      : AlcoholCheckEntity.open(command, context)
 
     if (check instanceof ApplicationError) {
       return check

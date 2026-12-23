@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
 import type { InvoicePaymentRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice-payment.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
+import { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
 import { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 
 type Deps = Readonly<{
@@ -46,16 +47,29 @@ export class RecordInvoicePayment {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "isPayerCurrent", "journal"])
+    const command = new PaymentChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      counterparty: props.counterparty,
+      received_on: props.received_on,
+      amount_minor: props.amount_minor,
+      method: props.method,
+      reference: props.reference,
+      allocations: props.allocations,
+      status: props.status,
+      change: props.change,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.invoicePaymentRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(InvoicePaymentEntity.commandOf(loaded.replay.snapshot), command)
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("invoice_payment_revision_conflict")
     }
 
@@ -64,7 +78,9 @@ export class RecordInvoicePayment {
       props.id,
     )
 
-    const payment = InvoicePaymentEntity.change(loaded.latest, command, targets)
+    const payment = loaded.latest
+      ? loaded.latest.change(command, targets)
+      : InvoicePaymentEntity.open(command, targets)
 
     if (payment instanceof ApplicationError) {
       return payment
@@ -75,7 +91,7 @@ export class RecordInvoicePayment {
     }
 
     const entry =
-      payment.change.type === "recorded" && props.journal
+      payment.version.change.type === "recorded" && props.journal
         ? new InvoiceJournal().payment(payment, props.journal.accounts, props.journal.entryId)
         : null
 

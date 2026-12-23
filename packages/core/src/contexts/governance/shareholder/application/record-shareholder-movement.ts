@@ -2,9 +2,10 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 import type { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
 import type { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"
+import { ShareholderMovementValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
+import { ShareholderRegisterEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-register.entity"
 
 type Deps = Readonly<{
   movementsRepository: ShareholderMovementRepository
@@ -52,12 +53,22 @@ export class RecordShareholderMovement {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "today", "decidedByHuman", "certificatesIssued"])
+    const command = new ShareholderMovementValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      kind: props.kind,
+      effective_on: props.effective_on,
+      lines: props.lines,
+      evidence: props.evidence,
+      decision: props.decision,
+      note: props.note,
+    })
+
     const loaded = await this.deps.movementsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -71,23 +82,22 @@ export class RecordShareholderMovement {
       this.deps.shareholdersRepository.readAll(),
     ])
 
-    const movements = results[0]
-    const classes = results[1]
-    const shareholders = results[2]
+    const register = new ShareholderRegisterEntity({
+      movements: results[0],
+      classes: results[1],
+      shareholders: results[2],
+    })
 
-    const movement = ShareholderMovementEntity.record(command, {
+    const movement = register.record(command, {
       today: props.today,
       decidedByHuman: props.decidedByHuman,
       certificatesIssued: props.certificatesIssued,
-      movements,
-      classes,
-      shareholders,
     })
 
     if (movement instanceof ApplicationError) {
       return movement
     }
 
-    return this.deps.movementsRepository.save(movement, props.key)
+    return this.deps.movementsRepository.save(movement, props.key, register.movements.length)
   }
 }

@@ -1,6 +1,8 @@
-import { currentCustomerExtensions } from "@open-base/core/external/counterparty/interface/queries/current-customer-extensions"
-import { currentOfferingExtensions } from "@open-base/core/catalog/offering/interface/queries/current-offering-extensions"
+import { CurrentCustomerExtensions } from "@open-base/core/external/counterparty/interface/queries/current-customer-extensions"
+import { CurrentOfferingExtensions } from "@open-base/core/catalog/offering/interface/queries/current-offering-extensions"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 
@@ -36,13 +38,16 @@ export function requireExtensionAccess(
   ) {
     throw new HTTPException(403)
   }
-  const source = key === "counterparty" ? currentCustomerExtensions : currentOfferingExtensions
+  const source = (
+    key === "counterparty" ? new CurrentCustomerExtensions() : new CurrentOfferingExtensions()
+  ).execute()
   return {
     source,
     guard: target.recordId
-      ? env.DB.prepare(
-          `SELECT CASE WHEN EXISTS(SELECT 1 FROM (${source}) WHERE record_id=? AND status='active') THEN 1 ELSE json_extract('{}','extension_target_unavailable') END`,
-        ).bind(target.recordId)
+      ? toD1Statement(
+          env.DB,
+          sql`SELECT CASE WHEN EXISTS(SELECT 1 FROM (${source}) WHERE record_id=${target.recordId} AND status='active') THEN 1 ELSE json_extract('{}','extension_target_unavailable') END`,
+        )
       : null,
   }
 }

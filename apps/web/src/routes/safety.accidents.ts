@@ -6,8 +6,6 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
-import { AccidentReportDue } from "@open-base/core/safety/accident/lib/accident-report-due"
 import { accidentInputSchema } from "@/api/http/safety/accident-input"
 import { RecordAccident } from "@open-base/core/safety/accident/application/record-accident"
 import { AccidentRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident.repository"
@@ -15,11 +13,14 @@ import { AccidentRepository } from "@open-base/core/safety/accident/infrastructu
 /** 記録の識別子と従業員で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: catalogQueryShape.id,
+    id: z.uuid().optional(),
     employee_id: z.uuid().lowercase().optional(),
-    history: catalogQueryShape.history,
-    offset: catalogQueryShape.offset,
-    limit: catalogQueryShape.limit,
+    history: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || query.id !== undefined)
 
@@ -32,18 +33,13 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const accidentRepository = new AccidentRepository(context)
     const query = c.req.valid("query")
-    const rows = await accidentRepository.list({
+    const data = await accidentRepository.list({
       id: query.id,
       employeeId: query.employee_id,
       history: query.history,
       offset: query.offset,
       limit: query.limit,
     })
-    const data = rows.map((row) => ({
-      ...row,
-      /** 記録した結果と日数から示す、報告の出し方の目安。出すかは事業者が決める。 */
-      report_due: AccidentReportDue.accidentReportDueOf(row),
-    }))
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

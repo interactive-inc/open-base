@@ -3,10 +3,12 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { expect, test } from "vitest"
 import { RecordCustomer } from "@open-base/core/external/counterparty/application/record-customer"
-import type { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
-import type { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
+import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
+import { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
 
-const customer: Readonly<CustomerChangeValue> = {
+type Fields = ConstructorParameters<typeof CustomerChangeValue>[0]
+
+const customer: Fields = {
   id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   expected_revision: 0,
   name: "Example",
@@ -16,21 +18,27 @@ const customer: Readonly<CustomerChangeValue> = {
   reason: "Register",
 }
 
+const entityOf = (fields: Fields) =>
+  new CustomerEntity({ version: new CustomerChangeValue(fields) })
+
 function fake(
   state: {
-    previous?: Readonly<CustomerChangeValue>
-    replay?: Readonly<CustomerChangeValue>
+    previous?: Fields
+    replay?: Fields
     taken?: boolean
   } = {},
 ) {
   const saved: CustomerEntity[] = []
   const context = {
     customersRepository: repositoryFake(CustomerRepository, {
-      load: async () => ({ replay: state.replay ?? null, latest: state.previous ?? null }),
+      load: async () => ({
+        replay: state.replay ? entityOf(state.replay) : null,
+        latest: state.previous ? entityOf(state.previous) : null,
+      }),
       isSubjectTaken: async () => state.taken ?? false,
       save: async (entity: CustomerEntity) => {
         saved.push(entity)
-        return { id: entity.id, revision: entity.baseRevision + 1 }
+        return { id: entity.id, revision: entity.revision }
       },
     }),
   }

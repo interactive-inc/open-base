@@ -2,7 +2,6 @@ import { inquiryInputSchema } from "@/api/http/support/inquiry-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
-import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -25,7 +24,9 @@ const querySchema = catalogQuerySchema.safeExtend({
   counterparty_id: uuid,
   employee_id: uuid,
   assignee_id: uuid,
-  status: z.enum(inquiryFieldsRules.INQUIRY_STATUSES).optional(),
+  status: z
+    .enum(["new", "in_progress", "waiting_on_customer", "resolved", "closed", "reopened"])
+    .optional(),
 })
 
 // @authorization permission - 在籍と問い合わせの参照権限を検査し、引き上げた事案は引き上げた事案の参照権限が無ければ返さず、読んだ識別子と版だけを監査に残す

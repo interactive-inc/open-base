@@ -1,7 +1,6 @@
 import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy"
 import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 
@@ -57,7 +56,15 @@ function permitted(result: ReturnType<typeof evaluate>) {
 describe("System audit disclosure rules", () => {
   test("規則がない読取は既存の項目を保つ", () => {
     const result = permitted(evaluate([]))
-    expect(result.fields).toEqual(auditDisclosureFieldSchema.options)
+    expect(result.fields).toEqual([
+      "actor_account_id",
+      "target_id",
+      "reason_code",
+      "authorization_json",
+      "before_json",
+      "after_json",
+      "metadata_json",
+    ])
     expect(result.targetTypes).toBeNull()
   })
 

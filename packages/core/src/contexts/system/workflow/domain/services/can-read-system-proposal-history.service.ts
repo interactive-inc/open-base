@@ -1,5 +1,3 @@
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
-
 export class CanReadSystemProposalHistoryService {
   /** 提案の履歴は明示的な閲覧権限と申請・判断の関係から開示する。 */
   allows(
@@ -12,11 +10,11 @@ export class CanReadSystemProposalHistoryService {
       >
     }>,
   ): boolean {
-    if (!input.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ.key)) {
+    if (!input.permissionKeys.has("system:procedure:read")) {
       return false
     }
 
-    if (input.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ_ALL.key)) {
+    if (input.permissionKeys.has("system:procedure:read:all")) {
       return true
     }
 

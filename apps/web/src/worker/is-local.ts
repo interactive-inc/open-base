@@ -1,4 +1,4 @@
-import type { Environment } from "@/worker/access"
+import type { Environment } from "@/worker/environment"
 
 export function isLocal(env: Environment) {
   return (

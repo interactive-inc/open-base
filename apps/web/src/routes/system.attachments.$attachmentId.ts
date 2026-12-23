@@ -1,10 +1,8 @@
 /** /attachments/:attachmentId */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import { decryptAttachment } from "@open-base/core/system/attachment/lib/decrypt-attachment"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import { toSha256Hex } from "@open-base/core/system/attachment/lib/to-sha256-hex"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/attachment-kek-registry"
+import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import { AttachmentReadGuardAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-read-guard.adapter"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
@@ -52,7 +50,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
       return new SystemAttachmentError("not_found", "attachment_erased", "この添付は消去済みです")
     }
 
-    const registry = AttachmentKekRegistry.fromEnv(context.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistryValue.fromEnv(context.env.ATTACHMENT_KEKS)
 
     if (registry instanceof Error) {
       return registry
@@ -71,29 +69,16 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
       return ciphertext
     }
 
-    const plaintext = await decryptAttachment(
-      ciphertext,
-      {
-        wrappedDek: row.wrappedDek,
-        wrappedDekIv: row.wrappedDekIv,
-        contentIv: row.contentIv,
-        kekVersion: row.kekVersion,
-      },
-      kek,
-    )
+    const plaintext = await kek.decrypt(ciphertext, {
+      wrappedDek: row.wrappedDek,
+      wrappedDekIv: row.wrappedDekIv,
+      contentIv: row.contentIv,
+      plaintextSha256: row.plaintextSha256,
+      byteSize: row.byteSize,
+    })
 
     if (plaintext instanceof Error) {
       return plaintext
-    }
-
-    const digest = await toSha256Hex(plaintext)
-
-    if (digest !== row.plaintextSha256 || plaintext.byteLength !== row.byteSize) {
-      return new SystemAttachmentError(
-        "unprocessable",
-        "attachment_integrity_mismatch",
-        "添付の内容がメタデータと一致しません",
-      )
     }
 
     return {
@@ -133,9 +118,9 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemInvalidSessionError()
   }
 
-  const audit = createAuditEvent(context.var.uuid(), {
+  const audit = SystemAuditEventValue.create(context.var.uuid(), {
     actorAccountId: context.var.userId,
-    action: SYSTEM_AUDIT_ACTIONS.attachmentRead,
+    action: new SystemAuditActionValue({ name: "attachmentRead" }).value,
     targetType: "attachment",
     targetId: attachmentId,
     outcome: "succeeded",

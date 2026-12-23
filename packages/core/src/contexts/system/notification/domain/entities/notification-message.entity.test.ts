@@ -106,4 +106,13 @@ describe("NotificationMessageEntity", () => {
       expect(result.reason).toBe("invalid_shape")
     }
   })
+
+  test("発生元には名前空間と識別子が必要になる", () => {
+    expect(
+      NotificationMessageEntity.create({ ...validProps, source: { type: "case:opened", id: "a" } }),
+    ).toBeInstanceOf(NotificationMessageEntity)
+    expect(
+      NotificationMessageEntity.create({ ...validProps, source: { type: "case:opened", id: "" } }),
+    ).toBeInstanceOf(InvalidNotificationMessageError)
+  })
 })

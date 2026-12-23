@@ -4,10 +4,11 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
-import { definitionInput, definitionQuery } from "@/api/http/work/routine-input"
+import { definitionInput } from "@/api/http/work/routine-definition-input"
+import { definitionQuery } from "@/api/http/work/routine-definition-query"
 import { requireRoutinePermission } from "@/api/http/work/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { RecordRoutineDefinition } from "@open-base/core/work/routine/application/record-routine-definition"
 
@@ -37,7 +38,7 @@ export const POST = factory.createHandlers(
     const access = c.var.routineAccess
     const input = c.req.valid("json")
     const owner = await new CompanyEmployeeDirectory(c).findById(
-      restoreOpaqueWorkforceId("employee", input.owner_employee_id),
+      WorkforceIdValue.restoreOpaque("employee", input.owner_employee_id),
     )
     // 名簿を読めない失敗は、理由の文字列を応答の error に出さない。
     if (owner instanceof Error) {

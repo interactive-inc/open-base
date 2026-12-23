@@ -1,22 +1,20 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
-import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import type { PersonnelActionId } from "@open-base/core/company/kernel/domain/values/personnel-action-id.value"
+import type { WorkforcePeriodId } from "@open-base/core/company/kernel/domain/values/workforce-period-id.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import type {
-  PersonnelActionId,
-  WorkforcePeriodId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
 import { CompanyResponsibilityResourceTimelineValue } from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
 import { CompanyResponsibilityResourceHistoryAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-responsibility-resource-history.adapter"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql } from "drizzle-orm"
 import { organizationResponsibilityPeriodVersions } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
 
 const date = z.string().refine(CalendarDateValue.isValid)
 const periodRow = z.object({
@@ -55,7 +53,7 @@ export class CompanyResponsibilityResourceProjectionAdapter {
     for (const resource of change.resources.filter(
       (resource) => resource.type === "responsibility-assignment",
     )) {
-      if (resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID) {
+      if (!new CompanyOrganizationIdValue({ id: resource.organizationId }).isDefault) {
         return new CompanyResourceValidationError("invalid_resource")
       }
 
@@ -103,15 +101,15 @@ export class CompanyResponsibilityResourceProjectionAdapter {
       }
 
       const source = {
-        employeeId: restoreOpaqueWorkforceId("employee", binding.data.employee_id),
-        employmentId: restoreOpaqueWorkforceId("employment", binding.data.employment_id),
-        organizationUnitId: restoreOpaqueWorkforceId(
+        employeeId: WorkforceIdValue.restoreOpaque("employee", binding.data.employee_id),
+        employmentId: WorkforceIdValue.restoreOpaque("employment", binding.data.employment_id),
+        organizationUnitId: WorkforceIdValue.restoreOpaque(
           "organization_unit",
           binding.data.organization_unit_id,
         ),
-        responsibilityType: workforceResponsibilityType.restoreWorkforceResponsibilityType(
-          binding.data.responsibility_type,
-        ),
+        responsibilityType: new WorkforceResponsibilityTypeValue({
+          type: binding.data.responsibility_type,
+        }).type,
         responsibilityId: binding.data.responsibility_id,
         authorityScopeId: binding.data.authority_scope_id,
       }
@@ -285,26 +283,31 @@ export class CompanyResponsibilityResourceProjectionAdapter {
       byte.toString(16).padStart(2, "0"),
     ).join("")
 
-    return restoreOpaqueWorkforceId(
+    return WorkforceIdValue.restoreOpaque(
       "period",
-      companyId.generateCompanyId("responsibility-resource-period", hex),
+      CompanyIdValue.derive("responsibility-resource-period", hex),
     )
   }
 
   private toPeriod(row: z.infer<typeof periodRow>): OrgResponsibilityPeriod {
     return {
-      periodId: restoreOpaqueWorkforceId("period", row.period_id),
+      periodId: WorkforceIdValue.restoreOpaque("period", row.period_id),
       revision: row.revision,
-      employeeId: restoreOpaqueWorkforceId("employee", row.employee_id),
-      employmentId: restoreOpaqueWorkforceId("employment", row.employment_id),
-      organizationUnitId: restoreOpaqueWorkforceId("organization_unit", row.organization_unit_id),
-      responsibilityType: workforceResponsibilityType.restoreWorkforceResponsibilityType(
-        row.responsibility_type,
+      employeeId: WorkforceIdValue.restoreOpaque("employee", row.employee_id),
+      employmentId: WorkforceIdValue.restoreOpaque("employment", row.employment_id),
+      organizationUnitId: WorkforceIdValue.restoreOpaque(
+        "organization_unit",
+        row.organization_unit_id,
       ),
+      responsibilityType: new WorkforceResponsibilityTypeValue({ type: row.responsibility_type })
+        .type,
       startsOn: CalendarDateValue.restore(row.starts_on),
       endsOn: row.ends_on === null ? null : CalendarDateValue.restore(row.ends_on),
       isVoid: row.is_void === 1,
-      recordedByActionId: restoreOpaqueWorkforceId("personnel_action", row.recorded_by_action_id),
+      recordedByActionId: WorkforceIdValue.restoreOpaque(
+        "personnel_action",
+        row.recorded_by_action_id,
+      ),
       recordedAt: row.recorded_at,
     }
   }

@@ -1,22 +1,24 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
-import { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
-import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
-import {
-  CheckIncidentCorrectionService,
-  type IncidentCorrection,
-} from "@open-base/core/compliance/incident/domain/services/check-incident-correction.service"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
+import type { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
+import { CheckIncidentCorrectionService } from "@open-base/core/compliance/incident/domain/services/check-incident-correction.service"
 
 const checkIncidentCorrectionService = new CheckIncidentCorrectionService()
 
-type IncidentEntryContext = IncidentCorrection<IncidentEntryChange> &
-  Readonly<{ status: IncidentChange["status"]; incidentRevision: number; now: Date }>
+type IncidentEntryContext = Readonly<{
+  status: IncidentEntity["status"]
+  now: Date
+  /** 訂正する記録。訂正でなければ null、見つからなければ undefined。 */
+  corrected: IncidentEntryEntity | null | undefined
+  /** 訂正する記録を、すでに別の記録が訂正しているか。 */
+  alreadyCorrected: boolean
+}>
 type IncidentEntryEvidence = { type: "audit_event" | "observability"; id: string }[]
 
 type Props = Readonly<{
   id: string
   incidentId: string
-  /** 記録の前に読んだ事故の版。 */
-  incidentRevision: number
   kind: "investigation" | "containment" | "recovery" | "prevention"
   occurredAt: string
   body: string
@@ -31,7 +33,6 @@ type Props = Readonly<{
 export class IncidentEntryEntity {
   readonly id
   readonly incidentId
-  readonly incidentRevision
   readonly kind
   readonly occurredAt
   readonly body
@@ -41,7 +42,6 @@ export class IncidentEntryEntity {
   private constructor(props: Props) {
     this.id = props.id
     this.incidentId = props.incidentId
-    this.incidentRevision = props.incidentRevision
     this.kind = props.kind
     this.occurredAt = props.occurredAt
     this.body = props.body
@@ -51,34 +51,42 @@ export class IncidentEntryEntity {
   }
 
   static append(
-    input: IncidentEntryChange,
+    command: IncidentEntryChange,
     context: IncidentEntryContext,
   ): IncidentEntryEntity | ApplicationError {
-    const next = new IncidentEntryChange(input)
-
     if (context.status === "closed") {
       return new ConflictError("incident_closed")
     }
 
-    if (Date.parse(next.occurred_at) > context.now.getTime()) {
+    if (Date.parse(command.occurred_at) > context.now.getTime()) {
       return new ConflictError("incident_entry_in_future")
     }
 
-    const correction = checkIncidentCorrectionService.checkIncidentCorrection(next, context)
+    const entry = IncidentEntryEntity.from(command)
+    const correction = checkIncidentCorrectionService.checkIncidentCorrection(entry, context)
 
     if (correction) {
       return correction
     }
 
+    return entry
+  }
+
+  /** 送られた内容のとおりの版。保存した版を読み戻すときにも使う。 */
+  static from(command: IncidentEntryChange) {
     return new IncidentEntryEntity({
-      id: next.id,
-      incidentId: next.incident_id,
-      incidentRevision: context.incidentRevision,
-      kind: next.kind,
-      occurredAt: next.occurred_at,
-      body: next.body,
-      evidence: next.evidence,
-      correctsId: next.corrects_id,
+      id: command.id,
+      incidentId: command.incident_id,
+      kind: command.kind,
+      occurredAt: command.occurred_at,
+      body: command.body,
+      evidence: command.evidence,
+      correctsId: command.corrects_id,
     })
+  }
+
+  /** 同じ冪等キーで送られた内容が、この記録と同じか。 */
+  isSameAs(command: IncidentEntryChange) {
+    return sameJson(this, IncidentEntryEntity.from(command))
   }
 }

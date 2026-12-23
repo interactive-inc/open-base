@@ -1,10 +1,10 @@
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { createContext } from "@open-base/core/lib/database/create-context"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 type Props = Readonly<{
   actorAccountId: string
@@ -33,14 +33,14 @@ export async function publishCompanyRoot(database: D1Database, props: Props) {
     .first<RootPeriod>()
   const companyRevision = await database
     .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
-    .bind(COMPANY_DEFAULT_ORGANIZATION_ID)
+    .bind(CompanyOrganizationIdValue.DEFAULT)
     .first<number>("revision")
   if (root === null || companyRevision === null) {
     throw new Error("company root missing")
   }
 
-  const original: ResourceRevisionInput = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+  const original: CompanyResourceDraft = {
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "organization-unit",
     id: root.period_id,
     revision: 1,
@@ -79,7 +79,7 @@ export async function publishCompanyRoot(database: D1Database, props: Props) {
     throw journal
   }
 
-  const operationId = companyId.generateCompanyId("test-publish-company-root", root.period_id)
+  const operationId = CompanyIdValue.derive("test-publish-company-root", root.period_id)
   await database.batch([
     database
       .prepare(`INSERT INTO company_organization_change_operations
@@ -110,7 +110,7 @@ export async function publishCompanyRoot(database: D1Database, props: Props) {
     database
       .prepare(`INSERT INTO company_organization_resource_bindings
         (organization_unit_id, organization_id, recorded_at) VALUES (?1, ?2, ?3)`)
-      .bind(root.organization_unit_id, COMPANY_DEFAULT_ORGANIZATION_ID, props.recordedAt),
+      .bind(root.organization_unit_id, CompanyOrganizationIdValue.DEFAULT, props.recordedAt),
   ])
 
   return { organizationUnitId: root.organization_unit_id }

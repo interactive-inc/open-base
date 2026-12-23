@@ -1,31 +1,31 @@
-import { activityFields } from "@open-base/core/commerce/activity/lib/activity-fields"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { activityCatalogRevisions } from "@open-base/core/database/schema/commerce/activity"
 import { z } from "zod"
 import { ActivityEntity } from "@open-base/core/commerce/activity/domain/entities/activity.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-type Revision = Readonly<{
-  id: string
-  expected_revision: number
-  opportunity_id: string
-  name: string
-  channel: "other" | "call" | "meeting" | "visit" | "email"
-  occurred_at: string
-  notes: string
-  status: "void" | "recorded"
-  reason?: string | undefined
-}>
-
-const revisionSchema = z.strictObject(activityFields)
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  opportunity_id: z.string(),
+  name: z.string(),
+  channel: z.enum(["call", "meeting", "visit", "email", "other"]),
+  occurred_at: z.string(),
+  notes: z.string(),
+  status: z.enum(["recorded", "void"]),
+  reason: z.string().optional(),
+})
 
 const storage = { table: activityCatalogRevisions, target: null }
+
 export class ActivityRepository {
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<Revision>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(snapshot_json,'$.opportunity_id')=${search}`,
@@ -48,7 +48,7 @@ export class ActivityRepository {
   }
 
   save(entity: ActivityEntity, key: string) {
-    const command: Revision = {
+    const command: z.infer<typeof rowSchema> = {
       id: entity.id,
       expected_revision: entity.expectedRevision,
       opportunity_id: entity.opportunityId,
@@ -57,7 +57,7 @@ export class ActivityRepository {
       occurred_at: entity.occurredAt,
       notes: entity.notes,
       status: entity.status,
-      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
+      reason: entity.reason,
     }
 
     return this.c.var.revisions.save(storage, {
@@ -72,9 +72,9 @@ export class ActivityRepository {
   }
 
   private restore(json: string) {
-    const row = revisionSchema.parse(JSON.parse(json))
+    const row = rowSchema.parse(JSON.parse(json))
 
-    return ActivityEntity.restore({
+    const change = new ActivityChangeValue({
       id: row.id,
       expectedRevision: row.expected_revision,
       opportunityId: row.opportunity_id,
@@ -85,5 +85,7 @@ export class ActivityRepository {
       status: row.status,
       reason: row.reason,
     })
+
+    return new ActivityEntity(change)
   }
 }

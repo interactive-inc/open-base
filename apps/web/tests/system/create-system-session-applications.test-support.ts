@@ -1,7 +1,8 @@
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/system-access-token-issuer"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
+import { createContext } from "@open-base/core/lib/database/create-context"
 
 type Props = Readonly<{
   context: SystemD1Context
@@ -67,10 +68,11 @@ export function createSystemSessionApplications(props: Props) {
             at,
           )
           .run()
-        const accessToken = await new SystemAccessTokenIssuer(props.jwtSecret).issue({
+        const accessToken = await new SystemAccessTokenAdapter(createContext(props.context)).issue({
           accountId: command.accountId,
           tokenVersion: command.tokenVersion,
           sessionFamilyId: familyId,
+          secret: props.jwtSecret,
           now: command.now,
         })
         return accessToken instanceof Error

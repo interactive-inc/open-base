@@ -1,45 +1,55 @@
-import { systemWorkItemRules } from "@open-base/core/work/task/lib/system-work-item-rules"
-import { type SystemWorkActor } from "@open-base/core/work/task/lib/system-work-actor-rules"
+import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"
+import { SystemWorkAuthenticationValue } from "@open-base/core/work/task/domain/values/system-work-authentication.value"
+import { SystemWorkResultValue } from "@open-base/core/work/task/domain/values/system-work-result.value"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 
 const auditEventId = "75ea1416-f64a-4d73-8187-4258629ec105"
-const owner = {
-  accountId: zAccountId.parse(testAccountId("owner")),
-  principalId: "22dc64f8-e30e-4634-8e10-25b9e4fa1f75",
-  kind: "human",
-} as const
-const receiver = {
-  accountId: zAccountId.parse(testAccountId("7b0593a0-2ab1-4988-8e40-e56305231514")),
-  principalId: "61064c30-9351-425c-a562-c004ac792a59",
-  kind: "human",
-} as const
-const worker = {
-  accountId: zAccountId.parse(testAccountId("worker")),
-  principalId: "ef083a4f-dd0a-42a8-8007-57ab6f2df095",
-  kind: "agent",
-} as const
-const now = new Date("2026-09-08T01:00:00.000Z")
-
-function authentication(actor: SystemWorkActor, stepUp = true) {
-  return {
-    tokenVersion: 0,
-    credentialId: actor.kind === "agent" ? "credential:worker" : null,
-    stepUpGrantId: actor.kind === "human" && stepUp ? `step-up:${actor.accountId}` : null,
-  }
-}
-
-function must(result: SystemWorkItemEntity | SystemWorkItemError): SystemWorkItemEntity {
+function must<T>(result: T | SystemWorkItemError): T {
   if (result instanceof Error) {
     throw result
   }
+
   return result
 }
 
-async function create(assignee: SystemWorkActor = worker) {
+const owner = must(
+  SystemWorkActorValue.restore({
+    accountId: testAccountId("owner"),
+    principalId: "22dc64f8-e30e-4634-8e10-25b9e4fa1f75",
+    kind: "human",
+  }),
+)
+const receiver = must(
+  SystemWorkActorValue.restore({
+    accountId: testAccountId("7b0593a0-2ab1-4988-8e40-e56305231514"),
+    principalId: "61064c30-9351-425c-a562-c004ac792a59",
+    kind: "human",
+  }),
+)
+const worker = must(
+  SystemWorkActorValue.restore({
+    accountId: testAccountId("worker"),
+    principalId: "ef083a4f-dd0a-42a8-8007-57ab6f2df095",
+    kind: "agent",
+  }),
+)
+const now = new Date("2026-09-08T01:00:00.000Z")
+
+function authentication(actor: SystemWorkActorValue, stepUp = true) {
+  return must(
+    SystemWorkAuthenticationValue.restore({
+      tokenVersion: 0,
+      credentialId: actor.kind === "agent" ? "credential:worker" : null,
+      stepUpGrantId: actor.kind === "human" && stepUp ? `step-up:${actor.accountId}` : null,
+    }),
+  )
+}
+
+async function create(assignee: SystemWorkActorValue = worker) {
   return must(
     await SystemWorkItemEntity.create({
       auditEventId,
@@ -67,9 +77,9 @@ async function create(assignee: SystemWorkActor = worker) {
 async function change(
   item: SystemWorkItemEntity,
   kind: string,
-  actor: SystemWorkActor,
+  actor: SystemWorkActorValue,
   fields: Record<string, unknown> = {},
-  recipient?: SystemWorkActor,
+  recipient?: SystemWorkActorValue,
 ) {
   return item.transition({
     auditEventId,
@@ -88,7 +98,7 @@ async function change(
   })
 }
 
-async function submitted(assignee: SystemWorkActor = worker) {
+async function submitted(assignee: SystemWorkActorValue = worker) {
   const accepted = must(await change(await create(assignee), "accept", assignee))
   return must(
     await change(accepted, "submit", assignee, {
@@ -213,8 +223,14 @@ describe("System work responsibility and result acceptance", () => {
     ).toMatchObject({ kind: "forbidden" })
     expect(
       SystemWorkItemEntity.restore({
-        ...systemWorkItemRules.schema.parse(item),
-        authentication: { ...item.authentication, stepUpGrantId: "forged" },
+        ...omitKeys(item, []),
+        authentication: must(
+          SystemWorkAuthenticationValue.restore({
+            tokenVersion: item.authentication.tokenVersion,
+            credentialId: item.authentication.credentialId,
+            stepUpGrantId: "forged",
+          }),
+        ),
       }),
     ).toMatchObject({ kind: "invalid" })
   })
@@ -287,18 +303,15 @@ describe("System work responsibility and result acceptance", () => {
     const item = await create()
     expect(
       SystemWorkItemEntity.restore({
-        ...systemWorkItemRules.schema.parse(item),
+        ...omitKeys(item, []),
         accountable: worker,
       }),
     ).toMatchObject({
       kind: "invalid",
     })
-    expect(
-      SystemWorkItemEntity.restore({
-        ...systemWorkItemRules.schema.parse(item),
-        assignee: { ...worker, kind: "service" },
-      }),
-    ).toMatchObject({ kind: "invalid" })
+    expect(SystemWorkActorValue.restore({ ...worker.toRecord(), kind: "service" })).toMatchObject({
+      kind: "invalid",
+    })
     expect(await change(item, "accept", worker, { arbitrary: {} })).toMatchObject({
       kind: "invalid",
     })
@@ -323,7 +336,7 @@ describe("System work responsibility and result acceptance", () => {
     const created = await create()
     expect(
       SystemWorkItemEntity.restore({
-        ...systemWorkItemRules.schema.parse(created),
+        ...omitKeys(created, []),
         state: "active",
       }),
     ).toMatchObject({
@@ -332,13 +345,18 @@ describe("System work responsibility and result acceptance", () => {
     const result = await submitted()
     expect(
       SystemWorkItemEntity.restore({
-        ...systemWorkItemRules.schema.parse(result),
-        result: { ...result.result, id: crypto.randomUUID() },
+        ...omitKeys(result, []),
+        result: must(
+          SystemWorkResultValue.restore({
+            ...omitKeys(result.result!, ["id"]),
+            id: crypto.randomUUID(),
+          }),
+        ),
       }),
     ).toMatchObject({ kind: "invalid" })
     expect(
       SystemWorkItemEntity.restore({
-        ...systemWorkItemRules.schema.parse(result),
+        ...omitKeys(result, []),
         actor: owner,
         authentication: authentication(owner),
       }),

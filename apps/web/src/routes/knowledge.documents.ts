@@ -59,7 +59,7 @@ export const POST = factory.createHandlers(
     const recordArticle = new RecordArticle(context, { articleRepository: repository })
     const areReadersActive = async () => {
       const readers =
-        command.content?.readers ?? (await repository.latest(command.id))?.snapshot.content.readers
+        command.content?.readers ?? (await repository.latest(command.id))?.content.readers
       return c.var.employees.active(readers ?? [])
     }
     const result = await recordArticle.execute({

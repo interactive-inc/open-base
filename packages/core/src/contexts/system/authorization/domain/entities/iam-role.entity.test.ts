@@ -126,6 +126,7 @@ describe("IamRoleEntity", () => {
   test.each([
     [roleProps({ extra: true }), "invalid_shape"],
     [roleProps({ key: "operator" }), "invalid_shape"],
+    [roleProps({ key: "reader" }), "invalid_shape"],
     [roleProps({ permissionKeys: ["iam:read", "iam:read"] }), "duplicate_permissions"],
     [roleProps({ permissionKeys: ["system:admin", "iam:read"] }), "permissions_not_sorted"],
     [roleProps({ permissionKeys: ["invalid"] }), "invalid_shape"],

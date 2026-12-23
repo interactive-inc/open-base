@@ -1,10 +1,12 @@
 import type { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 
+type Fields = ConstructorParameters<typeof ContactChangeValue>[0]
+
 export const personId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 export const contactId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 
 /** 人物が持つ、宣伝のメールの記録の無い有効なメールアドレス。 */
-export function contactOf(extra: Partial<ContactChangeValue> = {}): Readonly<ContactChangeValue> {
+export function contactOf(extra: Partial<Fields> = {}): Fields {
   return {
     id: contactId,
     expected_revision: 0,

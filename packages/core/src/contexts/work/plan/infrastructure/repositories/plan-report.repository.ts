@@ -2,48 +2,30 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { planReportRevisions as reports } from "@open-base/core/database/schema/work/plan"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { PlanReportEntity } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
+import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
+import { omitKeys } from "@open-base/core/lib/utils"
+import { PlanReportEntity } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
 import { z } from "zod"
 
-const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
-
-const id = z.uuid().lowercase()
-
-const expectedRevision = z.number().int().min(0).max(2147483646)
-
-const reason = z.string().trim().min(1).max(1000)
-
-/** 一日の作業報告に書ける時間の上限（分）。 */
-const MAX_PLAN_REPORT_MINUTES = 1440
-
-/** 保存した作業報告の版。 */
-const snapshotSchema = z.strictObject({
-  id: id,
-  expected_revision: expectedRevision,
-  phase_id: id,
-  reported_on: date,
-  minutes: z.number().int().min(0).max(MAX_PLAN_REPORT_MINUTES),
-  work: z.string().trim().min(1).max(3000),
-  issues: z.string().trim().max(3000),
+/** 保存した版のJSONの形。案件、報告した人、状態は、一覧と照合で読むために版ごとに残す。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  phase_id: z.string(),
+  reported_on: z.string(),
+  minutes: z.number(),
+  work: z.string(),
+  issues: z.string(),
   action: z.enum(["record", "correct", "void"]),
-  reason: reason,
-  /** 工程を置いた案件。記録した後は変えない。 */
-  project_id: z.uuid(),
-  /** 報告した従業員。記録した後は変えない。 */
-  reporter_id: z.uuid(),
+  reason: z.string(),
+  project_id: z.string(),
+  reporter_id: z.string(),
   status: z.enum(["recorded", "void"]),
 })
 
-type PlanReportSnapshot = z.infer<typeof snapshotSchema>
-
 const storage = { table: reports, target: null }
-const parse = (row: { snapshot_json: string }) =>
-  snapshotSchema.parse(JSON.parse(row.snapshot_json))
-
-/** 作業報告の最新の版。`revision` は読んだ時点の最新の版。 */
-type PlanReportVersion = Readonly<{ revision: number; snapshot: PlanReportSnapshot }>
 
 /** 最新の版の条件。表の別名 `current` の行が、その記録の最新の版か。 */
 const latest = sql`current.revision = (SELECT max(head.revision) FROM ${reports} head WHERE head.record_id = current.record_id)`
@@ -69,6 +51,7 @@ const fields = {
 }
 const field = (name: keyof typeof fields) => fields[name]
 
+/** 作業報告の版を保存する。 */
 export class PlanReportRepository {
   constructor(private readonly c: Context) {}
 
@@ -92,7 +75,7 @@ export class PlanReportRepository {
       conditions.push(sql`${field("reported_on")} <= ${query.to}`)
     }
 
-    return this.c.var.revisions.read<PlanReportSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -114,10 +97,8 @@ export class PlanReportRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -140,12 +121,12 @@ export class PlanReportRepository {
   }
 
   /** 作業報告の最新の版。 */
-  async latest(id: string): Promise<PlanReportVersion | null> {
+  async latest(id: string): Promise<PlanReportEntity | null> {
     const result = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT current.revision, current.snapshot_json FROM ${reports} current
+          sql`SELECT current.snapshot_json FROM ${reports} current
           WHERE current.record_id = ${id} AND ${latest}`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -154,7 +135,7 @@ export class PlanReportRepository {
 
     const row = result?.results[0]
 
-    return row ? { revision: row.revision, snapshot: parse(row) } : null
+    return row ? this.restore(row) : null
   }
 
   /** 最新の版でこの工程を指す作業報告が、取り消したものも含めて一件でもあるか。 */
@@ -174,33 +155,51 @@ export class PlanReportRepository {
   }
 
   save(report: PlanReportEntity, key: string) {
-    const command = {
-      id: report.id,
-      expected_revision: report.baseRevision,
-      phase_id: report.phaseId,
-      reported_on: report.reportedOn,
-      minutes: report.minutes,
-      work: report.work,
-      issues: report.issues,
-      action: report.action,
-      reason: report.reason,
-      project_id: report.projectId,
-      reporter_id: report.reporterId,
-      status: report.status,
-    }
-
-    return this.c.var.revisions.save(storage, { command, key })
+    return this.c.var.revisions.save(storage, { command: this.toRow(report), key })
   }
 
   /** 作業報告を全ての版ごと消す。読んだ後に版が足されていれば `reference_unavailable` を返す。 */
-  async delete(report: PlanReportVersion) {
+  async delete(report: PlanReportEntity) {
     const result = await this.c.var.revisions.delete(storage, {
-      id: report.snapshot.id,
+      id: report.id,
       expected_revision: report.revision,
     })
 
     return result instanceof ApplicationError
       ? new ConflictError("reference_unavailable", undefined, { cause: result })
       : result
+  }
+
+  private toRow(report: PlanReportEntity): z.infer<typeof rowSchema> {
+    return {
+      id: report.id,
+      expected_revision: report.version.expected_revision,
+      phase_id: report.version.phase_id,
+      reported_on: report.version.reported_on,
+      minutes: report.version.minutes,
+      work: report.version.work,
+      issues: report.version.issues,
+      action: report.version.action,
+      reason: report.version.reason,
+      project_id: report.projectId,
+      reporter_id: report.reporterId,
+      status: report.status,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>): PlanReportEntity {
+    const stored = rowSchema.parse(JSON.parse(row.snapshot_json))
+
+    const report = new PlanReportEntity({
+      version: new PlanReportChangeValue(omitKeys(stored, ["project_id", "reporter_id", "status"])),
+      projectId: stored.project_id,
+      reporterId: stored.reporter_id,
+    })
+
+    if (stored.status !== report.status) {
+      throw new Error("inconsistent plan report")
+    }
+
+    return report
   }
 }

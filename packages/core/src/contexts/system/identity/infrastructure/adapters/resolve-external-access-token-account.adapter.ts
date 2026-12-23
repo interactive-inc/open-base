@@ -1,14 +1,22 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
-import { hasExternalAccessTokenHeader } from "@open-base/core/system/identity/lib/has-external-access-token-header"
-import type { SystemExternalIdentityContext } from "@open-base/core/system/identity/lib/system-context"
 import { ExternalAccessTokenVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/external-access-token-verification-key.adapter"
-import { identitySubjectSchema } from "@open-base/core/system/identity/lib/identity-subject"
+import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
+import type { VerifiedExternalAccount } from "@open-base/core/system/identity/domain/values/verified-external-account.value"
 import { SystemIdentityLoginAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-identity-login.adapter"
-import { errors, jwtVerify, type JWTPayload } from "jose"
+import { decodeProtectedHeader, errors, jwtVerify, type JWTPayload } from "jose"
 import { z } from "zod"
 
-type Bindings = (SystemD1Context & SystemExternalIdentityContext)["env"]
+type Bindings = SystemD1Context["env"] &
+  Readonly<{
+    IDENTITY_JWKS?: string
+    IDENTITY_ISSUER?: string
+    IDENTITY_AUDIENCE?: string
+    IDENTITY_ACCESS_TOKEN_ISSUER?: string
+    IDENTITY_ACCESS_TOKEN_AUDIENCE?: string
+    /** Service Binding RPC入口だけが受理するaud。未設定ならRPC入口は全て拒否する。 */
+    SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE?: string
+  }>
 
 /**
  * 外部access tokenを受け取る入口。HTTP APIの `api` と、同じaccountのWorkerから
@@ -17,7 +25,7 @@ type Bindings = (SystemD1Context & SystemExternalIdentityContext)["env"]
 type ExternalAccessTokenPurpose = "api" | "service_binding"
 
 const serviceBindingClaimsSchema = z.object({
-  sub: identitySubjectSchema,
+  sub: z.string(),
   client_id: z.string().min(1).max(200),
   scope: z.string().min(1).max(2_000),
   iat: z.number().int(),
@@ -31,16 +39,9 @@ const apiClaimsSchema = serviceBindingClaimsSchema.extend({
   name: z.string().min(1).max(200),
 })
 
-export type ExternalAccessTokenAccountResolution =
+type ExternalAccessTokenAccountResolution =
   | Readonly<{ kind: "not_external" }>
-  | Readonly<{
-      kind: "accepted"
-      accountId: string
-      tokenVersion: number
-      identityBindingId: string
-      issuedAtMs: number
-      expiresAtMs: number
-    }>
+  | (Readonly<{ kind: "accepted" }> & VerifiedExternalAccount)
   | Readonly<{ kind: "rejected" }>
   | Readonly<{ kind: "unavailable" }>
 
@@ -57,6 +58,16 @@ type Acceptance = Readonly<{
   /** trueなら、検証鍵の取得失敗をtokenの拒否ではなくunavailableとして返す。 */
   reportsKeyFetchFailure: boolean
 }>
+
+function hasExternalAccessTokenHeader(token: string): boolean {
+  try {
+    const header = decodeProtectedHeader(token)
+
+    return header.alg === "EdDSA" && header.typ === "at+jwt"
+  } catch {
+    return false
+  }
+}
 
 function configured(value: string | undefined): string | null {
   return value !== undefined && value.length > 0 ? value : null
@@ -183,7 +194,13 @@ export class ResolveExternalAccessTokenAccountAdapter {
         return { kind: "rejected" }
       }
 
-      const login = await new SystemIdentityLoginAdapter(this.c).find("oidc", claims.data.sub)
+      const subject = IdentitySubjectValue.create(claims.data.sub)
+
+      if (subject instanceof Error) {
+        return { kind: "rejected" }
+      }
+
+      const login = await new SystemIdentityLoginAdapter(this.c).find("oidc", subject.value)
 
       if (login instanceof Error) {
         return { kind: "unavailable" }

@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { JournalAccountEntity } from "@open-base/core/accounting/journal/domain/entities/journal-account.entity"
+import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
 
 type Deps = Readonly<{
   journalAccountRepository: JournalAccountRepository
@@ -36,23 +37,35 @@ export class RecordJournalAccount {
   }
 
   async execute(props: Props) {
+    const command = new AccountChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      code: props.code,
+      name: props.name,
+      category: props.category,
+      valid_from: props.valid_from,
+      valid_until: props.valid_until,
+      sub_accounts: props.sub_accounts,
+      status: props.status,
+      change: props.change,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.journalAccountRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const taken =
-      loaded.latest === null &&
-      (await this.deps.journalAccountRepository.findActiveByCodes([props.code])).some(
-        (other) => other.id !== props.id,
-      )
-
-    const account = JournalAccountEntity.change(loaded.latest, omitKeys(props, ["key"]), {
-      codeTaken: taken,
-    })
+    const account = loaded.latest
+      ? loaded.latest.change(command)
+      : JournalAccountEntity.open(command, {
+          codeTaken: (
+            await this.deps.journalAccountRepository.findActiveByCodes([command.code])
+          ).some((other) => other.id !== command.id),
+        })
 
     if (account instanceof ApplicationError) {
       return account

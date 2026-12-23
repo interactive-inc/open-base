@@ -1,27 +1,21 @@
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
 import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import type {
-  OrganizationalAuthorityCriterion,
-  OrganizationalAuthorityReportingRelationEvidence,
-  OrganizationalAuthorityProjection,
-} from "@open-base/core/company/organization/domain/values/organizational-authority.value"
+import type { ManagementRelation } from "@open-base/core/company/organization/domain/values/management-relation.value"
 import { ResolveOrganizationalAuthorityService } from "@open-base/core/company/organization/domain/services/resolve-organizational-authority.service"
-import { managementAuthority } from "@open-base/core/company/organization/lib/management-authority"
 import { ResolveWorkforceManagementRelationsService } from "@open-base/core/company/organization/domain/services/resolve-workforce-management-relations.service"
-import type { WorkforceStateProps } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
-import type {
-  AccountEmployeeLink,
-  OrgAssignmentPeriod,
-  OrgResponsibilityPeriod,
-} from "@open-base/core/company/organization/lib/workforce-schedule-periods"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type {
-  EmployeeId,
-  OrganizationUnitId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
+import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/values/account-employee-link.value"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
 import { describe, expect, test } from "vitest"
+import { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
+import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
+
+type Projection = Parameters<ResolveOrganizationalAuthorityService["resolve"]>[0]
+type ReportingRelation = Extract<ManagementRelation, Readonly<{ reportingRelationId: unknown }>>
 
 const asOf = CalendarDateValue.restore("2026-06-01")
 const startsOn = CalendarDateValue.restore("2026-01-01")
@@ -34,11 +28,11 @@ const productId = organizationUnitId("organization-product")
 const financeId = organizationUnitId("organization-finance")
 
 function employeeId(value: string): EmployeeId {
-  return restoreWorkforceId("employee", testLiteralId(value))
+  return WorkforceIdValue.restore("employee", testLiteralId(value))
 }
 
 function organizationUnitId(value: string): OrganizationUnitId {
-  return restoreWorkforceId("organization_unit", testLiteralId(value))
+  return WorkforceIdValue.restore("organization_unit", testLiteralId(value))
 }
 
 function assignment(props: {
@@ -51,7 +45,7 @@ function assignment(props: {
   const suffix = props.suffix ?? "primary"
 
   return {
-    periodId: restoreWorkforceId(
+    periodId: WorkforceIdValue.restore(
       "period",
       testLiteralId(`assignment-${props.employeeId}-${suffix}`),
     ),
@@ -59,9 +53,15 @@ function assignment(props: {
     startsOn,
     endsOn: null,
     isVoid: false,
-    recordedByActionId: restoreWorkforceId("personnel_action", testLiteralId("action-fixture")),
+    recordedByActionId: WorkforceIdValue.restore(
+      "personnel_action",
+      testLiteralId("action-fixture"),
+    ),
     recordedAt: 1,
-    employmentId: restoreWorkforceId("employment", testLiteralId(`employment-${props.employeeId}`)),
+    employmentId: WorkforceIdValue.restore(
+      "employment",
+      testLiteralId(`employment-${props.employeeId}`),
+    ),
     employeeId: props.employeeId,
     organizationUnitId: props.organizationUnitId,
     assignmentType: props.assignmentType ?? "PRIMARY",
@@ -77,7 +77,7 @@ function responsibility(props: {
 }): OrgResponsibilityPeriod {
   const responsibilityType = props.responsibilityType ?? "MANAGER"
   return {
-    periodId: restoreWorkforceId(
+    periodId: WorkforceIdValue.restore(
       "period",
       testLiteralId(
         `responsibility-${props.employeeId}-${props.organizationUnitId}-${responsibilityType}`,
@@ -87,13 +87,18 @@ function responsibility(props: {
     startsOn,
     endsOn: null,
     isVoid: false,
-    recordedByActionId: restoreWorkforceId("personnel_action", testLiteralId("action-fixture")),
+    recordedByActionId: WorkforceIdValue.restore(
+      "personnel_action",
+      testLiteralId("action-fixture"),
+    ),
     recordedAt: 1,
-    employmentId: restoreWorkforceId("employment", testLiteralId(`employment-${props.employeeId}`)),
+    employmentId: WorkforceIdValue.restore(
+      "employment",
+      testLiteralId(`employment-${props.employeeId}`),
+    ),
     employeeId: props.employeeId,
     organizationUnitId: props.organizationUnitId,
-    responsibilityType:
-      workforceResponsibilityType.restoreWorkforceResponsibilityType(responsibilityType),
+    responsibilityType: new WorkforceResponsibilityTypeValue({ type: responsibilityType }).type,
   }
 }
 
@@ -104,13 +109,13 @@ function state(props: {
   concurrentAssignments?: ReadonlyArray<OrgAssignmentPeriod>
   responsibilities?: ReadonlyArray<OrgResponsibilityPeriod>
   status?: "ACTIVE" | "ON_LEAVE" | "TERMINATED"
-  stateAsOf?: WorkforceStateProps["asOf"]
-}): WorkforceStateProps {
+  stateAsOf?: WorkforceStateValue["asOf"]
+}): WorkforceStateValue {
   const status = props.status ?? "ACTIVE"
   const employmentId =
     status === "TERMINATED"
       ? null
-      : restoreWorkforceId("employment", testLiteralId(`employment-${props.employeeId}`))
+      : WorkforceIdValue.restore("employment", testLiteralId(`employment-${props.employeeId}`))
   const primaryAssignment =
     status === "TERMINATED" || props.organizationUnitId === undefined
       ? null
@@ -120,7 +125,7 @@ function state(props: {
           organizationUnitId: props.organizationUnitId,
         })
 
-  return {
+  return new WorkforceStateValue({
     employeeId: props.employeeId,
     asOf: props.stateAsOf ?? asOf,
     status,
@@ -128,19 +133,31 @@ function state(props: {
     primaryAssignment,
     concurrentAssignments: status === "TERMINATED" ? [] : (props.concurrentAssignments ?? []),
     responsibilities: status === "TERMINATED" ? [] : (props.responsibilities ?? []),
-  }
+  })
 }
 
 function link(employee: EmployeeId, account: string = `account-${employee}`): AccountEmployeeLink {
   return {
     employeeId: employee,
-    accountId: restoreWorkforceId("system_account", testLiteralId(account)),
+    accountId: WorkforceIdValue.restore("system_account", testLiteralId(account)),
   }
 }
 
-function baseProjection(
-  overrides: Partial<OrganizationalAuthorityProjection> = {},
-): OrganizationalAuthorityProjection {
+/** 公開した指揮命令が無いときの上長関係。所属に記録した上長だけになる。 */
+function assignmentRelations(
+  states: ReadonlyArray<WorkforceStateValue>,
+): ReadonlyArray<ManagementRelation> {
+  const relations = new ResolveWorkforceManagementRelationsService().resolve({
+    states,
+    reportingRelations: [],
+  })
+  if (relations instanceof Error) {
+    throw relations
+  }
+  return relations
+}
+
+function baseProjection(overrides: Partial<Projection> = {}): Projection {
   const states = [
     state({ employeeId: subjectId, managerEmployeeId: managerId, organizationUnitId: productId }),
     state({ employeeId: managerId, managerEmployeeId: executiveId, organizationUnitId: productId }),
@@ -177,18 +194,13 @@ function baseProjection(
     subjectEmployeeId: subjectId,
     criteria: [],
     states,
-    managementRelations: managementAuthority.listAssignmentManagementRelations(
-      overrides.states ?? states,
-    ),
+    managementRelations: assignmentRelations(overrides.states ?? states),
     accountLinks: states.map((item) => link(item.employeeId)),
     ...overrides,
   }
 }
 
-function expectError(
-  projection: OrganizationalAuthorityProjection,
-  code: OrganizationalAuthorityError["code"],
-): void {
+function expectError(projection: Projection, code: OrganizationalAuthorityError["code"]): void {
   const result = new ResolveOrganizationalAuthorityService().resolve(projection)
 
   expect(result).toBeInstanceOf(OrganizationalAuthorityError)
@@ -199,7 +211,7 @@ function reportingRelation(
   id: string,
   employee: EmployeeId,
   manager: EmployeeId,
-): OrganizationalAuthorityReportingRelationEvidence {
+): ReportingRelation {
   return {
     reportingRelationId: id,
     reportingRelationRevision: 2,
@@ -332,7 +344,7 @@ describe("resolveOrganizationalAuthority", () => {
                 employeeId: subjectId,
                 managerEmployeeId: managerId,
                 organizationUnitId: productId,
-                assignmentPeriodId: restoreWorkforceId(
+                assignmentPeriodId: WorkforceIdValue.restore(
                   "period",
                   testLiteralId(`assignment-${subjectId}-primary`),
                 ),
@@ -439,7 +451,7 @@ describe("resolveOrganizationalAuthority", () => {
       { ...relation, assignmentRevision: 4 },
       {
         ...relation,
-        assignmentPeriodId: restoreWorkforceId("period", testLiteralId("missing")),
+        assignmentPeriodId: WorkforceIdValue.restore("period", testLiteralId("missing")),
       },
     ]) {
       expectError(
@@ -450,15 +462,15 @@ describe("resolveOrganizationalAuthority", () => {
   })
 
   test("resolves every canonical criterion in criterion and opaque ID order", () => {
-    const criteria: ReadonlyArray<OrganizationalAuthorityCriterion> = [
+    const criteria: Projection["criteria"] = [
       { kind: "direct_manager" },
       { kind: "subject_organization_manager" },
       { kind: "target_organization_manager", organizationUnitId: financeId },
       { kind: "management_chain" },
       {
         kind: "responsibility",
-        responsibilityType:
-          workforceResponsibilityType.restoreWorkforceResponsibilityType("PEOPLE_OPERATIONS"),
+        responsibilityType: new WorkforceResponsibilityTypeValue({ type: "PEOPLE_OPERATIONS" })
+          .type,
         organizationUnitId: null,
       },
       { kind: "employee", employeeId: organizationManagerId },
@@ -647,7 +659,7 @@ describe("resolveOrganizationalAuthority", () => {
       baseProjection({
         states: baseProjection().states.map((item) =>
           item.employeeId === subjectId
-            ? { ...item, asOf: CalendarDateValue.restore("2026-06-02") }
+            ? new WorkforceStateValue({ ...item, asOf: CalendarDateValue.restore("2026-06-02") })
             : item,
         ),
       }),
@@ -661,10 +673,10 @@ describe("resolveOrganizationalAuthority", () => {
     expectError(
       baseProjection({
         states: [
-          {
+          new WorkforceStateValue({
             ...subject,
             primaryAssignment: { ...subject.primaryAssignment!, employeeId: managerId },
-          },
+          }),
           ...baseProjection().states.slice(1),
         ],
       }),
@@ -674,13 +686,13 @@ describe("resolveOrganizationalAuthority", () => {
       baseProjection({
         states: [
           subject,
-          {
+          new WorkforceStateValue({
             ...manager,
             primaryAssignment: {
               ...manager.primaryAssignment!,
               periodId: subject.primaryAssignment!.periodId,
             },
-          },
+          }),
           ...baseProjection().states.slice(2),
         ],
       }),
@@ -689,13 +701,13 @@ describe("resolveOrganizationalAuthority", () => {
     expectError(
       baseProjection({
         states: [
-          {
+          new WorkforceStateValue({
             ...subject,
             primaryAssignment: {
               ...subject.primaryAssignment!,
               managerEmployeeId: employeeId("employee-missing"),
             },
-          },
+          }),
           ...baseProjection().states.slice(1),
         ],
       }),
@@ -717,7 +729,9 @@ describe("resolveOrganizationalAuthority", () => {
     expectError(
       baseProjection({
         states: baseProjection().states.map((item) =>
-          item.employeeId === organizationManagerId ? { ...item, primaryAssignment: null } : item,
+          item.employeeId === organizationManagerId
+            ? new WorkforceStateValue({ ...item, primaryAssignment: null })
+            : item,
         ),
       }),
       "organizational_authority_period_invalid",

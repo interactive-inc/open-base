@@ -1,62 +1,37 @@
 import { parentMapHasCycle } from "@open-base/core/lib/utils"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
-import type { WorkforcePeriodVersion } from "@open-base/core/company/organization/lib/workforce-schedule-periods"
-import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
+import { OrganizationInvariantViolationValue } from "@open-base/core/company/organization/domain/values/organization-invariant-violation.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { OrganizationUnitId } from "@open-base/core/company/kernel/lib/workforce-id"
 
-type OrganizationUnitKind = (typeof OrganizationStructureValue.organizationUnitKinds)[number]
-
-/**
- * OrgUnit identity に対する有効期間付きの名称・分類・親子関係。
- * 訂正は同じ periodId の新 revision、改組は新しい periodId として追記する。
- */
-export type OrganizationUnitPeriod = WorkforcePeriodVersion &
-  Readonly<{
-    organizationUnitId: OrganizationUnitId
-    code: string
-    officialName: string
-    kind: OrganizationUnitKind
-    parentOrganizationUnitId: OrganizationUnitId | null
-  }>
-
-/** 一回のCompany組織解決で固定するOrgUnit projection。 */
-type OrganizationUnitSnapshot = Readonly<{
+type Props = Readonly<{
   revision: number
   asOf: CalendarDate
-  units: ReadonlyArray<OrganizationUnitPeriod>
+  units: ReadonlyArray<OrganizationUnitPeriodValue>
 }>
-type Props = OrganizationUnitSnapshot
 
 /**
  * 組織単位の全有効期間を一つの整合した組織構造として扱う集約ルート。
  */
 export class OrganizationStructureValue {
-  static readonly organizationUnitKinds = [
-    "COMPANY",
-    "DIVISION",
-    "DEPARTMENT",
-    "TEAM",
-    "OTHER",
-  ] as const
-
   readonly revision: number
   readonly asOf: CalendarDate
-  readonly units: ReadonlyArray<OrganizationUnitPeriod>
+  readonly units: ReadonlyArray<OrganizationUnitPeriodValue>
 
   private static violation(
-    code: OrganizationInvariantViolation["code"],
+    code: OrganizationInvariantViolationValue["code"],
     message: string,
-  ): OrganizationInvariantViolation {
-    return Object.freeze({ code, message })
+  ): OrganizationInvariantViolationValue {
+    return new OrganizationInvariantViolationValue({ code, message })
   }
 
   private static isValidText(value: string, maxLength: number): boolean {
     return value.length > 0 && value.length <= maxLength && value.trim() === value
   }
 
-  private static freezePeriod(period: OrganizationUnitPeriod): OrganizationUnitPeriod {
+  private static freezePeriod(period: OrganizationUnitPeriodValue): OrganizationUnitPeriodValue {
     return Object.freeze({ ...period })
   }
 
@@ -72,8 +47,8 @@ export class OrganizationStructureValue {
   }
 
   static restore(
-    snapshot: OrganizationUnitSnapshot,
-  ): OrganizationStructureValue | OrganizationInvariantViolation {
+    snapshot: Props,
+  ): OrganizationStructureValue | OrganizationInvariantViolationValue {
     if (
       !Number.isSafeInteger(snapshot.revision) ||
       snapshot.revision < 0 ||
@@ -98,7 +73,7 @@ export class OrganizationStructureValue {
           (!CalendarDateValue.isValid(period.endsOn) || period.startsOn >= period.endsOn)) ||
         !OrganizationStructureValue.isValidText(period.code, 64) ||
         !OrganizationStructureValue.isValidText(period.officialName, 200) ||
-        !OrganizationStructureValue.organizationUnitKinds.includes(period.kind)
+        !OrganizationUnitPeriodValue.isKind(period.kind)
       ) {
         return OrganizationStructureValue.violation(
           "invalid_period",
@@ -189,7 +164,7 @@ export class OrganizationStructureValue {
     return entity
   }
 
-  get activePeriods(): ReadonlyArray<OrganizationUnitPeriod> {
+  get activePeriods(): ReadonlyArray<OrganizationUnitPeriodValue> {
     return Object.freeze(this.units.filter((period) => !period.isVoid))
   }
 

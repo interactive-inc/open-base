@@ -1,8 +1,9 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ArticleRepository } from "@open-base/core/knowledge/document/infrastructure/repositories/article.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
+import { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
 
 type Deps = Readonly<{
   articleRepository: ArticleRepository
@@ -57,40 +58,31 @@ export class RecordArticle {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "employeeId", "canVerify", "areReadersActive"])
-    const loaded = await this.deps.articleRepository.load(change, props.key)
+    const command = new ArticleChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      action: props.action,
+      content: props.content,
+      reason: props.reason,
+    })
+
+    const loaded = await this.deps.articleRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const id = loaded.replay.snapshot.id
-      const expected_revision = loaded.replay.snapshot.expected_revision
-      const action = loaded.replay.snapshot.action
-      const content = loaded.replay.snapshot.content
-      const reason = loaded.replay.snapshot.reason
-
-      const same =
-        props.id === id &&
-        props.action === action &&
-        props.expected_revision === expected_revision &&
-        props.reason === reason &&
-        (action !== "draft" || sameJson(props.content, content))
-
-      return same
-        ? { id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (
-      props.reason === undefined &&
-      (ArticleEntity.isDecision(loaded.previous?.content) ||
-        ArticleEntity.isDecision(props.content))
-    ) {
-      return new ConflictError("article_reason_required")
-    }
+    const article = loaded.latest
+      ? loaded.latest.change(command, {
+          employeeId: props.employeeId,
+          canVerify: props.canVerify,
+        })
+      : ArticleEntity.open(command, { employeeId: props.employeeId })
 
-    const entity = ArticleEntity.change(loaded.previous, change, props.employeeId, props.canVerify)
-
-    if (!entity) {
-      return new ConflictError("article_unavailable")
+    if (article instanceof ApplicationError) {
+      return article
     }
 
     if ((props.action === "draft" || props.action === "publish") && !props.areReadersActive) {
@@ -99,11 +91,11 @@ export class RecordArticle {
 
     if (
       props.action !== "withdraw" &&
-      !(await this.deps.articleRepository.areSourcesVisible(entity.content.sources))
+      !(await this.deps.articleRepository.areSourcesVisible(article.content.sources))
     ) {
       return new ConflictError("article_source_unavailable")
     }
 
-    return this.deps.articleRepository.save(entity, props.key)
+    return this.deps.articleRepository.save(article, props.key)
   }
 }

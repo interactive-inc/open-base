@@ -1,32 +1,32 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { bookingCatalogRevisions } from "@open-base/core/database/schema/asset/booking"
-import {
-  bookingSnapshotSchema,
-  type BookingEntity,
-  type BookingSnapshot,
-} from "@open-base/core/asset/booking/domain/entities/booking.entity"
+import { z } from "zod"
+import { BookingEntity } from "@open-base/core/asset/booking/domain/entities/booking.entity"
+import { BookingChangeValue } from "@open-base/core/asset/booking/domain/values/booking-change.value"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
 const storage = { table: bookingCatalogRevisions, target: null }
-export class BookingRepository {
-  static revisionOf(entity: BookingEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      facility_id: entity.facilityId,
-      starts_at: entity.startsAt,
-      ends_at: entity.endsAt,
-      status: entity.status,
-      reserved_by: entity.reservedBy,
-      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
-    }
-  }
 
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  facility_id: z.string(),
+  starts_at: z.string(),
+  ends_at: z.string(),
+  status: z.enum(["reserved", "cancelled"]),
+  reserved_by: z.uuid(),
+  reason: z.string().optional(),
+})
+
+export class BookingRepository {
   constructor(private readonly c: Context) {}
+
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<BookingSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(snapshot_json,'$.facility_id')=${search}`,
@@ -34,6 +34,7 @@ export class BookingRepository {
       query,
     )
   }
+
   async load(id: string, key: string) {
     const loaded = await this.c.var.revisions.load(bookingCatalogRevisions, {
       id: id,
@@ -41,27 +42,43 @@ export class BookingRepository {
       compare: "latest",
     })
 
-    const parse = (row: { snapshot_json: string }) =>
-      bookingSnapshotSchema.parse(JSON.parse(row.snapshot_json))
-
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      original: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
+
   save(booking: BookingEntity, key: string) {
-    return this.c.var.revisions.save(storage, {
-      command: BookingRepository.revisionOf(booking),
-      key,
-    })
+    return this.c.var.revisions.save(storage, { command: this.toRow(booking), key })
   }
+
   /** 予約を全ての版ごと消す。誰の予約でも消せる。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
+    })
+  }
+
+  private toRow(booking: BookingEntity): z.infer<typeof rowSchema> {
+    return {
+      id: booking.id,
+      expected_revision: booking.version.expected_revision,
+      facility_id: booking.version.facility_id,
+      starts_at: booking.version.starts_at,
+      ends_at: booking.version.ends_at,
+      status: booking.version.status,
+      reserved_by: booking.reservedBy,
+      reason: booking.version.reason,
+    }
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
+
+    return new BookingEntity({
+      version: new BookingChangeValue(omitKeys(row, ["reserved_by"])),
+      reservedBy: row.reserved_by,
     })
   }
 }

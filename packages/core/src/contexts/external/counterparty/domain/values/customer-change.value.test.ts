@@ -34,15 +34,16 @@ test("取引先は組織か人物を主体として必ず指し、取引形態�
 })
 
 test("主体は最初の版から変えない", () => {
+  const first = new CustomerEntity({ version: new CustomerChangeValue(customer) })
   const next = { ...customer, expected_revision: 1 }
-  expect(CustomerEntity.change(customer, { ...next, name: "Renamed" })).toBeInstanceOf(
+
+  expect(first.change(new CustomerChangeValue({ ...next, name: "Renamed" }))).toBeInstanceOf(
     CustomerEntity,
   )
-  expect(
-    CustomerEntity.change(customer, {
-      ...next,
-      subject: { type: "organization", id: person.id },
-    }),
-  ).toBeNull()
-  expect(CustomerEntity.change(customer, { ...next, subject: person })).toBeNull()
+
+  for (const subject of [{ type: "organization" as const, id: person.id }, person]) {
+    expect(first.change(new CustomerChangeValue({ ...next, subject }))).toMatchObject({
+      code: "invalid_customer_transition",
+    })
+  }
 })

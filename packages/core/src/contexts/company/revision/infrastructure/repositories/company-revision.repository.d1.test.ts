@@ -3,21 +3,21 @@ import { CompanyResourceJournal } from "@open-base/core/company/revision/interfa
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
 import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const firstRootPeriodId = testLiteralId("period:root:first")
 const nextRootPeriodId = testLiteralId("period:root:next")
 
 const effectiveFrom = CalendarDateValue.restore("2026-01-01")
 
-const person: ResourceRevisionInput = {
-  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+const person: CompanyResourceDraft = {
+  organizationId: CompanyOrganizationIdValue.DEFAULT,
   type: "person",
   id: "person:1",
   revision: 1,
@@ -26,19 +26,19 @@ const person: ResourceRevisionInput = {
   effectiveTo: null,
   attributes: { officialName: "Example Person" },
 }
-const employee: ResourceRevisionInput = {
+const employee: CompanyResourceDraft = {
   ...person,
   type: "employee",
   id: "b4b9edaa-1e08-46d5-b0bc-1798cc369fd1",
   attributes: { personId: person.id, employeeCode: "E001" },
 }
-const employment: ResourceRevisionInput = {
+const employment: CompanyResourceDraft = {
   ...person,
   type: "employment",
   id: "4b97a400-e084-4aa7-9ec9-c3344438b6c8",
   attributes: { employeeId: employee.id, status: "ACTIVE", employmentType: "FULL_TIME" },
 }
-const assignment: ResourceRevisionInput = {
+const assignment: CompanyResourceDraft = {
   ...person,
   type: "assignment",
   id: "4d97c3a4-cd21-4db1-b20c-9766c3a051f3",
@@ -49,7 +49,7 @@ const assignment: ResourceRevisionInput = {
     assignmentType: "PRIMARY",
   },
 }
-const organizationUnit: ResourceRevisionInput = {
+const organizationUnit: CompanyResourceDraft = {
   ...person,
   type: "organization-unit",
   id: "0190005f-0000-7000-8000-2fcb85764fe2",
@@ -63,7 +63,7 @@ const organizationUnit: ResourceRevisionInput = {
 }
 
 function command(
-  resources: ReadonlyArray<ResourceRevisionInput>,
+  resources: ReadonlyArray<CompanyResourceDraft>,
   expectedRevision = 0,
   commandId = `command:${expectedRevision + 1}`,
 ): CompanyChangeValue {
@@ -97,7 +97,7 @@ test.each(["organization-reference", "employment-authority"] as const)(
     await execSql(database, "DROP TRIGGER company_governance_organization_revision_guard")
     await execSql(database, "DROP TRIGGER company_employment_authority_commit_guard")
     await execSql(database, "DROP TRIGGER company_governance_reference_period_commit_guard")
-    const invalid: ResourceRevisionInput =
+    const invalid: CompanyResourceDraft =
       kind === "organization-reference"
         ? {
             ...person,
@@ -156,13 +156,13 @@ test.each(["organizational-office", "authority-scope"] as const)(
       id: nextRootPeriodId,
       effectiveFrom: CalendarDateValue.restore("2026-07-01"),
     }
-    const position: ResourceRevisionInput = {
+    const position: CompanyResourceDraft = {
       ...person,
       type: "position",
       id: "position:scope",
       attributes: { code: "LEAD", officialName: "Lead" },
     }
-    const target: ResourceRevisionInput =
+    const target: CompanyResourceDraft =
       type === "organizational-office"
         ? {
             ...person,
@@ -449,7 +449,7 @@ describe("Company workforce resourceの参照整合性", () => {
         id: "86cf8dfa-151f-424b-ae22-fa25a715308d",
         attributes: { personId: person.id, employeeCode: "E002" },
       }
-      const unit: ResourceRevisionInput = {
+      const unit: CompanyResourceDraft = {
         ...person,
         type: "organization-unit",
         id: "0190005f-0000-7000-8000-2fcb85764fe2",
@@ -461,13 +461,13 @@ describe("Company workforce resourceの参照整合性", () => {
           parentOrganizationUnitId: null,
         },
       }
-      const position: ResourceRevisionInput = {
+      const position: CompanyResourceDraft = {
         ...person,
         type: "position",
         id: "position:1",
         attributes: { code: "MANAGER", officialName: "Manager" },
       }
-      const office: ResourceRevisionInput = {
+      const office: CompanyResourceDraft = {
         ...person,
         type: "organizational-office",
         id: "office:1",
@@ -494,7 +494,7 @@ describe("Company workforce resourceの参照整合性", () => {
           ]),
         ),
       ).toMatchObject({ kind: "applied" })
-      const attributes: ResourceRevisionInput["attributes"] =
+      const attributes: CompanyResourceDraft["attributes"] =
         type === "assignment"
           ? { ...assignment.attributes, employeeId: otherEmployee.id }
           : type === "office-assignment"
@@ -531,7 +531,7 @@ describe("Company workforce resourceの参照整合性", () => {
       id: "3b4998e1-9d0a-4f19-9ade-044faa2d8620",
       attributes: { personId: person.id, employeeCode: "E003" },
     }
-    const reporting: ResourceRevisionInput = {
+    const reporting: CompanyResourceDraft = {
       ...person,
       id: "reporting:1",
       type: "reporting-relation",
@@ -573,7 +573,7 @@ describe("Company workforce resourceの参照整合性", () => {
         "INSERT INTO system_accounts (id, status, token_version, created_at, updated_at) VALUES ('c0975461-26d2-43a1-86d2-124bd000d9c9', 'active', 0, 0, 0)",
       )
       .run()
-    const link: ResourceRevisionInput = {
+    const link: CompanyResourceDraft = {
       ...person,
       id: "29851eda-2a1b-4d95-964e-d5115f5bf377",
       type: "account-employee-link",
@@ -630,7 +630,7 @@ test.each([false, true])(
   "100件のIDを時点指定=%sで照会してもD1のbind上限を超えない",
   async (dated) => {
     const f = await fixture()
-    const records: ResourceRevisionInput[] = Array.from({ length: 100 }, (_, index) => ({
+    const records: CompanyResourceDraft[] = Array.from({ length: 100 }, (_, index) => ({
       ...person,
       id: `person:bulk:${String(index).padStart(3, "0")}`,
       attributes: { officialName: `Person ${index}` },

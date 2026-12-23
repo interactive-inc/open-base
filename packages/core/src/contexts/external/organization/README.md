@@ -4,14 +4,14 @@
 
 ## 版と記録
 
-- `organization_revisions` に組織の版を追記する。名称、別名、外部リンク（`links`）、任意の法人番号、状態（`active`、`inactive`）を持つ。法人番号は `lib/corporate-number-rules` が検査用数字で確かめ、別の組織の最新の版が持つ番号は、保存の前に読んで断る。同時の保存で同じ番号が残れば、どちらかの版を直す。
+- `organization_revisions` に組織の版を追記する。名称、別名、外部リンク（`links`）、任意の法人番号、状態（`active`、`inactive`）を持つ。法人番号は `OrganizationChangeValue` が検査用数字で確かめ、別の組織の最新の版が持つ番号は、保存の前に読んで断る。同時の保存で同じ番号が残れば、どちらかの版を直す。
 - `organization_department_revisions` に部署の版を追記する。組織（`organization_id`）は最初の版から変えない。期間（`periods`）は開始日を含み終了日を含まない半開区間で、隙間なく続き、最後の期間だけが終了日を省ける。期間ごとに名称と親の部署を持ち、改称と親の付け替えは新しい期間で表す。終わり方（`ending`）は廃止（`closed`）か統合（`merged`、`into_id`）で、最後の期間に終了日があるときだけ持つ。
 - `organization_note_revisions` に組織か部署へのメモの版を追記する。対象は最初の版から変えず、取り下げ（`retracted`）たメモには版を足さない。
 - `organization_heads` に組織ごとの最新の版を一行で持つ。`0070_catalog_heads.sql` のtriggerが、版を足すと最新の版の次だけを受け付けて一つ進め、組織を消すと消す。最新の版は戻らない。一覧、版の読み込み、最新の版の確かめ、削除、法人番号の重なりの確かめ、`ReadOrganizationCorporateNumber` は、版の最大を求めずにこの表と結ぶ（`.docs/decisions/014-catalog-heads.md`）。
 
 ## 外部リンクと登録
 
-外部リンクは別のシステムで同じ組織を指す種類と ID の組で、形は `lib/validation/external-link.schema` が決める。版の `links` に持ち、省いた版は前の版の外部リンクを引き継ぐ。`links` を持たない以前の版は外部リンクが無い版として読む。
+外部リンクは別のシステムで同じ組織を指す種類と ID の組で、`lib/validation/external-link.value` が表す。版の `links` に持ち、省いた版は前の版の外部リンクを引き継ぐ。`links` を持たない以前の版は外部リンクが無い版として読む。
 
 - `organization_links` は最新の版の外部リンクの写しで、種類と ID が主キー。`0063_external_links.sql` のtriggerが、版を足すたびに入れ替え、別の組織が持つ外部リンクを持つ版を拒み、最新でない版の外部リンクを置くことと消すことを拒む。保存の前には `findByLinks` で読んで `organization_link_taken` を返し、競合はtriggerが止める。`0070_catalog_heads.sql` から、入れ替えは最新の版を進める同じtriggerが進めた後に行い、最新かどうかは `organization_heads` と比べる。
 - 一覧は `link_kind` と `link_id` を渡すと、最新の版がその外部リンクを持つ組織だけを返す。

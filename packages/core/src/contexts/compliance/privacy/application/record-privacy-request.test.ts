@@ -1,29 +1,21 @@
 import { ConflictError, NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
-import { type PrivacyRequestValue } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
-import type { PrivacyVerificationState } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 import { expect, test } from "vitest"
 import { submissionEvidence } from "@open-base/core/system/workflow/test/approved-submission.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { RecordPrivacyRequest } from "@open-base/core/compliance/privacy/application/record-privacy-request"
 import { authorId, stateOf } from "@open-base/core/compliance/privacy/test/application.test-support"
-import { privacyApprovalRules } from "@open-base/core/compliance/privacy/lib/privacy-approval-rules"
 import type { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
 import {
+  failureOf,
   nextOf,
   now,
   requestOf,
-  failureOf,
+  savedRequestOf,
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
+import { z } from "zod"
 
-type PrivacyRequestState = Readonly<{
-  request: Readonly<PrivacyRequestValue>
-  revision: number
-  recordedAt: string
-  actorAccountId: string
-  verification: PrivacyVerificationState
-}>
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const execution = {
   now,
@@ -36,8 +28,8 @@ const execution = {
 
 function fake(
   input: {
-    state?: PrivacyRequestState
-    replay?: { snapshot: Readonly<PrivacyRequestValue>; revision: number }
+    state?: ReturnType<typeof stateOf>
+    replay?: PrivacyRequestEntity
   } = {},
 ) {
   const saved: PrivacyRequestEntity[] = []
@@ -88,7 +80,7 @@ test("拒否は案を書いた版を記録した人とその時刻で承認を�
   const { context, saved } = fake({ state })
   const evidence = submissionEvidence({
     number: 12,
-    body: privacyApprovalRules.privacyApprovalPayloadOf(proposed),
+    body: savedRequestOf(proposed).approvalPayload,
   })
   const submission = {
     proposal: {
@@ -173,7 +165,7 @@ test("対応済みは本人確認を済ませてからにし、代理人がい�
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
   const request = requestOf()
-  const { context, saved } = fake({ replay: { snapshot: request, revision: 1 } })
+  const { context, saved } = fake({ replay: savedRequestOf(request) })
   expect(
     await new RecordPrivacyRequest(unitContext, { ...context }).execute({
       ...execution,

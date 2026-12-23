@@ -6,28 +6,23 @@ import {
 } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
-import {
-  type WhistleblowingStatus,
-  type WhistleblowingReportRevisionValue,
-} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
-import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import { WhistleblowingReportRevisionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import { expect, test } from "vitest"
 import { ChangeWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/change-whistleblowing-report"
 import {
   handlerOf,
   testSealer,
 } from "@open-base/core/compliance/whistleblowing/test/application.test-support"
-import type { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
+import { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
 import {
   reportId,
   failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
-type WhistleblowingReportState = Readonly<{
-  kind: WhistleblowingKind
-  status: WhistleblowingStatus
-  revision: number
-}>
+type WhistleblowingReportState = Extract<
+  Awaited<ReturnType<WhistleblowingReportRevisionRepository["readState"]>>,
+  { status: string }
+>
 
 const revision: Readonly<WhistleblowingReportRevisionValue> = {
   id: reportId,
@@ -40,12 +35,17 @@ const revision: Readonly<WhistleblowingReportRevisionValue> = {
 function fake(
   state: {
     current?: WhistleblowingReportState | null
-    replay?: { snapshot: Readonly<WhistleblowingReportRevisionValue>; revision: number }
+    replay?: Readonly<WhistleblowingReportRevisionValue>
   } = {},
 ) {
   const saved: WhistleblowingReportRevisionEntity[] = []
   const reports = {
-    load: async () => state.replay ?? null,
+    load: async () =>
+      state.replay
+        ? WhistleblowingReportRevisionEntity.from(
+            new WhistleblowingReportRevisionValue(state.replay),
+          )
+        : null,
     readState: async () =>
       state.current === undefined
         ? { kind: "public_interest" as const, status: "received" as const, revision: 0 }
@@ -109,7 +109,7 @@ test("受け持たない種類と無い通報は見つからないとし、古�
       }),
     ),
   ).toEqual([ForbiddenError, "whistleblowing_human_handler_required"])
-  const replayed = fake({ replay: { snapshot: revision, revision: 1 } })
+  const replayed = fake({ replay: revision })
   expect(
     await new ChangeWhistleblowingReport(unitContext, replayed.context).execute({
       ...revision,

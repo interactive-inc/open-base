@@ -1,18 +1,16 @@
-import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 import { expect, test } from "vitest"
 import { RecordRegulation } from "@open-base/core/governance/regulation/application/record-regulation"
-import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
-import type { RegulationSnapshot } from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
-import type { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
+import type { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 import {
   submissionFor,
   approver,
+  change,
   documentOf,
   draftOf,
-  drafter,
-  owner,
+  saved as savedOf,
 } from "@open-base/core/governance/regulation/test/regulation.test-support"
 
 const execution = {
@@ -23,18 +21,10 @@ const execution = {
 }
 const recordedAt = "2027-03-20T00:00:00.000Z"
 
-function draftSnapshot(command: Readonly<RegulationChangeValue> = draftOf()) {
-  const entity = RegulationEntity.change(null, command, { accountId: drafter, approval: null })
-  if (entity instanceof ApplicationError) {
-    throw entity
-  }
-  return toRegulationRecord(entity)
-}
-
 function fake(
   state: {
-    latest?: RegulationSnapshot | null
-    replay?: { snapshot: RegulationSnapshot; revision: number }
+    latest?: RegulationEntity | null
+    replay?: RegulationEntity
   } = {},
 ) {
   const saved: RegulationEntity[] = []
@@ -47,7 +37,7 @@ function fake(
       }),
       save: async (regulation: RegulationEntity) => {
         saved.push(regulation)
-        return { id: regulation.id, revision: regulation.baseRevision + 1 }
+        return { id: regulation.id, revision: regulation.revision }
       },
     }),
   }
@@ -88,7 +78,7 @@ test("下書きは更新の担当者の在籍を確かめ、新しい原本を�
 
 test("担当者を変えない下書きは在籍を確かめず、確定は下書きの記録の時刻で承認を確かめる", async () => {
   const draft = draftOf()
-  const latest = draftSnapshot(draft)
+  const latest = savedOf(change(null, draft))
   const { context, saved } = fake({ latest })
   const result = await new RecordRegulation(unitContext, context).execute({
     ...execution,
@@ -97,13 +87,13 @@ test("担当者を変えない下書きは在籍を確かめず、確定は下�
     expected_revision: 1,
     change: { type: "established", application_number: 7 },
     reason: "Approved",
-    submission: submissionFor(RegulationEntity.approvalPayloadOf(latest)!),
+    submission: submissionFor(latest.approvalPayload!),
     key: crypto.randomUUID(),
   })
   expect(result).toEqual({ id: draft.id, revision: 2 })
-  expect(toRegulationRecord(saved[0]!)).toMatchObject({
+  expect(saved[0]).toMatchObject({
     status: "established",
-    version: 1,
+    establishedVersion: 1,
   })
 })
 
@@ -114,7 +104,7 @@ test("承認が確かめられないときと合わないときは、別の符�
     [new ConflictError("approval_invalid"), "regulation_approval_invalid"],
   ] as const
   for (const [refusal, code] of refusals) {
-    const { context, saved } = fake({ latest: draftSnapshot(draft) })
+    const { context, saved } = fake({ latest: savedOf(change(null, draft)) })
     const result = await new RecordRegulation(unitContext, context).execute({
       ...execution,
       ...draft,
@@ -131,8 +121,8 @@ test("承認が確かめられないときと合わないときは、別の符�
 
 test("同じ鍵の再送は保存済みの版を返し、内容が違えば拒否し、古い版の前提は競合にする", async () => {
   const draft = draftOf()
-  const snapshot = draftSnapshot(draft)
-  const replayed = fake({ replay: { snapshot, revision: 1 } })
+  const snapshot = savedOf(change(null, draft))
+  const replayed = fake({ replay: snapshot })
   expect(
     await new RecordRegulation(unitContext, replayed.context).execute({
       ...execution,
@@ -164,25 +154,3 @@ test("同じ鍵の再送は保存済みの版を返し、内容が違えば拒�
   expect(replayed.saved).toEqual([])
   expect(stale.saved).toEqual([])
 })
-
-function toRegulationRecord(value: RegulationEntity) {
-  return {
-    id: value.id,
-    expected_revision: value.baseRevision,
-    kind: value.kind,
-    title: value.title,
-    body: value.body,
-    effective_from: value.effectiveFrom,
-    effective_until: value.effectiveUntil,
-    limits: value.limits,
-    documents: value.documents,
-    renewal: value.renewal,
-    amendment_summary: value.amendmentSummary,
-    change: value.change,
-    reason: value.reason,
-    status: value.status,
-    drafted_by: value.draftedBy,
-    version: value.version,
-    established: value.established,
-  }
-}

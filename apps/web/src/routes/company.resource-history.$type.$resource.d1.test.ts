@@ -8,13 +8,13 @@ import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { GET } from "@/routes/company.resource-history.$type.$resource"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("資源履歴は取消と訂正元・原資料を含み、会社版を固定して続きから読める", async () => {
   const database = await createLocalD1Database()
   const repository = new RevisionFixture({ database })
   const person = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "person" as const,
     id: "person:history",
     state: "active" as const,
@@ -64,7 +64,9 @@ test("資源履歴は取消と訂正元・原資料を含み、会社版を固�
         accountId: "1227c813-1159-4405-9f5b-5e54df944b9a",
         employeeId: null,
         organizationIds: [
-          access.allowed ? COMPANY_DEFAULT_ORGANIZATION_ID : "01900060-0000-7000-8000-12268fccf2cc",
+          access.allowed
+            ? CompanyOrganizationIdValue.DEFAULT
+            : "01900060-0000-7000-8000-12268fccf2cc",
         ],
         capabilities: ["company:read"],
         permissions: access.employeeRead ? ["employee:read"] : ["org:read"],
@@ -81,7 +83,7 @@ test("資源履歴は取消と訂正元・原資料を含み、会社版を固�
   app.get("/resource-history/:type/:resource", ...GET)
   const url = "/resource-history/person/person:history"
   const headers = {
-    "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+    "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
   }
   const first = await app.request(`${url}?limit=1`, { headers }, { DB: database })
   expect(first.status).toBe(200)

@@ -17,6 +17,9 @@ type Department = Readonly<{
 }>
 
 export class CheckDepartmentTreeService {
+  /** 一つの組織に置ける部署の上限。木の検査は組織の全部署を一度に見る。 */
+  private static readonly MAX_DEPARTMENTS = 500
+
   private static readonly halfOpen = (period: DepartmentPeriod): HalfOpenPeriod =>
     new HalfOpenPeriod({ startsOn: period.starts_on, endsOn: period.ends_on })
 
@@ -38,6 +41,10 @@ export class CheckDepartmentTreeService {
     organizationId: string,
     departments: readonly Department[],
   ): ConflictError | null {
+    if (departments.length > CheckDepartmentTreeService.MAX_DEPARTMENTS) {
+      return new ConflictError("organization_department_limit")
+    }
+
     const byId = new Map(departments.map((department) => [department.id, department]))
 
     for (const department of departments) {

@@ -1,18 +1,15 @@
-import type { EmployedActor } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
+import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import type { RevisionPort } from "@open-base/core/lib/d1/revision-store"
+import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { schema } from "@open-base/core/database/schema"
-import type {
-  SystemEmailSender,
-  SystemRequestAudit,
-} from "@open-base/core/system/identity/lib/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
+import type { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/password-reset-email.adapter"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 /** Workers のバインディング（wrangler の vars / secrets / D1）。 */
 export type Bindings = {
@@ -29,7 +26,7 @@ export type Bindings = {
   DB: D1Database
   JWT_SECRET: string
   PEPPER_SECRET?: string
-  EMAIL?: SystemEmailSender
+  EMAIL?: Parameters<PasswordResetEmailAdapter["send"]>[0]["env"]["EMAIL"]
   EMAIL_SENDER_NAME?: string
   INVITE_EMAIL_FROM?: string
   INVITE_EMAIL_SEND_ENABLED?: string
@@ -168,19 +165,25 @@ type RequestAuditContext = SystemRequestAudit
 
 /** リクエストスコープの変数。database に Drizzle、session に本人（CompanySessionValue。認可判定は session.hasPermission）を載せる。 */
 export type Variables = {
-  routineAccess: import("@open-base/core/work/routine/infrastructure/repositories/work.repository").RoutineAccess
+  routineAccess: import("@open-base/core/work/routine/infrastructure/repositories/routine-access").RoutineAccess
   businessDateOf: (
     instant: string,
-  ) => import("@open-base/core/company/kernel/domain/values/calendar-date.value").CalendarDate
+  ) => import("@open-base/core/company/kernel/domain/values/calendar-date-text.value").CalendarDate
   employees: import("@open-base/core/company/workforce/interface/operations/employee-directory").EmployeeDirectory
   requireEmployedActor: (
     permission: string,
     ...requiredPermissions: string[]
-  ) => Promise<EmployedActor>
+  ) => ReturnType<EmployedActorAuthorization["execute"]>
   resolveOperationPrincipal: () => ReturnType<typeof resolveOperationPrincipal>
   companyBusinessDate: ResolveCompanyBusinessDateService
   bearerReadAuthentication?: SystemReadAuthentication
-  systemAccessToken?: AccessTokenClaims
+  /** このリポジトリが発行したaccess tokenで来たときだけ持つ、署名を検証済みのclaim。 */
+  systemAccessToken?: Readonly<{
+    sub: AccountId
+    ver: number
+    issuedAtMs: number
+    machineCredentialId?: string
+  }>
   companyActor?: CompanyActorValue
   companyClock?: () => Date
   wallTime: () => number

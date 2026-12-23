@@ -1,5 +1,10 @@
 import { z } from "zod"
-import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const date = z.iso.date()
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/u, "sha256")
+const text = (max: number) => z.string().trim().min(1).max(max)
 
 /** 周知の方法。掲示、メール、説明会、研修、規程、その他。 */
 const WHISTLEBLOWING_NOTICE_METHODS = [
@@ -15,10 +20,10 @@ const WHISTLEBLOWING_NOTICE_METHODS = [
 const whistleblowingNoticeContentSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("attachment"),
-    attachment_id: whistleblowingFieldsRules.id,
-    sha256: whistleblowingFieldsRules.sha256,
+    attachment_id: id,
+    sha256,
   }),
-  z.strictObject({ type: z.literal("text_hash"), sha256: whistleblowingFieldsRules.sha256 }),
+  z.strictObject({ type: z.literal("text_hash"), sha256 }),
 ])
 
 /**
@@ -27,15 +32,15 @@ const whistleblowingNoticeContentSchema = z.discriminatedUnion("type", [
  */
 const schema = z
   .strictObject({
-    id: whistleblowingFieldsRules.id,
-    expected_revision: whistleblowingFieldsRules.revision,
-    informed_on: whistleblowingFieldsRules.date,
+    id,
+    expected_revision: revision,
+    informed_on: date,
     method: z.enum(WHISTLEBLOWING_NOTICE_METHODS),
-    audience: whistleblowingFieldsRules.text(500),
-    summary: whistleblowingFieldsRules.text(3000),
+    audience: text(500),
+    summary: text(3000),
     content: whistleblowingNoticeContentSchema.nullable(),
     status: z.enum(["recorded", "voided"]),
-    reason: whistleblowingFieldsRules.text(1000).nullable(),
+    reason: text(1000).nullable(),
   })
   .refine((value) => value.expected_revision === 0 || value.reason !== null, {
     message: "reason required",

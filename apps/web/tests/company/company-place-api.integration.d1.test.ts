@@ -3,7 +3,7 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyPlaceTestContext } from "@tests/company/company-place.test-support"
 import { createCompanyPlaceHttpTestClient } from "@tests/company/company-place-http.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test.each(["legalEntity", "site", "unit"] as const)(
   "公開APIは %s の単独短縮を422とし、関連記録の同時短縮を確定する",
@@ -98,7 +98,7 @@ test.each(["read-only", "other-organization"])(
       organizationIds:
         kind === "other-organization"
           ? ["01900060-0000-7000-8000-12268fccf2cc"]
-          : [COMPANY_DEFAULT_ORGANIZATION_ID],
+          : [CompanyOrganizationIdValue.DEFAULT],
       capabilities: kind === "read-only" ? ["company:read"] : ["company:write"],
       permissions: ["org:write"],
     })

@@ -1,4 +1,5 @@
 /** /company/personnel-action-executions */
+import { wirePersonnelActionInputSchema } from "@/api/http/company/personnel-action-input"
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee.repository"
@@ -13,15 +14,12 @@ import {
   CompanyReadUnavailableError,
 } from "@/api/http/company/errors"
 import { toHttpException } from "@/api/http/company/to-http-exception"
-import {
-  resolvePersonnelActionInput,
-  wirePersonnelActionInputSchema,
-} from "@/api/http/company/resolve-personnel-action-input"
+import { resolvePersonnelActionInput } from "@/api/http/company/resolve-personnel-action-input"
 import { toCompanyPersonnelSession } from "@/api/http/company/to-company-personnel-session"
 import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 
@@ -46,7 +44,7 @@ export const POST = companyFactory.createHandlers(
     }
     if (
       !actor.hasPermission("employee:write") ||
-      (!actor.organizationIds.includes(COMPANY_DEFAULT_ORGANIZATION_ID) &&
+      (!actor.organizationIds.includes(CompanyOrganizationIdValue.DEFAULT) &&
         !actor.organizationIds.includes("*"))
     ) {
       throw new CompanyAccessDeniedError()

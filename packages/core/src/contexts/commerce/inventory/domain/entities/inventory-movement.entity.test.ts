@@ -1,21 +1,20 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import { expect, test } from "vitest"
 import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 import {
   adjustmentOf,
+  bookOf,
   issueOf,
   itemOf,
-  ledgerOf,
   locationOf,
+  nextId,
   receiptOf,
   stocktakeOf,
   transferOf,
-  nextId,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
 import { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 
-type MovementSnapshot = ReturnType<typeof InventoryMovementRepository.revisionOf>
+type Fields = ConstructorParameters<typeof InventoryMovementChangeValue>[0]
 
 function expectFailure(
   result: unknown,
@@ -37,8 +36,8 @@ function stocked() {
 test("在庫を超える出庫と、過去の日付で後の日の在庫を負にする出庫を拒む", () => {
   const { item, main, shop, receipt } = stocked()
   const later = issueOf(main.id, "2027-01-20", [{ item_id: item.id, quantity: 8 }])
-  const ledger = ledgerOf({ items: [item], locations: [main, shop], movements: [receipt, later] })
-  const record = (movement: MovementSnapshot) =>
+  const ledger = bookOf({ items: [item], locations: [main, shop], movements: [receipt, later] })
+  const record = (movement: Fields) =>
     InventoryMovementEntity.record(new InventoryMovementChangeValue(movement), ledger)
   expectFailure(
     record(issueOf(main.id, "2027-01-21", [{ item_id: item.id, quantity: 3 }])),
@@ -62,7 +61,7 @@ test("在庫を超える出庫と、過去の日付で後の日の在庫を負�
 test("負の在庫を許す品目は、在庫を超える出庫を受け付ける", () => {
   const item = itemOf({ negative_on_hand: "allow" })
   const main = locationOf()
-  const ledger = ledgerOf({ items: [item], locations: [main] })
+  const ledger = bookOf({ items: [item], locations: [main] })
   expect(
     InventoryMovementEntity.record(
       new InventoryMovementChangeValue(
@@ -75,7 +74,7 @@ test("負の在庫を許す品目は、在庫を超える出庫を受け付け�
 
 test("移動は出す置き場の減と入れる置き場の増に分け、出す置き場の在庫を超えない", () => {
   const { item, main, shop, receipt } = stocked()
-  const ledger = ledgerOf({ items: [item], locations: [main, shop], movements: [receipt] })
+  const ledger = bookOf({ items: [item], locations: [main, shop], movements: [receipt] })
   const moved = InventoryMovementEntity.record(
     new InventoryMovementChangeValue(
       transferOf(main.id, shop.id, "2027-01-11", [{ item_id: item.id, quantity: 4 }]),
@@ -86,7 +85,7 @@ test("移動は出す置き場の減と入れる置き場の増に分け、出�
   if (moved instanceof ApplicationError) {
     return
   }
-  expect(moved.entries.map((entry) => [entry.location_id, entry.quantity])).toEqual([
+  expect(moved.version.entriesAt("").map((entry) => [entry.location_id, entry.quantity])).toEqual([
     [main.id, -4],
     [shop.id, 4],
   ])
@@ -124,8 +123,8 @@ test("未来の日付、知らない品目、単位の違い、閉鎖した置�
     status: "discontinued" as const,
     effective_on: "2027-03-01",
   }
-  const ledger = ledgerOf({ items: [item, ended], locations: [main, shop, closed] })
-  const record = (movement: MovementSnapshot) =>
+  const ledger = bookOf({ items: [item, ended], locations: [main, shop, closed] })
+  const record = (movement: Fields) =>
     InventoryMovementEntity.record(new InventoryMovementChangeValue(movement), ledger)
   expectFailure(
     record(receiptOf(main.id, "2027-04-11", [{ item_id: item.id, quantity: 1 }])),
@@ -174,13 +173,13 @@ test("確定した棚卸が数えた日までの増減は締め、後の日と�
     status: "fixed" as const,
     adjustment_id: nextId(),
   }
-  const ledger = ledgerOf({
+  const ledger = bookOf({
     items: [item],
     locations: [main, shop],
     stocktakes: [counted, fixed],
     movements: [receipt],
   })
-  const record = (movement: MovementSnapshot) =>
+  const record = (movement: Fields) =>
     InventoryMovementEntity.record(new InventoryMovementChangeValue(movement), ledger)
   expectFailure(
     record(receiptOf(main.id, "2027-01-31", [{ item_id: item.id, quantity: 1 }])),
@@ -202,7 +201,7 @@ test("確定した棚卸が数えた日までの増減は締め、後の日と�
 
 test("棚卸の差異の調整は人やAIが直接記録できない", () => {
   const { item, main, receipt } = stocked()
-  const ledger = ledgerOf({ items: [item], locations: [main], movements: [receipt] })
+  const ledger = bookOf({ items: [item], locations: [main], movements: [receipt] })
   const damage = adjustmentOf(main.id, "2027-01-12", [{ item_id: item.id, quantity: -2 }])
   expect(
     InventoryMovementEntity.record(new InventoryMovementChangeValue(damage), ledger),

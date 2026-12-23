@@ -1,4 +1,4 @@
-import { isAuthorizationRejected } from "@open-base/core/system/authorization/interface/operations/utils"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 import type { SystemHTTPExceptionProps } from "@/api/http/system/errors"
 
@@ -6,7 +6,7 @@ import type { SystemHTTPExceptionProps } from "@/api/http/system/errors"
 export function toAuditDisclosureHttpFailure(cause: Error | "forbidden"): SystemHTTPExceptionProps {
   if (
     cause === "forbidden" ||
-    isAuthorizationRejected("human", cause) ||
+    new AuthorizationRecheckFailureValue({ cause }).rejects("human") ||
     (cause instanceof SystemAuditDisclosureError && cause.kind === "forbidden")
   ) {
     return { status: 403, code: "forbidden", detail: "開示設定を操作する権限がありません", cause }

@@ -2,7 +2,6 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { TargetOutlookAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-outlook.adapter"
-import { CompareTargetSnapshotService } from "@open-base/core/commerce/target/domain/services/compare-target-snapshot.service"
 
 type Props = Readonly<{
   targetId: string
@@ -49,12 +48,7 @@ export class ReadTargetOutlook {
 
     return {
       outlook: built.outlook,
-      comparisons: snapshots.map((snapshot) =>
-        new CompareTargetSnapshotService().compareTargetSnapshot(
-          { id: snapshot.id, outlook: snapshot.outlook },
-          built.outlook,
-        ),
-      ),
+      comparisons: snapshots.map((snapshot) => snapshot.compareWith(built.outlook)),
     }
   }
 }

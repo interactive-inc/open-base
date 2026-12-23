@@ -1,10 +1,7 @@
 import type { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-profile-change.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  OrganizationProfileChangeEntity,
-  type OrganizationProfileChangeInput,
-} from "@open-base/core/company/organization/domain/entities/organization-profile-change.entity"
+import { OrganizationProfileChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-profile-change.entity"
 import {
   CompanyForbiddenError,
   CompanyUnavailableError,
@@ -17,7 +14,7 @@ type Deps = Readonly<{
 }>
 
 type Props = Readonly<{
-  version: OrganizationProfileChangeInput["version"]
+  version: Parameters<typeof OrganizationProfileChangeEntity.create>[0]["version"]
   reason: string
   commandId: string
   name: string

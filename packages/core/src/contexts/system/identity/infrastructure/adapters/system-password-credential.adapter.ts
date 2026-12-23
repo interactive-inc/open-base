@@ -1,9 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { IdentityId } from "@open-base/core/system/identity/lib/identity-id"
-import type { IdentitySubject } from "@open-base/core/system/identity/lib/identity-subject"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import type { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import {
   systemAccounts,
   systemIdentityBindings,
@@ -23,12 +24,6 @@ type SystemPasswordCredential = Readonly<{
   passwordHash: string
 }>
 
-export type SystemPasswordMaterialService = Readonly<{
-  dummyHash: string
-  needsRehash: (passwordHash: string) => boolean
-  verify: (password: string, passwordHash: string) => Promise<boolean | Error>
-}>
-
 type SystemPasswordAuthentication =
   | Readonly<{
       kind: "authenticated"
@@ -45,7 +40,9 @@ export class SystemPasswordCredentialAdapter {
     Object.freeze(this)
   }
 
-  async findBySubject(subject: IdentitySubject): Promise<SystemPasswordCredential | null | Error> {
+  async findBySubject(
+    subject: IdentitySubjectValue,
+  ): Promise<SystemPasswordCredential | null | Error> {
     try {
       const database = this.c.var.database
 
@@ -64,7 +61,7 @@ export class SystemPasswordCredentialAdapter {
         .where(
           and(
             eq(systemIdentityBindings.provider, "password"),
-            eq(systemIdentityBindings.subject, subject),
+            eq(systemIdentityBindings.subject, subject.value),
           ),
         )
         .limit(1)
@@ -166,8 +163,7 @@ export class SystemPasswordCredentialAdapter {
    * 1回の試行で行うpassword照合の回数を抑えるため、照合するのはpasswordを最近変えた上限件数まで。
    */
   async authenticateAccount(
-    command: Readonly<{ accountId: AccountId; password: string; now: Date }>,
-    passwordMaterialService: SystemPasswordMaterialService,
+    command: Readonly<{ accountId: AccountId; password: string; pepper: string; now: Date }>,
   ): Promise<SystemPasswordAuthentication | Error> {
     if (!Number.isSafeInteger(command.now.getTime())) {
       return new Error("System password authentication time is invalid")
@@ -190,10 +186,7 @@ export class SystemPasswordCredentialAdapter {
     })
 
     if (candidates.length === 0) {
-      const verified = await passwordMaterialService.verify(
-        command.password,
-        passwordMaterialService.dummyHash,
-      )
+      const verified = await this.verify(PasswordHashValue.decoy(), command)
 
       if (verified instanceof Error) {
         return verified
@@ -203,10 +196,8 @@ export class SystemPasswordCredentialAdapter {
     }
 
     for (const credential of candidates) {
-      const verified = await passwordMaterialService.verify(
-        command.password,
-        credential.passwordHash,
-      )
+      const passwordHash = new PasswordHashValue({ value: credential.passwordHash })
+      const verified = await this.verify(passwordHash, command)
 
       if (verified instanceof Error) {
         return verified
@@ -220,11 +211,23 @@ export class SystemPasswordCredentialAdapter {
         kind: "authenticated" as const,
         accountId: credential.account.id,
         identityId: credential.identity.id,
-        requiresPasswordRehash: passwordMaterialService.needsRehash(credential.passwordHash),
+        requiresPasswordRehash: passwordHash.needsRehash,
         tokenVersion: credential.account.tokenVersion,
       })
     }
 
     return rejected
+  }
+
+  /** Web Cryptoの失敗を、認証の拒否と区別できるErrorにする。 */
+  private async verify(
+    passwordHash: PasswordHashValue,
+    command: Readonly<{ password: string; pepper: string }>,
+  ): Promise<boolean | Error> {
+    try {
+      return await passwordHash.verify(command.password, command.pepper)
+    } catch (caught) {
+      return caught instanceof Error ? caught : new Error("failed to verify password")
+    }
   }
 }

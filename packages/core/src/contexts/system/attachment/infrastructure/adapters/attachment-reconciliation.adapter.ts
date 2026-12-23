@@ -6,13 +6,6 @@ import { reconciliationJobs } from "@open-base/core/database/statements/system/d
 import { BuildPriorityNotification } from "@open-base/core/system/notification/interface/operations/build-priority-notification"
 import { ListSystemPermissionHolderAccounts } from "@open-base/core/system/authorization/interface/queries/list-system-permission-holder-accounts"
 import { z } from "zod"
-import {
-  ATTACHMENT_RECONCILIATION_JOB_NAME,
-  ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS,
-  ATTACHMENT_RECONCILIATION_NOTIFICATION_KIND,
-  ATTACHMENT_RECONCILIATION_REPORTED_ID_LIMIT,
-  ATTACHMENT_RECONCILIATION_SOURCE_TYPE,
-} from "@open-base/core/system/attachment/lib/attachment-reconciliation"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 
 type OperationOptions = Readonly<{
@@ -32,6 +25,19 @@ type AttachmentReconciliationOutcome =
       nextCursor: string | null
       notifiedAccounts: number
     }>
+
+/** 添付本体の実在照合をSystem batch jobとして記録する名前。 */
+const JOB_NAME = "system.attachment.reconciliation"
+
+/** 照合結果のSystem通知の種別と参照元の種別。 */
+const NOTIFICATION_KIND = "system:attachment.reconciliation"
+const SOURCE_TYPE = "system:batch-job"
+
+/** 終わらないまま残った実行を失敗として閉じ、次の実行を始められるようにするまでの時間。 */
+const LEASE_MILLISECONDS = 15 * 60 * 1000
+
+/** 実行記録と通知本文に載せる欠損添付IDの上限。件数は別に全数を記録する。 */
+const REPORTED_ID_LIMIT = 100
 
 const zRecordedCursor = z.object({ nextCursor: z.string().min(1).max(255).nullable() })
 
@@ -130,7 +136,7 @@ export class AttachmentReconciliationAdapter {
         return recipients
       }
 
-      const reported = missing.slice(0, ATTACHMENT_RECONCILIATION_REPORTED_ID_LIMIT)
+      const reported = missing.slice(0, REPORTED_ID_LIMIT)
 
       const notification =
         recipients.length === 0
@@ -189,17 +195,17 @@ export class AttachmentReconciliationAdapter {
       toD1Statement(
         this.c.env.DB,
         reconciliationJobs.failReconciliation({
-          name: ATTACHMENT_RECONCILIATION_JOB_NAME,
+          name: JOB_NAME,
           finishedAt: at.getTime(),
           message: JSON.stringify({ failure: "lease_expired" }),
-          startedBefore: at.getTime() - ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS,
+          startedBefore: at.getTime() - LEASE_MILLISECONDS,
         }),
       ),
       toD1Statement(
         this.c.env.DB,
         reconciliationJobs.startReconciliation({
           id: runId,
-          name: ATTACHMENT_RECONCILIATION_JOB_NAME,
+          name: JOB_NAME,
           startedAt: at.getTime(),
         }),
       ),
@@ -222,13 +228,13 @@ export class AttachmentReconciliationAdapter {
       toD1Statement(
         this.c.env.DB,
         sql`SELECT status FROM system_batch_jobs
-         WHERE name = ${ATTACHMENT_RECONCILIATION_JOB_NAME} AND id <> ${runId} AND status IN ('completed', 'failed')
+         WHERE name = ${JOB_NAME} AND id <> ${runId} AND status IN ('completed', 'failed')
          ORDER BY finished_at DESC, rowid DESC LIMIT 1`,
       ),
       toD1Statement(
         this.c.env.DB,
         sql`SELECT message FROM system_batch_jobs
-         WHERE name = ${ATTACHMENT_RECONCILIATION_JOB_NAME} AND id <> ${runId} AND status IN ('completed', 'failed')
+         WHERE name = ${JOB_NAME} AND id <> ${runId} AND status IN ('completed', 'failed')
            AND json_valid(message) AND json_type(message, '$.nextCursor') IS NOT NULL
          ORDER BY finished_at DESC, rowid DESC LIMIT 1`,
       ),
@@ -258,9 +264,9 @@ export class AttachmentReconciliationAdapter {
   ): ReadonlyArray<D1PreparedStatement> | Error {
     return new BuildPriorityNotification(this.c).execute({
       ...input,
-      kind: ATTACHMENT_RECONCILIATION_NOTIFICATION_KIND,
-      source: { type: ATTACHMENT_RECONCILIATION_SOURCE_TYPE, id: input.runId },
-      publicationKey: ATTACHMENT_RECONCILIATION_JOB_NAME + ":" + input.runId,
+      kind: NOTIFICATION_KIND,
+      source: { type: SOURCE_TYPE, id: input.runId },
+      publicationKey: JOB_NAME + ":" + input.runId,
     })
   }
 

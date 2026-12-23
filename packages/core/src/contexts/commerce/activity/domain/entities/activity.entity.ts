@@ -1,3 +1,4 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
 
 type Props = Readonly<{
@@ -12,6 +13,7 @@ type Props = Readonly<{
   reason: string | undefined
 }>
 
+/** 営業活動の版。 */
 export class ActivityEntity {
   readonly id
   readonly expectedRevision
@@ -23,7 +25,7 @@ export class ActivityEntity {
   readonly status
   readonly reason
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
     this.id = props.id
     this.expectedRevision = props.expectedRevision
     this.opportunityId = props.opportunityId
@@ -36,25 +38,31 @@ export class ActivityEntity {
     Object.freeze(this)
   }
 
-  static restore(props: Props) {
-    return new ActivityEntity(props)
-  }
-
-  static change(previous: ActivityEntity | null, next: ActivityChangeValue) {
-    if (previous === null) {
-      if (next.expectedRevision !== 0 || next.status !== "recorded") {
-        return null
-      }
-    } else if (
-      previous.id !== next.id ||
-      previous.expectedRevision + 1 !== next.expectedRevision ||
-      previous.opportunityId !== next.opportunityId ||
-      previous.status === "void"
-    ) {
-      return null
+  /** 最初の版。記録した活動だけで始める。 */
+  static open(command: ActivityChangeValue) {
+    if (command.expectedRevision !== 0 || command.status !== "recorded") {
+      return new ConflictError("invalid_activity_transition")
     }
 
-    return new ActivityEntity(next)
+    return new ActivityEntity(command)
+  }
+
+  get revision() {
+    return this.expectedRevision + 1
+  }
+
+  /** 次の版。商談は差し替えず、取り消した活動には版を足さない。 */
+  change(command: ActivityChangeValue) {
+    if (
+      command.id !== this.id ||
+      command.expectedRevision !== this.revision ||
+      command.opportunityId !== this.opportunityId ||
+      this.status === "void"
+    ) {
+      return new ConflictError("invalid_activity_transition")
+    }
+
+    return new ActivityEntity(command)
   }
 
   /** この版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */

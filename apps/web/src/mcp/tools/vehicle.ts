@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
@@ -18,14 +18,14 @@ export function registerVehicleTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/asset/vehicles", { query })),
   )
   server.tool(
     "vehicle_save",
     "Register or amend a company vehicle only with explicit user intent. Expected revision 0 registers it. The kind cannot change after registration, two vehicles not disposed of cannot share a registration number, and a disposed vehicle accepts no more versions. A leased or other vehicle needs a holding reference. The reason is optional. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: vehicleInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/asset/vehicles", {
@@ -39,7 +39,7 @@ export function registerVehicleTools(server: McpServer) {
     "vehicle_delete",
     "Delete a company vehicle with all its versions only with explicit user intent. A vehicle that any alcohol check or driving log refers to is refused; record it as disposed instead. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/asset/vehicles/${segment(id)}`, {

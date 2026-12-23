@@ -1,21 +1,24 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
-import type {
-  StoredAttachment,
-  StoreEncryptedAttachmentAdapter,
-} from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
-import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import { AttachmentContentService } from "@open-base/core/system/attachment/domain/services/attachment-content.service"
-import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/lib/attachment-content-scanner"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
-
-const attachmentContentService = new AttachmentContentService()
+import type { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
+import { AttachmentContentValue } from "@open-base/core/system/attachment/domain/values/attachment-content.value"
+import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
 
 type Deps = Readonly<{ writer: StoreEncryptedAttachmentAdapter }>
 
+/** 配備の添付の保存先、鍵を包む鍵、検査器。保存先と鍵が未設定なら添付を扱わない。 */
+type AttachmentStorage = Readonly<{
+  var?: Readonly<{ attachmentScanner?: AttachmentContentScanner }>
+  env: Readonly<{
+    ATTACHMENTS?: R2Bucket
+    ATTACHMENT_KEKS?: string
+    ATTACHMENT_SCAN_NOT_CONFIGURED?: string
+  }>
+}>
+
 type Props = Readonly<{
   /** 配備の保存先、鍵、検査器。 */
-  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
+  storage: AttachmentStorage
   ownerAccountId: string
   fileName: string
   contentType: string
@@ -35,31 +38,15 @@ export class StoreAttachment {
     Object.freeze(this)
   }
 
-  private static toViolationError(violation: string): Error {
-    if (violation === "byte_size_exceeded") {
-      return new SystemAttachmentError(
-        "payload_too_large",
-        "attachment_byte_size_exceeded",
-        "添付が上限サイズを超えています",
-      )
-    }
-
-    return new SystemAttachmentError(
-      "validation",
-      `attachment_${violation}`,
-      "添付を受け付けられません",
-    )
-  }
-
-  async execute(props: Props): Promise<StoredAttachment | Error> {
-    const violation = attachmentContentService.validate({
+  async execute(props: Props): ReturnType<StoreEncryptedAttachmentAdapter["execute"]> {
+    const content = AttachmentContentValue.create({
       contentType: props.contentType,
       byteSize: props.content.byteLength,
       fileName: props.fileName,
     })
 
-    if (violation !== null) {
-      return StoreAttachment.toViolationError(violation)
+    if (content instanceof Error) {
+      return content
     }
 
     return this.deps.writer.execute(props)

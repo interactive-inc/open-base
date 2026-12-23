@@ -1,14 +1,7 @@
 import type { ApplicationError } from "@open-base/core/lib/errors"
-import {
-  privacyActionRules,
-  type StoredPrivacyAction,
-} from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
-import {
-  PrivacyActionService,
-  type PrivacyActionContext,
-} from "@open-base/core/compliance/privacy/domain/services/privacy-action.service"
-
-const privacyActionService = new PrivacyActionService()
+import { sameJson } from "@open-base/core/lib/utils"
+import type { PrivacyActionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-action.value"
+import type { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
 
 type PrivacyRemedy =
   | {
@@ -64,8 +57,6 @@ type PrivacyRemedy =
 type Props = Readonly<{
   id: string
   requestId: string
-  /** 記録の前に読んだ請求の版。 */
-  requestRevision: number
   action: PrivacyRemedy
 }>
 
@@ -76,36 +67,51 @@ type Props = Readonly<{
 export class PrivacyActionEntity {
   readonly id
   readonly requestId
-  readonly requestRevision
   readonly action
 
   private constructor(props: Props) {
     this.id = props.id
     this.requestId = props.requestId
-    this.requestRevision = props.requestRevision
     this.action = props.action
     Object.freeze(this)
   }
 
+  /** 請求に応じた対応を記録する。`isVerified` は、請求の本人確認を済ませているか。 */
   static record(
-    input: StoredPrivacyAction,
-    context: PrivacyActionContext & Readonly<{ requestRevision: number }>,
+    command: PrivacyActionValue,
+    context: Readonly<{ request: PrivacyRequestEntity; isVerified: boolean }>,
   ): PrivacyActionEntity | ApplicationError {
-    const next = Object.freeze(privacyActionRules.storedPrivacyActionSchema.parse(input))
+    const action = PrivacyActionEntity.from(command)
 
-    const failure = privacyActionService.checkPrivacyAction(
-      context,
-      privacyActionService.actionShapeOf(next.action),
-    )
+    return context.request.checkAction(action.shape, context.isVerified) ?? action
+  }
 
-    return (
-      failure ??
-      new PrivacyActionEntity({
-        id: next.id,
-        requestId: next.request_id,
-        requestRevision: context.requestRevision,
-        action: next.action,
-      })
-    )
+  /** 送られた内容のとおりの記録。保存した記録を読み戻すときにも使う。 */
+  static from(command: PrivacyActionValue) {
+    return new PrivacyActionEntity({
+      id: command.id,
+      requestId: command.request_id,
+      action: command.action,
+    })
+  }
+
+  /** 請求の種類に合う対応かの判断に使う形。 */
+  private get shape(): Parameters<PrivacyRequestEntity["checkAction"]>[0] {
+    switch (this.action.kind) {
+      case "suspension":
+        return { kind: "suspension", scope: this.action.scope }
+      case "disclosure":
+        return {
+          kind: "disclosure",
+          sources: this.action.references.map((reference) => reference.source),
+        }
+      default:
+        return { kind: this.action.kind }
+    }
+  }
+
+  /** 同じ冪等キーで送られた内容が、この記録と同じか。 */
+  isSameAs(command: PrivacyActionValue) {
+    return sameJson(this, PrivacyActionEntity.from(command))
   }
 }

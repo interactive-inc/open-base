@@ -1,8 +1,10 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const accountId = zAccountId.parse("a7cecc94-7329-4e80-823b-025b441a0c21")
 const emptyAccountId = zAccountId.parse("285eb0d4-4786-472e-94cf-c90aab826e20")

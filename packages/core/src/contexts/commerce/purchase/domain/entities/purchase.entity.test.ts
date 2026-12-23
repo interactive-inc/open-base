@@ -1,5 +1,5 @@
+import { omitKeys } from "@open-base/core/lib/utils"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 import { expect, test } from "vitest"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
@@ -14,7 +14,7 @@ import {
 } from "@open-base/core/commerce/purchase/test/purchase-command.test-support"
 import { ZodError } from "zod"
 
-type PurchaseSnapshot = ReturnType<typeof PurchaseRepository.revisionOf>
+type Fields = ConstructorParameters<typeof PurchaseChangeValue>[0]
 
 function expectFailure(
   result: unknown,
@@ -28,45 +28,41 @@ function expectFailure(
 const digest = "d".repeat(64)
 
 function change(
-  previous: PurchaseSnapshot | null,
-  command: PurchaseChangeValue,
+  previous: PurchaseEntity | null,
+  fields: Fields,
   approval: ApprovedSubmission | null = null,
   accountId = requester,
 ) {
-  return PurchaseEntity.change(previous, command, {
-    accountId,
-    approval,
-    noticeDigest: command.notice ? digest : null,
-  })
+  const command = new PurchaseChangeValue(fields)
+  const entry = { accountId, approval, noticeDigest: command.notice ? digest : null }
+
+  return previous ? previous.change(command, entry) : PurchaseEntity.open(command, entry)
 }
 
 function apply(
-  previous: PurchaseSnapshot | null,
-  command: PurchaseChangeValue,
+  previous: PurchaseEntity | null,
+  fields: Fields,
   approval: ApprovedSubmission | null = null,
 ) {
-  const result = change(previous, command, approval, previous ? approver : requester)
+  const result = change(previous, fields, approval, previous ? approver : requester)
   if (result instanceof ApplicationError) {
     throw result
   }
-  return PurchaseRepository.revisionOf(result)
+  return result
 }
 
-function next(
-  previous: PurchaseSnapshot,
-  patch: Partial<PurchaseChangeValue>,
-): PurchaseChangeValue {
+function next(previous: PurchaseEntity, patch: Partial<Fields>): Fields {
   return {
-    ...PurchaseEntity.commandOf(previous),
-    expected_revision: previous.expected_revision + 1,
+    ...omitKeys(previous.version, []),
+    expected_revision: previous.revision,
     reason: "Record",
     ...patch,
   }
 }
 
-function orderedSnapshot() {
+function orderedEntity() {
   const request = apply(null, requested)
-  const payload = PurchaseEntity.approvalPayload(request)!
+  const payload = request.version.approvalPayload!
   return apply(request, ordered(), approvalFor(payload))
 }
 
@@ -75,8 +71,8 @@ test("依頼は最初の版だけで、依頼した人を残して取引先と�
   if (entity instanceof ApplicationError) {
     throw entity
   }
-  expect(PurchaseRepository.revisionOf(entity)).toMatchObject({
-    requested_by: requester,
+  expect(entity).toMatchObject({
+    requestedBy: requester,
     approval: null,
     rule: null,
   })
@@ -106,12 +102,12 @@ test("依頼は最初の版だけで、依頼した人を残して取引先と�
     "invalid_purchase_transition",
   )
   const revised = apply(request, next(request, { change: { type: "revised" }, name: "Rebuild" }))
-  expect(revised.requested_by).toBe(approver)
+  expect(revised.requestedBy).toBe(approver)
 })
 
 test("発注には直前の依頼の版を本文にした承認が要り、承認した総額を残す", () => {
   const request = apply(null, requested)
-  const payload = PurchaseEntity.approvalPayload(request)!
+  const payload = request.version.approvalPayload!
   expect(payload).toMatchObject({ purchase_id: requested.id, purchase_revision: 1 })
   expectFailure(change(request, ordered()), ConflictError, "purchase_approval_invalid")
   expectFailure(
@@ -136,20 +132,20 @@ test("発注には直前の依頼の版を本文にした承認が要り、承�
     "invalid_purchase_transition",
   )
   const order = apply(request, ordered(), approvalFor(payload))
+  expect(order.version.status).toBe("ordered")
   expect(order).toMatchObject({
-    status: "ordered",
-    requested_by: requester,
+    requestedBy: requester,
     approval: { application_number: 7, request_revision: 1, total_minor: 520000 },
     rule: { version: "2026-01-01", subcontract_act: true, payment_limit_days: 60 },
-    notice_digest: digest,
-    payment_deadline_on: "2026-07-31",
+    noticeDigest: digest,
+    paymentDeadlineOn: "2026-07-31",
   })
-  expect(PurchaseEntity.approvalPayload(order)).toBeNull()
+  expect(order.version.approvalPayload).toBeNull()
 })
 
 test("明示事項は値か未定の理由と予定の日が要り、手形は選べない", () => {
   const request = apply(null, requested)
-  const approval = approvalFor(PurchaseEntity.approvalPayload(request)!)
+  const approval = approvalFor(request.version.approvalPayload!)
   const missing = { ...ordered(), notice: { ...notice, delivery_place: null } }
   expectFailure(change(request, missing, approval), ConflictError, "purchase_notice_incomplete")
   const pending = {
@@ -168,7 +164,7 @@ test("明示事項は値か未定の理由と予定の日が要り、手形は�
       new PurchaseChangeValue({
         ...ordered(),
         notice: { ...notice, payment_method: "promissory_note" },
-      } as unknown as PurchaseChangeValue),
+      } as unknown as Fields),
   ).toThrow(ZodError)
   expect(
     () =>
@@ -202,7 +198,7 @@ test("明示事項は値か未定の理由と予定の日が要り、手形は�
 
 test("支払期日は受領した日を1日目として60日以内で、受領では期日を早めることだけができる", () => {
   const request = apply(null, requested)
-  const approval = approvalFor(PurchaseEntity.approvalPayload(request)!)
+  const approval = approvalFor(request.version.approvalPayload!)
   const late = { ...ordered(), notice: { ...notice, payment_due_on: "2026-08-29" } }
   expectFailure(
     change(request, late, approval),
@@ -230,15 +226,15 @@ test("支払期日は受領した日を1日目として60日以内で、受領�
   )
   expectFailure(change(order, receive("2026-08-21")), ConflictError, "invalid_purchase_transition")
   expect(apply(order, receive("2026-08-08"))).toMatchObject({
-    payment_limit_on: "2026-08-08",
-    payment_deadline_on: "2026-08-08",
+    paymentLimitOn: "2026-08-08",
+    paymentDeadlineOn: "2026-08-08",
   })
 })
 
 test("委託でない物品の購入には支払期日の上限と明示事項の必須を当てず、判定できない規模は対象として扱う", () => {
   const goods = { ...requested, kind: "goods" as const }
   const request = apply(null, goods)
-  const approval = approvalFor(PurchaseEntity.approvalPayload(request)!)
+  const approval = approvalFor(request.version.approvalPayload!)
   const bare = {
     ...notice,
     delivery_place: null,
@@ -265,7 +261,7 @@ test("委託でない物品の購入には支払期日の上限と明示事項�
     },
   }
   const unknownRequest = apply(null, unknown)
-  const unknownApproval = approvalFor(PurchaseEntity.approvalPayload(unknownRequest)!)
+  const unknownApproval = approvalFor(unknownRequest.version.approvalPayload!)
   const unknownOrder = { ...ordered(), id: unknown.id, scale: unknown.scale }
   expectFailure(
     change(unknownRequest, { ...unknownOrder, notice: bare }, unknownApproval),
@@ -280,7 +276,7 @@ test("委託でない物品の購入には支払期日の上限と明示事項�
 })
 
 test("検査で不合格ならやり直しになり、上限は最初の受領日から数える", () => {
-  const order = orderedSnapshot()
+  const order = orderedEntity()
   const first = { received_on: "2026-06-10", note: null }
   const received = apply(
     order,
@@ -309,7 +305,7 @@ test("検査で不合格ならやり直しになり、上限は最初の受領�
       receipts: [first, { received_on: "2026-06-20", note: "Fixed" }],
     }),
   )
-  expect(again.payment_limit_on).toBe("2026-08-08")
+  expect(again.paymentLimitOn).toBe("2026-08-08")
   const accepted = apply(
     again,
     next(again, {
@@ -336,7 +332,7 @@ test("検査で不合格ならやり直しになり、上限は最初の受領�
       nonconformities: [{ notified_on: "2026-09-01", description: "Defect found later" }],
     }),
   )
-  expect(notified.nonconformities).toHaveLength(1)
+  expect(notified.version.nonconformities).toHaveLength(1)
   expectFailure(
     change(
       accepted,
@@ -353,7 +349,7 @@ test("検査で不合格ならやり直しになり、上限は最初の受領�
 })
 
 test("価格の協議は申し出と応答を順に記録し、支払いの事実を一度だけ記録する", () => {
-  const order = orderedSnapshot()
+  const order = orderedEntity()
   const request = { requested_on: "2026-06-05", request: "Material costs rose" }
   const open = { ...request, responded_on: null, response: null, outcome: null }
   const asked = apply(
@@ -394,7 +390,7 @@ test("価格の協議は申し出と応答を順に記録し、支払いの事�
     note: null,
   }
   const paid = apply(answered, next(answered, { change: { type: "paid" }, payment }))
-  expect(paid.payment_deadline_on).toBeNull()
+  expect(paid.paymentDeadlineOn).toBeNull()
   expectFailure(
     change(paid, next(paid, { change: { type: "paid" } })),
     ConflictError,
@@ -411,7 +407,7 @@ test("価格の協議は申し出と応答を順に記録し、支払いの事�
 })
 
 test("変更は承認した総額を超えられず、訂正は記録の形を変えず、取消は受領の前だけ", () => {
-  const order = orderedSnapshot()
+  const order = orderedEntity()
   const raise = {
     lines: [
       { description: "Build", quantity: 1, unit: null, unit_minor: 530000, amount_minor: 530000 },
@@ -438,7 +434,10 @@ test("変更は承認した総額を超えられず、訂正は記録の形を�
     order,
     next(order, { change: { type: "amended", agreed_on: "2026-06-02" }, ...cut }),
   )
-  expect(amended).toMatchObject({ total_minor: 480000, approval: { total_minor: 520000 } })
+  expect(amended).toMatchObject({
+    version: { total_minor: 480000 },
+    approval: { total_minor: 520000 },
+  })
   expectFailure(
     change(
       amended,
@@ -467,7 +466,7 @@ test("変更は承認した総額を超えられず、訂正は記録の形を�
     corrected,
     next(corrected, { change: { type: "cancelled" }, status: "cancelled" }),
   )
-  expect(cancelled.payment_deadline_on).toBeNull()
+  expect(cancelled.paymentDeadlineOn).toBeNull()
   expectFailure(
     change(cancelled, next(cancelled, { name: "Again" })),
     ConflictError,

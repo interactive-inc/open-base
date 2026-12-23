@@ -2,7 +2,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 
 /** 受注で合意した条件のうち、請求書と照合する項目。入口が受注の公開操作で読んで渡す。 */
-export type InvoiceOrderAgreement = Readonly<{
+type Agreement = Readonly<{
   customer_id: string
   currency: string
   lines: ReadonlyArray<
@@ -20,7 +20,7 @@ export class CheckInvoiceOrderService {
    * 受注から作る請求書は、受注の顧客に円で請求し、受注の明細を指す行は合意した商品名、数量、単価、値引きを
    * そのまま写す。受注の明細を分けて請求しない。指していない行（送料など）は足せる。
    */
-  checkInvoiceOrder(invoice: InvoiceChangeValue, order: InvoiceOrderAgreement | null) {
+  checkInvoiceOrder(invoice: InvoiceChangeValue, order: Agreement | null) {
     if (invoice.basis?.type !== "order") {
       return null
     }

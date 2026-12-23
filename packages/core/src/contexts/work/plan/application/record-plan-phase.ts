@@ -2,8 +2,6 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
-import { cycles } from "@open-base/core/work/plan/lib/utils"
 import { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
 
 type Deps = Readonly<{
@@ -45,18 +43,28 @@ export class RecordPlanPhase {
   }
 
   async execute(props: Props) {
-    const command = {
-      ...omitKeys(props, ["key", "isAssigneeActive", "isProjectOpen"]),
-      depends_on: props.depends_on ?? [],
-    }
+    const command = new PlanPhaseChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      project_id: props.project_id,
+      parent_id: props.parent_id,
+      kind: props.kind,
+      name: props.name,
+      description: props.description,
+      assignee_id: props.assignee_id,
+      starts_on: props.starts_on,
+      ends_on: props.ends_on,
+      depends_on: props.depends_on,
+      progress: props.progress,
+      action: props.action,
+      reason: props.reason,
+    })
 
-    const loaded = await this.deps.phasesRepository.load(command.id, props.key)
+    const loaded = await this.deps.phasesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["depth", "status"])
-
-      return sameJson(stored, command)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -64,55 +72,51 @@ export class RecordPlanPhase {
       return new ConflictError("plan_project_unavailable")
     }
 
-    const projectId = loaded.latest?.project_id ?? command.project_id
+    const projectId = loaded.latest?.version.project_id ?? props.project_id
     const graph = await this.deps.phasesRepository.graph(projectId)
 
     if (graph.truncated) {
       return new ConflictError("plan_phase_limit")
     }
 
-    const parent =
-      command.parent_id === null
-        ? null
-        : (graph.phases.find((phase) => phase.snapshot.id === command.parent_id)?.snapshot ?? null)
-
-    const phase = PlanPhaseEntity.change(loaded.latest, command, parent)
+    const phase = loaded.latest
+      ? loaded.latest.change(command)
+      : PlanPhaseEntity.open(command, props.parent_id === null ? null : graph.find(props.parent_id))
 
     if (phase instanceof ApplicationError) {
       return phase
     }
 
-    if (!loaded.latest && graph.phases.length >= PlanPhaseChangeValue.MAX_PLAN_PHASES) {
+    if (!loaded.latest && graph.isFull) {
       return new ConflictError("plan_phase_limit")
     }
 
-    const current = new Map(graph.phases.map((item) => [item.snapshot.id, item.snapshot]))
-
-    if (phase.addedDependencies.some((id) => current.get(id)?.status !== "active")) {
+    if (
+      phase
+        .dependenciesAddedTo(loaded.latest)
+        .some((dependency) => graph.find(dependency)?.status !== "active")
+    ) {
       return new ConflictError("plan_dependency_unavailable")
     }
 
-    if (cycles(graph, command)) {
+    if (graph.isCyclicWith(command)) {
       return new ConflictError("plan_dependency_cycle")
     }
 
-    if (
-      command.action === "cancel" &&
-      graph.phases.some(
-        (item) => item.snapshot.parent_id === command.id && item.snapshot.status === "active",
-      )
-    ) {
+    if (props.action === "cancel" && graph.hasActiveChildren(props.id)) {
       return new ConflictError("plan_phase_has_children")
     }
 
-    if (phase.checksAssignee && !props.isAssigneeActive) {
+    if (phase.assignsAnew(loaded.latest) && !props.isAssigneeActive) {
       return new ConflictError("plan_assignee_unavailable")
     }
 
     const result = await this.deps.phasesRepository.save(phase, props.key)
 
     if (result instanceof ApplicationError && result.code === "catalog_write_conflict") {
-      return cycles(await this.deps.phasesRepository.graph(projectId), command)
+      const latestGraph = await this.deps.phasesRepository.graph(projectId)
+
+      return latestGraph.isCyclicWith(command)
         ? new ConflictError("plan_dependency_cycle")
         : new ConflictError("plan_write_conflict")
     }

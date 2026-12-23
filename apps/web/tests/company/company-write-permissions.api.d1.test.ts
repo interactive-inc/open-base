@@ -1,17 +1,14 @@
 import { setCompanyExecution } from "@tests/company/company-execution.test-support"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
-import {
-  CompanyActorValue,
-  type CompanyCapability,
-} from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/company-permission-key"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/permissions"
 import { POST as ORGANIZATION_POST } from "@/routes/company.organization-changes"
 import { POST as ACCOUNT_LINK_POST } from "@/routes/company.account-employee-links"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const linkedAccountId = "f3b9abc8-e975-4769-98eb-ffca70786ee5"
 const organizationManagerPermissions: CompanyPermissionKey[] = [
@@ -32,7 +29,7 @@ async function fixture() {
          (id, revision, name, representative_name, created_at, updated_at)
        VALUES (?, 0, '', '', 0, 0)`,
     )
-    .bind(COMPANY_DEFAULT_ORGANIZATION_ID)
+    .bind(CompanyOrganizationIdValue.DEFAULT)
     .run()
   await database
     .prepare(
@@ -40,7 +37,10 @@ async function fixture() {
     )
     .bind(linkedAccountId)
     .run()
-  const state: { capabilities: CompanyCapability[]; permissions: CompanyPermissionKey[] } = {
+  const state: {
+    capabilities: CompanyActorValue["capabilities"][number][]
+    permissions: CompanyPermissionKey[]
+  } = {
     capabilities: ["company:write"],
     permissions: [],
   }
@@ -52,7 +52,7 @@ async function fixture() {
       CompanyActorValue.restore({
         accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
         employeeId: null,
-        organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+        organizationIds: [CompanyOrganizationIdValue.DEFAULT],
         capabilities: state.capabilities,
         permissions: state.permissions,
       }),
@@ -73,7 +73,7 @@ async function fixture() {
       {
         method: "POST",
         headers: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
           "content-type": "application/json",
           "if-match": String(revision),
           "idempotency-key": commandId,
@@ -92,7 +92,7 @@ async function fixture() {
 }
 
 const base = {
-  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+  organizationId: CompanyOrganizationIdValue.DEFAULT,
   revision: 1,
   state: "active",
   effectiveFrom: "2026-01-01",

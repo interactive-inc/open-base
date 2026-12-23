@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ResolutionArticlesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-articles.repository"
 import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
 
@@ -32,15 +32,26 @@ export class RecordResolutionArticles {
   }
 
   async execute(props: Props) {
+    const command = new ResolutionArticlesValue({
+      expected_revision: props.expected_revision,
+      board_written_resolution: props.board_written_resolution,
+      effective_on: props.effective_on,
+      article_reference: props.article_reference,
+      document: props.document,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.articlesRepository.load(props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const articles = ResolutionArticlesEntity.change(loaded.latest, omitKeys(props, ["key"]))
+    const articles = loaded.latest
+      ? loaded.latest.change(command)
+      : ResolutionArticlesEntity.open(command)
 
     if (articles instanceof ApplicationError) {
       return articles

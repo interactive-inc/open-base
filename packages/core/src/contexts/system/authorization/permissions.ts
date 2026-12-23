@@ -1,7 +1,44 @@
-import type { SystemFeaturePermissionKey } from "@open-base/core/system/authorization/lib/system-feature-permission-key"
+import { PermissionValue } from "@open-base/core/system/authorization/domain/values/permission.value"
+
+/** すべての実装が持つ、移植可能なSystem IAM最小核の権限。 */
+export const SYSTEM_PERMISSION_KEYS = ["system:admin", "iam:read", "iam:write"] as const
+
+/** Company roleから利用できる、System IAM最小核以外の機能権限。 */
+export const SYSTEM_FEATURE_PERMISSION_KEYS = [
+  "account:manage",
+  "audit:read",
+  "audit:export",
+  "notification:send",
+  "batch:view",
+  "system:procedure:read",
+  "system:procedure:read:all",
+  "system:work:read",
+  "system:work:create",
+  "system:work:perform",
+  "system:work:review",
+  "system:work:manage",
+  "personal_data:erase",
+] as const
+
+/** コードから機能権限を指すときの名前。 */
+export const SystemFeaturePermission = Object.freeze({
+  ACCOUNT_MANAGE: PermissionValue.known("account:manage"),
+  AUDIT_READ: PermissionValue.known("audit:read"),
+  AUDIT_EXPORT: PermissionValue.known("audit:export"),
+  NOTIFICATION_SEND: PermissionValue.known("notification:send"),
+  PROCEDURE_READ: PermissionValue.known("system:procedure:read"),
+  PROCEDURE_READ_ALL: PermissionValue.known("system:procedure:read:all"),
+  WORK_READ: PermissionValue.known("system:work:read"),
+  WORK_CREATE: PermissionValue.known("system:work:create"),
+  WORK_PERFORM: PermissionValue.known("system:work:perform"),
+  WORK_REVIEW: PermissionValue.known("system:work:review"),
+  WORK_MANAGE: PermissionValue.known("system:work:manage"),
+  BATCH_VIEW: PermissionValue.known("batch:view"),
+  PERSONAL_DATA_ERASE: PermissionValue.known("personal_data:erase"),
+})
 
 type PermissionEntry = {
-  key: SystemFeaturePermissionKey
+  key: (typeof SYSTEM_FEATURE_PERMISSION_KEYS)[number]
   category: string
   featureKey: null
   description: string

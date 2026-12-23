@@ -5,14 +5,12 @@ import {
   UnavailableError,
 } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
+import { PrivacyRequestValue } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
-import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
-
-const isIdentityVerifiedService = new IsIdentityVerifiedService()
 
 type Deps = Readonly<{
   requestsRepository: PrivacyRequestRepository
@@ -97,20 +95,22 @@ export class RecordPrivacyRequest {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "now",
-      "decidedByHuman",
-      "procedure",
-      "submission",
-      "isRequesterPersonKnown",
-      "isRequesterEmployeeKnown",
-    ])
+    const command = new PrivacyRequestValue(
+      omitKeys(props, [
+        "key",
+        "now",
+        "decidedByHuman",
+        "procedure",
+        "submission",
+        "isRequesterPersonKnown",
+        "isRequesterEmployeeKnown",
+      ]),
+    )
 
     const loaded = await this.deps.requestsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -119,10 +119,7 @@ export class RecordPrivacyRequest {
     const applicationNumber = props.response?.application_number ?? null
 
     const approval =
-      loaded.state &&
-      latest?.proposal &&
-      PrivacyRequestEntity.isNonCompliance(props.status) &&
-      applicationNumber !== null
+      loaded.state && latest?.proposal && command.isNonCompliance && applicationNumber !== null
         ? ApprovedSubmission.verify({
             submission: props.submission,
             author: loaded.state.actorAccountId,
@@ -141,17 +138,13 @@ export class RecordPrivacyRequest {
       return new ConflictError("privacy_approval_invalid", undefined, { cause: approval })
     }
 
-    const request = PrivacyRequestEntity.change(latest, command, {
-      now: props.now,
-      decidedByHuman: props.decidedByHuman,
-      verified: loaded.state
-        ? isIdentityVerifiedService.isIdentityVerified(
-            loaded.state.verification,
-            loaded.state.request.agent !== null,
-          )
-        : false,
-      approval,
-    })
+    const request = loaded.state
+      ? loaded.state.request.change(command, {
+          decidedByHuman: props.decidedByHuman,
+          verified: loaded.state.request.isVerifiedBy(loaded.state.verification),
+          approval,
+        })
+      : PrivacyRequestEntity.open(command, { now: props.now })
 
     if (request instanceof ApplicationError) {
       return request

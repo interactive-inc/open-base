@@ -2,11 +2,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
-import {
-  type AccountSessionRejection,
-  AccountSessionService,
-} from "@open-base/core/system/identity/domain/services/account-session.service"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import { AccountSessionService } from "@open-base/core/system/identity/domain/services/account-session.service"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { ConnectorStatuses } from "@open-base/core/system/integration/interface/queries/connector-statuses"
 import {
@@ -31,7 +28,7 @@ type SystemAccessTokenState =
   | Readonly<{
       kind: "rejected"
       reason:
-        | AccountSessionRejection
+        | NonNullable<ReturnType<AccountSessionService["rejection"]>>
         | "account_not_found"
         | "invalid_machine_credential"
         | "session_revoked"

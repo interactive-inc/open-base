@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
 import type { DetectorMaintenanceRepository } from "@open-base/core/safety/driving/infrastructure/repositories/detector-maintenance.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { DetectorMaintenanceEntity } from "@open-base/core/safety/driving/domain/entities/detector-maintenance.entity"
+import { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
 
 type Deps = Readonly<{
   detectorsRepository: AlcoholDetectorRepository
@@ -41,11 +42,14 @@ export class RecordDetectorMaintenance {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "isEmployeeRegistered", "today"])
+    const command = new DetectorMaintenanceChangeValue(
+      omitKeys(props, ["key", "isEmployeeRegistered", "today"]),
+    )
+
     const loaded = await this.deps.maintenancesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, change)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -56,14 +60,14 @@ export class RecordDetectorMaintenance {
 
     const detector = await this.deps.detectorsRepository.readState(props.detector_id)
 
-    const maintenance = DetectorMaintenanceEntity.change(
-      loaded.state?.maintenance ?? null,
-      change,
-      {
-        today: props.today,
-        detector: detector?.detector ?? null,
-      },
-    )
+    const context = {
+      today: props.today,
+      detector,
+    }
+
+    const maintenance = loaded.state
+      ? loaded.state.change(command, context)
+      : DetectorMaintenanceEntity.open(command, context)
 
     if (maintenance instanceof ApplicationError) {
       return maintenance

@@ -26,7 +26,7 @@ function meetings(
     load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
     save: async (entity: MeetingEntity) => {
       saved.push(entity)
-      return { id: entity.id, revision: entity.baseRevision + 1 }
+      return { id: entity.id, revision: entity.revision }
     },
   }
 }
@@ -43,8 +43,8 @@ test("出席する取締役と監査役と株主を会議の日の版で固定�
   const command = { ...meeting, attendees: [...meeting.attendees, shareholderAttendee] }
   const calls: Array<{ references: unknown; on: string }> = []
   const officerAdapter = repositoryFake(ResolutionOfficerAdapter, {
-    freeze: async (officers, on) => {
-      calls.push({ references: officers, on })
+    freeze: async (references, on) => {
+      calls.push({ references: references.officers, on })
       return frozenOf(command, 4).officers
     },
   })

@@ -1,5 +1,23 @@
 import { z } from "zod"
-import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
+
+const id = z.uuid().lowercase()
+const text = (max: number) => z.string().trim().min(1).max(max)
+/** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
+const asGiven = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim().length > 0, "blank")
+/** 重なりの無い一覧。 */
+const distinct = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(item)
+    .max(max)
+    .refine(
+      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
+      "duplicate",
+    )
 
 /**
  * 通報と相談の種類。公益通報、パワーハラスメント、セクシュアルハラスメント、妊娠・出産・育児休業などに関する
@@ -35,8 +53,8 @@ const whistleblowingIdentitySchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("anonymous") }),
   z.strictObject({
     type: z.literal("named"),
-    name: whistleblowingFieldsRules.asGiven(200),
-    contact: whistleblowingFieldsRules.asGiven(500),
+    name: asGiven(200),
+    contact: asGiven(500),
   }),
 ])
 
@@ -48,14 +66,12 @@ const schema = z.strictObject({
   kind: z.enum(WHISTLEBLOWING_KINDS),
   identity: whistleblowingIdentitySchema,
   relationship: z.enum(WHISTLEBLOWING_RELATIONSHIPS).nullable(),
-  subject: whistleblowingFieldsRules.text(200),
-  body: whistleblowingFieldsRules.asGiven(10000),
-  personnel_action_ids: whistleblowingFieldsRules.distinct(whistleblowingFieldsRules.id, 10),
+  subject: text(200),
+  body: asGiven(10000),
+  personnel_action_ids: distinct(id, 10),
   /** 要配慮個人情報を含めて送ることへの通報者の同意。同意の有無を残すだけで、法令上の要否は判定しない。 */
   sensitive_information_consent: z.boolean(),
 })
-
-export type WhistleblowingKind = (typeof WhistleblowingSubmissionValue.WHISTLEBLOWING_KINDS)[number]
 
 type Props = Readonly<{
   kind:
@@ -81,7 +97,6 @@ type Props = Readonly<{
 }>
 
 export class WhistleblowingSubmissionValue {
-  static readonly WHISTLEBLOWING_KINDS = WHISTLEBLOWING_KINDS
   readonly kind
   readonly identity
   readonly relationship

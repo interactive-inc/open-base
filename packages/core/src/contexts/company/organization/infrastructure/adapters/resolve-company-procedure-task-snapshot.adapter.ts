@@ -1,20 +1,14 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/organization/domain/services/consolidate-company-procedure-candidates.service"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
-import type {
-  WorkflowApproverMatch,
-  WorkflowApproverProvenance,
-} from "@open-base/core/company/organization/domain/values/company-procedure-approver.value"
-import type {
-  WorkflowStepCandidateSnapshot,
-  WorkflowStepSnapshotDraft,
-} from "@open-base/core/company/organization/domain/values/company-procedure-step-snapshot.value"
+import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import type { WorkflowApproverMatch } from "@open-base/core/company/organization/domain/values/company-procedure-approver.value"
+import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/organization/domain/values/workflow-step-candidate-snapshot.value"
 import { CompanyProcedureDueAtService } from "@open-base/core/company/organization/domain/services/company-procedure-due-at.service"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
 import { UnresolvableWorkflowStepError } from "@open-base/core/company/organization/domain/errors"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
-function requiredApprovalsForStep(step: ApplicationWorkflowStep, candidateCount: number): number {
+function requiredApprovalsForStep(step: CompanyProcedureStep, candidateCount: number): number {
   if (step.approval_mode === "all") {
     return candidateCount
   }
@@ -32,7 +26,7 @@ function candidateRows(props: {
 }): ReadonlyArray<WorkflowStepCandidateSnapshot> {
   const candidatesByEmployee = new Map<
     EmployeeId,
-    Map<WorkflowApproverMatch["accountId"], Array<WorkflowApproverProvenance>>
+    Map<WorkflowApproverMatch["accountId"], Array<WorkflowApproverMatch["provenance"]>>
   >()
 
   for (const match of props.matches) {
@@ -54,9 +48,20 @@ function candidateRows(props: {
     })),
   )
 }
+
+type WorkflowStepSnapshotDraft = Readonly<{
+  requiredApprovals: number
+  activatedAt: string
+  dueAt: string | null
+  escalatedAt: string | null
+  resolutionReason: "activation" | "initialization" | "manual_repair"
+  resolutionId: string
+  candidates: ReadonlyArray<WorkflowStepCandidateSnapshot>
+}>
+
 type ResolutionInput = {
   applicantEmployeeId: EmployeeId | null
-  step: ApplicationWorkflowStep
+  step: CompanyProcedureStep
   activatedAt: string
   resolvedAt?: string
   resolutionReason?: "activation" | "initialization"

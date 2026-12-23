@@ -1,21 +1,8 @@
+import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { OrganizationRegistrationValue } from "@open-base/core/external/organization/domain/values/organization-registration.value"
+import { ConflictError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import { corporateNumberRules } from "@open-base/core/external/organization/lib/corporate-number-rules"
-import {
-  externalLinksSchema,
-  type ExternalLink,
-} from "@open-base/core/lib/validation/external-link.schema"
-
-/**
- * 外部リンクで組織を探し、無ければ作る登録。渡した外部リンクのどれかを最新の版に持つ組織があれば、足りない外部リンク
- * と、渡した名称を含む別名を足す。名称、法人番号、状態は変えない。照合は外部リンクの種類と ID の完全一致だけで、
- * 名称や別名の一致では照合しない。
- */
-export type OrganizationRegistration = Readonly<{
-  name: string
-  aliases: string[]
-  links: ExternalLink[]
-  reason?: string
-}>
 
 type Props = Readonly<{
   id: string
@@ -38,6 +25,25 @@ const reason = z.string().trim().min(1).max(3000).optional()
 /** 一つの組織が持てる別名の上限。 */
 const MAX_ORGANIZATION_ALIASES = 20
 
+/** 一つの記録が持てる外部リンクの上限。 */
+const MAX_EXTERNAL_LINKS = 50
+
+/** 外部リンク。種類は小文字の英字と数字を間のハイフンでつなぎ、意味は解釈しない。同じ組は二度持てない。 */
+const links = z
+  .array(
+    z
+      .strictObject({
+        kind: z
+          .string()
+          .max(64)
+          .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "invalid link kind"),
+        id: z.string().trim().min(1).max(500),
+      })
+      .overwrite((link) => new ExternalLinkValue(link)),
+  )
+  .max(MAX_EXTERNAL_LINKS)
+  .refine(ExternalLinkValue.areDistinct, "duplicate links")
+
 const schema = z.strictObject({
   id,
   expected_revision: revision,
@@ -46,10 +52,13 @@ const schema = z.strictObject({
     .array(name)
     .max(MAX_ORGANIZATION_ALIASES)
     .refine((items) => new Set(items).size === items.length, "duplicate aliases"),
-  links: externalLinksSchema.optional(),
+  links: links.optional(),
   corporate_number: z
     .string()
-    .refine(corporateNumberRules.isCorporateNumber, "invalid corporate number")
+    .refine(
+      (number) => OrganizationChangeValue.isCorporateNumber(number),
+      "invalid corporate number",
+    )
     .nullable(),
   status: z.enum(["active", "inactive"]),
   reason,
@@ -62,19 +71,14 @@ const schema = z.strictObject({
  * 組織を統合しない。
  */
 export class OrganizationChangeValue {
-  /** 一つの組織に置ける部署の上限。部署の木の検査は組織の全部署を一度に読む。 */
-  static readonly MAX_ORGANIZATION_DEPARTMENTS = 500
-
-  static readonly MAX_ORGANIZATION_ALIASES = MAX_ORGANIZATION_ALIASES
-
   readonly id
   readonly expected_revision
   readonly name
   readonly aliases
   readonly corporate_number
   readonly status
-  declare readonly links?: Props["links"]
-  declare readonly reason?: Props["reason"]
+  readonly links
+  readonly reason
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -85,15 +89,94 @@ export class OrganizationChangeValue {
     this.aliases = value.aliases
     this.corporate_number = value.corporate_number
     this.status = value.status
-
-    if (value.links !== undefined) {
-      this.links = value.links
-    }
-
-    if (value.reason !== undefined) {
-      this.reason = value.reason
-    }
+    this.links = value.links
+    this.reason = value.reason
 
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: OrganizationChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** 外部リンクを省いた版に、前の版の値を引き継ぐ。前の版が無ければ空の並びにする。 */
+  carriedFrom(previous: OrganizationChangeValue | null) {
+    return new OrganizationChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      name: this.name,
+      aliases: this.aliases,
+      corporate_number: this.corporate_number,
+      status: this.status,
+      links: this.links ?? previous?.links ?? [],
+      reason: this.reason,
+    })
+  }
+
+  /** 同じ種類と ID の外部リンクを持つか。 */
+  holds(link: Readonly<{ kind: string; id: string }>) {
+    return (this.links ?? []).some((held) => held.kind === link.kind && held.id === link.id)
+  }
+
+  /**
+   * 登録を受け、足りない外部リンクと、渡した名称を含む別名を足した次の版。足すものが無ければ null を返す。
+   */
+  absorb(
+    registration: OrganizationRegistrationValue,
+  ): OrganizationChangeValue | ConflictError | null {
+    const heldAliases = this.aliases
+    const known = new Set([this.name, ...heldAliases])
+
+    const aliases = [
+      ...heldAliases,
+      ...new Set([registration.name, ...registration.aliases].filter((alias) => !known.has(alias))),
+    ]
+
+    const heldLinks = this.links ?? []
+    const links = [...heldLinks, ...registration.links.filter((link) => !this.holds(link))]
+
+    if (aliases.length === heldAliases.length && links.length === heldLinks.length) {
+      return null
+    }
+
+    if (aliases.length > MAX_ORGANIZATION_ALIASES || links.length > MAX_EXTERNAL_LINKS) {
+      return new ConflictError("organization_registration_limit_exceeded")
+    }
+
+    return new OrganizationChangeValue({
+      id: this.id,
+      expected_revision: this.revision,
+      name: this.name,
+      aliases,
+      corporate_number: this.corporate_number,
+      status: this.status,
+      links,
+      reason: registration.reason,
+    })
+  }
+
+  /**
+   * 13桁で検査用数字が合う法人番号か。先頭の1桁が検査用数字、続く12桁が基礎番号。法人番号の指定等に関する省令2条の
+   * 算式で、基礎番号の最下位の桁を1桁目としたn桁目の数字をPn、nが奇数なら1、偶数なら2をQnとし、検査用数字を
+   * 9 − (Σ Pn×Qn を9で割った余り) とする。
+   */
+  static isCorporateNumber(this: void, number: string): boolean {
+    if (!/^[1-9]\d{12}$/.test(number)) {
+      return false
+    }
+
+    let sum = 0
+
+    for (let n = 1; n <= 12; n++) {
+      sum += Number(number[13 - n]) * (n % 2 === 1 ? 1 : 2)
+    }
+
+    return Number(number[0]) === 9 - (sum % 9)
   }
 }

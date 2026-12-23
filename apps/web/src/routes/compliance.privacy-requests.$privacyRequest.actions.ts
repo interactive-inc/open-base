@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { HasPersonRevision } from "@open-base/core/external/person/interface/queries/has-person-revision"
 import { HasInquiryCorrection } from "@open-base/core/support/inquiry/interface/queries/has-inquiry-correction"
@@ -74,7 +74,7 @@ export const POST = factory.createHandlers(
     let isEmployeeRevisionRecorded = false
     if (target?.type === "employee") {
       const found = await new ReadCompanyResources(c).findMany({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         types: ["employee"],
         ids: [target.employee_id],
         includeEnded: true,

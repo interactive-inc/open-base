@@ -3,23 +3,30 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
 import { expect, test } from "vitest"
 import { RecordContact } from "@open-base/core/external/contact/application/record-contact"
-import type { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
-import type { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
+import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
+import { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
 import { contactOf } from "@open-base/core/external/contact/test/contact.test-support"
+
+type Fields = ConstructorParameters<typeof ContactChangeValue>[0]
+
+const entityOf = (fields: Fields) => new ContactEntity({ version: new ContactChangeValue(fields) })
 
 function fake(
   state: {
-    latest?: Readonly<ContactChangeValue>
-    replay?: { snapshot: Readonly<ContactChangeValue>; revision: number }
+    latest?: Fields
+    replay?: Fields
   } = {},
 ) {
   const saved: ContactEntity[] = []
   const context = {
     contactsRepository: repositoryFake(ContactRepository, {
-      load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
+      load: async () => ({
+        replay: state.replay ? entityOf(state.replay) : null,
+        latest: state.latest ? entityOf(state.latest) : null,
+      }),
       save: async (contact: ContactEntity) => {
         saved.push(contact)
-        return { id: contact.id, revision: contact.baseRevision + 1 }
+        return { id: contact.id, revision: contact.revision }
       },
     }),
   }
@@ -68,7 +75,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   const contact = contactOf()
   // 保存の後に持ち主が消えても、再送は保存済みの版を返す。
   const { context, saved } = fake({
-    replay: { snapshot: contact, revision: 1 },
+    replay: contact,
   })
   expect(
     await new RecordContact(unitContext, context).execute({

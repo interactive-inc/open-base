@@ -1,9 +1,6 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import {
-  InquiryRepository,
-  type InquiryRecord,
-} from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
+import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryEntryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-entry.repository"
 import { type InquiryEntryValue } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
 import type { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
@@ -11,23 +8,19 @@ import { expect, test } from "vitest"
 import { AppendInquiryEntry } from "@open-base/core/support/inquiry/application/append-inquiry-entry"
 import { stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
 import type { InquiryEntryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-entry.entity"
-import { entryOf, inquiryOf } from "@open-base/core/support/inquiry/test/inquiry.test-support"
-
-type InquiryState = Readonly<{
-  inquiry: InquiryRecord
-  revision: number
-  recordedAt: string
-  escalated: boolean
-  erased: boolean
-}>
+import {
+  entryOf,
+  inquiryOf,
+  savedEntryOf,
+} from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
 const inquiry = inquiryOf({ expected_revision: 2, status: "in_progress" })
 
 function fake(
   state: {
     inquiry?: Readonly<InquiryChangeValue> | null
-    current?: Partial<Omit<InquiryState, "inquiry">>
-    replay?: { snapshot: Readonly<InquiryEntryValue>; revision: number }
+    current?: Parameters<typeof stateOf>[1]
+    replay?: Readonly<InquiryEntryValue>
     existing?: Readonly<InquiryEntryValue>
     corrected?: Readonly<InquiryEntryValue>
     alreadyCorrected?: boolean
@@ -40,9 +33,12 @@ function fake(
       readState: async () => (target ? stateOf(target, state.current) : null),
     }),
     entriesRepository: repositoryFake(InquiryEntryRepository, {
-      load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
+      load: async () => ({
+        replay: state.replay ? savedEntryOf(state.replay) : null,
+        existing: state.existing ? savedEntryOf(state.existing) : null,
+      }),
       readCorrected: async () => ({
-        corrected: state.corrected,
+        corrected: state.corrected && savedEntryOf(state.corrected),
         alreadyCorrected: state.alreadyCorrected ?? false,
       }),
       save: async (entry: InquiryEntryEntity, _key: string, inquiryRevision: number) => {
@@ -123,7 +119,7 @@ test("訂正は元の記録を読んで確かめ、同じ冪等キーで違う�
   ).execute({ ...correction, key: "key", canReadEscalated: false })
   expect(inquiryEntryAlreadyCorrected).toBeInstanceOf(ConflictError)
   expect(inquiryEntryAlreadyCorrected).toMatchObject({ code: "inquiry_entry_already_corrected" })
-  const replayed = fake({ replay: { snapshot: original, revision: 1 } })
+  const replayed = fake({ replay: original })
   expect(
     await new AppendInquiryEntry(unitContext, replayed.context).execute({
       ...original,

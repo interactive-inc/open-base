@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { whistleblowingSubmissionInputSchema } from "@/api/http/compliance/whistleblowing-input"
+import { whistleblowingSubmissionInputSchema } from "@/api/http/compliance/whistleblowing-submission-input"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"

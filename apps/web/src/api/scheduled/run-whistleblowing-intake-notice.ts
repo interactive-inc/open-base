@@ -3,7 +3,7 @@ import type { Bindings } from "@/bindings"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
@@ -68,7 +68,7 @@ export async function runScheduledWhistleblowingIntakeNotice(
     env,
     var: context.var,
   }).findForEmployeeIds(
-    designations.map((designation) => restoreWorkforceId("employee", designation.employee_id)),
+    designations.map((designation) => WorkforceIdValue.restore("employee", designation.employeeId)),
     today,
   )
   if (employees instanceof Error) {
@@ -91,12 +91,12 @@ export async function runScheduledWhistleblowingIntakeNotice(
   const published: string[] = []
   let failure: Error | null = null
   for (const designation of designations) {
-    const accountId = accounts.get(designation.employee_id)
-    if (!active.has(designation.employee_id) || accountId === undefined) {
+    const accountId = accounts.get(designation.employeeId)
+    if (!active.has(designation.employeeId) || accountId === undefined) {
       continue
     }
     const dates = await intake.datesFor({
-      employeeId: designation.employee_id,
+      employeeId: designation.employeeId,
       kinds: designation.kinds,
       from: addDays(today, -LOOKBACK_DAYS),
       before: today,

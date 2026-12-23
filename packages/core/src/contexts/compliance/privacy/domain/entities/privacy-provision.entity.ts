@@ -1,6 +1,6 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
-import { PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
-import { provisionRetentionRules } from "@open-base/core/compliance/privacy/lib/provision-retention-rules"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
 
 /** 形の規則。法の記録の作り方と記録事項に合わない組み合わせを拒む。 */
 function shapeFailure(next: PrivacyProvisionValue, today: string): ApplicationError | null {
@@ -35,13 +35,6 @@ function shapeFailure(next: PrivacyProvisionValue, today: string): ApplicationEr
   }
   return null
 }
-
-/** 版を足すときに比べる、前の版の項目。 */
-type PreviousPrivacyProvision = Readonly<{
-  id: string
-  expected_revision: number
-  direction: "provided" | "received"
-}>
 
 type PrivacyProvisionCounterparty =
   | { type: "organization"; organization_id: string }
@@ -79,7 +72,7 @@ type Props = Readonly<{
 
 /**
  * 第三者提供か受領の記録の版。向きは最初の版から変えない。保存の期限は記録の作り方と最後の提供か受領の日から
- * `provisionRetainUntil` で決め、版を足すたびに計算し直す。記録は消さず、期限は保存の義務の終わりを示すだけにする。
+ * 決め、版を足すたびに計算し直す。記録は消さず、期限は保存の義務の終わりを示すだけにする。
  */
 export class PrivacyProvisionEntity {
   readonly id
@@ -121,48 +114,61 @@ export class PrivacyProvisionEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: PreviousPrivacyProvision | null,
-    input: PrivacyProvisionValue,
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 最初の版を作る。 */
+  static open(
+    command: PrivacyProvisionValue,
     today: string,
   ): PrivacyProvisionEntity | ApplicationError {
-    const next = new PrivacyProvisionValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("privacy_provision_revision_conflict")
     }
 
-    if (previous && (previous.id !== next.id || previous.direction !== next.direction)) {
+    return shapeFailure(command, today) ?? PrivacyProvisionEntity.from(command, command.retainUntil)
+  }
+
+  /** この版に続く版を作る。 */
+  change(command: PrivacyProvisionValue, today: string): PrivacyProvisionEntity | ApplicationError {
+    if (this.revision !== command.expected_revision) {
+      return new ConflictError("privacy_provision_revision_conflict")
+    }
+
+    if (this.id !== command.id || this.direction !== command.direction) {
       return new ConflictError("privacy_provision_direction_fixed")
     }
 
-    const failure = shapeFailure(next, today)
+    return shapeFailure(command, today) ?? PrivacyProvisionEntity.from(command, command.retainUntil)
+  }
 
-    if (failure) {
-      return failure
-    }
-
+  /** 送られた内容のとおりの版。保存した版を読み戻すときは、その版を保存したときの期限を渡す。 */
+  static from(command: PrivacyProvisionValue, retainUntil: string) {
     return new PrivacyProvisionEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      direction: next.direction,
-      counterparty: next.counterparty,
-      counterpartyRepresentative: next.counterparty_representative,
-      country: next.country,
-      subjects: next.subjects,
-      dataItems: next.data_items,
-      legalBasis: next.legal_basis,
-      recordingMethod: next.recording_method,
-      contractReference: next.contract_reference,
-      firstProvidedOn: next.first_provided_on,
-      lastProvidedOn: next.last_provided_on,
-      acquisition: next.acquisition,
-      optOutPublished: next.opt_out_published,
-      reason: next.reason,
-      retainUntil: provisionRetentionRules.provisionRetainUntil(
-        next.recording_method,
-        next.last_provided_on,
-      ),
+      id: command.id,
+      baseRevision: command.expected_revision,
+      direction: command.direction,
+      counterparty: command.counterparty,
+      counterpartyRepresentative: command.counterparty_representative,
+      country: command.country,
+      subjects: command.subjects,
+      dataItems: command.data_items,
+      legalBasis: command.legal_basis,
+      recordingMethod: command.recording_method,
+      contractReference: command.contract_reference,
+      firstProvidedOn: command.first_provided_on,
+      lastProvidedOn: command.last_provided_on,
+      acquisition: command.acquisition,
+      optOutPublished: command.opt_out_published,
+      reason: command.reason,
+      retainUntil,
     })
+  }
+
+  /** 同じ冪等キーで送られた内容が、この版と同じか。保存の期限は計算した値なので比べない。 */
+  isSameAs(command: PrivacyProvisionValue) {
+    return sameJson(this, PrivacyProvisionEntity.from(command, this.retainUntil))
   }
 }

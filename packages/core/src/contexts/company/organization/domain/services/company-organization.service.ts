@@ -1,5 +1,5 @@
 import type { ReferencePeriod } from "@open-base/core/company/revision/domain/values/reference-period.value"
-import { projectOrganizationUnit } from "@open-base/core/company/organization/lib/organization-unit-projection"
+import { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -7,8 +7,6 @@ import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/v
 import { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { orgAssignmentTypes } from "@open-base/core/company/workforce/lib/org-assignment-type"
-import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 
 export class CompanyOrganizationService {
   private hasContainingOrganizationUnit(
@@ -42,7 +40,7 @@ export class CompanyOrganizationService {
       index.set(key, timeline)
     }
 
-    return (resource: ResourceRevisionValue, type: CompanyResourceType, id: string) => {
+    return (resource: ResourceRevisionValue, type: ResourceRevisionValue["type"], id: string) => {
       const timeline = index.get(JSON.stringify([resource.organizationId, type, id]))
 
       if (!timeline) {
@@ -75,7 +73,7 @@ export class CompanyOrganizationService {
 
   private activeResourcesOfType(
     resources: ReadonlyArray<ResourceRevisionValue>,
-    type: CompanyResourceType,
+    type: ResourceRevisionValue["type"],
   ): ReadonlyArray<ResourceRevisionValue> {
     return resources.filter((resource) => resource.type === type && resource.state === "active")
   }
@@ -107,7 +105,9 @@ export class CompanyOrganizationService {
       (resource) => resource.type === "organization-unit",
     )
 
-    const units = organizationUnitResources.map((resource) => projectOrganizationUnit(resource))
+    const units = organizationUnitResources.map((resource) =>
+      OrganizationUnitPeriodValue.fromResource(resource),
+    )
 
     if (units.some((unit) => unit === null)) {
       return new CompanyResourceValidationError("invalid_organization")
@@ -139,8 +139,7 @@ export class CompanyOrganizationService {
         employeeId === null ||
         employmentId === null ||
         organizationUnitId === null ||
-        assignmentType === null ||
-        !orgAssignmentTypes.includes(assignmentType as (typeof orgAssignmentTypes)[number]) ||
+        (assignmentType !== "PRIMARY" && assignmentType !== "CONCURRENT") ||
         !this.hasContainingOrganizationUnit(assignment, organizationUnitId, activeUnits)
       ) {
         return new CompanyResourceValidationError("invalid_organization")

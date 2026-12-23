@@ -3,8 +3,7 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { ReadShareholderRevisionsOn } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder-revisions-on"
-import { writtenResolutionInputSchema } from "@/api/http/governance/resolution-input"
-import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
+import { writtenResolutionInputSchema } from "@/api/http/governance/written-resolution-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -16,8 +15,11 @@ import { WrittenResolutionRepository } from "@open-base/core/governance/resoluti
 import { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
 import { ResolutionArticlesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-articles.repository"
 
+/** 会議体。株主総会（shareholders）、取締役会（board）、監査役会（audit_board）。 */
+const meetingBodySchema = z.enum(["shareholders", "board", "audit_board"])
+
 const querySchema = z.strictObject({
-  body: z.enum(meetingBodyRules.MEETING_BODIES).optional(),
+  body: meetingBodySchema.optional(),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })

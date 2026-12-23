@@ -1,11 +1,14 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { OrganizationalAuthorityCriterion } from "@open-base/core/company/organization/domain/values/organizational-authority-candidate.value"
 import type { WorkflowApproverMatch } from "@open-base/core/company/organization/domain/values/company-procedure-approver.value"
-import type { WorkflowApproverSelector } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
 import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organizational-authority-candidates.adapter"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
-function toCompanyCriterion(selector: WorkflowApproverSelector): OrganizationalAuthorityCriterion {
+type Criterion = Parameters<
+  ResolveOrganizationalAuthorityCandidatesAdapter["resolveOrganizationalAuthorityCandidates"]
+>[0]["criteria"][number]
+
+function toCompanyCriterion(selector: CompanyProcedureStep["approvers"][number]): Criterion {
   if (selector.type === "employee") {
     return { kind: "employee", employeeCode: selector.employee_code }
   }
@@ -23,7 +26,7 @@ function toCompanyCriterion(selector: WorkflowApproverSelector): OrganizationalA
 
 type ResolutionInput = {
   applicantEmployeeId: EmployeeId | null
-  selectors: ReadonlyArray<WorkflowApproverSelector>
+  selectors: ReadonlyArray<CompanyProcedureStep["approvers"][number]>
   resolvedAt: string
   targetDepartmentCode?: string | null
 }

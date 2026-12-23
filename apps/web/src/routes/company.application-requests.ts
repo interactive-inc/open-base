@@ -1,4 +1,4 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { submitSystemApplication } from "@/api/http/application-requests/submit-system-application"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
@@ -18,13 +18,9 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { jsonPayloadSchema } from "@/lib/json-payload-schema"
 import { ReadOrganizationUnitEmployeeIds } from "@open-base/core/company/organization/interface/queries/read-organization-unit-employee-ids"
-import {
-  DEFAULT_LIST_LIMIT,
-  MAX_LIST_LIMIT,
-  MAX_LIST_OFFSET,
-  toBoundedInt,
-} from "@/lib/to-bounded-int"
-import { zAppApplication, zAppApplicationAdminList } from "@/api/http/company/response-schemas"
+import { toListPage } from "@/lib/to-list-page"
+import { zAppApplication } from "@/api/http/application-requests/application-response.schema"
+import { zAppApplicationAdminList } from "@/api/http/application-requests/application-admin-list-response.schema"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toApplicationDecisionTarget } from "@/api/http/application-requests/to-application-decision-target"
 import { codeSchema } from "@open-base/core/lib/validation/code.schema"
@@ -50,18 +46,7 @@ export const GET = factory.createHandlers(
       throw new UnauthorizedError()
     }
     const query = c.req.valid("query")
-    const limit = toBoundedInt({
-      raw: query.limit,
-      fallback: DEFAULT_LIST_LIMIT,
-      min: 1,
-      max: MAX_LIST_LIMIT,
-    })
-    const offset = toBoundedInt({
-      raw: query.offset,
-      fallback: 0,
-      min: 0,
-      max: MAX_LIST_OFFSET,
-    })
+    const { limit, offset } = toListPage({ limit: query.limit, offset: query.offset })
     let employeeIds: ReadonlyArray<EmployeeId>
     if (query.scope === "department") {
       const departmentCode = query.department_code ?? null

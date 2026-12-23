@@ -8,9 +8,12 @@ import { expect, test } from "vitest"
 import { RecordShareClass } from "@open-base/core/governance/shareholder/application/record-share-class"
 import { RecordShareholder } from "@open-base/core/governance/shareholder/application/record-shareholder"
 import { RecordShareholderInspection } from "@open-base/core/governance/shareholder/application/record-shareholder-inspection"
-import type { ShareClassEntity } from "@open-base/core/governance/shareholder/domain/entities/share-class.entity"
-import type { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
-import type { ShareholderInspectionEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-inspection.entity"
+import { ShareClassValue } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
+import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
+import { ShareholderInspectionValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
+import { ShareClassEntity } from "@open-base/core/governance/shareholder/domain/entities/share-class.entity"
+import { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
+import { ShareholderInspectionEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-inspection.entity"
 import {
   inspectionOf,
   shareClassOf,
@@ -18,25 +21,27 @@ import {
   today,
 } from "@open-base/core/governance/shareholder/test/shareholder.test-support"
 
+const shareClass = (fields: ReturnType<typeof shareClassOf>) =>
+  new ShareClassEntity({ version: new ShareClassValue(fields) })
+
 /** 版を読む偽物。保存したものを返す。 */
-function versioned<
-  T extends { id: string; expected_revision: number },
-  E extends { id: string; baseRevision: number },
->(state: { latest?: T; replay?: { snapshot: T; revision: number } } = {}) {
+function versioned<E extends { id: string; revision: number }>(
+  state: { latest?: E; replay?: E } = {},
+) {
   const saved: E[] = []
   return {
     saved,
     load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
     save: async (entity: E) => {
       saved.push(entity)
-      return { id: entity.id, revision: entity.baseRevision + 1 }
+      return { id: entity.id, revision: entity.revision }
     },
   }
 }
 
 test("種類の版は記録済みの異動の最後の有効日を読んで確かめ、再送は保存済みの版を返す", async () => {
   const first = shareClassOf()
-  const classes = versioned<typeof first, ShareClassEntity>({ latest: first })
+  const classes = versioned({ latest: shareClass(first) })
   const next = { ...first, expected_revision: 1, issued_shares: 2000, effective_on: "2021-04-01" }
   const shareholderClassBeforeMovement = await new RecordShareClass(unitContext, {
     classesRepository: repositoryFake(ShareClassRepository, classes),
@@ -56,9 +61,7 @@ test("種類の版は記録済みの異動の最後の有効日を読んで確�
       }),
     }).execute({ ...next, key: "key" }),
   ).toEqual({ id: first.id, revision: 2 })
-  const replayed = versioned<typeof first, ShareClassEntity>({
-    replay: { snapshot: first, revision: 1 },
-  })
+  const replayed = versioned({ replay: shareClass(first) })
   const movements = { readLatestEffectiveOn: async () => null }
   expect(
     await new RecordShareClass(unitContext, {
@@ -86,7 +89,9 @@ test("種類の版は記録済みの異動の最後の有効日を読んで確�
 
 test("記載の版と請求の版は前の版を読んで確かめて保存する", async () => {
   const first = shareholderOf()
-  const shareholders = versioned<typeof first, ShareholderEntity>({ latest: first })
+  const shareholders = versioned({
+    latest: new ShareholderEntity({ version: new ShareholderChangeValue(first), recorded: null }),
+  })
   const shareholderKindFixed = await new RecordShareholder(unitContext, {
     shareholdersRepository: repositoryFake(ShareholderRepository, shareholders),
   }).execute({
@@ -99,7 +104,9 @@ test("記載の版と請求の版は前の版を読んで確かめて保存す�
   expect(shareholderKindFixed).toMatchObject({ code: "shareholder_kind_fixed" })
   expect(shareholders.saved).toEqual([])
   const received = inspectionOf()
-  const inspections = versioned<typeof received, ShareholderInspectionEntity>({ latest: received })
+  const inspections = versioned({
+    latest: new ShareholderInspectionEntity({ version: new ShareholderInspectionValue(received) }),
+  })
   const refused = {
     ...received,
     expected_revision: 1,

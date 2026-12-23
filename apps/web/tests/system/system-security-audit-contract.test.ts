@@ -1,8 +1,9 @@
 import { productionSources, sourceText } from "@tests/sources"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { describe, expect, test } from "vitest"
 
-const catalogPath = "packages/core/src/contexts/system/audit/lib/system-audit-action.ts"
+const catalogPath =
+  "packages/core/src/contexts/system/audit/domain/values/system-audit-action.value.ts"
 
 /** 認証・IAMの成功境界に監査を必須とするSystem table。 */
 const securityTables = Object.freeze({
@@ -51,10 +52,19 @@ function writtenSecurityTables(source: string): ReadonlyArray<string> {
     .map(([table]) => table)
 }
 
+/** 語彙はcatalogの外へ公開しないので、宣言から読み取る。 */
+function catalogActions(): ReadonlyArray<string> {
+  return [...sourceText(catalogPath).matchAll(/^ {2}\w+:\s*"([^"]+)",$/gmu)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1]],
+  )
+}
+
 describe("System audit action catalog", () => {
   test("actionは一意で監査語彙の形式に従う", () => {
-    const actions = Object.values(SYSTEM_AUDIT_ACTIONS)
+    const actions = catalogActions()
 
+    expect(actions).toContain(new SystemAuditActionValue({ name: "systemAuditList" }).value)
+    expect(actions.length).toBeGreaterThan(50)
     expect(new Set(actions).size).toBe(actions.length)
     for (const action of actions) {
       expect(action).toMatch(/^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/u)
@@ -62,7 +72,7 @@ describe("System audit action catalog", () => {
   })
 
   test("System本体はaction文字列を直接書かずcatalogだけを参照する", () => {
-    const actions = new Set<string>(Object.values(SYSTEM_AUDIT_ACTIONS))
+    const actions = new Set<string>(catalogActions())
     const violations = securitySources()
       .filter(({ path }) => path !== catalogPath)
       .flatMap(({ path, source }) =>

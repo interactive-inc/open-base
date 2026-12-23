@@ -1,34 +1,29 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  healthDesignationRules,
-  type HealthDesignation,
-  type HealthDesignationChange,
-  type HealthDesignationStatus,
-} from "@open-base/core/safety/health/lib/health-designation-rules"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { HealthDesignationValue } from "@open-base/core/safety/health/domain/values/health-designation.value"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
-
-/** 書き込みの前に読む、指定の最新の版。 */
-export type HealthDesignationState = Readonly<{
-  designation: HealthDesignation
-  revision: number
-  recordedAt: string
-  actorAccountId: string
-}>
 
 type Transition = Readonly<{
-  from: ReadonlyArray<HealthDesignationStatus | null>
-  to: HealthDesignationStatus | "unchanged"
+  from: ReadonlyArray<HealthDesignationValue["status"] | null>
+  to: HealthDesignationValue["status"] | "unchanged"
 }>
 
 /** 変更の種類ごとの、前の状態と後の状態。受諾は状態を変えず、受諾した日だけを決める。 */
-const TRANSITIONS: Readonly<Record<HealthDesignationChange["type"], Transition>> = {
+const TRANSITIONS: Readonly<Record<HealthDesignationValue["change"]["type"], Transition>> = {
   proposed: { from: [null], to: "proposed" },
   withdrawn: { from: ["proposed"], to: "withdrawn" },
   designated: { from: ["proposed"], to: "designated" },
   acknowledged: { from: ["designated"], to: "unchanged" },
   released: { from: ["designated"], to: "released" },
 }
+
+/** 版を記録する日、人、確かめた承認。 */
+type RecordContext = Readonly<{
+  today: string
+  actorEmployeeId: string
+  decidedByHuman: boolean
+  approval: ApprovedSubmission | null
+}>
 
 type Props = Readonly<{
   id: string
@@ -38,7 +33,7 @@ type Props = Readonly<{
   scopes: ("checkup" | "interview" | "stress_check")[]
   status: "proposed" | "withdrawn" | "designated" | "released"
   acknowledgedOn: string | null
-  change: HealthDesignationChange
+  change: HealthDesignationValue["change"]
   reason: string
 }>
 
@@ -71,29 +66,83 @@ export class HealthDesignationEntity {
     Object.freeze(this)
   }
 
-  /** 担当者として健康の記録を読める指定か。指定を受けて本人が受諾し、まだ解除していない指定に限る。 */
-  static isEffective(designation: Pick<HealthDesignation, "status" | "acknowledged_on">) {
-    return designation.status === "designated" && designation.acknowledged_on !== null
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: HealthDesignationValue): HealthDesignationEntity {
+    return new HealthDesignationEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      employeeId: command.employee_id,
+      role: command.role,
+      scopes: command.scopes,
+      status: command.status,
+      acknowledgedOn: command.acknowledged_on,
+      change: command.change,
+      reason: command.reason,
+    })
   }
 
-  static change(
-    current: HealthDesignationState | null,
-    input: HealthDesignation,
-    context: Readonly<{
-      today: string
-      actorEmployeeId: string
-      decidedByHuman: boolean
-      approval: ApprovedSubmission | null
-    }>,
+  /** 最初の版を記録する。最初の版は案に限る。 */
+  static open(
+    command: HealthDesignationValue,
+    context: RecordContext,
   ): HealthDesignationEntity | ApplicationError {
-    const next = Object.freeze(healthDesignationRules.healthDesignationSchema.parse(input))
+    return HealthDesignationEntity.advance(null, command, context)
+  }
 
+  /** この版の次の版を記録する。 */
+  revise(
+    command: HealthDesignationValue,
+    context: RecordContext,
+  ): HealthDesignationEntity | ApplicationError {
+    return HealthDesignationEntity.advance(this, command, context)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 担当者として健康の記録を読める指定か。指定を受けて本人が受諾し、まだ解除していない指定に限る。 */
+  get isEffective() {
+    return this.status === "designated" && this.acknowledgedOn !== null
+  }
+
+  /**
+   * 担当者の指定を判断する申請の本文。案の版のときだけ返し、それ以外は null。案を書いた版を指すので、判断する内容が一つに
+   * 決まる。`health_terms` は判断の画面に出す要約で、指定する従業員、立場、受け持つ範囲だけを載せ、健康の記録は載せない。
+   */
+  get approvalPayload() {
+    if (this.status !== "proposed") {
+      return null
+    }
+
+    return {
+      health_action: "designate" as const,
+      health_designation_id: this.id,
+      health_designation_revision: this.revision,
+      health_terms: JSON.stringify({
+        employee_id: this.employeeId,
+        role: this.role,
+        scopes: this.scopes,
+      }),
+    }
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: HealthDesignationValue) {
+    return sameJson(this, HealthDesignationEntity.from(command))
+  }
+
+  private static advance(
+    previous: HealthDesignationEntity | null,
+    command: HealthDesignationValue,
+    context: RecordContext,
+  ): HealthDesignationEntity | ApplicationError {
     if (!context.decidedByHuman) {
       return new ForbiddenError("health_designation_human_required")
     }
 
-    const previous = current?.designation ?? null
-    const transition = TRANSITIONS[next.change.type]
+    const transition = TRANSITIONS[command.change.type]
 
     if (!transition.from.includes(previous?.status ?? null)) {
       return new ConflictError("health_designation_transition_invalid")
@@ -101,58 +150,45 @@ export class HealthDesignationEntity {
 
     const expected = transition.to === "unchanged" ? previous?.status : transition.to
 
-    if (next.status !== expected) {
+    if (command.status !== expected) {
       return new ConflictError("health_designation_transition_invalid")
     }
 
     if (
       previous &&
-      (previous.employee_id !== next.employee_id ||
-        previous.role !== next.role ||
-        JSON.stringify(previous.scopes) !== JSON.stringify(next.scopes))
+      (previous.employeeId !== command.employee_id ||
+        previous.role !== command.role ||
+        JSON.stringify(previous.scopes) !== JSON.stringify(command.scopes))
     ) {
       return new ConflictError("health_designation_content_fixed")
     }
 
-    const acknowledging = next.change.type === "acknowledged"
-    const acknowledgedOn = acknowledging ? context.today : (previous?.acknowledged_on ?? null)
+    const acknowledging = command.change.type === "acknowledged"
+    const acknowledgedOn = acknowledging ? context.today : (previous?.acknowledgedOn ?? null)
 
     if (
-      next.acknowledged_on !== acknowledgedOn ||
-      (acknowledging && previous?.acknowledged_on !== null)
+      command.acknowledged_on !== acknowledgedOn ||
+      (acknowledging && previous?.acknowledgedOn !== null)
     ) {
       return new ConflictError("health_designation_acknowledgment_invalid")
     }
 
-    if (acknowledging && context.actorEmployeeId !== next.employee_id) {
+    if (acknowledging && context.actorEmployeeId !== command.employee_id) {
       return new ForbiddenError("health_designation_acknowledger_mismatch")
     }
 
-    if (next.change.type === "designated") {
-      const payload =
-        previous && current
-          ? healthApprovalRules.healthApprovalPayloadOf(previous, current.revision)
-          : null
+    if (command.change.type === "designated") {
+      const payload = previous?.approvalPayload ?? null
 
       if (!context.approval || !payload) {
         return new ConflictError("health_designation_approval_required")
       }
 
-      if (!context.approval.matches(next.change.application_number, payload)) {
+      if (!context.approval.matches(command.change.application_number, payload)) {
         return new ConflictError("health_designation_approval_mismatch")
       }
     }
 
-    return new HealthDesignationEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      employeeId: next.employee_id,
-      role: next.role,
-      scopes: next.scopes,
-      status: next.status,
-      acknowledgedOn: next.acknowledged_on,
-      change: next.change,
-      reason: next.reason,
-    })
+    return HealthDesignationEntity.from(command)
   }
 }

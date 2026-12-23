@@ -1,14 +1,12 @@
-import { projectOrganizationUnit } from "@open-base/core/company/organization/lib/organization-unit-projection"
+import { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
 import { describe, expect, test } from "vitest"
-import {
-  ResourceRevisionValue,
-  type ResourceRevisionInput,
-} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const employee = {
-  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+  organizationId: CompanyOrganizationIdValue.DEFAULT,
   type: "employee",
   id: "employee:1",
   revision: 1,
@@ -16,7 +14,7 @@ const employee = {
   effectiveFrom: CalendarDateValue.restore("2026-01-01"),
   effectiveTo: null,
   attributes: { personId: "person:1", employeeCode: "E001" },
-} as const satisfies ResourceRevisionInput
+} as const satisfies CompanyResourceDraft
 
 describe("ResourceRevisionValue", () => {
   test("opaque IDと半開期間を持つイミュータブルEntityを生成する", () => {
@@ -62,7 +60,7 @@ describe("ResourceRevisionValue", () => {
       return
     }
 
-    expect(projectOrganizationUnit(resource)).toEqual(
+    expect(OrganizationUnitPeriodValue.fromResource(resource)).toEqual(
       expect.objectContaining({
         code: "ROOT",
         kind: "COMPANY",
@@ -212,7 +210,7 @@ describe("ResourceRevisionValue", () => {
           decisionRule: "majority",
         },
       },
-    ] as const satisfies ReadonlyArray<ResourceRevisionInput>
+    ] as const satisfies ReadonlyArray<CompanyResourceDraft>
 
     expect(
       resources

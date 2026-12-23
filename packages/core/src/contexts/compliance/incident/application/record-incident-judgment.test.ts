@@ -9,10 +9,11 @@ import { RecordIncidentJudgment } from "@open-base/core/compliance/incident/appl
 import { incidentsOf } from "@open-base/core/compliance/incident/test/application.test-support"
 import type { IncidentJudgmentEntity } from "@open-base/core/compliance/incident/domain/entities/incident-judgment.entity"
 import {
+  failureOf,
   incidentOf,
   judgmentOf,
   now,
-  failureOf,
+  savedJudgmentOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const incident = incidentOf()
@@ -21,7 +22,7 @@ function fake(
   state: {
     incident?: IncidentChange | null
     latest?: IncidentJudgmentChange
-    replay?: { snapshot: IncidentJudgmentChange; revision: number }
+    replay?: IncidentJudgmentChange
   } = {},
 ) {
   const saved: IncidentJudgmentEntity[] = []
@@ -31,7 +32,10 @@ function fake(
       incidentsOf(state.incident === undefined ? incident : state.incident),
     ),
     judgmentsRepository: repositoryFake(IncidentJudgmentRepository, {
-      load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
+      load: async () => ({
+        replay: state.replay ? savedJudgmentOf(state.replay) : null,
+        latest: state.latest ? savedJudgmentOf(state.latest) : null,
+      }),
       save: async (judgment: IncidentJudgmentEntity) => {
         saved.push(judgment)
         return {
@@ -95,7 +99,7 @@ test("人の本人でなければ、事故が無ければ、理由の無い変�
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
   const first = judgmentOf(incident.id)
-  const { context } = fake({ replay: { snapshot: first, revision: 1 } })
+  const { context } = fake({ replay: first })
   expect(
     await new RecordIncidentJudgment(unitContext, context).execute({
       ...first,

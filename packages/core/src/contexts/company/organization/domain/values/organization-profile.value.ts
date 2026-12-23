@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
+import type { OrganizationProfileVersionValue } from "@open-base/core/company/organization/domain/values/organization-profile-version.value"
 
 const schema = z
   .object({
@@ -8,11 +8,10 @@ const schema = z
     locale: z.string().nullable(),
     timeZone: z.string().nullable(),
     fiscalYearStartMonth: z.number().int().min(1).max(12).nullable(),
-    version: organizationProfileVersionSchema,
     sourceJson: z.string(),
   })
   .readonly()
-type Props = z.infer<typeof schema>
+type Props = z.infer<typeof schema> & Readonly<{ version: OrganizationProfileVersionValue }>
 
 /** 表示した会社情報と、その時点・版・移行前の情報を固定する。 */
 export class OrganizationProfileValue {
@@ -21,7 +20,7 @@ export class OrganizationProfileValue {
   readonly locale
   readonly timeZone
   readonly fiscalYearStartMonth
-  readonly version
+  readonly version: OrganizationProfileVersionValue
   readonly sourceJson
   private constructor(props: Props) {
     this.name = props.name
@@ -33,9 +32,11 @@ export class OrganizationProfileValue {
     this.sourceJson = props.sourceJson
     Object.freeze(this)
   }
-  static create(value: unknown): OrganizationProfileValue | Error {
-    const parsed = schema.safeParse(value)
+  static create(props: Props): OrganizationProfileValue | Error {
+    const parsed = schema.safeParse(props)
 
-    return parsed.success ? new OrganizationProfileValue(parsed.data) : parsed.error
+    return parsed.success
+      ? new OrganizationProfileValue({ ...parsed.data, version: props.version })
+      : parsed.error
   }
 }

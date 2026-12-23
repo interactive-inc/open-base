@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { whistleblowingFollowUpRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-follow-up-rules"
+import { whistleblowingFollowUpInputSchema } from "@/api/http/compliance/whistleblowing-follow-up-input"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -13,7 +13,7 @@ import { WhistleblowingFollowUpLimitAdapter } from "@open-base/core/compliance/w
 
 // @authorization public - 確認の番号のハッシュで通報を探して状態と通報者への通知だけを返し、情報を足し、誤った番号は時刻だけを数えて上限で断り、送った人を残さない
 export const POST = factory.createHandlers(
-  zValidator("json", whistleblowingFollowUpRules.schema),
+  zValidator("json", whistleblowingFollowUpInputSchema),
   async (c) => {
     const header = c.req.header("idempotency-key")
     const key = header === undefined ? null : z.uuid().lowercase().safeParse(header)

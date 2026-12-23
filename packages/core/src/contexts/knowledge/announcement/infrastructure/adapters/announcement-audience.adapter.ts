@@ -3,11 +3,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
-import type { AnnouncementAudience } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
-import {
-  SelectAnnouncementRecipientsService,
-  type AnnouncementCandidate,
-} from "@open-base/core/knowledge/announcement/domain/services/select-announcement-recipients.service"
+import type { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
+import { SelectAnnouncementRecipientsService } from "@open-base/core/knowledge/announcement/domain/services/select-announcement-recipients.service"
 
 const selectAnnouncementRecipientsService = new SelectAnnouncementRecipientsService()
 
@@ -21,10 +18,10 @@ const MAX_CANDIDATES = 5000
  */
 export class AnnouncementAudienceAdapter {
   constructor(private readonly c: Context) {}
-  async resolve(audience: AnnouncementAudience, date: string) {
+  async resolve(audience: AnnouncementChangeValue["audience"], date: string) {
     const today = CalendarDateValue.restore(date)
     const directory = new CompanyEmployeeDirectory(this.c)
-    const candidates: AnnouncementCandidate[] = []
+    const candidates: { employeeId: string; organizationUnitId: string | null }[] = []
 
     for (let offset = 0; ; offset += PAGE) {
       const page = await directory.list(

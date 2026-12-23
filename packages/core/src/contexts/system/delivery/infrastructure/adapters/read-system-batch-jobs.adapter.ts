@@ -1,12 +1,14 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemBatchJobStatus } from "@open-base/core/system/delivery/lib/system-batch-job-status"
+
+/** runtimeに依存しない実行状態。ほかの値はDBの制約が保存を拒む。 */
+type Status = "running" | "completed" | "failed"
 
 type SystemBatchJobView = Readonly<{
   id: string
   name: string
-  status: SystemBatchJobStatus
+  status: Status
   startedAt: Date | null
   finishedAt: Date | null
   message: string | null
@@ -41,7 +43,7 @@ export class ReadSystemBatchJobsAdapter {
         ).all<{
           id: string
           name: string
-          status: SystemBatchJobStatus
+          status: Status
           started_at: number | null
           finished_at: number | null
           message: string | null

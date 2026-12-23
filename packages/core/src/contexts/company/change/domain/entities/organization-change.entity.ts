@@ -1,18 +1,35 @@
-import {
-  CompanyChangeValue,
-  type CompanyChangeInput,
-} from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
   CompanyResourceValidationError,
   CompanyForbiddenError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { basicWorkforceResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { OrganizationChangeValue } from "@open-base/core/company/organization/domain/values/organization-change.value"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
+
+/** 利用者が送った変更。記録する人は、送られた値ではなく認証した主体から決める。 */
+type CompanyChangeRequest = Readonly<{
+  commandId: string
+  expectedRevision: number
+  reason: string
+  recordedAt: number
+  evidenceReferences?: ReadonlyArray<EvidenceReference>
+  corrections?: ReadonlyArray<CompanyResourceCorrection>
+  resources: ReadonlyArray<CompanyResourceDraft>
+}>
 
 type Props = Readonly<{ entry: CompanyChangeValue }>
 
 export class OrganizationChangeEntity {
+  /** 組織を変える資格が無くても、従業員の編集の資格だけで訂正できる種別。 */
+  private static readonly basicWorkforceTypes: readonly string[] = [
+    "person",
+    "employee",
+    "employment",
+  ]
+
   readonly #entry: CompanyChangeValue
   readonly commandId: string
   readonly organizationId: string
@@ -28,7 +45,7 @@ export class OrganizationChangeEntity {
     return this.#entry
   }
 
-  static apply(actor: CompanyActorValue, change: Omit<CompanyChangeInput, "actorAccountId">) {
+  static apply(actor: CompanyActorValue, change: CompanyChangeRequest) {
     const organizationId = change.resources[0]?.organizationId ?? ""
     const props = { ...change, actorAccountId: actor.accountId }
     const identities = new Set<string>()
@@ -58,7 +75,10 @@ export class OrganizationChangeEntity {
     })
 
     const basicWorkforceUpdateOnly = change.resources.every((resource) => {
-      if (!basicWorkforceResourceTypes.includes(resource.type) || resource.revision <= 1) {
+      if (
+        !OrganizationChangeEntity.basicWorkforceTypes.includes(resource.type) ||
+        resource.revision <= 1
+      ) {
         return false
       }
 

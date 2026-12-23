@@ -7,7 +7,6 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireHealthHandler } from "@/api/http/safety/require-health-handler"
-import { HealthRetention } from "@open-base/core/safety/health/lib/health-retention"
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
 
 const params = z.strictObject({ record: z.uuid().lowercase() })
@@ -25,15 +24,8 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   if (record instanceof ApplicationError) {
     throw toHttpException(record)
   }
-  const latest = record?.versions[0]
-  if (!record || !latest) {
+  if (!record) {
     throw new HTTPException(404, { message: "health_record_not_found" })
   }
-  return c.json({
-    ...record,
-    /** 医師の意見を聴く日の目安。健康診断だけが持ち、遅れを判定しない。 */
-    opinion_due_on: latest.type === "checkup" ? HealthRetention.checkupOpinionDueOn(latest) : null,
-    /** 記録を保存する最後の日。期間の定めが無ければ null。 */
-    retain_until: HealthRetention.healthRetainUntil(latest.type, latest.recorded_on),
-  })
+  return c.json(record)
 })

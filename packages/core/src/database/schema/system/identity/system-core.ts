@@ -1,6 +1,4 @@
-import type { AccountStatus } from "@open-base/core/system/identity/lib/account-status"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { IdentityProvider } from "@open-base/core/system/identity/lib/identity-provider"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
@@ -11,7 +9,7 @@ export const systemAccounts = sqliteTable(
     id: text("id").primaryKey().$type<AccountId>(),
     /** 主キーを UUID へ移す前の値。移行前の記録を現在の行へ辿るために残す。 */
     legacyId: text("legacy_id").unique(),
-    status: text("status").notNull().$type<AccountStatus>(),
+    status: text("status").notNull().$type<"active" | "suspended" | "locked">(),
     tokenVersion: integer("token_version").notNull().default(0),
     closedAt: integer("closed_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -37,7 +35,9 @@ export const systemIdentityBindings = sqliteTable(
     accountId: text("account_id")
       .notNull()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
-    provider: text("provider").notNull().$type<IdentityProvider>(),
+    provider: text("provider")
+      .notNull()
+      .$type<"password" | "passkey" | "google" | "github" | "oidc">(),
     subject: text("subject").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     activatedAt: integer("activated_at", { mode: "timestamp_ms" }),

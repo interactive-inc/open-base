@@ -1,11 +1,14 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-machine-credential.repository"
 import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-principal.repository"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
 const adminActor = zAccountId.parse(testAccountId("guard-admin-actor"))

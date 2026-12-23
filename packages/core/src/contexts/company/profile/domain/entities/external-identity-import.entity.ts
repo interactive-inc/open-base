@@ -1,10 +1,12 @@
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { identitySubjectSchema } from "@open-base/core/system/identity/lib/identity-subject"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/iam-role"
+import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
+
+const iamRoleIdSchema = z.uuid().brand<"IamRoleId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const schema = z
   .object({
@@ -19,7 +21,12 @@ const schema = z
       .array(
         z
           .object({
-            subject: identitySubjectSchema,
+            subject: z
+              .string()
+              .refine(
+                (value): boolean =>
+                  IdentitySubjectValue.create(value) instanceof IdentitySubjectValue,
+              ),
             sourceRevision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
             email: z.email().max(254),
             name: z.string().trim().min(1).max(200),
@@ -44,22 +51,14 @@ const schema = z
   .strict()
   .readonly()
 
-export type ExternalIdentityImportInput = z.input<typeof schema>
-export type ExternalIdentityImportItem = z.output<typeof schema>["identities"][number]
-
-type Props = Readonly<{
-  commandId: string
-  expectedRevision: number
-  reason: string
-  identities: readonly ExternalIdentityImportItem[]
-}>
+type Props = z.output<typeof schema>
 
 /** 外部の版を持つidentity同期。新しい雇用の開始日・区分は入力された事実だけを使う。 */
 export class ExternalIdentityImportEntity {
-  readonly commandId
-  readonly expectedRevision
-  readonly reason
-  readonly identities
+  readonly commandId: Props["commandId"]
+  readonly expectedRevision: Props["expectedRevision"]
+  readonly reason: Props["reason"]
+  readonly identities: Props["identities"]
 
   private constructor(props: Props) {
     this.commandId = props.commandId
@@ -122,6 +121,6 @@ export class ExternalIdentityImportEntity {
 
     const digest = await ProposalDigestValue.create(canonical)
 
-    return digest instanceof Error ? digest : digest.toString()
+    return digest.value
   }
 }

@@ -1,15 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
-import {
-  inventoryItemInputSchema,
-  inventoryLocationInputSchema,
-  inventoryMovementInputSchema,
-  inventoryStocktakeInputSchema,
-} from "@/api/http/commerce/inventory-input"
+import { inventoryItemInputSchema } from "@/api/http/commerce/inventory-item-input"
+import { inventoryLocationInputSchema } from "@/api/http/commerce/inventory-location-input"
+import { inventoryMovementInputSchema } from "@/api/http/commerce/inventory-movement-input"
+import { inventoryStocktakeInputSchema } from "@/api/http/commerce/inventory-stocktake-input"
 
 /** 在庫の品目、置き場、入出庫、棚卸と、入出庫から計算する在庫の数と評価額。 */
 export function registerInventoryTools(server: McpServer) {
@@ -24,14 +22,14 @@ export function registerInventoryTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/inventory/items", { query })),
   )
   server.tool(
     "inventory_item_save",
     "Register or amend an inventory item only with explicit user intent. Expected revision 0 registers it. The offering revision must exist as goods in the offering catalog, and the caller must be allowed to read offerings. The reason is optional. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: inventoryItemInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/commerce/inventory/items", {
@@ -45,7 +43,7 @@ export function registerInventoryTools(server: McpServer) {
     "inventory_item_delete",
     "Delete an inventory item with all its versions only with explicit user intent. An item that any movement or stocktake refers to is refused; discontinue it instead. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/commerce/inventory/items/${segment(id)}`, {
@@ -64,14 +62,14 @@ export function registerInventoryTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/inventory/locations", { query })),
   )
   server.tool(
     "inventory_location_save",
     "Register, amend or close a storage location only with explicit user intent. Expected revision 0 registers it. A location that still holds stock cannot be closed. The reason is optional. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: inventoryLocationInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/commerce/inventory/locations", {
@@ -85,7 +83,7 @@ export function registerInventoryTools(server: McpServer) {
     "inventory_location_delete",
     "Delete a storage location with all its versions only with explicit user intent. A location that any movement or stocktake refers to is refused; close it instead. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/commerce/inventory/locations/${segment(id)}`, {
@@ -105,14 +103,14 @@ export function registerInventoryTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/inventory/movements", { query })),
   )
   server.tool(
     "inventory_movement_record",
     "Record one receipt, issue, transfer or adjustment only with explicit user intent. Movements cannot be amended or deleted; correct a mistake by recording the opposite movement. A receipt may refer to a received purchase and an issue to a confirmed order. Stock below zero is refused unless the item allows it, and dates covered by a fixed stocktake are closed. Adjustments from a stocktake are created only by fixing it with inventory_stocktake_save. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: inventoryMovementInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/commerce/inventory/movements", {
@@ -132,14 +130,14 @@ export function registerInventoryTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/inventory/stocktakes", { query })),
   )
   server.tool(
     "inventory_stocktake_save",
     "Record or fix a stocktake of one location on one date only with explicit user intent. The first revision must be counting. Status fixed cannot be undone: it names a new adjustment_id, records the difference from the book quantity as an adjustment in the same save, and closes the counted location up to that date. Correct a fixed stocktake with a further fixed version that names another adjustment_id. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: inventoryStocktakeInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/commerce/inventory/stocktakes", {
@@ -157,7 +155,7 @@ export function registerInventoryTools(server: McpServer) {
       item_id: z.uuid().optional(),
       location_id: z.uuid().optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/inventory/on-hand", { query })),
   )
   server.tool(
@@ -169,7 +167,7 @@ export function registerInventoryTools(server: McpServer) {
       period_starts_on: z.iso.date().optional(),
       opening_amount_yen: z.number().int().min(0).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/inventory/valuation", { query })),
   )
 }

@@ -1,15 +1,10 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
-import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
+import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
-import {
-  ObjectiveVisibilityService,
-  type ObjectiveViewer,
-} from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-
-const objectiveVisibilityService = new ObjectiveVisibilityService()
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/values/objective-viewer.value"
 
 type Deps = Readonly<{
   objectivesRepository: ObjectiveRepository
@@ -52,71 +47,65 @@ export class RecordObjective {
   }
 
   async execute(props: Props) {
-    const command = {
-      ...omitKeys(props, ["viewer", "isOrganizationActive", "activeEmployeeIds", "key"]),
+    const command = new ObjectiveChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      level: props.level,
+      title: props.title,
+      description: props.description,
+      organization_id: props.organization_id,
+      owner_id: props.owner_id,
+      starts_on: props.starts_on,
+      ends_on: props.ends_on,
+      parent: props.parent,
       visibility: props.visibility ?? { organization: false, viewer_ids: [] },
-    }
+      action: props.action,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.objectivesRepository.load(command.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["created_by", "status"])
-
-      return sameJson(stored, command)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const objective = ObjectiveEntity.change(loaded.latest, command, {
-      employeeId: props.viewer.employeeId,
-    })
+    const context = { employeeId: props.viewer.employeeId }
+
+    const objective = loaded.latest
+      ? loaded.latest.change(command, context)
+      : ObjectiveEntity.open(command, context)
 
     if (objective instanceof ApplicationError) {
       return objective
     }
 
-    if (objective.checksOrganization && !props.isOrganizationActive) {
+    const previous = loaded.latest?.version ?? null
+
+    if (command.changesOrganization(previous) && !props.isOrganizationActive) {
       return new ConflictError("objective_organization_unavailable")
     }
 
-    if (objective.checksOwner && !props.activeEmployeeIds.has(command.owner_id)) {
+    if (command.changesOwner(previous) && !props.activeEmployeeIds.has(command.owner_id)) {
       return new ConflictError("objective_owner_unavailable")
     }
 
-    if (objective.addedViewers.some((id) => !props.activeEmployeeIds.has(id))) {
+    if (command.addedViewers(previous).some((id) => !props.activeEmployeeIds.has(id))) {
       return new ConflictError("objective_viewer_unavailable")
     }
 
-    const chain =
-      objective.checksParent && command.parent
-        ? await this.deps.objectivesRepository.ancestors(command.parent.id)
-        : []
-
-    if (objective.checksParent && command.parent) {
-      const parent = chain[0]
-
-      if (
-        !parent ||
-        parent.revision !== command.parent.revision ||
-        parent.snapshot.status !== "active" ||
-        !objectiveVisibilityService.canViewObjective(parent.snapshot, props.viewer)
-      ) {
-        return new ConflictError("objective_parent_unavailable")
-      }
-
-      if (chain.some((step) => step.snapshot.id === command.id)) {
-        return new ConflictError("objective_parent_cycle")
-      }
-
-      if (chain.length >= objectiveFieldsRules.MAX_OBJECTIVE_DEPTH) {
-        return new ConflictError("objective_hierarchy_too_deep")
-      }
+    if (!command.parent || !command.changesParent(previous)) {
+      return this.deps.objectivesRepository.save(objective, props.key, [])
     }
 
-    return this.deps.objectivesRepository.save(
-      objective,
-      props.key,
-      chain.map((step) => ({ id: step.snapshot.id, revision: step.revision })),
-    )
+    const ancestors = await this.deps.objectivesRepository.ancestors(command.parent.id)
+    const failure = objective.parentFailure(ancestors, props.viewer)
+
+    if (failure) {
+      return failure
+    }
+
+    return this.deps.objectivesRepository.save(objective, props.key, ancestors)
   }
 }

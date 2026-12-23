@@ -5,11 +5,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
-import type {
-  SystemWorkflowDecisionPersistence,
-  SystemWorkflowDecisionResult,
-  SystemWorkflowWriter,
-} from "@open-base/core/system/workflow/lib/system-workflow-writer"
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/services/system-workflow-writer.service"
 
 type DecisionStateRow = Readonly<{
   case_status: "pending" | "approved" | "rejected" | "returned"
@@ -266,8 +262,8 @@ export class SystemWorkflow {
 
   async decide(
     options: OperationOptions,
-    input: SystemWorkflowDecisionPersistence,
-  ): Promise<SystemWorkflowDecisionResult | Error> {
+    input: Parameters<SystemWorkflowWriter["decide"]>[0],
+  ): ReturnType<SystemWorkflowWriter["decide"]> {
     const database = this.c.env.DB
 
     try {
@@ -423,7 +419,7 @@ export class SystemWorkflow {
   }
 
   private prepareNextTaskStatements(
-    input: SystemWorkflowDecisionPersistence,
+    input: Parameters<SystemWorkflowWriter["decide"]>[0],
   ): ReadonlyArray<D1PreparedStatement> {
     if (input.nextTask === null) {
       return []

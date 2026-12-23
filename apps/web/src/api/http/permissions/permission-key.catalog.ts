@@ -1,3 +1,4 @@
+import type { API_COMPOSITION_PERMISSION_ENTRIES } from "@/api/http/permissions/api-composition-permission-entry.catalog"
 import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/permissions"
 import { COLLECTION_PERMISSION_KEYS } from "@open-base/core/app/collection/permissions"
 import { ROUTINE_PERMISSION_KEYS } from "@open-base/core/work/routine/permissions"
@@ -52,15 +53,15 @@ import { QUOTATION_PERMISSION_KEYS } from "@open-base/core/commerce/quotation/pe
 import { ACTIVITY_PERMISSION_KEYS } from "@open-base/core/commerce/activity/permissions"
 import { OPPORTUNITY_PERMISSION_KEYS } from "@open-base/core/commerce/opportunity/permissions"
 import { OFFERING_PERMISSION_KEYS } from "@open-base/core/catalog/offering/permissions"
-import { API_COMPOSITION_PERMISSION_KEYS } from "@/api/http/permissions/api-composition-permission-key.catalog"
-import { SYSTEM_FEATURE_PERMISSION_KEYS } from "@open-base/core/system/authorization/lib/system-feature-permission-key"
-import { SYSTEM_PERMISSION_KEYS } from "@open-base/core/system/authorization/lib/system-permission-key"
+import {
+  SYSTEM_FEATURE_PERMISSION_KEYS,
+  SYSTEM_PERMISSION_KEYS,
+} from "@open-base/core/system/authorization/permissions"
 
 /** 各bounded contextが所有する権限語彙を、APIとDB投影のために合成する。 */
 const PERMISSION_KEYS = [
   ...SYSTEM_PERMISSION_KEYS,
   ...SYSTEM_FEATURE_PERMISSION_KEYS,
-  ...API_COMPOSITION_PERMISSION_KEYS,
   ...REVIEW_PERMISSION_KEYS,
   ...COLLECTION_PERMISSION_KEYS,
   ...ROUTINE_PERMISSION_KEYS,
@@ -115,4 +116,6 @@ const PERMISSION_KEYS = [
   ...OFFERING_PERMISSION_KEYS,
 ] as const
 
-export type PermissionKey = (typeof PERMISSION_KEYS)[number]
+export type PermissionKey =
+  | (typeof PERMISSION_KEYS)[number]
+  | (typeof API_COMPOSITION_PERMISSION_ENTRIES)[number]["key"]

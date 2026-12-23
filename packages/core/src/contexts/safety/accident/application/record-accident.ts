@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AccidentRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccidentEntity } from "@open-base/core/safety/accident/domain/entities/accident.entity"
+import { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
 
 type Deps = Readonly<{
   accidentsRepository: AccidentRepository
@@ -40,11 +41,14 @@ export class RecordAccident {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "isEmployeeRegistered", "today"])
+    const command = new AccidentChangeValue(
+      omitKeys(props, ["key", "isEmployeeRegistered", "today"]),
+    )
+
     const loaded = await this.deps.accidentsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, change)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -53,9 +57,13 @@ export class RecordAccident {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const accident = AccidentEntity.change(loaded.state?.accident ?? null, change, {
+    const context = {
       today: props.today,
-    })
+    }
+
+    const accident = loaded.state
+      ? loaded.state.change(command, context)
+      : AccidentEntity.open(command, context)
 
     if (accident instanceof ApplicationError) {
       return accident

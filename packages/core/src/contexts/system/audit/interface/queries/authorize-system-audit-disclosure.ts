@@ -7,7 +7,7 @@ import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 
-export type PreparedSystemAuditDisclosure = Readonly<{
+type PreparedDisclosure = Readonly<{
   value: SystemAuditDisclosureValue
   assertions: ReadonlyArray<D1PreparedStatement>
 }>
@@ -35,7 +35,7 @@ export class AuthorizeSystemAuditDisclosure {
       purpose: string | null
       now: Date
     }>,
-  ): Promise<PreparedSystemAuditDisclosure | SystemAuditDisclosureError> {
+  ): Promise<PreparedDisclosure | SystemAuditDisclosureError> {
     if (
       !z.uuid().safeParse(input.accountId).success ||
       !permissionKeySchema.safeParse(input.permission).success ||

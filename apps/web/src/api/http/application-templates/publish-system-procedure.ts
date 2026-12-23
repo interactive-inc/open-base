@@ -1,5 +1,5 @@
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
-import type { CompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import type { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/publish-system-procedure"
@@ -15,7 +15,7 @@ export async function publishSystemProcedure(
     category: string
     description: string | null
     schemaJson: unknown
-    policy: CompanyProcedureDecisionPolicy
+    policy: CompanyProcedureDecisionValue
     completionOperationKey: string | null
   }>,
 ): Promise<ProcedureDefinitionEntity | Error> {

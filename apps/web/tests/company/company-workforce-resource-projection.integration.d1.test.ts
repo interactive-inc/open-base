@@ -6,12 +6,12 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { drizzle } from "drizzle-orm/d1"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/queries/company-employment-resource-history"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
@@ -32,15 +32,22 @@ import {
 import { GET as GET_EMPLOYMENTS, POST as POST_EMPLOYMENTS } from "@/routes/company.employments"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { z } from "zod"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
-const employeeId = restoreOpaqueWorkforceId(
+type PersonnelActionInput = PersonnelActionInputValue["action"]
+
+const zAccountId = z.uuid().brand<"AccountId">()
+
+const employeeId = WorkforceIdValue.restoreOpaque(
   "employee",
-  companyId.generateCompanyId("test-employee", "resource"),
+  CompanyIdValue.derive("test-employee", "resource"),
 )
-const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
-const otherEmployeeId = restoreOpaqueWorkforceId("employee", "956ba876-937f-459d-b143-0e2f29d25f74")
+const organizationId = CompanyOrganizationIdValue.DEFAULT
+const otherEmployeeId = WorkforceIdValue.restoreOpaque(
+  "employee",
+  "956ba876-937f-459d-b143-0e2f29d25f74",
+)
 const actor = CompanyActorValue.restore({
   accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
   employeeId: otherEmployeeId,
@@ -77,7 +84,7 @@ const employee: Resource = {
 const employment: Resource = {
   ...person,
   type: "employment",
-  id: companyId.generateCompanyId("test-employment", "resource"),
+  id: CompanyIdValue.derive("test-employment", "resource"),
   attributes: { employeeId, status: "ACTIVE", employmentType: "FULL_TIME" },
 }
 
@@ -295,7 +302,10 @@ async function fixture(companyActor = actor) {
         authorizationAssertions: [],
         session: {
           accountId: zAccountId.parse(actor.accountId),
-          employeeId: restoreOpaqueWorkforceId("employee", "956ba876-937f-459d-b143-0e2f29d25f74"),
+          employeeId: WorkforceIdValue.restoreOpaque(
+            "employee",
+            "956ba876-937f-459d-b143-0e2f29d25f74",
+          ),
           hasPermission: (permission) => permission === "employee:lifecycle:apply",
         },
         employeeId,
@@ -326,7 +336,7 @@ async function registerOtherEmployee(f: Awaited<ReturnType<typeof fixture>>, rev
   }
   const otherEmployment = {
     ...employment,
-    id: companyId.generateCompanyId("test-employment", "other"),
+    id: CompanyIdValue.derive("test-employment", "other"),
     attributes: { ...employment.attributes, employeeId: otherEmployee.id },
   }
   for (const resource of [otherPerson, otherEmployee, otherEmployment]) {
@@ -345,7 +355,7 @@ async function expectOtherEmployeeReadable(f: Awaited<ReturnType<typeof fixture>
   if (!snapshot.ok) {
     throw snapshot.cause
   }
-  expect(snapshot.schedules.map((schedule) => schedule.employee.id)).toEqual([otherEmployeeId])
+  expect(snapshot.members.map((member) => member.employee.id)).toEqual([otherEmployeeId])
   expect(await f.organization()).toMatchObject({
     kind: "found",
     employees: [{ employeeId: actor.employeeId, status: "ACTIVE" }],
@@ -1596,9 +1606,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     const past = await f.workforce("2026-09-30")
     expect(past).toMatchObject({
       ok: true,
-      schedules: [{ employee: { id: employeeId, officialName: "Example Person" } }],
+      members: [{ employee: { id: employeeId, officialName: "Example Person" } }],
     })
-    expect(await f.workforce("2026-10-01")).toEqual({ ok: true, schedules: [] })
+    expect(await f.workforce("2026-10-01")).toEqual({ ok: true, members: [] })
     expect(await f.organization("2026-10-01")).toMatchObject({ kind: "found", employees: [] })
     expect(await f.directory("2026-09-30T00:00:00Z")).toMatchObject({
       officialName: "Example Person",
@@ -1627,7 +1637,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     ).toBe(201)
     expect(await f.workforce()).toMatchObject({
       ok: true,
-      schedules: [{ employee: { id: employeeId, officialName: "Example Person" } }],
+      members: [{ employee: { id: employeeId, officialName: "Example Person" } }],
     })
     expect(await f.organization()).toMatchObject({ kind: "found" })
     expect(await f.directory("2026-06-01T00:00:00Z")).toBeNull()
@@ -1657,8 +1667,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         throw snapshot.cause
       }
       expect(
-        snapshot.schedules.find((schedule) => schedule.employee.id === employeeId)?.employee
-          .officialName,
+        snapshot.members.find((member) => member.employee.id === employeeId)?.employee.officialName,
       ).toBe("")
       expect(await f.organization()).toMatchObject({ code: "invalid_employee" })
       for (const path of [
@@ -1766,12 +1775,8 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     const f = await fixture()
     await f.initialize()
     expect(
-      (
-        await f.write(
-          { ...employment, id: companyId.generateCompanyId("test-employment", "overlap") },
-          3,
-        )
-      ).status,
+      (await f.write({ ...employment, id: CompanyIdValue.derive("test-employment", "overlap") }, 3))
+        .status,
     ).toBe(422)
     expect(
       (
@@ -1807,7 +1812,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         await f.write(
           {
             ...employment,
-            id: companyId.generateCompanyId("test-employment", "rehire"),
+            id: CompanyIdValue.derive("test-employment", "rehire"),
             effectiveFrom: "2026-05-01",
           },
           4,
@@ -1820,13 +1825,13 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     })
     expect(await f.directory("2026-05-01T00:00:00Z")).toMatchObject({
       employment: {
-        id: companyId.generateCompanyId("test-employment", "rehire"),
+        id: CompanyIdValue.derive("test-employment", "rehire"),
         status: "ACTIVE",
       },
     })
     const overlapping = {
       ...employment,
-      id: companyId.generateCompanyId("test-employment", "closed-overlap"),
+      id: CompanyIdValue.derive("test-employment", "closed-overlap"),
       effectiveFrom: "2026-03-01",
       effectiveTo: "2026-03-15",
     }
@@ -1846,7 +1851,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     })
     expect(await f.directory("2026-05-01T00:00:00Z")).toMatchObject({
       employment: {
-        id: companyId.generateCompanyId("test-employment", "rehire"),
+        id: CompanyIdValue.derive("test-employment", "rehire"),
         status: "ACTIVE",
       },
     })

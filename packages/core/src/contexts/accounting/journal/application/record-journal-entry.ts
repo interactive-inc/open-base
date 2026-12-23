@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
+import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 
@@ -71,23 +72,31 @@ export class RecordJournalEntry {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "accountId",
-      "procedure",
-      "submission",
-      "isCounterpartyCurrent",
-    ])
+    const command = new EntryChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      entry_date: props.entry_date,
+      description: props.description,
+      counterparty: props.counterparty,
+      lines: props.lines,
+      tax: props.tax,
+      source: props.source,
+      corrects: props.corrects,
+      evidence: props.evidence,
+      status: props.status,
+      change: props.change,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.journalEntryRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(JournalEntryEntity.commandOf(loaded.replay.snapshot), command)
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("journal_entry_revision_conflict")
     }
 
@@ -95,7 +104,7 @@ export class RecordJournalEntry {
       props.change.type === "posted" && loaded.latest && loaded.recordedAt
         ? ApprovedSubmission.verify({
             submission: props.submission,
-            author: loaded.latest.prepared_by,
+            author: loaded.latest.preparedBy,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
           })
@@ -117,14 +126,21 @@ export class RecordJournalEntry {
       return reference
     }
 
-    const entry = JournalEntryEntity.change(loaded.latest, command, {
-      accountId: props.accountId,
-      approval,
-      tax: reference.tax,
-      accounts: reference.accounts,
-      closed: reference.closed,
-      original: reference.original,
-    })
+    const entry = loaded.latest
+      ? loaded.latest.change(command, {
+          accountId: props.accountId,
+          approval,
+          tax: reference.tax,
+          accounts: reference.accounts,
+          closed: reference.closed,
+          original: reference.original,
+        })
+      : JournalEntryEntity.open(command, {
+          accountId: props.accountId,
+          tax: reference.tax,
+          accounts: reference.accounts,
+          original: reference.original,
+        })
 
     if (entry instanceof ApplicationError) {
       return entry

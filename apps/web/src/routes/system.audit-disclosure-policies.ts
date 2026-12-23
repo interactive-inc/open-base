@@ -1,28 +1,30 @@
+import { z } from "zod"
 import { PublishSystemAuditDisclosurePolicy } from "@open-base/core/system/audit/application/publish-system-audit-disclosure-policy"
-import { auditDisclosureCommandSchema } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy"
+import { auditDisclosureInputSchema } from "@/api/http/system/audit-disclosure-input"
+import { auditDisclosureScopeInputSchema } from "@/api/http/system/audit-disclosure-scope-query"
 import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/system-audit-disclosure-policy.repository"
 import { AuthorizeAuditPolicy } from "@open-base/core/system/authorization/interface/queries/authorize-audit-policy"
 import { toAuditDisclosureHttpFailure } from "@/api/http/system/to-audit-disclosure-http-failure"
-import {
-  auditDisclosurePolicyResponseSchema,
-  auditDisclosureCurrentPolicyResponseSchema,
-} from "@/api/http/system/audit-disclosure-response-schemas"
+import { auditDisclosurePolicySchema } from "@/api/http/system/audit-disclosure-policy.schema"
 import { SystemAuditDisclosureHttpError } from "@/api/http/system/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
-import { z } from "zod"
+
+const auditDisclosurePolicyResponseSchema = z.strictObject({
+  policy: auditDisclosurePolicySchema,
+  replayed: z.boolean(),
+})
+
+const auditDisclosureCurrentPolicyResponseSchema = z.strictObject({
+  policy: auditDisclosurePolicySchema.nullable(),
+})
 
 // @authorization permission system:admin - 現在の人の管理資格で開示設定の最新版を読む
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator(
-    "query",
-    z.strictObject({
-      scope: auditDisclosureCommandSchema.shape.scope,
-    }),
-  ),
+  zValidator("query", auditDisclosureScopeInputSchema),
   async (context) => {
     context.header("Cache-Control", "no-store")
     const authorization = new AuthorizeAuditPolicy(context)
@@ -57,12 +59,7 @@ export const GET = systemFactory.createHandlers(
 export const POST = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   requireSystemStepUp,
-  zValidator(
-    "json",
-    auditDisclosureCommandSchema.omit({
-      actorAccountId: true,
-    }),
-  ),
+  zValidator("json", auditDisclosureInputSchema),
   async (context) => {
     context.header("Cache-Control", "no-store")
     const now = context.var.now()

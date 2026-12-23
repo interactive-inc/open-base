@@ -1,102 +1,58 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import type { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
 
 type Stage = OpportunityChangeValue["stage"]
 
-const stages: Record<Stage, readonly Stage[]> = {
-  lead: ["lead", "qualified", "lost", "cancelled"],
-  qualified: ["qualified", "negotiating", "lost", "cancelled"],
-  negotiating: ["negotiating", "lost", "cancelled"],
-  lost: ["qualified", "cancelled"],
-  cancelled: [],
-}
+type Props = Readonly<{ version: OpportunityChangeValue }>
 
-/** 直前の版のうち、進めてよいかの判断に使う項目。 */
-type Previous = Readonly<{
-  id: string
-  expected_revision: number
-  stage: Stage
-  customer_id: string | null
-}>
-
-type Props = Readonly<{
-  id: string
-  expectedRevision: number
-  name: string
-  customerId: string | null
-  stage: "cancelled" | "lead" | "qualified" | "negotiating" | "lost"
-  expectedCloseOn: string | null
-  amountYen: number | null
-  lossReason: string | undefined
-  reason: string | undefined
-  checkCustomer: string | null
-}>
-
+/** 商談の版。段階は決めた順にだけ進み、一度決めた取引先は差し替えない。 */
 export class OpportunityEntity {
-  readonly id
-  readonly expectedRevision
-  readonly name
-  readonly customerId
-  readonly stage
-  readonly expectedCloseOn
-  readonly amountYen
-  readonly lossReason
-  readonly reason
-  readonly checkCustomer
+  private static readonly NEXT_STAGES: Readonly<Record<Stage, readonly Stage[]>> = {
+    lead: ["lead", "qualified", "lost", "cancelled"],
+    qualified: ["qualified", "negotiating", "lost", "cancelled"],
+    negotiating: ["negotiating", "lost", "cancelled"],
+    lost: ["qualified", "cancelled"],
+    cancelled: [],
+  }
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
-    this.name = props.name
-    this.customerId = props.customerId
-    this.stage = props.stage
-    this.expectedCloseOn = props.expectedCloseOn
-    this.amountYen = props.amountYen
-    this.lossReason = props.lossReason
-    this.reason = props.reason
-    this.checkCustomer = props.checkCustomer
+  readonly version
+
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
-  /** 記録した版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
-  static isSame(recorded: OpportunityChangeValue, change: OpportunityChangeValue): boolean {
-    return JSON.stringify(recorded) === JSON.stringify(change)
-  }
-
-  static change(previous: Previous | null, next: OpportunityChangeValue) {
-    if (previous === null) {
-      if (next.expected_revision !== 0 || next.stage !== "lead") {
-        return null
-      }
-    } else {
-      if (
-        previous.id !== next.id ||
-        previous.expected_revision + 1 !== next.expected_revision ||
-        !stages[previous.stage].includes(next.stage)
-      ) {
-        return null
-      }
-
-      if (previous.customer_id !== null && previous.customer_id !== next.customer_id) {
-        return null
-      }
+  /** 最初の版。見込みの段階だけで始める。 */
+  static open(command: OpportunityChangeValue) {
+    if (command.expected_revision !== 0 || command.stage !== "lead") {
+      return new ConflictError("invalid_opportunity_transition")
     }
 
-    const changed =
-      previous?.customer_id !== next.customer_id ||
-      (next.stage !== previous?.stage &&
-        (next.stage === "qualified" || next.stage === "negotiating"))
+    return new OpportunityEntity({ version: command })
+  }
 
-    return new OpportunityEntity({
-      id: next.id,
-      expectedRevision: next.expected_revision,
-      name: next.name,
-      customerId: next.customer_id,
-      stage: next.stage,
-      expectedCloseOn: next.expected_close_on,
-      amountYen: next.amount_yen,
-      lossReason: next.loss_reason,
-      reason: next.reason,
-      checkCustomer: changed ? next.customer_id : null,
-    })
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 次の版。 */
+  change(command: OpportunityChangeValue) {
+    if (
+      command.id !== this.id ||
+      command.expected_revision !== this.revision ||
+      !OpportunityEntity.NEXT_STAGES[this.version.stage].includes(command.stage)
+    ) {
+      return new ConflictError("invalid_opportunity_transition")
+    }
+
+    if (this.version.customer_id !== null && this.version.customer_id !== command.customer_id) {
+      return new ConflictError("invalid_opportunity_transition")
+    }
+
+    return new OpportunityEntity({ version: command })
   }
 }

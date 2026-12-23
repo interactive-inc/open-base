@@ -1,32 +1,17 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
 import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
-import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
-import { ValidatePersonnelPositionReferenceService } from "@open-base/core/company/personnel/domain/services/validate-personnel-position-reference.service"
-import type {
-  LifecycleSchedule,
-  LifecycleVersionMutation,
-} from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import type { LifecycleVersionMutation } from "@open-base/core/company/personnel/domain/values/lifecycle-version-mutation.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
-import {
-  type PersonnelActionProjection,
-  ProjectPersonnelActionService,
-} from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { ProjectPersonnelActionService } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
-import type {
-  OrganizationChangeSet,
-  WorkforceSnapshotReadPort,
-} from "@open-base/core/company/organization/domain/values/organization-change.value"
-import { workforceSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
+import { WorkforceMemberValue } from "@open-base/core/company/organization/domain/values/workforce-member.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
-import {
-  PersonnelActionAdapter,
-  type PersonnelActionRecord,
-} from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import {
   CompanyOperationError,
   CompanyConflictError,
@@ -35,20 +20,28 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { z } from "zod"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/values/direct-personnel-action-command.value"
-import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/lib/personnel-action-persistence-props"
+import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
+import { WorkforceScheduleValue } from "@open-base/core/company/workforce/domain/values/workforce-schedule.value"
+import { LatestLifecycleScheduleValue } from "@open-base/core/company/workforce/domain/values/latest-lifecycle-schedule.value"
+import { EmployeeSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-snapshot.value"
+import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
+import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+import type { PersonnelActionProjection } from "@open-base/core/company/personnel/domain/values/personnel-action-projection.value"
+import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
+
+type OrganizationChange = Parameters<ValidateOrganizationChange["execute"]>[0]["change"]
 
 type PreparedPersonnelActionCompletion = {
   action: PersonnelActionRecord
-  persistence: PersonnelActionPersistenceProps
+  persistence: ConfirmedPersonnelAction
 }
 
 /** 直接の発令、入社、承認済みの申請のどれについても、現在の履歴に発令を投影して検証し、保存する形を準備する。 */
 export class PersonnelActionCompletionAdapter {
   private static readonly revisionSchema = z.number().int().nonnegative()
 
-  private static actionEventOn(input: PersonnelActionInput): string {
+  private static actionEventOn(input: PersonnelActionInputValue["action"]): string {
     return input.kind === "retired" ? input.retirementOn : input.eventOn
   }
 
@@ -59,21 +52,21 @@ export class PersonnelActionCompletionAdapter {
     recordedAt: number
     actorAccountId: string
     reason: string
-    evidenceReferences: OrganizationChangeSet["evidenceReferences"]
+    evidenceReferences: OrganizationChange["evidenceReferences"]
     projection: PersonnelActionProjection
-  }): OrganizationChangeSet | CompanyOperationError {
+  }): OrganizationChange | CompanyOperationError {
     try {
-      const operationId = restoreOpaqueWorkforceId("personnel_action", props.actionId)
+      const operationId = WorkforceIdValue.restoreOpaque("personnel_action", props.actionId)
       const recordedAt = props.recordedAt * 1_000
-      const assignments: OrganizationChangeSet["assignments"][number][] = []
-      const responsibilities: OrganizationChangeSet["responsibilities"][number][] = []
+      const assignments: OrganizationChange["assignments"][number][] = []
+      const responsibilities: OrganizationChange["responsibilities"][number][] = []
 
       for (const mutation of props.projection.mutations) {
         if (mutation.periodType === "assignment") {
           const period = mutation.after
 
           assignments.push({
-            periodId: restoreOpaqueWorkforceId("period", period.periodId),
+            periodId: WorkforceIdValue.restoreOpaque("period", period.periodId),
             revision: period.revision,
             employmentId: period.employmentPeriodId,
             employeeId: period.employeeId,
@@ -98,14 +91,14 @@ export class PersonnelActionCompletionAdapter {
         const period = mutation.after
 
         responsibilities.push({
-          periodId: restoreOpaqueWorkforceId("period", period.periodId),
+          periodId: WorkforceIdValue.restoreOpaque("period", period.periodId),
           revision: period.revision,
           employmentId: period.employmentId,
           employeeId: period.employeeId,
           organizationUnitId: period.organizationUnitId,
-          responsibilityType: workforceResponsibilityType.parseWorkforceResponsibilityType(
+          responsibilityType: WorkforceResponsibilityTypeValue.fromPersonnelAction(
             period.responsibilityType,
-          ),
+          ).type,
           startsOn: CalendarDateValue.restore(period.startsOn),
           endsOn: period.endsOn === null ? null : CalendarDateValue.restore(period.endsOn),
           isVoid: period.isVoid,
@@ -149,74 +142,9 @@ export class PersonnelActionCompletionAdapter {
       return change
     }
 
-    const currentWorkforce = new ReadOrganizationWorkforceSnapshot(this.c)
-
-    const workforce: WorkforceSnapshotReadPort = {
-      async readAllSnapshot(asOf) {
-        const current = await currentWorkforce.readAllSnapshot(asOf)
-
-        if (!current.ok) {
-          return current
-        }
-
-        const lifecycle = workforceSchedule
-          .workforceScheduleFromLifecycle([props.projection.schedule])
-          .find((schedule) => schedule.employeeId === props.employeeId)
-
-        if (lifecycle === undefined) {
-          return {
-            ok: false as const,
-            cause: new Error("prospective employee lifecycle was not projected"),
-          }
-        }
-
-        if (props.prospectiveEmployee === undefined) {
-          if (!current.schedules.some((schedule) => schedule.employee.id === props.employeeId)) {
-            return { ok: false, cause: new Error("employee workforce snapshot is missing") }
-          }
-
-          return {
-            ok: true,
-            schedules: current.schedules.map((schedule) =>
-              schedule.employee.id === props.employeeId
-                ? { ...schedule, employments: lifecycle.employments, statuses: lifecycle.statuses }
-                : schedule,
-            ),
-          }
-        }
-
-        // 採用確定前のEmployeeはDB snapshotにまだ存在しない。
-        // 同一transactionで追加するprofile・雇用・状態だけを検証前snapshotへ補い、
-        // 所属と責務はOrganizationChangeSetを一度だけ適用して検証する。
-        return {
-          ok: true as const,
-          schedules: [
-            ...current.schedules,
-            {
-              employee: {
-                id: props.employeeId,
-                officialName: props.prospectiveEmployee.name,
-                employeeCode: props.prospectiveEmployee.code,
-                email: null,
-                phone: null,
-              },
-              employments: lifecycle.employments,
-              statuses: lifecycle.statuses,
-              assignments: [],
-              responsibilities: [],
-              accountLink: null,
-            },
-          ],
-        }
-      },
-    }
-
     const result = await new ValidateOrganizationChange(this.c).execute({
       change,
-      sources: {
-        organization: new ReadOrganizationUnits(this.c),
-        workforce,
-      },
+      members: await this.projectedMembers({ ...props, asOf: change.asOf }),
     })
 
     if (result.kind === "valid") {
@@ -227,24 +155,95 @@ export class PersonnelActionCompletionAdapter {
       return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
     }
 
-    if (result.kind === "operation_conflict") {
-      return new CompanyConflictError("組織変更IDが再利用されています", "personnel_action_stale")
-    }
-
     if (result.kind === "invalid") {
-      return new CompanyConflictError(
-        "人事発令後の組織状態が不正です",
-        "personnel_action_invalid_transition",
-        { cause: result.error },
-      )
+      return this.invalidTransition(result.error)
     }
 
+    return this.organizationUnavailable(result.cause)
+  }
+
+  /**
+   * まだ保存していない雇用と状態を、読み取った従業員に重ねる。採用が決まる前の従業員は保存した中に無いので、
+   * 同じ保存で追加する氏名、雇用、状態だけを補う。所属と責任は組織の変更で一度だけ重ねる。
+   */
+  private async projectedMembers(
+    props: Readonly<{
+      employeeId: EmployeeId
+      prospectiveEmployee?: Readonly<{ id: EmployeeId; code: string; name: string }>
+      projection: PersonnelActionProjection
+      asOf: OrganizationChange["asOf"]
+    }>,
+  ): Promise<ReadonlyArray<WorkforceMemberValue> | Error> {
+    const current = await new ReadOrganizationWorkforceSnapshot(this.c).readAllSnapshot(props.asOf)
+
+    if (!current.ok) {
+      return new Error("workforce snapshot is unavailable", { cause: current.cause })
+    }
+
+    const lifecycle = new LatestLifecycleScheduleValue(props.projection.schedule)
+      .toWorkforceSchedules()
+      .find((schedule) => schedule.employeeId === props.employeeId)
+
+    if (lifecycle === undefined) {
+      return new Error("prospective employee lifecycle was not projected")
+    }
+
+    if (props.prospectiveEmployee !== undefined) {
+      return [
+        ...current.members,
+        new WorkforceMemberValue({
+          employee: new EmployeeSnapshotValue({
+            id: props.employeeId,
+            officialName: props.prospectiveEmployee.name,
+            employeeCode: props.prospectiveEmployee.code,
+            email: null,
+            phone: null,
+          }),
+          schedule: new WorkforceScheduleValue({
+            employeeId: props.employeeId,
+            employments: lifecycle.employments,
+            statuses: lifecycle.statuses,
+            assignments: [],
+            responsibilities: [],
+          }),
+          accountLink: null,
+        }),
+      ]
+    }
+
+    if (!current.members.some((member) => member.employee.id === props.employeeId)) {
+      return new Error("employee workforce snapshot is missing")
+    }
+
+    return current.members.map((member) =>
+      member.employee.id === props.employeeId
+        ? member.withSchedule(
+            new WorkforceScheduleValue({
+              employeeId: member.schedule.employeeId,
+              baselineState: member.schedule.baselineState,
+              employments: lifecycle.employments,
+              statuses: lifecycle.statuses,
+              assignments: member.schedule.assignments,
+              responsibilities: member.schedule.responsibilities,
+            }),
+          )
+        : member,
+    )
+  }
+
+  private invalidTransition(cause: Error): CompanyConflictError {
+    return new CompanyConflictError(
+      "人事発令後の組織状態が不正です",
+      "personnel_action_invalid_transition",
+      { cause },
+    )
+  }
+
+  private organizationUnavailable(cause: unknown): CompanyUnavailableError {
     return new CompanyUnavailableError(
       "組織変更を安全に検証できません",
       "organization_change_unavailable",
-      {
-        cause: result.cause,
-      },
+      { cause },
     )
   }
 
@@ -262,7 +261,7 @@ export class PersonnelActionCompletionAdapter {
   async prepare(command: {
     session: CompanyPersonnelSession
     employeeId: EmployeeId | null
-    input: PersonnelActionInput
+    input: PersonnelActionInputValue["action"]
     sourceApplicationId: number | null
     idempotencyKey?: string
     requestedByEmployeeId: EmployeeId
@@ -307,7 +306,9 @@ export class PersonnelActionCompletionAdapter {
       return new CompanyValidationError("対象従業員が一致しません", "personnel_action_invalid")
     }
 
-    const referenceError = new ValidatePersonnelPositionReferenceService().validate(command)
+    const referenceError = new PersonnelActionInputValue({
+      action: command.input,
+    }).positionReferenceError(command.expectedCompanyRevision)
 
     if (referenceError !== null) {
       return referenceError
@@ -362,7 +363,7 @@ export class PersonnelActionCompletionAdapter {
     }
 
     const allocatedEmployeeId =
-      command.employeeId ?? restoreOpaqueWorkforceId("employee", this.c.var.uuid())
+      command.employeeId ?? WorkforceIdValue.restoreOpaque("employee", this.c.var.uuid())
 
     const loaded = await Promise.all([
       lifecycleRepository.loadSchedule(allocatedEmployeeId),
@@ -541,7 +542,7 @@ export class PersonnelActionCompletionAdapter {
       expectedOrganizationRevision: command.expectedOrganizationRevision,
     }
 
-    const persistence: PersonnelActionPersistenceProps = {
+    const persistence: ConfirmedPersonnelAction = {
       command: persistenceCommand,
       action,
       projection: projected,

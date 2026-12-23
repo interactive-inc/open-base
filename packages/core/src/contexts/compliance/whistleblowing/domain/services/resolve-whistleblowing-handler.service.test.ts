@@ -5,12 +5,18 @@ import {
   designationOf,
   today,
   failureOf,
+  savedDesignationOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const resolveWhistleblowingHandlerService = new ResolveWhistleblowingHandlerService()
 
 const effective = designationOf({ status: "designated", acknowledged_on: today })
-const handler = { human: true, machine: false, activeEmployee: true, designations: [effective] }
+const handler = {
+  human: true,
+  machine: false,
+  activeEmployee: true,
+  designations: [savedDesignationOf(effective)],
+}
 
 test("受諾した指定を持つ在籍の人の本人だけを担当者とし、受け持つ種類を返す", () => {
   const grant = resolveWhistleblowingHandlerService.resolveWhistleblowingHandler(handler)
@@ -59,7 +65,7 @@ test("AI、他のサービス、退職した人、指定の無い人、受諾前
     failureOf(
       resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
         ...handler,
-        designations: [{ ...effective, acknowledged_on: null }],
+        designations: [savedDesignationOf({ ...effective, acknowledged_on: null })],
       }),
     ),
   ).toEqual(denied)
@@ -67,7 +73,7 @@ test("AI、他のサービス、退職した人、指定の無い人、受諾前
     failureOf(
       resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
         ...handler,
-        designations: [{ ...effective, status: "released" }],
+        designations: [savedDesignationOf({ ...effective, status: "released" })],
       }),
     ),
   ).toEqual(denied)
@@ -75,7 +81,7 @@ test("AI、他のサービス、退職した人、指定の無い人、受諾前
     failureOf(
       resolveWhistleblowingHandlerService.resolveWhistleblowingHandler({
         ...handler,
-        designations: [{ ...effective, status: "proposed" }],
+        designations: [savedDesignationOf({ ...effective, status: "proposed" })],
       }),
     ),
   ).toEqual(denied)

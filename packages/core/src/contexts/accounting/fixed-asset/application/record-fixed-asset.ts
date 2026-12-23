@@ -1,11 +1,12 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { FixedAssetJournal } from "@open-base/core/accounting/fixed-asset/domain/services/fixed-asset-journal.service"
 import { FixedAssetEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
+import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
 
 type Deps = Readonly<{
   fixedAssetRepository: FixedAssetRepository
@@ -112,26 +113,36 @@ export class RecordFixedAsset {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "accountId",
-      "procedure",
-      "submission",
-      "thresholdYen",
-      "isOrganizationUnitActive",
-      "isDisposalPeriodClosed",
-      "journal",
-    ])
+    const command = new FixedAssetChangeValue({
+      name: props.name,
+      category: props.category,
+      acquired_on: props.acquired_on,
+      service_started_on: props.service_started_on,
+      acquisition_cost_yen: props.acquisition_cost_yen,
+      method: props.method,
+      useful_life_years: props.useful_life_years,
+      property_tax_class: props.property_tax_class,
+      organization_unit_id: props.organization_unit_id,
+      location: props.location,
+      opening: props.opening,
+      id: props.id,
+      expected_revision: props.expected_revision,
+      correction: props.correction,
+      disposal: props.disposal,
+      change: props.change,
+      reason: props.reason,
+      non_core_lending: props.non_core_lending,
+    })
 
     const loaded = await this.deps.fixedAssetRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(FixedAssetEntity.commandOf(loaded.replay.snapshot), command)
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("fixed_asset_revision_conflict")
     }
 
@@ -142,7 +153,7 @@ export class RecordFixedAsset {
 
     if (
       unit !== null &&
-      unit !== loaded.latest?.organization_unit_id &&
+      unit !== loaded.latest?.version.organization_unit_id &&
       !props.isOrganizationUnitActive
     ) {
       return new ConflictError("fixed_asset_organization_unavailable")
@@ -154,7 +165,7 @@ export class RecordFixedAsset {
       number !== null && loaded.latest && loaded.recordedAt
         ? ApprovedSubmission.verify({
             submission: props.submission,
-            author: loaded.latest.requested_by,
+            author: loaded.latest.requestedBy,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
           })
@@ -182,14 +193,18 @@ export class RecordFixedAsset {
         ? await this.deps.fixedAssetRepository.smeUsage(disposal.fiscal_year)
         : 0
 
-    const asset = FixedAssetEntity.change(loaded.latest, command, {
+    const references = {
       accountId: props.accountId,
       approval,
       thresholdYen: props.thresholdYen,
       last,
       smeUsedYen: smeUsed,
       journalEntryId: disposal ? (props.journal?.entryId ?? null) : null,
-    })
+    }
+
+    const asset = loaded.latest
+      ? loaded.latest.change(command, references)
+      : FixedAssetEntity.open(command, references)
 
     if (asset instanceof ApplicationError) {
       return asset
@@ -199,10 +214,9 @@ export class RecordFixedAsset {
       return new ConflictError("fixed_asset_period_closed")
     }
 
-    const draft = FixedAssetEntity.disposalJournalDraftOf(asset.toSnapshot())
-
-    const entry =
-      draft && props.journal ? new FixedAssetJournal().entry(draft, props.journal.accounts) : null
+    const entry = props.journal
+      ? new FixedAssetJournal().disposal(asset, props.journal.accounts)
+      : null
 
     return this.deps.fixedAssetRepository.save(asset, props.key, entry)
   }

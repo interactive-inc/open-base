@@ -1,7 +1,6 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { depreciationInputRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation-input-rules"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -20,7 +19,9 @@ import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/inf
 
 const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["pending", "in_service", "disposed", "sold", "withdrawn"]).optional(),
-  method: z.enum(depreciationInputRules.FIXED_ASSET_METHODS).optional(),
+  method: z
+    .enum(["straight_line", "declining_balance", "lump_sum", "immediate", "immediate_sme"])
+    .optional(),
   organization_unit_id: z.uuid().lowercase().optional(),
   municipality: z.string().trim().min(1).max(100).optional(),
 })

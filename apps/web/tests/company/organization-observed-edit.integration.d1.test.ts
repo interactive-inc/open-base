@@ -13,8 +13,8 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
 import { createUnpublishedEmployeeFixture } from "@tests/company/unpublished-employee.test-support"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const observedSchema = z.object({
   name: z.string(),
@@ -46,7 +46,7 @@ async function fixture() {
         headers: {
           "content-type": "application/json",
           // 既存の組織APIは冪等キーを操作IDに使うため、名前付きキーを同じ UUID へ写す。
-          "idempotency-key": companyId.generateCompanyId("test-operation", key),
+          "idempotency-key": CompanyIdValue.derive("test-operation", key),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
@@ -168,7 +168,7 @@ describe("organization edits preserve the version the caller observed", () => {
       f.actors.current = CompanyActorValue.restore({
         accountId: f.actor.accountId,
         employeeId: f.actor.employeeId,
-        organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+        organizationIds: [CompanyOrganizationIdValue.DEFAULT],
         capabilities: ["company:read"],
       })
       expect((await f.mutate(method, observed, "completed")).status).toBe(403)
@@ -231,7 +231,7 @@ describe("organization edits preserve the version the caller observed", () => {
           .prepare(
             "SELECT count(*) AS count FROM company_organization_change_operations WHERE id = ?1",
           )
-          .bind(companyId.generateCompanyId("test-operation", "racing-replay"))
+          .bind(CompanyIdValue.derive("test-operation", "racing-replay"))
           .first<number>("count"),
       ).toBe(1)
     })

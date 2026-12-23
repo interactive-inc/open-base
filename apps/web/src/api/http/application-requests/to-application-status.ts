@@ -1,7 +1,7 @@
-import type { SystemProposalStatus } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 
 export function toApplicationStatus(
-  status: SystemProposalStatus,
+  status: SystemProposalView["status"],
 ): "pending" | "approved" | "rejected" {
   if (status === "approved" || status === "executed") {
     return "approved"

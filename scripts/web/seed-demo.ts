@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /**
  * 公開デモ用に、初期化直後のDBへ架空のサンプルデータをHTTP APIで投入する。
@@ -17,7 +17,7 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 
 type Json = Record<string, unknown>
 
-const ORGANIZATION = COMPANY_DEFAULT_ORGANIZATION_ID
+const ORGANIZATION = CompanyOrganizationIdValue.DEFAULT
 const DEMO_ROLE_KEY = "demo:viewer"
 
 /**

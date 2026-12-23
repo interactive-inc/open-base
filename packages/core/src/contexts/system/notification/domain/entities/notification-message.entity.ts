@@ -1,11 +1,4 @@
 import { InvalidNotificationMessageError } from "@open-base/core/system/notification/domain/errors"
-import {
-  type NotificationMessageId,
-  type NotificationSourceReference,
-  notificationKindSchema,
-  notificationMessageIdSchema,
-  notificationSourceReferenceSchema,
-} from "@open-base/core/system/notification/lib/notification-reference"
 import { z } from "zod"
 
 function hasTitleControlCharacter(value: string): boolean {
@@ -31,6 +24,17 @@ function hasBodyControlCharacter(value: string): boolean {
   })
 }
 
+/** 業務の名前空間を頭に付けた語彙。種類と参照先の型に使う。 */
+const vocabularySchema = z
+  .string()
+  .min(3)
+  .max(100)
+  .regex(/^[a-z][a-z0-9_-]{0,62}:[a-z][a-z0-9_-]*(?:[.:][a-z][a-z0-9_-]*)*$/u)
+
+const referenceSchema = z
+  .object({ type: vocabularySchema, id: z.string().min(1).max(512) })
+  .strict()
+
 const titleSchema = z
   .string()
   .min(1)
@@ -47,13 +51,13 @@ const bodySchema = z
 
 const propsSchema = z
   .object({
-    id: notificationMessageIdSchema,
-    kind: notificationKindSchema,
+    id: z.uuid().brand<"NotificationMessageId">(),
+    kind: vocabularySchema,
     title: titleSchema,
     body: bodySchema.nullable(),
-    source: notificationSourceReferenceSchema.nullable(),
-    action: notificationSourceReferenceSchema.nullable().optional(),
-    resourceScope: notificationSourceReferenceSchema.nullable().optional(),
+    source: referenceSchema.nullable(),
+    action: referenceSchema.nullable().optional(),
+    resourceScope: referenceSchema.nullable().optional(),
     priority: z.enum(["low", "normal", "high", "critical"]).default("normal"),
     publicationKey: z.string().min(1).max(512).nullable().optional(),
     createdAt: z.date(),
@@ -62,18 +66,20 @@ const propsSchema = z
 
 type Props = z.output<typeof propsSchema>
 
+type Reference = Readonly<z.output<typeof referenceSchema>>
+
 /**
  * 受信者と既読状態を所有しないimmutableなSystem通知本文。
  * titleとbodyはpresentation層がmarkupとして解釈せずplain textとして表示する。
  */
 export class NotificationMessageEntity {
-  readonly id: NotificationMessageId
+  readonly id: Props["id"]
   readonly kind: string
   readonly title: string
   readonly body: string | null
-  readonly source: NotificationSourceReference | null
-  readonly action: NotificationSourceReference | null
-  readonly resourceScope: NotificationSourceReference | null
+  readonly source: Reference | null
+  readonly action: Reference | null
+  readonly resourceScope: Reference | null
   readonly priority: "low" | "normal" | "high" | "critical"
   readonly publicationKey: string | null
   readonly #createdAtEpochMilliseconds: number

@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -41,6 +42,7 @@ const schema = z
     "a qualified opportunity requires a customer",
   )
 
+/** 利用者が送る商談の一つの版。失注には失注の理由が要り、商談化した後は取引先が要る。 */
 export class OpportunityChangeValue {
   readonly id
   readonly expected_revision
@@ -65,5 +67,28 @@ export class OpportunityChangeValue {
     this.loss_reason = value.loss_reason
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 取引先が利用中かを確かめる版か。取引先を決めるときと、商談化か交渉に進めるときに確かめる。 */
+  needsActiveCustomer(previous: OpportunityChangeValue | null) {
+    if (this.customer_id === null) {
+      return false
+    }
+
+    return (
+      this.customer_id !== previous?.customer_id ||
+      (this.stage !== previous.stage &&
+        (this.stage === "qualified" || this.stage === "negotiating"))
+    )
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: OpportunityChangeValue) {
+    return sameJson(this, other)
   }
 }

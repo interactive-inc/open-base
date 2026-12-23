@@ -1,19 +1,15 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { ResolveExternalAccessTokenAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/resolve-external-access-token-account.adapter"
-import type { SystemExternalIdentityContext } from "@open-base/core/system/identity/lib/system-context"
-import {
-  ResolveBearerAccount,
-  type VerifiedExternalAccessTokenAccount,
-} from "@open-base/core/system/identity/interface/queries/resolve-bearer-account"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import { ResolveBearerAccount } from "@open-base/core/system/identity/interface/queries/resolve-bearer-account"
+import type { VerifiedExternalAccount } from "@open-base/core/system/identity/domain/values/verified-external-account.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type ServiceBindingAccountResolution =
   | Readonly<{
       kind: "accepted"
       accountId: AccountId
       /** HTTP appへ渡す検証済みの主体。呼び出し元のWorkerへは返さない。 */
-      account: VerifiedExternalAccessTokenAccount
+      account: VerifiedExternalAccount
     }>
   | Readonly<{ kind: "rejected" }>
   | Readonly<{ kind: "unavailable" }>
@@ -22,7 +18,7 @@ type ServiceBindingAccountResolution =
 const MAX_ACCESS_TOKEN_LENGTH = 8_192
 
 type Props = Readonly<{
-  env: (SystemD1Context & SystemExternalIdentityContext)["env"]
+  env: Parameters<ResolveExternalAccessTokenAccountAdapter["resolve"]>[0]["env"]
   accessToken: unknown
   now: Date
 }>

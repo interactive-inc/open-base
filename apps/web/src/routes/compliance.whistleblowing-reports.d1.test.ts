@@ -1,8 +1,7 @@
 import { expect, test } from "vitest"
 import { app } from "@/api/app"
 import { requestChannel } from "@/lib/request-channel"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
-import { FOLLOW_UP_MAX_FAILURES } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-follow-up-limit.adapter"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import {
   accessEvents,
   contentKeysOf,
@@ -142,7 +141,7 @@ test("確認の番号で状態と通報者への通知を読み、情報を足�
   expect(Object.keys(failures[0]!).sort()).toEqual(["failed_at", "id"])
   // 窓の中の誤りが上限に達すると、正しい番号でも断る。
   await db.batch(
-    Array.from({ length: FOLLOW_UP_MAX_FAILURES - 1 }, () =>
+    Array.from({ length: 100 - 1 }, () =>
       db
         .prepare("INSERT INTO whistleblowing_follow_up_failures (failed_at) VALUES (?1)")
         .bind(now.getTime()),
@@ -343,7 +342,7 @@ test("担当者でない人は管理者、指定の権限を持つ人、AI、機
 
   // 機械用資格情報は人の本人のセッションとして扱わない。
   const secret = "3".repeat(64)
-  const secretHash = await new SystemPrincipalSecretService().hashRawSecret(secret)
+  const secretHash = await new SystemSecretValue({ value: secret }).hash()
   if (secretHash instanceof Error) {
     throw secretHash
   }

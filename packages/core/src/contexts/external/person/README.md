@@ -10,7 +10,7 @@
 
 ## 外部リンクと登録
 
-外部リンクは別のシステムで同じ人物を指す種類と ID の組で、形は `lib/validation/external-link.schema` が決め、種類 `email` の ID だけを小文字にそろえる。
+外部リンクは別のシステムで同じ人物を指す種類と ID の組で、`lib/validation/external-link.value` が種類 `email` の ID だけを小文字にそろえる。
 
 - `person_links` は最新の版の外部リンクの写しで、種類と ID が主キー。`0063_external_links.sql` のtriggerが、版を足すたびに入れ替え、別の人物が持つ外部リンクを持つ版を拒み、最新でない版の外部リンクを置くことと消すことを拒む。保存の前には `findByLinks` で読んで `person_link_taken` を返す。`0070_catalog_heads.sql` から、入れ替えは最新の版を進める同じtriggerが進めた後に行い、最新かどうかは `person_heads` と比べる。
 - 一覧は `link_kind` と `link_id` を渡すと、最新の版がその外部リンクを持つ人物だけを返す。検索語は氏名、読み、別名に一致させる。

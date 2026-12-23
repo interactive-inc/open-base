@@ -2,12 +2,7 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import {
-  ObjectiveVisibilityService,
-  type ObjectiveViewer,
-} from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-
-const objectiveVisibilityService = new ObjectiveVisibilityService()
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/values/objective-viewer.value"
 
 type Deps = Readonly<{
   objectivesRepository: ObjectiveRepository
@@ -43,10 +38,7 @@ export class DeleteObjective {
 
     const objective = await this.deps.objectivesRepository.latest(command.id)
 
-    if (
-      !objective ||
-      !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
-    ) {
+    if (!objective || !objective.isVisibleTo(props.viewer)) {
       return new NotFoundError("objective_not_found")
     }
 

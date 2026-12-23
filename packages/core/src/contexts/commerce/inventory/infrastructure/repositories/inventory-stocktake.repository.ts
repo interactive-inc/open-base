@@ -1,50 +1,28 @@
-import { inventoryFieldsRules } from "@open-base/core/commerce/inventory/lib/inventory-fields-rules"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { inventoryStocktakeRevisions as stocktakes } from "@open-base/core/database/schema/commerce/inventory"
-import type { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-stocktake.entity"
-import {
-  type StoredInventoryStocktake,
-  inventoryLedgerRules,
-} from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import { InventoryStocktakeChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
+import { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-stocktake.entity"
 import { z } from "zod"
 
-/** 棚卸の一行。数えた数量は0以上の整数。 */
-const lineSchema = z.strictObject({
-  item_id: inventoryFieldsRules.id,
-  counted_quantity: z.number().int().min(0).max(inventoryFieldsRules.MAX_QUANTITY),
-  unit: inventoryFieldsRules.unitSchema,
+/** 保存した棚卸の版。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  location_id: z.string(),
+  counted_on: z.string(),
+  status: z.enum(["counting", "fixed"]),
+  lines: z.array(
+    z.strictObject({ item_id: z.string(), counted_quantity: z.number(), unit: z.string() }),
+  ),
+  adjustment_id: z.string().nullable(),
+  reason: z.string(),
 })
 
-/** 保存した棚卸の版。 */
-const snapshotSchema = z
-  .strictObject({
-    id: inventoryFieldsRules.id,
-    expected_revision: inventoryFieldsRules.revision,
-    location_id: inventoryFieldsRules.id,
-    counted_on: inventoryFieldsRules.date,
-    status: z.enum(["counting", "fixed"]),
-    lines: inventoryFieldsRules.oneLinePerItem(lineSchema, 0),
-    adjustment_id: inventoryFieldsRules.id.nullable(),
-    reason: inventoryFieldsRules.text(1000),
-  })
-  .refine(
-    (value) => (value.status === "fixed") === (value.adjustment_id !== null),
-    "a fixed stocktake names its adjustment and a counting one does not",
-  )
-  .refine(
-    (value) => value.status === "counting" || value.lines.length > 0,
-    "a fixed stocktake counts at least one item",
-  )
-
-type StocktakeSnapshot = z.infer<typeof snapshotSchema>
-
 const storage = { table: stocktakes, target: "inventory_stocktake" }
-const parse = (row: { snapshot_json: string }) =>
-  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む版の数。 */
 const PAGE = 500
@@ -53,19 +31,6 @@ const atLocations = (ids: readonly string[]) =>
   sql`json_extract(current.snapshot_json, '$.location_id') IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`
 
 export class InventoryStocktakeRepository {
-  static revisionOf(entity: InventoryStocktakeEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      location_id: entity.locationId,
-      counted_on: entity.countedOn,
-      status: entity.status,
-      lines: entity.lines,
-      adjustment_id: entity.adjustmentId,
-      reason: entity.reason,
-    }
-  }
-
   constructor(private readonly c: Context) {}
 
   /** 棚卸の最新の版か、一つの棚卸のすべての版を返す。置き場で絞れる。読んだ識別子と版を監査に残す。 */
@@ -80,7 +45,7 @@ export class InventoryStocktakeRepository {
   ) {
     const page = omitKeys(query, ["location_id"])
 
-    return this.c.var.revisions.read<StocktakeSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -94,28 +59,28 @@ export class InventoryStocktakeRepository {
    * 指した置き場のすべての棚卸のすべての版を、棚卸ごとに版の昇順で読む。入出庫と棚卸を確かめるための読み取りで、
    * 監査に残すのは返す記録を決めた呼び出し側。
    */
-  async readAtLocations(
-    locationIds: readonly string[],
-  ): Promise<Map<string, StoredInventoryStocktake[]>> {
+  async readAtLocations(locationIds: readonly string[]): Promise<InventoryStocktakeEntity[]> {
     if (locationIds.length === 0) {
-      return new Map()
+      return []
     }
 
     const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
-    const rows: StoredInventoryStocktake[] = []
+    const rows: InventoryStocktakeEntity[] = []
 
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
-        .read<StocktakeSnapshot>(
+        .read<z.infer<typeof rowSchema>>(
           { ...storage, predicate: () => sql`0`, scope: atLocations(locationIds) },
           { offset, limit: PAGE, history: true },
         )
 
-      rows.push(...page)
+      rows.push(
+        ...page.map((row) => this.toEntity({ ...row, expected_revision: row.revision - 1 })),
+      )
 
       if (page.length < PAGE) {
-        return inventoryLedgerRules.groupVersions(rows)
+        return rows
       }
     }
   }
@@ -128,10 +93,8 @@ export class InventoryStocktakeRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -141,10 +104,10 @@ export class InventoryStocktakeRepository {
    * 確かめられる。
    */
   save(stocktake: InventoryStocktakeEntity, key: string, entryCount: number) {
-    const filter = { location_id: stocktake.locationId }
+    const filter = { location_id: stocktake.version.location_id }
 
     return this.c.var.revisions.save(storage, {
-      command: InventoryStocktakeRepository.revisionOf(stocktake),
+      command: this.toRow(stocktake),
       key,
       references: [
         new InventoryEntryAdapter(this.c).requireCount(filter, entryCount),
@@ -152,6 +115,39 @@ export class InventoryStocktakeRepository {
           ? new InventoryMovementRepository(this.c).prepare(stocktake.adjustment, key)
           : []),
       ],
+    })
+  }
+
+  private toRow(stocktake: InventoryStocktakeEntity): z.infer<typeof rowSchema> {
+    return {
+      id: stocktake.id,
+      expected_revision: stocktake.version.expected_revision,
+      location_id: stocktake.version.location_id,
+      counted_on: stocktake.version.counted_on,
+      status: stocktake.version.status,
+      lines: stocktake.version.lines,
+      adjustment_id: stocktake.version.adjustment_id,
+      reason: stocktake.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return this.toEntity(rowSchema.parse(JSON.parse(row.snapshot_json)))
+  }
+
+  private toEntity(row: z.infer<typeof rowSchema>) {
+    return new InventoryStocktakeEntity({
+      version: new InventoryStocktakeChangeValue({
+        id: row.id,
+        expected_revision: row.expected_revision,
+        location_id: row.location_id,
+        counted_on: row.counted_on,
+        status: row.status,
+        lines: row.lines,
+        adjustment_id: row.adjustment_id,
+        reason: row.reason,
+      }),
+      adjustment: null,
     })
   }
 }

@@ -1,21 +1,27 @@
 import { SystemAttachmentEvidenceRepository } from "@open-base/core/system/attachment/infrastructure/repositories/system-attachment-evidence.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  type AttachmentEvidence,
-  attachmentEvidenceSchema,
-} from "@open-base/core/system/attachment/lib/attachment-evidence"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import type { AttachmentScanState } from "@open-base/core/system/attachment/lib/attachment-scan"
-import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/services/attachment-scan.service"
+import { AttachmentScanStateValue } from "@open-base/core/system/attachment/domain/values/attachment-scan-state.value"
 import { z } from "zod"
 
-const attachmentScanPolicy = new AttachmentScanPolicy()
+/** 判断対象に固定する添付の識別情報。暗号鍵と保存先は含めない。 */
+const evidenceSchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    fileName: z.string().min(1).max(255),
+    contentType: z.string().min(1).max(255),
+    byteSize: z.number().int().positive().safe(),
+  })
+  .strict()
+
+type Evidence = z.output<typeof evidenceSchema>
 
 type Input = Readonly<{
   attachmentIds: ReadonlyArray<string>
   ownerAccountId: string
   linkedAttachmentIds: ReadonlySet<string>
-  expected?: ReadonlyArray<AttachmentEvidence>
+  expected?: ReadonlyArray<Evidence>
   at: Date
 }>
 /**
@@ -29,8 +35,8 @@ export class SystemAttachmentEvidence {
 
   async prepare(input: Input): Promise<
     | Readonly<{
-        evidence: ReadonlyArray<AttachmentEvidence>
-        scans: ReadonlyArray<Readonly<{ id: string; state: AttachmentScanState }>>
+        evidence: ReadonlyArray<Evidence>
+        scans: ReadonlyArray<Readonly<{ id: string; state: AttachmentScanStateValue["value"] }>>
         guards: ReadonlyArray<D1PreparedStatement>
         effects: ReadonlyArray<D1PreparedStatement>
       }>
@@ -51,8 +57,8 @@ export class SystemAttachmentEvidence {
       )
     }
 
-    const evidence: AttachmentEvidence[] = []
-    const scans: Array<Readonly<{ id: string; state: AttachmentScanState }>> = []
+    const evidence: Evidence[] = []
+    const scans: Array<Readonly<{ id: string; state: AttachmentScanStateValue["value"] }>> = []
     const guards: D1PreparedStatement[] = []
     const effects: D1PreparedStatement[] = []
 
@@ -99,7 +105,7 @@ export class SystemAttachmentEvidence {
           )
         }
 
-        if (attachment.scan === null || !attachmentScanPolicy.isState(attachment.scan)) {
+        if (attachment.scan === null || !AttachmentScanStateValue.isValid(attachment.scan)) {
           return new SystemAttachmentError(
             "validation",
             "attachment_scan_pending",
@@ -107,7 +113,7 @@ export class SystemAttachmentEvidence {
           )
         }
 
-        if (!attachmentScanPolicy.isAccepted(attachment.scan)) {
+        if (!new AttachmentScanStateValue({ value: attachment.scan }).isAccepted) {
           return new SystemAttachmentError(
             "validation",
             `attachment_scan_${attachment.scan}`,
@@ -121,7 +127,7 @@ export class SystemAttachmentEvidence {
 
         scans.push({ id, state: attachment.scan })
 
-        const snapshot = attachmentEvidenceSchema.parse({
+        const snapshot = evidenceSchema.parse({
           id,
           sha256: attachment.sha256,
           fileName: attachment.fileName,
@@ -138,7 +144,7 @@ export class SystemAttachmentEvidence {
       }
 
       if (input.expected !== undefined) {
-        const expected = z.array(attachmentEvidenceSchema).max(10).safeParse(input.expected)
+        const expected = z.array(evidenceSchema).max(10).safeParse(input.expected)
 
         if (
           !expected.success ||

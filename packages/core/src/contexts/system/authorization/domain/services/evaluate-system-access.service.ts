@@ -1,5 +1,3 @@
-import { SystemPermission } from "@open-base/core/system/authorization/lib/system-permission"
-
 type SystemAuthorityEvidence = Readonly<{
   context: string
   kind: string
@@ -7,7 +5,7 @@ type SystemAuthorityEvidence = Readonly<{
   version: string
 }>
 
-export type SystemAccessPolicyInput = Readonly<{
+type SystemAccessPolicyInput = Readonly<{
   permissionKeys: ReadonlySet<string>
   scopedPermissionKeys: ReadonlyMap<string, ReadonlySet<string>>
   requiredPermission: string
@@ -52,8 +50,7 @@ export class EvaluateSystemAccessService {
 
   private hasTechnicalPermission(input: SystemAccessPolicyInput): boolean {
     return (
-      input.permissionKeys.has(SystemPermission.SYSTEM_ADMIN.key) ||
-      input.permissionKeys.has(input.requiredPermission)
+      input.permissionKeys.has("system:admin") || input.permissionKeys.has(input.requiredPermission)
     )
   }
 

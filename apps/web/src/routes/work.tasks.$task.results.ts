@@ -1,8 +1,8 @@
-import { taskResultInputSchema } from "@/api/http/work/task-input"
+import { taskResultInputSchema } from "@/api/http/work/task-result-input"
 import { SubmitSystemWorkResult } from "@open-base/core/work/task/application/submit-system-work-result"
 import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
-import { systemWorkCommandResponseSchema } from "@/api/http/work/work-item-response-schemas"
+import { workCommandResponseSchema } from "@/api/http/work/work-command-response.schema"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"
@@ -41,7 +41,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemWorkItemHttpError(saved)
     }
     return context.json(
-      systemWorkCommandResponseSchema.parse({
+      workCommandResponseSchema.parse({
         workItem: saved.workItem,
         replayed: saved.replayed,
       }),

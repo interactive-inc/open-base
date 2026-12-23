@@ -2,7 +2,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { inventoryOnHandQuerySchema } from "@/api/http/commerce/inventory-query"
+import { inventoryOnHandQuerySchema } from "@/api/http/commerce/inventory-on-hand-query"
 import { ReadInventoryOnHand } from "@open-base/core/commerce/inventory/interface/queries/read-inventory-on-hand"
 
 // @authorization permission - 在籍と在庫の参照権限を検査し、指した日の終わりの在庫の数を返す前に品目の識別子と版を監査に残す

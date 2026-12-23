@@ -7,7 +7,7 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { expect, test } from "vitest"
 import { createCompanyEmployerTestContext } from "@tests/company/company-employer.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("雇用主の未記録を保持し、同じ会社版の法人と雇用を原子的に接続する", async () => {
   const f = await createCompanyEmployerTestContext()
@@ -338,7 +338,7 @@ test("別会社の法人、閲覧だけの権限、古い会社版を雇用主�
   f.setActor(
     CompanyActorValue.restore({
       ...f.creator,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: ["company:read"],
     }),
   )

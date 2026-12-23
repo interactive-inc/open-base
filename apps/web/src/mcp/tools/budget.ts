@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
@@ -25,14 +25,14 @@ export function registerBudgetTools(server: McpServer) {
         .regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)
         .optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/budgets", { query })),
   )
   server.tool(
     "budget_save",
     "Draft, confirm or cancel a budget only with explicit user intent. Expected revision 0 drafts it; the fiscal year (1 to 12 months) and scope never change, and one budget per scope may cover a month. Lines name an active journal account ID, a month in the fiscal year and a whole-yen amount, one line per account and month; the caller needs journal read access. Confirm only a draft revision another person approved, with its application number; this tool cannot approve. Confirming an organization budget fixes that unit's version for the day. An amendment adds a draft to a confirmed budget and the earlier confirmed revision stays in effect until the amendment is confirmed. Only a budget never confirmed can be cancelled, and cancelling is final; to remove such a budget entirely use budget_delete. The reason is optional for drafts and cancellations of a budget never confirmed, and required to confirm and for an amendment draft. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: budgetInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/accounting/budgets", {
@@ -46,7 +46,7 @@ export function registerBudgetTools(server: McpServer) {
     "budget_delete",
     "Delete a budget that was never confirmed, including a cancelled draft, with all its versions only with explicit user intent. A budget with any confirmed revision is refused and stays as recorded. An application request already submitted for a deleted draft stays in the approvals and cannot confirm it. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/accounting/budgets/${segment(id)}`, {
@@ -59,7 +59,7 @@ export function registerBudgetTools(server: McpServer) {
     "budget_variance",
     "Compare a confirmed company-wide budget with the actuals of posted journal entries for each account and month. Only closed months have an actual, which is the month's movement on the account's normal side (debit minus credit for assets and expenses, credit minus debit for the others); open months show null. Variance is actual minus budget, and the totals add closed months only. The result names the budget revision and application number, the journal date range, the closed months, the last posting number and the time read. Omit revision to use the last confirmed revision. Organization budgets have no actuals because journal entries carry no organization. Requires journal read access.",
     { budget_id: z.uuid(), revision: z.number().int().min(1).optional() },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ budget_id, revision }) =>
       jsonResult(
         await apiRequest(`/accounting/budgets/${segment(budget_id)}/variance`, {

@@ -1,22 +1,22 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { z } from "zod"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import type { CompanyResponsibilitySource } from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
+import type { CompanyResponsibilitySource } from "@open-base/core/company/organization/domain/values/company-responsibility-source.value"
 import { CompanyResponsibilityJournalChangeValue } from "@open-base/core/company/organization/domain/values/company-responsibility-journal-change.value"
 import { CompanyResponsibilityResourceHistoryAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-responsibility-resource-history.adapter"
-import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
   CompanyConflictError,
   CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { sql } from "drizzle-orm"
 import { organizationResponsibilityPeriodVersions } from "@open-base/core/database/schema/company/organization/organization"
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
 
 const rowSchema = z.object({
   resource_id: z.string(),
@@ -143,7 +143,7 @@ export class CompanyResponsibilityJournal {
           sql`SELECT organization_id FROM ${companyOrganizationResourceBindings} WHERE organization_unit_id = ${period.organizationUnitId}`,
         ).first<string>("organization_id")
 
-        if (unit !== COMPANY_DEFAULT_ORGANIZATION_ID) {
+        if (unit !== CompanyOrganizationIdValue.DEFAULT) {
           return new CompanyUnavailableError(
             "責務を割り当てる組織履歴が未接続です",
             "lifecycle_projection_mismatch",
@@ -180,7 +180,7 @@ export class CompanyResponsibilityJournal {
 
     for (const entry of groups) {
       const history = await new CompanyResponsibilityResourceHistoryAdapter(this.c).read({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         id: entry[0],
       })
 
@@ -200,7 +200,7 @@ export class CompanyResponsibilityJournal {
         const lastRevision = await toD1Statement(
           this.c.env.DB,
           sql`SELECT max(revision) AS revision FROM company_resource_revisions
-          WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'responsibility-assignment' AND resource_id = ${entry[0]}
+          WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = 'responsibility-assignment' AND resource_id = ${entry[0]}
             AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
         ).first<number | null>("revision")
 
@@ -232,7 +232,7 @@ export class CompanyResponsibilityJournal {
           this.c.env.DB,
           sql`INSERT INTO company_responsibility_resource_bindings
         (resource_id, organization_id, employee_id, employment_id, organization_unit_id, responsibility_type, responsibility_id, authority_scope_id, resource_revision, recorded_at)
-        VALUES (${entry[0]}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${entry[1].source.employeeId}, ${entry[1].source.employmentId}, ${entry[1].source.organizationUnitId}, ${entry[1].source.responsibilityType}, ${entry[1].source.responsibilityId}, ${entry[1].source.authorityScopeId}, ${revision}, ${props.recordedAt})
+        VALUES (${entry[0]}, ${CompanyOrganizationIdValue.DEFAULT}, ${entry[1].source.employeeId}, ${entry[1].source.employmentId}, ${entry[1].source.organizationUnitId}, ${entry[1].source.responsibilityType}, ${entry[1].source.responsibilityId}, ${entry[1].source.authorityScopeId}, ${revision}, ${props.recordedAt})
         ON CONFLICT (resource_id) DO UPDATE SET resource_revision = excluded.resource_revision, recorded_at = excluded.recorded_at`,
         ),
       )
@@ -278,7 +278,7 @@ export class CompanyResponsibilityJournal {
     const row = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json FROM company_resource_heads
-      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = ${type} AND
+      WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = ${type} AND
       ((${type} = 'responsibility' AND json_extract(attributes_json, '$.code') = ${period.responsibilityType})
         OR (${type} = 'authority-scope' AND json_extract(attributes_json, '$.scopeType') = 'organization-unit' AND json_extract(attributes_json, '$.scopeId') = ${period.organizationUnitId}))
       ORDER BY resource_id LIMIT 1`,
@@ -305,7 +305,7 @@ export class CompanyResponsibilityJournal {
     }
 
     const resource = ResourceRevisionValue.create({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type,
       id: `${type}:${this.c.var.uuid()}`,
       revision: 1,
@@ -329,18 +329,23 @@ export class CompanyResponsibilityJournal {
 
   private period(row: z.infer<typeof rowSchema>): OrgResponsibilityPeriod {
     return {
-      periodId: restoreOpaqueWorkforceId("period", row.period_id),
+      periodId: WorkforceIdValue.restoreOpaque("period", row.period_id),
       revision: row.revision,
-      employeeId: restoreOpaqueWorkforceId("employee", row.employee_id),
-      employmentId: restoreOpaqueWorkforceId("employment", row.employment_id),
-      organizationUnitId: restoreOpaqueWorkforceId("organization_unit", row.organization_unit_id),
-      responsibilityType: workforceResponsibilityType.restoreWorkforceResponsibilityType(
-        row.responsibility_type,
+      employeeId: WorkforceIdValue.restoreOpaque("employee", row.employee_id),
+      employmentId: WorkforceIdValue.restoreOpaque("employment", row.employment_id),
+      organizationUnitId: WorkforceIdValue.restoreOpaque(
+        "organization_unit",
+        row.organization_unit_id,
       ),
+      responsibilityType: new WorkforceResponsibilityTypeValue({ type: row.responsibility_type })
+        .type,
       startsOn: CalendarDateValue.restore(row.starts_on),
       endsOn: row.ends_on === null ? null : CalendarDateValue.restore(row.ends_on),
       isVoid: row.is_void === 1,
-      recordedByActionId: restoreOpaqueWorkforceId("personnel_action", row.recorded_by_action_id),
+      recordedByActionId: WorkforceIdValue.restoreOpaque(
+        "personnel_action",
+        row.recorded_by_action_id,
+      ),
       recordedAt: row.recorded_at,
     }
   }

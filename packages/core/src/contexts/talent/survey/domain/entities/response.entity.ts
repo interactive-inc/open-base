@@ -1,86 +1,54 @@
-import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
+import { ConflictError } from "@open-base/core/lib/errors"
+import type { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
 
-/** 直前の版のうち、次の版を確かめるのに使う項目。 */
-type Previous = Readonly<{
-  id: string
-  expected_revision: number
-  employee_id: string
-  survey_id: string
-  status: "submitted" | "withdrawn"
-  command: Readonly<{ survey_revision: number }>
-}>
+type Props = Readonly<{ version: ResponseChangeValue; employeeId: string }>
 
-type Props = Readonly<{
-  id: string
-  baseRevision: number
-  employeeId: string
-  surveyId: string
-  status: "withdrawn" | "submitted"
-  surveyRevision: number
-  action: "amend" | "withdraw" | "submit"
-  answers: string[]
-  reason: string | undefined
-}>
-
+/** 調査への回答の版。答えた調査とその版は変えない。 */
 export class ResponseEntity {
-  readonly id
-  readonly baseRevision
+  readonly version
   readonly employeeId
-  readonly surveyId
-  readonly status
-  readonly surveyRevision
-  readonly action
-  readonly answers
-  readonly reason
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
+  constructor(props: Props) {
+    this.version = props.version
     this.employeeId = props.employeeId
-    this.surveyId = props.surveyId
-    this.status = props.status
-    this.surveyRevision = props.surveyRevision
-    this.action = props.action
-    this.answers = props.answers
-    this.reason = props.reason
     Object.freeze(this)
   }
-  static change(previous: Previous | null, input: ResponseChangeValue, employeeId: string) {
-    const command = new ResponseChangeValue(input)
 
-    if (
-      previous
-        ? previous.employee_id !== employeeId ||
-          previous.id !== command.id ||
-          previous.expected_revision + 1 !== command.expected_revision
-        : command.expected_revision !== 0
-    ) {
-      return null
+  /** 最初の回答。 */
+  static open(command: ResponseChangeValue, employeeId: string) {
+    if (command.expected_revision !== 0 || command.action !== "submit") {
+      return new ConflictError("invalid_response_transition")
     }
 
-    if (!previous) {
-      if (command.action !== "submit") {
-        return null
-      }
-    } else if (
-      previous.status === "withdrawn" ||
-      previous.survey_id !== command.survey_id ||
-      previous.command.survey_revision !== command.survey_revision ||
+    return new ResponseEntity({ version: command, employeeId })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  get status() {
+    return this.version.action === "withdraw" ? "withdrawn" : "submitted"
+  }
+
+  /** 次の版。撤回した回答は変えられない。 */
+  change(command: ResponseChangeValue, employeeId: string) {
+    if (
+      this.employeeId !== employeeId ||
+      command.id !== this.id ||
+      command.expected_revision !== this.revision ||
+      this.status === "withdrawn" ||
+      command.survey_id !== this.version.survey_id ||
+      command.survey_revision !== this.version.survey_revision ||
       command.action === "submit"
     ) {
-      return null
+      return new ConflictError("invalid_response_transition")
     }
 
-    return new ResponseEntity({
-      id: command.id,
-      baseRevision: command.expected_revision,
-      employeeId,
-      surveyId: command.survey_id,
-      status: command.action === "withdraw" ? "withdrawn" : "submitted",
-      surveyRevision: command.survey_revision,
-      action: command.action,
-      answers: command.answers,
-      reason: command.reason,
-    })
+    return new ResponseEntity({ version: command, employeeId })
   }
 }

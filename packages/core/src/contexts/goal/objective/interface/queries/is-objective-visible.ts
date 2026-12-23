@@ -1,7 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { checkCondition } from "@open-base/core/lib/d1/check-condition"
-import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { referencedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/referenced-objective-sql"
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/values/objective-viewer.value"
+import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 
 type Props = Readonly<{
   reference: Readonly<{ id: string; revision: number }>
@@ -13,7 +12,8 @@ export class IsObjectiveVisible {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
+
   async execute(props: Props): Promise<boolean> {
-    return checkCondition(this.c.env.DB, referencedObjectiveSql(props.reference, props.viewer))
+    return new ObjectiveRepository(this.c).isReferable(props.reference, props.viewer)
   }
 }

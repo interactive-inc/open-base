@@ -1,5 +1,9 @@
 import { z } from "zod"
-import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+const reason = z.string().trim().min(1).max(3000)
 
 type Props = Readonly<{
   id: string
@@ -14,14 +18,14 @@ type Props = Readonly<{
 
 const schema = z
   .strictObject({
-    id: inquiryFieldsRules.id,
-    expected_revision: inquiryFieldsRules.revision,
-    inquiry_id: inquiryFieldsRules.id,
-    raised_on: inquiryFieldsRules.date,
-    raised_by_employee_id: inquiryFieldsRules.id,
+    id,
+    expected_revision: revision,
+    inquiry_id: id,
+    raised_on: date,
+    raised_by_employee_id: id,
     action: z.enum(["flagged", "escalated"]),
     escalated_to: z.string().min(3).max(100).nullable(),
-    reason: inquiryFieldsRules.reason,
+    reason,
   })
   .refine(
     (value) => (value.action === "escalated") === (value.escalated_to !== null),

@@ -7,24 +7,29 @@ import { RecordPrivacyVerification } from "@open-base/core/compliance/privacy/ap
 import { stateOf } from "@open-base/core/compliance/privacy/test/application.test-support"
 import type { PrivacyVerificationEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-verification.entity"
 import {
+  failureOf,
   now,
   requestOf,
+  savedVerificationOf,
   verificationOf,
-  failureOf,
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 test("本人確認は読んだ請求の版を付けて足し、同じ識別子の記録を二度足さない", async () => {
   const request = requestOf()
-  const saved: PrivacyVerificationEntity[] = []
+  const saved: { requestId: string; requestRevision: number }[] = []
   const existing = verificationOf(request.id)
   const context = (found: typeof existing | null) => ({
     requestsRepository: repositoryFake(PrivacyRequestRepository, {
       readState: async () => stateOf(request),
     }),
     verificationsRepository: repositoryFake(PrivacyVerificationRepository, {
-      load: async () => ({ replay: null, existing: found }),
-      save: async (verification: PrivacyVerificationEntity) => {
-        saved.push(verification)
+      load: async () => ({ replay: null, existing: found ? savedVerificationOf(found) : null }),
+      save: async (
+        verification: PrivacyVerificationEntity,
+        _key: string,
+        requestRevision: number,
+      ) => {
+        saved.push({ requestId: verification.requestId, requestRevision })
         return { id: verification.id, revision: 1 }
       },
     }),

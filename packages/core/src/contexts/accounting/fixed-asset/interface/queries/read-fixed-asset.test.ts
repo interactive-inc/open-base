@@ -4,16 +4,16 @@ import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/inf
 import { expect, test } from "vitest"
 import { ReadFixedAssetSchedule } from "@open-base/core/accounting/fixed-asset/interface/queries/read-fixed-asset-schedule"
 import { ReadPropertyTaxAssets } from "@open-base/core/accounting/fixed-asset/interface/queries/read-property-tax-assets"
-import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
+import { DepreciationLineValue } from "@open-base/core/accounting/fixed-asset/domain/values/depreciation-line.value"
 import {
   assetOf,
   fiscal2027,
-  snapshotOf,
+  recorded,
 } from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
 
-function history(snapshot = snapshotOf(null, assetOf()), last: DepreciationState | null = null) {
+function history(asset = recorded(null, assetOf()), last: DepreciationLineValue | null = null) {
   return repositoryFake(FixedAssetRepository, {
-    history: async () => ({ revision: 1, snapshot, records: [], last }),
+    history: async () => ({ asset, records: [], last }),
   })
 }
 
@@ -36,18 +36,21 @@ test("記録が無ければ指定の事業年度から予定を作り、償却�
 })
 
 test("事業年度の途中まで記録していれば、その年度の残りから予定を作る", async () => {
-  const last: DepreciationState = {
+  const last = new DepreciationLineValue({
+    from_month: "2027-04",
     to_month: "2027-09",
     fiscal_year: fiscal2027,
+    amount_yen: 100000,
     accumulated_yen: 100000,
     fy_accumulated_before_yen: 0,
     revised_base_yen: null,
     elapsed_months: null,
     book_after_yen: 900000,
-  }
+    cost_yen: 1000000,
+  })
   const result = await new ReadFixedAssetSchedule(
     unitContext,
-    history(snapshotOf(null, assetOf()), last),
+    history(recorded(null, assetOf()), last),
   ).execute({
     id: "id",
     query: {
@@ -86,8 +89,8 @@ test("資産が無ければ読めず、事業年度を指定せず記録も無�
 })
 
 test("償却資産の申告は1月1日に持っていた資産を市町村ごとに並べ、少額の資産と一括償却資産は数だけを返す", async () => {
-  const rack = snapshotOf(null, assetOf())
-  const press = snapshotOf(
+  const rack = recorded(null, assetOf())
+  const press = recorded(
     null,
     assetOf({ location: { municipality: "Another City", detail: null } }),
   )
@@ -95,10 +98,7 @@ test("償却資産の申告は1月1日に持っていた資産を市町村ごと
     heldOn: async (date: string, limit: number) => {
       expect([date, limit]).toEqual(["2028-01-01", 1001])
       return {
-        assets: [
-          { revision: 1, snapshot: press },
-          { revision: 1, snapshot: rack },
-        ],
+        assets: [press, rack],
         excluded: { lump_sum: 2 },
       }
     },

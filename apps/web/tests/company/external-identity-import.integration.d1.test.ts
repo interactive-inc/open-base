@@ -4,13 +4,19 @@ import { describe, expect, vi, test } from "vitest"
 import { createExternalIdentityImportTestContext } from "@tests/company/external-identity-import.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { ExternalIdentityImportInput } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"
 import { AuthorizeIdentityAttachment } from "@open-base/core/system/attachment/interface/queries/authorize-identity-attachment"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
+
+type ExternalIdentityImportInput = Omit<
+  Parameters<ApplyExternalIdentities["execute"]>[0],
+  "actor" | "now"
+>
 
 function update(
   input: ExternalIdentityImportInput,
@@ -263,7 +269,7 @@ describe("外部identityとCompany正本の同期", () => {
         expect(
           await c.database
             .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
-            .bind(COMPANY_DEFAULT_ORGANIZATION_ID)
+            .bind(CompanyOrganizationIdValue.DEFAULT)
             .first<number>("revision"),
         ).toBe(next.expectedRevision)
         return
@@ -343,7 +349,7 @@ describe("外部identityとCompany正本の同期", () => {
     expect(
       await c.database
         .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
-        .bind(COMPANY_DEFAULT_ORGANIZATION_ID)
+        .bind(CompanyOrganizationIdValue.DEFAULT)
         .first<number>("revision"),
     ).toBe(c.input.expectedRevision)
   })
@@ -599,7 +605,7 @@ describe("外部identityとCompany正本の同期", () => {
       replayed: false,
     })
     const resources = await new RevisionFixture({ database: c.database }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["person", "employee", "employment"],
       effectiveOn: CalendarDateValue.restore("2026-01-01"),
     })
@@ -698,7 +704,7 @@ describe("外部identityとCompany正本の同期", () => {
         .first<Record<string, unknown>>(),
     ).toEqual({ email: "updated@example.com" })
     const resources = await new RevisionFixture({ database: c.database }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["person"],
     })
     if (!resources.ok) {
@@ -770,7 +776,7 @@ describe("外部identityとCompany正本の同期", () => {
     expect(
       await c.database
         .prepare(
-          `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+          `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
         )
         .first<Record<string, unknown>>(),
     ).toEqual({ revision: c.input.expectedRevision })

@@ -1,13 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
-import type { RoleBindingResource } from "@open-base/core/system/authorization/lib/role-binding"
-import { SystemResourceScopeKeyService } from "@open-base/core/system/authorization/domain/services/system-resource-scope-key.service"
-
-const systemResourceScopeKeyService = new SystemResourceScopeKeyService()
 
 type SystemAuthorizationGraph = Readonly<{
   roles: ReadonlyArray<IamRoleEntity>
@@ -181,7 +177,7 @@ export class SystemD1AuthorizationAdapter {
 
   async resolveForAccount(command: {
     accountId: AccountId
-    resource: RoleBindingResource | null
+    resource: Readonly<{ type: string; id: string }> | null
     at: Date
   }): Promise<ResolvedSystemAuthorization | null | Error> {
     if (!Number.isSafeInteger(command.at.getTime())) {
@@ -194,7 +190,7 @@ export class SystemD1AuthorizationAdapter {
   /** 読み済みの付与の graph から、指定した資源と時点の権限を解決する。 */
   resolveGraph(
     graph: SystemAuthorizationGraph | null | Error,
-    command: Readonly<{ resource: RoleBindingResource | null; at: Date }>,
+    command: Readonly<{ resource: Readonly<{ type: string; id: string }> | null; at: Date }>,
   ): ResolvedSystemAuthorization | null | Error {
     if (!Number.isSafeInteger(command.at.getTime())) {
       return new Error("System authorization time is invalid")
@@ -233,7 +229,7 @@ export class SystemD1AuthorizationAdapter {
         continue
       }
 
-      const key = systemResourceScopeKeyService.create(binding.resource)
+      const key = binding.resource.scopeKey
       const permissions = scopedPermissionKeys.get(key) ?? new Set<string>()
 
       for (const permission of role.permissionKeys) {

@@ -1,6 +1,6 @@
+import { omitKeys } from "@open-base/core/lib/utils"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
-import { systemWorkItemRules } from "@open-base/core/work/task/lib/system-work-item-rules"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createSystemWorkTestFixture } from "@tests/system/create-system-work-test-fixture.test-support"
@@ -314,7 +314,7 @@ test("現在のpermission、credential、step-upを失った主体を拒否す�
 test("domainを迂回する直接SQLでも不正な遷移、主体の差替え、欠落した状態を拒否する", async () => {
   const f = await fixture()
   const accepted = await f.transition(f.entity, "accept")
-  const value = systemWorkItemRules.schema.parse(accepted.next)
+  const value = omitKeys(accepted.next, [])
   const corruptions = [
     { ...value, state: "completed", action: "approve" },
     {

@@ -1,26 +1,37 @@
-import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
 import { z } from "zod"
 import { UnavailableError } from "@open-base/core/lib/errors"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { whistleblowingEntries as entries } from "@open-base/core/database/schema/compliance/whistleblowing"
-import type { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
-import type { WhistleblowingReportAccess } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
+import type { WhistleblowingHandler } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-handler.value"
+import { WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
-import { openRecord } from "@open-base/core/lib/crypto/open-record"
-import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+const id = z.uuid().lowercase()
+const date = z.iso.date()
+/** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
+const asGiven = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim().length > 0, "blank")
+
+/** 担当者と、暗号化した項目を読み書きする鍵。 */
+type Access = WhistleblowingHandler & Readonly<{ contents: JsonSealer }>
 
 /** 保存する担当者の記録。暗号化した項目を開いた後の形。 */
 const entryRecordSchema = z.strictObject({
-  id: whistleblowingFieldsRules.id,
+  id,
   expected_revision: z.literal(0),
-  report_id: whistleblowingFieldsRules.id,
+  report_id: id,
   kind: z.enum(["investigation", "corrective_measure", "reporter_notice"]),
-  occurred_on: whistleblowingFieldsRules.date,
-  body: whistleblowingFieldsRules.asGiven(10000),
-  corrects_id: whistleblowingFieldsRules.id.nullable(),
+  occurred_on: date,
+  body: asGiven(10000),
+  corrects_id: id.nullable(),
 })
 
 type EntryRecord = z.infer<typeof entryRecordSchema>
@@ -40,8 +51,7 @@ export class WhistleblowingEntryRepository {
     contents: JsonSealer,
     row: Readonly<{ record_id: string; snapshot_json: string }>,
   ): Promise<EntryRecord | Error> {
-    const opened = await openRecord(
-      contents,
+    const opened = await contents.openRecord(
       JSON.parse(row.snapshot_json),
       bindingOf(row.record_id),
     )
@@ -55,11 +65,7 @@ export class WhistleblowingEntryRepository {
     return parsed.success ? parsed.data : new Error("whistleblowing_entry_invalid")
   }
 
-  private async open(
-    row: Readonly<{ snapshot_json: string }>,
-    id: string,
-    access: WhistleblowingReportAccess,
-  ) {
+  private async open(row: Readonly<{ snapshot_json: string }>, id: string, access: Access) {
     const opened = await WhistleblowingEntryRepository.openEntry(access.contents, {
       record_id: id,
       snapshot_json: row.snapshot_json,
@@ -75,7 +81,7 @@ export class WhistleblowingEntryRepository {
   }
 
   /** 同じ冪等キーで記録した記録と、同じ識別子の記録を一度に読む。開けない記録があれば失敗を返す。 */
-  async load(id: string, key: string, access: WhistleblowingReportAccess) {
+  async load(id: string, key: string, access: Access) {
     const loaded = await this.c.var.revisions.load(entries, {
       id,
       key,
@@ -97,19 +103,18 @@ export class WhistleblowingEntryRepository {
     }
 
     return {
-      replay:
-        loaded.replay && replayed ? { snapshot: replayed, revision: loaded.replay.revision } : null,
-      existing,
+      replay: replayed && this.restore(replayed),
+      existing: existing && this.restore(existing),
     }
   }
 
   /** 訂正する記録と、その記録をすでに訂正した記録があるかを一度に読む。開けなければ失敗を返す。 */
   async readCorrected(
     id: string,
-    access: WhistleblowingReportAccess,
+    access: Access,
   ): Promise<
     | {
-        corrected: EntryRecord | undefined
+        corrected: WhistleblowingEntryEntity | undefined
         alreadyCorrected: boolean
       }
     | UnavailableError
@@ -136,16 +141,18 @@ export class WhistleblowingEntryRepository {
       return corrected
     }
 
-    return { corrected, alreadyCorrected: (corrections?.results.length ?? 0) > 0 }
+    return {
+      corrected: corrected && this.restore(corrected),
+      alreadyCorrected: (corrections?.results.length ?? 0) > 0,
+    }
   }
 
   /**
    * 記録を足し、同じバッチで通報の監査に識別子を残す。本文を暗号化できなければ書かずに
    * `whistleblowing_content_unavailable` を返す。
    */
-  async save(entry: WhistleblowingEntryEntity, key: string, access: WhistleblowingReportAccess) {
-    const stored = await sealRecord(
-      access.contents,
+  async save(entry: WhistleblowingEntryEntity, key: string, access: Access) {
+    const stored = await access.contents.sealRecord(
       this.toRecord(entry),
       PLAIN,
       bindingOf(entry.id),
@@ -184,6 +191,11 @@ export class WhistleblowingEntryRepository {
         },
       )
   }
+
+  private restore(record: EntryRecord) {
+    return WhistleblowingEntryEntity.from(new WhistleblowingEntryValue(record))
+  }
+
   private toRecord(entity: WhistleblowingEntryEntity) {
     return {
       id: entity.id,

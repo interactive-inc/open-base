@@ -3,9 +3,9 @@ import { APIError, createAuthEndpoint } from "better-auth/api"
 import { setSessionCookie } from "better-auth/cookies"
 import { jwtVerify } from "jose"
 import { z } from "zod"
-import { CLI_BROWSER_CALLBACK_PATH, CLI_BROWSER_CODE_PATH } from "./auth-session-method.ts"
 import { ensureAuthUser } from "./ensure-auth-user.ts"
-import { discoverOidcProvider, type OidcProviderMetadata } from "./oidc-provider.ts"
+import { discoverOidcProvider } from "./discover-oidc-provider.ts"
+import type { OidcProviderMetadata } from "./oidc-provider-metadata.ts"
 import { isSecureOidcUrl } from "./is-secure-oidc-url.ts"
 
 const CODE_LIFETIME_SECONDS = 60
@@ -42,7 +42,7 @@ export function cliBrowserSignIn(options: Options) {
     id: "cli-browser-sign-in",
     endpoints: {
       cliBrowserCode: createAuthEndpoint(
-        CLI_BROWSER_CODE_PATH,
+        "/cli/browser-code",
         { method: "POST", requireHeaders: true },
         async (ctx) => {
           const token = readBearer(ctx.headers?.get("authorization") ?? null)
@@ -86,7 +86,7 @@ export function cliBrowserSignIn(options: Options) {
         },
       ),
       cliBrowserCallback: createAuthEndpoint(
-        CLI_BROWSER_CALLBACK_PATH,
+        "/cli/callback",
         { method: "GET", query: z.object({ code: z.string().min(1).max(256) }) },
         async (ctx) => {
           const verification = await ctx.context.internalAdapter.consumeVerificationValue(

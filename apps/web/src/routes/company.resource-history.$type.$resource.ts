@@ -1,7 +1,6 @@
 import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
-import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { RedactCompanyChangeReasons } from "@open-base/core/company/workforce/interface/queries/redact-company-change-reasons"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyResourceHistoryRepository } from "@open-base/core/company/revision/infrastructure/repositories/company-resource-history.repository"
@@ -13,6 +12,7 @@ import {
   CompanyQueryInvalidError,
   CompanyReadUnavailableError,
 } from "@/api/http/company/errors"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 const revision = z
   .string()
@@ -34,7 +34,7 @@ export const GET = companyFactory.createHandlers(
   zValidator(
     "param",
     z.object({
-      type: z.enum(companyResourceTypes),
+      type: z.enum(ResourceRevisionValue.types),
       resource: z.string().regex(/^\S{1,255}$/),
     }),
     (validation) => {

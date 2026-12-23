@@ -7,7 +7,7 @@ import {
 } from "@open-base/core/lib/errors"
 import type { ApplicationRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/application.repository"
 import type { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
@@ -118,24 +118,34 @@ export class RecordApplication {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "accountId",
-      "employeeId",
-      "procedure",
-      "isHandoverEmployeeKnown",
-      "submission",
-    ])
+    const command = new ApplicationChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      posting_id: props.posting_id,
+      posting_revision: props.posting_revision,
+      candidate_id: props.candidate_id,
+      candidate: props.candidate,
+      applied_on: props.applied_on,
+      stage: props.stage,
+      status: props.status,
+      evaluations: props.evaluations,
+      offer: props.offer,
+      response: props.response,
+      closed_on: props.closed_on,
+      handover: props.handover,
+      change: props.change,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.applicationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(ApplicationEntity.commandOf(loaded.replay.snapshot), change)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("recruitment_application_revision_conflict")
     }
 
@@ -148,15 +158,15 @@ export class RecordApplication {
       return new NotFoundError("recruitment_posting_not_found")
     }
 
-    if (!posting.latest.snapshot.selectors.includes(props.employeeId)) {
+    if (!posting.latest.isSelectedBy(props.employeeId)) {
       return new ForbiddenError("recruitment_selector_required")
     }
 
     const approval =
-      props.change.type === "offered" && loaded.latest?.proposed_by && loaded.recordedAt
+      props.change.type === "offered" && loaded.latest?.proposedBy && loaded.recordedAt
         ? ApprovedSubmission.verify({
             submission: props.submission,
-            author: loaded.latest.proposed_by,
+            author: loaded.latest.proposedBy,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
           })
@@ -174,13 +184,17 @@ export class RecordApplication {
       })
     }
 
-    const application = ApplicationEntity.change(loaded.latest, change, {
+    const selection = {
       accountId: props.accountId,
       employeeId: props.employeeId,
       posting: posting.latest,
       shown: posting.shown,
       approval,
-    })
+    }
+
+    const application = loaded.latest
+      ? loaded.latest.change(command, selection)
+      : ApplicationEntity.open(command, selection)
 
     if (application instanceof ApplicationError) {
       return application

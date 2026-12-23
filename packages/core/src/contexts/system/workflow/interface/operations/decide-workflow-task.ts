@@ -1,12 +1,12 @@
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/services/system-workflow-writer.service"
+import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/reject-system-task"
 import { ReturnSystemTask } from "@open-base/core/system/workflow/application/return-system-task"
-import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/lib/system-workflow-writer"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
-import type { SystemCaseId } from "@open-base/core/system/workflow/lib/system-case"
 
 type ApproveSystemTaskCommand = Readonly<{
   caseId: SystemCaseId
@@ -15,7 +15,7 @@ type ApproveSystemTaskCommand = Readonly<{
   actorAccountId: AccountId
   representedAccountId: AccountId
   delegationId: string | null
-  proposalDigest: ProposalDigest
+  proposalDigest: ProposalDigestValue["value"]
   comment: string | null
   decidedAt: Date
   nextTask: SystemDecisionTaskBundle | null

@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 
@@ -44,9 +44,9 @@ export class AttachmentErasureDecisionAuditAdapter {
       return new AttachmentErasureError("unavailable", { cause: request })
     }
 
-    const audit = createAuditEvent(this.c.var.uuid(), {
+    const audit = SystemAuditEventValue.create(this.c.var.uuid(), {
       actorAccountId: input.actorAccountId,
-      action: SYSTEM_AUDIT_ACTIONS.systemAttachmentErasureDecided,
+      action: new SystemAuditActionValue({ name: "systemAttachmentErasureDecided" }).value,
       targetType: "system:attachment-erasure",
       targetId: request.body.requestId,
       outcome: "succeeded",

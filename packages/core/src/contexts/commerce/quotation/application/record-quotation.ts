@@ -1,8 +1,8 @@
-import { ConflictError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
+import { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
 
 type Deps = Readonly<{
   quotationRepository: QuotationRepository
@@ -51,40 +51,46 @@ export class RecordQuotation {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "today",
-      "isCustomerActive",
-      "isCustomerCurrent",
-      "areOfferingsCurrent",
-      "isOpportunityQualified",
-    ])
+    const command = new QuotationChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      opportunity_id: props.opportunity_id,
+      customer_id: props.customer_id,
+      customer_revision: props.customer_revision,
+      customer_name: props.customer_name,
+      currency: props.currency,
+      valid_through: props.valid_through,
+      lines: props.lines,
+      total_minor: props.total_minor,
+      terms: props.terms,
+      status: props.status,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.quotationRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return QuotationEntity.isSame(loaded.replay, change)
-        ? { id: loaded.replay.id, revision: loaded.replay.expected_revision + 1 }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const latestRevision = loaded.latest ? loaded.latest.expected_revision + 1 : 0
-
-    if (latestRevision !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("quotation_revision_conflict")
     }
 
-    const quotation = QuotationEntity.change(loaded.latest, change)
+    const quotation = loaded.latest ? loaded.latest.change(command) : QuotationEntity.open(command)
 
-    if (!quotation) {
-      return new ConflictError("invalid_quotation_transition")
+    if (quotation instanceof ApplicationError) {
+      return quotation
     }
 
-    if (quotation.status === "withdrawn") {
+    if (props.status === "withdrawn") {
       return this.deps.quotationRepository.save(quotation, props.key)
     }
 
-    if (quotation.validThrough < props.today) {
+    if (props.valid_through < props.today) {
       return new ConflictError("quotation_expired")
     }
 

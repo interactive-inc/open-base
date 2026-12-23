@@ -1,9 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks"
-
-type Invocation = { id: string; tool: string }
-
-export const invocation = new AsyncLocalStorage<Invocation>()
-
 // 集計キーは操作種別だけとし、要求・主体・業務データの識別子を含めない。
 export function measure(
   dataset: AnalyticsEngineDataset | undefined,

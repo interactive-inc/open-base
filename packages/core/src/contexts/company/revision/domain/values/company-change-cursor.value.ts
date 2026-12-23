@@ -1,11 +1,11 @@
 import { z } from "zod"
-import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 const schema = z
   .strictObject({
     organizationId: z.string().min(1).max(255),
     revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-    type: z.enum(companyResourceTypes).nullable(),
+    type: z.enum(ResourceRevisionValue.types).nullable(),
     id: z.string().min(1).max(255).nullable(),
     resourceRevision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
   })

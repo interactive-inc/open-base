@@ -1,16 +1,14 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  ResourceRevisionValue,
-  type ResourceRevisionInput,
-} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { z } from "zod"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const date = z.string().refine(CalendarDateValue.isValid)
 
-type CompanyAssignmentResourceHistoryEntry = ResourceRevisionInput &
+type CompanyAssignmentResourceHistoryEntry = CompanyResourceDraft &
   Readonly<{ correctsRevision: number | null }>
 
 /** 公開所属の全revisionを同じ属性・日付契約で復元する。 */

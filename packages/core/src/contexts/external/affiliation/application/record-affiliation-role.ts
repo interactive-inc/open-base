@@ -1,8 +1,8 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import type { AffiliationRoleRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { AffiliationRoleChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-role-change.value"
 import { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
 
 type Deps = Readonly<{
@@ -37,19 +37,28 @@ export class RecordAffiliationRole {
   }
 
   async execute(props: Props) {
+    const command = new AffiliationRoleChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      affiliation_id: props.affiliation_id,
+      role: props.role,
+      evidence: props.evidence,
+      checked_on: props.checked_on,
+      status: props.status,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.rolesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "today"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const role = AffiliationRoleEntity.change(
-      loaded.latest,
-      omitKeys(props, ["key", "today"]),
-      props.today,
-    )
+    const role = loaded.latest
+      ? loaded.latest.change(command, props.today)
+      : AffiliationRoleEntity.open(command, props.today)
 
     if (role instanceof ApplicationError) {
       return role

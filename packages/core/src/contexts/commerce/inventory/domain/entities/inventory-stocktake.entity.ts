@@ -1,33 +1,12 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError } from "@open-base/core/lib/errors"
+import type { InventoryBookValue } from "@open-base/core/commerce/inventory/domain/values/inventory-book.value"
 import type { InventoryStocktakeChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
 import { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
-import {
-  InventoryMovementEntity,
-  type InventoryMovementContext,
-} from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
-import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
-
-/** 棚卸を確かめるときに読む記録。`entries` は置き場の記録済みのすべての増減、`stocktakes` は置き場のすべての棚卸。 */
-type InventoryStocktakeContext = InventoryMovementContext
-
-/** 前の版のうち、次の版と照合する項目。 */
-type PreviousStocktake = Readonly<{
-  expected_revision: number
-  location_id: string
-  counted_on: string
-  status: "counting" | "fixed"
-  adjustment_id: string | null
-}>
+import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 
 type Props = Readonly<{
-  id: string
-  expectedRevision: number
-  locationId: string
-  countedOn: string
-  status: "fixed" | "counting"
-  lines: { item_id: string; counted_quantity: number; unit: string }[]
-  adjustmentId: string | null
-  reason: string
+  version: InventoryStocktakeChangeValue
+  /** この版と同じバッチで足す棚卸の差異の調整。差が無い版と、保存済みの版では null。 */
   adjustment: InventoryMovementEntity | null
 }>
 
@@ -38,180 +17,139 @@ type Props = Readonly<{
  * 数えた日までの増減を締め、訂正の版の調整だけを受け付ける。
  */
 export class InventoryStocktakeEntity {
-  readonly id
-  readonly expectedRevision
-  readonly locationId
-  readonly countedOn
-  readonly status
-  readonly lines
-  readonly adjustmentId
-  readonly reason
+  readonly version
   readonly adjustment
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
-    this.locationId = props.locationId
-    this.countedOn = props.countedOn
-    this.status = props.status
-    this.lines = props.lines
-    this.adjustmentId = props.adjustmentId
-    this.reason = props.reason
+  constructor(props: Props) {
+    this.version = props.version
     this.adjustment = props.adjustment
     Object.freeze(this)
   }
 
-  static change(
-    previous: PreviousStocktake | null,
-    next: InventoryStocktakeChangeValue,
-    context: InventoryStocktakeContext,
-  ): InventoryStocktakeEntity | ConflictError {
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版。差異の調整は記録済みの棚卸を指すので、数えている途中の版を先に残す。 */
+  static open(command: InventoryStocktakeChangeValue, book: InventoryBookValue) {
+    if (command.expected_revision !== 0) {
+      return new ConflictError("inventory_stocktake_revision_conflict")
+    }
+
+    if (command.status === "fixed") {
+      return new ConflictError("inventory_stocktake_first_revision_invalid")
+    }
+
+    if (book.hasOtherStocktake(command)) {
+      return new ConflictError("inventory_stocktake_duplicate")
+    }
+
+    return (
+      InventoryStocktakeEntity.refusal(command, book) ??
+      new InventoryStocktakeEntity({ version: command, adjustment: null })
+    )
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 次の版。確定する版では、数えた日の終わりの帳簿の数との差を調整にする。 */
+  change(command: InventoryStocktakeChangeValue, book: InventoryBookValue) {
+    if (command.expected_revision !== this.revision) {
       return new ConflictError("inventory_stocktake_revision_conflict")
     }
 
     if (
-      previous &&
-      (previous.location_id !== next.location_id || previous.counted_on !== next.counted_on)
+      command.location_id !== this.version.location_id ||
+      command.counted_on !== this.version.counted_on
     ) {
       return new ConflictError("inventory_stocktake_identity_fixed")
     }
 
-    // 差異の調整は記録済みの棚卸を指すので、数えている途中の版を先に残す。
-    if (!previous && next.status === "fixed") {
-      return new ConflictError("inventory_stocktake_first_revision_invalid")
-    }
-
-    if (previous?.status === "fixed" && next.status !== "fixed") {
+    if (this.version.status === "fixed" && command.status !== "fixed") {
       return new ConflictError("inventory_stocktake_fixed")
     }
 
-    if (
-      !previous &&
-      [...context.stocktakes.values()].some((versions) =>
-        versions.some(
-          (version) =>
-            version.id !== next.id &&
-            version.location_id === next.location_id &&
-            version.counted_on === next.counted_on,
-        ),
-      )
-    ) {
-      return new ConflictError("inventory_stocktake_duplicate")
+    const refusal = InventoryStocktakeEntity.refusal(command, book)
+
+    if (refusal) {
+      return refusal
     }
 
-    const locations = context.locations.get(next.location_id)
-
-    if (!locations?.length) {
-      return new ConflictError("inventory_location_unavailable")
+    if (command.status === "counting") {
+      return new InventoryStocktakeEntity({ version: command, adjustment: null })
     }
 
-    if (inventoryLedgerRules.versionOn(locations, next.counted_on)?.status !== "active") {
-      return new ConflictError("inventory_location_not_active")
-    }
-
-    for (const line of next.lines) {
-      const items = context.items.get(line.item_id)
-
-      if (!items?.length) {
-        return new ConflictError("inventory_item_unavailable")
-      }
-
-      if (!inventoryLedgerRules.versionOn(items, next.counted_on)) {
-        return new ConflictError("inventory_item_not_effective")
-      }
-
-      if (items[0]?.unit !== line.unit) {
-        return new ConflictError("inventory_unit_mismatch")
-      }
-    }
-
-    if (next.status === "counting") {
-      return new InventoryStocktakeEntity({
-        id: next.id,
-        expectedRevision: next.expected_revision,
-        locationId: next.location_id,
-        countedOn: next.counted_on,
-        status: next.status,
-        lines: next.lines,
-        adjustmentId: next.adjustment_id,
-        reason: next.reason,
-        adjustment: null,
-      })
-    }
-
-    if (next.counted_on > context.today) {
+    if (command.counted_on > book.today) {
       return new ConflictError("inventory_stocktake_in_future")
     }
 
-    if (
-      inventoryLedgerRules.countedBy(context.stocktakes, next.location_id, next.counted_on, next.id)
-    ) {
+    if (book.isCounted(command.location_id, command.counted_on, command.id)) {
       return new ConflictError("inventory_stocktake_superseded")
     }
 
-    if (previous?.adjustment_id === next.adjustment_id) {
+    if (this.version.adjustment_id === command.adjustment_id) {
       return new ConflictError("inventory_stocktake_adjustment_reused")
     }
 
-    const book = inventoryLedgerRules.onHandOn(
-      context.entries.filter((entry) => entry.location_id === next.location_id),
-      next.counted_on,
-    )
+    const adjustment = InventoryStocktakeEntity.adjust(command, book)
 
-    const lines = next.lines.flatMap((line) => {
-      const difference =
-        line.counted_quantity -
-        (book.get(inventoryLedgerRules.balanceKey(line.item_id, next.location_id)) ?? 0)
+    return adjustment instanceof ConflictError
+      ? adjustment
+      : new InventoryStocktakeEntity({ version: command, adjustment })
+  }
 
-      return difference === 0
-        ? []
-        : [{ item_id: line.item_id, quantity: difference, unit: line.unit }]
-    })
+  /** 数えた日に使用中の置き場と、その日に版のある品目だけを数えているかを確かめる。 */
+  private static refusal(command: InventoryStocktakeChangeValue, book: InventoryBookValue) {
+    const location = book.activeLocationOn(command.location_id, command.counted_on)
+
+    if (location instanceof ConflictError) {
+      return location
+    }
+
+    for (const line of command.lines) {
+      const item = book.itemOn(line.item_id, line.unit, command.counted_on)
+
+      if (item instanceof ConflictError) {
+        return item
+      }
+    }
+
+    return null
+  }
+
+  /** 数えた数と帳簿の数との差の調整。差が無ければ null。 */
+  private static adjust(command: InventoryStocktakeChangeValue, book: InventoryBookValue) {
+    const onHand = book.ledger.onHandOn(command.counted_on)
+
+    const lines = command.lines
+      .map((line) => ({
+        item_id: line.item_id,
+        quantity:
+          line.counted_quantity - (onHand.get(`${line.item_id}:${command.location_id}`) ?? 0),
+        unit: line.unit,
+      }))
+      .filter((line) => line.quantity !== 0)
 
     if (lines.length === 0) {
-      return new InventoryStocktakeEntity({
-        id: next.id,
-        expectedRevision: next.expected_revision,
-        locationId: next.location_id,
-        countedOn: next.counted_on,
-        status: next.status,
-        lines: next.lines,
-        adjustmentId: next.adjustment_id,
-        reason: next.reason,
-        adjustment: null,
-      })
+      return null
     }
 
-    const change = new InventoryMovementChangeValue({
-      id: next.adjustment_id ?? "",
-      expected_revision: 0,
-      kind: "adjustment",
-      location_id: next.location_id,
-      cause: "count_difference",
-      stocktake: { id: next.id, revision: next.expected_revision + 1 },
-      effective_on: next.counted_on,
-      reason: next.reason,
-      evidence: [],
-      lines,
-    })
-
-    const adjustment = InventoryMovementEntity.fromStocktake(change, context)
-
-    if (adjustment instanceof ApplicationError) {
-      return adjustment
-    }
-
-    return new InventoryStocktakeEntity({
-      id: next.id,
-      expectedRevision: next.expected_revision,
-      locationId: next.location_id,
-      countedOn: next.counted_on,
-      status: next.status,
-      lines: next.lines,
-      adjustmentId: next.adjustment_id,
-      reason: next.reason,
-      adjustment,
-    })
+    return InventoryMovementEntity.fromStocktake(
+      new InventoryMovementChangeValue({
+        id: command.adjustment_id ?? "",
+        expected_revision: 0,
+        kind: "adjustment",
+        location_id: command.location_id,
+        cause: "count_difference",
+        stocktake: { id: command.id, revision: command.revision },
+        effective_on: command.counted_on,
+        reason: command.reason,
+        evidence: [],
+        lines,
+      }),
+      book,
+    )
   }
 }

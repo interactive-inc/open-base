@@ -1,8 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
-import { intentNote, stepUpNote, stepUpToken } from "@/mcp/lib/tool-inputs"
+import { intentNote } from "@/mcp/lib/intent-note"
+import { stepUpNote } from "@/mcp/lib/step-up-note"
+import { stepUpToken } from "@/mcp/lib/step-up-token"
 
 /** 外部接続の定義を扱う。secretは扱わない。 */
 export function registerConnectorTools(server: McpServer) {
@@ -10,14 +13,14 @@ export function registerConnectorTools(server: McpServer) {
     name: "connectors_list",
     description:
       "List connector definitions. Secrets are never stored here. Requires integration:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/system/connectors" }),
   })
   registerApiTool(server, {
     name: "connectors_create",
     description: `Define a connector without secrets. Requires integration:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       id: z.uuid(),
       key: z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/),
@@ -36,7 +39,7 @@ export function registerConnectorTools(server: McpServer) {
   registerApiTool(server, {
     name: "connectors_update",
     description: `Rename, disable or re-enable a connector at the revision you read. Requires integration:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       connector_id: z.uuid(),
       name: z.string().trim().min(1).max(200),

@@ -1,5 +1,6 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
-import { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import type { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import { sameJson } from "@open-base/core/lib/utils"
 
 type CommitteeMembers = {
   employee_id: string
@@ -51,17 +52,49 @@ export class CommitteeEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: CommitteeChangeValue | null,
-    input: CommitteeChangeValue,
-  ): CommitteeEntity | ApplicationError {
-    const next = new CommitteeChangeValue(input)
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: CommitteeChangeValue): CommitteeEntity {
+    return new CommitteeEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      kind: command.kind,
+      name: command.name,
+      workplace: command.workplace,
+      members: command.members,
+      status: command.status,
+      reason: command.reason,
+    })
+  }
 
-    if (!previous && (next.status !== "active" || next.reason !== null)) {
+  /** 最初の版を記録する。 */
+  static open(command: CommitteeChangeValue): CommitteeEntity | ApplicationError {
+    return CommitteeEntity.advance(null, command)
+  }
+
+  /** この版の次の版を記録する。 */
+  change(command: CommitteeChangeValue): CommitteeEntity | ApplicationError {
+    return CommitteeEntity.advance(this, command)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: CommitteeChangeValue) {
+    return sameJson(this, CommitteeEntity.from(command))
+  }
+
+  private static advance(
+    previous: CommitteeEntity | null,
+    command: CommitteeChangeValue,
+  ): CommitteeEntity | ApplicationError {
+    if (!previous && (command.status !== "active" || command.reason !== null)) {
       return new ConflictError("committee_first_revision_invalid")
     }
 
-    if (previous && next.reason === null) {
+    if (previous && command.reason === null) {
       return new ConflictError("committee_reason_required")
     }
 
@@ -69,23 +102,14 @@ export class CommitteeEntity {
       return new ConflictError("committee_dissolved")
     }
 
-    if (previous && previous.kind !== next.kind) {
+    if (previous && previous.kind !== command.kind) {
       return new ConflictError("committee_kind_fixed")
     }
 
-    if (next.members.filter((member) => member.seat === "chair").length !== 1) {
+    if (command.members.filter((member) => member.seat === "chair").length !== 1) {
       return new ConflictError("committee_chair_invalid")
     }
 
-    return new CommitteeEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      kind: next.kind,
-      name: next.name,
-      workplace: next.workplace,
-      members: next.members,
-      status: next.status,
-      reason: next.reason,
-    })
+    return CommitteeEntity.from(command)
   }
 }

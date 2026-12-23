@@ -1,19 +1,18 @@
 import type { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import {
   InvalidNotificationDeliveryError,
   type InvalidNotificationDeliveryReason,
 } from "@open-base/core/system/notification/domain/errors"
 import type { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
-import type { NotificationDeliveryId } from "@open-base/core/system/notification/lib/notification-delivery-id"
 
 type Deps = Readonly<{
   notificationRepository: SystemNotificationRepository
 }>
 
 type Props = Readonly<{
-  deliveryId: NotificationDeliveryId
+  deliveryId: NotificationDeliveryEntity["id"]
   recipientAccountId: AccountId
   readAt: Date
 }>

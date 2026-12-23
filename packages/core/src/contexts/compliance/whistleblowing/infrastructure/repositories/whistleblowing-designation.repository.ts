@@ -1,29 +1,61 @@
-import {
-  whistleblowingDesignationRules,
-  type WhistleblowingDesignation,
-  type WhistleblowingDesignationStatus,
-} from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql, type SQL } from "drizzle-orm"
+import { sql } from "drizzle-orm"
+import { z } from "zod"
 import { whistleblowingDesignationRevisions as designations } from "@open-base/core/database/schema/compliance/whistleblowing"
-import type {
-  WhistleblowingDesignationEntity,
-  WhistleblowingDesignationState,
-} from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
-import { whistleblowingApprovalRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-approval-rules"
+import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
+import { WhistleblowingDesignationValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-designation.value"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: designations, target: "whistleblowing_designation" }
-const parse = (row: { snapshot_json: string }) =>
-  whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(
-    JSON.parse(row.snapshot_json),
-  )
+
+/** 保存した指定の版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  employee_id: z.string(),
+  kinds: z.array(
+    z.enum([
+      "public_interest",
+      "power_harassment",
+      "sexual_harassment",
+      "maternity_harassment",
+      "customer_harassment",
+      "other",
+    ]),
+  ),
+  status: z.enum(["proposed", "withdrawn", "designated", "release_proposed", "released"]),
+  acknowledged_on: z.string().nullable(),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("proposed") }),
+    z.strictObject({ type: z.literal("withdrawn") }),
+    z.strictObject({
+      type: z.literal("designated"),
+      application_number: z.number(),
+    }),
+    z.strictObject({ type: z.literal("acknowledged") }),
+    z.strictObject({ type: z.literal("release_proposed") }),
+    z.strictObject({ type: z.literal("release_withdrawn") }),
+    z.strictObject({
+      type: z.literal("released"),
+      application_number: z.number(),
+    }),
+  ]),
+  reason: z.string(),
+})
+
+/** 指定の最新の版と、その版を記録した人と時刻。 */
+type WhistleblowingDesignationState = Readonly<{
+  designation: WhistleblowingDesignationEntity
+  revision: number
+  recordedAt: string
+  actorAccountId: string
+}>
 
 type WhistleblowingDesignationQuery = Readonly<{
   id?: string
-  status?: WhistleblowingDesignationStatus
+  status?: WhistleblowingDesignationEntity["status"]
   history: boolean
   offset: number
   limit: number
@@ -40,7 +72,7 @@ export class WhistleblowingDesignationRepository {
   async list(query: WhistleblowingDesignationQuery) {
     const page = omitKeys(query, ["status"])
 
-    const rows = await this.c.var.revisions.read<WhistleblowingDesignation>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -54,10 +86,18 @@ export class WhistleblowingDesignationRepository {
 
     return rows.map((row) => ({
       ...row,
-      approval_payload: whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(
-        row,
-        row.revision,
-      ),
+      approval_payload: WhistleblowingDesignationEntity.from(
+        new WhistleblowingDesignationValue({
+          id: row.id,
+          expected_revision: row.revision - 1,
+          employee_id: row.employee_id,
+          kinds: row.kinds,
+          status: row.status,
+          acknowledged_on: row.acknowledged_on,
+          change: row.change,
+          reason: row.reason,
+        }),
+      ).approvalPayload,
     }))
   }
 
@@ -71,7 +111,7 @@ export class WhistleblowingDesignationRepository {
     ).replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
@@ -101,7 +141,7 @@ export class WhistleblowingDesignationRepository {
     }
 
     return {
-      designation: parse(row),
+      designation: this.restore(row.snapshot_json),
       revision: row.revision,
       recordedAt: row.recorded_at,
       actorAccountId: row.actor_account_id,
@@ -112,7 +152,14 @@ export class WhistleblowingDesignationRepository {
   async hasOpenFor(employeeId: string) {
     const rows = (
       await this.c.env.DB.batch<{ id: string }>([
-        toD1Statement(this.c.env.DB, openFor(employeeId)),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.record_id AS id FROM ${designations} current
+            WHERE json_extract(current.snapshot_json, '$.employee_id') = ${employeeId}
+              AND current.revision = (SELECT max(latest.revision) FROM ${designations} latest
+                WHERE latest.record_id = current.record_id)
+              AND json_extract(current.snapshot_json, '$.status') NOT IN ('withdrawn', 'released')`,
+        ),
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
@@ -151,12 +198,11 @@ export class WhistleblowingDesignationRepository {
           : [],
     })
   }
-}
 
-function openFor(employeeId: string): SQL {
-  return sql`SELECT current.record_id AS id FROM ${designations} current
-    WHERE json_extract(current.snapshot_json, '$.employee_id') = ${employeeId}
-      AND current.revision = (SELECT max(latest.revision) FROM ${designations} latest
-        WHERE latest.record_id = current.record_id)
-      AND json_extract(current.snapshot_json, '$.status') NOT IN ('withdrawn', 'released')`
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return WhistleblowingDesignationEntity.from(
+      new WhistleblowingDesignationValue(rowSchema.parse(JSON.parse(snapshotJson))),
+    )
+  }
 }

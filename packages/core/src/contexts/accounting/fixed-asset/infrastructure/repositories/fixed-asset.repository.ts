@@ -7,35 +7,115 @@ import {
   fixedAssetDepreciations as depreciations,
   fixedAssetRevisions as assets,
 } from "@open-base/core/database/schema/accounting/fixed-asset"
-import {
-  fixedAssetSnapshotSchema,
-  type FixedAssetSnapshot,
-  FixedAssetEntity,
-} from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
-import type { FixedAssetRunCandidate } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
-import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
-import type { FiscalYear } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
-import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/check-sme-cap"
+import { FixedAssetEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
+import { DepreciationLineValue } from "@open-base/core/accounting/fixed-asset/domain/values/depreciation-line.value"
+import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
 import { SmallAssetCapAdapter } from "@open-base/core/accounting/fixed-asset/infrastructure/adapters/small-asset-cap.adapter"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
 import type { FixedAssetJournal } from "@open-base/core/accounting/fixed-asset/domain/services/fixed-asset-journal.service"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: assets, target: "fixed_asset" }
-const parse = (row: { snapshot_json: string }) =>
-  fixedAssetSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+const yearSchema = z.strictObject({ starts_on: z.string(), ends_on: z.string() })
+
+/** 資産の内容。訂正の申請の版は、承認を待つ内容も同じ形で持つ。 */
+const contentSchema = z.strictObject({
+  name: z.string(),
+  category: z.string(),
+  acquired_on: z.string(),
+  service_started_on: z.string(),
+  acquisition_cost_yen: z.number(),
+  method: z.enum(["straight_line", "declining_balance", "lump_sum", "immediate", "immediate_sme"]),
+  useful_life_years: z.number().nullable(),
+  property_tax_class: z
+    .enum(["structure", "machinery", "vessel", "aircraft", "vehicle", "tools_furniture"])
+    .nullable(),
+  organization_unit_id: z.string().nullable(),
+  location: z.strictObject({ municipality: z.string(), detail: z.string().nullable() }),
+  opening: z
+    .strictObject({
+      on: z.string(),
+      accumulated_yen: z.number(),
+      revised_base_yen: z.number().nullable(),
+    })
+    .nullable(),
+  /** あたらない資産は持たない。 */
+  non_core_lending: z.literal(true).optional(),
+})
+
+/** 保存した版のJSONの形。 */
+const rowSchema = contentSchema.extend({
+  id: z.string(),
+  expected_revision: z.number(),
+  correction: contentSchema.nullable(),
+  disposal: z
+    .strictObject({
+      kind: z.enum(["disposed", "sold"]),
+      on: z.string(),
+      fiscal_year: yearSchema,
+      proceeds_yen: z.number(),
+      reason: z.string(),
+    })
+    .nullable(),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("drafted") }),
+    z.strictObject({ type: z.literal("registered"), application_number: z.number().nullable() }),
+    z.strictObject({ type: z.literal("correction_requested") }),
+    z.strictObject({ type: z.literal("corrected"), application_number: z.number().nullable() }),
+    z.strictObject({ type: z.literal("disposal_requested") }),
+    z.strictObject({ type: z.literal("disposed"), application_number: z.number() }),
+    z.strictObject({ type: z.literal("withdrawn") }),
+  ]),
+  reason: z.string(),
+  status: z.enum(["pending", "in_service", "disposed", "sold", "withdrawn"]),
+  pending: z.enum(["register", "correct", "dispose"]).nullable(),
+  requested_by: z.uuid(),
+  basis: z
+    .strictObject({
+      revision: z.number().int().positive(),
+      application_number: z.number().int().positive().max(2147483647).nullable(),
+    })
+    .nullable(),
+  rule_version: z.string().min(1).max(100),
+  residual_yen: z.number().int().min(0).max(1),
+  disposal_result: z
+    .strictObject({
+      catch_up: z
+        .strictObject({
+          from_month: z.string(),
+          to_month: z.string(),
+          fiscal_year: yearSchema,
+          amount_yen: z.number(),
+          accumulated_yen: z.number(),
+          fy_accumulated_before_yen: z.number(),
+          revised_base_yen: z.number().nullable(),
+          elapsed_months: z.number().nullable(),
+          book_after_yen: z.number(),
+          cost_yen: z.number(),
+        })
+        .nullable(),
+      accumulated_yen: z.number(),
+      book_value_yen: z.number(),
+      gain_yen: z.number(),
+      loss_yen: z.number(),
+      journal_entry: z.strictObject({ id: z.uuid(), revision: z.literal(1) }).nullable(),
+    })
+    .nullable(),
+})
 
 type FixedAssetQuery = CatalogQuery &
   Readonly<{
-    status?: FixedAssetSnapshot["status"]
-    method?: FixedAssetSnapshot["method"]
+    status?: FixedAssetEntity["status"]
+    method?: FixedAssetChangeValue["method"]
     organization_unit_id?: string
     municipality?: string
   }>
 
-const stateRow = z.object({
+/** 償却の台帳の行。償却の記録（run）と、除却の月までの償却（disposal）から写す。 */
+const recordRow = z.object({
   to_month: z.string(),
   fiscal_starts_on: z.string(),
   fiscal_ends_on: z.string(),
@@ -44,9 +124,6 @@ const stateRow = z.object({
   revised_base_yen: z.number().int().nullable(),
   elapsed_months: z.number().int().nullable(),
   book_after_yen: z.number().int(),
-})
-
-const recordRow = stateRow.extend({
   from_month: z.string(),
   fixed_asset_revision: z.number().int(),
   source: z.enum(["run", "disposal"]),
@@ -58,17 +135,18 @@ const recordRow = stateRow.extend({
   recorded_at: z.string(),
 })
 
-function stateOf(row: z.infer<typeof stateRow>): DepreciationState {
-  return {
-    to_month: row.to_month,
-    fiscal_year: { starts_on: row.fiscal_starts_on, ends_on: row.fiscal_ends_on },
-    accumulated_yen: row.accumulated_yen,
-    fy_accumulated_before_yen: row.fy_accumulated_before_yen,
-    revised_base_yen: row.revised_base_yen,
-    elapsed_months: row.elapsed_months,
-    book_after_yen: row.book_after_yen,
-  }
-}
+/** 最後に記録した償却だけを読むときの列。 */
+const lineRow = recordRow.omit({
+  fixed_asset_revision: true,
+  source: true,
+  source_record_id: true,
+  source_revision: true,
+  method: true,
+  recorded_at: true,
+})
+
+const lineColumns = sql`d.from_month, d.to_month, d.fiscal_starts_on, d.fiscal_ends_on, d.amount_yen, d.accumulated_yen,
+  d.fy_accumulated_before_yen, d.revised_base_yen, d.elapsed_months, d.book_after_yen, d.cost_yen`
 
 /** 最新の版の固定資産。表の別名は `a`。 */
 const latest = sql`a.revision = (SELECT max(head.revision) FROM ${assets} head WHERE head.record_id = a.record_id)`
@@ -110,7 +188,7 @@ export class FixedAssetRepository {
     field("$.organization_unit_id", query.organization_unit_id)
     field("$.location.municipality", query.municipality)
 
-    const rows = await this.c.var.revisions.read<FixedAssetSnapshot>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -129,12 +207,9 @@ export class FixedAssetRepository {
         "request_id",
       ])
 
-      const parsed = fixedAssetSnapshotSchema.parse({
-        ...snapshot,
-        expected_revision: row.revision - 1,
-      })
+      const asset = this.restore({ ...snapshot, expected_revision: row.revision - 1 })
 
-      return { ...row, approval_payload: FixedAssetEntity.approvalPayloadOf(parsed) }
+      return { ...row, approval_payload: asset.approvalPayload }
     })
   }
 
@@ -146,24 +221,21 @@ export class FixedAssetRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      latest: loaded.current ? this.parse(loaded.current) : null,
       recordedAt: loaded.current?.recorded_at ?? null,
     }
   }
 
   /** 資産の最後に記録した償却。無ければ null。 */
-  async lastDepreciation(id: string): Promise<DepreciationState | null> {
+  async lastDepreciation(id: string) {
     const rows = await this.all<unknown>(
-      sql`SELECT d.to_month, d.fiscal_starts_on, d.fiscal_ends_on, d.accumulated_yen, d.fy_accumulated_before_yen,
-          d.revised_base_yen, d.elapsed_months, d.book_after_yen
+      sql`SELECT ${lineColumns}
         FROM ${depreciations} d WHERE d.fixed_asset_record_id = ${id}
         ORDER BY d.to_month DESC LIMIT 1`,
     )
 
-    return rows[0] ? stateOf(stateRow.parse(rows[0])) : null
+    return rows[0] ? this.toLine(lineRow.parse(rows[0])) : null
   }
 
   /** 資産の最新の版と、記録した償却を古い順に。資産が無ければ null。 */
@@ -171,7 +243,7 @@ export class FixedAssetRepository {
     const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(
         this.c.env.DB,
-        sql`SELECT a.revision, a.snapshot_json FROM ${assets} a WHERE a.record_id = ${id} AND ${latest}`,
+        sql`SELECT a.snapshot_json FROM ${assets} a WHERE a.record_id = ${id} AND ${latest}`,
       ),
       toD1Statement(
         this.c.env.DB,
@@ -188,17 +260,15 @@ export class FixedAssetRepository {
       return null
     }
 
-    const parsed = z.object({ revision: z.number().int(), snapshot_json: z.string() }).parse(row)
     const items = (records?.results ?? []).map((item) => recordRow.parse(item))
 
     return {
-      revision: parsed.revision,
-      snapshot: parse(parsed),
+      asset: this.parse(z.object({ snapshot_json: z.string() }).parse(row)),
       records: items.map((item) => ({
         ...item,
         fiscal_year: { starts_on: item.fiscal_starts_on, ends_on: item.fiscal_ends_on },
       })),
-      last: items.length ? stateOf(items[items.length - 1]!) : null,
+      last: items.length ? this.toLine(items[items.length - 1]!) : null,
     }
   }
 
@@ -206,11 +276,9 @@ export class FixedAssetRepository {
    * 償却を記録する候補。最新の版が使用中の資産と、除却しても損金の算入を続ける一括償却資産のうち、`through` の月
    * までに供用し、その月まで記録しておらず、償却を終えていないもの。識別子の順に `limit` 件まで。
    */
-  async candidates(through: string, limit: number): Promise<FixedAssetRunCandidate[]> {
+  async candidates(through: string, limit: number) {
     const rows = await this.all<unknown>(
-      sql`SELECT a.revision AS revision, a.snapshot_json AS snapshot_json, d.to_month, d.fiscal_starts_on,
-          d.fiscal_ends_on, d.accumulated_yen, d.fy_accumulated_before_yen, d.revised_base_yen, d.elapsed_months,
-          d.book_after_yen
+      sql`SELECT a.snapshot_json AS snapshot_json, ${lineColumns}
         FROM ${assets} a LEFT JOIN ${depreciations} d ON ${lastRecord}
         WHERE ${latest}
           AND (
@@ -230,24 +298,18 @@ export class FixedAssetRepository {
 
     return rows.map((value) => {
       const row = z
-        .object({
-          revision: z.number().int(),
-          snapshot_json: z.string(),
-          to_month: z.string().nullable(),
-        })
-        .passthrough()
+        .looseObject({ snapshot_json: z.string(), to_month: z.string().nullable() })
         .parse(value)
 
       return {
-        snapshot: parse(row),
-        revision: row.revision,
-        last: row.to_month === null ? null : stateOf(stateRow.parse(row)),
+        asset: this.parse(row),
+        last: row.to_month === null ? null : this.toLine(lineRow.parse(row)),
       }
     })
   }
 
   /** 事業年度に特例で一度に損金にした取得価額の合計。 */
-  async smeUsage(year: FiscalYear) {
+  async smeUsage(year: Readonly<{ starts_on: string }>) {
     const rows = await this.all<{ total: unknown }>(
       sql`SELECT coalesce(sum(amount_yen), 0) AS total FROM ${depreciations}
         WHERE fiscal_starts_on = ${year.starts_on} AND method = 'immediate_sme'`,
@@ -276,7 +338,7 @@ export class FixedAssetRepository {
     const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(
         this.c.env.DB,
-        sql`SELECT a.revision AS revision, a.snapshot_json AS snapshot_json FROM ${assets} a
+        sql`SELECT a.snapshot_json AS snapshot_json FROM ${assets} a
           WHERE ${held} AND json_extract(a.snapshot_json, '$.method') NOT IN ('lump_sum', 'immediate')
           ORDER BY json_extract(a.snapshot_json, '$.location.municipality'), a.record_id LIMIT ${limit}`,
       ),
@@ -291,15 +353,11 @@ export class FixedAssetRepository {
 
     const listed = batch2[0]
     const counted = batch2[1]
-    const row = z.object({ revision: z.number().int(), snapshot_json: z.string() })
+    const row = z.object({ snapshot_json: z.string() })
     const count = z.object({ method: z.enum(["lump_sum", "immediate"]), count: z.number().int() })
 
     return {
-      assets: (listed?.results ?? []).map((value) => {
-        const parsed = row.parse(value)
-
-        return { revision: parsed.revision, snapshot: parse(parsed) }
-      }),
+      assets: (listed?.results ?? []).map((value) => this.parse(row.parse(value))),
       excluded: Object.fromEntries(
         (counted?.results ?? []).map((value) => {
           const parsed = count.parse(value)
@@ -317,7 +375,7 @@ export class FixedAssetRepository {
   async save(
     asset: FixedAssetEntity,
     key: string,
-    journal: ReturnType<FixedAssetJournal["entry"]> | null,
+    journal: ReturnType<FixedAssetJournal["disposal"]>,
   ) {
     const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
 
@@ -326,7 +384,7 @@ export class FixedAssetRepository {
     }
 
     return this.c.var.revisions.save(storage, {
-      command: asset.toSnapshot(),
+      command: this.toRow(asset),
       key,
       references: [
         ...(await this.openPeriod(asset)),
@@ -337,30 +395,130 @@ export class FixedAssetRepository {
   }
 
   private async openPeriod(asset: FixedAssetEntity) {
-    if (asset.change.type !== "disposed" || !asset.disposal) {
+    if (asset.version.change.type !== "disposed" || !asset.version.disposal) {
       return []
     }
 
-    const closure = await new ReadJournalDateClosure(this.c).execute({ date: asset.disposal.on })
+    const closure = await new ReadJournalDateClosure(this.c).execute({
+      date: asset.version.disposal.on,
+    })
 
     return [closure.guard]
   }
 
   private smallAssetCap(asset: FixedAssetEntity) {
-    const disposal = asset.change.type === "disposed" ? asset.disposal : null
-    const addingYen = asset.disposalResult?.catch_up?.amount_yen ?? 0
-    const cap = asset.rule.sme_annual_cap_yen
-
-    if (!disposal || asset.method !== "immediate_sme" || addingYen <= 0 || cap === null) {
+    if (!asset.smeCap || !asset.version.disposal) {
       return []
     }
 
     return [
       new SmallAssetCapAdapter(this.c).requireWithin({
-        fiscalYearStartsOn: disposal.fiscal_year.starts_on,
-        addingYen,
-        capYen: SmallAssetCap.smeCapOf(cap, disposal.fiscal_year),
+        fiscalYearStartsOn: asset.version.disposal.fiscal_year.starts_on,
+        addingYen: asset.smeCap.addingYen,
+        capYen: asset.smeCap.capYen,
       }),
     ]
+  }
+
+  private toLine(row: z.infer<typeof lineRow>) {
+    return new DepreciationLineValue({
+      from_month: row.from_month,
+      to_month: row.to_month,
+      fiscal_year: { starts_on: row.fiscal_starts_on, ends_on: row.fiscal_ends_on },
+      amount_yen: row.amount_yen,
+      accumulated_yen: row.accumulated_yen,
+      fy_accumulated_before_yen: row.fy_accumulated_before_yen,
+      revised_base_yen: row.revised_base_yen,
+      elapsed_months: row.elapsed_months,
+      book_after_yen: row.book_after_yen,
+      cost_yen: row.cost_yen,
+    })
+  }
+
+  /** 再送は保存した文字列で比べるので、項目の順を変えない。 */
+  private toRow(asset: FixedAssetEntity) {
+    return {
+      name: asset.version.name,
+      category: asset.version.category,
+      acquired_on: asset.version.acquired_on,
+      service_started_on: asset.version.service_started_on,
+      acquisition_cost_yen: asset.version.acquisition_cost_yen,
+      method: asset.version.method,
+      useful_life_years: asset.version.useful_life_years,
+      property_tax_class: asset.version.property_tax_class,
+      organization_unit_id: asset.version.organization_unit_id,
+      location: asset.version.location,
+      opening: asset.version.opening,
+      id: asset.version.id,
+      expected_revision: asset.version.expected_revision,
+      correction: asset.version.correction,
+      disposal: asset.version.disposal,
+      change: asset.version.change,
+      reason: asset.version.reason,
+      status: asset.status,
+      pending: asset.pending,
+      requested_by: asset.requestedBy,
+      basis: asset.basis,
+      rule_version: asset.ruleVersion,
+      residual_yen: asset.residualYen,
+      disposal_result: asset.disposalResult,
+      ...(asset.version.non_core_lending === undefined
+        ? {}
+        : { non_core_lending: asset.version.non_core_lending }),
+    }
+  }
+
+  private parse(row: Readonly<{ snapshot_json: string }>) {
+    return this.restore(JSON.parse(row.snapshot_json))
+  }
+
+  private restore(value: unknown) {
+    const row = rowSchema.parse(value)
+
+    if (
+      (row.disposal_result !== null) !== (row.change.type === "disposed") ||
+      (row.change.type === "disposed" && row.status !== row.disposal?.kind)
+    ) {
+      throw new Error("inconsistent fixed asset")
+    }
+
+    return new FixedAssetEntity({
+      version: new FixedAssetChangeValue({
+        name: row.name,
+        category: row.category,
+        acquired_on: row.acquired_on,
+        service_started_on: row.service_started_on,
+        acquisition_cost_yen: row.acquisition_cost_yen,
+        method: row.method,
+        useful_life_years: row.useful_life_years,
+        property_tax_class: row.property_tax_class,
+        organization_unit_id: row.organization_unit_id,
+        location: row.location,
+        opening: row.opening,
+        id: row.id,
+        expected_revision: row.expected_revision,
+        correction: row.correction,
+        disposal: row.disposal,
+        change: row.change,
+        reason: row.reason,
+        non_core_lending: row.non_core_lending,
+      }),
+      status: row.status,
+      pending: row.pending,
+      requestedBy: row.requested_by,
+      basis: row.basis,
+      ruleVersion: row.rule_version,
+      residualYen: row.residual_yen,
+      disposalResult: row.disposal_result && {
+        catch_up:
+          row.disposal_result.catch_up && new DepreciationLineValue(row.disposal_result.catch_up),
+        accumulated_yen: row.disposal_result.accumulated_yen,
+        book_value_yen: row.disposal_result.book_value_yen,
+        gain_yen: row.disposal_result.gain_yen,
+        loss_yen: row.disposal_result.loss_yen,
+        journal_entry: row.disposal_result.journal_entry,
+      },
+      smeCap: null,
+    })
   }
 }

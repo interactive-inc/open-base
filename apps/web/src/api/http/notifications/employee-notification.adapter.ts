@@ -1,16 +1,19 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { CompanyNotificationKind } from "@/api/http/notifications/notification-kind.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { companyNotificationKindSchema } from "@/api/http/notifications/notification-kind.definition"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
 import { ResolveAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/resolve-account-employee-link"
-import { employeeIdentity } from "@open-base/core/company/workforce/lib/employee-identity"
 import { SystemAccountEligibilityAdapter } from "@/api/http/accounts/system-account-eligibility.adapter"
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { z } from "zod"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type EmployeeNotification = Readonly<{
   recipientEmployeeId: EmployeeId
-  kind: CompanyNotificationKind
+  kind: z.infer<typeof companyNotificationKindSchema>
   title: string
   body: string | null
   sourceDomain: string
@@ -18,12 +21,12 @@ type EmployeeNotification = Readonly<{
   createdAt: string
 }>
 
-export type PublishedEmployeeNotification = Readonly<{
+type PublishedEmployeeNotification = Readonly<{
   id: string
   recipientAccountId: AccountId
   sourceDomain: string
   sourceId: string | number | null
-  kind: CompanyNotificationKind
+  kind: z.infer<typeof companyNotificationKindSchema>
   title: string
   body: string | null
   isRead: false
@@ -48,7 +51,7 @@ export class EmployeeNotificationAdapter {
     ).execute({
       query: {
         kind: "by_employee",
-        employeeId: employeeIdentity.toEmployeeId(props.recipientEmployeeId),
+        employeeId: WorkforceIdValue.restoreOpaque("employee", props.recipientEmployeeId),
       },
     })
 

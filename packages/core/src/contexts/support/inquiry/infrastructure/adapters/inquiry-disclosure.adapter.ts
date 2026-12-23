@@ -1,4 +1,3 @@
-import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
@@ -19,7 +18,7 @@ type Row = Readonly<{
   snapshot_json: string
 }>
 
-type InquiryDisclosureQuery = Readonly<{ person_id: string; offset: number; limit: number }>
+type InquiryDisclosureQuery = Readonly<{ person_id: string; offset: number; limit?: number }>
 
 /** 問い合わせを引き上げた事案があるか。 */
 const escalated = sql`EXISTS (SELECT 1 FROM ${harassment} escalation
@@ -44,10 +43,17 @@ const latest = sql`current.revision = (SELECT max(v.revision) FROM ${inquiries} 
  * 返す前に監査に残す。
  */
 export class InquiryDisclosureAdapter {
+  /** 一度に返す問い合わせの上限。省いたときの件数にもする。 */
+  private static readonly MAX_INQUIRIES = 50
+
   constructor(private readonly c: Context) {}
 
   async export(query: InquiryDisclosureQuery, canReadEscalated: boolean) {
-    const limit = Math.min(query.limit, inquiryFieldsRules.MAX_INQUIRY_DISCLOSURE)
+    const limit = Math.min(
+      query.limit ?? InquiryDisclosureAdapter.MAX_INQUIRIES,
+      InquiryDisclosureAdapter.MAX_INQUIRIES,
+    )
+
     const visible: SQL = canReadEscalated ? sql`1` : sql`NOT ${escalated}`
 
     const batch3 = await this.c.env.DB.batch<{ record_id: string; total: number }>([

@@ -1,18 +1,20 @@
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { RecordHealthDesignation } from "@open-base/core/safety/health/application/record-health-designation"
-import { type HealthDesignation } from "@open-base/core/safety/health/lib/health-designation-rules"
-import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
+import type { HealthDesignationValue } from "@open-base/core/safety/health/domain/values/health-designation.value"
 import {
   submissionOf,
   designationOf,
   designee,
+  savedDesignationOf,
   today,
 } from "@open-base/core/safety/health/test/health.test-support"
 import { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 async function setup() {
   const db = await createLocalD1Database()
@@ -37,8 +39,12 @@ async function setup() {
       },
     }),
   )
-  const submission = submissionOf(healthApprovalRules.healthApprovalPayloadOf(designationOf(), 1)!)
-  const save = (input: HealthDesignation, key: string = crypto.randomUUID(), active = true) =>
+  const submission = submissionOf(savedDesignationOf(designationOf()).approvalPayload!)
+  const save = (
+    input: ConstructorParameters<typeof HealthDesignationValue>[0],
+    key: string = crypto.randomUUID(),
+    active = true,
+  ) =>
     new RecordHealthDesignation(createContext(db), {
       designationsRepository: designations,
     }).execute({

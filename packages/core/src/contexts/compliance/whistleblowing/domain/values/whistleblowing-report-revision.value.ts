@@ -1,8 +1,8 @@
 import { z } from "zod"
-import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
 
-/** 通報者から見える状態。受付、調査中、終了。 */
-const WHISTLEBLOWING_STATUSES = ["received", "investigating", "closed"] as const
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const text = (max: number) => z.string().trim().min(1).max(max)
 
 /**
  * 終えた事情。是正した、違反が見つからなかった、調査しなかった、その他。担当者が決めたことを記録し、
@@ -21,19 +21,16 @@ const WHISTLEBLOWING_OUTCOMES = [
  */
 const schema = z
   .strictObject({
-    id: whistleblowingFieldsRules.id,
-    expected_revision: whistleblowingFieldsRules.revision,
+    id,
+    expected_revision: revision,
     status: z.enum(["investigating", "closed"]),
     outcome: z.enum(WHISTLEBLOWING_OUTCOMES).nullable(),
-    reason: whistleblowingFieldsRules.text(3000),
+    reason: text(3000),
   })
   .refine((value) => (value.status === "closed") === (value.outcome !== null), {
     message: "outcome only when closed",
     path: ["outcome"],
   })
-
-export type WhistleblowingStatus =
-  (typeof WhistleblowingReportRevisionValue.WHISTLEBLOWING_STATUSES)[number]
 
 type Props = Readonly<{
   id: string
@@ -44,7 +41,6 @@ type Props = Readonly<{
 }>
 
 export class WhistleblowingReportRevisionValue {
-  static readonly WHISTLEBLOWING_STATUSES = WHISTLEBLOWING_STATUSES
   readonly id
   readonly expected_revision
   readonly status

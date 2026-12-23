@@ -1,12 +1,10 @@
-import type { OrgResponsibilityType } from "@open-base/core/company/kernel/lib/org-responsibility-type"
-import type {
-  EmployeeId,
-  EmploymentId,
-  OrganizationUnitId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
+import type { OrgResponsibilityTypeValue } from "@open-base/core/company/kernel/domain/values/org-responsibility-type.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { EmploymentId } from "@open-base/core/company/kernel/domain/values/employment-id.value"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
 
 /** 有効日と訂正revisionを持つCompany従業員ライフサイクルの共通期間。 */
-export type LifecyclePeriodBase = {
+type PeriodVersion = {
   periodId: string
   revision: number
   startsOn: string
@@ -16,68 +14,39 @@ export type LifecyclePeriodBase = {
   recordedAt: number
 }
 
-export type EmploymentPeriod = LifecyclePeriodBase & {
-  employeeId: EmployeeId
-  employmentId: EmploymentId
-}
-
-export type EmployeeStatusPeriod = LifecyclePeriodBase & {
-  employmentPeriodId: EmploymentId
-  employeeId: EmployeeId
-  status: "active" | "leave"
-}
-
-export type OrgAssignmentPeriod = LifecyclePeriodBase & {
-  employmentPeriodId: EmploymentId
-  employeeId: EmployeeId
-  organizationUnitId: OrganizationUnitId
-  departmentCode: string
-  assignmentType: "primary" | "concurrent"
-  positionTitle: string | null
-  managerEmployeeId: EmployeeId | null
-}
-
-export type OrgResponsibilityPeriod = LifecyclePeriodBase & {
-  employmentId: EmploymentId
-  organizationUnitId: OrganizationUnitId
-  departmentCode: string
-  responsibilityType: "department_manager" | OrgResponsibilityType
-  employeeId: EmployeeId
-}
-
+/** 一人の従業員の雇用、状態、所属、責任の期間の版を並べた、人事の発令が読み書きする履歴。 */
 export type LifecycleSchedule = {
-  employments: ReadonlyArray<EmploymentPeriod>
-  statuses: ReadonlyArray<EmployeeStatusPeriod>
-  assignments: ReadonlyArray<OrgAssignmentPeriod>
-  responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
+  employments: ReadonlyArray<
+    PeriodVersion & {
+      employeeId: EmployeeId
+      employmentId: EmploymentId
+    }
+  >
+  statuses: ReadonlyArray<
+    PeriodVersion & {
+      employmentPeriodId: EmploymentId
+      employeeId: EmployeeId
+      status: "active" | "leave"
+    }
+  >
+  assignments: ReadonlyArray<
+    PeriodVersion & {
+      employmentPeriodId: EmploymentId
+      employeeId: EmployeeId
+      organizationUnitId: OrganizationUnitId
+      departmentCode: string
+      assignmentType: "primary" | "concurrent"
+      positionTitle: string | null
+      managerEmployeeId: EmployeeId | null
+    }
+  >
+  responsibilities: ReadonlyArray<
+    PeriodVersion & {
+      employmentId: EmploymentId
+      organizationUnitId: OrganizationUnitId
+      departmentCode: string
+      responsibilityType: "department_manager" | OrgResponsibilityTypeValue["type"]
+      employeeId: EmployeeId
+    }
+  >
 }
-
-type EmploymentVersionMutation = {
-  periodType: "employment"
-  before: EmploymentPeriod | null
-  after: EmploymentPeriod
-}
-
-type EmployeeStatusVersionMutation = {
-  periodType: "status"
-  before: EmployeeStatusPeriod | null
-  after: EmployeeStatusPeriod
-}
-
-type OrgAssignmentVersionMutation = {
-  periodType: "assignment"
-  before: OrgAssignmentPeriod | null
-  after: OrgAssignmentPeriod
-}
-
-type OrgResponsibilityVersionMutation = {
-  periodType: "responsibility"
-  before: OrgResponsibilityPeriod | null
-  after: OrgResponsibilityPeriod
-}
-
-export type LifecycleVersionMutation =
-  | EmploymentVersionMutation
-  | EmployeeStatusVersionMutation
-  | OrgAssignmentVersionMutation
-  | OrgResponsibilityVersionMutation

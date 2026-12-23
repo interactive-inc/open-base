@@ -1,9 +1,8 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import type { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { summaryOf } from "@open-base/core/accounting/fixed-asset/lib/utils"
 import { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
 import { FixedAssetJournal } from "@open-base/core/accounting/fixed-asset/domain/services/fixed-asset-journal.service"
 import { FixedAssetRunEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
@@ -50,12 +49,19 @@ export class RecordFixedAssetRun {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "isPeriodClosed", "journal"])
+    const command = new FixedAssetRunChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      fiscal_year: props.fiscal_year,
+      through_month: props.through_month,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.fixedAssetRunRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(FixedAssetRunEntity.commandOf(loaded.replay.snapshot), command)
-        ? summaryOf(loaded.replay.snapshot, loaded.replay.revision)
+      return sameJson(loaded.replay.version, command)
+        ? loaded.replay.summary
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -69,10 +75,10 @@ export class RecordFixedAssetRun {
 
     const candidates = await this.deps.fixedAssetRepository.candidates(
       props.through_month,
-      FixedAssetRunChangeValue.MAX_RUN_LINES + 1,
+      FixedAssetRunEntity.MAX_LINES + 1,
     )
 
-    const sme = candidates.some((candidate) => candidate.snapshot.method === "immediate_sme")
+    const sme = candidates.some((candidate) => candidate.asset.version.method === "immediate_sme")
 
     const run = FixedAssetRunEntity.plan(command, candidates, {
       journalEntryId: props.journal?.entryId ?? null,
@@ -84,13 +90,12 @@ export class RecordFixedAssetRun {
       return run
     }
 
-    const draft = FixedAssetRunEntity.journalDraftOf(run.toSnapshot())
-
-    const entry =
-      draft && props.journal ? new FixedAssetJournal().entry(draft, props.journal.accounts) : null
+    const entry = props.journal
+      ? new FixedAssetJournal().depreciation(run, props.journal.accounts)
+      : null
 
     const saved = await this.deps.fixedAssetRunRepository.save(run, props.key, entry)
 
-    return saved instanceof ApplicationError ? saved : summaryOf(run.toSnapshot(), saved.revision)
+    return saved instanceof ApplicationError ? saved : run.summary
   }
 }

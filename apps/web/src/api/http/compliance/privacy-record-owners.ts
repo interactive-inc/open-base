@@ -5,23 +5,24 @@ import {
   NotFoundError,
   UnavailableError,
 } from "@open-base/core/lib/errors"
-import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/lib/privacy-record-owners"
-import type { EmployedActor } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
-import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
+import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-record-owners"
+import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { PrivacyActionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-action.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { parseInquiryRetentionDays } from "@/api/http/support/inquiry-retention-days"
 import { submitSystemAttachmentErasure } from "@/api/http/application-requests/submit-system-attachment-erasure"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EraseInquiry } from "@open-base/core/support/inquiry/application/erase-inquiry"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
 import { InquiryDisclosureAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-disclosure.adapter"
+
+type Actor = Awaited<ReturnType<EmployedActorAuthorization["execute"]>>
 
 /**
  * 個人情報の請求から、問い合わせの書き出しと消去、従業員の個人データの消去の申請へ渡す。呼ぶ前に、相手の機能と権限は
@@ -30,7 +31,7 @@ import { InquiryDisclosureAdapter } from "@open-base/core/support/inquiry/infras
 export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
   constructor(
     private readonly c: Context<HonoEnv>,
-    private readonly actor: EmployedActor,
+    private readonly actor: Actor,
     private readonly today: CalendarDate,
   ) {}
 
@@ -44,18 +45,14 @@ export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
 
     while (offset !== null) {
       const page = await adapter.export(
-        {
-          person_id: props.personId,
-          offset,
-          limit: inquiryFieldsRules.MAX_INQUIRY_DISCLOSURE,
-        },
+        { person_id: props.personId, offset },
         this.canReadEscalated(),
       )
 
       withheld = page.withheld_escalated
       inquiries.push(...page.inquiries)
 
-      if (inquiries.length > privacyFieldsRules.MAX_PRIVACY_DISCLOSURE_RECORDS) {
+      if (inquiries.length > PrivacyActionValue.MAX_DISCLOSURE_RECORDS) {
         return new ConflictError("privacy_disclosure_too_large")
       }
 
@@ -128,7 +125,10 @@ export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
     }
 
     const directory = new CompanyEmployeeDirectory(this.c)
-    const employee = await directory.findById(restoreWorkforceId("employee", props.employeeId))
+
+    const employee = await directory.findById(
+      WorkforceIdValue.restore("employee", props.employeeId),
+    )
 
     if (employee instanceof Error) {
       return new UnavailableError("employee_directory_unavailable", undefined, { cause: employee })

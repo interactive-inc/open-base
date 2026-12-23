@@ -1,6 +1,8 @@
 import { z } from "zod"
-import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
-import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting-input-rules"
+
+const id = z.uuid().lowercase()
+const instant = z.iso.datetime({ offset: true })
+const text = (max: number) => z.string().trim().min(1).max(max)
 
 /** 送った相手。委員会や監督機関、影響を受けた本人、その他。 */
 const INCIDENT_RECIPIENTS = ["regulator", "affected_people", "other"] as const
@@ -11,26 +13,32 @@ const INCIDENT_RECIPIENTS = ["regulator", "affected_people", "other"] as const
  * 指す新しい記録で、元の記録は残す。
  */
 const schema = z.strictObject({
-  id: incidentFields.id,
+  id,
   expected_revision: z.literal(0),
-  incident_id: incidentFields.id,
-  kind: z.enum(reportingInputRules.INCIDENT_REPORT_KINDS),
+  incident_id: id,
+  kind: z.enum([
+    "preliminary_report",
+    "final_report",
+    "gdpr_notification",
+    "person_notice",
+    "other",
+  ]),
   recipient: z.strictObject({
     type: z.enum(INCIDENT_RECIPIENTS),
     /** 宛先の説明。委員会の窓口、事業所管大臣、通知した方法など。その他の相手では必須。 */
-    description: incidentFields.text(500).nullable(),
+    description: text(500).nullable(),
   }),
-  sent_at: incidentFields.instant,
+  sent_at: instant,
   content: z.discriminatedUnion("type", [
     z.strictObject({
       type: z.literal("attachment"),
-      attachment_id: incidentFields.id,
+      attachment_id: id,
       sha256: z.string().regex(/^[0-9a-f]{64}$/u),
     }),
     z.strictObject({ type: z.literal("text_hash"), sha256: z.string().regex(/^[0-9a-f]{64}$/u) }),
   ]),
-  note: incidentFields.text(1000).nullable(),
-  corrects_id: incidentFields.id.nullable(),
+  note: text(1000).nullable(),
+  corrects_id: id.nullable(),
 })
 
 type Props = Readonly<{

@@ -1,50 +1,29 @@
-import { inventoryFieldsRules } from "@open-base/core/commerce/inventory/lib/inventory-fields-rules"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { inventoryLocationRevisions as locations } from "@open-base/core/database/schema/commerce/inventory"
-import type { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
-import {
-  type StoredInventoryLocation,
-  inventoryLedgerRules,
-} from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import { InventoryLocationChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
+import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { z } from "zod"
 
 /** 保存した置き場の版。 */
-const snapshotSchema = z.strictObject({
-  id: inventoryFieldsRules.id,
-  expected_revision: inventoryFieldsRules.revision,
-  name: inventoryFieldsRules.text(200),
-  code: inventoryFieldsRules.text(50).nullable(),
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  name: z.string(),
+  code: z.string().nullable(),
   status: z.enum(["active", "closed"]),
-  effective_on: inventoryFieldsRules.date,
-  /** 理由。省ける。書いたときは版に残す。 */
-  reason: inventoryFieldsRules.text(1000).optional(),
+  effective_on: z.string(),
+  reason: z.string().optional(),
 })
 
-type LocationSnapshot = z.infer<typeof snapshotSchema>
-
 const storage = { table: locations, target: "inventory_location" }
-const parse = (row: { snapshot_json: string }) =>
-  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む版の数。 */
 const PAGE = 500
 
 export class InventoryLocationRepository {
-  static revisionOf(entity: InventoryLocationEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      name: entity.name,
-      code: entity.code,
-      status: entity.status,
-      effective_on: entity.effectiveOn,
-      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
-    }
-  }
-
   constructor(private readonly c: Context) {}
 
   /** 置き場の最新の版か、一つの置き場のすべての版を返す。名前と符号で探せる。読んだ識別子と版を監査に残す。 */
@@ -57,7 +36,7 @@ export class InventoryLocationRepository {
       limit: number
     }>,
   ) {
-    return this.c.var.revisions.read<LocationSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -71,27 +50,29 @@ export class InventoryLocationRepository {
    * 指した置き場のすべての版を、置き場ごとに版の昇順で読む。入出庫と棚卸を確かめるための読み取りで、監査に残すのは
    * 返す記録を決めた呼び出し側。
    */
-  async readVersions(ids: readonly string[]): Promise<Map<string, StoredInventoryLocation[]>> {
+  async readVersions(ids: readonly string[]): Promise<InventoryLocationEntity[]> {
     if (ids.length === 0) {
-      return new Map()
+      return []
     }
 
     const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
     const scope = sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`
-    const rows: StoredInventoryLocation[] = []
+    const rows: InventoryLocationEntity[] = []
 
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
-        .read<LocationSnapshot>(
+        .read<z.infer<typeof rowSchema>>(
           { ...storage, predicate: () => sql`0`, scope },
           { offset, limit: PAGE, history: true },
         )
 
-      rows.push(...page)
+      rows.push(
+        ...page.map((row) => this.toEntity({ ...row, expected_revision: row.revision - 1 })),
+      )
 
       if (page.length < PAGE) {
-        return inventoryLedgerRules.groupVersions(rows)
+        return rows
       }
     }
   }
@@ -104,20 +85,18 @@ export class InventoryLocationRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   /** 置き場の版を足す。`entryCount` は確かめた時に読んだ増減の数で、閉鎖する版は保存の時にも変わっていないことを同じバッチで確かめる。 */
   save(location: InventoryLocationEntity, key: string, entryCount: number) {
     return this.c.var.revisions.save(storage, {
-      command: InventoryLocationRepository.revisionOf(location),
+      command: this.toRow(location),
       key,
       references:
-        location.status === "closed"
+        location.version.status === "closed"
           ? [
               new InventoryEntryAdapter(this.c).requireCount(
                 { location_id: location.id },
@@ -134,5 +113,35 @@ export class InventoryLocationRepository {
    */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, command)
+  }
+
+  private toRow(location: InventoryLocationEntity): z.infer<typeof rowSchema> {
+    return {
+      id: location.id,
+      expected_revision: location.version.expected_revision,
+      name: location.version.name,
+      code: location.version.code,
+      status: location.version.status,
+      effective_on: location.version.effective_on,
+      reason: location.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return this.toEntity(rowSchema.parse(JSON.parse(row.snapshot_json)))
+  }
+
+  private toEntity(row: z.infer<typeof rowSchema>) {
+    return new InventoryLocationEntity({
+      version: new InventoryLocationChangeValue({
+        id: row.id,
+        expected_revision: row.expected_revision,
+        name: row.name,
+        code: row.code,
+        status: row.status,
+        effective_on: row.effective_on,
+        reason: row.reason,
+      }),
+    })
   }
 }

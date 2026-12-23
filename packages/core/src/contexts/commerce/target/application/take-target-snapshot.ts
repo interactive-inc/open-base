@@ -1,7 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
 import type { TargetOutlookAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-outlook.adapter"
 import { TargetSnapshotRequestValue } from "@open-base/core/commerce/target/domain/values/target-snapshot-request.value"
@@ -39,22 +38,18 @@ export class TakeTargetSnapshot {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "employeeId",
-      "asOf",
-      "asOfDate",
-      "timeZone",
-      "canReadSales",
-    ])
+    const request = new TargetSnapshotRequestValue({
+      id: props.id,
+      target_id: props.target_id,
+      target_revision: props.target_revision,
+      reason: props.reason,
+    })
 
     const replay = await this.deps.targetSnapshotRepository.replay(props.id, props.key)
 
     if (replay) {
-      const stored = omitKeys(replay, ["expected_revision", "taken_by", "outlook"])
-
-      return sameJson(stored, command)
-        ? { id: props.id, revision: 1 }
+      return replay.request.equals(request)
+        ? { id: replay.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -72,7 +67,7 @@ export class TakeTargetSnapshot {
       return built
     }
 
-    const snapshot = TargetSnapshotEntity.take(new TargetSnapshotRequestValue(command), {
+    const snapshot = TargetSnapshotEntity.take(request, {
       employeeId: props.employeeId,
       target: built.target,
       outlook: built.outlook,

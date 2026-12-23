@@ -2,16 +2,16 @@ import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { describe, expect, test } from "vitest"
 
 type ChangeInput = Parameters<typeof OrganizationWorkforceChangeEntity.restore>[0]
 
-const operationId = restoreWorkforceId(
+const operationId = WorkforceIdValue.restore(
   "personnel_action",
   testLiteralId("action:organization-change"),
 )
-const organizationUnitId = restoreWorkforceId("organization_unit", testLiteralId("company"))
+const organizationUnitId = WorkforceIdValue.restore("organization_unit", testLiteralId("company"))
 
 function props(overrides: Partial<ChangeInput> = {}): ChangeInput {
   return {
@@ -25,7 +25,7 @@ function props(overrides: Partial<ChangeInput> = {}): ChangeInput {
     organizationUnits: [{ id: organizationUnitId, createdAt: 10 }],
     unitPeriods: [
       {
-        periodId: restoreWorkforceId("period", testLiteralId("period:company")),
+        periodId: WorkforceIdValue.restore("period", testLiteralId("period:company")),
         revision: 1,
         organizationUnitId,
         code: "ROOT",
@@ -61,7 +61,10 @@ describe("OrganizationWorkforceChangeEntity", () => {
   })
 
   test("空変更・操作不一致・監査情報不正・identity重複をそれぞれ拒否する", () => {
-    const invalidOperationId = restoreWorkforceId("personnel_action", testLiteralId("action:other"))
+    const invalidOperationId = WorkforceIdValue.restore(
+      "personnel_action",
+      testLiteralId("action:other"),
+    )
     const cases: ReadonlyArray<
       readonly [Partial<ChangeInput>, OrganizationChangeValidationError["code"]]
     > = [

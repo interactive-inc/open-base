@@ -1,12 +1,14 @@
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import { afterEach, expect, test, vi } from "vitest"
 import { AuthorizeRoutine } from "@open-base/core/work/routine/interface/queries/authorize-routine"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import {
   createUnitContext,
   fakeWriteEffect,
 } from "@open-base/core/lib/database/context.test-support"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 afterEach(() => {
   vi.restoreAllMocks()

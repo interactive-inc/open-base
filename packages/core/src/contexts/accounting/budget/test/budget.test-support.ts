@@ -33,7 +33,7 @@ export function draftOf(extra: Partial<Fields> = {}) {
 /** 予算の次の版。変えない項目は前の版から写す。 */
 export function nextOf(budget: BudgetEntity, extra: Partial<Fields>) {
   return new BudgetChangeValue({
-    ...budget.command,
+    ...budget.version,
     expected_revision: budget.revision,
     ...extra,
   })

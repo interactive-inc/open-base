@@ -1,6 +1,6 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 

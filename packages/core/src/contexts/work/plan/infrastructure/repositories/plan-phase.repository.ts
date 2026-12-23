@@ -5,73 +5,43 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { planPhaseRevisions as phases } from "@open-base/core/database/schema/work/plan"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
-import { PlanScheduleVarianceService } from "@open-base/core/work/plan/domain/services/plan-schedule-variance.service"
+import { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
+import { PlanGraphValue } from "@open-base/core/work/plan/domain/values/plan-graph.value"
+import { PlanScheduleValue } from "@open-base/core/work/plan/domain/values/plan-schedule.value"
 import { z } from "zod"
 
-const planScheduleVarianceService = new PlanScheduleVarianceService()
-
-const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
-
-const id = z.uuid().lowercase()
-
-const expectedRevision = z.number().int().min(0).max(2147483646)
-
-const reason = z.string().trim().min(1).max(1000)
-
-const unique = (values: readonly string[]) => new Set(values).size === values.length
-
-/** 一つの工程が前に置ける工程の数の上限。 */
-const MAX_PLAN_DEPENDENCIES = 50
-
-/** 保存した工程の版。 */
-const snapshotSchema = z
-  .strictObject({
-    id: id,
-    expected_revision: expectedRevision,
-    project_id: id,
-    parent_id: id.nullable(),
-    kind: z.enum(["phase", "milestone"]),
-    name: z.string().trim().min(1).max(200),
-    description: z.string().trim().max(3000),
-    assignee_id: id.nullable(),
-    starts_on: date,
-    ends_on: date,
-    depends_on: z
-      .array(id)
-      .max(MAX_PLAN_DEPENDENCIES)
-      .refine(unique, "duplicate dependency")
-      .default([]),
-    progress: z.enum(["not_started", "in_progress", "done"]),
-    action: z.enum(["register", "revise", "cancel"]),
-    reason: reason,
-    /** 木の中の段。親を持たない工程は1。登録した後は変えない。 */
-    depth: z.number().int().min(1).max(PlanPhaseChangeValue.MAX_PLAN_DEPTH),
-    status: z.enum(["active", "cancelled"]),
-  })
-  .refine(PlanPhaseChangeValue.isWellFormedPlanPhase, "invalid plan phase")
-
-type PlanPhaseSnapshot = z.infer<typeof snapshotSchema>
+/** 保存した版のJSONの形。`depth` と `status` は、一覧と trigger が読むために版ごとに残す。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  project_id: z.string(),
+  parent_id: z.string().nullable(),
+  kind: z.enum(["phase", "milestone"]),
+  name: z.string(),
+  description: z.string(),
+  assignee_id: z.string().nullable(),
+  starts_on: z.string(),
+  ends_on: z.string(),
+  depends_on: z.array(z.string()).default([]),
+  progress: z.enum(["not_started", "in_progress", "done"]),
+  action: z.enum(["register", "revise", "cancel"]),
+  reason: z.string(),
+  depth: z.number(),
+  status: z.enum(["active", "cancelled"]),
+})
 
 const storage = { table: phases, target: null }
-const parse = (row: { snapshot_json: string }) =>
-  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 type PlanPhaseQuery = CatalogQuery & Readonly<{ project_id?: string; parent_id?: string }>
-
-/** 工程の最新の版。`revision` は読んだ時点の最新の版。 */
-type PlanPhaseVersion = Readonly<{ revision: number; snapshot: PlanPhaseSnapshot }>
-
-/** 案件の工程を最新の版で読んだ結果。`truncated` は上限を超えて読み切れなかったこと。 */
-type PlanPhaseGraph = Readonly<{ phases: readonly PlanPhaseVersion[]; truncated: boolean }>
 
 /** 最新の版の条件。表の別名 `alias` の行が、その記録の最新の版か。 */
 const latest = (name: string) =>
   sql`${sql.identifier(name)}.revision = (SELECT max(head.revision) FROM ${phases} head
     WHERE head.record_id = ${sql.identifier(name)}.record_id)`
 
+/** 工程と節目の版を保存する。 */
 export class PlanPhaseRepository {
   constructor(private readonly c: Context) {}
 
@@ -140,8 +110,12 @@ export class PlanPhaseRepository {
     }
 
     return result.results.map((row) => {
-      const record = omitKeys(parse(row), ["expected_revision"])
-      const baseline = { starts_on: row.baseline_starts_on, ends_on: row.baseline_ends_on }
+      const record = omitKeys(rowSchema.parse(JSON.parse(row.snapshot_json)), ["expected_revision"])
+
+      const baseline = new PlanScheduleValue({
+        starts_on: row.baseline_starts_on,
+        ends_on: row.baseline_ends_on,
+      })
 
       return {
         ...record,
@@ -152,7 +126,7 @@ export class PlanPhaseRepository {
         request_id: row.request_id,
         ...(query.history
           ? {}
-          : { baseline, ...planScheduleVarianceService.comparePlanSchedule(baseline, record) }),
+          : { baseline, ...new PlanScheduleValue(record).varianceFrom(baseline) }),
       }
     })
   }
@@ -165,20 +139,18 @@ export class PlanPhaseRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   /** 工程の最新の版。 */
-  async latest(id: string): Promise<PlanPhaseVersion | null> {
+  async latest(id: string): Promise<PlanPhaseEntity | null> {
     const result = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${phases} WHERE record_id = ${id}
+          sql`SELECT snapshot_json FROM ${phases} WHERE record_id = ${id}
           ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -187,54 +159,28 @@ export class PlanPhaseRepository {
 
     const row = result?.results[0]
 
-    return row ? { revision: row.revision, snapshot: parse(row) } : null
+    return row ? this.restore(row) : null
   }
 
   /** 案件の工程と節目を、取り消したものも含めて最新の版で読む。上限より一つ多く読み、読み切れないことを返す。 */
-  async graph(projectId: string): Promise<PlanPhaseGraph> {
+  async graph(projectId: string): Promise<PlanGraphValue> {
     const result = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT current.revision, current.snapshot_json FROM ${phases} current
+          sql`SELECT current.snapshot_json FROM ${phases} current
           WHERE json_extract(current.snapshot_json, '$.project_id') = ${projectId} AND ${latest("current")}
-          ORDER BY current.record_id LIMIT ${PlanPhaseChangeValue.MAX_PLAN_PHASES + 1}`,
+          ORDER BY current.record_id LIMIT ${PlanGraphValue.readLimit}`,
         ),
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
 
-    const rows = result?.results ?? []
-
-    return {
-      phases: rows
-        .slice(0, PlanPhaseChangeValue.MAX_PLAN_PHASES)
-        .map((row) => ({ revision: row.revision, snapshot: parse(row) })),
-      truncated: rows.length > PlanPhaseChangeValue.MAX_PLAN_PHASES,
-    }
+    return new PlanGraphValue({ phases: (result?.results ?? []).map((row) => this.restore(row)) })
   }
 
   save(phase: PlanPhaseEntity, key: string) {
-    const command = {
-      id: phase.id,
-      expected_revision: phase.baseRevision,
-      project_id: phase.projectId,
-      parent_id: phase.parentId,
-      kind: phase.kind,
-      name: phase.name,
-      description: phase.description,
-      assignee_id: phase.assigneeId,
-      starts_on: phase.startsOn,
-      ends_on: phase.endsOn,
-      depends_on: phase.dependsOn,
-      progress: phase.progress,
-      action: phase.action,
-      reason: phase.reason,
-      depth: phase.depth,
-      status: phase.status,
-    }
-
-    return this.c.var.revisions.save(storage, { command, key })
+    return this.c.var.revisions.save(storage, { command: this.toRow(phase), key })
   }
 
   /**
@@ -242,9 +188,9 @@ export class PlanPhaseRepository {
    * 版が足されていれば `reference_unavailable` を返す。子、後の工程、作業報告が残れば trigger が拒否し
    * `plan_phase_referenced` を返す。
    */
-  async delete(phase: PlanPhaseVersion) {
+  async delete(phase: PlanPhaseEntity) {
     const result = await this.c.var.revisions.delete(storage, {
-      id: phase.snapshot.id,
+      id: phase.id,
       expected_revision: phase.revision,
     })
 
@@ -255,5 +201,41 @@ export class PlanPhaseRepository {
     return result instanceof ApplicationError
       ? new ConflictError("reference_unavailable", undefined, { cause: result })
       : result
+  }
+
+  private toRow(phase: PlanPhaseEntity): z.infer<typeof rowSchema> {
+    return {
+      id: phase.id,
+      expected_revision: phase.version.expected_revision,
+      project_id: phase.version.project_id,
+      parent_id: phase.version.parent_id,
+      kind: phase.version.kind,
+      name: phase.version.name,
+      description: phase.version.description,
+      assignee_id: phase.version.assignee_id,
+      starts_on: phase.version.starts_on,
+      ends_on: phase.version.ends_on,
+      depends_on: phase.version.depends_on,
+      progress: phase.version.progress,
+      action: phase.version.action,
+      reason: phase.version.reason,
+      depth: phase.depth,
+      status: phase.status,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>): PlanPhaseEntity {
+    const stored = rowSchema.parse(JSON.parse(row.snapshot_json))
+
+    const phase = new PlanPhaseEntity({
+      version: new PlanPhaseChangeValue(omitKeys(stored, ["depth", "status"])),
+      depth: stored.depth,
+    })
+
+    if (stored.status !== phase.status) {
+      throw new Error("inconsistent plan phase")
+    }
+
+    return phase
   }
 }

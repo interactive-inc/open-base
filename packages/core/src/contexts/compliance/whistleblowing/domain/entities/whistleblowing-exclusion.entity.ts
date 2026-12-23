@@ -1,11 +1,16 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 
-/** 合成側とリポジトリが確かめて渡す事実。 */
-export type WhistleblowingExclusionContext = Readonly<{
+/** 版を記録する担当者。合成側が確かめて渡す。 */
+type Recorder = Readonly<{
   /** 記録する担当者の従業員。 */
   actorEmployeeId: string
   decidedByHuman: boolean
+}>
+
+/** 最初の版を記録する前に、読んで確かめた事実。 */
+type OpeningFacts = Readonly<{
   /** 外す従業員が、取り下げも解除もしていない指定（案を含む）を持つか。 */
   targetDesignated: boolean
   /** 同じ通報で同じ従業員を外したまま取り消していない、別の記録があるか。 */
@@ -51,75 +56,88 @@ export class WhistleblowingExclusionEntity {
     Object.freeze(this)
   }
 
-  static change(
-    current: WhistleblowingExclusionValue | null,
-    input: WhistleblowingExclusionValue,
-    context: WhistleblowingExclusionContext,
-  ): WhistleblowingExclusionEntity | ApplicationError {
-    const next = new WhistleblowingExclusionValue(input)
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: WhistleblowingExclusionValue): WhistleblowingExclusionEntity {
+    return new WhistleblowingExclusionEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      reportId: command.report_id,
+      employeeId: command.employee_id,
+      basis: command.basis,
+      status: command.status,
+      reason: command.reason,
+    })
+  }
 
+  /** 担当者を通報から外す。 */
+  static open(
+    command: WhistleblowingExclusionValue,
+    context: Recorder & OpeningFacts,
+  ): WhistleblowingExclusionEntity | ApplicationError {
     if (!context.decidedByHuman) {
       return new ForbiddenError("whistleblowing_human_handler_required")
     }
 
-    const self = next.employee_id === context.actorEmployeeId
+    if (command.expected_revision !== 0 || command.status !== "excluded") {
+      return new ConflictError("whistleblowing_exclusion_transition_invalid")
+    }
 
-    if (current === null) {
-      if (next.expected_revision !== 0 || next.status !== "excluded") {
-        return new ConflictError("whistleblowing_exclusion_transition_invalid")
-      }
+    const self = command.employee_id === context.actorEmployeeId
 
-      if ((next.basis === "self_declared") !== self) {
-        return new ConflictError("whistleblowing_exclusion_basis_mismatch")
-      }
+    if ((command.basis === "self_declared") !== self) {
+      return new ConflictError("whistleblowing_exclusion_basis_mismatch")
+    }
 
-      if (!self && !context.targetDesignated) {
-        return new ConflictError("whistleblowing_exclusion_target_not_handler")
-      }
+    if (!self && !context.targetDesignated) {
+      return new ConflictError("whistleblowing_exclusion_target_not_handler")
+    }
 
-      if (context.openExists) {
-        return new ConflictError("whistleblowing_exclusion_exists")
-      }
+    if (context.openExists) {
+      return new ConflictError("whistleblowing_exclusion_exists")
+    }
 
-      return new WhistleblowingExclusionEntity({
-        id: next.id,
-        baseRevision: next.expected_revision,
-        reportId: next.report_id,
-        employeeId: next.employee_id,
-        basis: next.basis,
-        status: next.status,
-        reason: next.reason,
-      })
+    return WhistleblowingExclusionEntity.from(command)
+  }
+
+  /** 外したことを取り消す。 */
+  change(
+    command: WhistleblowingExclusionValue,
+    context: Recorder,
+  ): WhistleblowingExclusionEntity | ApplicationError {
+    if (!context.decidedByHuman) {
+      return new ForbiddenError("whistleblowing_human_handler_required")
     }
 
     if (
-      next.report_id !== current.report_id ||
-      next.employee_id !== current.employee_id ||
-      next.basis !== current.basis
+      command.report_id !== this.reportId ||
+      command.employee_id !== this.employeeId ||
+      command.basis !== this.basis
     ) {
       return new ConflictError("whistleblowing_exclusion_content_fixed")
     }
 
-    if (current.status !== "excluded" || next.status !== "lifted") {
+    if (this.status !== "excluded" || command.status !== "lifted") {
       return new ConflictError("whistleblowing_exclusion_transition_invalid")
     }
 
-    if (current.basis === "self_declared") {
+    if (this.basis === "self_declared") {
       return new ConflictError("whistleblowing_exclusion_self_declared_permanent")
     }
 
-    if (self) {
+    if (command.employee_id === context.actorEmployeeId) {
       return new ForbiddenError("whistleblowing_exclusion_self_lift")
     }
 
-    return new WhistleblowingExclusionEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      reportId: next.report_id,
-      employeeId: next.employee_id,
-      basis: next.basis,
-      status: next.status,
-      reason: next.reason,
-    })
+    return WhistleblowingExclusionEntity.from(command)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: WhistleblowingExclusionValue) {
+    return sameJson(this, WhistleblowingExclusionEntity.from(command))
   }
 }

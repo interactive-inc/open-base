@@ -3,9 +3,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { assignmentChanges } from "@open-base/core/database/statements/company/organization"
 import { CompanyAssignmentResourceHistory } from "@open-base/core/company/organization/interface/queries/company-assignment-resource-history"
-import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/lib/personnel-action-persistence-props"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { CompanyAssignmentJournalChangeValue } from "@open-base/core/company/organization/domain/values/company-assignment-journal-change.value"
 import {
   CompanyConflictError,
@@ -13,11 +11,13 @@ import {
   CompanyUnexpectedError,
   CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
+import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
 
 const rowSchema = z.object({
   resource_id: z.string(),
@@ -52,7 +52,7 @@ export class CompanyAssignmentJournalAdapter {
   }
 
   async prepare(
-    props: PersonnelActionPersistenceProps,
+    props: ConfirmedPersonnelAction,
   ): Promise<PreparedAssignments | CompanyOperationError> {
     try {
       const mutations = props.projection.mutations
@@ -118,7 +118,7 @@ export class CompanyAssignmentJournalAdapter {
           return { resources: [], bindings: [], periodIds: new Set() }
         }
 
-        if (employee.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID) {
+        if (employee.organization_id !== CompanyOrganizationIdValue.DEFAULT) {
           return new CompanyUnavailableError(
             "従業員の会社が所属台帳と一致しません",
             "lifecycle_projection_mismatch",
@@ -152,7 +152,7 @@ export class CompanyAssignmentJournalAdapter {
         periodIds.add(period.periodId)
 
         const resourceId =
-          binding?.resource_id ?? companyId.generateCompanyId("assignment", period.periodId)
+          binding?.resource_id ?? CompanyIdValue.derive("assignment", period.periodId)
 
         if (binding === undefined) {
           const unit = await toD1Statement(
@@ -161,7 +161,7 @@ export class CompanyAssignmentJournalAdapter {
             WHERE organization_unit_id = ${period.organizationUnitId}`,
           ).first<{ organization_id: string }>()
 
-          if (unit?.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID) {
+          if (unit?.organization_id !== CompanyOrganizationIdValue.DEFAULT) {
             return new CompanyUnavailableError(
               "異動先の組織履歴が未接続です",
               "lifecycle_projection_mismatch",
@@ -172,7 +172,7 @@ export class CompanyAssignmentJournalAdapter {
         const group = periodsByResource.get(resourceId) ?? new Map<string, OrgAssignmentPeriod>()
 
         group.set(period.periodId, {
-          periodId: restoreOpaqueWorkforceId("period", period.periodId),
+          periodId: WorkforceIdValue.restoreOpaque("period", period.periodId),
           revision: period.revision,
           employeeId: period.employeeId,
           employmentId: period.employmentPeriodId,
@@ -183,7 +183,7 @@ export class CompanyAssignmentJournalAdapter {
           startsOn: CalendarDateValue.restore(period.startsOn),
           endsOn: period.endsOn === null ? null : CalendarDateValue.restore(period.endsOn),
           isVoid: period.isVoid,
-          recordedByActionId: restoreOpaqueWorkforceId(
+          recordedByActionId: WorkforceIdValue.restoreOpaque(
             "personnel_action",
             period.recordedByActionId,
           ),
@@ -198,7 +198,7 @@ export class CompanyAssignmentJournalAdapter {
 
       for (const entry of periodsByResource) {
         const history = await new CompanyAssignmentResourceHistory(this.c).read({
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           id: entry[0],
         })
 
@@ -280,21 +280,27 @@ export class CompanyAssignmentJournalAdapter {
 
   private toPeriod(row: z.infer<typeof rowSchema>): OrgAssignmentPeriod {
     return {
-      periodId: restoreOpaqueWorkforceId("period", row.period_id),
+      periodId: WorkforceIdValue.restoreOpaque("period", row.period_id),
       revision: row.revision,
-      employeeId: restoreOpaqueWorkforceId("employee", row.employee_id),
-      employmentId: restoreOpaqueWorkforceId("employment", row.employment_id),
-      organizationUnitId: restoreOpaqueWorkforceId("organization_unit", row.organization_unit_id),
+      employeeId: WorkforceIdValue.restoreOpaque("employee", row.employee_id),
+      employmentId: WorkforceIdValue.restoreOpaque("employment", row.employment_id),
+      organizationUnitId: WorkforceIdValue.restoreOpaque(
+        "organization_unit",
+        row.organization_unit_id,
+      ),
       assignmentType: row.assignment_type,
       positionTitle: row.position_title,
       managerEmployeeId:
         row.manager_employee_id === null
           ? null
-          : restoreOpaqueWorkforceId("employee", row.manager_employee_id),
+          : WorkforceIdValue.restoreOpaque("employee", row.manager_employee_id),
       startsOn: CalendarDateValue.restore(row.starts_on),
       endsOn: row.ends_on === null ? null : CalendarDateValue.restore(row.ends_on),
       isVoid: row.is_void === 1,
-      recordedByActionId: restoreOpaqueWorkforceId("personnel_action", row.recorded_by_action_id),
+      recordedByActionId: WorkforceIdValue.restoreOpaque(
+        "personnel_action",
+        row.recorded_by_action_id,
+      ),
       recordedAt: row.recorded_at,
     }
   }

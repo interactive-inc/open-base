@@ -3,8 +3,6 @@ import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { WhistleblowingContentReseal } from "@open-base/core/compliance/whistleblowing/interface/operations/whistleblowing-content-reseal"
 import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
-import { openRecord } from "@open-base/core/lib/crypto/open-record"
-import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { UnavailableError } from "@open-base/core/lib/errors"
 
@@ -45,7 +43,7 @@ async function setup() {
     id: string,
     revision: number,
   ) => {
-    const stored = await sealRecord(sealers.old, value, plain, { table, id, revision })
+    const stored = await sealers.old.sealRecord(value, plain, { table, id, revision })
     if (stored instanceof Error) {
       throw stored
     }
@@ -213,7 +211,7 @@ test("通報の中身を表の順に今の鍵で暗号化し直し、古い鍵�
   const before = await stored()
   const opened = await Promise.all(
     before.map((row) =>
-      openRecord(sealers.old, JSON.parse(row.stored), {
+      sealers.old.openRecord(JSON.parse(row.stored), {
         table: row.name as string,
         id: row.id as string,
         revision: Number(row.revision),
@@ -276,7 +274,7 @@ test("通報の中身を表の順に今の鍵で暗号化し直し、古い鍵�
   expect(
     await Promise.all(
       after.map((row) =>
-        openRecord(sealers.current, JSON.parse(row.stored), {
+        sealers.current.openRecord(JSON.parse(row.stored), {
           table: row.name as string,
           id: row.id as string,
           revision: Number(row.revision),

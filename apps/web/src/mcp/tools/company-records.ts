@@ -1,23 +1,65 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
-import {
-  companyCorrection,
-  companyListQuery,
-  companyResource,
-  companyResourceType,
-  evidenceReferences,
-} from "@/mcp/lib/company-inputs"
+import { companyListQuery } from "@/mcp/lib/company-list-query"
 import { withIds } from "@/mcp/lib/with-ids"
-import {
-  expectedRevision,
-  idempotencyKey,
-  intentNote,
-  numericText,
-  organizationId,
-  pathId,
-} from "@/mcp/lib/tool-inputs"
+import { idempotencyKey } from "@/mcp/lib/idempotency-key"
+import { intentNote } from "@/mcp/lib/intent-note"
+import { numericText } from "@/mcp/lib/numeric-text"
+import { organizationId } from "@/mcp/lib/organization-id"
+import { pathId } from "@/mcp/lib/path-id"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+
+const identifier = z.string().regex(/^\S{1,255}$/)
+
+/** Company の資源の種類。 */
+const companyResourceType = z.enum(ResourceRevisionValue.types)
+
+/** 版の訂正。前の版を指して、新しい版で置き換える。 */
+const companyCorrection = z.strictObject({
+  type: companyResourceType,
+  id: identifier,
+  revision: z.number().int().min(2),
+  correctsRevision: z.number().int().min(1),
+})
+
+/**
+ * Company正本の一版。属性は種類ごとにAPIが厳格に検証するため、ここでは外形だけを絞る。
+ * 属性の名前はcamelCaseで、読んだ版をそのまま直して送る。
+ */
+function companyResource<const Types extends readonly [string, ...string[]]>(types: Types) {
+  return z.strictObject({
+    organizationId: identifier,
+    type: z.enum(types),
+    id: identifier,
+    revision: z.number().int().min(1),
+    state: z.enum(["active", "void"]),
+    effectiveFrom: z.iso.date(),
+    effectiveTo: z.iso.date().nullable(),
+    attributes: z.record(z.string(), z.unknown()),
+  })
+}
+
+/** API側で正当性を確かめる、出典の参照。 */
+const evidenceReference = z.strictObject({
+  context: z.string().trim().min(1).max(100),
+  kind: z.string().trim().min(1).max(100),
+  id: z.string().trim().min(1).max(512),
+  version: z.string().trim().min(1).max(255),
+})
+
+/** 出典の参照の一覧。 */
+const evidenceReferences = z.array(evidenceReference).max(100)
+
+/** Companyの書き込みが前提にする会社版。`if-match` で送る。 */
+const expectedRevision = z
+  .number()
+  .int()
+  .nonnegative()
+  .max(Number.MAX_SAFE_INTEGER - 1)
+  .describe("Company organization revision you read before writing (sent as if-match)")
 
 const organizationChangeTypes = [
   "legal-entity",
@@ -60,7 +102,7 @@ function registerCompanyResource<const Types extends readonly [string, ...string
   registerApiTool(server, {
     name: `${props.name}_list`,
     description: `List ${props.label} in one Company organization at a revision or date.`,
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { organization_id: organizationId, ...companyListQuery, ...props.query },
     request: ({ organization_id, id, ...query }) => ({
       path: withIds(props.path, id as string | string[] | undefined),
@@ -71,7 +113,7 @@ function registerCompanyResource<const Types extends readonly [string, ...string
   registerApiTool(server, {
     name: `${props.name}_save`,
     description: `Create, revise or void ${props.label}. Resource types: ${props.types.join(", ")}. Attributes: ${props.attributes}. ${saveNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       ...commandHeaders,
       reason,
@@ -188,7 +230,7 @@ export function registerCompanyRecordTools(server: McpServer) {
   registerApiTool(server, {
     name: "organization_snapshots_list",
     description: "Read the Company organization snapshot at a revision or date.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { organization_id: organizationId, ...companyListQuery },
     request: ({ organization_id, id, ...query }) => ({
       path: withIds("/company/organization-snapshots", id),
@@ -199,7 +241,7 @@ export function registerCompanyRecordTools(server: McpServer) {
   registerApiTool(server, {
     name: "organization_changes_create",
     description: `Record one atomic Company organization change across resource types (${organizationChangeTypes.join(", ")}), with optional evidence and revision corrections. ${saveNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       ...commandHeaders,
       reason,
@@ -220,7 +262,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     name: "employment_start_corrections_list",
     description:
       "List corrections of an employment start date in the default Company organization.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       organization_id: organizationId,
       employment_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
@@ -235,7 +277,7 @@ export function registerCompanyRecordTools(server: McpServer) {
   registerApiTool(server, {
     name: "employment_start_corrections_create",
     description: `Correct the start date of an employment revision with evidence. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       ...commandHeaders,
       employmentId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
@@ -257,7 +299,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     name: "company_changes_list",
     description:
       "List Company changes with reasons and evidence, filtered by what you may read. Continue with the returned cursor.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       organization_id: organizationId,
       cursor: z.string().max(4096).optional(),
@@ -274,7 +316,7 @@ export function registerCompanyRecordTools(server: McpServer) {
   registerApiTool(server, {
     name: "company_resource_history",
     description: "Read every revision of one Company resource.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       organization_id: organizationId,
       type: companyResourceType,
@@ -292,7 +334,7 @@ export function registerCompanyRecordTools(server: McpServer) {
   registerApiTool(server, {
     name: "grade_assignment_history",
     description: "Read every grade assignment revision of an employee at an organization revision.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       organization_id: organizationId,
       employee_id: z.string().regex(/^\S{1,128}$/),

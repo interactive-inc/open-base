@@ -1,26 +1,10 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { z } from "zod"
 import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import { sameJson } from "@open-base/core/lib/utils"
 import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
-
-/**
- * 他のcontextの記録から起こす仕訳の下書き。元の記録（請求書、経費、固定資産の償却など）を
- * `source` に必ず持ち、最初の版として下書きにする。取消の仕訳と新しい仕訳はここから作らない。
- */
-const journalDraftSchema = EntryChangeValue.fieldsSchema
-  .extend({
-    expected_revision: z.literal(0),
-    source: EntryChangeValue.sourceSchema,
-    corrects: z.null(),
-    status: z.literal("draft"),
-    change: z.strictObject({ type: z.literal("drafted") }),
-  })
-  .refine(EntryChangeValue.isBalanced, "journal_entry_unbalanced")
-  .refine(EntryChangeValue.isConsistent, "inconsistent journal entry")
 
 /**
  * 請求、経費、固定資産から仕訳の下書きを受ける公開操作。下書きは計上しない。計上は、仕訳の権限を
@@ -35,17 +19,16 @@ export class JournalDrafts {
   }
 
   private async plan(input: unknown, key: string) {
-    const parsed = journalDraftSchema.safeParse(input)
+    const command = EntryChangeValue.draftFrom(input)
 
-    if (!parsed.success) {
-      return new ConflictError("journal_draft_invalid")
+    if (command instanceof ApplicationError) {
+      return command
     }
 
-    const command = parsed.data
     const loaded = await this.entries.load(command.id, key)
 
     if (loaded.replay) {
-      return sameJson(JournalEntryEntity.commandOf(loaded.replay.snapshot), command)
+      return sameJson(loaded.replay.version, command)
         ? { replay: { id: command.id, revision: loaded.replay.revision } }
         : new ConflictError("idempotency_key_reused")
     }
@@ -60,12 +43,10 @@ export class JournalDrafts {
       return reference
     }
 
-    const entry = JournalEntryEntity.change(null, command, {
+    const entry = JournalEntryEntity.open(command, {
       accountId: this.c.var.revisions.access.accountId,
-      approval: null,
       tax: reference.tax,
       accounts: reference.accounts,
-      closed: reference.closed,
       original: reference.original,
     })
 
@@ -87,11 +68,9 @@ export class JournalDrafts {
       return { ...planned.replay, statements: [] }
     }
 
-    const snapshot = planned.entry.toSnapshot()
-
     return {
-      id: snapshot.id,
-      revision: snapshot.expected_revision + 1,
+      id: planned.entry.id,
+      revision: planned.entry.revision,
       statements: this.entries.statements(planned.entry, key, []),
     }
   }

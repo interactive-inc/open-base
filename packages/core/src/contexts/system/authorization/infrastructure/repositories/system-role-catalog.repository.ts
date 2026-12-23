@@ -4,9 +4,9 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-actor-role-guard.adapter"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-last-root-guard.adapter"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
-import type { IamRoleId } from "@open-base/core/system/authorization/lib/iam-role"
+import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 
 type RoleRow = Readonly<{
   id: unknown

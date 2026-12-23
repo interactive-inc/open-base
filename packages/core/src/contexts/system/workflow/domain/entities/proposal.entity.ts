@@ -1,34 +1,23 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
-import {
-  type ProcedureKey,
-  procedureKeySchema,
-} from "@open-base/core/system/workflow/lib/procedure-key"
-import {
-  type ProposalDigest,
-  proposalDigestSchema,
-} from "@open-base/core/system/workflow/lib/system-case-reference"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import {
-  type ProposalId,
-  type ProposalSeriesId,
-  proposalIdSchema,
-  proposalSeriesIdSchema,
-} from "@open-base/core/system/workflow/lib/proposal-id"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
 
+const zAccountId = z.uuid().brand<"AccountId">()
+
 const propsSchema = z
   .object({
-    id: proposalIdSchema,
-    seriesId: proposalSeriesIdSchema,
+    id: z.uuid().brand<"ProposalId">(),
+    seriesId: z.uuid().brand<"ProposalSeriesId">(),
     version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    procedureKey: procedureKeySchema,
+    procedureKey: z.custom<ProcedureKeyValue["value"]>((value) => ProcedureKeyValue.isValid(value)),
     procedureRevision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     bodyJson: z.string().min(1).max(1_000_000),
-    digest: proposalDigestSchema,
+    digest: z.custom<ProposalDigestValue["value"]>((value) => ProposalDigestValue.isValid(value)),
     createdByAccountId: zAccountId,
-    supersedesProposalId: proposalIdSchema.nullable(),
+    supersedesProposalId: z.uuid().brand<"ProposalId">().nullable(),
     createdAt: z.date(),
   })
   .strict()
@@ -37,15 +26,15 @@ type Props = z.output<typeof propsSchema>
 
 /** 人間へ提示する内容と実行内容を同じcanonical JSONとdigestへ固定する提案版。 */
 export class ProposalEntity {
-  readonly id: ProposalId
-  readonly seriesId: ProposalSeriesId
+  readonly id: Props["id"]
+  readonly seriesId: Props["seriesId"]
   readonly version: number
-  readonly procedureKey: ProcedureKey
+  readonly procedureKey: ProcedureKeyValue["value"]
   readonly procedureRevision: number
   readonly bodyJson: string
-  readonly digest: ProposalDigest
+  readonly digest: ProposalDigestValue["value"]
   readonly createdByAccountId: AccountId
-  readonly supersedesProposalId: ProposalId | null
+  readonly supersedesProposalId: Props["supersedesProposalId"]
   readonly #createdAtEpochMilliseconds: number
 
   private constructor(props: Props) {
@@ -63,7 +52,7 @@ export class ProposalEntity {
   }
 
   static async create(input: {
-    id: ProposalId
+    id: string
     seriesId: string
     version: number
     procedureKey: string
@@ -81,10 +70,6 @@ export class ProposalEntity {
 
     const digest = await ProposalDigestValue.create(body)
 
-    if (digest instanceof InvalidSystemProposalError) {
-      return digest
-    }
-
     const parsed = propsSchema.safeParse({
       id: input.id,
       seriesId: input.seriesId,
@@ -92,7 +77,7 @@ export class ProposalEntity {
       procedureKey: input.procedureKey,
       procedureRevision: input.procedureRevision,
       bodyJson: body.toString(),
-      digest: digest.toString(),
+      digest: digest.value,
       createdByAccountId: input.createdByAccountId,
       supersedesProposalId: input.supersedesProposalId,
       createdAt: input.createdAt,
@@ -135,7 +120,7 @@ export class ProposalEntity {
 
     const digest = await ProposalDigestValue.create(canonical)
 
-    if (digest instanceof InvalidSystemProposalError || digest.toString() !== parsed.data.digest) {
+    if (digest.value !== parsed.data.digest) {
       return new InvalidSystemProposalError("digest_mismatch")
     }
 

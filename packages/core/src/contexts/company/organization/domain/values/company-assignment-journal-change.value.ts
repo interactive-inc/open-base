@@ -1,9 +1,9 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
 
 type CreateProps = Readonly<{
   resourceId: string
@@ -38,7 +38,7 @@ export class CompanyAssignmentJournalChangeValue {
           resource.revision !== index + 1 ||
           resource.type !== "assignment" ||
           resource.id !== props.resourceId ||
-          resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID ||
+          !new CompanyOrganizationIdValue({ id: resource.organizationId }).isDefault ||
           resource.readText("employeeId") !== first.employeeId,
       )
     ) {
@@ -123,7 +123,7 @@ export class CompanyAssignmentJournalChangeValue {
       }
 
       const resource = ResourceRevisionValue.create({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "assignment",
         id: props.resourceId,
         revision: history.length + resources.length + 1,

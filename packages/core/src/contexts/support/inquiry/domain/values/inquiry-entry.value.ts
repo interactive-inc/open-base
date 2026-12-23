@@ -1,5 +1,7 @@
 import { z } from "zod"
-import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
+
+const id = z.uuid().lowercase()
+const channel = z.enum(["email", "phone", "form", "chat", "in_person", "other"])
 
 type Props = Readonly<{
   id: string
@@ -13,13 +15,13 @@ type Props = Readonly<{
 
 const schema = z
   .strictObject({
-    id: inquiryFieldsRules.id,
+    id,
     expected_revision: z.literal(0),
-    inquiry_id: inquiryFieldsRules.id,
+    inquiry_id: id,
     kind: z.enum(["response", "note"]),
-    channel: z.enum(inquiryFieldsRules.INQUIRY_CHANNELS).nullable(),
-    corrects_id: inquiryFieldsRules.id.nullable(),
-    body: z.string().trim().min(1).max(inquiryFieldsRules.MAX_INQUIRY_BODY),
+    channel: channel.nullable(),
+    corrects_id: id.nullable(),
+    body: z.string().trim().min(1).max(20000),
   })
   .refine(
     (value) => (value.kind === "response") === (value.channel !== null),

@@ -1,5 +1,4 @@
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import { type IncidentReminder } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-notification.adapter"
 import { IncidentDirectoryAdapter } from "@open-base/core/compliance/incident/infrastructure/adapters/incident-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
@@ -9,7 +8,7 @@ import { expect, test } from "vitest"
 import { RemindIncidentDeadline } from "@open-base/core/compliance/incident/application/remind-incident-deadline"
 import {
   stateOf,
-  storedReportOf,
+  storedReportsOf,
 } from "@open-base/core/compliance/incident/test/application.test-support"
 import {
   employeeId,
@@ -28,7 +27,7 @@ function fake(
     account?: string | null
   } = {},
 ) {
-  const reminded: IncidentReminder[] = []
+  const reminded: Parameters<IncidentRepository["remind"]>[0][] = []
   const context = {
     incidentsRepository: repositoryFake(IncidentRepository, {
       remind: async (reminder) => {
@@ -38,7 +37,7 @@ function fake(
       readState: async () => (incident ? stateOf(incident) : null),
     }),
     reportsRepository: repositoryFake(IncidentReportRepository, {
-      listFor: async () => (options.reports ?? []).map(storedReportOf),
+      listFor: async () => storedReportsOf(options.reports ?? []),
     }),
   }
   const dependencies = {

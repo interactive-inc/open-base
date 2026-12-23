@@ -1,72 +1,42 @@
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import {
   targetRevisions as targets,
   targetSnapshotRevisions as snapshots,
 } from "@open-base/core/database/schema/commerce/target"
-import type { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
-import { TargetScopeSql } from "@open-base/core/commerce/target/infrastructure/lib/target-scope-sql"
+import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
+import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import { TargetScopeAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-scope.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { z } from "zod"
 
-const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
-
-const id = z.uuid().lowercase()
-
-const revision = z.number().int().min(1).max(2147483647)
-
-const expectedRevision = z.number().int().min(0).max(2147483646)
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(1000).optional()
-
-/** 円の整数。浮動小数点の端数を持たない。 */
-const yen = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-
-/** 一つの目標に指定できる閲覧者の上限。 */
-const MAX_TARGET_VIEWERS = 50
-
-const scope = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("company") }),
-  z.strictObject({ kind: z.literal("organization"), organization_id: id }),
-  z.strictObject({ kind: z.literal("employee"), employee_id: id }),
-])
-
 /** 保存した目標の版。 */
-const snapshotSchema = z
-  .strictObject({
-    id,
-    expected_revision: expectedRevision,
-    title: z.string().trim().min(1).max(200),
-    scope,
-    starts_on: date,
-    ends_on: date,
-    amount_yen: yen,
-    owner_id: id,
-    objective: z.strictObject({ id, revision }).nullable().default(null),
-    visibility: z
-      .strictObject({
-        viewer_ids: z
-          .array(id)
-          .max(MAX_TARGET_VIEWERS)
-          .refine((values) => new Set(values).size === values.length, "duplicate viewer"),
-      })
-      .default({ viewer_ids: [] }),
-    action: z.enum(["register", "amend", "cancel"]),
-    reason,
-    /** 登録した人の従業員。版を足しても変えない。 */
-    created_by: z.uuid(),
-    status: z.enum(["active", "cancelled"]),
-  })
-  .refine((value) => value.starts_on <= value.ends_on, "invalid target")
-
-type TargetSnapshot = z.infer<typeof snapshotSchema>
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  title: z.string(),
+  scope: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("company") }),
+    z.strictObject({ kind: z.literal("organization"), organization_id: z.string() }),
+    z.strictObject({ kind: z.literal("employee"), employee_id: z.string() }),
+  ]),
+  starts_on: z.string(),
+  ends_on: z.string(),
+  amount_yen: z.number(),
+  owner_id: z.string(),
+  objective: z.strictObject({ id: z.string(), revision: z.number() }).nullable().default(null),
+  visibility: z.strictObject({ viewer_ids: z.array(z.string()) }).default({ viewer_ids: [] }),
+  action: z.enum(["register", "amend", "cancel"]),
+  reason: z.string().optional(),
+  /** 登録した人の従業員。版を足しても変えない。 */
+  created_by: z.uuid(),
+  status: z.enum(["active", "cancelled"]),
+})
 
 const storage = { table: targets, target: null }
-const parse = (row: { snapshot_json: string }) =>
-  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 type TargetQuery = CatalogQuery &
   Readonly<{
@@ -76,29 +46,7 @@ type TargetQuery = CatalogQuery &
     active_on?: string
   }>
 
-/** 目標の最新の版。 */
-type TargetLatest = Readonly<{ revision: number; record: TargetSnapshot }>
-
 export class TargetRepository {
-  static revisionOf(entity: TargetEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      title: entity.title,
-      scope: entity.scope,
-      starts_on: entity.startsOn,
-      ends_on: entity.endsOn,
-      amount_yen: entity.amountYen,
-      owner_id: entity.ownerId,
-      objective: entity.objective,
-      visibility: entity.visibility,
-      action: entity.action,
-      created_by: entity.createdBy,
-      status: entity.status,
-      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
-    }
-  }
-
   constructor(private readonly c: Context) {}
 
   /**
@@ -106,7 +54,9 @@ export class TargetRepository {
    * `active_on` はその日を期間に含む目標に絞る。
    */
   list(query: TargetQuery, employeeId: string) {
-    const conditions: SQL[] = [TargetScopeSql.visible(sql`current.record_id`, employeeId)]
+    const conditions: SQL[] = [
+      new TargetScopeAdapter(this.c).visibleTo(sql`current.record_id`, employeeId),
+    ]
 
     if (query.scope !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.scope.kind') = ${query.scope}`)
@@ -129,7 +79,7 @@ export class TargetRepository {
         AND json_extract(current.snapshot_json, '$.ends_on') >= ${query.active_on}`)
     }
 
-    return this.c.var.revisions.read<TargetSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -148,20 +98,18 @@ export class TargetRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { record: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   /** 目標の最新の版。 */
-  async latest(id: string): Promise<TargetLatest | null> {
+  async latest(id: string) {
     const result = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${targets} WHERE record_id = ${id}
+          sql`SELECT snapshot_json FROM ${targets} WHERE record_id = ${id}
           ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -170,12 +118,12 @@ export class TargetRepository {
 
     const row = result?.results[0]
 
-    return row ? { revision: row.revision, record: parse(row) } : null
+    return row ? this.restore(row) : null
   }
 
   save(target: TargetEntity, key: string) {
     return this.c.var.revisions.save(storage, {
-      command: TargetRepository.revisionOf(target),
+      command: this.toRow(target),
       key,
     })
   }
@@ -188,7 +136,7 @@ export class TargetRepository {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: TargetScopeSql.visible(sql`${targets.recordId}`, employeeId),
+      owner: new TargetScopeAdapter(this.c).visibleTo(sql`${targets.recordId}`, employeeId),
       dependents: [
         toD1Statement(
           this.c.env.DB,
@@ -196,5 +144,39 @@ export class TargetRepository {
         ),
       ],
     })
+  }
+
+  private toRow(target: TargetEntity): z.infer<typeof rowSchema> {
+    return {
+      id: target.version.id,
+      expected_revision: target.version.expected_revision,
+      title: target.version.title,
+      scope: target.version.scope,
+      starts_on: target.version.starts_on,
+      ends_on: target.version.ends_on,
+      amount_yen: target.version.amount_yen,
+      owner_id: target.version.owner_id,
+      objective: target.version.objective,
+      visibility: target.version.visibility,
+      action: target.version.action,
+      created_by: target.createdBy,
+      status: target.status,
+      reason: target.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    const stored = rowSchema.parse(JSON.parse(row.snapshot_json))
+
+    const target = new TargetEntity({
+      version: new TargetChangeValue(omitKeys(stored, ["created_by", "status"])),
+      createdBy: stored.created_by,
+    })
+
+    if (target.status !== stored.status) {
+      throw new Error("inconsistent target status")
+    }
+
+    return target
   }
 }

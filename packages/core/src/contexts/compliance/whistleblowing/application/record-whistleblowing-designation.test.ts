@@ -7,11 +7,10 @@ import {
 import { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
-import { type WhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
+import type { WhistleblowingDesignationValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-designation.value"
 import { expect, test } from "vitest"
 import { RecordWhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-designation"
 import type { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
-import { whistleblowingApprovalRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-approval-rules"
 import {
   applicationOf,
   designationOf,
@@ -19,19 +18,20 @@ import {
   stateOf,
   today,
   failureOf,
+  savedDesignationOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 function fake(
   state: {
-    current?: WhistleblowingDesignation | null
-    replay?: { snapshot: WhistleblowingDesignation; revision: number }
+    current?: Readonly<WhistleblowingDesignationValue> | null
+    replay?: Readonly<WhistleblowingDesignationValue>
     open?: boolean
   } = {},
 ) {
   const saved: WhistleblowingDesignationEntity[] = []
   const designations = {
     load: async () => ({
-      replay: state.replay ?? null,
+      replay: state.replay ? savedDesignationOf(state.replay) : null,
       state: state.current ? stateOf(state.current) : null,
     }),
     hasOpenFor: async () => state.open ?? false,
@@ -114,9 +114,7 @@ test("指定は案を書いた人とその時刻で承認を確かめ、読ん�
         ...designated,
         key: "key",
         ...human,
-        submission: applicationOf(
-          whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(designationOf(), 1)!,
-        ),
+        submission: applicationOf(savedDesignationOf(designationOf()).approvalPayload!),
       },
     ),
   ).toEqual({
@@ -143,7 +141,7 @@ test("人の本人でなければ、読んだ版が古ければ、再送の内�
       }).execute({ ...designationOf(), key: "key", ...human }),
     ),
   ).toEqual([ConflictError, "catalog_write_conflict"])
-  const replayed = fake({ replay: { snapshot: designationOf(), revision: 1 } })
+  const replayed = fake({ replay: designationOf() })
   expect(
     await new RecordWhistleblowingDesignation(unitContext, {
       ...replayed.context,

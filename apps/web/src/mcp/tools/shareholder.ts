@@ -1,17 +1,17 @@
-import {
-  shareClassInputSchema,
-  shareholderInputSchema,
-  shareholderInspectionInputSchema,
-  shareholderInspectionStatusSchema,
-  shareholderLinkInputSchema,
-  shareholderMovementInputSchema,
-} from "@/api/http/governance/shareholder-input"
+import { shareClassInputSchema } from "@/api/http/governance/share-class-input"
+import { shareholderInputSchema } from "@/api/http/governance/shareholder-input"
+import { shareholderInspectionInputSchema } from "@/api/http/governance/shareholder-inspection-input"
+import { shareholderLinkInputSchema } from "@/api/http/governance/shareholder-link-input"
+import { shareholderMovementInputSchema } from "@/api/http/governance/shareholder-movement-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { jsonResult } from "@/mcp/lib/json-result"
-import { readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
+
+/** 閲覧と謄写の請求の状態。 */
+const shareholderInspectionStatusSchema = z.enum(["received", "complied", "refused"])
 
 const root = "/governance"
 const range = {
@@ -27,7 +27,7 @@ export function registerShareholderTools(server: McpServer) {
     "shareholder_classes",
     "List share classes of the shareholder register with name, issued shares and effective date. Pass an id with history true for every version. Reads record the IDs and revisions in the audit.",
     { id: z.uuid().optional(), history: z.boolean().optional(), ...range },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ history, ...query }) =>
       jsonResult(
         await apiRequest(`${root}/shareholder-classes`, {
@@ -39,7 +39,7 @@ export function registerShareholderTools(server: McpServer) {
     "shareholder_class_save",
     "Record a share class or a new version of it only with explicit user intent: name, issued shares at the effective date and a reason. The effective date is never before the previous version or the last recorded movement. Recording common stock as one class is required even without class shares. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: shareClassInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/shareholder-classes`, idempotency_key, record)),
   )
@@ -47,14 +47,14 @@ export function registerShareholderTools(server: McpServer) {
     "shareholder_records",
     "List the latest version of shareholder register entries. Names and addresses of individual shareholders are returned only with the personal-data permission; otherwise only the entry ID, revision and kind. There is no search by name or address. Reads record the IDs and revisions in the audit.",
     { id: z.uuid().optional(), ...range },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(`${root}/shareholders`, { query })),
   )
   server.tool(
     "shareholder_detail",
     "Read one shareholder register entry: every version, the link versions to an external person or organization and the current holdings per class with acquired date and certificate numbers. Individual entries and their links are withheld without the personal-data permission; holdings are always returned. Reads record the IDs and revisions in the audit.",
     { shareholder_id: z.uuid() },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ shareholder_id }) =>
       jsonResult(await apiRequest(`${root}/shareholders/${segment(shareholder_id)}`)),
   )
@@ -62,7 +62,7 @@ export function registerShareholderTools(server: McpServer) {
     "shareholder_save",
     "Record a shareholder register entry or a new version only with explicit user intent: individual or corporation (fixed), the name and address exactly as written in the register, an effective date not before the previous version and a reason. Entries are never matched to external people, organizations or employees automatically. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: shareholderInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/shareholders`, idempotency_key, record)),
   )
@@ -70,7 +70,7 @@ export function registerShareholderTools(server: McpServer) {
     "shareholder_link",
     "Link a shareholder register entry to an external person or organization, or unlink it with subject null, only with explicit user intent and the evidence a person checked. Never link on a name or address match. A person records it in their own session; agents are refused. The entry keeps its own name and address. High risk. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: shareholderLinkInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await post(
@@ -89,7 +89,7 @@ export function registerShareholderTools(server: McpServer) {
       class_id: z.uuid().optional(),
       ...range,
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(`${root}/shareholder-movements`, { query })),
   )
   server.tool(
@@ -99,7 +99,7 @@ export function registerShareholderTools(server: McpServer) {
       idempotency_key: z.uuid(),
       record: shareholderMovementInputSchema,
     },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/shareholder-movements`, idempotency_key, record)),
   )
@@ -107,7 +107,7 @@ export function registerShareholderTools(server: McpServer) {
     "shareholder_register",
     "Read the shareholder register as of a date (default today in the company time zone): share classes with issued shares, held shares and whether they balance, and shareholders holding shares on that date with the entry version effective that day. Individual names and addresses only with the personal-data permission. Reads record the IDs and revisions in the audit.",
     { as_of: z.iso.date().optional() },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(`${root}/shareholder-register`, { query })),
   )
   server.tool(
@@ -119,7 +119,7 @@ export function registerShareholderTools(server: McpServer) {
       history: z.boolean().optional(),
       ...range,
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ history, ...query }) =>
       jsonResult(
         await apiRequest(`${root}/shareholder-inspections`, {
@@ -134,7 +134,7 @@ export function registerShareholderTools(server: McpServer) {
       idempotency_key: z.uuid(),
       record: shareholderInspectionInputSchema,
     },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(`${root}/shareholder-inspections`, idempotency_key, record)),
   )

@@ -1,5 +1,5 @@
+import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
-import { contactRules } from "@open-base/core/external/contact/lib/contact-rules"
 
 type Props = Readonly<{
   id: string
@@ -81,7 +81,7 @@ const schema = z
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(3000).optional(),
   })
-  .refine(contactRules.isConsistentContact, "inconsistent contact")
+  .refine((contact) => ContactChangeValue.isConsistent(contact), "inconsistent contact")
 
 /**
  * 連絡先の一件。持ち主、手段、用途、有効期間（開始日を含み終了日を含まない。null は確かめていない端）、宣伝のメールの
@@ -100,7 +100,7 @@ export class ContactChangeValue {
   readonly valid_until
   readonly marketing_email
   readonly status
-  declare readonly reason?: Props["reason"]
+  readonly reason
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -114,11 +114,36 @@ export class ContactChangeValue {
     this.valid_until = value.valid_until
     this.marketing_email = value.marketing_email
     this.status = value.status
-
-    if (value.reason !== undefined) {
-      this.reason = value.reason
-    }
+    this.reason = value.reason
 
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: ContactChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** 有効期間の形と、宣伝のメールの同意をメールアドレスだけが持つことを確かめる。 */
+  static isConsistent(
+    this: void,
+    contact: {
+      channel: { type: "email" | "phone" | "address" }
+      valid_from: string | null
+      valid_until: string | null
+      marketing_email: object | null
+    },
+  ) {
+    return (
+      (contact.valid_from === null ||
+        contact.valid_until === null ||
+        contact.valid_from < contact.valid_until) &&
+      (contact.marketing_email === null || contact.channel.type === "email")
+    )
   }
 }

@@ -1,43 +1,30 @@
 import { ConflictError, ForbiddenError, UnprocessableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { EmployeeReferencesService } from "@open-base/core/app/collection/domain/services/employee-references.service"
 import { CollectionMigrationRepository } from "@open-base/core/app/collection/infrastructure/repositories/collection-migration.repository"
 import { DefinitionImpactService } from "@open-base/core/app/collection/domain/services/definition-impact.service"
+import { AppEntity } from "@open-base/core/app/collection/domain/entities/app.entity"
+import { AppChangeEntity } from "@open-base/core/app/collection/domain/entities/app-change.entity"
+import { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
+import type { AppChangeValue } from "@open-base/core/app/collection/domain/values/app-change.value"
+import { AppDefinitionValue } from "@open-base/core/app/collection/domain/values/app-definition.value"
+import type { CollectionDefinitionValue } from "@open-base/core/app/collection/domain/values/collection-definition.value"
+import { RecordValuesValue } from "@open-base/core/app/collection/domain/values/record-values.value"
+import type { AppWriteAccess } from "@open-base/core/app/collection/infrastructure/repositories/app-write-access"
 import {
-  AppChangeEntity,
-  type AppRow,
-  type AppSnapshot,
-} from "@open-base/core/app/collection/domain/entities/app-change.entity"
-import type {
-  AppActor,
-  AppChangeValue,
-} from "@open-base/core/app/collection/domain/values/app-change.value"
-import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
-import { projectRecord } from "@open-base/core/app/collection/infrastructure/repositories/project-record"
-import {
+  collectionEmployeeLinks,
   collectionEvents,
   collectionFields,
   collectionPublications,
+  collectionRecordLinks,
   collectionRecords,
+  collectionValues,
   collectionVersions,
 } from "@open-base/core/database/schema/app/collection"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 const definitionImpactService = new DefinitionImpactService()
-const employeeReferencesService = new EmployeeReferencesService()
 
-export type AppWriteAccess = Readonly<{
-  actor: AppActor
-  guards: readonly D1PreparedStatement[]
-  canReferenceEmployees: (ids: readonly string[]) => Promise<boolean>
-  auditRead: (
-    targetId: string,
-    view: string,
-    metadata: Record<string, unknown>,
-  ) => readonly D1PreparedStatement[]
-  audit: (change: AppChangeEntity) => readonly D1PreparedStatement[]
-}>
 export class AppRepository {
   constructor(private readonly c: Context) {}
   async receipt(
@@ -81,7 +68,7 @@ export class AppRepository {
 
     return { sequence: row.sequence, replayed: true }
   }
-  async load(access: AppWriteAccess, command: AppChangeValue): Promise<AppSnapshot> {
+  async load(access: AppWriteAccess, command: AppChangeValue): Promise<AppEntity> {
     const db = this.c.env.DB
     const predicate = sql`WHERE organization_id=${access.actor.organizationId} AND app_id=${command.appId}`
 
@@ -114,27 +101,29 @@ export class AppRepository {
             sql`SELECT revision,state,values_json,owner_id FROM ${collectionRecords} ${predicate} AND collection_id=${command.operation.collectionId} AND record_id=${command.operation.recordId}`,
           ).first<{
             revision: number
-            state: AppRow["state"]
+            state: RecordEntity["state"]
             values_json: string
             owner_id: string | null
           }>()
         : null
 
-    return {
-      ...head,
-      definition: definition ? collectionRules.appDefinition.parse(JSON.parse(definition)) : null,
-      row:
+    return new AppEntity({
+      sequence: head.sequence,
+      latest: head.latest,
+      published: head.published,
+      definition: definition ? AppDefinitionValue.restore(definition) : null,
+      record:
         record && "recordId" in command.operation
-          ? {
+          ? new RecordEntity({
               collectionId: command.operation.collectionId,
               recordId: command.operation.recordId,
               revision: record.revision,
               state: record.state,
+              values: RecordValuesValue.restore(record.values_json),
               owner: record.owner_id,
-              values: collectionRules.recordValues.parse(JSON.parse(record.values_json)),
-            }
+            })
           : null,
-    }
+    })
   }
   async save(access: AppWriteAccess, change: AppChangeEntity, fingerprint: string) {
     if (!(change instanceof AppChangeEntity) || change.actor !== access.actor) {
@@ -151,7 +140,7 @@ export class AppRepository {
         db,
         sql`INSERT INTO ${collectionEvents}
  (organization_id,app_id,sequence,command_id,fingerprint,actor_account_id,actor_json,reason,action,recorded_at,effective_at,snapshot_json)
- VALUES(${app},${change.sequence},${change.commandId},${fingerprint},${change.actor.accountId},${JSON.stringify(change.actor)},${change.reason},${change.action},${change.now},${change.effectiveAt ?? change.now},${JSON.stringify({ version: change.version, row: change.row })})`,
+ VALUES(${app},${change.sequence},${change.commandId},${fingerprint},${change.actor.accountId},${JSON.stringify(change.actor)},${change.reason},${change.action},${change.now},${change.effectiveAt ?? change.now},${JSON.stringify({ version: change.version, row: change.record && this.toRow(change.record) })})`,
       ),
     ]
 
@@ -188,7 +177,7 @@ export class AppRepository {
           return new ConflictError("conflict")
         }
 
-        const previous = collectionRules.appDefinition.parse(JSON.parse(raw))
+        const previous = AppDefinitionValue.restore(raw)
 
         if (change.migration) {
           const migrations = new CollectionMigrationRepository(this.c)
@@ -213,33 +202,21 @@ export class AppRepository {
         }
       }
     } else {
-      const collection = change.definition.collections.find(
-        (c) => c.id === change.row?.collectionId,
-      )
+      const collection = change.definition.findCollection(change.record?.collectionId)
 
-      if (!change.row || !collection) {
+      if (!change.record || !collection) {
         return new UnprocessableError("invalid")
       }
 
-      if (change.row.state === "active") {
-        const ids = employeeReferencesService.collect(collection, change.row)
+      if (change.record.state === "active") {
+        const ids = change.record.employeeIdsIn(collection)
 
         if (ids.length && !(await access.canReferenceEmployees(ids))) {
           return new ForbiddenError("forbidden")
         }
       }
 
-      statements.push(
-        ...projectRecord(
-          db,
-          scope,
-          change.version,
-          change.sequence,
-          collection,
-          change.row,
-          change.now,
-        ),
-      )
+      statements.push(...this.recordStatements(change, collection, change.record))
     }
 
     const audit = access.audit(change)
@@ -272,5 +249,54 @@ export class AppRepository {
 
       throw error
     }
+  }
+
+  /** 履歴に残す記録の形。項目の順番も保存した履歴に合わせる。 */
+  private toRow(record: RecordEntity) {
+    return {
+      collectionId: record.collectionId,
+      recordId: record.recordId,
+      revision: record.revision,
+      state: record.state,
+      values: record.values.fields,
+      owner: record.owner,
+    }
+  }
+
+  /** 記録の今の版と、検索に使う値と参照の行を、丸ごと入れ替える文。 */
+  private recordStatements(
+    change: AppChangeEntity,
+    collection: CollectionDefinitionValue,
+    record: RecordEntity,
+  ) {
+    const source = record.indexIn(collection)
+
+    const predicate = sql`organization_id=${change.actor.organizationId} AND app_id=${change.appId} AND collection_id=${record.collectionId} AND record_id=${record.recordId}`
+    const key = sql`${change.actor.organizationId},${change.appId},${record.collectionId},${record.recordId},${change.version}`
+
+    return [
+      toD1Statement(this.c.env.DB, sql`DELETE FROM ${collectionRecordLinks} WHERE ${predicate}`),
+      toD1Statement(this.c.env.DB, sql`DELETE FROM ${collectionEmployeeLinks} WHERE ${predicate}`),
+      toD1Statement(this.c.env.DB, sql`DELETE FROM ${collectionValues} WHERE ${predicate}`),
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO ${collectionRecords}(organization_id,app_id,collection_id,record_id,version,revision,sequence,owner_id,state,values_json,created_at,ended_at)
+ VALUES(${key},${record.revision},${change.sequence},${record.owner},${record.state},${JSON.stringify(record.values.fields)},${change.now},${record.state === "active" ? null : change.now}) ON CONFLICT(organization_id,app_id,collection_id,record_id)
+ DO UPDATE SET version=excluded.version,revision=excluded.revision,sequence=excluded.sequence,
+ owner_id=excluded.owner_id,state=excluded.state,values_json=excluded.values_json,ended_at=excluded.ended_at`,
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO ${collectionValues} SELECT ${key},value->>0,value->>1,value->>2,value->>3 FROM json_each(${JSON.stringify(source.values)})`,
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO ${collectionRecordLinks} SELECT ${key},value->>0,value->>1,value->>2,value->>3 FROM json_each(${JSON.stringify(source.links)})`,
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO ${collectionEmployeeLinks} SELECT ${key},value->>0,value->>1,value->>2 FROM json_each(${JSON.stringify(source.employees)})`,
+      ),
+    ]
   }
 }

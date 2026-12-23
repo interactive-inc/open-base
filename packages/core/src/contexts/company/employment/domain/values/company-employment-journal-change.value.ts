@@ -1,24 +1,18 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
-import {
-  ResourceRevisionValue,
-  type CompanyJsonObject,
-  type ResourceRevisionInput,
-} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type {
-  EmploymentPeriod,
-  EmployeeStatusPeriod,
-} from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 type CreateProps = Readonly<{
   organizationId: string
-  history: ReadonlyArray<ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>>
-  employment: EmploymentPeriod
-  statuses: ReadonlyArray<EmployeeStatusPeriod>
-  initialAttributes: CompanyJsonObject
+  history: ReadonlyArray<CompanyResourceDraft & Readonly<{ correctsRevision?: number | null }>>
+  employment: LifecycleSchedule["employments"][number]
+  statuses: ReadonlyArray<LifecycleSchedule["statuses"][number]>
+  initialAttributes: CompanyResourceDraft["attributes"]
   correctingStartRevision?: number
 }>
 type Props = Readonly<{

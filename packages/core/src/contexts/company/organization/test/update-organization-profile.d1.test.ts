@@ -6,7 +6,7 @@ import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/err
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-profile-change.repository"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("別organizationへのプロフィール変更を保存前に拒否する", async () => {
   const organizationProfileChangeRepository = new OrganizationProfileChangeRepository(
@@ -34,7 +34,7 @@ test("別organizationへのプロフィール変更を保存前に拒否する",
         timeZone: "Asia/Tokyo",
         fiscalYearStartMonth: 4,
         version: {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           organizationRevision: 0,
           resourceId: null,
           resourceRevision: 0,

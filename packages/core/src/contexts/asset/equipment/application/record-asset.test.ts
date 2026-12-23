@@ -21,19 +21,16 @@ const command = {
 const facts = { employeeId, now, isHolderActive: true, isFacilityBooked: false }
 
 function fake() {
-  const saved = new Map<string, ReturnType<typeof AssetRepository.revisionOf>>()
+  const saved = new Map<string, AssetEntity>()
   const deps = {
     assetRepository: repositoryFake(AssetRepository, {
-      load: async (_id: string, key: string) => {
-        const replay = saved.get(key)
-        return {
-          replay: replay ? { snapshot: replay, revision: replay.expected_revision + 1 } : null,
-          original: [...saved.values()].at(-1) ?? null,
-        }
-      },
+      load: async (_id: string, key: string) => ({
+        replay: saved.get(key) ?? null,
+        latest: [...saved.values()].at(-1) ?? null,
+      }),
       save: async (asset: AssetEntity, key: string) => {
-        saved.set(key, AssetRepository.revisionOf(asset))
-        return { id: asset.id, revision: asset.expectedRevision + 1 }
+        saved.set(key, asset)
+        return { id: asset.id, revision: asset.revision }
       },
     }),
   }

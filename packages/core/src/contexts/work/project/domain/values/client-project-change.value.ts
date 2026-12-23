@@ -1,4 +1,4 @@
-import { omitKeys } from "@open-base/core/lib/utils"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<
@@ -6,7 +6,7 @@ type Props = Readonly<
       kind: "project"
       name: string
       customer_id: string
-      offering_id: string | null
+      offering_id?: string | null | undefined
       owner_employee_id: string
       description: string
       status: "active" | "cancelled" | "planned" | "completed"
@@ -88,32 +88,51 @@ const schema = z.discriminatedUnion("kind", [
   }),
 ])
 
+/** 案件か工数の一つの版として送られた内容。種類ごとの項目は `action` に持つ。 */
 export class ClientProjectChangeValue {
   readonly id
   readonly expected_revision
   readonly reason
   readonly action
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expected_revision = props.expected_revision
-    this.reason = props.reason
-    this.action = Object.freeze(omitKeys(props, ["id", "expected_revision", "reason"]))
+
+  constructor(props: Props) {
+    const value = schema.parse(props)
+
+    this.id = value.id
+    this.expected_revision = value.expected_revision
+    this.reason = value.reason
+    this.action = Object.freeze(omitKeys(value, ["id", "expected_revision", "reason"]))
     Object.freeze(this)
   }
-  static parse(input: unknown) {
-    return new ClientProjectChangeValue(schema.parse(input))
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
   }
-  follows(
-    previous: Readonly<{ id: string; kind: "project" | "effort"; baseRevision: number }> | null,
-  ) {
-    if (!previous) {
-      return this.expected_revision === 0
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: ClientProjectChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /**
+   * 前の版から新しく指す参照。変えていない参照は、参照先が後で止まっていても確かめ直さない。受注の割当は最初の版で
+   * だけ決める。工数は案件のほかを指さない。
+   */
+  referencesAddedTo(previous: ClientProjectChangeValue | null) {
+    if (this.action.kind === "effort") {
+      return { customerId: null, offeringId: null, objective: null, allocation: null }
     }
 
-    return (
-      previous.id === this.id &&
-      previous.kind === this.action.kind &&
-      previous.baseRevision + 1 === this.expected_revision
-    )
+    const before = previous?.action.kind === "project" ? previous.action : null
+
+    return {
+      customerId: before?.customer_id === this.action.customer_id ? null : this.action.customer_id,
+      offeringId: before?.offering_id === this.action.offering_id ? null : this.action.offering_id,
+      objective: sameJson(before?.objective, this.action.objective)
+        ? null
+        : (this.action.objective ?? null),
+      allocation: previous ? null : (this.action.allocation ?? null),
+    }
   }
 }

@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { ResolveOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organization-authority.adapter"
 
 type Props = Readonly<{

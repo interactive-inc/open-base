@@ -3,10 +3,9 @@ import { Hono } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { requireBrowserDecision } from "@/api/http/auth/require-browser-decision"
 import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-service-binding-account-channel"
-import {
-  SystemSignedInSessionChannel,
-  type SystemSignedInSession,
-} from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
+
+type SystemSignedInSession = NonNullable<ReturnType<SystemSignedInSessionChannel<object>["read"]>>
 
 const app = new Hono<HonoEnv>()
   .post("/applications/:id", (c) => {

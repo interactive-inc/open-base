@@ -1,9 +1,9 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { AuthorizeAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-audit-disclosure"
 import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import { auditReadFailure } from "@/api/http/system/audit-read-failure"
-import { systemAuditEventResponseSchema } from "@/api/http/system/audit-disclosure-response-schemas"
+import { systemAuditEventResponseSchema } from "@/api/http/system/system-audit-event-response.schema"
 import {
   SystemAuditDisclosureHttpError,
   SystemAuditEventNotFoundError,
@@ -13,7 +13,7 @@ import {
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditEventQuery } from "@open-base/core/system/audit/interface/queries/system-audit-event-query"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
@@ -45,9 +45,9 @@ export const GET = systemFactory.createHandlers(
       !context.var.permissions.has("system:admin") &&
       !context.var.permissions.has(SystemFeaturePermission.AUDIT_READ.key)
     ) {
-      const deniedAudit = createAuditEvent(context.var.uuid(), {
+      const deniedAudit = SystemAuditEventValue.create(context.var.uuid(), {
         actorAccountId: context.var.userId,
-        action: SYSTEM_AUDIT_ACTIONS.systemAuditDetail,
+        action: new SystemAuditActionValue({ name: "systemAuditDetail" }).value,
         targetType: "system:audit-event",
         targetId: eventId,
         outcome: "denied",
@@ -80,7 +80,7 @@ export const GET = systemFactory.createHandlers(
       permission: SystemFeaturePermission.AUDIT_READ.key,
       purpose: context.req.valid("query").purpose ?? null,
       now,
-      action: SYSTEM_AUDIT_ACTIONS.systemAuditDetail,
+      action: new SystemAuditActionValue({ name: "systemAuditDetail" }).value,
       targetId: eventId,
     })
     if (disclosure instanceof Error || typeof disclosure === "string") {
@@ -93,9 +93,9 @@ export const GET = systemFactory.createHandlers(
       throw new SystemAuditUnavailableError()
     }
     const outcome = event === null ? "denied" : "succeeded"
-    const readAudit = createAuditEvent(context.var.uuid(), {
+    const readAudit = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: context.var.userId,
-      action: SYSTEM_AUDIT_ACTIONS.systemAuditDetail,
+      action: new SystemAuditActionValue({ name: "systemAuditDetail" }).value,
       targetType: "system:audit-event",
       targetId: eventId,
       outcome,

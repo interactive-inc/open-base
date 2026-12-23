@@ -1,13 +1,15 @@
+import type { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import type { ProcedureKey } from "@open-base/core/system/workflow/lib/procedure-key"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type ProcedureRow = Readonly<{
   procedure_key: string
@@ -47,7 +49,7 @@ export class SystemProcedureRepository {
     })
   }
 
-  async find(key: ProcedureKey): Promise<ProcedureDefinitionEntity | null | Error> {
+  async find(key: ProcedureKeyValue["value"]): Promise<ProcedureDefinitionEntity | null | Error> {
     try {
       const row = await toD1Statement(
         this.c.env.DB,
@@ -77,7 +79,7 @@ export class SystemProcedureRepository {
     }
   }
 
-  async findNumber(key: ProcedureKey): Promise<number | null | Error> {
+  async findNumber(key: ProcedureKeyValue["value"]): Promise<number | null | Error> {
     try {
       return await toD1Statement(
         this.c.env.DB,
@@ -90,7 +92,7 @@ export class SystemProcedureRepository {
     }
   }
 
-  async hasProposals(key: ProcedureKey): Promise<boolean | Error> {
+  async hasProposals(key: ProcedureKeyValue["value"]): Promise<boolean | Error> {
     try {
       const found = await toD1Statement(
         this.c.env.DB,
@@ -208,7 +210,7 @@ export class SystemProcedureRepository {
   }
 
   async retire(input: {
-    key: ProcedureKey
+    key: ProcedureKeyValue["value"]
     expectedRevision: number
     retiredAt: Date
   }): Promise<true | Error> {

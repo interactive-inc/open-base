@@ -1,27 +1,24 @@
-import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { privacyNoticeRevisions as notices } from "@open-base/core/database/schema/compliance/privacy"
-import type { PrivacyNoticeEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-notice.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { PrivacyNoticeEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-notice.entity"
+import { PrivacyNoticeValue } from "@open-base/core/compliance/privacy/domain/values/privacy-notice.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
 const storage = { table: notices, target: "privacy_notice" }
 
 /** 保存する公表事項の版。 */
 const privacyNoticeRecordSchema = z.strictObject({
-  id: privacyFieldsRules.id,
-  expected_revision: privacyFieldsRules.revision,
-  title: privacyFieldsRules.text(200),
-  body: privacyFieldsRules.text(20000),
-  published_on: privacyFieldsRules.date.nullable(),
-  reason: privacyFieldsRules.reason,
+  id: z.string(),
+  expected_revision: z.number(),
+  title: z.string(),
+  body: z.string(),
+  published_on: z.string().nullable(),
+  reason: z.string(),
 })
 
 type PrivacyNoticeRecord = z.infer<typeof privacyNoticeRecordSchema>
-
-const parse = (row: { snapshot_json: string }) =>
-  privacyNoticeRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class PrivacyNoticeRepository {
   constructor(private readonly c: Context) {}
@@ -46,10 +43,8 @@ export class PrivacyNoticeRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -64,5 +59,11 @@ export class PrivacyNoticeRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    return PrivacyNoticeEntity.from(
+      new PrivacyNoticeValue(privacyNoticeRecordSchema.parse(JSON.parse(stored.snapshot_json))),
+    )
   }
 }

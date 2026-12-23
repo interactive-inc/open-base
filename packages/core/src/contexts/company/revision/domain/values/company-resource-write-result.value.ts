@@ -1,4 +1,4 @@
-import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 export type CompanyResourceWriteResult =
@@ -8,7 +8,7 @@ export type CompanyResourceWriteResult =
   | Readonly<{ kind: "command_conflict" }>
   | Readonly<{
       kind: "resource_conflict"
-      type: CompanyResourceType
+      type: ResourceRevisionValue["type"]
       id: string
       actualRevision: number
     }>

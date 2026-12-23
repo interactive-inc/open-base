@@ -1,16 +1,84 @@
-import { contractFields } from "@open-base/core/commerce/contract/lib/contract-fields"
 import { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
 import { z } from "zod"
 
+const text = z.string().trim().min(1).max(200)
+const note = z.string().trim().min(1).max(1000)
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+const days = z.number().int().min(0).max(3650)
+const money = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+const currency = z.string().regex(/^[A-Z]{3}$/)
+
+const renewal = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("none") }),
+  z.strictObject({
+    type: z.literal("automatic"),
+    term_months: z.number().int().min(1).max(120),
+    notice_days: days,
+  }),
+  z.strictObject({ type: z.literal("negotiated"), notice_days: days }),
+])
+const pricing = z.discriminatedUnion("method", [
+  z.strictObject({ method: z.literal("none") }),
+  z.strictObject({
+    method: z.literal("fixed"),
+    currency,
+    amount_minor: money,
+  }),
+  z.strictObject({
+    method: z.literal("recurring"),
+    currency,
+    amount_minor: money,
+    interval: z.enum(["monthly", "quarterly", "yearly"]),
+  }),
+  z.strictObject({
+    method: z.literal("unit"),
+    currency,
+    unit_minor: money,
+    unit: text,
+  }),
+])
+const obligation = z.strictObject({
+  party: z.enum(["self", "counterparty"]),
+  description: z.string().trim().min(1).max(500),
+  due_on: date.nullable(),
+})
+const original = z.strictObject({
+  attachment_id: z.uuid(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  file_name: z.string().min(1).max(255),
+  content_type: z.string().min(1).max(255),
+  byte_size: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+})
+const termination = z
+  .strictObject({
+    notified_on: date,
+    terminated_on: date,
+    initiated_by: z.enum(["self", "counterparty", "mutual"]),
+  })
+  .refine((value) => value.notified_on <= value.terminated_on, "notice after termination")
+const operation = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("concluded") }),
+  z.strictObject({
+    type: z.literal("amended"),
+    agreed_on: date,
+    effective_on: date,
+  }),
+  z.strictObject({ type: z.literal("renewed"), decided_on: date }),
+  z.strictObject({ type: z.literal("corrected") }),
+  z.strictObject({ type: z.literal("terminated") }),
+  z.strictObject({ type: z.literal("voided") }),
+])
+
+/** 契約の一つの版。締結、変更、更新、訂正、解約、取消を `change` で区別する。 */
 export const contractInputSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
-    name: contractFields.text,
+    name: text,
     reference: z.string().trim().min(1).max(100).nullable(),
     counterparty_id: z.uuid(),
     counterparty_revision: z.number().int().min(1).max(2147483647),
-    counterparty_name: contractFields.text,
+    counterparty_name: text,
     counterparty_role: z.enum(["customer", "supplier", "partner"]),
     kind: z.enum([
       "sale",
@@ -25,19 +93,19 @@ export const contractInputSchema = z
     ]),
     consumer: z.boolean(),
     formation: z.enum(["electronic", "paper"]),
-    concluded_on: contractFields.date,
-    starts_on: contractFields.date,
-    ends_on: contractFields.date.nullable(),
-    renewal: contractFields.renewal,
-    termination_notice_days: contractFields.days.nullable(),
-    pricing: contractFields.pricing,
-    pricing_note: contractFields.note.nullable(),
-    obligations: z.array(contractFields.obligation).max(50),
+    concluded_on: date,
+    starts_on: date,
+    ends_on: date.nullable(),
+    renewal,
+    termination_notice_days: days.nullable(),
+    pricing,
+    pricing_note: note.nullable(),
+    obligations: z.array(obligation).max(50),
     terms: z.string().trim().min(1).max(4000),
-    documents: z.array(contractFields.documentSchema).max(50),
+    documents: z.array(original).max(50),
     status: z.enum(["active", "terminated", "voided"]),
-    termination: contractFields.termination.nullable(),
-    change: contractFields.change,
-    reason: contractFields.note,
+    termination: termination.nullable(),
+    change: operation,
+    reason: note,
   })
   .refine(ContractChangeValue.isConsistent, "inconsistent contract")

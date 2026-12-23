@@ -11,14 +11,14 @@
 
 ## 規則の版と計算
 
-- `lib/depreciation/fixed-asset.rule.ts` が、少額の資産と一括償却資産の上限、中小企業者等の特例の上限と期限、定額法と200%定率法の備忘価額と率を、施行日と終わりの日、根拠、出典、確認日を持つ版で持つ。取得日で版を選び、期限を過ぎて次の版が無ければ当てない。`confirmed` が false の版は条文で確かめていない。2022年4月1日以後の版は、内容の `non_core_lending` が true の資産（貸付け（主要な事業として行われるものを除く。）の用に供したもの）を少額の資産、一括償却資産、特例にせず `fixed_asset_lending_excluded` を返す。あたるかは導入先が判断する。
+- `domain/values` の `small-asset-rule-version.value.ts`、`sme-asset-rule-version.value.ts`、`depreciation-rule-version.value.ts` が、少額の資産と一括償却資産の上限、中小企業者等の特例の上限と期限、定額法と200%定率法の備忘価額と率を、施行日と終わりの日、根拠、出典、確認日を持つ版で持つ。`fixed-asset-rule.value.ts` が取得日で版を選び、期限を過ぎて次の版が無ければ当てない。`confirmed` が false の版は条文で確かめていない。2022年4月1日以後の版は、内容の `non_core_lending` が true の資産（貸付け（主要な事業として行われるものを除く。）の用に供したもの）を少額の資産、一括償却資産、特例にせず `fixed_asset_lending_excluded` を返す。あたるかは導入先が判断する。
 - 耐用年数の表は持たない。利用者が判定した年数を受け取り、定額法の率は耐用年数から導き、200%定率法は耐用年数省令の別表第十から写した2年から100年の率を当てる。
-- `lib/depreciation/compute-depreciation.ts` がデータベースを使わずに計算する。事業年度は仕訳と帳簿の年度と同じく月の初日から月の末日までの1か月から12か月で、供用した年度は月割り、年度の中では月の数で按分した累計から記録した額を引く。1円未満は切り捨て、金額はBigIntで計算する。
+- `domain/values/depreciable-asset.value.ts` がデータベースを使わずに計算する。事業年度は仕訳と帳簿の年度と同じく月の初日から月の末日までの1か月から12か月で、供用した年度は月割り、年度の中では月の数で按分した累計から記録した額を引く。1円未満は切り捨て、金額はBigIntで計算する。
 - 一括償却資産は除却しても3年の損金の算入を続け、売却額を益にする。少額の資産と特例の資産は供用の月に全額を損金にする。特例の事業年度の上限は、記録済みの合計と合わせて保存の時の合計でも確かめる。
 
 ## 承認
 
-ドメインが申請の本文（`lib/fixed-asset-approval-rules.ts`）を作り、`application/record-fixed-asset` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは、申請の版を記録した人以外が承認したことを確かめる。取得価額が基準以上の登録、償却の計算に依る項目を変える訂正で前か後の取得価額が基準以上のもの、すべての除却と売却が対象。手続きは `FIXED_ASSET_APPROVAL_PROCEDURE`、基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` で、`apps/web/src/routes/accounting.fixed-assets.ts` が値として渡す。
+ドメインが申請の本文（`domain/entities/fixed-asset.entity.ts` の `approvalPayload`）を作り、`application/record-fixed-asset` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは、申請の版を記録した人以外が承認したことを確かめる。取得価額が基準以上の登録、償却の計算に依る項目を変える訂正で前か後の取得価額が基準以上のもの、すべての除却と売却が対象。手続きは `FIXED_ASSET_APPROVAL_PROCEDURE`、基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` で、`apps/web/src/routes/accounting.fixed-assets.ts` が値として渡す。
 
 ## 他のcontextとの連携
 

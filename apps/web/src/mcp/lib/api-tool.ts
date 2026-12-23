@@ -1,37 +1,14 @@
 import type { McpServer, ToolCallback } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js"
 import type { z } from "zod"
-import { clients, type RequestOptions } from "@/mcp/lib/api-client"
+import { clients } from "@/mcp/lib/tool-clients"
+import { type RequestOptions } from "@/mcp/lib/request-options"
 import { apiDownload } from "@/mcp/lib/api-download"
 import { apiRequest } from "@/mcp/lib/api-request"
 import { jsonResult } from "@/mcp/lib/json-result"
 
 /** 一つのツール呼び出しが送るAPI要求。`output_path` があれば本体をファイルへ書き出す。 */
 type ApiCall = RequestOptions & { path: string; outputPath?: string }
-
-/** 読み取りだけのツール。 */
-export const readOnly: ToolAnnotations = {
-  readOnlyHint: true,
-  destructiveHint: false,
-  idempotentHint: true,
-  openWorldHint: false,
-}
-
-/** 記録を足す・改めるツール。利用者の明示の意図が要る。 */
-export const write: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: false,
-  idempotentHint: false,
-  openWorldHint: false,
-}
-
-/** 取消・削除・停止など、戻せないか影響の大きいツール。 */
-export const destructive: ToolAnnotations = {
-  readOnlyHint: false,
-  destructiveHint: true,
-  idempotentHint: false,
-  openWorldHint: false,
-}
 
 /**
  * 引数のschemaとAPI要求の組み立てだけを宣言してツールを登録する。

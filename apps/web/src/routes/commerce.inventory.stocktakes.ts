@@ -6,22 +6,24 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
-import { inventoryStocktakeInputSchema } from "@/api/http/commerce/inventory-input"
+import { inventoryStocktakeInputSchema } from "@/api/http/commerce/inventory-stocktake-input"
 import { RecordInventoryStocktake } from "@open-base/core/commerce/inventory/application/record-inventory-stocktake"
 import { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 
 /** 記録の識別子と置き場で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: catalogQueryShape.id,
+    id: z.uuid().optional(),
     location_id: z.uuid().lowercase().optional(),
-    history: catalogQueryShape.history,
-    offset: catalogQueryShape.offset,
-    limit: catalogQueryShape.limit,
+    history: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || query.id !== undefined)
 

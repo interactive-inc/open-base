@@ -4,14 +4,18 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
-import type { IdentitySubject } from "@open-base/core/system/identity/lib/identity-subject"
-import {
-  type RoleBindingId,
-  roleBindingIdSchema,
-} from "@open-base/core/system/authorization/lib/role-binding"
+import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import type { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
+import type { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
+import { z } from "zod"
+
+const zIdentityId = z.uuid().brand<"IdentityId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
+
+const roleBindingIdSchema = z.uuid().brand<"RoleBindingId">()
 
 type RootRoleRow = Readonly<{ id: string }>
 
@@ -27,13 +31,13 @@ const SYSTEM_ROOT_PERMISSION_KEYS = ["iam:read", "iam:write", "system:admin"] as
 type SystemRootBootstrapWrite = Readonly<{
   accountId: AccountId
   identityId: IdentityId
-  identitySubject: IdentitySubject
+  identitySubject: IdentitySubjectValue["value"]
   email: string
   passwordHash: string | null
   identityProvider: "password" | "passkey" | "oidc"
-  rootBindingId: RoleBindingId
+  rootBindingId: RoleBindingEntity["id"]
   occurredAt: Date
-  auditEvent: SystemAuditEventProps<AccountId>
+  auditEvent: SystemAuditEventValue<AccountId>
 }>
 
 type SystemRootBootstrapAdapterResult =
@@ -42,14 +46,14 @@ type SystemRootBootstrapAdapterResult =
       enrollment: Readonly<{ token: string; expiresAt: Date }> | null
       accountId: AccountId
       identityId: IdentityId
-      rootBindingId: RoleBindingId
+      rootBindingId: RoleBindingEntity["id"]
       email: string
     }>
   | Readonly<{
       kind: "already_initialized"
       accountId: AccountId | null
       identityId: IdentityId | null
-      rootBindingId: RoleBindingId | null
+      rootBindingId: RoleBindingEntity["id"] | null
       email: string | null
       state: "complete" | "account_exists_without_bootstrap_state"
     }>

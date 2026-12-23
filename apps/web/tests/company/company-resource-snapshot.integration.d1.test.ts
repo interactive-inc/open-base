@@ -3,9 +3,9 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
-const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
+const organizationId = CompanyOrganizationIdValue.DEFAULT
 
 async function fixture() {
   const repository = new RevisionFixture({

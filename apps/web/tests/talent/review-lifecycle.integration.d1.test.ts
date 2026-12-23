@@ -2,7 +2,7 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { rejects } from "node:assert/strict"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { expect, test } from "vitest"
 import { reviewFixture } from "@tests/talent/review-fixture.test-support"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
@@ -98,10 +98,13 @@ test("目標提出、二人の承認、自己評価、上長の評価と承認�
     "sheet_closed",
   )
   const history = await new ReviewSheetRepository(createContext(f.database)).history(f.sheet.id)
+  if (history instanceof ApplicationError) {
+    throw history
+  }
   expect(history).toHaveLength(8)
   expect(history.at(-1)).toMatchObject({
     reason: "確認した内容",
-    snapshot: { status: "finalized" },
+    sheet: { status: "finalized" },
   })
   await expectRejected(
     f.database.prepare("UPDATE review_sheet_revisions SET reason = 'changed'").run(),
@@ -203,7 +206,7 @@ test("在籍・判断資格・操作権限を再検査し、権限だけで自�
   )
   await f.change(0, { operation: "submit_goals", expected_revision: 1, reason: "提出" })
   const employees = await new RevisionFixture({ database: f.database }).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employee"],
     ids: [f.people[1]!.employeeId],
   })

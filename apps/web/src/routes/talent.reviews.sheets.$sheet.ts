@@ -4,13 +4,14 @@ import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
 import { HTTPException } from "hono/http-exception"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
-import {
-  ReviewAccessAdapter,
-  REVIEW_COMPLETION_KEYS,
-} from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
+import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { reviewSheetResponse } from "@/api/http/talent/review-sheet-response"
 import { reviewContext } from "@/api/http/talent/review-context"
-import { sheetParams } from "@/api/http/talent/review-input.schema"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { z } from "zod"
+
+const sheetParams = z.strictObject({ sheet: z.uuid() })
 
 // @authorization service - 本人または現在の判断資格を持つ評価者にだけ開示する
 export const GET = factory.createHandlers(zValidator("param", sheetParams), async (c) => {
@@ -33,7 +34,11 @@ export const GET = factory.createHandlers(zValidator("param", sheetParams), asyn
   if (!(sheet.approval === null)) {
     const openSystemProposals = new SystemProposals(c)
     proposal = await openSystemProposals
-      .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
+      .withVisibility({
+        visibleCompletionOperationKeys: ReviewPhaseValue.all().map(
+          (phase) => phase.completionOperationKey,
+        ),
+      })
       .findByNumber(sheet.approval.number)
   }
   if (
@@ -67,18 +72,7 @@ export const GET = factory.createHandlers(zValidator("param", sheetParams), asyn
     throw toHttpException(changed)
   }
   const result = {
-    id: sheet.id,
-    cycle_id: sheet.cycleId,
-    owner_account_id: sheet.ownerAccountId,
-    employee_id: sheet.employeeId,
-    revision: sheet.revision,
-    status: sheet.status,
-    goals: sheet.goals,
-    evaluation_policy: sheet.evaluationPolicy,
-    self_assessments: sheet.selfAssessments,
-    approval: sheet.approval,
-    created_at: sheet.createdAt,
-    updated_at: sheet.updatedAt,
+    ...reviewSheetResponse(sheet),
     decision_target: target,
     self_evaluation_summary: summary,
   }

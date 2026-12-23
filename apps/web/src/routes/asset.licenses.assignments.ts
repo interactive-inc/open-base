@@ -8,7 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { licenseAssignmentInputSchema } from "@/api/http/asset/license-input"
+import { licenseAssignmentInputSchema } from "@/api/http/asset/license-assignment-input"
 import { RecordLicenseAssignment } from "@open-base/core/asset/license/application/record-license-assignment"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 

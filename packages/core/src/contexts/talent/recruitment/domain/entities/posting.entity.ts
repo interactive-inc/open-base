@@ -1,118 +1,79 @@
-import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
-import type { WorkingConditions } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
-import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
+import type { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
 
-const RECORD_FIELDS = new Set(["expected_revision", "change", "reason", "status"])
-
-/** 版の記録の項目と状態を除いて、求人の内容が同じか。 */
-function sameContent(a: PostingChangeValue, b: PostingChangeValue) {
-  const content = (value: PostingChangeValue) =>
-    JSON.stringify(Object.entries(value).filter((entry) => !RECORD_FIELDS.has(entry[0])))
-  return content(a) === content(b)
-}
-
-function allowsTransition(previous: PostingChangeValue, next: PostingChangeValue) {
-  switch (next.change.type) {
-    case "opened":
-      return false
-    case "revised":
-      return previous.status === "open" && !sameContent(previous, next)
-    case "corrected":
-      return previous.status === next.status && !sameContent(previous, next)
-    case "closed":
-      return previous.status === "open" && sameContent(previous, next)
-    case "reopened":
-      return previous.status === "closed" && sameContent(previous, next)
-  }
-}
-
-type Props = Readonly<{
-  id: string
-  baseRevision: number
-  name: string
-  conditions: WorkingConditions
-  stages: string[]
-  selectors: string[]
-  retentionDays: number
-  status: "closed" | "open"
-  change:
-    | { type: "opened" }
-    | { type: "revised" }
-    | { type: "corrected" }
-    | { type: "closed" }
-    | { type: "reopened" }
-  reason: string
-}>
+type Props = Readonly<{ version: PostingChangeValue }>
 
 /**
  * 求人の版。変える人は、変える前と後の両方で選考に関わる人でなければならない。
  * 自分を外す変更や、関わらない求人の変更を拒否し、選考に関わる人のいない求人を作らない。
  */
 export class PostingEntity {
-  readonly id
-  readonly baseRevision
-  readonly name
-  readonly conditions
-  readonly stages
-  readonly selectors
-  readonly retentionDays
-  readonly status
-  readonly change
-  readonly reason
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.name = props.name
-    this.conditions = props.conditions
-    this.stages = props.stages
-    this.selectors = props.selectors
-    this.retentionDays = props.retentionDays
-    this.status = props.status
-    this.change = props.change
-    this.reason = props.reason
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
-  static change(
-    previous: PostingChangeValue | null,
-    input: PostingChangeValue,
-    employeeId: string,
-  ): PostingEntity | ApplicationError {
-    const next = new PostingChangeValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版。 */
+  static open(command: PostingChangeValue, employeeId: string) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("recruitment_posting_revision_conflict")
     }
 
-    if (
-      !next.selectors.includes(employeeId) ||
-      (previous !== null && !previous.selectors.includes(employeeId))
-    ) {
+    const posting = new PostingEntity({ version: command })
+
+    if (!posting.isSelectedBy(employeeId)) {
       return new ForbiddenError("recruitment_selector_required")
     }
 
-    if (previous && previous.id !== next.id) {
-      return new ConflictError("invalid_recruitment_posting_transition")
+    return command.change.type === "opened"
+      ? posting
+      : new ConflictError("invalid_recruitment_posting_transition")
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 次の版。 */
+  change(command: PostingChangeValue, employeeId: string) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("recruitment_posting_revision_conflict")
     }
 
-    const allowed = previous ? allowsTransition(previous, next) : next.change.type === "opened"
+    const next = new PostingEntity({ version: command })
 
-    if (!allowed) {
-      return new ConflictError("invalid_recruitment_posting_transition")
+    if (!next.isSelectedBy(employeeId) || !this.isSelectedBy(employeeId)) {
+      return new ForbiddenError("recruitment_selector_required")
     }
 
-    return new PostingEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      name: next.name,
-      conditions: next.conditions,
-      stages: next.stages,
-      selectors: next.selectors,
-      retentionDays: next.retention_days,
-      status: next.status,
-      change: next.change,
-      reason: next.reason,
-    })
+    return command.id === this.id && this.allows(command)
+      ? next
+      : new ConflictError("invalid_recruitment_posting_transition")
+  }
+
+  /** 選考に関わる人か。 */
+  isSelectedBy(employeeId: string) {
+    return this.version.selectors.includes(employeeId)
+  }
+
+  private allows(next: PostingChangeValue) {
+    switch (next.change.type) {
+      case "opened":
+        return false
+      case "revised":
+        return this.version.status === "open" && !this.version.hasSameContent(next)
+      case "corrected":
+        return this.version.status === next.status && !this.version.hasSameContent(next)
+      case "closed":
+        return this.version.status === "open" && this.version.hasSameContent(next)
+      case "reopened":
+        return this.version.status === "closed" && this.version.hasSameContent(next)
+    }
   }
 }

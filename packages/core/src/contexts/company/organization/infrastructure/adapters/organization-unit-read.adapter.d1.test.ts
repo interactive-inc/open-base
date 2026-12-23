@@ -1,7 +1,7 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import {
   organizationChangeOperations,
   organizationLifecycleStates,
@@ -84,9 +84,9 @@ describe("ReadOrganizationUnits", () => {
         asOf: CalendarDateValue.restore("2026-06-01"),
         units: [
           {
-            periodId: restoreWorkforceId("period", companyPeriodId),
+            periodId: WorkforceIdValue.restore("period", companyPeriodId),
             revision: 2,
-            organizationUnitId: restoreWorkforceId("organization_unit", companyUnitId),
+            organizationUnitId: WorkforceIdValue.restore("organization_unit", companyUnitId),
             code: "ROOT",
             officialName: "Company",
             kind: "COMPANY",
@@ -94,7 +94,7 @@ describe("ReadOrganizationUnits", () => {
             startsOn: CalendarDateValue.restore("2026-01-01"),
             endsOn: null,
             isVoid: false,
-            recordedByActionId: restoreWorkforceId("personnel_action", secondActionId),
+            recordedByActionId: WorkforceIdValue.restore("personnel_action", secondActionId),
             recordedAt: 2,
           },
         ],

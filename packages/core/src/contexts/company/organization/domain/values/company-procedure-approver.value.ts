@@ -1,15 +1,14 @@
-import type { WorkflowApproverSelector } from "@open-base/core/company/organization/lib/company-procedure-workflow"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
-export type WorkflowApproverProvenance = Readonly<{
-  selector_index: number
-  selector: WorkflowApproverSelector
-  evidence: Readonly<Record<string, unknown>>
-}>
-
+/** 承認者の条件に当てはまった人と、その根拠。 */
 export type WorkflowApproverMatch = Readonly<{
   employeeId: EmployeeId
   accountId: AccountId
-  provenance: WorkflowApproverProvenance
+  provenance: Readonly<{
+    selector_index: number
+    selector: CompanyProcedureStep["approvers"][number]
+    evidence: Readonly<Record<string, unknown>>
+  }>
 }>

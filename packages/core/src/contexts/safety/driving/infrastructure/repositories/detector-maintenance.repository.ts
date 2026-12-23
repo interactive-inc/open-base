@@ -3,26 +3,19 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { drivingDetectorMaintenanceRevisions as records } from "@open-base/core/database/schema/safety/driving"
-import type { DetectorMaintenanceEntity } from "@open-base/core/safety/driving/domain/entities/detector-maintenance.entity"
+import { DetectorMaintenanceEntity } from "@open-base/core/safety/driving/domain/entities/detector-maintenance.entity"
+import { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_detector_maintenance" }
 
-const id = z.uuid().lowercase()
-
-const revision = z.number().int().min(0).max(2147483646)
-
-const date = z.iso.date()
-
-const text = (max: number) => z.string().trim().min(1).max(max)
-
-/** 保存した一つの版。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: revision,
-  detector_id: id,
-  performed_on: date,
-  performer_employee_id: id,
+/** 保存した版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  detector_id: z.string(),
+  performed_on: z.string(),
+  performer_employee_id: z.string(),
   kind: z.enum([
     "operation_check",
     "negative_check",
@@ -32,15 +25,11 @@ const recordSchema = z.strictObject({
     "other",
   ]),
   result: z.enum(["working", "not_working"]),
-  note: text(1000).nullable(),
-  recorded_on: date,
+  note: z.string().nullable(),
+  recorded_on: z.string(),
   status: z.enum(["recorded", "voided"]),
-  reason: text(1000).nullable(),
+  reason: z.string().nullable(),
 })
-
-type DetectorMaintenanceRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 検知器の点検と手入れの版。読んだ識別子と版をSystemの監査に残す。 */
 export class DetectorMaintenanceRepository {
@@ -59,7 +48,7 @@ export class DetectorMaintenanceRepository {
     const filter = query.detectorId
     const page = omitKeys(query, ["detectorId"])
 
-    return this.c.var.revisions.read<DetectorMaintenanceRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -76,7 +65,7 @@ export class DetectorMaintenanceRepository {
     const replay = (await this.c.var.revisions.load(records, { id, key, compare: "latest" })).replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
@@ -84,10 +73,10 @@ export class DetectorMaintenanceRepository {
   /** 最新の版。記録が無ければ null。 */
   async readState(id: string) {
     const rows = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${records}
+          sql`SELECT snapshot_json FROM ${records}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -96,7 +85,7 @@ export class DetectorMaintenanceRepository {
 
     const row = rows?.results[0]
 
-    return row ? { maintenance: parse(row), revision: row.revision } : null
+    return row ? this.restore(row.snapshot_json) : null
   }
 
   save(record: DetectorMaintenanceEntity, key: string) {
@@ -115,5 +104,12 @@ export class DetectorMaintenanceRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return DetectorMaintenanceEntity.from(
+      new DetectorMaintenanceChangeValue(rowSchema.parse(JSON.parse(snapshotJson))),
+    )
   }
 }

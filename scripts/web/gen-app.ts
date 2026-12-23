@@ -309,8 +309,6 @@ ${partDefinitions}
 
 export const app = createAppBase()
 ${appChain}
-
-export type AppType = typeof app
 `
 }
 
@@ -371,11 +369,10 @@ export function renderRuntimeApp(registrations: readonly RouteRegistration[]): s
 
   return `${RUNTIME_HEADER}
 import { createAppBase } from "@/api/app-base"
-import {
-  lazyRouteHandlers,
-  type RouteMethod,
-  type RouteModuleLoader,
-} from "@/api/http/lazy-route-handlers"
+import { lazyRouteHandlers } from "@/api/http/lazy-route-handlers"
+
+type RouteModuleLoader = Parameters<typeof lazyRouteHandlers>[0]
+type RouteMethod = Parameters<typeof lazyRouteHandlers>[1]
 
 ${loaders}
 
@@ -415,8 +412,6 @@ export function renderRouteOperations(registrations: readonly RouteRegistration[
 export const routeOperations = {
 ${sorted.map(renderRouteOperation).join("\n")}
 } as const
-
-export type RouteOperation = keyof typeof routeOperations
 `
 }
 

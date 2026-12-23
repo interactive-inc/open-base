@@ -1,7 +1,8 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
+import { PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
 import { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
 
 type Deps = Readonly<{
@@ -56,29 +57,31 @@ export class RecordPrivacyProvision {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "today",
-      "isCounterpartyOrganizationKnown",
-      "arePeopleKnown",
-      "areSubjectEmployeesKnown",
-    ])
+    const command = new PrivacyProvisionValue(
+      omitKeys(props, [
+        "key",
+        "today",
+        "isCounterpartyOrganizationKnown",
+        "arePeopleKnown",
+        "areSubjectEmployeesKnown",
+      ]),
+    )
 
     const loaded = await this.deps.provisionsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const snapshot = omitKeys(loaded.replay.snapshot, ["retain_until"])
-
-      return sameJson(snapshot, command)
+      return loaded.replay.isSameAs(command)
         ? {
             id: props.id,
             revision: loaded.replay.revision,
-            retain_until: loaded.replay.snapshot.retain_until,
+            retain_until: loaded.replay.retainUntil,
           }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const provision = PrivacyProvisionEntity.change(loaded.latest, command, props.today)
+    const provision = loaded.latest
+      ? loaded.latest.change(command, props.today)
+      : PrivacyProvisionEntity.open(command, props.today)
 
     if (provision instanceof ApplicationError) {
       return provision

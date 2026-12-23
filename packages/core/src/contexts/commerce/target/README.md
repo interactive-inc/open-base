@@ -14,11 +14,11 @@
 
 - `domain/services/calculate-target-outlook.service` がデータベースを使わずに計算する。見込みは、成約予定日が期間に入り、確定した受注を持たない商談の金額に段階の確度を掛けて1円未満を切り捨てた額の合計。実績は、期間の日に確定した円の受注の合意した総額の合計。結果に目標と確度の識別子と版、時点、数えた商談と受注の版を残す。
 - 商談と受注に担当が無いため、会社全体の目標だけを計算する。確度は目標と期間がちょうど一致するものを使う。
-- `domain/services/compare-target-snapshot.service` は写しに残した見通しと今の実績を比べる。
+- `TargetSnapshotEntity` の `compareWith` は写しに残した見通しと今の実績を比べる。
 
 ## 閲覧と管理
 
-- 閲覧の範囲は `domain/services/target-visibility.service` と `infrastructure/repositories/lib/target-scope-sql` が同じ条件で表す。登録した人、責任者、担当者の目標の本人、明示した閲覧者。範囲は最新の版で決め、一覧の問い合わせで絞る。
+- 閲覧の範囲は `TargetEntity` の `isVisibleTo` と `infrastructure/adapters/target-scope.adapter` が同じ条件で表す。登録した人、責任者、担当者の目標の本人、明示した閲覧者。範囲は最新の版で決め、一覧の問い合わせで絞る。
 - 目標の変更と写しは、登録した人と今の責任者だけ。写しは読んだ目標、確度、商談、受注の版を指す。読んだ後に目標の版が足されていれば、triggerが写しの保存を拒否する。
 
 ## 他のcontextとの連携

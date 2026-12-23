@@ -28,15 +28,15 @@ const line = (
  */
 export class ExpenseJournal {
   expense(entity: ExpenseEntity, accounts: ExpenseJournalAccounts, id: string) {
-    const result = entity.taxResult
-    const account = entity.accountCode ?? accounts.expense
+    const result = entity.taxing.tax
+    const account = entity.version.account_code ?? accounts.expense
 
     const groups = result.groups.flatMap((group) => {
-      const first = entity.lines[group.lines[0] ?? -1]
+      const first = entity.version.lines[group.lines[0] ?? -1]
 
       const tax = first && {
         category: first.category,
-        taxed_on: entity.spentOn,
+        taxed_on: entity.version.spent_on,
         date_basis: "delivery",
         transitional: first.transitional,
       }
@@ -47,18 +47,18 @@ export class ExpenseJournal {
     return {
       id,
       expected_revision: 0,
-      entry_date: entity.spentOn,
-      description: entity.purpose,
-      counterparty: entity.payee.counterparty,
-      lines: [...groups, line("credit", accounts.payable, entity.totalMinor, null)],
+      entry_date: entity.version.spent_on,
+      description: entity.version.purpose,
+      counterparty: entity.version.payee.counterparty,
+      lines: [...groups, line("credit", accounts.payable, entity.version.totalMinor, null)],
       tax: { price_basis: "inclusive", rounding: result.rounding },
       source: {
         context: "expense",
         record_id: entity.id,
-        revision: entity.expectedRevision + 1,
+        revision: entity.revision,
       },
       corrects: null,
-      evidence: entity.evidence.map((item) => ({
+      evidence: entity.version.evidence.map((item) => ({
         attachment_id: item.attachment_id,
         sha256: item.sha256,
         file_name: item.file_name,
@@ -77,18 +77,20 @@ export class ExpenseJournal {
       id,
       expected_revision: 0,
       entry_date:
-        entity.change.type === "reimbursed" ? entity.change.reimbursed_on : entity.spentOn,
+        entity.version.change.type === "reimbursed"
+          ? entity.version.change.reimbursed_on
+          : entity.version.spent_on,
       description: "立て替えた経費の払い戻し",
       counterparty: null,
       lines: [
-        line("debit", accounts.payable, entity.totalMinor, null),
-        line("credit", accounts.cash, entity.totalMinor, null),
+        line("debit", accounts.payable, entity.version.totalMinor, null),
+        line("credit", accounts.cash, entity.version.totalMinor, null),
       ],
       tax: null,
       source: {
         context: "expense_reimbursement",
         record_id: entity.id,
-        revision: entity.expectedRevision + 1,
+        revision: entity.revision,
       },
       corrects: null,
       evidence: [],

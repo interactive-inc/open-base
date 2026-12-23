@@ -6,14 +6,12 @@ import {
   CompanyOperationError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import type {
-  EmployeeId,
-  EmploymentId,
-  OrganizationUnitId,
-  WorkforcePeriodId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import type { EmployeeLifecycleState } from "@open-base/core/company/workforce/domain/values/employee-lifecycle-state.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { EmploymentId } from "@open-base/core/company/kernel/domain/values/employment-id.value"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
+import type { WorkforcePeriodId } from "@open-base/core/company/kernel/domain/values/workforce-period-id.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { EmployeeLifecycleStateValue } from "@open-base/core/company/personnel/domain/values/employee-lifecycle-state.value"
 
 type EmployeeRow = {
   id: EmployeeId
@@ -67,7 +65,7 @@ export class EmployeeLifecycleReadAdapter {
   async findStatesAt(
     employeeIds: ReadonlyArray<EmployeeId>,
     asOf: string,
-  ): Promise<ReadonlyMap<EmployeeId, EmployeeLifecycleState> | CompanyOperationError> {
+  ): Promise<ReadonlyMap<EmployeeId, EmployeeLifecycleStateValue> | CompanyOperationError> {
     const ids = [...new Set(employeeIds)]
 
     if (ids.length === 0) {
@@ -205,7 +203,7 @@ export class EmployeeLifecycleReadAdapter {
       const statusRows = results2[2]
       const assignmentRows = results2[3]
       const responsibilityRows = results2[4]
-      const states = new Map<EmployeeId, EmployeeLifecycleState>()
+      const states = new Map<EmployeeId, EmployeeLifecycleStateValue>()
 
       for (const employee of employeeRows.results) {
         const employments = employmentRows.results.filter((row) => row.employee_id === employee.id)
@@ -233,9 +231,12 @@ export class EmployeeLifecycleReadAdapter {
               contains(row, asOf),
           )
           .map((row) => ({
-            periodId: restoreOpaqueWorkforceId("period", row.period_id),
-            employmentPeriodId: restoreOpaqueWorkforceId("employment", row.employment_period_id),
-            organizationUnitId: restoreOpaqueWorkforceId(
+            periodId: WorkforceIdValue.restoreOpaque("period", row.period_id),
+            employmentPeriodId: WorkforceIdValue.restoreOpaque(
+              "employment",
+              row.employment_period_id,
+            ),
+            organizationUnitId: WorkforceIdValue.restoreOpaque(
               "organization_unit",
               row.organization_unit_id,
             ),
@@ -254,41 +255,47 @@ export class EmployeeLifecycleReadAdapter {
               left.periodId.localeCompare(right.periodId),
           )
 
-        states.set(employee.id, {
-          employeeId: employee.id,
-          employeeCode: employee.code,
-          asOf,
-          status,
-          employmentPeriodId:
-            employment === undefined
-              ? null
-              : restoreOpaqueWorkforceId("employment", employment.period_id),
-          primaryAssignment:
-            assignments.find((assignment) => assignment.assignmentType === "primary") ?? null,
-          concurrentAssignments: assignments.filter(
-            (assignment) => assignment.assignmentType === "concurrent",
-          ),
-          responsibilities: responsibilityRows.results
-            .filter((row) => row.employee_id === employee.id && contains(row, asOf))
-            .map((row) => ({
-              periodId: restoreOpaqueWorkforceId("period", row.period_id),
-              employmentPeriodId: restoreOpaqueWorkforceId("employment", row.employment_period_id),
-              organizationUnitId: restoreOpaqueWorkforceId(
-                "organization_unit",
-                row.organization_unit_id,
-              ),
-              departmentCode: row.department_code,
-              startsOn: row.starts_on,
-              endsOn: row.ends_on,
-            }))
-            .sort((left, right) => left.periodId.localeCompare(right.periodId)),
-          responsibilityDepartmentCodes: responsibilityRows.results
-            .filter((row) => row.employee_id === employee.id && contains(row, asOf))
-            .map((row) => row.department_code)
-            .sort(),
-          employeeRevision: employee.employee_revision,
-          organizationRevision: employee.organization_revision,
-        })
+        states.set(
+          employee.id,
+          new EmployeeLifecycleStateValue({
+            employeeId: employee.id,
+            employeeCode: employee.code,
+            asOf,
+            status,
+            employmentPeriodId:
+              employment === undefined
+                ? null
+                : WorkforceIdValue.restoreOpaque("employment", employment.period_id),
+            primaryAssignment:
+              assignments.find((assignment) => assignment.assignmentType === "primary") ?? null,
+            concurrentAssignments: assignments.filter(
+              (assignment) => assignment.assignmentType === "concurrent",
+            ),
+            responsibilities: responsibilityRows.results
+              .filter((row) => row.employee_id === employee.id && contains(row, asOf))
+              .map((row) => ({
+                periodId: WorkforceIdValue.restoreOpaque("period", row.period_id),
+                employmentPeriodId: WorkforceIdValue.restoreOpaque(
+                  "employment",
+                  row.employment_period_id,
+                ),
+                organizationUnitId: WorkforceIdValue.restoreOpaque(
+                  "organization_unit",
+                  row.organization_unit_id,
+                ),
+                departmentCode: row.department_code,
+                startsOn: row.starts_on,
+                endsOn: row.ends_on,
+              }))
+              .sort((left, right) => left.periodId.localeCompare(right.periodId)),
+            responsibilityDepartmentCodes: responsibilityRows.results
+              .filter((row) => row.employee_id === employee.id && contains(row, asOf))
+              .map((row) => row.department_code)
+              .sort(),
+            employeeRevision: employee.employee_revision,
+            organizationRevision: employee.organization_revision,
+          }),
+        )
       }
 
       return states

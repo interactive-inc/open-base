@@ -3,10 +3,8 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { expect, test } from "vitest"
 import { RecordTarget } from "@open-base/core/commerce/target/application/record-target"
-import type { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
-import type { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
-
-type TargetSnapshot = ReturnType<typeof TargetRepository.revisionOf>
+import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 
 function expectFailure(
   result: unknown,
@@ -19,18 +17,18 @@ function expectFailure(
 
 const employeeId = crypto.randomUUID()
 const unit = crypto.randomUUID()
-const command: TargetChangeValue = {
+const command = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   title: "First half orders",
-  scope: { kind: "organization", organization_id: unit },
+  scope: { kind: "organization" as const, organization_id: unit },
   starts_on: "2027-04-01",
   ends_on: "2027-09-30",
   amount_yen: 50000000,
   owner_id: employeeId,
   objective: { id: crypto.randomUUID(), revision: 3 },
   visibility: { viewer_ids: [crypto.randomUUID()] },
-  action: "register",
+  action: "register" as const,
   reason: "Sales plan",
 }
 
@@ -44,7 +42,7 @@ const facts = {
 
 function fake(
   state: {
-    replay?: { record: TargetSnapshot; revision: number }
+    replay?: TargetEntity
   } = {},
 ) {
   const saved: TargetEntity[] = []
@@ -53,7 +51,7 @@ function fake(
       load: async () => ({ replay: state.replay ?? null, latest: null }),
       save: async (target: TargetEntity) => {
         saved.push(target)
-        return { id: target.id, revision: target.expectedRevision + 1 }
+        return { id: target.id, revision: target.revision }
       },
     }),
   }
@@ -97,9 +95,8 @@ test("今日ない組織、在籍しない人、閲覧できない会社目標�
 })
 
 test("同じ冪等キーの再送は、組織や人の状態が変わった後も保存済みの版を返し、内容が違えば拒否する", async () => {
-  const record: TargetSnapshot = { ...command, created_by: employeeId, status: "active" }
   const { deps, saved } = fake({
-    replay: { record, revision: 1 },
+    replay: new TargetEntity({ version: new TargetChangeValue(command), createdBy: employeeId }),
   })
   const closed = {
     ...facts,

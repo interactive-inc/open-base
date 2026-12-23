@@ -1,4 +1,3 @@
-import { writtenResolutionContentRules } from "@open-base/core/governance/resolution/lib/written-resolution-content-rules"
 import { ConflictError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
@@ -9,20 +8,15 @@ import { expect, test } from "vitest"
 import { RecordWrittenResolution } from "@open-base/core/governance/resolution/application/record-written-resolution"
 import type { WrittenResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
 import {
+  articlesOf,
+  proposerReferenceId,
   today,
   writtenFrozenOf,
   writtenOf,
 } from "@open-base/core/governance/resolution/test/resolution.test-support"
 
-const article = (revision: number, effective_on: string, board_written_resolution: boolean) => ({
-  revision,
-  expected_revision: revision - 1,
-  board_written_resolution,
-  effective_on,
-  article_reference: "Article 25",
-  document: null,
-  reason: "Amended",
-})
+const article = (revision: number, effective_on: string, board_written_resolution: boolean) =>
+  articlesOf(revision, { effective_on, board_written_resolution })
 
 test("取締役会の提案は提案した日に有効な定款の定めの版を固定し、提案した人も提案した日の版で固定する", async () => {
   const command = writtenOf()
@@ -37,7 +31,7 @@ test("取締役会の提案は提案した日に有効な定款の定めの版�
   const seen: Array<{ ids: string[]; on: string }> = []
   const officerAdapter = repositoryFake(ResolutionOfficerAdapter, {
     freeze: async (references, on) => {
-      seen.push({ ids: references.map((officer) => officer.attendee_id), on })
+      seen.push({ ids: references.officers.map((officer) => officer.attendee_id), on })
       return writtenFrozenOf(command).officers
     },
   })
@@ -64,5 +58,5 @@ test("取締役会の提案は提案した日に有効な定款の定めの版�
   ).toEqual({ id: command.id, revision: 1 })
   expect(saved[0]!.articlesRevision).toBe(1)
   expect(seen[0]!.on).toBe("2027-06-20")
-  expect(seen[0]!.ids).toContain(writtenResolutionContentRules.PROPOSER_REFERENCE_ID)
+  expect(seen[0]!.ids).toContain(proposerReferenceId)
 })

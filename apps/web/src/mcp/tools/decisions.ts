@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { currentClient } from "@/mcp/lib/api-client"
+import { currentClient } from "@/mcp/lib/current-client"
 
 /** 判断の画面。申請は番号、評価シートはUUIDで開く。画面はオリジン直下にあり `/api` を付けない。 */
 const pages = {

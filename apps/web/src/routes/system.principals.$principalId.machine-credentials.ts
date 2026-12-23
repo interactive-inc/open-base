@@ -1,12 +1,11 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-machine-credential.repository"
 import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-principal.repository"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { authorizeSystemOperation } from "@/api/http/system/authorize-system-operation"
 import {
   SystemForbiddenError,
@@ -21,6 +20,8 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const params = z.object({ principalId: z.string().regex(/^\S{1,255}$/) }).strict()
 
@@ -94,12 +95,11 @@ export const POST = systemFactory.createHandlers(
 
     const body = context.req.valid("json")
     const expiresAt = body.expires_at === null ? null : new Date(body.expires_at)
-    const material = new SystemPrincipalSecretService()
-    const rawSecret = material.generateRawSecret()
-    if (rawSecret instanceof Error) {
-      throw new SystemPrincipalUnavailableError(rawSecret)
+    const secret = SystemSecretValue.generate()
+    if (secret instanceof Error) {
+      throw new SystemPrincipalUnavailableError(secret)
     }
-    const secretHash = await material.hashRawSecret(rawSecret)
+    const secretHash = await secret.hash()
     if (secretHash instanceof Error) {
       throw new SystemPrincipalUnavailableError(secretHash)
     }
@@ -122,9 +122,9 @@ export const POST = systemFactory.createHandlers(
     if (after === null || after instanceof Error) {
       throw new SystemPrincipalUnavailableError(after)
     }
-    const event = createAuditEvent(context.var.uuid(), {
+    const event = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: context.var.userId,
-      action: SYSTEM_AUDIT_ACTIONS.authMachineCredentialCreated,
+      action: new SystemAuditActionValue({ name: "authMachineCredentialCreated" }).value,
       targetType: "system:machine_credential",
       targetId: credential.id,
       outcome: "succeeded",
@@ -157,7 +157,7 @@ export const POST = systemFactory.createHandlers(
     }
 
     return context.json(
-      { credential: systemMachineCredentialResponse(credential), secret: rawSecret },
+      { credential: systemMachineCredentialResponse(credential), secret: secret.toString() },
       201,
     )
   },

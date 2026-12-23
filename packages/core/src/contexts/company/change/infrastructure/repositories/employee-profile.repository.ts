@@ -2,7 +2,6 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import type { EmployeeProfileChangeEntity } from "@open-base/core/company/change/domain/entities/employee-profile-change.entity"
-import type { EmployeeProfileVersion } from "@open-base/core/company/change/lib/employee-profile-version"
 import {
   CompanyConflictError,
   CompanyOperationError,
@@ -12,14 +11,19 @@ import {
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { ReadEmployeeProfileSnapshot } from "@open-base/core/company/workforce/interface/queries/read-employee-profile-snapshot"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 type EmployeeProfileUpdateResult = Readonly<{
   employeeId: string
   employeeCode: string | null
   officialName: string
   phone: string | null
-  profile: EmployeeProfileVersion
+  profile: Readonly<{
+    employeeId: string
+    organizationRevision: number
+    personRevision: number
+    effectiveOn: string
+  }>
   replayed: boolean
 }>
 
@@ -76,7 +80,7 @@ export class EmployeeProfileRepository {
       if (today !== command.profile.effectiveOn) {
         const receipt = await toD1Statement(
           this.c.env.DB,
-          sql`SELECT 1 AS present FROM company_command_receipts WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${change.commandId}`,
+          sql`SELECT 1 AS present FROM company_command_receipts WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND command_id = ${change.commandId}`,
         ).first<unknown>()
 
         if (receipt === null) {
@@ -122,9 +126,10 @@ export class EmployeeProfileRepository {
         phone: person.readNullableText("phone") ?? null,
         replayed: saved.replayed,
         profile: {
-          ...command.profile,
+          employeeId: command.profile.employeeId,
           organizationRevision: saved.organizationRevision,
           personRevision: person.revision,
+          effectiveOn: command.profile.effectiveOn,
         },
       }
     } catch (cause) {

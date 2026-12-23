@@ -4,7 +4,7 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@tests/company/company-grade-assignment.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("等級定義と雇用への割当を一緒に保存し、将来の昇格・過去参照・再送を保つ", async () => {
   const f = await createCompanyGradeAssignmentTestContext()
@@ -153,7 +153,7 @@ test("将来の等級定義の改名でも割当期間を保ち、終了と後�
   ).toBe(201)
   const repository = new RevisionFixture({ database: f.database })
   const past = await repository.findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["grade"],
     effectiveOn: CalendarDateValue.restore("2030-07-31"),
   })
@@ -162,7 +162,7 @@ test("将来の等級定義の改名でも割当期間を保ち、終了と後�
   }
   expect(past.resources[0]?.attributes).toEqual(f.grade.attributes)
   const current = await repository.findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["grade"],
     effectiveOn: CalendarDateValue.restore("2030-08-01"),
   })

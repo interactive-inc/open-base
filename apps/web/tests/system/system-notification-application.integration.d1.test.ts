@@ -2,7 +2,6 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { MarkSystemNotificationRead } from "@open-base/core/system/notification/application/mark-system-notification-read"
 import { PublishSystemNotification } from "@open-base/core/system/notification/application/publish-system-notification"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notification-delivery-batch.value"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
@@ -11,6 +10,9 @@ import { SystemNotificationRepository } from "@open-base/core/system/notificatio
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
 import { describe, expect, test } from "vitest"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const notificationSchema = `
 PRAGMA foreign_keys = ON;

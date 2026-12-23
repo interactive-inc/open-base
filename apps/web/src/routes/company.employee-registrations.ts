@@ -1,13 +1,11 @@
+import { wirePersonnelActionInputSchema } from "@/api/http/company/personnel-action-input"
 import { openEmployeeHire } from "@/api/http/company/open-employee-hire"
-import { readSignInMethod } from "@/api/http/auth/sign-in-method"
+import { readSignInMethod } from "@/api/http/auth/read-sign-in-method"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import {
-  resolvePersonnelActionInput,
-  wirePersonnelActionInputSchema,
-} from "@/api/http/company/resolve-personnel-action-input"
+import { resolvePersonnelActionInput } from "@/api/http/company/resolve-personnel-action-input"
 import { toHttpException as toCompanyHttpException } from "@/api/http/company/to-http-exception"
 import { toHttpException } from "@/lib/to-http-exception"
 import { BadRequestError } from "@/lib/errors"

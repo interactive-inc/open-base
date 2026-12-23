@@ -5,7 +5,7 @@ import { profileChanges } from "@open-base/core/database/statements/company/prof
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** 公開した人の氏名とAccountとの対応を、Accountの表示名と対応表へ投影する。 */
 export class CompanyAccountResourceProjection {
@@ -57,7 +57,7 @@ export class CompanyAccountResourceProjection {
     }
 
     for (const resource of finalLinks.values()) {
-      if (resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID) {
+      if (resource.organizationId !== CompanyOrganizationIdValue.DEFAULT) {
         return new CompanyResourceValidationError("invalid_resource")
       }
 

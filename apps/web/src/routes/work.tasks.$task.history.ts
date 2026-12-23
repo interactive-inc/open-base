@@ -6,7 +6,13 @@ import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infras
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
-import { systemWorkHistoryResponseSchema } from "@/api/http/work/work-item-response-schemas"
+import { workItemSchema } from "@/api/http/work/work-item.schema"
+
+/** 一つの作業の版の一頁。 */
+const workHistoryResponseSchema = z.strictObject({
+  revisions: z.array(workItemSchema).max(50),
+  nextRevision: z.number().int().positive().nullable(),
+})
 
 // @authorization service - 現在の参加者または管理者に変更不能な作業履歴を開示する
 export const GET = systemFactory.createHandlers(
@@ -54,7 +60,7 @@ export const GET = systemFactory.createHandlers(
     }
     const page = revisions.slice(0, query.limit)
     return context.json(
-      systemWorkHistoryResponseSchema.parse({
+      workHistoryResponseSchema.parse({
         revisions: page,
         nextRevision: revisions.length > query.limit ? (page.at(-1)?.revision ?? null) : null,
       }),

@@ -1,17 +1,48 @@
 import { z } from "zod"
-import { invoiceFieldRules } from "@open-base/core/accounting/invoice/lib/invoice-field-rules"
 import { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
+
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+const text = z.string().trim().min(1).max(200)
+const note = z.string().trim().min(1).max(1000)
+const minor = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
+const revision = z.number().int().min(1).max(2147483647)
+const expectedRevision = z.number().int().min(0).max(2147483646)
+const applicationNumber = z.number().int().positive().max(2147483647)
+const token = z.string().regex(/^[a-z][a-z_]{0,39}$/)
+
+/** 明細の一行。数量と単価を掛けて値引きを引いた額が金額に一致する。 */
+const line = z
+  .strictObject({
+    description: text,
+    quantity: z.number().int().positive().max(1000000),
+    unit_minor: minor,
+    discount_minor: minor,
+    amount_minor: minor,
+    tax: z.strictObject({
+      category: token,
+      taxed_on: date,
+      date_basis: token,
+      transitional: z.record(token, z.string().min(1).max(40)).nullable(),
+    }),
+    order_line: z.number().int().min(1).max(50).nullable(),
+  })
+  .refine(
+    (value) =>
+      BigInt(value.quantity) * BigInt(value.unit_minor) - BigInt(value.discount_minor) ===
+      BigInt(value.amount_minor),
+    "invoice line amount mismatch",
+  )
 
 const basis = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("order"), order_id: z.uuid() }),
   z.strictObject({
     type: z.literal("contract"),
     contract_id: z.uuid(),
-    contract_revision: invoiceFieldRules.revisionSchema,
+    contract_revision: revision,
     period: z
       .strictObject({
-        starts_on: invoiceFieldRules.dateSchema,
-        ends_on: invoiceFieldRules.dateSchema,
+        starts_on: date,
+        ends_on: date,
       })
       .refine((value) => value.starts_on <= value.ends_on, "period ends before it starts"),
   }),
@@ -19,7 +50,7 @@ const basis = z.discriminatedUnion("type", [
 
 const contact = z.strictObject({
   id: z.uuid().lowercase(),
-  revision: invoiceFieldRules.revisionSchema,
+  revision: revision,
 })
 
 const change = z.discriminatedUnion("type", [
@@ -27,11 +58,11 @@ const change = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("revised") }),
   z.strictObject({
     type: z.literal("issued"),
-    application_number: invoiceFieldRules.applicationNumberSchema,
+    application_number: applicationNumber,
   }),
   z.strictObject({
     type: z.literal("voided"),
-    application_number: invoiceFieldRules.applicationNumberSchema,
+    application_number: applicationNumber,
   }),
   z.strictObject({ type: z.literal("discarded") }),
 ])
@@ -39,20 +70,20 @@ const change = z.discriminatedUnion("type", [
 export const invoiceInputSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
-    expected_revision: invoiceFieldRules.expectedRevisionSchema,
+    expected_revision: expectedRevision,
     kind: z.enum(["invoice", "return"]),
     original: z.strictObject({ invoice_id: z.uuid() }).nullable(),
     basis: basis.nullable(),
-    counterparty: invoiceFieldRules.counterpartySchema,
+    counterparty: z.strictObject({ id: z.uuid(), revision, name: text }),
     /** 以前の版は持たないため、省いたときは連絡先を指さない。 */
     contact: contact.nullable().default(null),
-    issued_on: invoiceFieldRules.dateSchema,
-    due_on: invoiceFieldRules.dateSchema.nullable(),
+    issued_on: date,
+    due_on: date.nullable(),
     price_basis: z.enum(["exclusive", "inclusive"]),
-    lines: z.array(InvoiceChangeValue.lineSchema).min(1).max(1000),
-    note: invoiceFieldRules.noteSchema.nullable(),
+    lines: z.array(line).min(1).max(1000),
+    note: note.nullable(),
     status: z.enum(["draft", "issued", "voided", "discarded"]),
     change,
-    reason: invoiceFieldRules.noteSchema,
+    reason: note,
   })
   .refine(InvoiceChangeValue.isConsistent, "inconsistent invoice")

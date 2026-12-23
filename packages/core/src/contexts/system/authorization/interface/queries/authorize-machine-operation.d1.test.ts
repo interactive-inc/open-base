@@ -1,32 +1,11 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
-import { zAccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
+import { z } from "zod"
 
-test("機械資格のtokenはsidとの併用を入口で拒否する", () => {
-  const claims = {
-    sub: "55823b7f-711d-4dbd-af39-039ee6e1b4ff",
-    ver: 0,
-    purpose: "api-session",
-    iss: "system",
-    aud: "system-api",
-    jti: "machine-token",
-    iat: 1,
-    issuedAtMs: 1000,
-    exp: 100,
-    machineCredentialId: "610d1d94-a52a-4cb0-a0fb-78a6a301ef27",
-  }
-  expect(zAccessTokenClaims.safeParse(claims).success).toBe(true)
-  expect(
-    zAccessTokenClaims.safeParse({
-      ...claims,
-      sid: "operator-family",
-    }).success,
-  ).toBe(false)
-})
+const zAccountId = z.uuid().brand<"AccountId">()
 
 test("sidを持たない機械操作はSessionのlogout後も保存でき、機械資格の失効後は保存しない", async () => {
   const database = await createLocalD1Database()

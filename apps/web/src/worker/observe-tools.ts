@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
-import { invocation, measure } from "@/lib/telemetry"
+import { measure } from "@/lib/telemetry"
+import { toolInvocation } from "@/lib/tool-invocation"
 import { rayId } from "@/lib/ray-id"
 import { timed } from "@/lib/timed"
 
@@ -23,7 +24,7 @@ export function observeTools(
         }
         const wrapped = (...args: unknown[]) => {
           const id = crypto.randomUUID()
-          return invocation.run({ id, tool }, () =>
+          return toolInvocation.run({ id, tool }, () =>
             timed(tracing, "mcp.tool", async (span) => {
               const started = Date.now()
               span?.setAttribute("mcp.tool.name", tool)

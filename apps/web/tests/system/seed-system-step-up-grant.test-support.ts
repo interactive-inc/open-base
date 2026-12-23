@@ -1,5 +1,5 @@
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import type { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 
 /** HTTP testで明示的なstep-up境界を通すための短命grantをseedする。 */
@@ -12,7 +12,7 @@ export async function seedSystemStepUpGrant(
   const rawToken = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("")
-  const tokenHash = await new SystemPrincipalSecretService().hashRawSecret(rawToken)
+  const tokenHash = await new SystemSecretValue({ value: rawToken }).hash()
   if (tokenHash instanceof Error) {
     throw tokenHash
   }

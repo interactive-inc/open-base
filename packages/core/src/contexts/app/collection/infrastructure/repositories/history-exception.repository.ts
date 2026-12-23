@@ -1,7 +1,7 @@
 import { ForbiddenError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HistoryExceptionEntity } from "@open-base/core/app/collection/domain/entities/history-exception.entity"
-import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
+import type { ExceptionAccess } from "@open-base/core/app/collection/infrastructure/repositories/exception-access"
 import {
   collectionEvents,
   collectionExceptionActions,
@@ -13,17 +13,6 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 const clock = sql`CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)`
-export type ExceptionAccess = {
-  actor: AppActor
-  now: number
-  guards: readonly D1PreparedStatement[]
-  requireIntent: (metadata: Record<string, unknown>) => Promise<void>
-  auditRead: (
-    appId: string,
-    action: string,
-    metadata: Record<string, unknown>,
-  ) => readonly D1PreparedStatement[]
-}
 
 export class HistoryExceptionRepository {
   constructor(private readonly c: Context) {}

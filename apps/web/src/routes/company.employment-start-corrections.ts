@@ -27,7 +27,7 @@ import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-rec
 import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** 訂正の確認対象となる開始境界と、その元revisionを同じ会社版から返す。 */
 // @authorization service
@@ -35,7 +35,7 @@ export const GET = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({
-      "x-company-organization-id": z.literal(COMPANY_DEFAULT_ORGANIZATION_ID),
+      "x-company-organization-id": z.literal(CompanyOrganizationIdValue.DEFAULT),
     }),
     (validation) => {
       if (!validation.success) {
@@ -66,7 +66,7 @@ export const GET = companyFactory.createHandlers(
       throw new CompanyAuthenticationRequiredError()
     }
     if (
-      !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
       !actor.canReadResource("employment")
     ) {
       throw new CompanyAccessDeniedError()
@@ -80,7 +80,7 @@ export const GET = companyFactory.createHandlers(
       var: context.var,
     })
     const history = await readCompanyResourceRevisions.execute({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "employment",
       resourceId: query.employment_id,
       throughRevision: query.organization_revision,
@@ -100,7 +100,7 @@ export const GET = companyFactory.createHandlers(
     }
     context.header("etag", `"${history.organizationRevision}"`)
     return context.json({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       organizationRevision: history.organizationRevision,
       employmentId: query.employment_id,
       startsOn: target.startsOn,
@@ -116,7 +116,7 @@ export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
     z.object({
-      "x-company-organization-id": z.literal(COMPANY_DEFAULT_ORGANIZATION_ID),
+      "x-company-organization-id": z.literal(CompanyOrganizationIdValue.DEFAULT),
       "idempotency-key": z.string().regex(/^\S{1,255}$/),
       "if-match": z.string().regex(/^(?:W\/)?(?:"\d+"|\d+)$/),
     }),
@@ -159,7 +159,7 @@ export const POST = companyFactory.createHandlers(
       throw new CompanyAuthenticationRequiredError()
     }
     if (
-      !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
       !actor.canUpdateWorkforce()
     ) {
       throw new CompanyAccessDeniedError()
@@ -179,7 +179,7 @@ export const POST = companyFactory.createHandlers(
     const recordedAt = resolveCompanyRecordedAt(context.var.companyClock)
     const planEmploymentStartCorrection = new PlanEmploymentStartCorrection(c)
     const planned = await planEmploymentStartCorrection.execute({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       employmentId: body.employmentId,
       expectedRevision,
       correctsRevision: body.correctsRevision,
@@ -234,7 +234,7 @@ export const POST = companyFactory.createHandlers(
     context.header("etag", `"${result.organizationRevision}"`)
     return context.json(
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         organizationRevision: result.organizationRevision,
         replayed: result.replayed,
       },

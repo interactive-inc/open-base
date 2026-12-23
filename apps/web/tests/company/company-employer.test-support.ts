@@ -6,7 +6,7 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { GET } from "@/routes/company.employments"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** 元の雇用を変えず、公開APIから雇用主を確認するための会社を作る。 */
 export async function createCompanyEmployerTestContext(databaseOverride?: D1Database) {
@@ -35,7 +35,7 @@ export async function createCompanyEmployerTestContext(databaseOverride?: D1Data
     })
     .parse(JSON.parse(head.attributes_json))
   const employment = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "employment" as const,
     id: head.resource_id,
     revision: head.revision + 1,
@@ -45,7 +45,7 @@ export async function createCompanyEmployerTestContext(databaseOverride?: D1Data
     attributes: { ...attributes, employerLegalEntityId: "legal:employer" },
   }
   const legalEntity = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "legal-entity" as const,
     id: "legal:employer",
     revision: 1,
@@ -61,7 +61,7 @@ export async function createCompanyEmployerTestContext(databaseOverride?: D1Data
   }
   const actor = CompanyActorValue.restore({
     ...f.creator,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:read"],
     permissions: ["employee:read"],
   })
@@ -83,7 +83,7 @@ export async function createCompanyEmployerTestContext(databaseOverride?: D1Data
       `/employments?${query.toString()}`,
       {
         headers: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         },
       },
       f.context.env,

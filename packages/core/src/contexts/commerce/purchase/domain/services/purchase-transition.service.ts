@@ -216,11 +216,4 @@ export class PurchaseTransitionService {
         )
     }
   }
-
-  /** 取引先と契約を照合する版。新しく依頼するか発注する版だけが、利用中の取引先と契約を要する。 */
-  referenceCheck(next: PurchaseChangeValue) {
-    const type = next.change.type
-
-    return type === "requested" || type === "revised" || type === "ordered"
-  }
 }

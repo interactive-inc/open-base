@@ -1,6 +1,6 @@
+import { WorkingConditionsValue } from "@open-base/core/talent/recruitment/domain/values/working-conditions.value"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
-import { postingRules } from "@open-base/core/talent/recruitment/lib/posting-rules"
-import { workingConditionsRules } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
 
 type Props = Readonly<{
   id: string
@@ -50,6 +50,15 @@ type Props = Readonly<{
   reason: string
 }>
 
+/** 変更の種類ごとの、変更の後の状態。 */
+const STATUS_BY_CHANGE: Readonly<Record<Props["change"]["type"], readonly Props["status"][]>> = {
+  opened: ["open"],
+  revised: ["open"],
+  corrected: ["open", "closed"],
+  closed: ["closed"],
+  reopened: ["open"],
+}
+
 const changeSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("opened") }),
   z.strictObject({ type: z.literal("revised") }),
@@ -63,7 +72,6 @@ const schema = z
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: z.string().trim().min(1).max(200),
-    conditions: workingConditionsRules.schema,
     stages: z.array(z.string().trim().min(1).max(100)).min(1).max(10),
     selectors: z.array(z.uuid().lowercase()).min(1).max(50),
     retention_days: z.number().int().min(1).max(3650),
@@ -71,7 +79,7 @@ const schema = z
     change: changeSchema,
     reason: z.string().trim().min(1).max(1000),
   })
-  .refine(postingRules.isConsistentPosting, "inconsistent posting")
+  .refine((value) => PostingChangeValue.isConsistent(value), "inconsistent posting")
 
 /**
  * 求人の一つの版。明示する労働条件、選考の段階、選考に関わる従業員、選考を終えてから
@@ -90,12 +98,12 @@ export class PostingChangeValue {
   readonly reason
 
   constructor(props: Props) {
-    const value = schema.parse(props)
+    const value = schema.parse(omitKeys(props, ["conditions"]))
 
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
-    this.conditions = value.conditions
+    this.conditions = new WorkingConditionsValue(props.conditions)
     this.stages = value.stages
     this.selectors = value.selectors
     this.retention_days = value.retention_days
@@ -103,5 +111,39 @@ export class PostingChangeValue {
     this.change = value.change
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: PostingChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** 版の記録の項目と状態を除いて、求人の内容が同じか。 */
+  hasSameContent(other: PostingChangeValue) {
+    const kinds = ["expected_revision", "change", "reason", "status"] as const
+
+    return sameJson(omitKeys(this, kinds), omitKeys(other, kinds))
+  }
+
+  /** 一つの版の中で成り立つ規則。段階と選考に関わる人は重ならず、状態は変更の種類に合う。 */
+  static isConsistent(
+    this: void,
+    posting: Readonly<{
+      stages: readonly string[]
+      selectors: readonly string[]
+      status: Props["status"]
+      change: Props["change"]
+    }>,
+  ) {
+    return (
+      new Set(posting.stages).size === posting.stages.length &&
+      new Set(posting.selectors).size === posting.selectors.length &&
+      STATUS_BY_CHANGE[posting.change.type].includes(posting.status)
+    )
   }
 }

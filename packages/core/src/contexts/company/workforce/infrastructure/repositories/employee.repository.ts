@@ -1,10 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EmployeeEntity } from "@open-base/core/company/workforce/domain/entities/employee.entity"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 
 type FindEmployeeProps =

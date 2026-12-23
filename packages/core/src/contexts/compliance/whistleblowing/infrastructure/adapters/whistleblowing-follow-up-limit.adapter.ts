@@ -9,7 +9,7 @@ const FOLLOW_UP_WINDOW_MILLISECONDS = 15 * 60 * 1000
  * 窓の中で許す誤りの数。達すると窓が空くまで、正しい番号を含めてすべての確認を断る。番号は160ビットの乱数で
  * 総当たりは成り立たないので、上限は大量の試行を止めるためにあり、通報者を待たせないよう高めに置く。
  */
-export const FOLLOW_UP_MAX_FAILURES = 100
+const FOLLOW_UP_MAX_FAILURES = 100
 /** 数え終えた試行を消すまでの時間。窓より長くは残さない。 */
 const RETENTION_MILLISECONDS = FOLLOW_UP_WINDOW_MILLISECONDS
 

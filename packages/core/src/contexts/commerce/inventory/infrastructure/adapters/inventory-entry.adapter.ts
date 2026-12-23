@@ -6,7 +6,8 @@ import {
   inventoryEntries as entries,
   inventoryItemRevisions as items,
 } from "@open-base/core/database/schema/commerce/inventory"
-import type { InventoryEntry } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import { InventoryEntryValue } from "@open-base/core/commerce/inventory/domain/values/inventory-entry.value"
+import { InventoryLedgerValue } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -19,18 +20,6 @@ type InventoryEntryFilter = Readonly<{
 
 /** 一度に読む行の数。 */
 const PAGE = 1000
-
-function conditionOf(filter: InventoryEntryFilter): SQL | undefined {
-  return and(
-    filter.pairs === undefined
-      ? undefined
-      : sql`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(filter.pairs)}) pair
-          WHERE json_extract(pair.value, '$.item_id') = ${entries.itemId}
-            AND json_extract(pair.value, '$.location_id') = ${entries.locationId})`,
-    filter.item_id === undefined ? undefined : eq(entries.itemId, filter.item_id),
-    filter.location_id === undefined ? undefined : eq(entries.locationId, filter.location_id),
-  )
-}
 
 const columns = {
   movement_id: entries.movementId,
@@ -57,18 +46,18 @@ export class InventoryEntryAdapter {
    * 範囲の増減をすべて、有効日と記録した順に読む。入出庫、棚卸、品目と置き場の版を確かめ、評価を求めるための読み取りで、
    * 監査に残すのは返す記録を決めた呼び出し側。範囲を指さなければ何も読まない。
    */
-  async readEntries(filter: InventoryEntryFilter): Promise<InventoryEntry[]> {
-    const condition = conditionOf(filter)
+  async readLedger(filter: InventoryEntryFilter): Promise<InventoryLedgerValue> {
+    const condition = this.conditionOf(filter)
 
     if (condition === undefined || filter.pairs?.length === 0) {
-      return []
+      return new InventoryLedgerValue({ entries: [] })
     }
 
-    const rows: InventoryEntry[] = []
+    const rows: InventoryEntryValue[] = []
 
     for (let offset = 0; ; offset += PAGE) {
       const result = (
-        await this.c.env.DB.batch<InventoryEntry>([
+        await this.c.env.DB.batch<ConstructorParameters<typeof InventoryEntryValue>[0]>([
           toD1Statement(
             this.c.env.DB,
             new QueryBuilder()
@@ -91,17 +80,17 @@ export class InventoryEntryAdapter {
 
       const page = result?.results ?? []
 
-      rows.push(...page)
+      rows.push(...page.map((row) => new InventoryEntryValue(row)))
 
       if (page.length < PAGE) {
-        return rows
+        return new InventoryLedgerValue({ entries: rows })
       }
     }
   }
 
   /** 読んだ範囲の増減の数が保存の時にも変わっていないことを、保存と同じバッチで確かめる文。 */
   requireCount(filter: InventoryEntryFilter, count: number) {
-    const condition = conditionOf(filter) ?? sql`0`
+    const condition = this.conditionOf(filter) ?? sql`0`
 
     return batchGuard(
       this.c.env.DB,
@@ -136,7 +125,7 @@ export class InventoryEntryAdapter {
             .where(
               and(
                 lte(entries.effectiveOn, query.as_of),
-                conditionOf({ item_id: query.item_id, location_id: query.location_id }),
+                this.conditionOf({ item_id: query.item_id, location_id: query.location_id }),
               ),
             )
             .groupBy(entries.itemId, entries.locationId)
@@ -160,5 +149,18 @@ export class InventoryEntryAdapter {
     )
 
     return rows.map((source) => omitKeys(source, ["item_revision"]))
+  }
+
+  /** 範囲を指す条件。どの項目も指さなければ undefined。 */
+  private conditionOf(filter: InventoryEntryFilter): SQL | undefined {
+    return and(
+      filter.pairs === undefined
+        ? undefined
+        : sql`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(filter.pairs)}) pair
+            WHERE json_extract(pair.value, '$.item_id') = ${entries.itemId}
+              AND json_extract(pair.value, '$.location_id') = ${entries.locationId})`,
+      filter.item_id === undefined ? undefined : eq(entries.itemId, filter.item_id),
+      filter.location_id === undefined ? undefined : eq(entries.locationId, filter.location_id),
+    )
   }
 }

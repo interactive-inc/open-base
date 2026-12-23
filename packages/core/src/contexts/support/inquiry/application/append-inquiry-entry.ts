@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryEntryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-entry.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InquiryEntryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-entry.entity"
+import { InquiryEntryValue } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 
 const isInquiryVisibleService = new IsInquiryVisibleService()
@@ -39,11 +40,12 @@ export class AppendInquiryEntry {
   }
 
   async execute(props: Props) {
+    const command = new InquiryEntryValue(omitKeys(props, ["key", "canReadEscalated"]))
     const loaded = await this.deps.entriesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "canReadEscalated"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.isSameAs(command)
+        ? { id: props.id, revision: 1 }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -66,7 +68,7 @@ export class AppendInquiryEntry {
         ? { corrected: null, alreadyCorrected: false }
         : await this.deps.entriesRepository.readCorrected(props.corrects_id)
 
-    const entry = InquiryEntryEntity.append(omitKeys(props, ["key", "canReadEscalated"]), {
+    const entry = InquiryEntryEntity.append(command, {
       status: state.inquiry.status,
       ...correction,
     })

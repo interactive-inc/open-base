@@ -3,8 +3,10 @@ import type { VehicleChangeValue } from "@open-base/core/asset/vehicle/domain/va
 export const today = "2027-04-10"
 export const vehicleId = "b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1"
 
+type Fields = ConstructorParameters<typeof VehicleChangeValue>[0]
+
 /** 登録番号は実在しない架空の値。 */
-export function vehicleOf(patch: Partial<VehicleChangeValue> = {}): Readonly<VehicleChangeValue> {
+export function vehicleOf(patch: Partial<Fields> = {}): Fields {
   return {
     id: vehicleId,
     expected_revision: 0,

@@ -1,11 +1,11 @@
-import type { AuditEventFilters } from "@open-base/core/company/audit/interface/operations/company-audit-events"
+import type { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 
 const FILTER_HASH_PREFIX = "open-base:audit:filters:v1\0"
 
 /** Hashes only normalized filter values, excluding cursor, limit and raw input spellings. */
-export async function hashAuditFilters(filters: AuditEventFilters): Promise<string> {
+export async function hashAuditFilters(filters: AuditEventFiltersValue): Promise<string> {
   try {
     const normalized = {
       actor_account_id: filters.actorAccountId ?? null,

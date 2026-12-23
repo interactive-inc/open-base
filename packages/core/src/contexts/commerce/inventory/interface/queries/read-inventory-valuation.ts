@@ -2,8 +2,6 @@ import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { InventoryValuationCalculator } from "@open-base/core/commerce/inventory/lib/compute-inventory-valuation"
-import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
 type Props = Readonly<{
   item_id: string
@@ -38,32 +36,34 @@ export class ReadInventoryValuation {
       throw new RangeError("the period starts on or before the date")
     }
 
-    const versions = (await this.sources.inventoryItemRepository.readVersions([itemId])).get(itemId)
+    const versions = await this.sources.inventoryItemRepository.readVersions([itemId])
 
-    if (!versions?.length) {
+    if (versions.length === 0) {
       return new NotFoundError("inventory_item_not_found")
     }
 
-    const item = inventoryLedgerRules.versionOn(versions, props.as_of)
+    const item = versions
+      .toSorted((left, right) => left.revision - right.revision)
+      .findLast((version) => version.version.effective_on <= props.as_of)
 
     if (!item) {
       return new ConflictError("inventory_item_not_effective")
     }
 
-    if (item.valuation_method === null) {
+    if (item.version.valuation_method === null) {
       return new ConflictError("inventory_valuation_method_unset")
     }
 
-    if (item.valuation_method === "total_average" && props.period_starts_on === null) {
+    if (item.version.valuation_method === "total_average" && props.period_starts_on === null) {
       return new ConflictError("inventory_valuation_period_required")
     }
 
-    const entries = await this.sources.inventoryEntryAdapter.readEntries({ item_id: itemId })
+    const ledger = await this.sources.inventoryEntryAdapter.readLedger({ item_id: itemId })
 
     const valuation =
-      item.valuation_method === "moving_average"
-        ? InventoryValuationCalculator.computeMovingAverage(entries, props.as_of)
-        : InventoryValuationCalculator.computeTotalAverage(entries, {
+      item.version.valuation_method === "moving_average"
+        ? ledger.valueByMovingAverage(props.as_of)
+        : ledger.valueByTotalAverage({
             starts_on: props.period_starts_on ?? props.as_of,
             ends_on: props.as_of,
             opening_amount_yen: props.opening_amount_yen,
@@ -79,8 +79,9 @@ export class ReadInventoryValuation {
       item_id: item.id,
       item_revision: item.revision,
       as_of: props.as_of,
-      period_starts_on: item.valuation_method === "total_average" ? props.period_starts_on : null,
-      unit: item.unit,
+      period_starts_on:
+        item.version.valuation_method === "total_average" ? props.period_starts_on : null,
+      unit: item.version.unit,
       ...valuation,
     }
   }

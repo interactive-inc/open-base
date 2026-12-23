@@ -197,7 +197,7 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
     id: vehicleId,
     deleted_revisions: 2,
   })
-  expect(await vehicles.readState(vehicleId)).toBeNull()
+  expect(await vehicles.latestRevision(vehicleId)).toBeNull()
   expect(await remove(vehicleId, 2)).toMatchObject({
     constructor: NotFoundError,
     code: "vehicle_not_found",
@@ -249,5 +249,5 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
       code: "vehicle_referenced",
     })
   }
-  expect(await vehicles.readState(logged.id)).not.toBeNull()
+  expect(await vehicles.latestRevision(logged.id)).not.toBeNull()
 })

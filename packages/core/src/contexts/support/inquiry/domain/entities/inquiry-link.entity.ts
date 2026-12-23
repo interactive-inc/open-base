@@ -1,56 +1,29 @@
 import { ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
-import { InquiryLinkValue } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
-import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
+import type { InquiryLinkValue } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
+import { IndividualNumberValue } from "@open-base/core/support/inquiry/domain/values/individual-number.value"
 
-type InquiryLinkStatus = "proposed" | "confirmed" | "rejected" | "withdrawn"
-
-const NEXT: Readonly<Record<InquiryLinkStatus, ReadonlyArray<InquiryLinkStatus>>> = {
-  proposed: ["confirmed", "rejected"],
-  confirmed: ["withdrawn"],
-  rejected: [],
-  withdrawn: [],
-}
-
-/** 確定を判断する材料。人の確認かは合成側が要求の主体から決め、法人番号は組織の公開操作で読む。 */
-type InquiryLinkEvidence = Readonly<{
+/** 結び付けを判断する材料。人の確認かは合成側が要求の主体から決め、法人番号は組織の公開操作で読む。 */
+type InquiryLinkContext = Readonly<{
+  /** 結び付ける問い合わせ。台帳にいない相手だけが法人番号を名乗る。 */
+  inquiry: InquiryEntity
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   confirmedByHuman: boolean
   /** 結び付け先の組織の法人番号。組織でない、または法人番号の無い組織は null。 */
   organizationCorporateNumber: string | null
 }>
 
-/** 前の版のうち、次の版を決めるのに使う項目。 */
-type PreviousVersion = Readonly<{
-  id: string
-  expected_revision: number
-  inquiry_id: string
-  target: InquiryLinkTarget
-  basis: "human_confirmed" | "corporate_number_match"
-  evidence: "other" | "meeting" | "document" | "reply" | "call" | "corporate_number"
-  status: InquiryLinkStatus
-}>
-
-/** 結び付ける問い合わせ。台帳にいない相手だけが法人番号を名乗る。 */
-type LinkedInquiry = Readonly<{
-  id: string
-  requester:
-    | { type: "unknown"; corporate_number: string | null }
-    | { type: "person" | "organization" | "counterparty" | "employee" }
-}>
-
-type InquiryLinkTarget =
-  | { type: "person"; person_id: string }
-  | { type: "organization"; organization_id: string }
-
 type Props = Readonly<{
   id: string
   baseRevision: number
   inquiryId: string
-  target: InquiryLinkTarget
+  target: { type: "person"; person_id: string } | { type: "organization"; organization_id: string }
   basis: "human_confirmed" | "corporate_number_match"
   evidence: "other" | "meeting" | "document" | "reply" | "call" | "corporate_number"
   status: "proposed" | "withdrawn" | "confirmed" | "rejected"
-  reason: string
+  /** 消去した問い合わせでは null。 */
+  reason: string | null
 }>
 
 /**
@@ -59,6 +32,13 @@ type Props = Readonly<{
  * 限る。人の代理のAIは提案と却下と取り下げだけができる。問い合わせ、結び付け先、根拠は最初の版から変えない。
  */
 export class InquiryLinkEntity {
+  private static readonly NEXT: Readonly<Record<Props["status"], readonly Props["status"][]>> = {
+    proposed: ["confirmed", "rejected"],
+    confirmed: ["withdrawn"],
+    rejected: [],
+    withdrawn: [],
+  }
+
   readonly id
   readonly baseRevision
   readonly inquiryId
@@ -68,7 +48,7 @@ export class InquiryLinkEntity {
   readonly status
   readonly reason
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
     this.id = props.id
     this.baseRevision = props.baseRevision
     this.inquiryId = props.inquiryId
@@ -80,72 +60,105 @@ export class InquiryLinkEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: PreviousVersion | null,
-    input: InquiryLinkValue,
-    inquiry: LinkedInquiry,
-    evidence: InquiryLinkEvidence,
-  ): InquiryLinkEntity | ConflictError | UnprocessableError {
-    const next = new InquiryLinkValue(input)
+  get revision() {
+    return this.baseRevision + 1
+  }
 
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版。提案か確定に限る。 */
+  static open(
+    command: InquiryLinkValue,
+    context: InquiryLinkContext,
+  ): InquiryLinkEntity | ConflictError | UnprocessableError {
+    if (command.expected_revision !== 0) {
       return new ConflictError("inquiry_link_revision_conflict")
     }
 
-    if (individualNumberRules.containsIndividualNumber(next.reason)) {
+    if (IndividualNumberValue.findIn(command.reason)) {
       return new UnprocessableError("inquiry_individual_number_detected")
     }
 
+    const next = InquiryLinkEntity.from(command)
+
+    if (next.status !== "proposed" && next.status !== "confirmed") {
+      return new ConflictError("inquiry_link_transition_invalid")
+    }
+
+    return next.check(context) ?? next
+  }
+
+  change(
+    command: InquiryLinkValue,
+    context: InquiryLinkContext,
+  ): InquiryLinkEntity | ConflictError | UnprocessableError {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("inquiry_link_revision_conflict")
+    }
+
+    if (IndividualNumberValue.findIn(command.reason)) {
+      return new UnprocessableError("inquiry_individual_number_detected")
+    }
+
+    const next = InquiryLinkEntity.from(command)
+
     if (
-      previous &&
-      (previous.id !== next.id ||
-        previous.inquiry_id !== next.inquiry_id ||
-        previous.basis !== next.basis ||
-        previous.evidence !== next.evidence ||
-        JSON.stringify(previous.target) !== JSON.stringify(next.target))
+      next.id !== this.id ||
+      next.inquiryId !== this.inquiryId ||
+      next.basis !== this.basis ||
+      next.evidence !== this.evidence ||
+      !sameJson(next.target, this.target)
     ) {
       return new ConflictError("inquiry_link_subject_fixed")
     }
 
-    if (
-      previous
-        ? !NEXT[previous.status].includes(next.status)
-        : !["proposed", "confirmed"].includes(next.status)
-    ) {
+    if (!InquiryLinkEntity.NEXT[this.status].includes(next.status)) {
       return new ConflictError("inquiry_link_transition_invalid")
     }
 
-    if (inquiry.requester.type !== "unknown" || inquiry.id !== next.inquiry_id) {
+    return next.check(context) ?? next
+  }
+
+  /** 同じ冪等キーで送られた内容が、この版と同じか。 */
+  isSameAs(command: InquiryLinkValue) {
+    return sameJson(this, InquiryLinkEntity.from(command))
+  }
+
+  /** この版を問い合わせに足せない理由。確定の版は、人の本人の確認か法人番号の一致を確かめる。 */
+  private check(context: InquiryLinkContext) {
+    const requester = context.inquiry.requester
+
+    if (requester.type !== "unknown" || context.inquiry.id !== this.inquiryId) {
       return new ConflictError("inquiry_requester_not_unknown")
     }
 
-    if (next.status === "confirmed") {
-      if (next.basis === "human_confirmed" && !evidence.confirmedByHuman) {
-        return new ConflictError("inquiry_link_human_confirmation_required")
-      }
-
-      if (next.basis === "corporate_number_match") {
-        const given = inquiry.requester.corporate_number
-
-        if (given === null) {
-          return new ConflictError("inquiry_link_corporate_number_missing")
-        }
-
-        if (given !== evidence.organizationCorporateNumber) {
-          return new ConflictError("inquiry_link_corporate_number_mismatch")
-        }
-      }
+    if (this.status !== "confirmed") {
+      return null
     }
 
+    if (this.basis === "human_confirmed") {
+      return context.confirmedByHuman
+        ? null
+        : new ConflictError("inquiry_link_human_confirmation_required")
+    }
+
+    if (requester.corporate_number === null) {
+      return new ConflictError("inquiry_link_corporate_number_missing")
+    }
+
+    return requester.corporate_number === context.organizationCorporateNumber
+      ? null
+      : new ConflictError("inquiry_link_corporate_number_mismatch")
+  }
+
+  private static from(command: InquiryLinkValue) {
     return new InquiryLinkEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      inquiryId: next.inquiry_id,
-      target: next.target,
-      basis: next.basis,
-      evidence: next.evidence,
-      status: next.status,
-      reason: next.reason,
+      id: command.id,
+      baseRevision: command.expected_revision,
+      inquiryId: command.inquiry_id,
+      target: command.target,
+      basis: command.basis,
+      evidence: command.evidence,
+      status: command.status,
+      reason: command.reason,
     })
   }
 }

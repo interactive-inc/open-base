@@ -2,31 +2,23 @@ import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { organizationNoteRevisions as notes } from "@open-base/core/database/schema/external/organization"
-import type { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { OrganizationNoteChangeValue } from "@open-base/core/external/organization/domain/values/organization-note-change.value"
+import { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const id = z.uuid().lowercase()
-const revision = z.number().int().min(0).max(2147483646)
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(3000).optional()
-
 /** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: revision,
-  organization_id: id,
-  department_id: id.nullable(),
-  body: z.string().trim().min(1).max(10000),
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  organization_id: z.string(),
+  department_id: z.string().nullable(),
+  body: z.string(),
   status: z.enum(["active", "retracted"]),
-  reason,
+  reason: z.string().optional(),
 })
 
-export type OrganizationNoteRecord = z.infer<typeof recordSchema>
-
 const storage = { table: notes, target: "organization_note" }
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type OrganizationNoteQuery = Omit<CatalogQuery, "search"> & Readonly<{ department_id?: string }>
 
@@ -40,7 +32,7 @@ export class OrganizationNoteRepository {
         ? sql``
         : sql` AND json_extract(current.snapshot_json, '$.department_id') = ${query.department_id}`
 
-    return this.c.var.revisions.read<OrganizationNoteRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -58,26 +50,14 @@ export class OrganizationNoteRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   save(note: OrganizationNoteEntity, key: string) {
-    const command = {
-      id: note.id,
-      expected_revision: note.baseRevision,
-      organization_id: note.organizationId,
-      department_id: note.departmentId,
-      body: note.body,
-      status: note.status,
-      reason: note.reason,
-    }
-
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(note),
       key,
     })
   }
@@ -88,6 +68,24 @@ export class OrganizationNoteRepository {
       id: command.id,
       expected_revision: command.expected_revision,
       owner: sql`json_extract(${notes.snapshotJson}, '$.organization_id') = ${organizationId}`,
+    })
+  }
+
+  private toRow(note: OrganizationNoteEntity): z.infer<typeof rowSchema> {
+    return {
+      id: note.id,
+      expected_revision: note.version.expected_revision,
+      organization_id: note.version.organization_id,
+      department_id: note.version.department_id,
+      body: note.version.body,
+      status: note.version.status,
+      reason: note.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new OrganizationNoteEntity({
+      version: new OrganizationNoteChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
     })
   }
 }

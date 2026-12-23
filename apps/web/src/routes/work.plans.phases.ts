@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { planPhaseInputSchema } from "@/api/http/work/plan-input"
+import { planPhaseInputSchema } from "@/api/http/work/plan-phase-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -63,7 +63,7 @@ export const POST = factory.createHandlers(
           c.var.businessDateOf(actor.now.toISOString()),
         )),
       isProjectOpen: await new IsProjectOpen(context).execute({
-        projectId: latest?.snapshot.project_id ?? command.project_id,
+        projectId: latest?.version.project_id ?? command.project_id,
       }),
     })
     if (result instanceof ApplicationError) {

@@ -1,5 +1,5 @@
 import { CompanyTimeZoneError } from "@open-base/core/company/workforce/domain/errors"
-import { type CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 export class ResolveCompanyBusinessDateService {

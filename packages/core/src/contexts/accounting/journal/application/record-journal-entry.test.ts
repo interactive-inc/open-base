@@ -4,11 +4,8 @@ import { JournalEntryRepository } from "@open-base/core/accounting/journal/infra
 import { expect, test } from "vitest"
 import { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { RecordJournalEntry } from "@open-base/core/accounting/journal/application/record-journal-entry"
-import {
-  type JournalEntrySnapshot,
-  JournalEntryEntity,
-} from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
-import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
+import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
+import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import {
   submissionFor,
   approver,
@@ -16,6 +13,8 @@ import {
   draftOf,
   preparer,
 } from "@open-base/core/accounting/journal/test/journal.test-support"
+
+type Fields = ConstructorParameters<typeof EntryChangeValue>[0]
 
 const recordedAt = "2027-04-10T00:00:00Z"
 const inputs = {
@@ -27,8 +26,8 @@ const inputs = {
 
 function fake(
   state: {
-    replay?: { snapshot: JournalEntrySnapshot; revision: number }
-    latest?: JournalEntrySnapshot
+    replay?: JournalEntryEntity
+    latest?: JournalEntryEntity
   } = {},
 ) {
   const saved: { entry: JournalEntryEntity }[] = []
@@ -41,7 +40,7 @@ function fake(
       }),
       save: async (entry: JournalEntryEntity) => {
         saved.push({ entry })
-        return { id: entry.id, revision: entry.expectedRevision + 1 }
+        return { id: entry.id, revision: entry.revision }
       },
     }),
   }
@@ -73,24 +72,22 @@ function preparation(
   return { prepare, calls }
 }
 
-function draftSnapshot(command: Readonly<EntryChangeValue> = draftOf()) {
-  const entity = JournalEntryEntity.change(null, command, {
+function savedDraft(fields: Fields = draftOf()) {
+  const entity = JournalEntryEntity.open(new EntryChangeValue(fields), {
     accountId: preparer,
-    approval: null,
     tax: null,
     accounts: chart,
-    closed: false,
     original: null,
   })
   if (entity instanceof ApplicationError) {
     throw entity
   }
-  return entity.toSnapshot()
+  return entity
 }
 
-function postingOf(draft: JournalEntrySnapshot): Readonly<EntryChangeValue> {
+function postingOf(draft: JournalEntryEntity): Fields {
   return {
-    ...JournalEntryEntity.commandOf(draft),
+    ...draft.version,
     expected_revision: 1,
     status: "posted",
     change: { type: "posted", application_number: 7 },
@@ -134,13 +131,13 @@ test("取引先の名称か版が古い下書きは保存しない", async () =>
 })
 
 test("再送は保存せずに同じ版を返し、内容が違えば冪等キーの再利用として拒否する", async () => {
-  const draft = draftSnapshot()
-  const { store, saved } = fake({ replay: { snapshot: draft, revision: 1 }, latest: draft })
+  const draft = savedDraft()
+  const { store, saved } = fake({ replay: draft, latest: draft })
   const { prepare, calls } = preparation()
   const key = crypto.randomUUID()
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
-      ...JournalEntryEntity.commandOf(draft),
+      ...draft.version,
       ...inputs,
       key,
     }),
@@ -150,7 +147,7 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
   })
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
-      ...JournalEntryEntity.commandOf(draft),
+      ...draft.version,
       description: "Other",
       ...inputs,
       key,
@@ -161,10 +158,10 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
 })
 
 test("古い版を前提にした変更は外部の確認より先に競合として拒否する", async () => {
-  const draft = draftSnapshot()
+  const draft = savedDraft()
   const { store, saved } = fake({ latest: draft })
   const { prepare, calls } = preparation()
-  const stale = { ...JournalEntryEntity.commandOf(draft), change: { type: "revised" as const } }
+  const stale = { ...draft.version, change: { type: "revised" as const } }
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...stale,
@@ -191,14 +188,14 @@ test("税額を計算できない下書きは保存しない", async () => {
 })
 
 test("計上は下書きを記録した人と時刻で承認を確かめる", async () => {
-  const draft = draftSnapshot()
+  const draft = savedDraft()
   const { store, saved } = fake({ latest: draft })
   const { prepare, calls } = preparation()
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...postingOf(draft),
       ...inputs,
-      submission: submissionFor(JournalEntryEntity.approvalPayloadOf(draft)!),
+      submission: submissionFor(draft.approvalPayload!),
       accountId: approver,
       key: crypto.randomUUID(),
     }),
@@ -207,14 +204,14 @@ test("計上は下書きを記録した人と時刻で承認を確かめる", as
     revision: 2,
   })
   expect(calls).toEqual([["reference", "posted"]])
-  expect(saved[0]!.entry.toSnapshot()).toMatchObject({
-    status: "posted",
-    prepared_by: preparer,
+  expect(saved[0]!.entry).toMatchObject({
+    version: { status: "posted" },
+    preparedBy: preparer,
   })
 })
 
 test("締めた期間の日付の仕訳は計上しない", async () => {
-  const draft = draftSnapshot()
+  const draft = savedDraft()
   const { store, saved } = fake({ latest: draft })
   const { prepare } = preparation({
     closed: true,
@@ -223,7 +220,7 @@ test("締めた期間の日付の仕訳は計上しない", async () => {
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...postingOf(draft),
       ...inputs,
-      submission: submissionFor(JournalEntryEntity.approvalPayloadOf(draft)!),
+      submission: submissionFor(draft.approvalPayload!),
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_period_closed" })
@@ -231,11 +228,11 @@ test("締めた期間の日付の仕訳は計上しない", async () => {
 })
 
 test("下書きの取消は承認を読まずに保存する", async () => {
-  const draft = draftSnapshot()
+  const draft = savedDraft()
   const { store, saved } = fake({ latest: draft })
   const { prepare, calls } = preparation()
-  const discard: Readonly<EntryChangeValue> = {
-    ...JournalEntryEntity.commandOf(draft),
+  const discard: Fields = {
+    ...draft.version,
     expected_revision: 1,
     status: "discarded",
     change: { type: "discarded" },

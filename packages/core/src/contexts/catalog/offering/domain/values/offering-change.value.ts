@@ -1,4 +1,5 @@
-import { offeringChange } from "@open-base/core/catalog/offering/lib/offering-constraints"
+import { z } from "zod"
+import { sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -24,7 +25,68 @@ type Props = Readonly<{
   reason?: string | undefined
 }>
 
+/** 利用者が送る商品・サービスの一つの版。料金の期間は同じ通貨で重ならず、提供の期間は始まりが終わりを越えない。 */
 export class OfferingChangeValue {
+  private static readonly nameSchema = z.string().trim().min(1).max(200)
+
+  private static readonly schema = z
+    .strictObject({
+      id: z.uuid().lowercase(),
+      expected_revision: z.number().int().min(0).max(2147483646),
+      name: OfferingChangeValue.nameSchema,
+      code: OfferingChangeValue.nameSchema,
+      type: z.enum(["product", "service"]),
+      available_from: z.iso.date().optional(),
+      available_through: z.iso.date().optional(),
+      plans: z
+        .array(
+          z.strictObject({
+            id: z.uuid(),
+            name: OfferingChangeValue.nameSchema,
+            prices: z
+              .array(
+                z.strictObject({
+                  currency: z.string().regex(/^[A-Z]{3}$/),
+                  amount_minor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+                  starts_on: z.iso.date(),
+                  ends_on: z.iso.date().nullable(),
+                }),
+              )
+              .min(1)
+              .max(100)
+              .refine(
+                (items) =>
+                  items.every(
+                    (a, i) =>
+                      (a.ends_on === null || a.starts_on <= a.ends_on) &&
+                      items
+                        .slice(i + 1)
+                        .every(
+                          (b) =>
+                            a.currency !== b.currency ||
+                            (a.ends_on !== null && a.ends_on < b.starts_on) ||
+                            (b.ends_on !== null && b.ends_on < a.starts_on),
+                        ),
+                  ),
+                "invalid or overlapping prices",
+              ),
+          }),
+        )
+        .max(50)
+        .refine((plans) => new Set(plans.map((p) => p.id)).size === plans.length, "duplicate plan")
+        .optional(),
+      status: z.enum(["active", "inactive"]),
+      /** 理由。省ける。書いたときは版に残す。 */
+      reason: z.string().trim().min(1).max(3000).optional(),
+    })
+    .refine(
+      (item) =>
+        !item.available_from ||
+        !item.available_through ||
+        item.available_from <= item.available_through,
+      "invalid availability dates",
+    )
+
   readonly id
   readonly expected_revision
   readonly name
@@ -37,7 +99,7 @@ export class OfferingChangeValue {
   readonly reason?
 
   constructor(props: Props) {
-    const change = offeringChange.parse(props)
+    const change = OfferingChangeValue.schema.parse(props)
 
     this.id = change.id
     this.expected_revision = change.expected_revision
@@ -61,5 +123,15 @@ export class OfferingChangeValue {
 
     Object.freeze(this.plans)
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: OfferingChangeValue) {
+    return sameJson(this, other)
   }
 }

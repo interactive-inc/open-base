@@ -4,12 +4,11 @@ import type { ResolutionOfficerAdapter } from "@open-base/core/governance/resolu
 import type { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
 import type { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
 import type { ResolutionArticlesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-articles.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
+import { WrittenResolutionValue } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WrittenResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
-import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
-
-const resolutionReferencesService = new ResolutionReferencesService()
+import { FrozenReferencesValue } from "@open-base/core/governance/resolution/domain/values/frozen-references.value"
 
 type Deps = Readonly<{
   officerAdapter: ResolutionOfficerAdapter
@@ -55,12 +54,25 @@ export class RecordWrittenResolution {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "today", "shareholderRevisions"])
+    const command = new WrittenResolutionValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      body: props.body,
+      proposed_on: props.proposed_on,
+      proposer: props.proposer,
+      subject: props.subject,
+      content: props.content,
+      targets: props.targets,
+      auditors: props.auditors,
+      status: props.status,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.proposalsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(WrittenResolutionEntity.commandOf(loaded.replay.snapshot), command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -69,37 +81,27 @@ export class RecordWrittenResolution {
       props.body === "board" ? this.deps.articlesRepository.readAll() : [],
     ])
 
-    const consents = results[0]
-    const articles = results[1]
-    const references = resolutionReferencesService.writtenReferences(command)
-    const officers = await this.deps.officerAdapter.freeze(references.officers, props.proposed_on)
+    const officers = await this.deps.officerAdapter.freeze(command.references, props.proposed_on)
 
     if (officers instanceof ApplicationError) {
       return officers
     }
 
-    const shareholders = resolutionReferencesService.freezeShareholders(
-      references.shareholders,
-      props.shareholderRevisions,
-    )
+    const shareholders = command.references.freezeShareholders(props.shareholderRevisions)
 
     if (shareholders instanceof ApplicationError) {
       return shareholders
     }
 
-    const effective = ResolutionArticlesEntity.selectEffective(articles, props.proposed_on)
-
-    const proposal = WrittenResolutionEntity.change(loaded.latest, command, {
+    const context = {
       today: props.today,
-      frozen: { officers, shareholders },
-      articles: effective
-        ? {
-            revision: effective.revision,
-            board_written_resolution: effective.board_written_resolution,
-          }
-        : null,
-      consents,
-    })
+      frozen: new FrozenReferencesValue({ officers, shareholders }),
+      articles: ResolutionArticlesEntity.selectEffective(results[1], props.proposed_on),
+    }
+
+    const proposal = loaded.latest
+      ? loaded.latest.change(command, { ...context, consents: results[0] })
+      : WrittenResolutionEntity.open(command, context)
 
     if (proposal instanceof ApplicationError) {
       return proposal

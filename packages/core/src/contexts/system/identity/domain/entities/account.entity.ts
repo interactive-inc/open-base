@@ -1,15 +1,17 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import {
-  type AccountStatus,
-  accountStatusSchema,
-} from "@open-base/core/system/identity/lib/account-status"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
     id: zAccountId,
-    status: accountStatusSchema,
+    /**
+     * 認証できるか。suspended は管理上の停止、locked は認証上の保護を表す。Accountの不可逆な終了は
+     * statusと直交する `closedAt` で表し、通常の状態遷移から再開できないようにする。
+     */
+    status: z.enum(["active", "suspended", "locked"]),
     tokenVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     closedAt: z.date().nullable().default(null),
     createdAt: z.date(),
@@ -26,7 +28,7 @@ type Props = z.output<typeof propsSchema>
  */
 export class AccountEntity {
   readonly id: AccountId
-  readonly status: AccountStatus
+  readonly status: Props["status"]
   readonly tokenVersion: number
   readonly #closedAtEpochMilliseconds: number | null
   readonly #createdAtEpochMilliseconds: number
@@ -95,7 +97,7 @@ export class AccountEntity {
     return this.withStatus("locked", at)
   }
 
-  private withStatus(status: AccountStatus, at: Date): AccountEntity | InvalidAccountError {
+  private withStatus(status: Props["status"], at: Date): AccountEntity | InvalidAccountError {
     if (status === this.status) {
       return this.withSameState(at)
     }
@@ -109,7 +111,10 @@ export class AccountEntity {
     return timeError ?? this
   }
 
-  private withSecurityChange(status: AccountStatus, at: Date): AccountEntity | InvalidAccountError {
+  private withSecurityChange(
+    status: Props["status"],
+    at: Date,
+  ): AccountEntity | InvalidAccountError {
     const timeError = this.getTransitionTimeError(at)
 
     if (timeError !== null) {

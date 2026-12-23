@@ -1,7 +1,7 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
 import { MeetingEntity } from "@open-base/core/talent/meeting/domain/entities/meeting.entity"
 
 type Deps = Readonly<{
@@ -35,27 +35,43 @@ export class RecordMeeting {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "employeeId", "now", "isPartnerActive"])
+    const command = new MeetingChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      partner_id: props.partner_id,
+      action: props.action,
+      starts_at: props.starts_at,
+      ends_at: props.ends_at,
+      notes: props.notes,
+      follow_up: props.follow_up,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.meetingRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot.command, change)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.previous ? loaded.previous.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("stale_meeting_revision")
     }
 
-    const entity = MeetingEntity.change(loaded.previous, change, props.employeeId, props.now)
+    const meeting = loaded.latest
+      ? loaded.latest.change(command, props.employeeId, props.now)
+      : MeetingEntity.open(command, props.employeeId, props.now)
 
-    if (entity && props.action !== "cancel" && !props.isPartnerActive) {
+    if (meeting instanceof ApplicationError) {
+      return meeting
+    }
+
+    if (props.action !== "cancel" && !props.isPartnerActive) {
       return new ConflictError("participant_unavailable")
     }
 
-    return entity
-      ? this.deps.meetingRepository.save(entity, props.key)
-      : new ConflictError("invalid_meeting_transition")
+    return this.deps.meetingRepository.save(meeting, props.key)
   }
 }

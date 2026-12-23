@@ -1,5 +1,5 @@
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
-import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
+import type { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test, vi } from "vitest"
@@ -39,7 +39,7 @@ async function setup() {
     disclose: async () => {},
     audit: () => [],
   })
-  const scopes = new Set<HealthScope>(["checkup", "interview", "stress_check"])
+  const scopes = new Set<HealthRecordEntity["scope"]>(["checkup", "interview", "stress_check"])
   const handler = (contents: JsonSealer) => ({ scopes, contents })
   const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()].sort()
   for (const id of ids) {
@@ -248,7 +248,9 @@ test("triggerは封筒を鍵の識別子が大きい封筒へ替える更新だ�
   const same = await sealers.old.seal(opened, binding)
   await expect(set({ ...stored, sealed: same })).rejects.toThrow(immutable)
   // 封筒に項目を足す。
-  await expect(set({ ...stored, sealed: { ...newer, extra: 1 } })).rejects.toThrow(immutable)
+  await expect(set({ ...stored, sealed: Object.assign({}, newer, { extra: 1 }) })).rejects.toThrow(
+    immutable,
+  )
   // 封筒と一緒にほかの列を変える。
   await expect(
     update(
@@ -264,7 +266,9 @@ test("triggerは封筒を鍵の識別子が大きい封筒へ替える更新だ�
     ),
   ).rejects.toThrow(immutable)
   // 封筒の形が崩れていれば、CHECKが拒否する。
-  await expect(set({ ...stored, sealed: { ...newer, iv: "short" } })).rejects.toThrow()
+  await expect(
+    set({ ...stored, sealed: Object.assign({}, newer, { iv: "short" }) }),
+  ).rejects.toThrow()
 
   // 封筒だけを大きい識別子へ替える更新は通り、元の値で開ける。
   await set({ ...stored, sealed: newer })

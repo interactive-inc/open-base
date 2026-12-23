@@ -1,7 +1,5 @@
-import type { ApiCompositionPermissionKey } from "@/api/http/permissions/api-composition-permission-key.catalog"
-
 type PermissionEntry = {
-  key: ApiCompositionPermissionKey
+  key: string
   category: string
   featureKey: string | null
   description: string
@@ -9,7 +7,8 @@ type PermissionEntry = {
 }
 
 /**
- * API compositionに残る権限の表示メタデータ。
+ * 所有する業務Appが無く、API compositionに残る権限と、その表示メタデータ。Companyが所有するがlock対象のcontextへ
+ * 追加できないもの、複数contextの合成read model、Systemの汎用手続きが対象。
  * reasonはその権限をApp contextへ移さずここへ残す理由で、どこが判定しているかを書く。
  * featureKeyは機能ゲートの登録名。nullは機能ゲートの対象外を表す。
  */
@@ -182,4 +181,4 @@ export const API_COMPOSITION_PERMISSION_ENTRIES = [
     description: "役職マスタを管理する",
     reason: "Companyが所有する役職マスタ",
   },
-] satisfies ReadonlyArray<PermissionEntry>
+] as const satisfies ReadonlyArray<PermissionEntry>

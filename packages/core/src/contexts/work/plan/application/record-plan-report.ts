@@ -2,7 +2,7 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
 import { PlanReportEntity } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
 
 type Deps = Readonly<{
@@ -42,14 +42,23 @@ export class RecordPlanReport {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "employeeId", "today", "isProjectOpen"])
+    const command = new PlanReportChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      phase_id: props.phase_id,
+      reported_on: props.reported_on,
+      minutes: props.minutes,
+      work: props.work,
+      issues: props.issues,
+      action: props.action,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.reportsRepository.load(props.id, props.key, props.employeeId)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["project_id", "reporter_id", "status"])
-
-      return sameJson(stored, change)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -63,11 +72,11 @@ export class RecordPlanReport {
       return new ConflictError("plan_phase_unavailable")
     }
 
-    const report = PlanReportEntity.change(loaded.latest, change, {
-      employeeId: props.employeeId,
-      today: props.today,
-      phase: phase.snapshot,
-    })
+    const reporting = { employeeId: props.employeeId, today: props.today, phase }
+
+    const report = loaded.latest
+      ? loaded.latest.change(command, reporting)
+      : PlanReportEntity.open(command, reporting)
 
     if (report instanceof ApplicationError) {
       return report
@@ -78,7 +87,7 @@ export class RecordPlanReport {
     }
 
     if (
-      loaded.latest?.phase_id !== props.phase_id &&
+      loaded.latest?.version.phase_id !== props.phase_id &&
       (await this.deps.reportsRepository.hasRecorded(
         props.phase_id,
         props.employeeId,

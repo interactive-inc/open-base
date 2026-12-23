@@ -10,7 +10,7 @@ import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { IsProductRevisionRegistered } from "@open-base/core/catalog/offering/interface/queries/is-product-revision-registered"
-import { inventoryItemInputSchema } from "@/api/http/commerce/inventory-input"
+import { inventoryItemInputSchema } from "@/api/http/commerce/inventory-item-input"
 import { RecordInventoryItem } from "@open-base/core/commerce/inventory/application/record-inventory-item"
 import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 

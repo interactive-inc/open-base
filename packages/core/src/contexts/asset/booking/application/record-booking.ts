@@ -1,8 +1,9 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { BookingRepository } from "@open-base/core/asset/booking/infrastructure/repositories/booking.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import { BookingEntity } from "@open-base/core/asset/booking/domain/entities/booking.entity"
+import { BookingChangeValue } from "@open-base/core/asset/booking/domain/values/booking-change.value"
 
 type Deps = Readonly<{
   bookingRepository: BookingRepository
@@ -36,30 +37,34 @@ export class RecordBooking {
   }
 
   async execute(props: Props) {
+    const command = new BookingChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      facility_id: props.facility_id,
+      starts_at: props.starts_at,
+      ends_at: props.ends_at,
+      status: props.status,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.bookingRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const reserved_by = loaded.replay.snapshot.reserved_by
-      const stored = omitKeys(loaded.replay.snapshot, ["reserved_by"])
-
-      return reserved_by === props.employeeId &&
-        sameJson(stored, omitKeys(props, ["key", "employeeId", "now", "isFacilityAvailable"]))
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return loaded.replay.reservedBy === props.employeeId &&
+        sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const booking = BookingEntity.change(
-      loaded.original,
-      omitKeys(props, ["key", "employeeId", "now", "isFacilityAvailable"]),
-      props.employeeId,
-      props.now,
-    )
+    const booking = loaded.latest
+      ? loaded.latest.change(command, { employeeId: props.employeeId })
+      : BookingEntity.open(command, { employeeId: props.employeeId, now: props.now })
 
     if (!booking) {
       return new ConflictError("booking_unavailable")
     }
 
-    if (booking.status === "reserved" && !props.isFacilityAvailable) {
+    if (props.status === "reserved" && !props.isFacilityAvailable) {
       return new ConflictError("booking_facility_unavailable")
     }
 

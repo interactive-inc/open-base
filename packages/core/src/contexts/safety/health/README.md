@@ -10,7 +10,7 @@ HTTPは `/api/safety/health` から使う。どれも人の本人に限り、記
 
 - `domain/services/resolve-health-handler.service` が担当者かを決める。人の本人で、機械用資格情報でなく、在籍し、受諾して解除していない指定を持つことだけを見て、権限の一覧を受け取らない。人の代理のAI、自律のAI、他のサービスは、読み取りも含めて通さない。
 - 主体、要求、資格と指定を確かめる文は、合成側が `withRevisionAccess` で実行環境に設定する。受け持つ範囲（`scopes`）は判定の結果を渡す。資格と指定は読み書きと同じバッチで確かめ直し、閲覧の記録の一行はRepositoryが作る。読み取りは閲覧の記録を残してから返し、書き込みは同じバッチで残す。
-- `health_designation_revisions` は指定の版。案、取り下げ、承認を受けた指定、本人の受諾、解除で進み、従業員、立場、受け持つ範囲は最初の版から変えない。承認の本文は `lib/health-approval-rules` が案を書いた版から作る。解除は読める人を減らすだけなので承認を求めない。指定の読み書きはSystemの監査に残す。
+- `health_designation_revisions` は指定の版。案、取り下げ、承認を受けた指定、本人の受諾、解除で進み、従業員、立場、受け持つ範囲は最初の版から変えない。承認の本文は `HealthDesignationEntity.approvalPayload` が案を書いた版から作る。解除は読める人を減らすだけなので承認を求めない。指定の読み書きはSystemの監査に残す。
 
 ## 健康の記録
 
@@ -45,7 +45,7 @@ HTTPは `/api/safety/health` から使う。どれも人の本人に限り、記
 
 ## 保存と消去
 
-- `lib/retention/health-retention.rule` が種類ごとの保存の年数を条文とともに規則の版で持ち、`lib/retention/health-retention` が最後の版を記録した日から保存の最後の日を求める。実施の記録は期間を当てない。
+- `domain/values/health-retention.value` が種類ごとの保存の年数を条文とともに規則の版で持ち、最後の版を記録した日から保存の最後の日を求める。実施の記録は期間を当てない。
 - `interface/operations/health-erasure` は個人情報の請求の消去から呼ばれ、保存の最後の日を過ぎた記録だけを消す。消去の行（`health_erasures`）と記録の版の削除を一つのバッチで行い、消去の行の無い削除と、期間の中の記録の消去の行はtriggerが拒否する。消した記録には版を足せない。添付の原本の消去はSystemの添付の消去に合成側が渡す。
 
 ## データベースの保護

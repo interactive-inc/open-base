@@ -1,7 +1,4 @@
-import type {
-  SystemAuditDisclosurePolicyAuthorization,
-  SystemAuditDisclosurePolicyRepository,
-} from "@open-base/core/system/audit/infrastructure/repositories/system-audit-disclosure-policy.repository"
+import type { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/system-audit-disclosure-policy.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
@@ -22,7 +19,7 @@ type Props = Readonly<{
   actorAccountId: string
 
   /** 入口が確かめた管理資格。再送の参照と公開のたびに検査し直す。 */
-  authorization: SystemAuditDisclosurePolicyAuthorization
+  authorization: Parameters<SystemAuditDisclosurePolicyRepository["append"]>[0]
   now: Date
 }>
 

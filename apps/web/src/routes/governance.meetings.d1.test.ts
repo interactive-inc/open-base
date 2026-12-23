@@ -2,9 +2,9 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { requestChannel } from "@/lib/request-channel"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const meetings = "governance/meetings"
 const written = "governance/written-resolutions"
@@ -23,7 +23,7 @@ const sha256 = "c".repeat(64)
 type Json = Record<string, unknown>
 
 async function setup(permissions = everything, features = "resolution,shareholder") {
-  let writeRevision: ((changes: ReadonlyArray<ResourceRevisionInput>) => Promise<void>) | undefined
+  let writeRevision: ((changes: ReadonlyArray<CompanyResourceDraft>) => Promise<void>) | undefined
   const api = await employedApiFixture("/", features, permissions, 0, {}, async (database) => {
     // 組織の履歴を確かめた組織に役職を置くため、配属の試験の組み立てを使う。
     const company = await createCompanyAssignmentResourceTestContext(database)
@@ -65,13 +65,13 @@ async function setup(permissions = everything, features = "resolution,shareholde
     throw new Error("employee person missing")
   }
   const common = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     revision: 1,
     state: "active" as const,
     effectiveFrom: CalendarDateValue.restore("2026-04-01"),
     effectiveTo: null,
   }
-  const person = (id: string): ResourceRevisionInput => ({
+  const person = (id: string): CompanyResourceDraft => ({
     ...common,
     type: "person",
     id,
@@ -82,7 +82,7 @@ async function setup(permissions = everything, features = "resolution,shareholde
     id: string,
     attributes: Json,
     period: { from?: string; endedOn?: string } = {},
-  ): ResourceRevisionInput => ({
+  ): CompanyResourceDraft => ({
     ...common,
     type: "officer",
     id,
@@ -433,7 +433,7 @@ test("出席する取締役、監査役、株主は会議の日の任期と記�
   ])
   await company.writeRevision([
     {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "officer",
       id: "officer:director-2",
       revision: 2,

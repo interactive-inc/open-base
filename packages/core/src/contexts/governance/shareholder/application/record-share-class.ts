@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
 import type { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ShareClassValue } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
 import { ShareClassEntity } from "@open-base/core/governance/shareholder/domain/entities/share-class.entity"
 
 type Deps = Readonly<{
@@ -33,19 +34,30 @@ export class RecordShareClass {
   }
 
   async execute(props: Props) {
+    const command = new ShareClassValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      issued_shares: props.issued_shares,
+      effective_on: props.effective_on,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.classesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const latestMovementOn = await this.deps.movementsRepository.readLatestEffectiveOn()
+    const context = {
+      latestMovementOn: await this.deps.movementsRepository.readLatestEffectiveOn(),
+    }
 
-    const shareClass = ShareClassEntity.change(loaded.latest, omitKeys(props, ["key"]), {
-      latestMovementOn,
-    })
+    const shareClass = loaded.latest
+      ? loaded.latest.change(command, context)
+      : ShareClassEntity.open(command, context)
 
     if (shareClass instanceof ApplicationError) {
       return shareClass

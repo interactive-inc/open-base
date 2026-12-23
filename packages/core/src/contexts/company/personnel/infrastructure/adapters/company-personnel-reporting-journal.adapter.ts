@@ -3,9 +3,9 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { assignmentChanges } from "@open-base/core/database/statements/company/organization"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/lib/personnel-action-persistence-props"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { OrganizationRelation } from "@open-base/core/company/organization/domain/values/organization-relation.value"
 import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/organization/domain/values/company-personnel-reporting-change.value"
 import { CompanyReportingEmploymentChangeValue } from "@open-base/core/company/organization/domain/values/company-reporting-employment-change.value"
@@ -19,8 +19,8 @@ import {
   CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
-import type { PersonnelActionSummary } from "@open-base/core/company/personnel/lib/personnel-action-summary"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
+import type { PersonnelActionSummaryValue } from "@open-base/core/company/personnel/domain/values/personnel-action-summary.value"
 
 const bindingSchema = z.object({
   resource_id: z.string(),
@@ -34,7 +34,7 @@ type Binding = z.infer<typeof bindingSchema>
 type Prepared = Readonly<{
   resources: ReadonlyArray<ResourceRevisionValue>
   bindings: ReadonlyArray<D1PreparedStatement>
-  summary: PersonnelActionSummary
+  summary: PersonnelActionSummaryValue["detail"]
 }>
 
 /** 人事発令の直属上長を独立した公開履歴へ記録し、別途登録した上長関係を保全する。 */
@@ -44,7 +44,7 @@ export class CompanyPersonnelReportingJournalAdapter {
   }
 
   async prepare(
-    props: PersonnelActionPersistenceProps,
+    props: ConfirmedPersonnelAction,
     periodIds: ReadonlySet<string>,
     organizationRevision: number | null,
   ): Promise<Prepared | CompanyOperationError> {
@@ -54,7 +54,7 @@ export class CompanyPersonnelReportingJournalAdapter {
 
     try {
       const history = await new ReadCompanyResources(this.c).findReportingRelationHistory(
-        COMPANY_DEFAULT_ORGANIZATION_ID,
+        CompanyOrganizationIdValue.DEFAULT,
         organizationRevision,
       )
 
@@ -296,7 +296,7 @@ export class CompanyPersonnelReportingJournalAdapter {
     }
   }
 
-  private matches(scope: Binding, period: OrgAssignmentPeriod): boolean {
+  private matches(scope: Binding, period: LifecycleSchedule["assignments"][number]): boolean {
     return (
       scope.employee_id === period.employeeId &&
       scope.employment_id === period.employmentPeriodId &&
@@ -313,7 +313,7 @@ export class CompanyPersonnelReportingJournalAdapter {
   }
 
   private replacementPeriod(
-    period: OrgAssignmentPeriod,
+    period: LifecycleSchedule["assignments"][number],
     history: ReadonlyArray<ResourceRevisionValue>,
   ) {
     const current = history
@@ -345,7 +345,7 @@ export class CompanyPersonnelReportingJournalAdapter {
     const result = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_id, revision FROM company_resource_revisions
-      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'reporting-relation'
+      WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = 'reporting-relation'
         AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
     ).all()
 
@@ -359,7 +359,7 @@ export class CompanyPersonnelReportingJournalAdapter {
   }
 
   private async validate(
-    props: PersonnelActionPersistenceProps,
+    props: ConfirmedPersonnelAction,
     periodIds: ReadonlySet<string>,
     history: ReadonlyArray<ResourceRevisionValue>,
     resources: ReadonlyArray<ResourceRevisionValue>,
@@ -485,7 +485,7 @@ export class CompanyPersonnelReportingJournalAdapter {
     const connected = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_id FROM company_workforce_resource_bindings
-      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'employee'
+      WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = 'employee'
         AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(managers)}))`,
     ).all<{ resource_id: string }>()
 

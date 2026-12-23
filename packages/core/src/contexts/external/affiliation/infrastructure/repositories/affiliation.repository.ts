@@ -1,51 +1,41 @@
 import { z } from "zod"
-import { affiliationRules } from "@open-base/core/external/affiliation/lib/affiliation-rules"
-import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation"
-import type { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const id = z.uuid().lowercase()
-const revision = z.number().int().min(0).max(2147483646)
-const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(3000).optional()
-
 /** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z
-  .strictObject({
-    id,
-    expected_revision: revision,
-    person_id: id,
-    organization_id: id,
-    department_id: id.nullable(),
-    title: z.string().trim().min(1).max(200).nullable(),
-    starts_on: date,
-    ends_on: date.nullable(),
-    ending: z
-      .discriminatedUnion("type", [
-        z.strictObject({ type: z.literal("left") }),
-        z.strictObject({ type: z.literal("transferred"), next_id: id }),
-        z.strictObject({ type: z.literal("unknown") }),
-      ])
-      .nullable(),
-    status: z.enum(["active", "voided"]),
-    reason,
-  })
-  .refine(affiliationRules.isWellFormedAffiliation, "invalid affiliation period")
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  person_id: z.string(),
+  organization_id: z.string(),
+  department_id: z.string().nullable(),
+  title: z.string().nullable(),
+  starts_on: z.string(),
+  ends_on: z.string().nullable(),
+  ending: z
+    .discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("left") }),
+      z.strictObject({ type: z.literal("transferred"), next_id: z.string() }),
+      z.strictObject({ type: z.literal("unknown") }),
+    ])
+    .nullable(),
+  status: z.enum(["active", "voided"]),
+  reason: z.string().optional(),
+})
 
-type AffiliationRecord = z.infer<typeof recordSchema>
+/** 一人の人物について一度に読む所属の上限。期間の重なりと異動先の検査は人物の所属をすべて読む。 */
+const MAX_PERSON_AFFILIATIONS = 200
 
 const storage = { table: affiliations, target: "affiliation" }
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type AffiliationQuery = CatalogQuery &
   Readonly<{ person_id?: string; organization_id?: string; department_id?: string }>
@@ -71,7 +61,7 @@ export class AffiliationRepository {
         : [sql`json_extract(current.snapshot_json, '$.department_id') = ${query.department_id}`]),
     ]
 
-    return this.c.var.revisions.read<AffiliationRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -90,10 +80,8 @@ export class AffiliationRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -119,7 +107,7 @@ export class AffiliationRepository {
                 eq(affiliations.revision, newest),
               ),
             )
-            .limit(AffiliationChangeValue.MAX_PERSON_AFFILIATIONS + 1),
+            .limit(MAX_PERSON_AFFILIATIONS + 1),
         ),
         ...this.c.var.revisions.access.guards,
       ])
@@ -127,11 +115,11 @@ export class AffiliationRepository {
 
     const rows = result?.results ?? []
 
-    if (rows.length > AffiliationChangeValue.MAX_PERSON_AFFILIATIONS) {
+    if (rows.length > MAX_PERSON_AFFILIATIONS) {
       return new ConflictError("affiliation_limit")
     }
 
-    return rows.map(parse)
+    return rows.map((row) => this.restore(row))
   }
 
   /** 所属の最新の版の状態。記録が無ければ null。 */
@@ -153,22 +141,8 @@ export class AffiliationRepository {
   }
 
   save(affiliation: AffiliationEntity, key: string) {
-    const command = {
-      id: affiliation.id,
-      expected_revision: affiliation.baseRevision,
-      person_id: affiliation.personId,
-      organization_id: affiliation.organizationId,
-      department_id: affiliation.departmentId,
-      title: affiliation.title,
-      starts_on: affiliation.startsOn,
-      ends_on: affiliation.endsOn,
-      ending: affiliation.ending,
-      status: affiliation.status,
-      reason: affiliation.reason,
-    }
-
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(affiliation),
       key,
     })
   }
@@ -181,6 +155,28 @@ export class AffiliationRepository {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
+    })
+  }
+
+  private toRow(affiliation: AffiliationEntity): z.infer<typeof rowSchema> {
+    return {
+      id: affiliation.id,
+      expected_revision: affiliation.version.expected_revision,
+      person_id: affiliation.version.person_id,
+      organization_id: affiliation.version.organization_id,
+      department_id: affiliation.version.department_id,
+      title: affiliation.version.title,
+      starts_on: affiliation.version.starts_on,
+      ends_on: affiliation.version.ends_on,
+      ending: affiliation.version.ending,
+      status: affiliation.version.status,
+      reason: affiliation.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new AffiliationEntity({
+      version: new AffiliationChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
     })
   }
 }

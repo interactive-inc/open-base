@@ -1,9 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
-import type {
-  AttachmentPreservationAuthorization,
-  AttachmentPreservationRepository,
-} from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
+import type { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 
@@ -19,7 +16,7 @@ type Props = Readonly<{
   retainUntil: string | null
 
   /** 入口が確かめた権限と再認証。再送の参照と保存のたびに検査し直す。 */
-  authorization: AttachmentPreservationAuthorization
+  authorization: Parameters<AttachmentPreservationRepository["write"]>[0]
   now: Date
 }>
 

@@ -1,8 +1,8 @@
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import type { RevisionPort } from "@open-base/core/lib/d1/revision-store"
+import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import type { SystemDatabase } from "@open-base/core/lib/database/system-database"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
 import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/domain/values/system-machine-operation-actor.value"
 
 export type CompanyHttpEnvironment = {

@@ -1,9 +1,19 @@
 import { type SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
-import type { z } from "zod"
 
-type Field = z.output<typeof auditDisclosureFieldSchema>
+/** 開示の可否を項目ごとに決められる列。並びは伏せた項目を返す順になる。 */
+const allFields = Object.freeze([
+  "actor_account_id",
+  "target_id",
+  "reason_code",
+  "authorization_json",
+  "before_json",
+  "after_json",
+  "metadata_json",
+] as const)
+
+type Field = (typeof allFields)[number]
+
 type Props = Readonly<{ fields: ReadonlyArray<Field>; targetTypes: ReadonlyArray<string> | null }>
 
 /** 全体とAccountの開示条件を共に満たす項目・対象だけを公開する。 */
@@ -15,6 +25,16 @@ export class SystemAuditDisclosureValue {
     this.fields = Object.freeze([...props.fields])
     this.targetTypes = props.targetTypes === null ? null : Object.freeze([...props.targetTypes])
     Object.freeze(this)
+  }
+
+  /** 開示条件が一つも無いときの範囲。全ての項目と対象を見せる。 */
+  static unrestricted(): SystemAuditDisclosureValue {
+    return new SystemAuditDisclosureValue({ fields: allFields, targetTypes: null })
+  }
+
+  /** この範囲では値を伏せる項目。 */
+  get redactedFields(): ReadonlyArray<Field> {
+    return allFields.filter((field) => !this.fields.includes(field))
   }
 
   static evaluate(
@@ -29,7 +49,7 @@ export class SystemAuditDisclosureValue {
       return new SystemAuditDisclosureError("invalid")
     }
 
-    let fields: ReadonlyArray<Field> = auditDisclosureFieldSchema.options
+    let fields: ReadonlyArray<Field> = allFields
     let targetTypes: ReadonlyArray<string> | null = null
     const scopes = new Set<string>()
 

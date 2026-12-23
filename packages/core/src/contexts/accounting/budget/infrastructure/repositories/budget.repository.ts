@@ -7,7 +7,7 @@ import { z } from "zod"
 import { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: budgets, target: "budget" }
@@ -130,6 +130,7 @@ export class BudgetRepository {
   /** 送られた版と同じ組織の単位で年度が重なり、取り消していない予算の最新の版。利用者には返さない。 */
   async findOverlapping(command: BudgetChangeValue) {
     const latest = alias(budgets, "latest")
+
     const organization =
       command.scope.kind === "organization" ? command.scope.organization_id : null
 
@@ -221,17 +222,17 @@ export class BudgetRepository {
   private toRow(budget: BudgetEntity): z.infer<typeof rowSchema> {
     return {
       id: budget.id,
-      expected_revision: budget.command.expected_revision,
-      title: budget.command.title,
-      fiscal_year: budget.command.fiscal_year,
-      scope: budget.command.scope,
-      lines: budget.command.lines,
-      change: budget.command.change,
+      expected_revision: budget.version.expected_revision,
+      title: budget.version.title,
+      fiscal_year: budget.version.fiscal_year,
+      scope: budget.version.scope,
+      lines: budget.version.lines,
+      change: budget.version.change,
       status: budget.status,
       drafted_by: budget.draftedBy,
       total_yen: budget.totalYen,
       confirmation: budget.confirmation,
-      reason: budget.command.reason,
+      reason: budget.version.reason,
     }
   }
 
@@ -244,7 +245,7 @@ export class BudgetRepository {
     const row = rowSchema.parse(stored)
 
     const budget = new BudgetEntity({
-      command: new BudgetChangeValue(
+      version: new BudgetChangeValue(
         omitKeys(row, ["status", "drafted_by", "total_yen", "confirmation"]),
       ),
       draftedBy: row.drafted_by,

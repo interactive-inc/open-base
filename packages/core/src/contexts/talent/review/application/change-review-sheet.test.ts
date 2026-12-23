@@ -1,10 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import { expect, test } from "vitest"
 import { ChangeReviewSheet } from "@open-base/core/talent/review/application/change-review-sheet"
+import { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
 import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import { ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
 
@@ -14,9 +15,9 @@ const goal = { id: crypto.randomUUID(), title: "目標", success_criteria: "完�
 const created = ReviewSheetEntity.create(
   {
     id: crypto.randomUUID(),
-    cycle_id: crypto.randomUUID(),
-    owner_account_id: owner,
-    employee_id: crypto.randomUUID(),
+    cycleId: crypto.randomUUID(),
+    ownerAccountId: owner,
+    employeeId: crypto.randomUUID(),
     goals: [goal],
   },
   at,
@@ -25,28 +26,18 @@ if (created instanceof ApplicationError) {
   throw created
 }
 const sheet = created
-const command = {
+const command = new ReviewCommandValue({
   idempotencyKey: crypto.randomUUID(),
   digest: "digest",
   reason: "提出",
   operation: "submit_goals",
   detail: {},
-}
+})
 const input = { operation: "submit_goals" as const, expected_revision: 1, reason: "提出" }
 
-const previous = {
-  id: sheet.id,
-  cycle_id: sheet.cycleId,
-  owner_account_id: owner,
-  employee_id: sheet.employeeId,
-  revision: sheet.revision,
-  status: sheet.status,
-  goals: sheet.goals,
-  evaluation_policy: sheet.evaluationPolicy,
-  self_assessments: sheet.selfAssessments,
-  approval: sheet.approval,
-  created_at: sheet.createdAt,
-  updated_at: sheet.updatedAt,
+const previous = sheet.withApproval(null)
+if (previous instanceof ApplicationError) {
+  throw previous
 }
 
 const session = { actor: { accountId: owner }, now: () => new Date(at) } as ReviewSession

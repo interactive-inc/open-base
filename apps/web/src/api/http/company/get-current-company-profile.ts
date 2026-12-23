@@ -2,9 +2,35 @@ import { ReadEmployeeProfileSnapshot } from "@open-base/core/company/workforce/i
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { zAppAuthMe } from "@/api/http/company/response-schemas"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { InternalError, NotFoundError, UnauthorizedError } from "@/lib/errors"
+import { zEmployeeId } from "@/api/http/company/employee-id.schema"
+import { z } from "zod"
+
+/** 認証済み本人の社員情報（GET /me）。 */
+const zAppAuthMe = z.object({
+  account_id: z.uuid(),
+  id: zEmployeeId,
+  // 外部プロビジョニングで作られた本人は社員コードを持たない（code=null）。GET /me は本人の code を
+  // そのまま返すため nullable。
+  code: z.string().nullable(),
+  name: z.string(),
+  email: z.string(),
+  role: z.string(),
+  dept_name: z.string().nullable(),
+  position: z.string().nullable(),
+  permissions: z.array(z.string()),
+  role_keys: z.array(z.string()),
+  profile: z
+    .object({
+      employeeId: z.string(),
+      organizationRevision: z.number().int().nonnegative(),
+      personRevision: z.number().int().positive(),
+      effectiveOn: z.string().date(),
+    })
+    .nullable(),
+  phone: z.string().nullable(),
+})
 
 /** System SessionとCompany従業員を現在利用者の表示profileへ合成する。 */
 export class GetCurrentCompanyProfile {
@@ -28,7 +54,7 @@ export class GetCurrentCompanyProfile {
     }
 
     const employee = await new CompanyEmployeeDirectory(this.c).findById(
-      restoreOpaqueWorkforceId("employee", String(session.employeeId)),
+      WorkforceIdValue.restoreOpaque("employee", String(session.employeeId)),
     )
 
     if (employee instanceof Error) {

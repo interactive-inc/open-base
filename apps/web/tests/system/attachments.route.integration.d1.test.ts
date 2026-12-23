@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { captureMethod } from "@tests/capture-method"
 import { setTimeout as delay } from "node:timers/promises"
@@ -5,7 +6,6 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { SignJWT } from "jose"
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
 import { describe, expect, vi, test } from "vitest"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { GET } from "@/routes/system.attachments.$attachmentId"
@@ -13,9 +13,11 @@ import { POST } from "@/routes/system.attachments"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
-import { AccessTokenService } from "@open-base/core/system/identity/lib/access-token-service"
+import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@open-base/core/system/identity/lib/system-access-token-profile"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-08-20T09:00:00.000Z")
 
@@ -179,15 +181,13 @@ async function createFixture(
           .sign(externalKey.signingKey)
       }
       if (machineKind !== null && accountId === "4f810255-55d5-43c8-b43f-2df5e7bf5a3c") {
-        const token = await new AccessTokenService({ profile: SYSTEM_ACCESS_TOKEN_PROFILE }).create(
-          {
-            accountId,
-            tokenVersion: 0,
-            machineCredentialId: "f8b52809-c05c-4f1e-9219-7113b325d70c",
-          },
-          jwtSecret,
-          clock.current,
-        )
+        const token = await new SystemAccessTokenAdapter(createContext(db)).issue({
+          accountId: zAccountId.parse(accountId),
+          tokenVersion: 0,
+          machineCredentialId: "f8b52809-c05c-4f1e-9219-7113b325d70c",
+          secret: jwtSecret,
+          now: clock.current,
+        })
         if (token instanceof Error) {
           throw token
         }

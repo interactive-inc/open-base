@@ -1,16 +1,18 @@
 import type { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/d1-system-root-bootstrap.adapter"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
-import { zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
-import {
-  identitySubjectSchema,
-  restoreIdentitySubject,
-} from "@open-base/core/system/identity/lib/identity-subject"
-import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/role-binding"
+import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
+import { z } from "zod"
+
+const roleBindingIdSchema = z.uuid().brand<"RoleBindingId">()
+
+const zIdentityId = z.uuid().brand<"IdentityId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type Deps = Readonly<{
   rootBootstrapAdapter: D1SystemRootBootstrapAdapter
@@ -37,7 +39,7 @@ export class BootstrapSystemRoot {
       return Object.freeze({ kind: "invalid_input" as const, reason: "invalid_time" as const })
     }
 
-    const email = restoreIdentitySubject(props.email, "email")
+    const email = IdentitySubjectValue.fromEmail(props.email)
 
     if (email instanceof Error) {
       return Object.freeze({ kind: "invalid_input" as const, reason: "invalid_email" as const })
@@ -50,8 +52,7 @@ export class BootstrapSystemRoot {
       return Object.freeze({ kind: "invalid_input" as const, reason: password.reason })
     }
 
-    const subject =
-      props.method === "oidc" ? restoreIdentitySubject(props.oidcSubject, "issuer") : null
+    const subject = props.method === "oidc" ? IdentitySubjectValue.create(props.oidcSubject) : null
 
     if (subject instanceof Error) {
       return Object.freeze({ kind: "invalid_input" as const, reason: "invalid_subject" as const })
@@ -65,20 +66,31 @@ export class BootstrapSystemRoot {
       return new Error("failed to generate System bootstrap identifiers")
     }
 
+    // パスキーは登録するまで外部の識別子を持たないため、Accountの識別子を主体の識別子にする。
+    const identitySubject =
+      subject ?? (method === "passkey" ? IdentitySubjectValue.create(accountId.data) : email)
+
+    if (identitySubject instanceof Error) {
+      return identitySubject
+    }
+
     const passwordHash =
       password === null || !("passwordPepper" in props)
         ? null
-        : await hashPassword(password.toString(), props.passwordPepper).catch((cause: unknown) =>
-            cause instanceof Error ? cause : new Error("failed to hash System password", { cause }),
+        : await PasswordHashValue.derive(password.toString(), props.passwordPepper).catch(
+            (cause: unknown) =>
+              cause instanceof Error
+                ? cause
+                : new Error("failed to hash System password", { cause }),
           )
 
     if (passwordHash instanceof Error) {
       return passwordHash
     }
 
-    const auditEvent = createAuditEvent<AccountId>(this.c.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create<AccountId>(this.c.var.uuid(), {
       actorAccountId: null,
-      action: SYSTEM_AUDIT_ACTIONS.systemBootstrapCompleted,
+      action: new SystemAuditActionValue({ name: "systemBootstrapCompleted" }).value,
       targetType: "system_account",
       targetId: accountId.data,
       outcome: "succeeded",
@@ -97,11 +109,10 @@ export class BootstrapSystemRoot {
     const result = await this.deps.rootBootstrapAdapter.bootstrap({
       accountId: accountId.data,
       identityId: identityId.data,
-      identitySubject:
-        subject ?? (method === "passkey" ? identitySubjectSchema.parse(accountId.data) : email),
+      identitySubject: identitySubject.value,
       identityProvider: method,
-      email: email,
-      passwordHash,
+      email: email.value,
+      passwordHash: passwordHash?.value ?? null,
       rootBindingId: rootBindingId.data,
       occurredAt: props.now,
       auditEvent,

@@ -3,11 +3,11 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import { AnnouncementReminderRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
-import type { AnnouncementRecipient } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 import { expect, test } from "vitest"
 import { AcknowledgeAnnouncement } from "@open-base/core/knowledge/announcement/application/acknowledge-announcement"
 import { RemindAnnouncement } from "@open-base/core/knowledge/announcement/application/remind-announcement"
-import type { AnnouncementSnapshot } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+import { versionOf } from "@open-base/core/knowledge/announcement/test/announcement.test-support"
 
 type AnnouncementAcknowledgment = Readonly<{
   announcement_id: string
@@ -22,26 +22,17 @@ type AnnouncementReminder = Readonly<{
   revision: number
   reason: string | null
   sent_at: string
-  recipients: readonly AnnouncementRecipient[]
+  recipients: NonNullable<AnnouncementEntity["recipients"]>
 }>
 
 const reader = { employee_id: crypto.randomUUID(), account_id: crypto.randomUUID() }
 const other = { employee_id: crypto.randomUUID(), account_id: crypto.randomUUID() }
-const announcement: AnnouncementSnapshot = {
-  id: crypto.randomUUID(),
-  expected_revision: 1,
-  title: "Office closure",
-  body: "Closed",
-  audience: { type: "all" },
-  ends_on: "2027-04-30",
-  requires_acknowledgment: true,
-  change: { type: "published" },
-  reason: "Publish",
-  status: "published",
-  published_on: "2027-04-01",
-  content_revision: 2,
+const announcement = new AnnouncementEntity({
+  version: versionOf({ expected_revision: 1, change: { type: "published" } }),
+  publishedOn: "2027-04-01",
+  contentRevision: 2,
   recipients: [reader, other],
-}
+})
 const viewer = { employeeId: reader.employee_id, today: "2027-04-10" }
 const acknowledged: AnnouncementAcknowledgment = {
   announcement_id: announcement.id,
@@ -53,15 +44,14 @@ const acknowledged: AnnouncementAcknowledgment = {
 function acknowledgmentStore(state: {
   replay?: AnnouncementAcknowledgment
   existing?: AnnouncementAcknowledgment
-  latest?: AnnouncementSnapshot | null
+  latest?: AnnouncementEntity | null
   list?: AnnouncementAcknowledgment[]
 }) {
   const saved: unknown[] = []
   return {
     saved,
     announcementsRepository: repositoryFake(AnnouncementRepository, {
-      latest: async () =>
-        state.latest === null ? null : { snapshot: state.latest ?? announcement, revision: 2 },
+      latest: async () => (state.latest === null ? null : (state.latest ?? announcement)),
     }),
     acknowledgmentsRepository: repositoryFake(AnnouncementAcknowledgmentRepository, {
       load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),

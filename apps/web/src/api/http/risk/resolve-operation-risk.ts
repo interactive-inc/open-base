@@ -1,11 +1,6 @@
-import {
-  type OperationRiskDeclaration,
-  RISK_LEVELS,
-} from "@open-base/core/system/authorization/lib/operation-risk"
-import type {
-  OperationRiskEntry,
-  OperationRiskVariant,
-} from "@/api/http/risk/operation-risk.catalog"
+import { OperationRiskValue } from "@open-base/core/system/authorization/domain/values/operation-risk.value"
+import { RiskLevelValue } from "@open-base/core/system/authorization/domain/values/risk-level.value"
+import type { OperationRiskEntry } from "@/api/http/risk/operation-risk-entry"
 
 const UNREADABLE = Symbol("unreadable")
 
@@ -20,7 +15,10 @@ function valueAt(body: unknown, path: string): unknown {
   return current
 }
 
-function matches(variant: OperationRiskVariant, body: unknown): boolean | typeof UNREADABLE {
+function matches(
+  variant: NonNullable<OperationRiskEntry["variants"]>[number],
+  body: unknown,
+): boolean | typeof UNREADABLE {
   if (body === null || typeof body !== "object") {
     return UNREADABLE
   }
@@ -38,7 +36,7 @@ export function resolveOperationRisk(
   entry: OperationRiskEntry,
   method: string,
   body: unknown,
-): OperationRiskDeclaration {
+): OperationRiskValue {
   let level = entry.level
   let approval = entry.approval === true
   let decision = entry.decision === true
@@ -47,13 +45,13 @@ export function resolveOperationRisk(
     if (matched === false) {
       continue
     }
-    if (RISK_LEVELS.indexOf(variant.level) > RISK_LEVELS.indexOf(level)) {
+    if (new RiskLevelValue({ name: variant.level }).isAtLeast(level)) {
       level = variant.level
     }
     approval ||= variant.approval === true
     decision ||= variant.decision === true
   }
-  return {
+  return new OperationRiskValue({
     level,
     write: method !== "GET" && entry.read !== true,
     stepUp: entry.stepUp === true,
@@ -61,5 +59,5 @@ export function resolveOperationRisk(
     selfAuthenticating: entry.selfAuthenticating === true,
     decision,
     humanOnly: entry.humanOnly === true,
-  }
+  })
 }

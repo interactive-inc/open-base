@@ -1,10 +1,7 @@
-import {
-  optInAppRoutePrefixes,
-  defaultAppRoutePrefixes,
-  featurePrerequisites,
-} from "@/api/http/features/feature-route-registry"
+import { featureRouteRegistry } from "@/api/http/features/feature-route-registry"
+import { featurePrerequisites } from "@/api/http/features/feature-prerequisites"
 
-export type Props = {
+type Props = {
   enabledOptInApps: string | undefined
   disabledDefaultApps: string | undefined
 }
@@ -34,7 +31,7 @@ export function resolveDisabledFeatureKeys(props: Props): ReadonlyArray<string> 
     const enabledKeys =
       enabledRaw === "" || enabledRaw === "none" ? new Set<string>() : toFeatureKeySet(enabledRaw)
 
-    for (const featureKey of Object.keys(optInAppRoutePrefixes)) {
+    for (const featureKey of Object.keys(featureRouteRegistry.optIn)) {
       if (enabledKeys.has(featureKey) === false) {
         disabledKeys.push(featureKey)
       }
@@ -46,10 +43,10 @@ export function resolveDisabledFeatureKeys(props: Props): ReadonlyArray<string> 
   if (disabledRaw !== "") {
     const requestedKeys =
       disabledRaw === "all"
-        ? new Set(Object.keys(defaultAppRoutePrefixes))
+        ? new Set(Object.keys(featureRouteRegistry.default))
         : toFeatureKeySet(disabledRaw)
 
-    for (const featureKey of Object.keys(defaultAppRoutePrefixes)) {
+    for (const featureKey of Object.keys(featureRouteRegistry.default)) {
       if (requestedKeys.has(featureKey)) {
         disabledKeys.push(featureKey)
       }

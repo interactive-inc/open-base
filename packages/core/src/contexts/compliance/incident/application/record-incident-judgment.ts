@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { IncidentJudgmentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-judgment.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IncidentJudgmentEntity } from "@open-base/core/compliance/incident/domain/entities/incident-judgment.entity"
+import { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
 
 type Deps = Readonly<{
   incidentsRepository: IncidentRepository
@@ -38,10 +39,11 @@ export class RecordIncidentJudgment {
   }
 
   async execute(props: Props) {
+    const command = new IncidentJudgmentChange(omitKeys(props, ["key", "now", "decidedByHuman"]))
     const loaded = await this.deps.judgmentsRepository.load(props.incident_id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "now", "decidedByHuman"]))
+      return loaded.replay.isSameAs(command)
         ? { id: props.incident_id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -52,17 +54,17 @@ export class RecordIncidentJudgment {
       return new NotFoundError("incident_not_found")
     }
 
-    const judgment = IncidentJudgmentEntity.change(
-      loaded.latest,
-      omitKeys(props, ["key", "now", "decidedByHuman"]),
-      {
-        now: props.now,
-        decidedByHuman: props.decidedByHuman,
-        status: state.incident.status,
-        incidentRevision: state.revision,
-        discoveredAt: state.incident.discovered_at,
-      },
-    )
+    const context = {
+      now: props.now,
+      decidedByHuman: props.decidedByHuman,
+      status: state.incident.status,
+      incidentRevision: state.revision,
+      discoveredAt: state.incident.discoveredAt,
+    }
+
+    const judgment = loaded.latest
+      ? loaded.latest.change(command, context)
+      : IncidentJudgmentEntity.open(command, context)
 
     if (judgment instanceof ApplicationError) {
       return judgment

@@ -1,13 +1,14 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
-import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
+import type { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
 
 /** 判定を記録するときに読む、事故の最新の版と要求の主体。 */
 type IncidentJudgmentContext = Readonly<{
   now: Date
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   decidedByHuman: boolean
-  status: IncidentChange["status"]
+  status: IncidentEntity["status"]
   /** 事故の最新の版の番号。 */
   incidentRevision: number
   discoveredAt: string
@@ -52,17 +53,64 @@ export class IncidentJudgmentEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: IncidentJudgmentChange | null,
-    input: IncidentJudgmentChange,
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 最初の判定。 */
+  static open(
+    command: IncidentJudgmentChange,
     context: IncidentJudgmentContext,
   ): IncidentJudgmentEntity | ApplicationError {
-    const next = new IncidentJudgmentChange(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("incident_judgment_revision_conflict")
     }
 
+    const judgment = IncidentJudgmentEntity.from(command)
+
+    return judgment.check(context) ?? judgment
+  }
+
+  /** 後から変える判定。理由が要る。 */
+  change(
+    command: IncidentJudgmentChange,
+    context: IncidentJudgmentContext,
+  ): IncidentJudgmentEntity | ApplicationError {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("incident_judgment_revision_conflict")
+    }
+
+    const next = IncidentJudgmentEntity.from(command)
+    const refused = next.check(context)
+
+    if (refused) {
+      return refused
+    }
+
+    return next.reason === null ? new ConflictError("incident_judgment_reason_required") : next
+  }
+
+  /** 送られた内容のとおりの版。保存した版を読み戻すときにも使う。 */
+  static from(command: IncidentJudgmentChange) {
+    return new IncidentJudgmentEntity({
+      incidentId: command.incident_id,
+      baseRevision: command.expected_revision,
+      incidentRevision: command.incident_revision,
+      result: command.result,
+      judgedAt: command.judged_at,
+      facts: command.facts,
+      evidence: command.evidence,
+      reason: command.reason,
+    })
+  }
+
+  /** 同じ冪等キーで送られた内容が、この版と同じか。 */
+  isSameAs(command: IncidentJudgmentChange) {
+    return sameJson(this, IncidentJudgmentEntity.from(command))
+  }
+
+  /** この判定を今の事故に記録できない理由。 */
+  private check(context: IncidentJudgmentContext): ApplicationError | null {
     if (!context.decidedByHuman) {
       return new ForbiddenError("incident_human_decision_required")
     }
@@ -71,11 +119,11 @@ export class IncidentJudgmentEntity {
       return new ConflictError("incident_closed")
     }
 
-    if (next.incident_revision !== context.incidentRevision) {
+    if (this.incidentRevision !== context.incidentRevision) {
       return new ConflictError("incident_revision_stale")
     }
 
-    const judgedAt = Date.parse(next.judged_at)
+    const judgedAt = Date.parse(this.judgedAt)
 
     if (judgedAt > context.now.getTime()) {
       return new ConflictError("incident_judged_in_future")
@@ -85,19 +133,6 @@ export class IncidentJudgmentEntity {
       return new ConflictError("incident_judged_before_discovery")
     }
 
-    if (previous && next.reason === null) {
-      return new ConflictError("incident_judgment_reason_required")
-    }
-
-    return new IncidentJudgmentEntity({
-      incidentId: next.incident_id,
-      baseRevision: next.expected_revision,
-      incidentRevision: next.incident_revision,
-      result: next.result,
-      judgedAt: next.judged_at,
-      facts: next.facts,
-      evidence: next.evidence,
-      reason: next.reason,
-    })
+    return null
   }
 }

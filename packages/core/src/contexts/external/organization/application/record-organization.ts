@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/utils"
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 
 type Deps = Readonly<{
@@ -35,15 +35,28 @@ export class RecordOrganization {
   }
 
   async execute(props: Props) {
+    const command = new OrganizationChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      aliases: props.aliases,
+      corporate_number: props.corporate_number,
+      status: props.status,
+      links: props.links,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.organizationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return OrganizationEntity.isSameRequest(loaded.replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.isRecordOf(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const organization = OrganizationEntity.change(loaded.latest, omitKeys(props, ["key"]))
+    const organization = loaded.latest
+      ? loaded.latest.change(command)
+      : OrganizationEntity.open(command)
 
     if (organization instanceof ApplicationError) {
       return organization

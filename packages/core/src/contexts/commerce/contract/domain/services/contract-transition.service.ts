@@ -1,5 +1,4 @@
 import type { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
-import { contractDateRules } from "@open-base/core/commerce/contract/lib/contract-date-rules"
 
 type Field = keyof ContractChangeValue
 
@@ -11,7 +10,6 @@ export class ContractTransitionService {
     "documents",
     "status",
     "termination",
-    "deadline_on",
   ])
   private static readonly COUNTERPARTY_VERSION: readonly Field[] = [
     "counterparty_revision",
@@ -53,8 +51,7 @@ export class ContractTransitionService {
     return (
       previous.status === "active" &&
       previous.renewal.type !== "none" &&
-      previous.ends_on !== null &&
-      next.starts_on === contractDateRules.shiftDate(previous.ends_on, 1) &&
+      next.starts_on === previous.renewsOn &&
       this.sameTerms(previous, next, [
         ...ContractTransitionService.COUNTERPARTY_VERSION,
         "starts_on",

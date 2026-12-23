@@ -1,29 +1,28 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import {
-  type IdentityProvider,
-  identityProviderSchema,
-} from "@open-base/core/system/identity/lib/identity-provider"
-import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
-import {
-  type IdentitySubject,
-  identitySubjectSchema,
-} from "@open-base/core/system/identity/lib/identity-subject"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import { InvalidIdentityBindingError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
+
+const zIdentityId = z.uuid().brand<"IdentityId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
     id: zIdentityId,
     accountId: zAccountId,
-    provider: identityProviderSchema,
-    subject: identitySubjectSchema,
+    /** 認証方式。未知のproviderはcodeとmigrationなしに受理しない。 */
+    provider: z.enum(["password", "passkey", "google", "github", "oidc"]),
+    subject: z.string(),
     createdAt: z.date(),
     activatedAt: z.date().nullable(),
     revokedAt: z.date().nullable(),
   })
   .strict()
 
-type Props = z.output<typeof propsSchema>
+type Props = Omit<z.output<typeof propsSchema>, "subject"> &
+  Readonly<{ subject: IdentitySubjectValue["value"] }>
 
 type IdentityBindingState = "active" | "pending" | "revoked"
 
@@ -34,8 +33,8 @@ type IdentityBindingState = "active" | "pending" | "revoked"
 export class IdentityBindingEntity {
   readonly id: IdentityId
   readonly accountId: AccountId
-  readonly provider: IdentityProvider
-  readonly subject: IdentitySubject
+  readonly provider: Props["provider"]
+  readonly subject: Props["subject"]
   readonly #createdAtEpochMilliseconds: number
   readonly #activatedAtEpochMilliseconds: number | null
   readonly #revokedAtEpochMilliseconds: number | null
@@ -58,6 +57,12 @@ export class IdentityBindingEntity {
       return new InvalidIdentityBindingError("invalid_shape", parsed.error)
     }
 
+    const subject = IdentitySubjectValue.create(parsed.data.subject)
+
+    if (subject instanceof Error) {
+      return new InvalidIdentityBindingError("invalid_shape", subject)
+    }
+
     const createdAt = parsed.data.createdAt
     const activatedAt = parsed.data.activatedAt
     const revokedAt = parsed.data.revokedAt
@@ -74,7 +79,7 @@ export class IdentityBindingEntity {
       return new InvalidIdentityBindingError("revocation_before_activation")
     }
 
-    return new IdentityBindingEntity(parsed.data)
+    return new IdentityBindingEntity({ ...parsed.data, subject: subject.value })
   }
 
   get state(): IdentityBindingState {

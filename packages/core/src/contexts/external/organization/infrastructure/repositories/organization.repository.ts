@@ -1,6 +1,4 @@
 import { z } from "zod"
-import { corporateNumberRules } from "@open-base/core/external/organization/lib/corporate-number-rules"
-import { externalLinksSchema } from "@open-base/core/lib/validation/external-link.schema"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, ne, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -9,44 +7,28 @@ import {
   organizationLinks as links,
   organizationRevisions as organizations,
 } from "@open-base/core/database/schema/external/organization"
-import type { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
+import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
+import { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 import type { OrganizationRegistrationEntity } from "@open-base/core/external/organization/domain/entities/organization-registration.entity"
 import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const id = z.uuid().lowercase()
-const revision = z.number().int().min(0).max(2147483646)
-const name = z.string().trim().min(1).max(200)
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(3000).optional()
-
-/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: revision,
-  name,
-  aliases: z
-    .array(name)
-    .max(20)
-    .refine((items) => new Set(items).size === items.length, "duplicate aliases"),
-  links: externalLinksSchema.optional(),
-  corporate_number: z
-    .string()
-    .refine(corporateNumberRules.isCorporateNumber, "invalid corporate number")
-    .nullable(),
+/** 保存した版のJSONの形。`expected_revision` は一つ前の版の番号を表す。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  name: z.string(),
+  aliases: z.array(z.string()),
+  corporate_number: z.string().nullable(),
   status: z.enum(["active", "inactive"]),
-  reason,
+  links: z.array(z.strictObject({ kind: z.string(), id: z.string() })).optional(),
+  reason: z.string().optional(),
 })
 
-type OrganizationRecord = z.infer<typeof recordSchema>
-
 const storage = { table: organizations, target: "organization", head: heads }
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class OrganizationRepository {
   constructor(private readonly c: Context) {}
@@ -55,8 +37,8 @@ export class OrganizationRepository {
    * 検索語は名称、別名、法人番号に一致させる。外部リンクを渡すと、最新の版がその外部リンクを持つ組織だけを返す。読んだ
    * 識別子と版を監査に残し、外部リンクは残さない。
    */
-  list(query: CatalogQuery & { link?: ExternalLink }) {
-    return this.c.var.revisions.read<OrganizationRecord>(
+  list(query: CatalogQuery & { link?: Readonly<{ kind: string; id: string }> }) {
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         scope: query.link
@@ -82,15 +64,13 @@ export class OrganizationRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   /** 渡した外部リンクのどれかを最新の版に持つ組織の最新の版。一つの外部リンクは一つの組織にだけ属する。 */
-  async findByLinks(wanted: readonly ExternalLink[]) {
+  async findByLinks(wanted: ReadonlyArray<Readonly<{ kind: string; id: string }>>) {
     if (wanted.length === 0) {
       return []
     }
@@ -120,7 +100,7 @@ export class OrganizationRepository {
       ])
     )[0]
 
-    return (result?.results ?? []).map(parse)
+    return (result?.results ?? []).map((row) => this.restore(row))
   }
 
   /** 保存せずに返す組織の識別子と版を監査に残す。外部リンクは残さない。 */
@@ -175,19 +155,8 @@ export class OrganizationRepository {
 
   /** 版を一つ足す。登録で足す版は、足した版を指す受付を同じバッチで記録する。 */
   save(organization: OrganizationEntity, key: string, receipt?: OrganizationRegistrationEntity) {
-    const command = {
-      id: organization.id,
-      expected_revision: organization.baseRevision,
-      name: organization.name,
-      aliases: organization.aliases,
-      corporate_number: organization.corporateNumber,
-      status: organization.status,
-      links: organization.links,
-      reason: organization.reason,
-    }
-
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(organization),
       key,
       after: receipt ? [new OrganizationRegistrationRepository(this.c).prepareSave(receipt)] : [],
     })
@@ -201,6 +170,25 @@ export class OrganizationRepository {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
+    })
+  }
+
+  private toRow(organization: OrganizationEntity): z.infer<typeof rowSchema> {
+    return {
+      id: organization.id,
+      expected_revision: organization.version.expected_revision,
+      name: organization.version.name,
+      aliases: organization.version.aliases,
+      corporate_number: organization.version.corporate_number,
+      status: organization.version.status,
+      links: organization.version.links,
+      reason: organization.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new OrganizationEntity({
+      version: new OrganizationChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
     })
   }
 }

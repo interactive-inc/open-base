@@ -1,28 +1,34 @@
-import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
 import { z } from "zod"
 import { UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { whistleblowingExclusionRevisions as exclusions } from "@open-base/core/database/schema/compliance/whistleblowing"
-import type { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
-import type { WhistleblowingReportAccess } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
+import { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
+import type { WhistleblowingHandler } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-handler.value"
+import { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
+import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openRecord } from "@open-base/core/lib/crypto/open-record"
-import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+/** 担当者と、暗号化した項目を読み書きする鍵。 */
+type Access = WhistleblowingHandler & Readonly<{ contents: JsonSealer }>
 
 /** 保存する除外の版。暗号化した項目を開いた後の形。 */
 const exclusionRecordSchema = z.strictObject({
-  id: whistleblowingFieldsRules.id,
-  expected_revision: whistleblowingFieldsRules.revision,
-  report_id: whistleblowingFieldsRules.id,
-  employee_id: whistleblowingFieldsRules.id,
+  id,
+  expected_revision: revision,
+  report_id: id,
+  employee_id: id,
   basis: z.enum(["self_declared", "recorded"]),
   status: z.enum(["excluded", "lifted"]),
-  reason: whistleblowingFieldsRules.text(1000),
+  reason: text(1000),
 })
 
 /** 平文で残す項目。外された通報を除く問い合わせと、取り消しの確かめに使う。理由は暗号化する。 */
@@ -43,17 +49,14 @@ export class WhistleblowingExclusionRepository {
   constructor(private readonly c: Context) {}
 
   /** 保存した版を開いて読む。開けなければ失敗を返し、平文を返さない。 */
-  private async open(
-    row: Readonly<{ revision: number; snapshot_json: string }>,
-    access: WhistleblowingReportAccess,
-  ) {
+  private async open(row: Readonly<{ revision: number; snapshot_json: string }>, access: Access) {
     const stored = JSON.parse(row.snapshot_json) as { id?: unknown }
 
     if (typeof stored.id !== "string") {
       return new UnavailableError("whistleblowing_content_unavailable")
     }
 
-    const opened = await openRecord(access.contents, stored, bindingOf(stored.id, row.revision))
+    const opened = await access.contents.openRecord(stored, bindingOf(stored.id, row.revision))
 
     if (opened instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
@@ -71,7 +74,7 @@ export class WhistleblowingExclusionRepository {
   }
 
   /** 同じ冪等キーで記録した版と、記録の最新の版を一度に読む。開けない版があれば失敗を返す。 */
-  async load(id: string, key: string, access: WhistleblowingReportAccess) {
+  async load(id: string, key: string, access: Access) {
     const loaded = await this.c.var.revisions.load(exclusions, {
       id,
       key,
@@ -91,10 +94,8 @@ export class WhistleblowingExclusionRepository {
     }
 
     return {
-      replay:
-        loaded.replay && replayed ? { snapshot: replayed, revision: loaded.replay.revision } : null,
-      current:
-        loaded.current && latest ? { snapshot: latest, revision: loaded.current.revision } : null,
+      replay: replayed && this.restore(replayed),
+      current: latest && this.restore(latest),
     }
   }
 
@@ -126,18 +127,11 @@ export class WhistleblowingExclusionRepository {
    * 読んだ版が最新のままであることを確かめて版を足し、同じバッチで通報の監査に、外した記録と外した従業員の
    * 識別子を残す。理由を暗号化できなければ書かずに `whistleblowing_content_unavailable` を返す。
    */
-  async save(
-    exclusion: WhistleblowingExclusionEntity,
-    key: string,
-    access: WhistleblowingReportAccess,
-  ) {
-    const revision = exclusion.baseRevision + 1
-
-    const stored = await sealRecord(
-      access.contents,
+  async save(exclusion: WhistleblowingExclusionEntity, key: string, access: Access) {
+    const stored = await access.contents.sealRecord(
       this.toRecord(exclusion),
       PLAIN,
-      bindingOf(exclusion.id, revision),
+      bindingOf(exclusion.id, exclusion.revision),
     )
 
     if (stored instanceof Error) {
@@ -157,7 +151,7 @@ export class WhistleblowingExclusionRepository {
             occurredOn: access.today,
             reportId: exclusion.reportId,
             records: [
-              { type: "exclusion", id: exclusion.id, revision },
+              { type: "exclusion", id: exclusion.id, revision: exclusion.revision },
               { type: "employee", id: exclusion.employeeId, revision: 0 },
             ],
           }),
@@ -183,7 +177,7 @@ export class WhistleblowingExclusionRepository {
    * 返す前に、読んだ記録の識別子と版を通報の監査に残し、残せなければ返さない。開けない版があれば、監査に残さず
    * 失敗を返す。
    */
-  async list(reportId: string, access: WhistleblowingReportAccess) {
+  async list(reportId: string, access: Access) {
     const result = (
       await this.c.env.DB.batch<{
         record_id: string
@@ -238,6 +232,11 @@ export class WhistleblowingExclusionRepository {
       return [{ ...snapshot, ...metadata }]
     })
   }
+
+  private restore(record: z.infer<typeof exclusionRecordSchema>) {
+    return WhistleblowingExclusionEntity.from(new WhistleblowingExclusionValue(record))
+  }
+
   private toRecord(entity: WhistleblowingExclusionEntity) {
     return {
       id: entity.id,

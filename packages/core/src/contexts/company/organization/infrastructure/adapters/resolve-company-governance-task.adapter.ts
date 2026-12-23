@@ -1,23 +1,27 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import type { SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { CompanyDecisionParticipantsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-participants.adapter"
 import { CompanyDecisionHumanAccountsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-human-accounts.adapter"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { CompanyGovernanceScope } from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
+import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
 import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-procedure-task.adapter"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
+
+type GovernanceScope = Parameters<
+  CompanyGovernanceAuthorityResolutionAdapter["resolve"]
+>[1]["criteria"][number]["scope"]
 
 type Input = Readonly<{
-  approvalTask?: SystemTaskApprovalTarget
-  step: ApplicationWorkflowStep
+  approvalTask?: Readonly<{ caseId: string; taskKey: string; round: number }>
+  step: CompanyProcedureStep
   payload: unknown
   subjectEmployeeId: EmployeeId | null
   excludedEmployeeIds: ReadonlySet<EmployeeId>
@@ -34,7 +38,7 @@ export class ResolveCompanyGovernanceTaskAdapter {
 
   async resolve(input: Input): Promise<
     | Readonly<{
-        task: StartSystemProcedureTask
+        task: ResolvedDecisionTask
         guards: ReadonlyArray<D1PreparedStatement>
       }>
     | Error
@@ -94,7 +98,9 @@ export class ResolveCompanyGovernanceTaskAdapter {
 
     const candidates = resolved.resolution.candidates.filter(
       (candidate) =>
-        !input.excludedEmployeeIds.has(restoreOpaqueWorkforceId("employee", candidate.employeeId)),
+        !input.excludedEmployeeIds.has(
+          WorkforceIdValue.restoreOpaque("employee", candidate.employeeId),
+        ),
     )
 
     const after = await new CompanyAuthoritySnapshotGuard(this.c).execute({
@@ -146,7 +152,7 @@ export class ResolveCompanyGovernanceTaskAdapter {
     }
   }
 
-  private scope(input: Input): CompanyGovernanceScope | null | Error {
+  private scope(input: Input): GovernanceScope | null | Error {
     const scope = input.step.governance_authority?.scope
 
     if (scope === undefined) {

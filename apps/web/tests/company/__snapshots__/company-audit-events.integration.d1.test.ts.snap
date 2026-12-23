@@ -1,0 +1,184 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Companyの監査の照会 > 一件の本文と、書き出したCSVを保存した値のまま返す 1`] = `
+{
+  "action": "audit.event.searched",
+  "actorAccountId": null,
+  "actorEmployeeId": "01900000-0000-7000-8000-000000000099",
+  "afterJson": null,
+  "authorizationJson": null,
+  "beforeJson": null,
+  "clientIp": null,
+  "clientName": "api",
+  "createdAt": 1780000002,
+  "eventId": "01900000-0000-7000-8000-000000000005",
+  "metadataJson": "{"name":"a\\"b","sequence":5}",
+  "outcome": "succeeded",
+  "reasonCode": null,
+  "requestId": "01900000-0000-7000-8000-000000000105",
+  "targetId": null,
+  "targetType": "audit_event",
+}
+`;
+
+exports[`Companyの監査の照会 > 一件の本文と、書き出したCSVを保存した値のまま返す 2`] = `
+"event_id,request_id,actor_account_id,actor_employee_id,action,target_type,target_id,outcome,reason_code,authorization_json,before_json,after_json,metadata_json,client_ip,client_name,created_at
+01900000-0000-7000-8000-000000000005,01900000-0000-7000-8000-000000000105,,01900000-0000-7000-8000-000000000099,audit.event.searched,audit_event,,succeeded,,,,,"{""name"":""a\\""b"",""sequence"":5}",,api,2026-05-28T20:26:42.000Z
+01900000-0000-7000-8000-000000000004,01900000-0000-7000-8000-000000000104,,,audit.event.searched,audit_event,,succeeded,,,,,"{""name"":""a\\""b"",""sequence"":4}",,api,2026-05-28T20:26:42.000Z
+01900000-0000-7000-8000-000000000003,01900000-0000-7000-8000-000000000103,,,audit.event.searched,audit_event,,succeeded,,,,,"{""name"":""a\\""b"",""sequence"":3}",,api,2026-05-28T20:26:41.000Z
+01900000-0000-7000-8000-000000000002,01900000-0000-7000-8000-000000000102,,,audit.event.searched,audit_event,,denied,permission_denied,,,,"{""name"":""a\\""b"",""sequence"":2}",,api,2026-05-28T20:26:41.000Z
+01900000-0000-7000-8000-000000000001,01900000-0000-7000-8000-000000000101,,,audit.event.read,audit_event,'=監査,succeeded,,,,,"{""name"":""a\\""b"",""sequence"":1}",,api,2026-05-28T20:26:40.000Z
+"
+`;
+
+exports[`Companyの監査の照会 > 新しい順に分け、次と前のページを同じ範囲で往復する 1`] = `
+[
+  {
+    "items": [
+      {
+        "action": "audit.event.searched",
+        "actorAccountId": null,
+        "actorEmployeeId": "01900000-0000-7000-8000-000000000099",
+        "clientName": "api",
+        "createdAt": 1780000002,
+        "eventId": "01900000-0000-7000-8000-000000000005",
+        "outcome": "succeeded",
+        "reasonCode": null,
+        "requestId": "01900000-0000-7000-8000-000000000105",
+        "targetId": null,
+        "targetType": "audit_event",
+      },
+      {
+        "action": "audit.event.searched",
+        "actorAccountId": null,
+        "actorEmployeeId": null,
+        "clientName": "api",
+        "createdAt": 1780000002,
+        "eventId": "01900000-0000-7000-8000-000000000004",
+        "outcome": "succeeded",
+        "reasonCode": null,
+        "requestId": "01900000-0000-7000-8000-000000000104",
+        "targetId": null,
+        "targetType": "audit_event",
+      },
+    ],
+    "nextCursor": "WzIsIm4iLCI1IiwyLCJaTkF4QW9XeGR2bjhNZ3ZtbXk4V3J3IiwidGZya3NpIiwiNSIsInRmcmtzaSIsIjQiLDIsbnVsbCxudWxsLG51bGwsbnVsbCxudWxsXQ",
+    "previousCursor": null,
+  },
+  {
+    "items": [
+      {
+        "action": "audit.event.searched",
+        "actorAccountId": null,
+        "actorEmployeeId": null,
+        "clientName": "api",
+        "createdAt": 1780000001,
+        "eventId": "01900000-0000-7000-8000-000000000003",
+        "outcome": "succeeded",
+        "reasonCode": null,
+        "requestId": "01900000-0000-7000-8000-000000000103",
+        "targetId": null,
+        "targetType": "audit_event",
+      },
+      {
+        "action": "audit.event.searched",
+        "actorAccountId": null,
+        "actorEmployeeId": null,
+        "clientName": "api",
+        "createdAt": 1780000001,
+        "eventId": "01900000-0000-7000-8000-000000000002",
+        "outcome": "denied",
+        "reasonCode": "permission_denied",
+        "requestId": "01900000-0000-7000-8000-000000000102",
+        "targetId": null,
+        "targetType": "audit_event",
+      },
+    ],
+    "nextCursor": "WzIsIm4iLCI1IiwyLCJaTkF4QW9XeGR2bjhNZ3ZtbXk4V3J3IiwidGZya3NoIiwiMyIsInRmcmtzaCIsIjIiLDMsbnVsbCxudWxsLG51bGwsbnVsbCxudWxsXQ",
+    "previousCursor": "WzIsInAiLCI1IiwyLCJaTkF4QW9XeGR2bjhNZ3ZtbXk4V3J3IiwidGZya3NoIiwiMyIsInRmcmtzaCIsIjIiLDMsInRmcmtzaSIsIjUiLCJ0ZnJrc2kiLCI0IiwyXQ",
+  },
+  {
+    "items": [
+      {
+        "action": "audit.event.read",
+        "actorAccountId": null,
+        "actorEmployeeId": null,
+        "clientName": "api",
+        "createdAt": 1780000000,
+        "eventId": "01900000-0000-7000-8000-000000000001",
+        "outcome": "succeeded",
+        "reasonCode": null,
+        "requestId": "01900000-0000-7000-8000-000000000101",
+        "targetId": "=監査",
+        "targetType": "audit_event",
+      },
+    ],
+    "nextCursor": null,
+    "previousCursor": "WzIsInAiLCI1IiwyLCJaTkF4QW9XeGR2bjhNZ3ZtbXk4V3J3IiwidGZya3NnIiwiMSIsInRmcmtzZyIsIjEiLDEsInRmcmtzaCIsIjMiLCJ0ZnJrc2giLCIyIiwzXQ",
+  },
+  {
+    "items": [
+      {
+        "action": "audit.event.searched",
+        "actorAccountId": null,
+        "actorEmployeeId": null,
+        "clientName": "api",
+        "createdAt": 1780000001,
+        "eventId": "01900000-0000-7000-8000-000000000003",
+        "outcome": "succeeded",
+        "reasonCode": null,
+        "requestId": "01900000-0000-7000-8000-000000000103",
+        "targetId": null,
+        "targetType": "audit_event",
+      },
+      {
+        "action": "audit.event.searched",
+        "actorAccountId": null,
+        "actorEmployeeId": null,
+        "clientName": "api",
+        "createdAt": 1780000001,
+        "eventId": "01900000-0000-7000-8000-000000000002",
+        "outcome": "denied",
+        "reasonCode": "permission_denied",
+        "requestId": "01900000-0000-7000-8000-000000000102",
+        "targetId": null,
+        "targetType": "audit_event",
+      },
+    ],
+    "nextCursor": "WzIsIm4iLCI1IiwyLCJaTkF4QW9XeGR2bjhNZ3ZtbXk4V3J3IiwidGZya3NoIiwiMyIsInRmcmtzaCIsIjIiLDMsInRmcmtzZyIsIjEiLCJ0ZnJrc2ciLCIxIiwxXQ",
+    "previousCursor": "WzIsInAiLCI1IiwyLCJaTkF4QW9XeGR2bjhNZ3ZtbXk4V3J3IiwidGZya3NoIiwiMyIsInRmcmtzaCIsIjIiLDMsbnVsbCxudWxsLG51bGwsbnVsbCxudWxsXQ",
+  },
+  {
+    "items": [
+      {
+        "action": "audit.event.searched",
+        "actorAccountId": null,
+        "actorEmployeeId": "01900000-0000-7000-8000-000000000099",
+        "clientName": "api",
+        "createdAt": 1780000002,
+        "eventId": "01900000-0000-7000-8000-000000000005",
+        "outcome": "succeeded",
+        "reasonCode": null,
+        "requestId": "01900000-0000-7000-8000-000000000105",
+        "targetId": null,
+        "targetType": "audit_event",
+      },
+      {
+        "action": "audit.event.searched",
+        "actorAccountId": null,
+        "actorEmployeeId": null,
+        "clientName": "api",
+        "createdAt": 1780000002,
+        "eventId": "01900000-0000-7000-8000-000000000004",
+        "outcome": "succeeded",
+        "reasonCode": null,
+        "requestId": "01900000-0000-7000-8000-000000000104",
+        "targetId": null,
+        "targetType": "audit_event",
+      },
+    ],
+    "nextCursor": "WzIsIm4iLCI1IiwyLCJaTkF4QW9XeGR2bjhNZ3ZtbXk4V3J3IiwidGZya3NpIiwiNSIsInRmcmtzaSIsIjQiLDIsInRmcmtzaCIsIjMiLCJ0ZnJrc2giLCIyIiwzXQ",
+    "previousCursor": null,
+  },
+]
+`;

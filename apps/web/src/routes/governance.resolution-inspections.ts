@@ -1,9 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import {
-  resolutionInspectionInputSchema,
-  resolutionInspectionStatusSchema,
-} from "@/api/http/governance/resolution-input"
+import { resolutionInspectionInputSchema } from "@/api/http/governance/resolution-inspection-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -12,6 +9,9 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { RecordResolutionInspection } from "@open-base/core/governance/resolution/application/record-resolution-inspection"
 import { ResolutionInspectionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-inspection.repository"
+
+/** 閲覧と謄写の請求の状態。 */
+const resolutionInspectionStatusSchema = z.enum(["received", "complied", "refused"])
 
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),

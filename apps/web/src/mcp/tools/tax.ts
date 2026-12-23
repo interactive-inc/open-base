@@ -1,10 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { jsonResult } from "@/mcp/lib/json-result"
-import { readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { taxLineRules } from "@open-base/core/accounting/tax/lib/tax-line-rules"
-import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/tax-deduction-input-rules"
+import { taxCalculationInputSchema } from "@/api/http/accounting/tax-calculation-input"
+import { taxDeductionInputSchema } from "@/api/http/accounting/tax-deduction-input"
 import { taxProfileInputSchema } from "@/api/http/accounting/tax-profile-input"
 
 /** 消費税の規則、登録情報、税額と控除の割合の計算。申告書は作らず、特例の選択や課税区分の判定もしない。 */
@@ -19,14 +19,14 @@ export function registerTaxTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/taxes/profiles", { query })),
   )
   server.tool(
     "tax_profile_save",
     "Register, update, correct or void a consumption tax profile only with explicit user intent. Record registration numbers exactly as confirmed on the public registry; never guess them. Updates keep past registration periods; fix past periods with a correction. Expected revision 0 registers a profile. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: taxProfileInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/accounting/taxes/profiles", {
@@ -39,8 +39,8 @@ export function registerTaxTools(server: McpServer) {
   server.tool(
     "tax_calculate",
     "Calculate consumption tax for one invoice without saving anything. Each line needs its tax category and the transaction date that fixes the rate (delivery, service completion, or the original sale for returns). Tax is rounded once per rate. Omit rounding to use your company profile. The user decides categories and transitional measures; this tool does not judge them.",
-    taxLineRules.invoiceTaxRequestSchema.shape,
-    readOnly,
+    taxCalculationInputSchema.shape,
+    toolAnnotations.readOnly,
     async (body) =>
       jsonResult(
         await apiRequest("/accounting/taxes/calculations", { method: "POST", json: body }),
@@ -49,8 +49,8 @@ export function registerTaxTools(server: McpServer) {
   server.tool(
     "tax_deduction",
     "Show the deductible ratio of one purchase by its transaction date without saving anything. Pass a counterparty ID to judge the supplier's registration from its tax profile, or pass registered or unregistered. Unregistered suppliers need the taxable period start and prior purchases from that supplier in the period. Never suggests transactions to lower tax.",
-    taxDeductionInputRules.taxDeductionRequestSchema.shape,
-    readOnly,
+    taxDeductionInputSchema.shape,
+    toolAnnotations.readOnly,
     async (body) =>
       jsonResult(await apiRequest("/accounting/taxes/deductions", { method: "POST", json: body })),
   )
@@ -61,7 +61,7 @@ export function registerTaxTools(server: McpServer) {
       on: z.iso.date().optional(),
       period_starts_on: z.iso.date().optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/taxes/rules", { query })),
   )
 }

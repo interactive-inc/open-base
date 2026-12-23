@@ -1,87 +1,8 @@
-import { type CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import {
-  type OrganizationUnitPeriod,
-  type OrganizationUnitSnapshot,
-} from "@open-base/core/company/organization/lib/organization-unit"
-import {
-  type OrgAssignmentPeriod,
-  type OrgResponsibilityPeriod,
-  type WorkforceSchedule,
-} from "@open-base/core/company/workforce/lib/workforce-schedule"
-import {
-  type OrganizationUnitId,
-  type PersonnelActionId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
-import { type OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
-import { type CompanyPermissionKey } from "@open-base/core/company/workforce/lib/company-permission-key"
-import { type CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import { type CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-
-type OrganizationUnitIdentity = Readonly<{
-  id: OrganizationUnitId
-  createdAt: number
-}>
-
-type EvidenceReference = Readonly<{
-  context: string
-  kind: string
-  id: string
-  version: string
-}>
-
-export type OrganizationChangeSet = Readonly<{
-  operationId: PersonnelActionId
-  expectedRevision: number
-  asOf: CalendarDate
-  recordedAt: number
-  actorAccountId: string
-  reason: string
-  evidenceReferences: ReadonlyArray<EvidenceReference>
-  organizationUnits: ReadonlyArray<OrganizationUnitIdentity>
-  unitPeriods: ReadonlyArray<OrganizationUnitPeriod>
-  assignments: ReadonlyArray<OrgAssignmentPeriod>
-  responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
-}>
-
-export type WorkforceSnapshotReadResult =
-  | Readonly<{ ok: true; schedules: ReadonlyArray<WorkforceSchedule> }>
-  | Readonly<{ ok: false; cause: unknown }>
-
-export type WorkforceSnapshotReadPort = {
-  readAllSnapshot(asOf?: CalendarDate): Promise<WorkforceSnapshotReadResult>
-}
-
-export type OrganizationUnitSnapshotReadResult =
-  | Readonly<{ ok: true; snapshot: OrganizationUnitSnapshot }>
-  | Readonly<{ ok: false; cause: unknown }>
-
-export type OrganizationRevisionReadResult =
-  | Readonly<{ ok: true; revision: number }>
-  | Readonly<{ ok: false; cause: unknown }>
-
-export type OrganizationUnitReadPort = {
-  readSnapshot(asOf: CalendarDate): Promise<OrganizationUnitSnapshotReadResult>
-  readRevision(): Promise<OrganizationRevisionReadResult>
-}
-
-type OrganizationChangeServiceResult =
-  | Readonly<{ kind: "applied"; revision: number; replayed: boolean }>
-  | Readonly<{ kind: "conflict"; actualRevision: number }>
-  | Readonly<{ kind: "operation_conflict" }>
-  | Readonly<{ kind: "invalid"; error: OrganizationChangeValidationError }>
-  | Readonly<{ kind: "unavailable"; cause: unknown }>
-
-export type ValidateOrganizationChangeResult =
-  | Readonly<{ kind: "valid"; resultingRevision: number }>
-  | Exclude<OrganizationChangeServiceResult, Readonly<{ kind: "applied" }>>
-
-export type OrganizationChangeReadPorts = Readonly<{
-  organization: OrganizationUnitReadPort
-  workforce: WorkforceSnapshotReadPort
-}>
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 type Props = Readonly<{
-  resourceTypes: readonly CompanyResourceType[]
+  resourceTypes: readonly ResourceRevisionValue["type"][]
 }>
 
 export class OrganizationChangeValue {
@@ -97,7 +18,7 @@ export class OrganizationChangeValue {
    * 写像の無い種別は専用の書込経路だけで扱い、組織変更では拒否する。
    */
   private static readonly organizationChangePermissions: Readonly<
-    Partial<Record<CompanyResourceType, ReadonlyArray<CompanyPermissionKey>>>
+    Partial<Record<ResourceRevisionValue["type"], CompanyActorValue["permissions"]>>
   > = Object.freeze({
     "legal-entity": ["org:write"],
     "company-profile": ["org:write"],

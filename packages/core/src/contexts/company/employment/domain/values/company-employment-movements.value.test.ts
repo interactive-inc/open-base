@@ -1,12 +1,12 @@
 import { expect, test } from "vitest"
 import { CompanyEmploymentMovementsValue } from "@open-base/core/company/employment/domain/values/company-employment-movements.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-function employment(id: string, startsOn: string, endsOn: string | null): ResourceRevisionInput {
+function employment(id: string, startsOn: string, endsOn: string | null): CompanyResourceDraft {
   return {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "employment",
     id,
     revision: 1,
@@ -20,7 +20,7 @@ function employment(id: string, startsOn: string, endsOn: string | null): Resour
     },
   }
 }
-function count(histories: ReadonlyArray<ReadonlyArray<ResourceRevisionInput>>) {
+function count(histories: ReadonlyArray<ReadonlyArray<CompanyResourceDraft>>) {
   return CompanyEmploymentMovementsValue.create({
     histories,
     from: "2026-05-16",

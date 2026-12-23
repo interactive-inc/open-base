@@ -19,12 +19,9 @@ import { requestContextMiddleware } from "@/api/http/middlewares/request-context
 import { factory } from "@/api/http/factory"
 import { auditNoStore } from "@/api/http/middlewares/audit-no-store"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import {
-  CompanyActorValue,
-  type CompanyCapability,
-} from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { toCompanyActorGrants } from "@/api/http/company/to-company-actor-grants"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** CORS_ORIGIN 未設定時に許可するローカル開発用 Origin。 */
 const defaultAllowedOrigins = [
@@ -125,7 +122,7 @@ const companyActorMiddleware = factory.createMiddleware(async (c, next) => {
     CompanyActorValue.restore({
       accountId: String(session.accountId),
       employeeId: session.employeeId === null ? null : String(session.employeeId),
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities,
       permissions,
     }),
@@ -137,7 +134,7 @@ const companyActorMiddleware = factory.createMiddleware(async (c, next) => {
 const companyAuthenticationMiddleware = factory.createMiddleware(async (c, next) => {
   if (c.req.path === "/company/bootstrap" && c.req.method === "POST") {
     await authenticateSystemBearer(c)
-    const capabilities: CompanyCapability[] = []
+    const capabilities: CompanyActorValue["capabilities"][number][] = []
     if (c.var.permissions.has("system:admin")) {
       capabilities.push("company:admin")
     }
@@ -146,7 +143,7 @@ const companyAuthenticationMiddleware = factory.createMiddleware(async (c, next)
       CompanyActorValue.restore({
         accountId: String(c.var.userId),
         employeeId: null,
-        organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+        organizationIds: [CompanyOrganizationIdValue.DEFAULT],
         capabilities,
       }),
     )

@@ -1,11 +1,13 @@
 import { expect, test } from "vitest"
 import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/organization/domain/services/consolidate-company-procedure-candidates.service"
-import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/organization/domain/values/company-procedure-step-snapshot.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/organization/domain/values/workflow-step-candidate-snapshot.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const primary: WorkflowStepCandidateSnapshot = {
-  employeeId: restoreOpaqueWorkforceId("employee", "employee:reviewer"),
+  employeeId: WorkforceIdValue.restoreOpaque("employee", "employee:reviewer"),
   accountId: zAccountId.parse("3c9d7e5f-1a2b-4c3d-8e4f-5a6b7c8d9e0f"),
   source: "primary",
   selectorsJson: JSON.stringify([

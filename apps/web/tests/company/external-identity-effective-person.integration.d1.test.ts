@@ -5,7 +5,7 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test.each([false, true])(
   "将来の人物改訂と過去会社版を保持して現在情報を同期する: 監査失敗=%s",
@@ -14,7 +14,7 @@ test.each([false, true])(
     expect((await c.application.execute(c.input)).kind).toBe("applied")
     const repository = new RevisionFixture({ database: c.database })
     const people = await repository.findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["person"],
     })
     if (!people.ok || people.resources[0] === undefined) {
@@ -55,7 +55,7 @@ test.each([false, true])(
     const beforeRevision = c.input.expectedRevision + 3
     const read = async (date: string, organizationRevision?: number) => {
       const result = await repository.findMany({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         types: ["person"],
         ids: [person.id],
         effectiveOn: CalendarDateValue.restore(date),
@@ -90,7 +90,7 @@ test.each([false, true])(
       expect(
         await c.database
           .prepare(
-            `SELECT revision FROM company_organizations WHERE id='${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+            `SELECT revision FROM company_organizations WHERE id='${CompanyOrganizationIdValue.DEFAULT}'`,
           )
           .first<number>("revision"),
       ).toBe(beforeRevision)

@@ -2,30 +2,22 @@ import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { personNoteRevisions as notes } from "@open-base/core/database/schema/external/person"
-import type { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { PersonNoteChangeValue } from "@open-base/core/external/person/domain/values/person-note-change.value"
+import { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const id = z.uuid().lowercase()
-const revision = z.number().int().min(0).max(2147483646)
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(3000).optional()
-
 /** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: revision,
-  person_id: id,
-  body: z.string().trim().min(1).max(10000),
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  person_id: z.string(),
+  body: z.string(),
   status: z.enum(["active", "retracted"]),
-  reason,
+  reason: z.string().optional(),
 })
 
-export type PersonNoteRecord = z.infer<typeof recordSchema>
-
 const storage = { table: notes, target: "person_note" }
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type PersonNoteQuery = Omit<CatalogQuery, "search">
 
@@ -34,7 +26,7 @@ export class PersonNoteRepository {
 
   /** 人物のメモを一覧する。本文で検索しない。読んだメモの識別子と版だけを監査に残す。 */
   list(personId: string, query: PersonNoteQuery) {
-    return this.c.var.revisions.read<PersonNoteRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -52,25 +44,14 @@ export class PersonNoteRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   save(note: PersonNoteEntity, key: string) {
-    const command = {
-      id: note.id,
-      expected_revision: note.baseRevision,
-      person_id: note.personId,
-      body: note.body,
-      status: note.status,
-      reason: note.reason,
-    }
-
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(note),
       key,
     })
   }
@@ -81,6 +62,23 @@ export class PersonNoteRepository {
       id: command.id,
       expected_revision: command.expected_revision,
       owner: sql`json_extract(${notes.snapshotJson}, '$.person_id') = ${personId}`,
+    })
+  }
+
+  private toRow(note: PersonNoteEntity): z.infer<typeof rowSchema> {
+    return {
+      id: note.id,
+      expected_revision: note.version.expected_revision,
+      person_id: note.version.person_id,
+      body: note.version.body,
+      status: note.version.status,
+      reason: note.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new PersonNoteEntity({
+      version: new PersonNoteChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
     })
   }
 }

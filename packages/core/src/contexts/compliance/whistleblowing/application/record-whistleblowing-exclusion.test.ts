@@ -8,9 +8,7 @@ import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { WhistleblowingExclusionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-exclusion.repository"
-import { type WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
-import { type WhistleblowingStatus } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
-import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import type { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 import { expect, test } from "vitest"
 import { RecordWhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-exclusion"
 import {
@@ -22,33 +20,26 @@ import {
   designationOf,
   designee,
   proposer,
-  reportId,
   failureOf,
+  exclusionOf,
+  savedDesignationOf,
+  savedExclusionOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
-type WhistleblowingReportState = Readonly<{
-  kind: WhistleblowingKind
-  status: WhistleblowingStatus
-  revision: number
-}>
+type WhistleblowingReportState = Extract<
+  Awaited<ReturnType<WhistleblowingReportRevisionRepository["readState"]>>,
+  { status: string }
+>
 
-const exclusion: Readonly<WhistleblowingExclusionValue> = {
-  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  expected_revision: 0,
-  report_id: reportId,
-  employee_id: designee,
-  basis: "recorded",
-  status: "excluded",
-  reason: "Close relation to the matter.",
-}
+const exclusion = exclusionOf()
 
 const human = { handler: handlerOf(proposer), decidedByHuman: true }
 
 function fake(
   state: {
     report?: WhistleblowingReportState | null
-    current?: { snapshot: Readonly<WhistleblowingExclusionValue>; revision: number } | null
-    replay?: { snapshot: Readonly<WhistleblowingExclusionValue>; revision: number }
+    current?: Readonly<WhistleblowingExclusionValue>
+    replay?: Readonly<WhistleblowingExclusionValue>
     open?: boolean
   } = {},
 ) {
@@ -63,7 +54,10 @@ function fake(
           : state.report,
     }),
     exclusionsRepository: repositoryFake(WhistleblowingExclusionRepository, {
-      load: async () => ({ replay: state.replay ?? null, current: state.current ?? null }),
+      load: async () => ({
+        replay: state.replay ? savedExclusionOf(state.replay) : null,
+        current: state.current ? savedExclusionOf(state.current) : null,
+      }),
       hasOpen: async () => state.open ?? false,
       save: async (entity: WhistleblowingExclusionEntity) => {
         saved.push(entity)
@@ -75,7 +69,7 @@ function fake(
     designationReadAdapter: repositoryFake(WhistleblowingDesignationReadAdapter, {
       latestFor: async (employeeId) => {
         designated.push(employeeId)
-        return [designationOf()]
+        return [savedDesignationOf(designationOf())]
       },
     }),
   }
@@ -99,7 +93,7 @@ test("ほかの担当者を外し、読んだ版を渡して保存する", async
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
-  const replay = { snapshot: exclusion, revision: 1 }
+  const replay = exclusion
   expect(
     await new RecordWhistleblowingExclusion(unitContext, {
       ...fake({ replay }).context,
@@ -129,7 +123,7 @@ test("見つからない通報、古い版、外したままの記録、別の�
   expect(
     failureOf(
       await new RecordWhistleblowingExclusion(unitContext, {
-        ...fake({ current: { snapshot: exclusion, revision: 1 } }).context,
+        ...fake({ current: exclusion }).context,
         ...dependencies,
       }).execute({ ...exclusion, key: "key", ...human }),
     ),
@@ -146,10 +140,7 @@ test("見つからない通報、古い版、外したままの記録、別の�
     failureOf(
       await new RecordWhistleblowingExclusion(unitContext, {
         ...fake({
-          current: {
-            snapshot: { ...exclusion, report_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" },
-            revision: 1,
-          },
+          current: { ...exclusion, report_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" },
         }).context,
         ...dependencies,
       }).execute({ ...exclusion, expected_revision: 1, status: "lifted", key: "key", ...human }),
@@ -158,9 +149,8 @@ test("見つからない通報、古い版、外したままの記録、別の�
 })
 
 test("取り消しは外された本人には許さず、ほかの担当者には許す", async () => {
-  const current = { snapshot: exclusion, revision: 1 }
   const lifted = { ...exclusion, expected_revision: 1, status: "lifted" as const }
-  const { context, dependencies } = fake({ current })
+  const { context, dependencies } = fake({ current: exclusion })
   expect(
     failureOf(
       await new RecordWhistleblowingExclusion(unitContext, {

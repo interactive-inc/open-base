@@ -1,10 +1,8 @@
-import {
-  ResourceRevisionValue,
-  type ResourceRevisionInput,
-} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
-type HistoricalResource = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
+type HistoricalResource = CompanyResourceDraft & Readonly<{ correctsRevision?: number | null }>
 type Props = Readonly<{
   resources: ReadonlyArray<ResourceRevisionValue>
 }>

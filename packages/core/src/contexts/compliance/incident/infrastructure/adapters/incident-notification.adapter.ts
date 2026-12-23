@@ -1,11 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
-import type { IncidentDeadlineKind } from "@open-base/core/compliance/incident/lib/reporting-input-rules"
 
-export type IncidentReminder = Readonly<{
+type IncidentReminder = Readonly<{
   incidentId: string
   revision: number
-  deadline: IncidentDeadlineKind
+  deadline: "preliminary" | "final" | "gdpr"
   dueOn: string
   accountId: string
   publicationKey: string

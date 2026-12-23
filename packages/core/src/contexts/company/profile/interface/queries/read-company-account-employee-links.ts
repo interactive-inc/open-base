@@ -1,11 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { AccountEmployeeLink } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { z } from "zod"
+import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/values/account-employee-link.value"
 
 type Query = Readonly<{
   accountIds?: ReadonlyArray<string>
@@ -95,8 +95,8 @@ export class ReadCompanyAccountEmployeeLinks {
 
       return parsed.data.map((row) =>
         Object.freeze({
-          accountId: restoreOpaqueWorkforceId("system_account", row.account_id),
-          employeeId: restoreOpaqueWorkforceId("employee", row.employee_id),
+          accountId: WorkforceIdValue.restoreOpaque("system_account", row.account_id),
+          employeeId: WorkforceIdValue.restoreOpaque("employee", row.employee_id),
         }),
       )
     } catch (cause) {

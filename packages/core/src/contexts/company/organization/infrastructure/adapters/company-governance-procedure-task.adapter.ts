@@ -1,13 +1,15 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type {
-  CompanyGovernanceAuthorityQualification,
-  CompanyGovernanceAuthorityResolution,
-} from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
+import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { z } from "zod"
+
+type Qualification =
+  CompanyGovernanceAuthorityResolution["candidates"][number]["qualifications"][number]
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type Command = Readonly<{
   resolution: CompanyGovernanceAuthorityResolution
@@ -23,9 +25,7 @@ export class CompanyGovernanceProcedureTaskAdapter {
     Object.freeze(this)
   }
 
-  async prepare(
-    command: Command,
-  ): Promise<StartSystemProcedureTask | CompanyGovernanceAuthorityError> {
+  async prepare(command: Command): Promise<ResolvedDecisionTask | CompanyGovernanceAuthorityError> {
     if (
       !Number.isSafeInteger(command.criterionIndex) ||
       command.criterionIndex < 0 ||
@@ -68,7 +68,7 @@ export class CompanyGovernanceProcedureTaskAdapter {
       return this.invalid()
     }
 
-    const taskCandidates: StartSystemProcedureTask["candidates"][number][] = []
+    const taskCandidates: ResolvedDecisionTask["candidates"][number][] = []
 
     for (const value of candidates) {
       const accountId = zAccountId.safeParse(value.candidate.accountId)
@@ -94,10 +94,6 @@ export class CompanyGovernanceProcedureTaskAdapter {
 
       const digest = await ProposalDigestValue.create(evidence)
 
-      if (digest instanceof Error) {
-        return this.invalid()
-      }
-
       taskCandidates.push({
         accountId: accountId.data,
         source: "primary",
@@ -105,7 +101,7 @@ export class CompanyGovernanceProcedureTaskAdapter {
         evidenceKind: "governance-authority",
         evidenceId: `${command.resolution.snapshot.organizationRevision}:${command.criterionIndex}:${value.candidate.accountId}`,
         evidenceVersion: String(command.resolution.snapshot.organizationRevision),
-        eligibilityDigest: digest.toString(),
+        eligibilityDigest: digest.value,
         eligibleFrom: null,
         resolvedAt: command.openedAt,
       })
@@ -142,17 +138,13 @@ export class CompanyGovernanceProcedureTaskAdapter {
   }
 
   private resolveCollectiveDecision(
-    qualifications: ReadonlyArray<CompanyGovernanceAuthorityQualification>,
-  ):
-    | CompanyGovernanceAuthorityQualification["collectiveDecision"]
-    | CompanyGovernanceAuthorityError {
+    qualifications: ReadonlyArray<Qualification>,
+  ): Qualification["collectiveDecision"] | CompanyGovernanceAuthorityError {
     const collectiveQualifications = qualifications.filter(
       (
         qualification,
-      ): qualification is CompanyGovernanceAuthorityQualification & {
-        collectiveDecision: NonNullable<
-          CompanyGovernanceAuthorityQualification["collectiveDecision"]
-        >
+      ): qualification is Qualification & {
+        collectiveDecision: NonNullable<Qualification["collectiveDecision"]>
       } => qualification.collectiveDecision !== null,
     )
 

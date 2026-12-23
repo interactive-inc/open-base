@@ -1,10 +1,8 @@
 import { ForbiddenError, UnprocessableError } from "@open-base/core/lib/errors"
-import type { z } from "zod"
 import { ReferenceQuery } from "@open-base/core/app/collection/interface/queries/reference-query"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
-import type { appSearch } from "@open-base/core/app/collection/interface/queries/app-search"
-import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { AppDefinitionValue } from "@open-base/core/app/collection/domain/values/app-definition.value"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-actor.value"
 import {
   collectionPublications,
   collectionRecords,
@@ -15,12 +13,43 @@ import { sql, type SQL } from "drizzle-orm"
 type SearchOptions = Readonly<{
   actor: AppActor
   employeeDate?: CalendarDate | null
-  extensionSource?: string | undefined
+  extensionSource?: SQL | undefined
 }>
 
 type Props = Readonly<{
-  query: z.infer<typeof appSearch>
-  definition: z.infer<typeof collectionRules.appDefinition>
+  query: Readonly<{
+    appId: string
+    collectionId: string
+    standard?:
+      | Readonly<{
+          orderByName?: "asc" | "desc" | undefined
+          name?: string | undefined
+          status?: "active" | "inactive" | undefined
+        }>
+      | undefined
+    references?:
+      | readonly Readonly<{
+          field: string
+          display: string
+          contains?: string | undefined
+          order?: "asc" | "desc" | undefined
+        }>[]
+      | undefined
+    occupancy?:
+      | Readonly<{ collectionId: string; field: string; occupied?: boolean | undefined }>
+      | undefined
+    recordId?: string | undefined
+    state: "active" | "closed" | "void"
+    filters: readonly Readonly<{
+      field: string
+      operator: "eq" | "contains" | "gte" | "lte" | "missing" | "cleared"
+      value?: string | number | boolean | undefined
+    }>[]
+    sort?: Readonly<{ field: string; direction: "asc" | "desc" }> | undefined
+    limit: number
+    offset: number
+  }>
+  definition: AppDefinitionValue
   version: number
 }>
 
@@ -35,7 +64,7 @@ export class CompileRecordSearch {
   }
   execute(props: Props) {
     const organizationId = this.options.actor.organizationId
-    const collection = props.definition.collections.find((c) => c.id === props.query.collectionId)
+    const collection = props.definition.findCollection(props.query.collectionId)
 
     if (
       !collection ||
@@ -154,10 +183,8 @@ export class CompileRecordSearch {
     let occupancy = sql`NULL`
 
     if (props.query.occupancy) {
-      const collectionId = props.query.occupancy.collectionId
-      const field = props.query.occupancy.field
-      const source = props.definition.collections.find((c) => c.id === collectionId)
-      const reference = source?.fields.find((f) => f.id === field)
+      const source = props.definition.findCollection(props.query.occupancy.collectionId)
+      const reference = source?.findField(props.query.occupancy.field)
 
       if (
         !reference ||
@@ -169,7 +196,7 @@ export class CompileRecordSearch {
         return new ForbiddenError("", "forbidden")
       }
 
-      occupancy = sql`EXISTS (SELECT 1 FROM ${collectionValues} v WHERE v.organization_id=r.organization_id AND v.app_id=r.app_id AND v.collection_id=${collectionId} AND v.field_id=${field} AND v.claim=json_quote(r.record_id))`
+      occupancy = sql`EXISTS (SELECT 1 FROM ${collectionValues} v WHERE v.organization_id=r.organization_id AND v.app_id=r.app_id AND v.collection_id=${props.query.occupancy.collectionId} AND v.field_id=${props.query.occupancy.field} AND v.claim=json_quote(r.record_id))`
 
       if (props.query.occupancy.occupied !== undefined) {
         conditions.push(sql`${occupancy}=${props.query.occupancy.occupied ? 1 : 0}`)
@@ -217,10 +244,7 @@ export class CompileRecordSearch {
     b.revision as standard_revision,b.name AS base_name,b.status AS base_status,json_object('name',b.name,'status',b.status,'revision',b.revision) AS standard,
     coalesce(x.values_json,'{}') AS values_json,coalesce(x.revision,0) AS revision,coalesce(x.version,${props.version}) AS version,
     coalesce(x.state,'active') AS state,x.created_at,x.ended_at
-    FROM (${
-      // 拡張の列は所有者が公開する固定の問い合わせで、外から来た値を含まない。
-      sql.raw(this.options.extensionSource)
-    }) b LEFT JOIN ${collectionRecords} x ON x.organization_id=${organizationId} AND x.app_id=${props.query.appId} AND x.collection_id=${collection.id} AND x.record_id=b.record_id)`
+    FROM (${this.options.extensionSource}) b LEFT JOIN ${collectionRecords} x ON x.organization_id=${organizationId} AND x.app_id=${props.query.appId} AND x.collection_id=${collection.id} AND x.record_id=b.record_id)`
       : collectionRecords
 
     const statement = sql`${refs.prefix}${this.options.extensionSource ? sql`SELECT r.standard_revision,r.standard,` : sql`SELECT NULL AS standard,`}${refs.select} AS expanded,r.created_at,r.ended_at,r.record_id,r.values_json,r.revision,r.state,r.version,${occupancy} AS occupied FROM ${source} r ${refs.joins} WHERE ${sql.join(conditions, sql` AND `)} ORDER BY ${order} LIMIT ${props.query.limit + 1} OFFSET ${props.query.offset}`

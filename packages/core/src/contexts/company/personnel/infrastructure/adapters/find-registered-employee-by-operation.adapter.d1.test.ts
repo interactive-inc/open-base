@@ -4,7 +4,7 @@ import { InitialAccountProfile } from "@open-base/core/company/profile/interface
 import { FindRegisteredEmployeeByOperationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-registered-employee-by-operation.adapter"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 async function createDatabase(): Promise<D1Database> {
   const database = await createLocalD1Database({ schema: "" })
@@ -30,11 +30,11 @@ async function createDatabase(): Promise<D1Database> {
   await execSql(
     database,
     `INSERT INTO company_resource_revisions VALUES
-    ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee', 'employee-1', 1, 'initial-workforce:action-1',
+    ('${CompanyOrganizationIdValue.DEFAULT}', 'employee', 'employee-1', 1, 'initial-workforce:action-1',
       '{"personId":"person:employee-1","employeeCode":"E900"}'),
-    ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:employee-1', 1, 'initial-workforce:action-1',
+    ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:employee-1', 1, 'initial-workforce:action-1',
       '{"officialName":"Example Person","email":null,"phone":null}'),
-    ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:employee-1', 2, 'rename',
+    ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:employee-1', 2, 'rename',
       '{"officialName":"Renamed Person","email":null,"phone":null}')`,
   )
   await execSql(
@@ -76,7 +76,7 @@ test("表示名の初期保存は作成時刻と更新時刻へ同じ時刻を�
   const database = await createDatabase()
   await database.batch([
     new InitialAccountProfile(createContext(database)).prepare({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       accountId: "d5858208-e680-4db8-a05d-8bf4f900c24e",
       displayName: "Example Person",
       at: 1234,
@@ -88,7 +88,7 @@ test("表示名の初期保存は作成時刻と更新時刻へ同じ時刻を�
       .prepare("SELECT * FROM company_account_profiles")
       .first<Record<string, unknown>>(),
   ).toEqual({
-    organization_id: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organization_id: CompanyOrganizationIdValue.DEFAULT,
     account_id: "d5858208-e680-4db8-a05d-8bf4f900c24e",
     display_name: "Example Person",
     created_at: 1234,

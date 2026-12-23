@@ -1,8 +1,8 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import type { AffiliationNoteRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { AffiliationNoteChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-note-change.value"
 import { AffiliationNoteEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-note.entity"
 
 type Deps = Readonly<{
@@ -33,15 +33,24 @@ export class RecordAffiliationNote {
   }
 
   async execute(props: Props) {
+    const command = new AffiliationNoteChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      affiliation_id: props.affiliation_id,
+      body: props.body,
+      status: props.status,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.notesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const note = AffiliationNoteEntity.change(loaded.latest, omitKeys(props, ["key"]))
+    const note = loaded.latest ? loaded.latest.change(command) : AffiliationNoteEntity.open(command)
 
     if (note instanceof ApplicationError) {
       return note

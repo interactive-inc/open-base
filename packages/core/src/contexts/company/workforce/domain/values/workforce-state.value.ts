@@ -1,16 +1,15 @@
-import { workforcePeriod } from "@open-base/core/company/workforce/lib/workforce-period"
 import { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
-import type {
-  OrgAssignmentPeriod,
-  OrgResponsibilityPeriod,
-  WorkforceLifecycleSchedule,
-} from "@open-base/core/company/workforce/lib/workforce-schedule"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { EmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
-import type { EmployeeId, EmploymentId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import type { WorkforcePeriod } from "@open-base/core/company/workforce/domain/values/workforce-period.value"
+import type { WorkforceScheduleValue } from "@open-base/core/company/workforce/domain/values/workforce-schedule.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EmploymentStatus } from "@open-base/core/company/employment/domain/values/employment-status.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { EmploymentId } from "@open-base/core/company/kernel/domain/values/employment-id.value"
 
-export type WorkforceStateProps = Readonly<{
+type Props = Readonly<{
   employeeId: EmployeeId
   asOf: CalendarDate
   status: EmploymentStatus
@@ -19,7 +18,6 @@ export type WorkforceStateProps = Readonly<{
   concurrentAssignments: ReadonlyArray<OrgAssignmentPeriod>
   responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
 }>
-type Props = WorkforceStateProps
 
 /** 一人のEmployeeについて、同一基準日時点で確定したWorkforce状態。 */
 export class WorkforceStateValue {
@@ -35,7 +33,7 @@ export class WorkforceStateValue {
     return Object.freeze({ ...period })
   }
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
     this.employeeId = props.employeeId
     this.asOf = props.asOf
     this.status = props.status
@@ -59,9 +57,9 @@ export class WorkforceStateValue {
 
   /** 正規化済みscheduleから、半開区間の基準日時点状態を決定的に解決する。 */
   static resolve(
-    schedule: WorkforceLifecycleSchedule,
+    schedule: WorkforceScheduleValue,
     asOf: CalendarDate,
-  ): WorkforceStateProps | WorkforceStateResolutionError {
+  ): WorkforceStateValue | WorkforceStateResolutionError {
     const employments = schedule.employments.filter((period) => !period.isVoid)
 
     const currentEmployments = employments.filter((period) =>
@@ -115,7 +113,7 @@ export class WorkforceStateValue {
           period.employmentId === employment.employmentId &&
           new HalfOpenPeriod(period).containsDate(asOf),
       )
-      .sort(workforcePeriod.compareWorkforcePeriods)
+      .sort(WorkforceStateValue.comparePeriods)
 
     const primaryAssignments = assignments.filter(
       (assignment) => assignment.assignmentType === "PRIMARY",
@@ -141,22 +139,26 @@ export class WorkforceStateValue {
             period.employmentId === employment.employmentId &&
             new HalfOpenPeriod(period).containsDate(asOf),
         )
-        .sort(workforcePeriod.compareWorkforcePeriods),
+        .sort(WorkforceStateValue.comparePeriods),
     })
   }
 
-  static isEligible(state: WorkforceStateProps | undefined): state is WorkforceStateProps {
-    return (
-      state !== undefined &&
-      state.employmentId !== null &&
-      (state.status === "ACTIVE" || state.status === "ON_LEAVE")
-    )
+  /** 組織上の判断に加われる状態か。休職中も在籍に数える。 */
+  get isEligible(): boolean {
+    return this.employmentId !== null && (this.status === "ACTIVE" || this.status === "ON_LEAVE")
   }
 
-  static assignments(state: WorkforceStateProps): ReadonlyArray<OrgAssignmentPeriod> {
+  /** 主務を先頭にした全ての所属。 */
+  get assignments(): ReadonlyArray<OrgAssignmentPeriod> {
     return [
-      ...(state.primaryAssignment === null ? [] : [state.primaryAssignment]),
-      ...state.concurrentAssignments,
+      ...(this.primaryAssignment === null ? [] : [this.primaryAssignment]),
+      ...this.concurrentAssignments,
     ]
+  }
+
+  private static comparePeriods(this: void, left: WorkforcePeriod, right: WorkforcePeriod): number {
+    return (
+      left.startsOn.localeCompare(right.startsOn) || left.periodId.localeCompare(right.periodId)
+    )
   }
 }

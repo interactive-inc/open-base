@@ -1,18 +1,10 @@
-import {
-  ResourceRevisionValue,
-  type ResourceRevisionInput,
-} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-export type CompanyResourceCorrection = Readonly<{
-  type: ResourceRevisionInput["type"]
-  id: string
-  revision: number
-  correctsRevision: number
-}>
-
-export type CompanyChangeInput = Readonly<{
+type Draft = Readonly<{
   commandId: string
   expectedRevision: number
   actorAccountId: string
@@ -20,11 +12,13 @@ export type CompanyChangeInput = Readonly<{
   recordedAt: number
   evidenceReferences?: ReadonlyArray<EvidenceReference>
   corrections?: ReadonlyArray<CompanyResourceCorrection>
-  resources: ReadonlyArray<ResourceRevisionInput>
+  resources: ReadonlyArray<CompanyResourceDraft>
 }>
-type Props = Omit<CompanyChangeInput, "resources"> &
+
+type Props = Omit<Draft, "resources"> &
   Readonly<{ resources: ReadonlyArray<ResourceRevisionValue> }>
 
+/** 一つのコマンドで会社台帳に足す版の組。訂正には根拠を求め、どの会社版を前提にしたかを持つ。 */
 export class CompanyChangeValue {
   readonly #organizationId: string
   readonly commandId: string
@@ -66,7 +60,7 @@ export class CompanyChangeValue {
 
   matches(
     action: "create" | "update" | "delete",
-    types: readonly ResourceRevisionInput["type"][],
+    types: readonly ResourceRevisionValue["type"][],
   ): boolean {
     if (action !== "create" && action !== "update" && action !== "delete") {
       return false
@@ -80,19 +74,17 @@ export class CompanyChangeValue {
     )
   }
 
-  static create(props: CompanyChangeInput): CompanyChangeValue | CompanyResourceValidationError {
+  static create(props: Draft): CompanyChangeValue | CompanyResourceValidationError {
     return CompanyChangeValue.validate(props, false)
   }
 
   /** 一つの確定事実が持つ連続した資源版を、同じ会社版へ保存する。 */
-  static createHistoryBatch(
-    props: CompanyChangeInput,
-  ): CompanyChangeValue | CompanyResourceValidationError {
+  static createHistoryBatch(props: Draft): CompanyChangeValue | CompanyResourceValidationError {
     return CompanyChangeValue.validate(props, true)
   }
 
   private static validate(
-    props: CompanyChangeInput,
+    props: Draft,
     historyBatch: boolean,
   ): CompanyChangeValue | CompanyResourceValidationError {
     if (

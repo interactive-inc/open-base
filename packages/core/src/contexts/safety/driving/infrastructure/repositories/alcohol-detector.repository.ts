@@ -3,30 +3,21 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { drivingDetectorRevisions as records } from "@open-base/core/database/schema/safety/driving"
-import type { AlcoholDetectorEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-detector.entity"
+import { AlcoholDetectorEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-detector.entity"
+import { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_detector" }
 
-const id = z.uuid().lowercase()
-
-const revision = z.number().int().min(0).max(2147483646)
-
-const text = (max: number) => z.string().trim().min(1).max(max)
-
-/** 保存した一つの版。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: revision,
-  label: text(100),
-  home_base: text(200),
+/** 保存した版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  label: z.string(),
+  home_base: z.string(),
   status: z.enum(["in_use", "retired"]),
-  reason: text(1000).nullable(),
+  reason: z.string().nullable(),
 })
-
-type AlcoholDetectorRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** アルコール検知器の版。読んだ識別子と版をSystemの監査に残す。 */
 export class AlcoholDetectorRepository {
@@ -45,7 +36,7 @@ export class AlcoholDetectorRepository {
     const filter = query.homeBase
     const page = omitKeys(query, ["homeBase"])
 
-    return this.c.var.revisions.read<AlcoholDetectorRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -62,7 +53,7 @@ export class AlcoholDetectorRepository {
     const replay = (await this.c.var.revisions.load(records, { id, key, compare: "latest" })).replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
@@ -70,10 +61,10 @@ export class AlcoholDetectorRepository {
   /** 最新の版。記録が無ければ null。 */
   async readState(id: string) {
     const rows = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${records}
+          sql`SELECT snapshot_json FROM ${records}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -82,7 +73,7 @@ export class AlcoholDetectorRepository {
 
     const row = rows?.results[0]
 
-    return row ? { detector: parse(row), revision: row.revision } : null
+    return row ? this.restore(row.snapshot_json) : null
   }
 
   save(record: AlcoholDetectorEntity, key: string) {
@@ -96,5 +87,12 @@ export class AlcoholDetectorRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return AlcoholDetectorEntity.from(
+      new AlcoholDetectorChangeValue(rowSchema.parse(JSON.parse(snapshotJson))),
+    )
   }
 }

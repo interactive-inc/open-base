@@ -1,18 +1,24 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
-import {
-  expectedRevision,
-  idempotencyKey,
-  intentNote,
-  numericText,
-  organizationId,
-  stepUpNote,
-  stepUpToken,
-} from "@/mcp/lib/tool-inputs"
-import { companyListQuery } from "@/mcp/lib/company-inputs"
+import { idempotencyKey } from "@/mcp/lib/idempotency-key"
+import { intentNote } from "@/mcp/lib/intent-note"
+import { numericText } from "@/mcp/lib/numeric-text"
+import { organizationId } from "@/mcp/lib/organization-id"
+import { stepUpNote } from "@/mcp/lib/step-up-note"
+import { stepUpToken } from "@/mcp/lib/step-up-token"
+import { companyListQuery } from "@/mcp/lib/company-list-query"
 import { withIds } from "@/mcp/lib/with-ids"
+
+/** Companyの書き込みが前提にする会社版。`if-match` で送る。 */
+const expectedRevision = z
+  .number()
+  .int()
+  .nonnegative()
+  .max(Number.MAX_SAFE_INTEGER - 1)
+  .describe("Company organization revision you read before writing (sent as if-match)")
 
 const accountId = z.uuid().describe("System Account ID")
 const email = z.string().trim().toLowerCase().email().min(3).max(254)
@@ -27,21 +33,21 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "accounts_list",
     description: "List System Accounts without Company profile data. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/system/accounts" }),
   })
   registerApiTool(server, {
     name: "accounts_show",
     description: "Read one System Account without Company profile data. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { account_id: accountId },
     request: ({ account_id }) => ({ path: `/system/accounts/${segment(account_id)}` }),
   })
   registerApiTool(server, {
     name: "accounts_create",
     description: `Create an opaque System Account without a Company person. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: { step_up_token: stepUpToken },
     request: ({ step_up_token }) => ({
       path: "/system/accounts",
@@ -52,7 +58,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "accounts_update_status",
     description: `Activate, suspend or lock a System Account. Suspending the last root or yourself is rejected. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: {
       account_id: accountId,
       status: z.enum(["active", "suspended", "locked"]),
@@ -68,14 +74,14 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_identities_list",
     description: "List the sign-in identities bound to an Account. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { account_id: accountId },
     request: ({ account_id }) => ({ path: `/system/accounts/${segment(account_id)}/identities` }),
   })
   registerApiTool(server, {
     name: "account_identities_show",
     description: "Read one sign-in identity bound to an Account. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { account_id: accountId, identity_id: z.uuid() },
     request: ({ account_id, identity_id }) => ({
       path: `/system/accounts/${segment(account_id)}/identities/${segment(identity_id)}`,
@@ -84,7 +90,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_identities_create",
     description: `Bind a passkey invitation or an external identity provider subject to an Account. Password identities are created by a person in the CLI, not here. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       account_id: accountId,
       identity: z.discriminatedUnion("provider", [
@@ -112,7 +118,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_identities_delete",
     description: `Remove a sign-in identity from an Account. The last active identity and the last root are protected. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: { account_id: accountId, identity_id: z.uuid(), step_up_token: stepUpToken },
     request: ({ account_id, identity_id, step_up_token }) => ({
       path: `/system/accounts/${segment(account_id)}/identities/${segment(identity_id)}`,
@@ -123,7 +129,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_passkey_enrollments_create",
     description: `Reissue a passkey enrollment invitation for an Account that lost its passkey. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: { account_id: accountId, step_up_token: stepUpToken },
     request: ({ account_id, step_up_token }) => ({
       path: `/system/accounts/${segment(account_id)}/passkey-enrollments`,
@@ -134,7 +140,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_role_bindings_list",
     description: "List the System Role binding history of an Account. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { account_id: accountId },
     request: ({ account_id }) => ({
       path: `/system/accounts/${segment(account_id)}/role-bindings`,
@@ -143,7 +149,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_role_bindings_create",
     description: `Grant a System Role to an Account, optionally scoped to one resource. Self-grants and permissions you do not hold are rejected. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       account_id: accountId,
       role_id: z.string().min(1).max(255),
@@ -163,7 +169,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_role_bindings_delete",
     description: `Revoke a System Role binding from an Account. The last root is protected. Requires iam:write. ${intentNote} ${stepUpNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: { account_id: accountId, binding_id: z.uuid(), step_up_token: stepUpToken },
     request: ({ account_id, binding_id, step_up_token }) => ({
       path: `/system/accounts/${segment(account_id)}/role-bindings/${segment(binding_id)}`,
@@ -174,7 +180,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_directory_list",
     description: "List Accounts with their Company contact mapping. Requires iam:read.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       status: z.enum(["active", "suspended", "locked"]).optional(),
       limit: numericText.optional(),
@@ -185,7 +191,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_employee_links_list",
     description: "List links between System Accounts and Company employees in one organization.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { organization_id: organizationId, ...companyListQuery },
     request: ({ organization_id, id, ...query }) => ({
       path: withIds("/company/account-employee-links", id),
@@ -196,7 +202,7 @@ export function registerAccountTools(server: McpServer) {
   registerApiTool(server, {
     name: "account_employee_links_save",
     description: `Create, revise or void links between System Accounts and Company employees. Each resource is a full account-employee-link revision. ${intentNote} Reuse idempotency_key when retrying.`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       organization_id: organizationId,
       expected_revision: expectedRevision,

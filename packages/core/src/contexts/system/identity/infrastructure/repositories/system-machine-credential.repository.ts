@@ -1,9 +1,12 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { SystemActorPrincipalGuardAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-actor-principal-guard.adapter"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type CredentialRow = Readonly<{
   id: string

@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { EmailValue } from "@open-base/core/system/identity/domain/values/email.value"
-import { identitySubjectSchema } from "@open-base/core/system/identity/lib/identity-subject"
+import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import type { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-password-credential.adapter"
 
 type Props = Readonly<{ email: string }>
@@ -24,13 +24,13 @@ export class FindPasswordSignInAccount {
       return new Error("invalid authentication time")
     }
 
-    const subject = identitySubjectSchema.safeParse(email.toString())
+    const subject = IdentitySubjectValue.create(email.toString())
 
-    if (!subject.success) {
+    if (subject instanceof Error) {
       return null
     }
 
-    const credential = await this.credentials.findBySubject(subject.data)
+    const credential = await this.credentials.findBySubject(subject)
 
     if (credential instanceof Error || credential === null) {
       return credential

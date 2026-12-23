@@ -1,6 +1,6 @@
 import type { ApprovedQuotationValue } from "@open-base/core/commerce/order/domain/values/approved-quotation.value"
 import type { OrderChangeValue } from "@open-base/core/commerce/order/domain/values/order-change.value"
-import type { Agreement } from "@open-base/core/commerce/order/lib/agreement-rules"
+import type { OrderAgreementValue } from "@open-base/core/commerce/order/domain/values/order-agreement.value"
 
 type Props = Readonly<{
   id: string
@@ -11,7 +11,7 @@ type Props = Readonly<{
   confirmationReference: string
   status: "confirmed" | "cancelled"
   reason: string
-  agreement: Agreement
+  agreement: OrderAgreementValue
 }>
 
 /** 受注の一つの版。版1で確定し、取り消すと版2になる。合意した条件は取り消しても変えない。 */

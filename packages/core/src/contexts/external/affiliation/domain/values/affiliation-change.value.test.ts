@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
-import { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
+import { AffiliationRoleChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-role-change.value"
 import {
   affiliationOf,
   roleOf,
@@ -38,8 +38,8 @@ test("異動の次の所属に自分自身を指せない", () => {
 test("決裁の役割と根拠は決めた語彙だけを受け取る", () => {
   const role = roleOf(affiliationOf().id)
   const change = (extra: object) =>
-    AffiliationRoleEntity.change(null, { ...role, ...extra }, role.checked_on)
-  expect(change({})).toBeInstanceOf(AffiliationRoleEntity)
+    Reflect.construct(AffiliationRoleChangeValue, [{ ...role, ...extra }])
+  expect(change({})).toBeInstanceOf(AffiliationRoleChangeValue)
   expect(() => change({ role: "owner" })).toThrow()
   expect(() => change({ evidence: "rumor" })).toThrow()
 })

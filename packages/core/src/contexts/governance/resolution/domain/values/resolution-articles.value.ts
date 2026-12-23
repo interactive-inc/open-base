@@ -1,5 +1,4 @@
 import { z } from "zod"
-import { resolutionFieldsRules } from "@open-base/core/governance/resolution/lib/resolution-fields-rules"
 
 type Props = Readonly<{
   expected_revision: number
@@ -10,21 +9,31 @@ type Props = Readonly<{
   reason: string
 }>
 
-const schema = z.strictObject({
-  expected_revision: resolutionFieldsRules.revision,
-  board_written_resolution: z.boolean(),
-  effective_on: resolutionFieldsRules.date,
-  /** 定款の条の参照。第何条など。 */
-  article_reference: resolutionFieldsRules.text(300),
-  document: resolutionFieldsRules.resolutionAttachmentSchema.nullable(),
-  reason: resolutionFieldsRules.text(1000),
-})
-
 /**
  * 決議の省略に関する定款の定めの版。取締役会の決議の省略（会社法370条）を定款で定めたかを、有効日と定款の条の参照とともに
  * 版で持つ。有効日は前の版より前にしない。定款の解釈はしない。
  */
 export class ResolutionArticlesValue {
+  private static readonly dateSchema = z.iso
+    .date()
+    .refine((value) => value >= "1900-01-01", "date out of range")
+
+  /** Systemの添付の識別子と、受け取った内容のハッシュ。添付の実在と内容は確かめずに受け取ったまま残す。 */
+  private static readonly attachmentSchema = z.strictObject({
+    attachment_id: z.uuid().lowercase(),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+  })
+
+  private static readonly schema = z.strictObject({
+    expected_revision: z.number().int().min(0).max(2147483646),
+    board_written_resolution: z.boolean(),
+    effective_on: ResolutionArticlesValue.dateSchema,
+    /** 定款の条の参照。第何条など。 */
+    article_reference: z.string().trim().min(1).max(300),
+    document: ResolutionArticlesValue.attachmentSchema.nullable(),
+    reason: z.string().trim().min(1).max(1000),
+  })
+
   readonly expected_revision
   readonly board_written_resolution
   readonly effective_on
@@ -33,7 +42,7 @@ export class ResolutionArticlesValue {
   readonly reason
 
   constructor(props: Props) {
-    const value = schema.parse(props)
+    const value = ResolutionArticlesValue.schema.parse(props)
 
     this.expected_revision = value.expected_revision
     this.board_written_resolution = value.board_written_resolution
@@ -42,6 +51,10 @@ export class ResolutionArticlesValue {
     this.document = value.document
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  get revision() {
+    return this.expected_revision + 1
   }
 
   /** 定款の定めの記録の識別子。会社に一つだけ持つ。 */

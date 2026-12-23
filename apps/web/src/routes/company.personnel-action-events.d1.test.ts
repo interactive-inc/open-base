@@ -7,7 +7,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { GET } from "@/routes/company.personnel-action-events"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("人事イベントを記録順に再開でき、訂正元と訂正後の発効日を返す", async () => {
   const f = await createCompanyAssignmentResourceTestContext()
@@ -43,7 +43,7 @@ test("人事イベントを記録順に再開でき、訂正元と訂正後の�
   const actor = {
     value: CompanyActorValue.restore({
       ...f.creator,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: ["company:read"],
       permissions: ["employee:attributes:read"],
     }),
@@ -107,7 +107,7 @@ test("人事イベントを記録順に再開でき、訂正元と訂正後の�
   expect((await app.request("/events", {}, f.context.env)).status).toBe(403)
   actor.value = CompanyActorValue.restore({
     ...f.creator,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:read"],
   })
   expect((await app.request("/events", {}, f.context.env)).status).toBe(403)

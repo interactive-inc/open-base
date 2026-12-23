@@ -1,4 +1,4 @@
-import { isAuthorizationRejected } from "@open-base/core/system/authorization/interface/operations/utils"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { SystemHTTPExceptionProps } from "@/api/http/system/errors"
@@ -7,7 +7,7 @@ import type { SystemHTTPExceptionProps } from "@/api/http/system/errors"
 export function toAttachmentPreservationHttpFailure(
   cause: Error | "forbidden",
 ): SystemHTTPExceptionProps {
-  if (cause === "forbidden" || isAuthorizationRejected("human", cause)) {
+  if (cause === "forbidden" || new AuthorizationRecheckFailureValue({ cause }).rejects("human")) {
     return {
       status: 403,
       code: "forbidden",

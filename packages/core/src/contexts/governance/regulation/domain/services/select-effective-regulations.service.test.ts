@@ -24,8 +24,8 @@ const { established: second } = establishedOf(
 test("その日に有効な確定の版を規程ごとに一つ選び、使った版と通し番号と上限の値を渡す", () => {
   const result = selectEffectiveRegulationsService.selectEffectiveRegulations(
     [
-      { revision: 2, snapshot: first, notified_on: "2027-03-25" },
-      { revision: 4, snapshot: second, notified_on: "2028-03-20" },
+      { regulation: first, notified_on: "2027-03-25" },
+      { regulation: second, notified_on: "2028-03-20" },
     ],
     "2027-05-01",
   )
@@ -42,8 +42,8 @@ test("その日に有効な確定の版を規程ごとに一つ選び、使っ�
   ])
   const later = selectEffectiveRegulationsService.selectEffectiveRegulations(
     [
-      { revision: 2, snapshot: first, notified_on: "2027-03-25" },
-      { revision: 4, snapshot: second, notified_on: "2028-03-20" },
+      { regulation: first, notified_on: "2027-03-25" },
+      { regulation: second, notified_on: "2028-03-20" },
     ],
     "2028-04-01",
   )
@@ -51,7 +51,7 @@ test("その日に有効な確定の版を規程ごとに一つ選び、使っ�
 })
 
 test("終了日を過ぎた版と施行前の版は渡さない", () => {
-  const rows = [{ revision: 2, snapshot: first, notified_on: "2027-03-25" }]
+  const rows = [{ regulation: first, notified_on: "2027-03-25" }]
   expect(
     selectEffectiveRegulationsService.selectEffectiveRegulations(rows, "2027-03-31").effective,
   ).toEqual([])
@@ -79,18 +79,24 @@ test("選んだ版に周知の記録が無ければ、前の版に戻さず施�
   )
   const result = selectEffectiveRegulationsService.selectEffectiveRegulations(
     [
-      { revision: 2, snapshot: rules, notified_on: "2027-03-25" },
-      { revision: 4, snapshot: amended, notified_on: null },
+      { regulation: rules, notified_on: "2027-03-25" },
+      { regulation: amended, notified_on: null },
     ],
     "2028-02-01",
   )
   expect(result.effective).toEqual([])
   expect(result.withheld).toEqual([
-    { regulation_id: rules.id, revision: 4, version: 2, kind: "work_rules", title: rules.title },
+    {
+      regulation_id: rules.id,
+      revision: 4,
+      version: 2,
+      kind: "work_rules",
+      title: rules.version.title,
+    },
   ])
   expect(
     selectEffectiveRegulationsService.selectEffectiveRegulations(
-      [{ revision: 2, snapshot: rules, notified_on: "2028-03-01" }],
+      [{ regulation: rules, notified_on: "2028-03-01" }],
       "2028-02-01",
     ).withheld,
   ).toHaveLength(1)

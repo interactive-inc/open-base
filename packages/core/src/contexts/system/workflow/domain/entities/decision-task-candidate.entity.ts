@@ -1,10 +1,9 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import {
-  type ProposalDigest,
-  proposalDigestSchema,
-} from "@open-base/core/system/workflow/lib/system-case-reference"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
@@ -14,7 +13,9 @@ const propsSchema = z
     evidenceKind: z.string().min(1).max(100),
     evidenceId: z.string().min(1).max(512),
     evidenceVersion: z.string().min(1).max(255),
-    eligibilityDigest: proposalDigestSchema,
+    eligibilityDigest: z.custom<ProposalDigestValue["value"]>((value) =>
+      ProposalDigestValue.isValid(value),
+    ),
     eligibleFrom: z.date().nullable(),
     resolvedAt: z.date(),
   })
@@ -30,7 +31,7 @@ export class DecisionTaskCandidateEntity {
   readonly evidenceKind: string
   readonly evidenceId: string
   readonly evidenceVersion: string
-  readonly eligibilityDigest: ProposalDigest
+  readonly eligibilityDigest: ProposalDigestValue["value"]
   readonly #eligibleFromEpochMilliseconds: number | null
   readonly #resolvedAtEpochMilliseconds: number
 

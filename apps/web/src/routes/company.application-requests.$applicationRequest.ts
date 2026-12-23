@@ -12,13 +12,20 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { validateIntParam } from "@/lib/validate-int-param"
-import { zAppApplication, zAppApplicationUpdated } from "@/api/http/company/response-schemas"
+import { zAppApplication } from "@/api/http/application-requests/application-response.schema"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
 import { toApplicationDecisionTarget } from "@/api/http/application-requests/to-application-decision-target"
+
+/** 申請内容更新（PUT /application-requests/:applicationRequest）のレスポンス。 */
+const zAppApplicationUpdated = z.object({
+  id: z.number().nullable(),
+  status: z.enum(["pending", "approved", "rejected"]),
+  payload: z.unknown(),
+})
 
 // @authorization service - System証拠とCompany主体を合成して所有者・候補者・監査者を判定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {

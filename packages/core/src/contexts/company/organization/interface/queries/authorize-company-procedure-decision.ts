@@ -1,9 +1,10 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import {
   CompanyConflictError,
   CompanyForbiddenError,
@@ -18,8 +19,7 @@ import type { SystemProposalView } from "@open-base/core/system/workflow/domain/
 import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/system-decision-target.value"
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 const decisionTaskService = new DecisionTaskService()
 
@@ -220,7 +220,7 @@ export class AuthorizeCompanyProcedureDecision {
       return new CompanyForbiddenError("差戻しは許可されていません")
     }
 
-    const caseId = systemCaseIdSchema.safeParse(props.proposal.caseId)
+    const caseId = z.uuid().brand<"SystemCaseId">().safeParse(props.proposal.caseId)
 
     if (!caseId.success) {
       return new CompanyUnexpectedError("案件IDが不正です")

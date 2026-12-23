@@ -4,13 +4,15 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { AuthorizeCredentialIssuance } from "@open-base/core/system/identity/interface/queries/authorize-credential-issuance"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import type { IdentityProvider } from "@open-base/core/system/identity/lib/identity-provider"
-import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
-import { identitySubjectSchema } from "@open-base/core/system/identity/lib/identity-subject"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
+import { z } from "zod"
+
+const zIdentityId = z.uuid().brand<"IdentityId">()
 
 type IdentityAttachmentBatch = Readonly<{
   identityId: IdentityId
@@ -26,15 +28,19 @@ export class BuildIdentityAttachment {
   statements(input: {
     accountId: AccountId
     actorAccountId: AccountId
-    provider: IdentityProvider
+    provider: "password" | "passkey" | "google" | "github" | "oidc"
     subject: string
     email: string
     now: Date
   }): IdentityAttachmentBatch | Error {
     const identityId = zIdentityId.safeParse(this.c.var.uuid())
-    const subject = identitySubjectSchema.safeParse(input.subject)
+    const subject = IdentitySubjectValue.create(input.subject)
 
-    if (!identityId.success || !subject.success || !Number.isSafeInteger(input.now.getTime())) {
+    if (
+      !identityId.success ||
+      subject instanceof Error ||
+      !Number.isSafeInteger(input.now.getTime())
+    ) {
       return new Error("invalid System Identity attachment")
     }
 
@@ -47,9 +53,9 @@ export class BuildIdentityAttachment {
       return afterJson
     }
 
-    const auditEvent = createAuditEvent(this.c.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create(this.c.var.uuid(), {
       actorAccountId: input.actorAccountId,
-      action: SYSTEM_AUDIT_ACTIONS.systemIdentityAttached,
+      action: new SystemAuditActionValue({ name: "systemIdentityAttached" }).value,
       targetType: "system:identity",
       targetId: identityId.data,
       outcome: "succeeded",
@@ -81,7 +87,7 @@ export class BuildIdentityAttachment {
           id: identityId.data,
           accountId: input.accountId,
           provider: input.provider,
-          subject: subject.data,
+          subject: subject.value,
           at: input.now.getTime(),
         }),
       ),

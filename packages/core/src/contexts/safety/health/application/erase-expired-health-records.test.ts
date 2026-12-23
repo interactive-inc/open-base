@@ -1,14 +1,13 @@
 import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
-import { type HealthRecordType } from "@open-base/core/safety/health/lib/health-record-rules"
 import { expect, test } from "vitest"
 import { EraseExpiredHealthRecords } from "@open-base/core/safety/health/application/erase-expired-health-records"
 import { worker } from "@open-base/core/safety/health/test/health.test-support"
 
 type HealthErasureCandidate = Readonly<{
   id: string
-  type: HealthRecordType
+  type: "checkup" | "interview" | "stress_check_round" | "stress_check_result"
   revision: number
   lastRecordedOn: string
 }>

@@ -1,15 +1,14 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import {
-  type ProcedureKey,
-  procedureKeySchema,
-} from "@open-base/core/system/workflow/lib/procedure-key"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
-    key: procedureKeySchema,
+    key: z.custom<ProcedureKeyValue["value"]>((value) => ProcedureKeyValue.isValid(value)),
     revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     title: z.string().min(1).max(500),
     category: z.string().min(1).max(200),
@@ -26,7 +25,7 @@ type Props = z.output<typeof propsSchema>
 
 /** 入力契約と判断方針を版単位で固定する、製品非依存の手続定義。 */
 export class ProcedureDefinitionEntity {
-  readonly key: ProcedureKey
+  readonly key: ProcedureKeyValue["value"]
   readonly revision: number
   readonly title: string
   readonly category: string

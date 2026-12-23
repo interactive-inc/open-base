@@ -6,7 +6,7 @@ import defineAuth from "@/auth"
 import { schema } from "@/db/auth-schema"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { bootstrapSystemRoot } from "@tests/system/bootstrap-system-root.test-support"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 
 const origin = "https://auth.example.test"
 const pepper = "test-only-password-pepper-not-for-deployment"
@@ -88,7 +88,7 @@ describe("パスワード方式の実際の認証経路", () => {
       .prepare(
         "UPDATE system_password_credentials SET password_hash = ?1, changed_at = ?2, updated_at = ?2 WHERE identity_id IN (SELECT id FROM system_identity_bindings WHERE account_id = ?3)",
       )
-      .bind(await hashPassword(replacement, pepper), Date.now(), accountId)
+      .bind((await PasswordHashValue.derive(replacement, pepper)).value, Date.now(), accountId)
       .run()
     expect((await call("/sign-in/email", { email, password })).status).toBe(401)
     expect((await call("/sign-in/email", { email, password: replacement })).status).toBe(200)

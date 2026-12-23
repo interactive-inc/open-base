@@ -2,7 +2,6 @@ import { expect, test } from "vitest"
 import { Hono } from "hono"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { GET as PEOPLE_GET } from "@/routes/company.people"
@@ -10,18 +9,19 @@ import { GET as DEFINITIONS_GET } from "@/routes/company.definitions"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-const organizationId: string = COMPANY_DEFAULT_ORGANIZATION_ID
+const organizationId: string = CompanyOrganizationIdValue.DEFAULT
 const day = CalendarDateValue.restore("2026-01-01")
 
 /** HTTP の100件契約を実DBと同じパラメータ上限で検査する。 */
 async function fixture(type: "person" | "grade") {
   const database = await createLocalD1Database()
   const repository = new RevisionFixture({ database })
-  const resources: ResourceRevisionInput[] = Array.from(
+  const resources: CompanyResourceDraft[] = Array.from(
     { length: 100 },
-    (_, index): ResourceRevisionInput => ({
+    (_, index): CompanyResourceDraft => ({
       organizationId,
       type,
       id: `${type}:${String(index).padStart(3, "0")}`,

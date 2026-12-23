@@ -1,19 +1,13 @@
-import {
-  organizationInputSchema,
-  organizationDepartmentInputSchema,
-  organizationNoteInputSchema,
-} from "@/api/http/external/organization-input"
+import { organizationInputSchema } from "@/api/http/external/organization-input"
+import { organizationDepartmentInputSchema } from "@/api/http/external/organization-department-input"
+import { organizationNoteInputSchema } from "@/api/http/external/organization-note-input"
 import { organizationRegistrationSchema } from "@/api/http/external/organization-registration.schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
-import {
-  externalLinkIdSchema,
-  externalLinkKindSchema,
-} from "@open-base/core/lib/validation/external-link.schema"
 
 const root = "/external/organizations"
 const path = (id: string, resource: string) => `${root}/${segment(id)}/${resource}`
@@ -35,17 +29,21 @@ export function registerOrganizationTools(server: McpServer) {
     {
       ...page,
       search: z.string().trim().min(1).max(200).optional(),
-      link_kind: externalLinkKindSchema.optional(),
-      link_id: externalLinkIdSchema.optional(),
+      link_kind: z
+        .string()
+        .max(64)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "invalid link kind")
+        .optional(),
+      link_id: z.string().trim().min(1).max(500).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(root, { query })),
   )
   server.tool(
     "external_organization_save",
     "Register or correct an external organization only with explicit user intent. Expected revision 0 registers it. A corporate number must be 13 digits with a valid check digit and not belong to another organization. Links are kind and ID pairs naming the same organization in another system; no other organization may hold the same link. Omit links to keep the previous version's links, or send an empty list to remove them all. Never merge organizations because their names match. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: organizationInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
@@ -55,7 +53,7 @@ export function registerOrganizationTools(server: McpServer) {
     "external_organization_register",
     "Find or register an external organization by its external links only with explicit user intent. If exactly one organization's latest version holds any of the links, add the missing links and the given name and aliases as aliases, without changing its name, corporate number or status; nothing is added when nothing is missing. If none holds them, create one. If the links belong to different organizations, nothing is written and their IDs are returned so the user can decide. Names never match on their own. Retry with the same body and key.",
     { idempotency_key: z.uuid(), registration: organizationRegistrationSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, registration }) =>
       jsonResult(
         await apiRequest(`${root}/registrations`, {
@@ -69,7 +67,7 @@ export function registerOrganizationTools(server: McpServer) {
     "external_organization_department_records",
     "List the departments of an external organization with all their periods: name and parent department per period (start date included, end date excluded), and how the department ended (closed or merged into another department). Search matches any period's name.",
     { organization_id: z.uuid(), ...page, search: z.string().trim().min(1).max(200).optional() },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ organization_id, ...query }) =>
       jsonResult(await apiRequest(path(organization_id, "departments"), { query })),
   )
@@ -77,7 +75,7 @@ export function registerOrganizationTools(server: McpServer) {
     "external_organization_department_save",
     "Register or change a department of an external organization only with explicit user intent. Periods follow each other without gaps; a rename or a new parent starts a new period, and only the last period may stay open. Close or merge a department by ending its last period and setting ending. The parent and the merge target must be departments of the same organization; a child period must lie within its parent's periods, and the parent chain must never loop on any date. The organization never changes. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: organizationDepartmentInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(path(record.organization_id, "departments"), {
@@ -91,7 +89,7 @@ export function registerOrganizationTools(server: McpServer) {
     "external_organization_chart",
     "Show the department tree of an external organization on a date (today if omitted): each department that exists that day with that day's name and parent.",
     { organization_id: z.uuid(), on: z.iso.date().optional() },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ organization_id, on }) =>
       jsonResult(await apiRequest(path(organization_id, "chart"), { query: { on } })),
   )
@@ -99,7 +97,7 @@ export function registerOrganizationTools(server: McpServer) {
     "external_organization_note_records",
     "Read notes on an external organization or one of its departments. Reading needs the note permission and records the note IDs and revisions you read in the audit, never the note text.",
     { organization_id: z.uuid(), department_id: z.uuid().optional(), ...page },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ organization_id, ...query }) =>
       jsonResult(await apiRequest(path(organization_id, "notes"), { query })),
   )
@@ -107,7 +105,7 @@ export function registerOrganizationTools(server: McpServer) {
     "external_organization_note_save",
     "Write, correct or retract a note on an external organization or its department only with explicit user intent. The subject never changes and a retracted note takes no further versions. Do not put personal numbers or sensitive personal data in notes. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: organizationNoteInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(path(record.organization_id, "notes"), {
@@ -121,7 +119,7 @@ export function registerOrganizationTools(server: McpServer) {
     "external_organization_delete",
     "Delete an organization outside your company with all versions, including an inactive one, together with their external links. An organization still referenced by a department, note, affiliation, contact, counterparty, inquiry, privacy provision or shareholder link is refused: delete or re-point those first. Registering again with the same key afterwards creates a new organization. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`${root}/${segment(id)}`, {
@@ -138,7 +136,7 @@ export function registerOrganizationTools(server: McpServer) {
       id: z.uuid(),
       expected_revision: z.number().int().positive().max(2147483647),
     },
-    destructive,
+    toolAnnotations.destructive,
     async ({ organization_id, id, expected_revision }) =>
       jsonResult(
         await apiRequest(path(organization_id, `departments/${segment(id)}`), {
@@ -155,7 +153,7 @@ export function registerOrganizationTools(server: McpServer) {
       id: z.uuid(),
       expected_revision: z.number().int().positive().max(2147483647),
     },
-    destructive,
+    toolAnnotations.destructive,
     async ({ organization_id, id, expected_revision }) =>
       jsonResult(
         await apiRequest(path(organization_id, `notes/${segment(id)}`), {

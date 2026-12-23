@@ -1,31 +1,24 @@
 import { describe, expect, test } from "vitest"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/company-permission-key"
-import {
-  type CompanyResourceType,
-  companyResourceTypes,
-} from "@open-base/core/company/revision/lib/company-resource-type"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { OrganizationChangeValue } from "@open-base/core/company/organization/domain/values/organization-change.value"
-import {
-  CompanyActorValue,
-  type CompanyCapability,
-} from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 function actor(
-  capabilities: ReadonlyArray<CompanyCapability>,
-  permissions: ReadonlyArray<CompanyPermissionKey>,
+  capabilities: CompanyActorValue["capabilities"],
+  permissions: CompanyActorValue["permissions"],
 ): CompanyActorValue {
   return CompanyActorValue.restore({
     accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
     employeeId: null,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities,
     permissions,
   })
 }
 
 const expectedPermissions: ReadonlyArray<
-  readonly [CompanyResourceType, ReadonlyArray<CompanyPermissionKey>]
+  readonly [ResourceRevisionValue["type"], CompanyActorValue["permissions"]]
 > = [
   ["legal-entity", ["org:write"]],
   ["company-profile", ["org:write"]],
@@ -50,12 +43,12 @@ const expectedPermissions: ReadonlyArray<
   ["position", ["master:position:write"]],
   ["grade-assignment", ["employee:write", "employee:write:attributes"]],
 ]
-const unmappedTypes: ReadonlyArray<CompanyResourceType> = [
+const unmappedTypes: ReadonlyArray<ResourceRevisionValue["type"]> = [
   "account-employee-link",
   "personnel-action",
   "officer",
 ]
-const allPermissions: ReadonlyArray<CompanyPermissionKey> = [
+const allPermissions: CompanyActorValue["permissions"] = [
   "org:write",
   "master:org:write",
   "master:grade:write",
@@ -69,7 +62,7 @@ const allPermissions: ReadonlyArray<CompanyPermissionKey> = [
 
 describe("OrganizationChangeValue.canBeAppliedBy", () => {
   test("変更対象は作成時の資源種別を重複なく保持する", () => {
-    const resourceTypes: CompanyResourceType[] = ["employee", "employee"]
+    const resourceTypes: ResourceRevisionValue["type"][] = ["employee", "employee"]
     const change = new OrganizationChangeValue({ resourceTypes })
     resourceTypes.push("grade")
     expect(change.resourceTypes).toEqual(["employee"])
@@ -79,7 +72,7 @@ describe("OrganizationChangeValue.canBeAppliedBy", () => {
 
   test("すべての資源種別に写像か拒否のどちらかを定める", () => {
     expect(new Set([...expectedPermissions.map(([type]) => type), ...unmappedTypes])).toEqual(
-      new Set(companyResourceTypes),
+      new Set(ResourceRevisionValue.types),
     )
   })
 

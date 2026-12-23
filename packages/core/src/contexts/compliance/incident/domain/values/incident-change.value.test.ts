@@ -27,6 +27,23 @@ test("経過と判定は同じ根拠を二度受け付けない", () => {
   expect(() => new IncidentJudgmentChange(judgmentOf(id, { evidence }))).toThrow("duplicate")
 })
 
+test("根拠の重複は参照元の種類と識別子の組み合わせで判定する", () => {
+  const id = incidentOf().id
+  const audit = { type: "audit_event" as const, id: "abc" }
+  const reordered = { id: "abc", type: "audit_event" as const }
+  const observed = { id: "abc", type: "observability" as const }
+  for (const build of [
+    (evidence: (typeof audit | typeof observed)[]) =>
+      new IncidentEntryChange(entryOf(id, { evidence })),
+    (evidence: (typeof audit | typeof observed)[]) =>
+      new IncidentJudgmentChange(judgmentOf(id, { evidence })),
+  ]) {
+    expect(() => build([audit, reordered])).toThrow("duplicate")
+    expect(build([audit, observed]).evidence).toHaveLength(2)
+    expect(() => build([{ ...audit, id: "a b" }])).toThrow("no whitespace")
+  }
+})
+
 test("報告の記録には本文のハッシュとして小文字の16進数64桁を要求する", () => {
   const id = incidentOf().id
   expect(

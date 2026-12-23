@@ -8,7 +8,6 @@ import {
 } from "@/api/http/system/errors"
 import { BootstrapSystemRoot } from "@open-base/core/system/authorization/application/bootstrap-system-root"
 import { SystemBootstrapTokenValue } from "@open-base/core/system/identity/domain/values/system-bootstrap-token.value"
-import { timingSafeStringEqual } from "@open-base/core/system/identity/lib/timing-safe-string-equal"
 import { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/d1-system-root-bootstrap.adapter"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
@@ -77,12 +76,12 @@ export const POST = systemFactory.createHandlers(
     ]),
   ),
   async (context) => {
-    const expectedToken = context.env.BOOTSTRAP_TOKEN
-    if (SystemBootstrapTokenValue.create(expectedToken) === null || expectedToken === undefined) {
+    const expectedToken = SystemBootstrapTokenValue.create(context.env.BOOTSTRAP_TOKEN)
+    if (expectedToken === null) {
       throw new SystemNotFoundError()
     }
     const body = context.req.valid("json")
-    if (!(await timingSafeStringEqual(body.token, expectedToken))) {
+    if (!(await expectedToken.matches(body.token))) {
       throw new SystemBootstrapCredentialInvalidError()
     }
     const pepper = context.env.PEPPER_SECRET

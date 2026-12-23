@@ -3,14 +3,20 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"
-import type { ExternalIdentityImportInput } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/iam-role"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { POST } from "@/routes/system.machine-sessions"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+
+const iamRoleIdSchema = z.uuid().brand<"IamRoleId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
+
+type ExternalIdentityImportInput = Omit<
+  Parameters<ApplyExternalIdentities["execute"]>[0],
+  "actor" | "now"
+>
 
 export const EXTERNAL_IMPORT_TEST_SECRET = "external-import-test-signing-secret"
 
@@ -24,7 +30,7 @@ export async function createExternalIdentityImportTestContext(
   const accountId = zAccountId.parse("26c690b3-a723-4977-b299-36862160bfce")
   const credentialId = "a5a88835-2a43-4022-bc5c-370a679ccb3c"
   const rawSecret = "1".repeat(64)
-  const hash = await new SystemPrincipalSecretService().hashRawSecret(rawSecret)
+  const hash = await new SystemSecretValue({ value: rawSecret }).hash()
   if (hash instanceof Error) {
     throw hash
   }
@@ -32,8 +38,8 @@ export async function createExternalIdentityImportTestContext(
     database,
     `
     INSERT INTO company_organizations (id, revision, name, representative_name, created_at, updated_at)
-      SELECT '${COMPANY_DEFAULT_ORGANIZATION_ID}', 0, 'Example organization', 'Example representative', 0, 0
-      WHERE NOT EXISTS (SELECT 1 FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}');
+      SELECT '${CompanyOrganizationIdValue.DEFAULT}', 0, 'Example organization', 'Example representative', 0, 0
+      WHERE NOT EXISTS (SELECT 1 FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}');
     INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
       VALUES ('26c690b3-a723-4977-b299-36862160bfce', 'active', 0, 0, 0);
     INSERT INTO system_principals (id, account_id, kind, name, connector_id, revision, created_at, updated_at)
@@ -78,7 +84,7 @@ export async function createExternalIdentityImportTestContext(
   const token = z.object({ access_token: z.string() }).parse(await response.json()).access_token
   const revision = await database
     .prepare(
-      `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+      `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
     )
     .first<number>("revision")
   if (revision === null) {

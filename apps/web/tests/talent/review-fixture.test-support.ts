@@ -1,28 +1,33 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/permissions"
 import { CreateReviewCycle } from "@open-base/core/talent/review/application/create-review-cycle"
 import { CreateReviewSheet } from "@open-base/core/talent/review/application/create-review-sheet"
 import { ChangeReviewSheet } from "@open-base/core/talent/review/application/change-review-sheet"
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
-import {
-  ReviewAccessAdapter,
-  REVIEW_COMPLETION_KEYS,
-} from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
+import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
-import type {
-  ReviewAssessment,
-  ReviewGoal,
-} from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+
+type ReviewGoal = {
+  id: string
+  title: string
+  success_criteria: string
+  weight: number
+  section_key?: string
+}
+
+type ReviewAssessment = { goal_id: string; score: number; comment: string }
 
 /** 評価シートへ送る操作。 */
 type ReviewSheetCommandInput = { expected_revision: number; reason: string } & (
@@ -45,7 +50,7 @@ type ReviewSheetCommandInput = { expected_revision: number; reason: string } & (
 export async function reviewFixture() {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
   const employees = await new RevisionFixture({ database: fixture.database }).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employee"],
     ids: fixture.people.map((person) => person.employeeId),
   })
@@ -124,16 +129,14 @@ export async function reviewFixture() {
       throw canonical
     }
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) {
-      throw digest
-    }
-    return {
+
+    return new ReviewCommandValue({
       idempotencyKey: key,
-      digest: digest.toString(),
+      digest: digest.value,
       reason: "確認した内容",
       operation,
       detail: input,
-    }
+    })
   }
   const workflow = {
     version: 1 as const,
@@ -213,7 +216,11 @@ export async function reviewFixture() {
       throw new Error("approval missing")
     }
     const proposal = await new SystemProposals(actor)
-      .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
+      .withVisibility({
+        visibleCompletionOperationKeys: ReviewPhaseValue.all().map(
+          (phase) => phase.completionOperationKey,
+        ),
+      })
       .findByNumber(current.approval.number)
     if (proposal === null || proposal instanceof Error) {
       throw new Error("proposal missing")

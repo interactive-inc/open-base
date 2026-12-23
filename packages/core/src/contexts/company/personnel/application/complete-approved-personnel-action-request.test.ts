@@ -3,22 +3,25 @@ import {
   CompanyNotFoundError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompleteApprovedPersonnelActionRequest } from "@open-base/core/company/personnel/application/complete-approved-personnel-action-request"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
-import {
-  PersonnelActionAdapter,
-  type PersonnelActionRecord,
-} from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/revalidate-personnel-action-execution.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { expect, test } from "vitest"
+import { z } from "zod"
+import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const accountId = zAccountId.parse("0190005b-0000-7000-8000-000000000001")
-const employeeId = restoreOpaqueWorkforceId("employee", "0190005b-0000-7000-8000-000000000002")
+const employeeId = WorkforceIdValue.restoreOpaque(
+  "employee",
+  "0190005b-0000-7000-8000-000000000002",
+)
 const session = { accountId, employeeId, hasPermission: () => true }
 const input = {
   kind: "leave_started" as const,

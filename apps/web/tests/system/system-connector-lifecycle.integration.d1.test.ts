@@ -1,7 +1,6 @@
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { systemFactory } from "@/api/http/system/system-factory"
 import type { systemConnectorResponse } from "@/api/http/system/system-connector-response"
 import { PATCH as connectorPATCH } from "@/routes/system.connectors.$connectorId"
@@ -13,6 +12,9 @@ import { SystemSessionTestContext } from "@tests/system/system-session-test-cont
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const accountId = zAccountId.parse("0f6cc3a9-017b-4583-bd3c-b5d9c9957a67")
 const scopedAccountId = zAccountId.parse("ddb2961e-afa3-4c3b-b707-060e04ee69c5")
@@ -239,7 +241,7 @@ async function seedConnectorMachine(
   now: Date,
 ): Promise<Readonly<{ credential_id: string; secret: string }>> {
   const secret = "2".repeat(64)
-  const secretHash = await new SystemPrincipalSecretService().hashRawSecret(secret)
+  const secretHash = await new SystemSecretValue({ value: secret }).hash()
   if (secretHash instanceof Error) {
     throw secretHash
   }

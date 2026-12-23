@@ -1,3 +1,7 @@
+import { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
+import { InquiryEntryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-entry.entity"
+import { InquiryHarassmentEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-harassment.entity"
+import { InquiryLinkEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-link.entity"
 import { type InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
 import { type InquiryLinkValue } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
 import { type InquiryEntryValue } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
@@ -109,3 +113,53 @@ export function harassmentOf(
     ...extra,
   }
 }
+
+/** 送られた内容をそのまま保存した版。途中の状態から始める試験に使う。 */
+export const savedInquiryOf = (command: Readonly<InquiryChangeValue>) =>
+  new InquiryEntity({
+    id: command.id,
+    baseRevision: command.expected_revision,
+    subject: command.subject,
+    body: command.body,
+    channel: command.channel,
+    receivedAt: command.received_at,
+    requester: command.requester,
+    customerType: command.customer_type,
+    assigneeId: command.assignee_id,
+    status: command.status,
+    reason: command.reason,
+  })
+
+export const savedEntryOf = (command: Readonly<InquiryEntryValue>) =>
+  new InquiryEntryEntity({
+    id: command.id,
+    inquiryId: command.inquiry_id,
+    kind: command.kind,
+    channel: command.channel,
+    correctsId: command.corrects_id,
+    body: command.body,
+  })
+
+export const savedLinkOf = (command: Readonly<InquiryLinkValue>) =>
+  new InquiryLinkEntity({
+    id: command.id,
+    baseRevision: command.expected_revision,
+    inquiryId: command.inquiry_id,
+    target: command.target,
+    basis: command.basis,
+    evidence: command.evidence,
+    status: command.status,
+    reason: command.reason,
+  })
+
+export const savedHarassmentOf = (command: Readonly<InquiryHarassmentValue>) =>
+  new InquiryHarassmentEntity({
+    id: command.id,
+    baseRevision: command.expected_revision,
+    inquiryId: command.inquiry_id,
+    raisedOn: command.raised_on,
+    raisedByEmployeeId: command.raised_by_employee_id,
+    action: command.action,
+    escalatedTo: command.escalated_to,
+    reason: command.reason,
+  })

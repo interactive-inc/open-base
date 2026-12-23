@@ -1,18 +1,20 @@
 /** /system/accounts */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemAccountConflictError,
   SystemAccountUnavailableError,
   SystemForbiddenError,
 } from "@/api/http/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-account-catalog.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization permission iam:read - Company profileを含まないSystem Accountだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
@@ -60,9 +62,9 @@ export const POST = systemFactory.createHandlers(
     if (afterJson instanceof Error) {
       throw new SystemAccountUnavailableError()
     }
-    const auditEvent = createAuditEvent(context.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: context.var.userId,
-      action: SYSTEM_AUDIT_ACTIONS.systemAccountCreated,
+      action: new SystemAuditActionValue({ name: "systemAccountCreated" }).value,
       targetType: "system:account",
       targetId: accountId.data,
       outcome: "succeeded",

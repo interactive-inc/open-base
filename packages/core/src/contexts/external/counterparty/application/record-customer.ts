@@ -1,7 +1,7 @@
-import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
 
 type Deps = Readonly<{
@@ -42,36 +42,45 @@ export class RecordCustomer {
   }
 
   async execute(props: Props) {
-    const command = {
-      ...omitKeys(props, ["key", "isSubjectKnown"]),
+    const command = new CustomerChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
       aliases: props.aliases ?? [],
-    }
+      subject: props.subject,
+      status: props.status,
+      party_type: props.party_type,
+      relationships: props.relationships,
+      reason: props.reason,
+    })
 
-    const loaded = await this.deps.customersRepository.load(command.id, props.key)
+    const loaded = await this.deps.customersRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return CustomerEntity.isSame(loaded.replay, command)
-        ? { id: loaded.replay.id, revision: loaded.replay.expected_revision + 1 }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (command.expected_revision !== 0) {
-      if (loaded.latest?.expected_revision !== command.expected_revision - 1) {
+    if (props.expected_revision !== 0) {
+      if (loaded.latest?.revision !== props.expected_revision) {
         return new ConflictError("customer_revision_conflict")
       }
 
-      const next = CustomerEntity.change(loaded.latest, command)
+      const next = loaded.latest.change(command)
 
-      return next
-        ? this.deps.customersRepository.save(next, props.key)
-        : new ConflictError("invalid_customer_transition")
+      if (next instanceof ApplicationError) {
+        return next
+      }
+
+      return this.deps.customersRepository.save(next, props.key)
     }
 
     if (!props.isSubjectKnown) {
       return new NotFoundError("counterparty_subject_not_found")
     }
 
-    if (await this.deps.customersRepository.isSubjectTaken(command.id, command.subject.id)) {
+    if (await this.deps.customersRepository.isSubjectTaken(props.id, props.subject.id)) {
       return new ConflictError("counterparty_subject_taken")
     }
 
@@ -79,10 +88,10 @@ export class RecordCustomer {
       return new ConflictError("customer_revision_conflict")
     }
 
-    const customer = CustomerEntity.change(null, command)
+    const customer = CustomerEntity.open(command)
 
-    if (!customer) {
-      return new ConflictError("invalid_customer_transition")
+    if (customer instanceof ApplicationError) {
+      return customer
     }
 
     return this.deps.customersRepository.save(customer, props.key)

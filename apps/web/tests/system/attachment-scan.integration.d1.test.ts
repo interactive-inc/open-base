@@ -11,11 +11,7 @@ import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastruct
 import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-scan.adapter"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 import { StaticAttachmentContentScannerAdapter } from "@open-base/core/system/attachment/test/static-attachment-content-scanner.test-support"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
-import type {
-  AttachmentContentScanner,
-  SystemAttachmentScanContext,
-} from "@open-base/core/system/attachment/lib/attachment-content-scanner"
+import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import * as attachmentTables from "@open-base/core/database/schema/system/attachment"
 import * as coreTables from "@open-base/core/database/schema/system/identity/system-core"
@@ -49,9 +45,7 @@ async function createAttachmentContext(
   }
 }
 
-async function store(
-  context: Context & SystemAttachmentStorageContext & SystemAttachmentScanContext,
-) {
+async function store(context: Context & Parameters<StoreAttachment["execute"]>[0]["storage"]) {
   const stored = await new StoreAttachment(context, {
     writer: new StoreEncryptedAttachmentAdapter(context),
   }).execute({

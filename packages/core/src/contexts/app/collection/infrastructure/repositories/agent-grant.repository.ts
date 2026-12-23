@@ -1,7 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AgentGrantEntity } from "@open-base/core/app/collection/domain/entities/agent-grant.entity"
-import { grantFields } from "@open-base/core/app/collection/lib/grant-fields"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { AgentOperationsValue } from "@open-base/core/app/collection/domain/values/agent-operations.value"
 import {
   collectionAgentGrants,
   collectionAgentRevocations,
@@ -10,6 +9,9 @@ import {
 } from "@open-base/core/database/schema/app/collection"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type LiveGrant = Readonly<{
   organizationId: string
@@ -53,14 +55,13 @@ export class AgentGrantRepository {
     const live = liveGrant(input)
     const row = await toD1Statement(this.c.env.DB, live).first<Stored>()
 
-    if (
-      !row ||
-      row.app_id !== input.appId ||
-      row.collection_id !== (input.collectionId ?? null) ||
-      !grantFields.grantOperations
-        .parse(JSON.parse(row.operations))
-        .some((op) => op === input.action)
-    ) {
+    if (!row || row.app_id !== input.appId || row.collection_id !== (input.collectionId ?? null)) {
+      return null
+    }
+
+    const operations = new AgentOperationsValue({ names: JSON.parse(row.operations) })
+
+    if (!operations.includes(input.action)) {
       return null
     }
 
@@ -72,6 +73,7 @@ export class AgentGrantRepository {
       tokenVersion: row.token_version,
       expiresAt: row.expires_at,
       version: row.version,
+      requiredPermissions: operations.requiredPermissionsFor(input.action),
       guard: toD1Statement(
         this.c.env.DB,
         sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM (${live}) WHERE id=${row.id}) THEN 1 ELSE json_extract('{}','app_grant_changed') END`,
@@ -103,7 +105,7 @@ export class AgentGrantRepository {
         ? toD1Statement(
             db,
             sql`INSERT INTO ${collectionAgentGrants}
- SELECT ${grant.grantId},${grant.actor.organizationId},${grant.appId},${grant.version},${grant.collectionId ?? null},${grant.principalId},${grant.credentialId},${grant.actor.accountId},${grant.actor.employeeId},${grant.tokenVersion},${grant.mode},${JSON.stringify(grant.operations)},${grant.channel},${grant.reason},${grant.now},${grant.expiresAt} WHERE EXISTS(
+ SELECT ${grant.grantId},${grant.actor.organizationId},${grant.appId},${grant.version},${grant.collectionId ?? null},${grant.principalId},${grant.credentialId},${grant.actor.accountId},${grant.actor.employeeId},${grant.tokenVersion},${grant.mode},${JSON.stringify(grant.operations?.names)},${grant.channel},${grant.reason},${grant.now},${grant.expiresAt} WHERE EXISTS(
  SELECT 1 FROM system_principals p JOIN system_machine_credentials c ON c.principal_id=p.id
  JOIN system_accounts a ON a.id=p.account_id
  WHERE p.kind='agent' AND p.id=${grant.principalId} AND c.id=${grant.credentialId} AND p.account_id<>${grant.actor.accountId} AND a.status='active' AND a.closed_at IS NULL
@@ -132,7 +134,7 @@ export class AgentGrantRepository {
  JOIN system_principals p ON p.id=c.principal_id JOIN system_accounts a ON a.id=p.account_id
  WHERE g.id=${grant.grantId} AND g.app_id=${grant.appId} AND g.version=${grant.version} AND g.collection_id IS ${grant.collectionId ?? null}
  AND g.sponsor_id=${grant.actor.accountId} AND g.employee_id=${grant.actor.employeeId} AND g.token_version=${grant.tokenVersion}
- AND g.mode=${grant.mode} AND g.operations=${JSON.stringify(grant.operations)} AND g.reason=${grant.reason} AND g.expires_at=${grant.expiresAt}
+ AND g.mode=${grant.mode} AND g.operations=${JSON.stringify(grant.operations?.names)} AND g.reason=${grant.reason} AND g.expires_at=${grant.expiresAt}
  AND p.id=g.principal_id AND p.kind='agent' AND p.account_id<>g.sponsor_id
  AND a.status='active' AND a.closed_at IS NULL AND c.status='active' AND c.revoked_at IS NULL
  AND (c.expires_at IS NULL OR c.expires_at>=g.expires_at)

@@ -1,8 +1,9 @@
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 
-export type CompanyGovernanceScope =
+type CompanyGovernanceScope =
   | Readonly<{
       scopeType: "organization-unit" | "legal-entity" | "site" | "workplace"
       scopeId: string
@@ -10,58 +11,9 @@ export type CompanyGovernanceScope =
   | Readonly<{ scopeType: "region"; regionCode: string }>
   | Readonly<{ scopeType: "amount"; currencyCode: string; amount: number }>
 
-export type CompanyGovernanceAuthorityCriterion = Readonly<{
+type CompanyGovernanceAuthorityCriterion = Readonly<{
   responsibilityCode: string
   scope: CompanyGovernanceScope | null
-}>
-
-type CompanyCollectiveDecisionSnapshot = Readonly<{
-  collectiveBodyId: string
-  votingMemberCount: number
-  quorumRequired: number
-  approvalRequired: number
-  decisionRule: "unanimity" | "majority" | "qualified-majority"
-}>
-
-export type CompanyGovernanceAuthorityQualification = Readonly<{
-  criterionIndex: number
-  responsibilityId: string
-  responsibilityRevision: number
-  assignmentId: string
-  assignmentRevision: number
-  holderType: "employee" | "organizational-office" | "collective-body"
-  holderId: string
-  authorityScopeId: string | null
-  authorityScopeRevision: number | null
-  delegationAllowed: boolean
-  employmentId: string
-  employmentRevision: number
-  accountEmployeeLinkId: string
-  accountEmployeeLinkRevision: number
-  collectiveDecision: CompanyCollectiveDecisionSnapshot | null
-}>
-
-export type CompanyGovernanceAuthorityCandidate = Readonly<{
-  employeeId: string
-  accountId: string
-  qualifications: ReadonlyArray<CompanyGovernanceAuthorityQualification>
-}>
-
-type CompanyGovernanceAuthorityExclusion = Readonly<{
-  employeeId: string
-  accountId: string
-  reason: "subject"
-}>
-
-export type CompanyGovernanceAuthorityResolution = Readonly<{
-  snapshot: Readonly<{
-    schemaVersion: 1
-    source: "company-resource"
-    asOf: CalendarDate
-    organizationRevision: number
-  }>
-  candidates: ReadonlyArray<CompanyGovernanceAuthorityCandidate>
-  exclusions: ReadonlyArray<CompanyGovernanceAuthorityExclusion>
 }>
 
 type CompanyGovernanceAuthorityProjection = Readonly<{
@@ -73,10 +25,15 @@ type CompanyGovernanceAuthorityProjection = Readonly<{
   activeAccountIds: ReadonlySet<string>
 }>
 
+type Qualification =
+  CompanyGovernanceAuthorityResolution["candidates"][number]["qualifications"][number]
+
+type CollectiveDecision = NonNullable<Qualification["collectiveDecision"]>
+
 type CandidateAccumulator = {
   employeeId: string
   accountId: string
-  qualifications: CompanyGovernanceAuthorityQualification[]
+  qualifications: Qualification[]
 }
 
 export class CompanyGovernanceAuthorityService {
@@ -241,7 +198,7 @@ export class CompanyGovernanceAuthorityService {
       }
     }
 
-    const exclusions: CompanyGovernanceAuthorityExclusion[] = []
+    const exclusions: CompanyGovernanceAuthorityResolution["exclusions"][number][] = []
 
     if (projection.subjectEmployeeId !== null) {
       const link = linksByEmployee.get(projection.subjectEmployeeId)
@@ -381,7 +338,7 @@ export class CompanyGovernanceAuthorityService {
         employeeId: string
         holderType: "employee" | "organizational-office" | "collective-body"
         holderId: string
-        collectiveDecision: CompanyCollectiveDecisionSnapshot | null
+        collectiveDecision: CollectiveDecision | null
       }>
     | CompanyGovernanceAuthorityError {
     const holderType = this.text(assignment, "holderType")
@@ -475,7 +432,7 @@ export class CompanyGovernanceAuthorityService {
       return this.error("governance_authority_collective_body_invalid")
     }
 
-    const collectiveDecision: CompanyCollectiveDecisionSnapshot = {
+    const collectiveDecision: CollectiveDecision = {
       collectiveBodyId: body.id,
       votingMemberCount: memberIds.length,
       quorumRequired,

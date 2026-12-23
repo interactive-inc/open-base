@@ -1,152 +1,103 @@
-import { LeaveChangeValue } from "@open-base/core/attendance/leave/domain/values/leave-change.value"
-import { leaveChange } from "@open-base/core/attendance/leave/lib/leave-constraints"
-import { z } from "zod"
+import type { LeaveChangeValue } from "@open-base/core/attendance/leave/domain/values/leave-change.value"
 import { calendarDate } from "@open-base/core/lib/utils"
 
-export const leaveSnapshotSchema = z.strictObject({
-  id: z.uuid().lowercase(),
-  expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
-  business_date: z.iso.date(),
-  time_zone: z.string(),
-  command: leaveChange,
-  starts_at: z.iso.datetime(),
-  ends_at: z.iso.datetime(),
-  status: z.enum(["notified", "taken", "cancelled"]),
-})
-export type LeaveSnapshot = z.infer<typeof leaveSnapshotSchema>
-
 type Props = Readonly<{
-  id: string
-  expectedRevision: number
+  /** 利用者が送った版。 */
+  version: LeaveChangeValue
   employeeId: string
-  businessDate: string
+  /** 最初の届出で使った時間帯。業務日はこの時間帯で決め、後の版でも変えない。 */
   timeZone: string
-  startsAt: string
-  endsAt: string
-  status: "cancelled" | "notified" | "taken"
-  reason: string
-  action: "notify" | "reschedule" | "take" | "cancel" | "correct"
-  category: "other" | "annual" | "special"
-  reference: string | undefined
 }>
 
+/** 休暇の版。取得と訂正は期間が過ぎてから記録し、取り消した休暇には版を足さない。 */
 export class LeaveEntity {
-  readonly id
-  readonly expectedRevision
+  readonly version
   readonly employeeId
-  readonly businessDate
   readonly timeZone
-  readonly startsAt
-  readonly endsAt
-  readonly status
-  readonly reason
-  readonly action
-  readonly category
-  readonly reference
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
+  constructor(props: Props) {
+    this.version = props.version
     this.employeeId = props.employeeId
-    this.businessDate = props.businessDate
     this.timeZone = props.timeZone
-    this.startsAt = props.startsAt
-    this.endsAt = props.endsAt
-    this.status = props.status
-    this.reason = props.reason
-    this.action = props.action
-    this.category = props.category
-    this.reference = props.reference
     Object.freeze(this)
   }
-  static change(
-    previous: LeaveSnapshot | null,
-    input: LeaveChangeValue,
-    employeeId: string,
-    now: Date,
-    zone: string,
-  ) {
-    const command = new LeaveChangeValue(input)
 
-    if (!previous) {
-      if (command.expected_revision !== 0 || command.action !== "notify") {
-        return null
-      }
-    } else {
-      if (
-        previous.id !== command.id ||
-        previous.employee_id !== employeeId ||
-        previous.expected_revision + 1 !== command.expected_revision ||
-        previous.status === "cancelled" ||
-        previous.command.category !== command.category ||
-        command.action === "notify"
-      ) {
-        return null
-      }
-
-      if (
-        previous.status === "taken" &&
-        command.action !== "correct" &&
-        command.action !== "cancel"
-      ) {
-        return null
-      }
-
-      if (command.action === "correct" && previous.status !== "taken") {
-        return null
-      }
-
-      if (
-        (command.action === "take" || command.action === "cancel") &&
-        (previous.starts_at !== command.starts_at || previous.ends_at !== command.ends_at)
-      ) {
-        return null
-      }
-
-      if (command.action === "cancel" && previous.status === "taken" && !command.reference) {
-        return null
-      }
-    }
-
-    const status =
-      command.action === "take" || command.action === "correct"
-        ? "taken"
-        : command.action === "cancel"
-          ? "cancelled"
-          : "notified"
-
-    if (status === "taken" && command.ends_at > now.toISOString()) {
+  /** 最初の届出。届出でない版からは始められない。 */
+  static open(command: LeaveChangeValue, context: Readonly<{ employeeId: string; zone: string }>) {
+    if (command.expected_revision !== 0 || command.action !== "notify") {
       return null
     }
 
-    const time_zone = previous?.time_zone ?? zone
+    return new LeaveEntity({
+      version: command,
+      employeeId: context.employeeId,
+      timeZone: context.zone,
+    })
+  }
 
-    const fields: Readonly<LeaveSnapshot> = {
-      id: command.id,
-      expected_revision: command.expected_revision,
-      employee_id: employeeId,
-      command,
-      starts_at: command.starts_at,
-      ends_at: command.ends_at,
-      status,
-      business_date: calendarDate(command.starts_at, time_zone),
-      time_zone,
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  get status() {
+    if (this.version.action === "cancel") {
+      return "cancelled"
     }
 
-    return new LeaveEntity({
-      id: fields.id,
-      expectedRevision: fields.expected_revision,
-      employeeId: fields.employee_id,
-      businessDate: fields.business_date,
-      timeZone: fields.time_zone,
-      startsAt: fields.starts_at,
-      endsAt: fields.ends_at,
-      status: fields.status,
-      reason: fields.command.reason,
-      action: fields.command.action,
-      category: fields.command.category,
-      reference: fields.command.reference,
+    return this.version.action === "take" || this.version.action === "correct"
+      ? "taken"
+      : "notified"
+  }
+
+  get businessDate() {
+    return calendarDate(this.version.starts_at, this.timeZone)
+  }
+
+  /** 次の版。認められない遷移なら null。 */
+  change(command: LeaveChangeValue, context: Readonly<{ employeeId: string; now: Date }>) {
+    if (
+      command.id !== this.id ||
+      context.employeeId !== this.employeeId ||
+      command.expected_revision !== this.revision ||
+      command.category !== this.version.category ||
+      !this.accepts(command)
+    ) {
+      return null
+    }
+
+    const next = new LeaveEntity({
+      version: command,
+      employeeId: this.employeeId,
+      timeZone: this.timeZone,
     })
+
+    return next.status === "taken" && command.ends_at > context.now.toISOString() ? null : next
+  }
+
+  private accepts(command: LeaveChangeValue) {
+    if (this.status === "cancelled" || command.action === "notify") {
+      return false
+    }
+
+    if (command.action === "correct") {
+      return this.status === "taken"
+    }
+
+    if (command.action === "reschedule") {
+      return this.status === "notified"
+    }
+
+    if (!command.hasSamePeriod(this.version)) {
+      return false
+    }
+
+    // 取得した休暇の取消は実績を消すので、根拠を残させる。
+    return command.action === "take"
+      ? this.status === "notified"
+      : this.status === "notified" || !!command.reference
   }
 }

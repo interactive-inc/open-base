@@ -1,7 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
 import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 
@@ -49,31 +48,32 @@ export class RecordTarget {
   }
 
   async execute(props: Props) {
-    const command = {
-      ...omitKeys(props, [
-        "key",
-        "employeeId",
-        "isOrganizationActive",
-        "activeEmployeeIds",
-        "isObjectiveVisible",
-      ]),
+    const command = new TargetChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      title: props.title,
+      scope: props.scope,
+      starts_on: props.starts_on,
+      ends_on: props.ends_on,
+      amount_yen: props.amount_yen,
+      owner_id: props.owner_id,
       objective: props.objective ?? null,
       visibility: props.visibility ?? { viewer_ids: [] },
-    }
+      action: props.action,
+      reason: props.reason,
+    })
 
-    const loaded = await this.deps.targetRepository.load(command.id, props.key)
+    const loaded = await this.deps.targetRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.record, ["created_by", "status"])
-
-      return sameJson(stored, command)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const target = TargetEntity.change(loaded.latest, new TargetChangeValue(command), {
-      employeeId: props.employeeId,
-    })
+    const target = loaded.latest
+      ? loaded.latest.change(command, props.employeeId)
+      : TargetEntity.open(command, props.employeeId)
 
     if (target instanceof ApplicationError) {
       return target
@@ -92,15 +92,15 @@ export class RecordTarget {
       }
     }
 
-    if (target.checksOwner && !props.activeEmployeeIds.has(command.owner_id)) {
+    if (target.changesOwner(loaded.latest) && !props.activeEmployeeIds.has(command.owner_id)) {
       return new ConflictError("target_owner_unavailable")
     }
 
-    if (!target.addedViewers.every((id) => props.activeEmployeeIds.has(id))) {
+    if (!target.addedViewers(loaded.latest).every((id) => props.activeEmployeeIds.has(id))) {
       return new ConflictError("target_viewer_unavailable")
     }
 
-    if (target.checksObjective && command.objective && !props.isObjectiveVisible) {
+    if (target.changesObjective(loaded.latest) && !props.isObjectiveVisible) {
       return new ConflictError("target_objective_unavailable")
     }
 

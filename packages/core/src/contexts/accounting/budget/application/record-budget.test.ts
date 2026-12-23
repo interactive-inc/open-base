@@ -165,7 +165,7 @@ test("取消は科目を確かめず、下書きでない版は承認を求め�
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、古い版は競合にする", async () => {
   const stored = openOf()
-  const command = stored.command
+  const command = stored.version
   const replay = fake({ replay: stored })
   expect(
     await new RecordBudget(unitContext, {

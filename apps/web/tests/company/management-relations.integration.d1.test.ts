@@ -18,14 +18,13 @@ import { ResolveCompanyProcedureTask } from "@open-base/core/company/organizatio
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import { zApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import * as organizationChanges from "@/routes/company.organization-changes"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import * as organizationSnapshots from "@/routes/company.organization-snapshots"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const relationSchema = z.object({
   organizationId: z.string(),
@@ -48,7 +47,7 @@ async function fixture() {
   let actor = CompanyActorValue.restore({
     accountId: base.creator.accountId,
     employeeId: base.creator.employeeId,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:admin"],
   })
   let now = base.at
@@ -85,7 +84,7 @@ async function fixture() {
   })
   const revision = await base.database
     .prepare(
-      `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+      `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
     )
     .first<number>("revision")
   if (revision === null) {
@@ -94,7 +93,7 @@ async function fixture() {
   const write = (resources: Relation[], key: string, expectedRevision = revision) =>
     client["organization-changes"].$post({
       header: {
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         "if-match": String(expectedRevision),
         "idempotency-key": key,
       },
@@ -108,7 +107,7 @@ async function fixture() {
     return person.employeeId
   }
   const relation = (id: string, employeeIndex: number, managerIndex: number): Relation => ({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "reporting-relation",
     id,
     revision: 1,
@@ -124,14 +123,14 @@ async function fixture() {
   const persisted = () =>
     base.database
       .prepare(`SELECT
-        (SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}') AS revision,
+        (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS revision,
         (SELECT COUNT(*) FROM company_resource_revisions) AS resources,
         (SELECT COUNT(*) FROM company_command_receipts) AS receipts`)
       .first<{ revision: number; resources: number; receipts: number }>()
   const readRelations = async (date: string) => {
     const response = await client["organization-snapshots"].$get({
       header: {
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
       },
       query: { as_of: date },
     })
@@ -200,7 +199,7 @@ describe("Company reporting graph through organization changes", () => {
       f.setActor(
         CompanyActorValue.restore({
           ...person,
-          organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+          organizationIds: [CompanyOrganizationIdValue.DEFAULT],
           capabilities: ["company:read"],
         }),
       )
@@ -218,7 +217,7 @@ describe("Company reporting graph through organization changes", () => {
     f.setActor(
       CompanyActorValue.restore({
         ...f.people[3]!,
-        organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+        organizationIds: [CompanyOrganizationIdValue.DEFAULT],
         capabilities: ["company:read"],
         permissions: ["employee:read"],
       }),
@@ -252,7 +251,7 @@ describe("Company reporting graph through organization changes", () => {
     }
     for (const denied of [
       {
-        organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+        organizationIds: [CompanyOrganizationIdValue.DEFAULT],
         capabilities: [],
       },
       { organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"], capabilities: ["company:read"] },
@@ -279,7 +278,7 @@ describe("Company reporting graph through organization changes", () => {
       Number((await f.write([f.relation("report:profile", 0, 1)], "profile-read")).status),
     ).toBe(201)
     const snapshot = await new RevisionFixture({ database: f.database }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["employee"],
       effectiveOn: CalendarDateValue.restore("2030-06-01"),
     })
@@ -622,11 +621,20 @@ describe("Company reporting graph through organization changes", () => {
     const f = await fixture()
     const relation = f.relation("report:procedure", 0, 1)
     expect(Number((await f.write([relation], "procedure-initial")).status)).toBe(201)
-    const step = zApplicationWorkflowStep.parse({
-      key: "review",
-      name: "Review",
-      approvers: [{ type: "direct_manager" }],
+    const policy = CompanyProcedureDecisionValue.create({
+      approverRoles: [],
+      workflow: {
+        version: 1,
+        steps: [{ key: "review", name: "Review", approvers: [{ type: "direct_manager" }] }],
+      },
     })
+    if (policy instanceof Error) {
+      throw policy
+    }
+    const step = policy.workflow?.steps[0]
+    if (step === undefined) {
+      throw new Error("procedure step is missing")
+    }
     const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(
       f.context,
     ).resolveWorkflowApproverMatches({
@@ -643,13 +651,6 @@ describe("Company reporting graph through organization changes", () => {
       reporting_relation_revision: 1,
       authority_snapshot: { company_revision: f.revision + 1 },
     })
-    const policy = CompanyProcedureDecisionValue.create({
-      approverRoles: [],
-      workflow: { version: 1, steps: [step] },
-    })
-    if (policy instanceof Error) {
-      throw policy
-    }
     const task = await new ResolveCompanyProcedureTask(f.context).resolveCompanyProcedureTask({
       policy,
       payload: {},

@@ -1,13 +1,8 @@
 import { z } from "zod"
-import { regulationContentRules } from "@open-base/core/governance/regulation/lib/regulation-content-rules"
+import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 
 /** 規程と協定の種類。 */
-export const regulationKindSchema = z.enum([
-  "work_rules",
-  "rule",
-  "overtime_agreement",
-  "agreement",
-])
+const regulationKindSchema = z.enum(["work_rules", "rule", "overtime_agreement", "agreement"])
 
 const idSchema = z.uuid().lowercase()
 
@@ -76,4 +71,4 @@ export const regulationInputSchema = z
     change: changeSchema,
     reason: z.string().trim().min(1).max(1000),
   })
-  .refine(regulationContentRules.isWellFormed, "invalid regulation")
+  .refine(RegulationChangeValue.isWellFormed, "invalid regulation")

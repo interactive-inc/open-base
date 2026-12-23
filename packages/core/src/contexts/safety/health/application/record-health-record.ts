@@ -5,12 +5,12 @@ import {
   NotFoundError,
 } from "@open-base/core/lib/errors"
 import type { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
-import { healthRecordRules } from "@open-base/core/safety/health/lib/health-record-rules"
-import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
+import { HealthRecordTypeValue } from "@open-base/core/safety/health/domain/values/health-record-type.value"
+import { HealthRecordValue } from "@open-base/core/safety/health/domain/values/health-record.value"
 
 type Deps = Readonly<{
   contents: JsonSealer
@@ -125,7 +125,7 @@ type Props = Readonly<
     /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
     decidedByHuman: boolean
     /** 担当者の判定（`resolveHealthHandler`）が返した受け持つ範囲。 */
-    scopes: ReadonlySet<HealthScope>
+    scopes: ReadonlySet<HealthRecordEntity["scope"]>
     /** 記録の従業員がCompanyの名簿にいるか。退職した人の記録も残すので、在籍は求めない。従業員を持たない実施の記録では見ない。 */
     isEmployeeRegistered: boolean
     /** 労働時間の状況として参照する勤務の記録が、すべてその従業員のものか。参照の無い記録では見ない。時間は受け取らない。 */
@@ -148,22 +148,24 @@ export class RecordHealthRecord {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "today",
-      "decidedByHuman",
-      "scopes",
-      "isEmployeeRegistered",
-      "areWorkingTimeRecordsOwned",
-    ])
-
     if (!props.decidedByHuman) {
       return new ForbiddenError("health_human_handler_required")
     }
 
-    if (!props.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[props.type])) {
+    if (!props.scopes.has(new HealthRecordTypeValue({ value: props.type }).scope)) {
       return new NotFoundError("health_record_not_found")
     }
+
+    const command = new HealthRecordValue(
+      omitKeys(props, [
+        "key",
+        "today",
+        "decidedByHuman",
+        "scopes",
+        "isEmployeeRegistered",
+        "areWorkingTimeRecordsOwned",
+      ]),
+    )
 
     const replay = await this.deps.recordsRepository.load(props.id, props.key, this.deps.contents)
 
@@ -172,7 +174,7 @@ export class RecordHealthRecord {
     }
 
     if (replay) {
-      return sameJson(replay.snapshot, change)
+      return replay.isSameAs(command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -199,11 +201,15 @@ export class RecordHealthRecord {
     const roundExists =
       roundId === null ? true : await this.deps.recordsRepository.hasOpenRound(roundId)
 
-    const record = HealthRecordEntity.change(state, change, {
+    const context = {
       today: props.today,
       decidedByHuman: props.decidedByHuman,
       roundExists,
-    })
+    }
+
+    const record = state
+      ? state.change(command, context)
+      : HealthRecordEntity.open(command, context)
 
     if (record instanceof ApplicationError) {
       return record

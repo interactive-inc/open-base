@@ -42,7 +42,7 @@
 - 編集前にルートから対象ディレクトリまでの各階層にある README.md を読み、該当する規約に従う。
 - 全層で実行環境には `@open-base/core/lib/database/execution-context` の `Context` を使い、再定義しない。Infrastructure は `constructor(private readonly c: Context)` だけを使う。Application で追加の依存を受け取る場合だけ、同じファイルに非公開の `type Deps` を定義し、第2引数を `private readonly deps: Deps` にする。
 - 共通の技術部品はリクエスト開始時に `c.var` に用意し、同じ実行環境を渡す。台帳の操作には認可済みの主体と監査を設定した `c.var.revisions` を使う。
-- Entity と値オブジェクトのコンストラクタは同じファイルに定義した `props: Props` を受け取り、各項目を readonly で保持してインスタンスを凍結する。値を持たない検証や計算は所有する context の `lib` に置く。
+- Entity と値オブジェクトのコンストラクタは同じファイルに定義した `props: Props` を受け取り、各項目を readonly で保持してインスタンスを凍結する。業務に `lib` は作らず、検証や計算は対象の値のクラスのメソッドにする。
 - Repository と Adapter は `Deps` の直下に実体の型で宣言する。業務固有の照会や承認処理も直接受け取り、`preparation` にまとめない。
 - Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置き、ユースケースだけが使う読み取りは `infrastructure/adapters` に置く。閲覧の監査だけを記録する処理も照会として扱う。
 - Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` や `props.scope` を別の変数に移し替えず、そのまま使う。`const latest = loaded.latest` のように同じ名前の変数へ移すだけの行も書かない。確かめた型を内側の関数で使うときだけ許す。
@@ -53,7 +53,7 @@
 - `if` などの本体は一行でも `{}` で囲む。クラスのメソッドの中は、処理のまとまりの間を一行空ける。どちらも lint が検査し、`vp lint --fix` で直る。
 - `packages/core/src/contexts` 配下の本番コードは全層で分割代入を使わない。
 - 他のクラスの引数の型（`Props`）を別名で公開しない。domainの外でEntityや値オブジェクトの `schema` を使わない。保存の形や入力の形は、使う側が自分で定義する。形が同じでも意味が違えば共有しない。例外の一覧は作らない。
-- 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。`errors.ts` と `utils.ts` は例外。計算や変換が対象のクラスに属するなら、そのクラスのメソッドにする。
+- 一つのファイルが公開するのは、そのファイルの目的の一つだけにする。型、定数、スキーマを添えない。`errors.ts`、`permissions.ts`、`lib/utils.ts` だけは名前を並べることが目的になる。業務の中で公開できるのはクラスか、一つの型だけのファイルとする。計算と検証は対象の値オブジェクトかEntityのメソッドにし、どの業務にも属さない関数だけを `lib/utils.ts` に置く。クラスの静的な項目としてもスキーマを公開しない。同じコードだから、という理由で公開しない。判断は `.docs/decisions/020-export-only-the-purpose.md` に書く。
 - `packages/core/src/lib` の直下に置けるフォルダとファイルは `scripts/web/check-context-boundaries.ts` に登録したものに限る。どの業務にも属さない小さな関数は `lib/utils.ts` に足し、関数一つのためにフォルダを作らない。利用箇所が一つなら利用元に置く。
 - ユースケースの失敗は文字列で返さず、`@open-base/core/lib/errors` の派生（`new ConflictError("invalid_order_transition")`）か所有者の `errors.ts` のErrorで返す。ドメイン、Repository、公開操作の失敗も同じ型にし、文字列からの対応表を作らない。原因は `cause` に残す。HTTPでは `if (result instanceof ApplicationError) throw toHttpException(result)` に揃える。
 - HTTPルートは `apps/web/src/routes` に置く。`work.tasks.$task.ts` は `/api/work/tasks/:task` に対応する。動的部分は対象名を単数形で表す。HTTP methodをexportする。

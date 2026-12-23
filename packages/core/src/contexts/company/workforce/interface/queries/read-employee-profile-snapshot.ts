@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 
 const rowSchema = z.object({
@@ -66,14 +66,14 @@ export class ReadEmployeeProfileSnapshot {
         this.c.env.DB,
         sql`WITH snapshot AS (
         SELECT ${props.organizationRevision === undefined ? sql`revision` : sql`${props.organizationRevision}`} AS revision FROM company_organizations
-        WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}${props.organizationRevision === undefined ? sql`` : sql` AND revision >= ${props.organizationRevision}`}
+        WHERE id = ${CompanyOrganizationIdValue.DEFAULT}${props.organizationRevision === undefined ? sql`` : sql` AND revision >= ${props.organizationRevision}`}
       ), employee AS (
         SELECT resource.* FROM company_resource_revisions AS resource
         JOIN company_workforce_resource_bindings AS binding
           ON binding.organization_id = resource.organization_id
           AND binding.resource_id = resource.resource_id AND binding.resource_type = 'employee'
         CROSS JOIN snapshot
-        WHERE binding.employee_id = ${props.employeeId} AND resource.organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}
+        WHERE binding.employee_id = ${props.employeeId} AND resource.organization_id = ${CompanyOrganizationIdValue.DEFAULT}
           AND resource.resource_type = 'employee' AND resource.organization_revision <= snapshot.revision
           AND resource.effective_from <= ${props.effectiveOn}
           AND ${effective}
@@ -81,14 +81,14 @@ export class ReadEmployeeProfileSnapshot {
       ), person AS (
         SELECT resource.* FROM company_resource_revisions AS resource CROSS JOIN snapshot
         JOIN employee ON resource.resource_id = json_extract(employee.attributes_json, '$.personId')
-        WHERE resource.organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource.resource_type = 'person'
+        WHERE resource.organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource.resource_type = 'person'
           AND resource.organization_revision <= snapshot.revision AND resource.effective_from <= ${props.effectiveOn}
           AND employee.state = 'active' AND (employee.effective_to IS NULL OR employee.effective_to > ${props.effectiveOn})
           AND ${effective}
         ORDER BY resource.effective_from DESC, resource.revision DESC LIMIT 1
       ) SELECT snapshot.revision AS organization_revision,
         (SELECT max(revision) FROM company_resource_revisions
-          WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'person'
+          WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = 'person'
             AND resource_id = person.resource_id AND organization_revision <= snapshot.revision) AS person_revision,
         person.revision AS effective_revision, person.resource_id AS person_id,
         json_extract(employee.attributes_json, '$.employeeCode') AS employee_code,
@@ -126,7 +126,7 @@ export class ReadEmployeeProfileSnapshot {
       }
 
       const person = ResourceRevisionValue.create({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "person",
         id: values.person_id,
         revision: values.effective_revision,

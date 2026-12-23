@@ -5,27 +5,24 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import {
-  MAX_SCHEDULE_YEARS,
-  ReadFixedAssetSchedule,
-} from "@open-base/core/accounting/fixed-asset/interface/queries/read-fixed-asset-schedule"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
+import { ReadFixedAssetSchedule } from "@open-base/core/accounting/fixed-asset/interface/queries/read-fixed-asset-schedule"
+import { FixedAssetYearValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-year.value"
 
 const params = z.strictObject({ asset: z.uuid().lowercase() })
 const querySchema = z
   .strictObject({
     starts_on: z.iso.date().optional(),
     ends_on: z.iso.date().optional(),
-    years: z.coerce.number().int().min(1).max(MAX_SCHEDULE_YEARS).default(10),
+    years: z.coerce.number().int().min(1).max(100).default(10),
   })
   .refine((query) => (query.starts_on === undefined) === (query.ends_on === undefined))
   .refine(
     (query) =>
       query.starts_on === undefined ||
-      fixedAssetMonthRules.fiscalYearRange({
+      FixedAssetYearValue.isFiscalYear({
         starts_on: query.starts_on,
         ends_on: query.ends_on ?? "",
-      }) !== null,
+      }),
     "invalid fiscal year",
   )
 

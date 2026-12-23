@@ -1,14 +1,47 @@
-import { auditDisclosurePolicyFields } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy-fields"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import {
-  auditDisclosureCommandSchema,
-  auditDisclosurePolicySchema,
-} from "@open-base/core/system/audit/lib/system-audit-disclosure-policy"
-import type { z } from "zod"
-import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
+import { z } from "zod"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 
-type Props = z.output<typeof auditDisclosurePolicySchema>
+const allowedFields = z
+  .array(z.enum(SystemAuditDisclosureValue.unrestricted().fields))
+  .max(7)
+  .refine((values) => new Set(values).size === values.length)
+  .transform((values) => values.toSorted())
+  .readonly()
+
+const labels = z
+  .array(z.string().trim().min(1).max(100))
+  .max(64)
+  .refine((values) => new Set(values).size === values.length)
+  .transform((values) => values.toSorted())
+  .readonly()
+  .nullable()
+
+const commandSchema = z.strictObject({
+  scope: z.union([z.literal("*"), z.uuid()]),
+  commandId: z.uuid(),
+  expectedRevision: z.number().int().nonnegative(),
+  enabled: z.boolean(),
+  allowedFields,
+  allowedTargetTypes: labels,
+  allowedPurposes: labels,
+  expiresAt: z.iso
+    .datetime()
+    .transform((value) => new Date(value).toISOString())
+    .nullable(),
+  reason: z.string().trim().min(1).max(1000),
+  actorAccountId: z.uuid(),
+})
+
+const policySchema = commandSchema.omit({ expectedRevision: true }).extend({
+  revision: z.number().int().positive(),
+  recordedAt: z.iso.datetime(),
+  auditEventId: z.uuid(),
+})
+
+type Props = z.output<typeof policySchema>
 
 /** 全体またはAccountごとの監査開示条件を、変更不能な版として記録する。 */
 export class SystemAuditDisclosurePolicyEntity {
@@ -47,7 +80,7 @@ export class SystemAuditDisclosurePolicyEntity {
   }
 
   static preparePublication(input: unknown, now: Date) {
-    const command = auditDisclosureCommandSchema.safeParse(input)
+    const command = commandSchema.safeParse(input)
 
     if (!command.success || !Number.isSafeInteger(now.getTime()) || now.getTime() < 0) {
       return new SystemAuditDisclosureError("invalid")
@@ -57,7 +90,7 @@ export class SystemAuditDisclosurePolicyEntity {
   }
 
   static create(input: unknown): SystemAuditDisclosurePolicyEntity | SystemAuditDisclosureError {
-    const parsed = auditDisclosurePolicySchema.safeParse(input)
+    const parsed = policySchema.safeParse(input)
 
     if (!parsed.success) {
       return new SystemAuditDisclosureError("invalid", parsed.error)
@@ -75,13 +108,13 @@ export class SystemAuditDisclosurePolicyEntity {
   }
 
   matches(input: unknown): boolean {
-    const parsed = auditDisclosureCommandSchema.safeParse(input)
+    const parsed = commandSchema.safeParse(input)
 
     if (!parsed.success) {
       return false
     }
 
-    const command = auditDisclosureCommandSchema.parse({
+    const command = commandSchema.parse({
       scope: this.scope,
       commandId: this.commandId,
       expectedRevision: this.revision - 1,
@@ -97,11 +130,11 @@ export class SystemAuditDisclosurePolicyEntity {
     return JSON.stringify(command) === JSON.stringify(parsed.data)
   }
 
-  audit(before: SystemAuditDisclosurePolicyEntity | null): SystemAuditEventEntity | Error {
-    return SystemAuditEventEntity.restore({
+  audit(before: SystemAuditDisclosurePolicyEntity | null): SystemAuditEventValue | Error {
+    return SystemAuditEventValue.restore({
       eventId: this.auditEventId,
       actorAccountId: this.actorAccountId,
-      action: SYSTEM_AUDIT_ACTIONS.systemAuditDisclosurePublished,
+      action: new SystemAuditActionValue({ name: "systemAuditDisclosurePublished" }).value,
       targetType: "system:audit-disclosure-policy",
       targetId: this.scope,
       outcome: "succeeded",
@@ -111,10 +144,28 @@ export class SystemAuditDisclosurePolicyEntity {
         principal_kind: "human",
         step_up: true,
       }),
-      beforeJson: before === null ? null : JSON.stringify(auditDisclosurePolicyFields(before)),
-      afterJson: JSON.stringify(auditDisclosurePolicyFields(this)),
+      beforeJson: before === null ? null : before.toAuditJson(),
+      afterJson: this.toAuditJson(),
       metadataJson: null,
       occurredAtEpochMilliseconds: Date.parse(this.recordedAt),
+    })
+  }
+
+  /** 監査に残す本文。保存済みの記録と文字列で照合するため、項目の順番を変えない。 */
+  private toAuditJson(): string {
+    return JSON.stringify({
+      expiresAt: this.expiresAt,
+      reason: this.reason,
+      commandId: this.commandId,
+      actorAccountId: this.actorAccountId,
+      scope: this.scope,
+      enabled: this.enabled,
+      allowedFields: this.allowedFields,
+      allowedTargetTypes: this.allowedTargetTypes,
+      allowedPurposes: this.allowedPurposes,
+      revision: this.revision,
+      recordedAt: this.recordedAt,
+      auditEventId: this.auditEventId,
     })
   }
 }

@@ -1,3 +1,4 @@
+import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -28,7 +29,7 @@ export class RecognitionChangeValue {
   readonly points
   readonly message
   readonly status
-  declare readonly reason?: Props["reason"]
+  readonly reason
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -39,11 +40,18 @@ export class RecognitionChangeValue {
     this.points = value.points
     this.message = value.message
     this.status = value.status
-
-    if (value.reason !== undefined) {
-      this.reason = value.reason
-    }
+    this.reason = value.reason
 
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: RecognitionChangeValue) {
+    return sameJson(this, other)
   }
 }

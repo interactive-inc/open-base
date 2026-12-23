@@ -1,15 +1,15 @@
 import { expect, test } from "vitest"
-import {
-  defaultAppRoutePrefixes,
-  featurePrerequisites,
-  optInAppRoutePrefixes,
-} from "@/api/http/features/feature-route-registry"
+import { featureRouteRegistry } from "@/api/http/features/feature-route-registry"
+import { featurePrerequisites } from "@/api/http/features/feature-prerequisites"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { PERMISSION_CATALOG } from "@/api/http/permissions/permission.catalog"
 import { readdirSync } from "node:fs"
 import { resolve } from "node:path"
 
-const featureKeys = [...Object.keys(optInAppRoutePrefixes), ...Object.keys(defaultAppRoutePrefixes)]
+const featureKeys = [
+  ...Object.keys(featureRouteRegistry.optIn),
+  ...Object.keys(featureRouteRegistry.default),
+]
 
 test("機能キーは業務contextの名前と一致する", () => {
   const root = resolve(import.meta.dirname, "../../../../../../packages/core/src/contexts")

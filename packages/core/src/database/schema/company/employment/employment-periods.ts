@@ -1,4 +1,4 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 

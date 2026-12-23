@@ -1,6 +1,7 @@
 import { InvalidSystemPrincipalError } from "@open-base/core/system/identity/domain/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({

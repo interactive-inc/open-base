@@ -1,5 +1,6 @@
 import { ApplicationError, ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import { z } from "zod"
+import type { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
 import { ReviewEvaluationPolicyValue } from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
 
 /** 評価制度は値オブジェクトが確かめる。省いたときは標準の制度になる。 */
@@ -36,11 +37,11 @@ const assessmentSchema = z.strictObject({
 const selfAssessmentSchema = assessmentSchema.extend({
   actual: z.string().trim().min(1).max(3000),
 })
-const sheetSchema = z.strictObject({
+const schema = z.strictObject({
   id: z.uuid().lowercase(),
-  cycle_id: z.uuid(),
-  owner_account_id: z.uuid(),
-  employee_id: z.string().min(1),
+  cycleId: z.uuid(),
+  ownerAccountId: z.uuid(),
+  employeeId: z.string().min(1),
   revision: z.number().int().positive(),
   status: z.enum([
     "draft",
@@ -55,8 +56,8 @@ const sheetSchema = z.strictObject({
     "cancelled",
   ]),
   goals: z.array(goalSchema).max(20),
-  evaluation_policy: policySchema,
-  self_assessments: z.array(selfAssessmentSchema).max(20),
+  evaluationPolicy: policySchema,
+  selfAssessments: z.array(selfAssessmentSchema).max(20),
   approval: z
     .strictObject({
       number: z.number().int().positive(),
@@ -65,54 +66,15 @@ const sheetSchema = z.strictObject({
       phase: z.enum(["goals", "evaluation"]),
     })
     .nullable(),
-  created_at: z.iso.datetime(),
-  updated_at: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
 })
-type ReviewSheetData = z.infer<typeof sheetSchema>
-export type ReviewGoal = z.input<typeof goalSchema>
-export type ReviewAssessment = z.infer<typeof assessmentSchema>
-type ReviewSelfAssessment = z.infer<typeof selfAssessmentSchema>
-export type ReviewPhase = "goals" | "evaluation"
+type Props = Readonly<z.output<typeof schema>>
 
-type Props = Readonly<{
-  id: string
-  cycleId: string
-  ownerAccountId: string
-  employeeId: string
-  revision: number
-  status:
-    | "cancelled"
-    | "draft"
-    | "goals_pending"
-    | "goals_returned"
-    | "goals_rejected"
-    | "goals_approved"
-    | "evaluation_pending"
-    | "evaluation_returned"
-    | "evaluation_rejected"
-    | "finalized"
-  goals: {
-    id: string
-    title: string
-    success_criteria: string
-    weight: number
-    section_key: string
-  }[]
-  evaluationPolicy: {
-    version: 1
-    scale: { value: number; label: string }[]
-    sections: { key: string; name: string; weight: number }[]
-  }
-  selfAssessments: { goal_id: string; score: number; comment: string; actual: string }[]
-  approval: {
-    number: number
-    proposal_id: string
-    case_id: string
-    phase: "goals" | "evaluation"
-  } | null
-  createdAt: string
-  updatedAt: string
-}>
+/** 確かめる前の内容。評価制度を省くと標準の制度、目標の区分を省くと `mbo` になる。 */
+type Fields = Readonly<z.input<typeof schema>>
+
+type Assessment = Readonly<{ goal_id: string; score: number; comment: string }>
 
 /** 評価シートの内容と状態。承認案件の正本はSystemに置く。 */
 export class ReviewSheetEntity {
@@ -145,21 +107,21 @@ export class ReviewSheetEntity {
     Object.freeze(this)
   }
 
-  static restore(input: unknown): ReviewSheetEntity | UnprocessableError {
-    const parsed = sheetSchema.safeParse(input)
+  static restore(input: Fields): ReviewSheetEntity | UnprocessableError {
+    const parsed = schema.safeParse(input)
 
     if (!parsed.success) {
       return new UnprocessableError("invalid_sheet")
     }
 
-    const policy = parsed.data.evaluation_policy
+    const policy = parsed.data.evaluationPolicy
     const refused = policy.validateGoals(parsed.data.goals, false)
 
     if (refused) {
       return refused
     }
 
-    for (const assessment of parsed.data.self_assessments) {
+    for (const assessment of parsed.data.selfAssessments) {
       const invalid = policy.validateScore(assessment.score)
 
       if (invalid) {
@@ -173,48 +135,35 @@ export class ReviewSheetEntity {
 
     parsed.data.goals.forEach(Object.freeze)
     Object.freeze(parsed.data.goals)
-    parsed.data.self_assessments.forEach(Object.freeze)
-    Object.freeze(parsed.data.self_assessments)
+    parsed.data.selfAssessments.forEach(Object.freeze)
+    Object.freeze(parsed.data.selfAssessments)
 
     if (parsed.data.approval !== null) {
       Object.freeze(parsed.data.approval)
     }
 
-    return new ReviewSheetEntity({
-      id: parsed.data.id,
-      cycleId: parsed.data.cycle_id,
-      ownerAccountId: parsed.data.owner_account_id,
-      employeeId: parsed.data.employee_id,
-      revision: parsed.data.revision,
-      status: parsed.data.status,
-      goals: parsed.data.goals,
-      evaluationPolicy: policy.terms(),
-      selfAssessments: parsed.data.self_assessments,
-      approval: parsed.data.approval,
-      createdAt: parsed.data.created_at,
-      updatedAt: parsed.data.updated_at,
-    })
+    return new ReviewSheetEntity(parsed.data)
   }
 
   static create(
-    input: Pick<ReviewSheetData, "id" | "cycle_id" | "owner_account_id" | "employee_id"> & {
-      goals: ReviewGoal[]
-      evaluation_policy?: ReviewSheetEntity["evaluationPolicy"]
-    },
+    input: Pick<
+      Fields,
+      "id" | "cycleId" | "ownerAccountId" | "employeeId" | "goals" | "evaluationPolicy"
+    >,
     at: string,
   ) {
     return ReviewSheetEntity.restore({
       ...input,
       revision: 1,
       status: "draft",
-      self_assessments: [],
+      selfAssessments: [],
       approval: null,
-      created_at: at,
-      updated_at: at,
+      createdAt: at,
+      updatedAt: at,
     })
   }
 
-  reviseGoals(goals: ReviewGoal[], at: string): ReviewSheetEntity | ApplicationError {
+  reviseGoals(goals: Fields["goals"], at: string): ReviewSheetEntity | ApplicationError {
     if (!["draft", "goals_returned", "goals_rejected"].includes(this.status)) {
       return new ConflictError("goals_locked")
     }
@@ -223,7 +172,7 @@ export class ReviewSheetEntity {
       {
         goals: goals.map((goal) => ({ ...goal, section_key: goal.section_key ?? "mbo" })),
         status: "draft",
-        self_assessments: [],
+        selfAssessments: [],
       },
       at,
     )
@@ -234,11 +183,11 @@ export class ReviewSheetEntity {
       return new ConflictError("goals_amendment_not_allowed")
     }
 
-    return this.next({ status: "draft", self_assessments: [], approval: null }, at)
+    return this.next({ status: "draft", selfAssessments: [], approval: null }, at)
   }
 
   selfEvaluate(
-    assessments: ReviewSelfAssessment[],
+    assessments: Fields["selfAssessments"],
     at: string,
   ): ReviewSheetEntity | ApplicationError {
     if (!["goals_approved", "evaluation_returned", "evaluation_rejected"].includes(this.status)) {
@@ -251,10 +200,10 @@ export class ReviewSheetEntity {
       return refused
     }
 
-    return this.next({ self_assessments: assessments, status: "goals_approved" }, at)
+    return this.next({ selfAssessments: assessments, status: "goals_approved" }, at)
   }
 
-  submit(phase: ReviewPhase, at: string): ReviewSheetEntity | ApplicationError {
+  submit(phase: ReviewPhaseValue["value"], at: string): ReviewSheetEntity | ApplicationError {
     if (phase === "goals") {
       if (!["draft", "goals_returned", "goals_rejected"].includes(this.status)) {
         return new ConflictError("goals_not_submittable")
@@ -264,13 +213,7 @@ export class ReviewSheetEntity {
         return new UnprocessableError("goal_weights_must_total_100")
       }
 
-      const policy = ReviewEvaluationPolicyValue.create(this.evaluationPolicy)
-
-      if (policy instanceof ApplicationError) {
-        return policy
-      }
-
-      const refused = policy.validateGoals(this.goals, true)
+      const refused = this.evaluationPolicy.validateGoals(this.goals, true)
 
       if (refused) {
         return refused
@@ -312,7 +255,7 @@ export class ReviewSheetEntity {
           ? phase === "goals"
             ? "goals_approved"
             : "finalized"
-          : (`${phase}_${outcome}` as ReviewSheetData["status"])
+          : (`${phase}_${outcome}` as Fields["status"])
 
     return this.next({ status }, at)
   }
@@ -325,31 +268,25 @@ export class ReviewSheetEntity {
     return this.next({ status: "cancelled" }, at)
   }
 
-  withApproval(approval: ReviewSheetData["approval"]) {
+  withApproval(approval: Fields["approval"]) {
     return ReviewSheetEntity.restore({
       id: this.id,
-      cycle_id: this.cycleId,
-      owner_account_id: this.ownerAccountId,
-      employee_id: this.employeeId,
+      cycleId: this.cycleId,
+      ownerAccountId: this.ownerAccountId,
+      employeeId: this.employeeId,
       revision: this.revision,
       status: this.status,
       goals: this.goals,
-      evaluation_policy: this.evaluationPolicy,
-      self_assessments: this.selfAssessments,
-      created_at: this.createdAt,
-      updated_at: this.updatedAt,
+      evaluationPolicy: this.evaluationPolicy,
+      selfAssessments: this.selfAssessments,
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
       approval,
     })
   }
 
   /** 評価が全ての目標にあり、点数が尺度にあるかを確かめる。問題が無ければ null。 */
-  validateAssessments(assessments: ReadonlyArray<ReviewAssessment>): UnprocessableError | null {
-    const policy = ReviewEvaluationPolicyValue.create(this.evaluationPolicy)
-
-    if (policy instanceof ApplicationError) {
-      return policy
-    }
-
+  validateAssessments(assessments: ReadonlyArray<Assessment>): UnprocessableError | null {
     for (const assessment of assessments) {
       if (
         !assessmentSchema.safeParse({
@@ -361,7 +298,7 @@ export class ReviewSheetEntity {
         return new UnprocessableError("invalid_assessment")
       }
 
-      const invalid = policy.validateScore(assessment.score)
+      const invalid = this.evaluationPolicy.validateScore(assessment.score)
 
       if (invalid) {
         return invalid
@@ -381,41 +318,35 @@ export class ReviewSheetEntity {
     return null
   }
 
-  summarizeAssessments(assessments: ReadonlyArray<ReviewAssessment>) {
+  summarizeAssessments(assessments: ReadonlyArray<Assessment>) {
     const refused = this.validateAssessments(assessments)
 
     if (refused) {
       return refused
     }
 
-    const policy = ReviewEvaluationPolicyValue.create(this.evaluationPolicy)
-
-    if (policy instanceof ApplicationError) {
-      return policy
-    }
-
-    return policy.summarize(this.goals, assessments)
+    return this.evaluationPolicy.summarize(this.goals, assessments)
   }
 
-  private next(change: Partial<ReviewSheetData>, at: string): ReviewSheetEntity | ApplicationError {
+  private next(change: Partial<Fields>, at: string): ReviewSheetEntity | ApplicationError {
     if (Date.parse(at) < Date.parse(this.updatedAt)) {
       return new ConflictError("clock_moved_backwards")
     }
 
     return ReviewSheetEntity.restore({
       id: this.id,
-      cycle_id: this.cycleId,
-      owner_account_id: this.ownerAccountId,
-      employee_id: this.employeeId,
+      cycleId: this.cycleId,
+      ownerAccountId: this.ownerAccountId,
+      employeeId: this.employeeId,
       status: this.status,
       goals: this.goals,
-      evaluation_policy: this.evaluationPolicy,
-      self_assessments: this.selfAssessments,
+      evaluationPolicy: this.evaluationPolicy,
+      selfAssessments: this.selfAssessments,
       approval: this.approval,
-      created_at: this.createdAt,
+      createdAt: this.createdAt,
       ...change,
       revision: this.revision + 1,
-      updated_at: at,
+      updatedAt: at,
     })
   }
 }

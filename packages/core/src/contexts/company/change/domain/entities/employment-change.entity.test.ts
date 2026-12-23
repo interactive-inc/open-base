@@ -3,7 +3,6 @@ import { test, expect } from "vitest"
 import { EmploymentChangeEntity } from "@open-base/core/company/change/domain/entities/employment-change.entity"
 import type { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { EmploymentActor } from "@open-base/core/company/employment/domain/values/employment-actor.value"
 
 const actor: EmploymentActor = {
@@ -22,7 +21,7 @@ const employment = {
   effectiveTo: null,
   attributes: { employeeId: "employee-1", status: "ACTIVE", employmentType: "FULL_TIME" },
 } as const
-const change: Omit<CompanyChangeInput, "actorAccountId"> = {
+const change: Parameters<typeof EmploymentChangeEntity.plan>[2] = {
   commandId: "change",
   reason: "Update contract",
   expectedRevision: 1,

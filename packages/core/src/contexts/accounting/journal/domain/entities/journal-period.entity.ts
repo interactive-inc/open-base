@@ -1,127 +1,18 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { sameJson } from "@open-base/core/lib/utils"
-import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import { PeriodChangeValue } from "@open-base/core/accounting/journal/domain/values/period-change.value"
-import { journalApprovalRules } from "@open-base/core/accounting/journal/lib/journal-approval-rules"
-import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
-import {
-  type JournalPeriodRange,
-  journalPeriodRules,
-} from "@open-base/core/accounting/journal/lib/journal-period-rules"
-
-const derivedSchema = z.strictObject({
-  period_key: z.string().min(1).max(40),
-  starts_on: z.iso.date(),
-  ends_on: z.iso.date(),
-  month_count: z.number().int().min(1).max(12),
-  requested_by: z.uuid(),
-  approval: z
-    .strictObject({
-      application_number: journalFieldRules.applicationNumberSchema,
-      period_revision: z.number().int().min(1),
-      action: z.enum(["close", "reopen"]),
-    })
-    .nullable(),
-})
-type Derived = z.infer<typeof derivedSchema>
-const DERIVED_KEYS = Object.keys(derivedSchema.shape)
-
-export const journalPeriodSnapshotSchema = PeriodChangeValue.fieldsSchema
-  .extend(derivedSchema.shape)
-  .refine(PeriodChangeValue.isConsistent, "inconsistent journal period")
-export type JournalPeriodSnapshot = PeriodChangeValue & Derived
-
-function allowsTransition(previous: JournalPeriodSnapshot, next: PeriodChangeValue) {
-  if (!sameJson(previous.period, next.period)) {
-    return false
-  }
-  switch (next.change.type) {
-    case "close_requested":
-      return previous.pending === null && previous.status === "open"
-    case "closed":
-      return previous.pending === "close"
-    case "reopen_requested":
-      return previous.pending === null && previous.status === "closed"
-    case "reopened":
-      return previous.pending === "reopen"
-    case "withdrawn":
-      return previous.pending !== null && previous.status === next.status
-  }
-}
-
-const overlaps = (a: JournalPeriodRange, b: JournalPeriodRange) =>
-  a.starts_on <= b.ends_on && b.starts_on <= a.ends_on
-const covers = (outer: JournalPeriodRange, inner: JournalPeriodRange) =>
-  outer.starts_on <= inner.starts_on && inner.ends_on <= outer.ends_on
-
-/** 同じ範囲にかかる他の期間で守る規則。年度は月を全て締めてから締め、締めた年度の月は解除しない。 */
-function checkNeighbors(
-  next: PeriodChangeValue,
-  range: JournalPeriodRange,
-  others: readonly JournalPeriodSnapshot[],
-  first: boolean,
-): ConflictError | null {
-  const taken = others.some(
-    (other) =>
-      other.period_key === range.period_key ||
-      (other.period.type === "year" && next.period.type === "year" && overlaps(other, range)),
-  )
-  if (first && taken) {
-    return new ConflictError("journal_period_taken")
-  }
-  const closing = next.change.type === "close_requested" || next.change.type === "closed"
-  if (next.period.type === "year" && closing) {
-    const months = others.filter(
-      (other) => other.period.type === "month" && other.status === "closed" && covers(range, other),
-    )
-    if (months.length !== range.month_count) {
-      return new ConflictError("journal_period_months_open")
-    }
-  }
-  const reopening = next.change.type === "reopen_requested" || next.change.type === "reopened"
-  if (next.period.type === "month" && reopening) {
-    const year = others.some(
-      (other) => other.period.type === "year" && other.status === "closed" && covers(other, range),
-    )
-    if (year) {
-      return new ConflictError("journal_period_year_closed")
-    }
-  }
-  return null
-}
-
-export type JournalPeriodContext = Readonly<{
-  accountId: string
-  /** 締めと解除の確定の版で、直前の申請の版を本文にした承認。 */
-  approval: ApprovedSubmission | null
-  /** 範囲が重なる他の期間の最新の版。 */
-  others: readonly JournalPeriodSnapshot[]
-}>
+import type { PeriodChangeValue } from "@open-base/core/accounting/journal/domain/values/period-change.value"
 
 type Props = Readonly<{
-  id: string
-  expectedRevision: number
-  period: { type: "month"; month: string } | { type: "year"; starts_on: string; ends_on: string }
-  status: "open" | "closed"
-  pending: "close" | "reopen" | null
-  change:
-    | { type: "close_requested" }
-    | { type: "closed"; application_number: number }
-    | { type: "reopen_requested" }
-    | { type: "reopened"; application_number: number }
-    | { type: "withdrawn" }
-  reason: string
-  periodKey: string
-  startsOn: string
-  endsOn: string
-  monthCount: number
+  /** 利用者が送った版。 */
+  version: PeriodChangeValue
+  /** 最後の申請の版を記録した人のアカウント。確定の承認は、この人以外の判断を求める。 */
   requestedBy: string
-  approval: {
+  /** 最後に確定した締めか解除の承認。 */
+  approval: Readonly<{
     application_number: number
     period_revision: number
     action: "close" | "reopen"
-  } | null
+  }> | null
 }>
 
 /**
@@ -129,166 +20,201 @@ type Props = Readonly<{
  * 締めた期間には仕訳を計上できず、データベースも計上の版を拒否する。
  */
 export class JournalPeriodEntity {
-  readonly id
-  readonly expectedRevision
-  readonly period
-  readonly status
-  readonly pending
-  readonly change
-  readonly reason
-  readonly periodKey
-  readonly startsOn
-  readonly endsOn
-  readonly monthCount
+  readonly version
   readonly requestedBy
   readonly approval
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
-    this.period = props.period
-    this.status = props.status
-    this.pending = props.pending
-    this.change = props.change
-    this.reason = props.reason
-    this.periodKey = props.periodKey
-    this.startsOn = props.startsOn
-    this.endsOn = props.endsOn
-    this.monthCount = props.monthCount
+  constructor(props: Props) {
+    this.version = props.version
     this.requestedBy = props.requestedBy
     this.approval = props.approval
     Object.freeze(this)
   }
 
-  /** 現在の状態から履歴に残す業務項目だけを取り出す。 */
-  toSnapshot() {
-    return {
-      id: this.id,
-      expected_revision: this.expectedRevision,
-      period: this.period,
-      status: this.status,
-      pending: this.pending,
-      change: this.change,
-      reason: this.reason,
-      period_key: this.periodKey,
-      starts_on: this.startsOn,
-      ends_on: this.endsOn,
-      month_count: this.monthCount,
-      requested_by: this.requestedBy,
-      approval: this.approval,
-    }
-  }
-
-  static commandOf(snapshot: JournalPeriodSnapshot): Readonly<PeriodChangeValue> {
-    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-
-    return PeriodChangeValue.schema.parse(Object.fromEntries(entries))
-  }
-
-  /** 申請中の版を承認に回す本文。 */
-  static approvalPayloadOf(snapshot: JournalPeriodSnapshot) {
-    if (snapshot.pending === null) {
-      return null
-    }
-
-    return journalApprovalRules.payload(snapshot.pending, snapshot, {
-      period_key: snapshot.period_key,
-      starts_on: snapshot.starts_on,
-      ends_on: snapshot.ends_on,
-    })
-  }
-
-  static change(
-    previous: JournalPeriodSnapshot | null,
-    input: PeriodChangeValue,
-    context: JournalPeriodContext,
-  ): JournalPeriodEntity | ConflictError {
-    const next = new PeriodChangeValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版。同じ期間か、重なる年度があれば作れない。 */
+  static open(
+    command: PeriodChangeValue,
+    context: Readonly<{ accountId: string; others: readonly JournalPeriodEntity[] }>,
+  ) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("journal_period_revision_conflict")
     }
 
-    if (previous && previous.id !== next.id) {
+    if (command.change.type !== "close_requested") {
       return new ConflictError("invalid_journal_period_transition")
     }
 
-    const allowed = previous
-      ? allowsTransition(previous, next)
-      : next.change.type === "close_requested"
-
-    const range = journalPeriodRules.range(next.period)
-
-    if (!allowed || !range) {
-      return new ConflictError("invalid_journal_period_transition")
+    if (context.others.some((other) => other.occupies(command))) {
+      return new ConflictError("journal_period_taken")
     }
 
-    const others = context.others.filter((other) => other.id !== next.id)
-    const failure = checkNeighbors(next, range, others, previous === null)
+    const failure = JournalPeriodEntity.checkNeighbors(command, context.others)
 
     if (failure) {
       return failure
     }
 
-    const approval = JournalPeriodEntity.approve(previous, next, context.approval)
+    return new JournalPeriodEntity({
+      version: command,
+      requestedBy: context.accountId,
+      approval: null,
+    })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.expected_revision + 1
+  }
+
+  /** 仕訳を計上できない期間か。締めの申請中はまだ計上でき、解除の申請中はまだ計上できない。 */
+  get isClosed() {
+    return this.version.status === "closed"
+  }
+
+  /**
+   * 申請中の版を承認に回す本文。申請中でなければ無い。版は追記だけで変えないため、記録の識別子と版で承認する
+   * 内容が一つに決まる。仕訳の計上と同じ手続きで判断し、`journal_action` で区別する。
+   */
+  get approvalPayload() {
+    if (this.version.pending === null) {
+      return null
+    }
+
+    return {
+      journal_action: this.version.pending,
+      journal_record_id: this.id,
+      journal_record_revision: this.revision,
+      journal_terms: JSON.stringify({
+        period_key: this.version.range.period_key,
+        starts_on: this.version.range.starts_on,
+        ends_on: this.version.range.ends_on,
+      }),
+    }
+  }
+
+  /** 次の版。確定の版では、直前の申請の版を本文にした承認を確かめる。 */
+  change(
+    command: PeriodChangeValue,
+    context: Readonly<{
+      accountId: string
+      /** 締めと解除の確定の版で、直前の申請の版を本文にした承認。 */
+      approval: ApprovedSubmission | null
+      /** 範囲が重なる期間の最新の版。 */
+      others: readonly JournalPeriodEntity[]
+    }>,
+  ) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("journal_period_revision_conflict")
+    }
+
+    if (command.id !== this.id || !this.allows(command)) {
+      return new ConflictError("invalid_journal_period_transition")
+    }
+
+    const failure = JournalPeriodEntity.checkNeighbors(command, context.others)
+
+    if (failure) {
+      return failure
+    }
+
+    const approval = this.approve(command, context.approval)
 
     if (approval instanceof ApplicationError) {
       return approval
     }
 
-    const requesting =
-      next.change.type === "close_requested" || next.change.type === "reopen_requested"
-
-    const fields: Readonly<JournalPeriodSnapshot> = journalPeriodSnapshotSchema.parse({
-      id: next.id,
-      expected_revision: next.expected_revision,
-      period: next.period,
-      status: next.status,
-      pending: next.pending,
-      change: next.change,
-      reason: next.reason,
-      ...range,
-      requested_by: requesting ? context.accountId : previous?.requested_by,
-      approval,
-    })
-
     return new JournalPeriodEntity({
-      id: fields.id,
-      expectedRevision: fields.expected_revision,
-      period: fields.period,
-      status: fields.status,
-      pending: fields.pending,
-      change: fields.change,
-      reason: fields.reason,
-      periodKey: fields.period_key,
-      startsOn: fields.starts_on,
-      endsOn: fields.ends_on,
-      monthCount: fields.month_count,
-      requestedBy: fields.requested_by,
-      approval: fields.approval,
+      version: command,
+      requestedBy: command.isRequest ? context.accountId : this.requestedBy,
+      approval,
     })
   }
 
-  /** 確定の版では直前の申請の版を本文にした承認を確かめ、それ以外は前の承認を残す。 */
-  private static approve(
-    previous: JournalPeriodSnapshot | null,
-    next: PeriodChangeValue,
-    approval: ApprovedSubmission | null,
+  /** 送られた最初の版と同じ期間か、年度どうしで重なるか。 */
+  private occupies(command: PeriodChangeValue) {
+    return (
+      this.id !== command.id &&
+      (this.version.range.period_key === command.range.period_key ||
+        (this.version.period.type === "year" &&
+          command.period.type === "year" &&
+          this.version.range.overlaps(command.range)))
+    )
+  }
+
+  /** 同じ範囲にかかる他の期間で守る規則。年度は月を全て締めてから締め、締めた年度の月は解除しない。 */
+  private static checkNeighbors(
+    command: PeriodChangeValue,
+    others: readonly JournalPeriodEntity[],
   ) {
-    if (next.change.type !== "closed" && next.change.type !== "reopened") {
-      return previous?.approval ?? null
+    const closed = others.filter((other) => other.id !== command.id && other.isClosed)
+    const closing = command.change.type === "close_requested" || command.change.type === "closed"
+
+    if (command.period.type === "year" && closing) {
+      const months = closed.filter(
+        (other) =>
+          other.version.period.type === "month" && command.range.covers(other.version.range),
+      )
+
+      if (months.length !== command.range.month_count) {
+        return new ConflictError("journal_period_months_open")
+      }
     }
 
-    const payload = previous && JournalPeriodEntity.approvalPayloadOf(previous)
+    const reopening =
+      command.change.type === "reopen_requested" || command.change.type === "reopened"
 
-    if (!payload || !approval?.matches(next.change.application_number, payload)) {
+    if (command.period.type === "month" && reopening) {
+      const inClosedYear = closed.some(
+        (other) =>
+          other.version.period.type === "year" && other.version.range.covers(command.range),
+      )
+
+      if (inClosedYear) {
+        return new ConflictError("journal_period_year_closed")
+      }
+    }
+
+    return null
+  }
+
+  private allows(command: PeriodChangeValue) {
+    if (!command.hasSamePeriod(this.version)) {
+      return false
+    }
+
+    switch (command.change.type) {
+      case "close_requested":
+        return this.version.pending === null && !this.isClosed
+      case "closed":
+        return this.version.pending === "close"
+      case "reopen_requested":
+        return this.version.pending === null && this.isClosed
+      case "reopened":
+        return this.version.pending === "reopen"
+      case "withdrawn":
+        return this.version.pending !== null && this.version.status === command.status
+    }
+  }
+
+  /** 確定の版では直前の申請の版を本文にした承認を確かめ、それ以外は前の承認を残す。 */
+  private approve(command: PeriodChangeValue, approval: ApprovedSubmission | null) {
+    if (command.change.type !== "closed" && command.change.type !== "reopened") {
+      return this.approval
+    }
+
+    const payload = this.approvalPayload
+
+    if (!payload || !approval?.matches(command.change.application_number, payload)) {
       return new ConflictError("journal_approval_invalid")
     }
 
     return {
-      application_number: next.change.application_number,
-      period_revision: payload.journal_record_revision,
-      action: payload.journal_action === "reopen" ? ("reopen" as const) : ("close" as const),
+      application_number: command.change.application_number,
+      period_revision: this.revision,
+      action: payload.journal_action,
     }
   }
 }

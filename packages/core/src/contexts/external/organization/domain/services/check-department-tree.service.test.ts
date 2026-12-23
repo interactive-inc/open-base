@@ -17,6 +17,15 @@ const check = (...departments: Parameters<CheckDepartmentTreeService["checkDepar
   checkDepartmentTreeService.checkDepartmentTree(organizationId, departments)
 
 describe("部署の木", () => {
+  test("一つの組織に置ける部署は500まで", () => {
+    const departments = Array.from({ length: 501 }, () =>
+      departmentOf(crypto.randomUUID(), [periodOf("2027-04-01", null)]),
+    )
+
+    expect(check(...departments.slice(1))).toBeNull()
+    expect(check(...departments)).toMatchObject({ code: "organization_department_limit" })
+  })
+
   test("深さに上限を置かず、親の期間に覆われた子を受け付ける", () => {
     const ids = Array.from(
       { length: 50 },

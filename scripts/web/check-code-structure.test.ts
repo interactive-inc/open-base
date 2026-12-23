@@ -1,7 +1,9 @@
 import { expect, test } from "vitest"
 import {
   inspectHttpRoot,
-  inspectSingleRole,
+  inspectExports,
+  inspectPublicSchemas,
+  inspectStaticBags,
   inspectBorrowedShapes,
   inspectDeps,
   inspectExecuteProps,
@@ -13,20 +15,59 @@ import {
   inspectUnusedTypes,
 } from "./check-code-structure"
 
-test("処理を二つ公開するファイルを断り、添えた型、定数、スキーマと多重定義は許す", () => {
-  const mixed = "export function a() {}\nexport class B {}"
-  expect(inspectSingleRole("a.ts", mixed)).toHaveLength(1)
-  expect(
-    inspectSingleRole("a.ts", "export const a = () => 1\nexport const b = () => 2"),
-  ).toHaveLength(1)
-  const single = `export type A = string
-export const LIMIT = 1
-export function a(value: string): string
+const owned = "/packages/core/src/contexts/a/b/domain/values/order.value.ts"
+
+test("ファイルの目的に添えた型、定数、スキーマの公開を断り、多重定義は一つに数える", () => {
+  const input = "/apps/web/src/api/http/a/order-input.ts"
+  for (const extra of ["type A = string", "const LIMIT = 1", "const schema = z.string()"]) {
+    expect(inspectExports(owned, `export ${extra}\nexport class Order {}`)).toHaveLength(1)
+    expect(inspectExports(owned, `${extra}\nexport class Order {}`)).toEqual([])
+  }
+  const overloaded = `export function a(value: string): string
 export function a(value: number): number
-export function a(value: unknown) { return value }
-function hidden() {}`
-  expect(inspectSingleRole("a.ts", single)).toEqual([])
-  expect(inspectSingleRole("errors.ts", mixed)).toEqual([])
+export function a(value: unknown) { return value }`
+  expect(inspectExports(input, overloaded)).toEqual([])
+  expect(inspectExports(input, "export const a = 1, b = 2")).toHaveLength(1)
+  expect(inspectExports(input, 'export const a = 1\nexport { b } from "./b"')).toHaveLength(1)
+})
+
+test("業務の中ではクラスか一つの型だけを公開でき、名前を並べるファイルは数えない", () => {
+  expect(inspectExports(owned, "export type Order = string")).toEqual([])
+  for (const text of [
+    "export const orderRules = Object.freeze({})",
+    "export const orderSchema = z.string()",
+    "export function totalOf() {}",
+    "export default 1",
+  ]) {
+    expect(inspectExports(owned, text)).toHaveLength(1)
+  }
+  const listing = "export class A {}\nexport class B {}"
+  for (const path of [
+    "contexts/a/b/domain/errors.ts",
+    "contexts/a/b/permissions.ts",
+    "lib/utils.ts",
+  ]) {
+    expect(inspectExports(`/packages/core/src/${path}`, listing)).toEqual([])
+  }
+  expect(
+    inspectExports("/packages/core/src/contexts/a/b/interface/queries/utils.ts", listing),
+  ).toHaveLength(1)
+})
+
+test("クラスの静的な項目でのスキーマの公開を断る", () => {
+  const inspect = (member: string) => inspectPublicSchemas(owned, `export class A { ${member} }`)
+  expect(inspect("static readonly schema = build()")).toHaveLength(1)
+  expect(inspect("static readonly id = z.uuid()")).toHaveLength(1)
+  expect(inspect("private static readonly schema = z.uuid()")).toEqual([])
+  expect(inspect("static readonly LIMIT = 1")).toEqual([])
+})
+
+test("静的なメンバーだけのクラスを断り、値を持つクラスの静的なメソッドは許す", () => {
+  const inspect = (members: string) => inspectStaticBags(owned, `export class A { ${members} }`)
+  expect(inspect("static total() {}")).toHaveLength(1)
+  expect(inspect("static total() {} private static readonly LIMIT = 1")).toHaveLength(1)
+  expect(inspect("readonly id = 1; static of() {}")).toEqual([])
+  expect(inspectStaticBags(owned, "export class A extends Error {}")).toEqual([])
 })
 
 test("HTTPの合成の直下には、登録した共通の部品だけを置く", () => {

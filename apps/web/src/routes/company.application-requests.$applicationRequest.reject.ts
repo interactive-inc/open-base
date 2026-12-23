@@ -7,8 +7,12 @@ import { zValidator } from "@hono/zod-validator"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { UnauthorizedError } from "@/lib/errors"
-import { zAppApplicationDecision } from "@/api/http/company/response-schemas"
 import { z } from "zod"
+
+/** 承認・却下（POST /application-requests/:applicationRequest/approve, /reject）のレスポンス。 */
+const zAppApplicationDecision = z.object({
+  status: z.enum(["pending", "approved", "rejected"]),
+})
 
 // @authorization service - 人がブラウザーでサインインした要求に限り、session を application service に渡して判定する
 export const POST = factory.createHandlers(

@@ -1,13 +1,5 @@
 import { isSecureOidcUrl } from "./is-secure-oidc-url.ts"
-
-export type OidcConfiguration = Readonly<{
-  issuer: string
-  clientId: string
-  /** public clientなら null。PKCEは常に使う。 */
-  clientSecret: string | null
-  /** API用やService Binding用のaud。これを含むID tokenはサインインに使わない。 */
-  excludedAudiences: ReadonlyArray<string>
-}>
+import type { OidcConfiguration } from "./oidc-configuration.ts"
 
 /**
  * OIDCのサインインに使う設定を読む。発行者はHTTPS（開発用のloopbackだけHTTPも可）に限り、

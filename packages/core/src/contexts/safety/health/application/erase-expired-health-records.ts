@@ -1,7 +1,7 @@
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { HealthRetention } from "@open-base/core/safety/health/lib/health-retention"
+import { HealthRetentionValue } from "@open-base/core/safety/health/domain/values/health-retention.value"
 
 type Deps = Readonly<{
   erasuresRepository: HealthErasureRepository
@@ -46,7 +46,10 @@ export class EraseExpiredHealthRecords {
     const retained: string[] = []
 
     for (const candidate of candidates) {
-      const until = HealthRetention.healthRetainUntil(candidate.type, candidate.lastRecordedOn)
+      const until = new HealthRetentionValue({
+        type: candidate.type,
+        last_recorded_on: candidate.lastRecordedOn,
+      }).retainUntil
 
       if (until === null) {
         continue

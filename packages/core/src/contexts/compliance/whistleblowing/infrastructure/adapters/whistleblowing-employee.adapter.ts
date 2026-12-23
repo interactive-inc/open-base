@@ -1,6 +1,6 @@
 import { NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -12,7 +12,7 @@ export class WhistleblowingEmployeeAdapter {
     const directory = new CompanyEmployeeDirectory(this.c)
 
     const entries = await directory.findForEmployeeIds(
-      [restoreWorkforceId("employee", employeeId)],
+      [WorkforceIdValue.restore("employee", employeeId)],
       CalendarDateValue.restore(today),
     )
 

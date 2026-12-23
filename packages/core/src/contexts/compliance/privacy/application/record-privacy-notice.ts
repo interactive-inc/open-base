@@ -1,7 +1,8 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PrivacyNoticeRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-notice.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { PrivacyNoticeValue } from "@open-base/core/compliance/privacy/domain/values/privacy-notice.value"
 import { PrivacyNoticeEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-notice.entity"
 
 type Deps = Readonly<{
@@ -29,19 +30,18 @@ export class RecordPrivacyNotice {
   }
 
   async execute(props: Props) {
+    const command = new PrivacyNoticeValue(omitKeys(props, ["key", "today"]))
     const loaded = await this.deps.noticesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "today"]))
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const notice = PrivacyNoticeEntity.change(
-      loaded.latest,
-      omitKeys(props, ["key", "today"]),
-      props.today,
-    )
+    const notice = loaded.latest
+      ? loaded.latest.change(command, props.today)
+      : PrivacyNoticeEntity.open(command, props.today)
 
     if (notice instanceof ApplicationError) {
       return notice

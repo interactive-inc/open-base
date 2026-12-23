@@ -1,28 +1,10 @@
-import { type ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
-import { ResolutionInspectionValue } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
+import type { ResolutionInspectionValue } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
+
+type Props = Readonly<{ version: ResolutionInspectionValue }>
 
 /** 請求の版を記録するときに読む、会社の今日と要求の主体。 */
 type ResolutionInspectionContext = Readonly<{ today: string; decidedByHuman: boolean }>
-
-type Props = Readonly<{
-  id: string
-  baseRevision: number
-  target:
-    | { type: "minutes"; meeting_id: string }
-    | { type: "written_resolution"; written_resolution_id: string }
-  requester: {
-    type: "other" | "shareholder" | "creditor" | "parent_company_member"
-    name: string
-  }
-  kinds: ("inspection" | "copy")[]
-  statedReason: string
-  receivedOn: string
-  courtPermission: string | null
-  status: "received" | "complied" | "refused"
-  respondedOn: string | null
-  refusalReason: string | null
-  note: string | null
-}>
 
 /**
  * 議事録か決議の省略の書面の閲覧と謄写の請求の版。請求の対象、請求者、種類、明らかにした理由、受け付けた日、裁判所の
@@ -30,97 +12,65 @@ type Props = Readonly<{
  * 人を対応した人とする。拒むかどうかと、裁判所の許可が要るかは判定しない。
  */
 export class ResolutionInspectionEntity {
-  readonly id
-  readonly baseRevision
-  readonly target
-  readonly requester
-  readonly kinds
-  readonly statedReason
-  readonly receivedOn
-  readonly courtPermission
-  readonly status
-  readonly respondedOn
-  readonly refusalReason
-  readonly note
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.target = props.target
-    this.requester = props.requester
-    this.kinds = props.kinds
-    this.statedReason = props.statedReason
-    this.receivedOn = props.receivedOn
-    this.courtPermission = props.courtPermission
-    this.status = props.status
-    this.respondedOn = props.respondedOn
-    this.refusalReason = props.refusalReason
-    this.note = props.note
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
-  static change(
-    previous: ResolutionInspectionValue | null,
-    input: ResolutionInspectionValue,
-    context: ResolutionInspectionContext,
-  ): ResolutionInspectionEntity | ApplicationError {
-    const next = new ResolutionInspectionValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版。 */
+  static open(command: ResolutionInspectionValue, context: ResolutionInspectionContext) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("resolution_inspection_revision_conflict")
     }
 
-    if (previous) {
-      if (previous.status !== "received") {
-        return new ConflictError("resolution_inspection_closed")
-      }
+    return ResolutionInspectionEntity.settle(command, context)
+  }
 
-      const fixed = (value: ResolutionInspectionValue) =>
-        JSON.stringify([
-          value.target,
-          value.requester,
-          value.kinds,
-          value.stated_reason,
-          value.received_on,
-          value.court_permission,
-        ])
+  get id() {
+    return this.version.id
+  }
 
-      if (fixed(previous) !== fixed(next)) {
-        return new ConflictError("resolution_inspection_content_fixed")
-      }
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 次の版。 */
+  change(command: ResolutionInspectionValue, context: ResolutionInspectionContext) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("resolution_inspection_revision_conflict")
     }
 
-    if (next.received_on > context.today) {
+    if (this.version.status !== "received") {
+      return new ConflictError("resolution_inspection_closed")
+    }
+
+    if (!command.isSameRequest(this.version)) {
+      return new ConflictError("resolution_inspection_content_fixed")
+    }
+
+    return ResolutionInspectionEntity.settle(command, context)
+  }
+
+  /** 最初の版と次の版に共通の、日付の順と拒んだ人の確かめ。 */
+  private static settle(command: ResolutionInspectionValue, context: ResolutionInspectionContext) {
+    if (command.received_on > context.today) {
       return new ConflictError("resolution_inspection_received_in_future")
     }
 
-    if (next.responded_on !== null) {
-      if (next.responded_on < next.received_on) {
-        return new ConflictError("resolution_inspection_responded_before_received")
-      }
-
-      if (next.responded_on > context.today) {
-        return new ConflictError("resolution_inspection_responded_in_future")
-      }
+    if (command.responded_on !== null && command.responded_on < command.received_on) {
+      return new ConflictError("resolution_inspection_responded_before_received")
     }
 
-    if (next.status === "refused" && !context.decidedByHuman) {
+    if (command.responded_on !== null && command.responded_on > context.today) {
+      return new ConflictError("resolution_inspection_responded_in_future")
+    }
+
+    if (command.status === "refused" && !context.decidedByHuman) {
       return new ForbiddenError("resolution_human_decision_required")
     }
 
-    return new ResolutionInspectionEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      target: next.target,
-      requester: next.requester,
-      kinds: next.kinds,
-      statedReason: next.stated_reason,
-      receivedOn: next.received_on,
-      courtPermission: next.court_permission,
-      status: next.status,
-      respondedOn: next.responded_on,
-      refusalReason: next.refusal_reason,
-      note: next.note,
-    })
+    return new ResolutionInspectionEntity({ version: command })
   }
 }

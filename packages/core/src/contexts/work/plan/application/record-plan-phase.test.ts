@@ -1,27 +1,17 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import type { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
+import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import { expect, test } from "vitest"
 import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
-import type {
-  PlanPhaseEntity,
-  PlanPhaseSnapshot,
-} from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
+import { PlanGraphValue } from "@open-base/core/work/plan/domain/values/plan-graph.value"
+import { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
 
-type PlanPhaseVersion = Readonly<{
-  revision: number
-  snapshot: PlanPhaseSnapshot
-}>
-
-type PlanPhaseGraph = Readonly<{
-  phases: readonly PlanPhaseVersion[]
-  truncated: boolean
-}>
+type Fields = ConstructorParameters<typeof PlanPhaseChangeValue>[0]
 
 const projectId = crypto.randomUUID()
 const employeeId = crypto.randomUUID()
-const command: Readonly<PlanPhaseChangeValue> = {
+const command: Fields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   project_id: projectId,
@@ -37,36 +27,41 @@ const command: Readonly<PlanPhaseChangeValue> = {
   action: "register",
   reason: "Plan",
 }
-const snapshot = (extra: Partial<PlanPhaseSnapshot> = {}): PlanPhaseSnapshot => ({
-  ...command,
-  id: crypto.randomUUID(),
-  assignee_id: null,
-  depth: 1,
-  status: "active",
-  ...extra,
-})
+/** 案件にある、担当者を置かない別の工程。 */
+const phaseOf = (fields: Partial<Fields> = {}, depth = 1) =>
+  new PlanPhaseEntity({
+    version: new PlanPhaseChangeValue({
+      ...command,
+      id: crypto.randomUUID(),
+      assignee_id: null,
+      ...fields,
+    }),
+    depth,
+  })
+
+const graphOf = (...phases: PlanPhaseEntity[]) => new PlanGraphValue({ phases })
 
 type SaveResult = { id: string; revision: number } | ConflictError
 
 function fake(
   state: {
-    graph?: PlanPhaseGraph
-    after?: PlanPhaseGraph
-    latest?: PlanPhaseSnapshot | null
-    replay?: { snapshot: PlanPhaseSnapshot; revision: number }
+    graph?: PlanGraphValue
+    after?: PlanGraphValue
+    latest?: PlanPhaseEntity | null
+    replay?: PlanPhaseEntity
     result?: SaveResult
   } = {},
 ) {
   const saved: PlanPhaseEntity[] = []
   let reads = 0
-  const graph = state.graph ?? { phases: [], truncated: false }
+  const graph = state.graph ?? graphOf()
   const context = {
     phasesRepository: repositoryFake(PlanPhaseRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
       graph: async () => (reads++ === 0 ? graph : (state.after ?? graph)),
       save: async (phase: PlanPhaseEntity) => {
         saved.push(phase)
-        return state.result ?? { id: phase.id, revision: phase.baseRevision + 1 }
+        return state.result ?? { id: phase.id, revision: phase.revision }
       },
     }),
   }
@@ -100,13 +95,10 @@ test("締めた案件には書き込まない", async () => {
 })
 
 test("新しく前に置く工程は同じ案件の有効な工程に限り、循環する依存を保存しない", async () => {
-  const first = snapshot()
-  const cancelled = snapshot({ status: "cancelled", action: "cancel" })
-  const dependsOnSelf = snapshot({ depends_on: [command.id] })
-  const graph = {
-    phases: [first, cancelled, dependsOnSelf].map((s) => ({ revision: 1, snapshot: s })),
-    truncated: false,
-  }
+  const first = phaseOf()
+  const cancelled = phaseOf({ expected_revision: 1, action: "cancel" })
+  const dependsOnSelf = phaseOf({ depends_on: [command.id] })
+  const graph = graphOf(first, cancelled, dependsOnSelf)
   for (const dependency of [cancelled.id, crypto.randomUUID()]) {
     const { context, saved } = fake({ graph })
     expect(
@@ -143,12 +135,9 @@ test("新しく前に置く工程は同じ案件の有効な工程に限り、�
 })
 
 test("保存の競合は、読み直した依存で循環なら循環として、そうでなければ競合として返す", async () => {
-  const other = snapshot()
-  const before = { phases: [{ revision: 1, snapshot: other }], truncated: false }
-  const after = {
-    phases: [{ revision: 2, snapshot: { ...other, depends_on: [command.id] } }],
-    truncated: false,
-  }
+  const other = phaseOf()
+  const before = graphOf(other)
+  const after = graphOf(phaseOf({ id: other.id, depends_on: [command.id] }))
   const input = { ...command, depends_on: [other.id] }
   const cycle = fake({ graph: before, after, result: new ConflictError("catalog_write_conflict") })
   expect(
@@ -171,7 +160,7 @@ test("保存の競合は、読み直した依存で循環なら循環として�
 })
 
 test("上限、子の残る取消、在籍しない担当者、冪等キーの再利用を拒否する", async () => {
-  const full = fake({ graph: { phases: [], truncated: true } })
+  const full = fake({ graph: graphOf(...Array.from({ length: 301 }, () => phaseOf())) })
   expect(
     await new RecordPlanPhase(unitContext, full.context).execute({
       ...command,
@@ -180,11 +169,11 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
       isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_phase_limit" })
-  const previous = { ...command, depth: 1, status: "active" as const }
-  const child = snapshot({ parent_id: command.id, depth: 2 })
+  const previous = new PlanPhaseEntity({ version: new PlanPhaseChangeValue(command), depth: 1 })
+  const child = phaseOf({ parent_id: command.id }, 2)
   const busy = fake({
     latest: previous,
-    graph: { phases: [{ revision: 1, snapshot: child }], truncated: false },
+    graph: graphOf(child),
   })
   expect(
     await new RecordPlanPhase(unitContext, busy.context).execute({
@@ -206,7 +195,7 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_assignee_unavailable" })
   // 再送は、その後に締めた案件でも保存済みの版を返す。
-  const replay = fake({ replay: { snapshot: previous, revision: 1 } })
+  const replay = fake({ replay: previous })
   expect(
     await new RecordPlanPhase(unitContext, replay.context).execute({
       ...command,

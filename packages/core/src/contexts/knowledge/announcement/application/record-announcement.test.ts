@@ -1,52 +1,34 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-audience.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import type { AnnouncementAudience } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import { expect, test } from "vitest"
 import { RecordAnnouncement } from "@open-base/core/knowledge/announcement/application/record-announcement"
-import {
-  AnnouncementEntity,
-  type AnnouncementSnapshot,
-} from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
-import type { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
+import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+import { versionOf } from "@open-base/core/knowledge/announcement/test/announcement.test-support"
 
 const recipients = [{ employee_id: crypto.randomUUID(), account_id: crypto.randomUUID() }]
-const command: Readonly<AnnouncementChangeValue> = {
-  id: crypto.randomUUID(),
-  expected_revision: 0,
-  title: "Office closure",
-  body: "Closed",
-  audience: { type: "all" },
-  ends_on: "2027-04-30",
-  requires_acknowledgment: true,
-  change: { type: "drafted" },
-  reason: "Draft",
-}
-const draft = {
-  ...command,
-  status: "draft",
-  published_on: null,
-  content_revision: null,
+const command = versionOf()
+const draft = new AnnouncementEntity({
+  version: command,
+  publishedOn: null,
+  contentRevision: null,
   recipients: null,
-} satisfies AnnouncementSnapshot
+})
 
-function fake(state: {
-  replay?: { snapshot: AnnouncementSnapshot; revision: number }
-  latest?: AnnouncementSnapshot
-}) {
+function fake(state: { replay?: AnnouncementEntity; latest?: AnnouncementEntity }) {
   const saved: AnnouncementEntity[] = []
   const resolved: unknown[] = []
   const store = {
     load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
     save: async (announcement: AnnouncementEntity) => {
       saved.push(announcement)
-      return { id: announcement.id, revision: announcement.baseRevision + 1 }
+      return { id: announcement.id, revision: announcement.revision }
     },
   }
   const deps = {
     audienceAdapter: repositoryFake(AnnouncementAudienceAdapter, {
-      resolve: async (audience: AnnouncementAudience) => {
+      resolve: async (audience: unknown) => {
         resolved.push(audience)
         return recipients
       },
@@ -106,7 +88,7 @@ test("対象者を解決できなければ保存しない", async () => {
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容の違いを拒否する", async () => {
-  const { store, deps, saved, resolved } = fake({ replay: { snapshot: draft, revision: 1 } })
+  const { store, deps, saved, resolved } = fake({ replay: draft })
   expect(
     await new RecordAnnouncement(unitContext, {
       announcementRepository: repositoryFake(AnnouncementRepository, store),
@@ -136,7 +118,12 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
 })
 
 test("古い版を前提にした変更は対象者を解決する前に競合として返す", async () => {
-  const { store, deps, resolved } = fake({ latest: { ...draft, expected_revision: 1 } })
+  const { store, deps, resolved } = fake({
+    latest: new AnnouncementEntity({
+      ...draft,
+      version: versionOf({ expected_revision: 1, change: { type: "revised" } }),
+    }),
+  })
   const result = await new RecordAnnouncement(unitContext, {
     announcementRepository: repositoryFake(AnnouncementRepository, store),
     ...deps,

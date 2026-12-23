@@ -1,15 +1,13 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { InvoiceApprovalPayload } from "@open-base/core/accounting/invoice/lib/invoice-approval-rules"
-import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
-import {
-  InvoiceEntity,
-  type InvoiceContext,
-  type InvoiceSnapshot,
-} from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
-import type { InvoiceTaxResult } from "@open-base/core/accounting/invoice/lib/invoice-tax-rules"
+import { InvoiceTaxingValue } from "@open-base/core/accounting/invoice/domain/values/invoice-taxing.value"
+import { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
+import { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 
+type Fields = ConstructorParameters<typeof InvoiceChangeValue>[0]
+type References = Parameters<InvoiceEntity["change"]>[1]
+type Payload = NonNullable<InvoiceEntity["approvalPayload"]>
 type InvoiceLine = InvoiceChangeValue["lines"][number]
 
 export const preparer = crypto.randomUUID()
@@ -51,7 +49,7 @@ const RATES: Record<string, { numerator: number; denominator: number; reduced: b
 export function taxOf(
   lines: readonly InvoiceLine[],
   price_basis: InvoiceChangeValue["price_basis"] = "exclusive",
-): InvoiceTaxResult {
+): ConstructorParameters<typeof InvoiceTaxingValue>[0]["tax"] {
   const categories = [...new Set(lines.map((line) => line.tax.category))]
   const groups = categories.map((category) => {
     const rate = RATES[category] ?? RATES.standard!
@@ -103,7 +101,7 @@ export function taxOf(
   }
 }
 
-export function draftOf(extra: Partial<InvoiceChangeValue> = {}): Readonly<InvoiceChangeValue> {
+export function draftOf(extra: Partial<Fields> = {}): Fields {
   return {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -124,10 +122,7 @@ export function draftOf(extra: Partial<InvoiceChangeValue> = {}): Readonly<Invoi
   }
 }
 
-export function contextOf(
-  command: Readonly<InvoiceChangeValue>,
-  extra: Partial<InvoiceContext> = {},
-): InvoiceContext {
+export function contextOf(command: Fields, extra: Partial<References> = {}): References {
   return {
     accountId: preparer,
     approval: null,
@@ -138,18 +133,33 @@ export function contextOf(
   }
 }
 
+/** 前の版があれば次の版を、無ければ最初の下書きを足す。 */
+export function changed(previous: InvoiceEntity | null, fields: Fields, context: References) {
+  const command = new InvoiceChangeValue(fields)
+  return previous ? previous.change(command, context) : InvoiceEntity.open(command, context)
+}
+
 /** 下書きの版を作る。作れなければ例外にする。 */
-export function draftSnapshot(command: Readonly<InvoiceChangeValue> = draftOf()): InvoiceSnapshot {
-  const entity = InvoiceEntity.change(null, command, contextOf(command))
+export function draftEntity(fields: Fields = draftOf()) {
+  const entity = changed(null, fields, contextOf(fields))
   if (entity instanceof ApplicationError) {
     throw entity
   }
-  return entity.toSnapshot()
+  return entity
+}
+
+/** 入力の値が一つの版として成り立つか。 */
+export function accepted(fields: Fields) {
+  try {
+    return new InvoiceChangeValue(fields) instanceof InvoiceChangeValue
+  } catch {
+    return false
+  }
 }
 
 /** 本文を作った人以外が最後に承認した申請。 */
 export function submissionFor(
-  body: InvoiceApprovalPayload,
+  body: Payload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const author = options.author ?? preparer
@@ -182,7 +192,7 @@ export function submissionFor(
 
 /** `submissionFor` の申請を、業務の版へ使える承認として確かめる。 */
 export function approvalFor(
-  body: InvoiceApprovalPayload,
+  body: Payload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const approval = ApprovedSubmission.verify({

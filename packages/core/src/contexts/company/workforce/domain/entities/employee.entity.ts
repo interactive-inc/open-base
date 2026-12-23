@@ -1,9 +1,6 @@
-import {
-  type EmployeeProps,
-  EmployeeSnapshotValue,
-} from "@open-base/core/company/workforce/domain/values/employee-snapshot.value"
+import { EmployeeSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-snapshot.value"
 import { InvalidEmployeeError } from "@open-base/core/company/workforce/domain/errors"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
 type Props = Readonly<{
   id: EmployeeId
@@ -30,7 +27,7 @@ export class EmployeeEntity {
     Object.freeze(this)
   }
 
-  static restore(props: EmployeeProps): EmployeeEntity | InvalidEmployeeError {
+  static restore(props: Props): EmployeeEntity | InvalidEmployeeError {
     const snapshot = EmployeeSnapshotValue.create(props)
 
     if (snapshot instanceof Error) {

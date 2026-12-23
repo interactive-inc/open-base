@@ -5,7 +5,7 @@ import { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/compa
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-governance-task.adapter"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
@@ -14,7 +14,7 @@ import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const decisionTaskService = new DecisionTaskService()
 
@@ -64,11 +64,11 @@ async function createFixture(delegated = false) {
       },
     },
   ])
-  const steps: ApplicationWorkflowStep[] = ["APPROVE", "FINAL"].map((code) => ({
+  const steps: CompanyProcedureStep[] = ["APPROVE", "FINAL"].map((code) => ({
     ...c.step,
     key: code,
     governance_authority: {
-      organization_id: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organization_id: CompanyOrganizationIdValue.DEFAULT,
       responsibility_code: code,
       scope: null,
     },

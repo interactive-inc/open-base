@@ -1,19 +1,15 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import {
-  ApplicationError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
   UnexpectedError,
 } from "@open-base/core/lib/errors"
-import {
-  type SystemApplicationResult,
-  startSystemApplication,
-} from "@/api/http/application-requests/start-system-application"
+import { startSystemApplication } from "@/api/http/application-requests/start-system-application"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
 
@@ -26,7 +22,7 @@ export async function reviseSystemApplication(
     revisedAt: Date
     mode: "edit" | "resubmit"
   }>,
-): Promise<SystemApplicationResult | ApplicationError> {
+): ReturnType<typeof startSystemApplication> {
   const current = await systemProposalQuery(c).findByNumber(input.number)
   if (current instanceof Error) {
     return new UnexpectedError("failed to find application", { cause: current })

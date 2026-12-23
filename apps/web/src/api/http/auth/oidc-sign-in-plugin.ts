@@ -2,13 +2,15 @@ import type { BetterAuthPlugin } from "better-auth"
 import { createAuthEndpoint } from "better-auth/api"
 import { expireCookie, setSessionCookie } from "better-auth/cookies"
 import { z } from "zod"
-import { OIDC_CALLBACK_PATH } from "./auth-session-method.ts"
 import { ensureAuthUser } from "./ensure-auth-user.ts"
 import { sameOriginPath } from "./same-origin-path.ts"
-import { discoverOidcProvider } from "./oidc-provider.ts"
+import { discoverOidcProvider } from "./discover-oidc-provider.ts"
 import { exchangeOidcCode } from "./exchange-oidc-code.ts"
 import { verifyOidcIdToken } from "./verify-oidc-id-token.ts"
 import { readOidcConfiguration } from "./read-oidc-configuration.ts"
+
+/** OIDCのサインインを受け取るBetter Authのendpoint。 */
+const OIDC_CALLBACK_PATH = "/oidc/callback"
 
 const STATE_LIFETIME_SECONDS = 10 * 60
 const STATE_COOKIE = "oidc_state"

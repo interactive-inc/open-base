@@ -1,12 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type {
-  EmployeeId,
-  OrganizationUnitId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
-import type { WorkforceStateProps } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
-import type { OrganizationalAuthorityReportingRelationEvidence } from "@open-base/core/company/organization/domain/values/organizational-authority.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
+import type { ManagementRelation } from "@open-base/core/company/organization/domain/values/management-relation.value"
 import { ResolveWorkforceManagementRelationsService } from "@open-base/core/company/organization/domain/services/resolve-workforce-management-relations.service"
 import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/read-company-snapshot-employees.adapter"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
@@ -16,10 +13,13 @@ import {
   CompanyUnavailableError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
+import type { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 
 type Props = Readonly<{
-  workforce: WorkforceStateProps
-  reportingRelations: ReadonlyArray<OrganizationalAuthorityReportingRelationEvidence>
+  workforce: WorkforceStateValue
+  reportingRelations: ReadonlyArray<
+    Extract<ManagementRelation, Readonly<{ reportingRelationId: unknown }>>
+  >
   asOf: CalendarDate
   organizationRevision: number
   companyRevision: number

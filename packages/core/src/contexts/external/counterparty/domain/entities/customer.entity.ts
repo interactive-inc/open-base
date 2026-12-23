@@ -1,91 +1,55 @@
-import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
+import { ConflictError } from "@open-base/core/lib/errors"
+import type { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 
-type Props = Readonly<{
-  id: string
-  baseRevision: number
-  name: string
-  aliases: string[]
-  subject: { type: "person" | "organization"; id: string }
-  status: "active" | "inactive"
-  partyType: "individual" | "organization" | undefined
-  relationships:
-    | {
-        role: "customer" | "supplier" | "partner"
-        starts_on: string | null
-        ends_on: string | null
-      }[]
-    | undefined
-  reason: string | undefined
-}>
+type Props = Readonly<{ version: CustomerChangeValue }>
 
+/** 取引先の版。主体と、一度明示した区分は変えず、一度明示した役割を無しに戻さない。 */
 export class CustomerEntity {
-  readonly id
-  readonly baseRevision
-  readonly name
-  readonly aliases
-  readonly subject
-  readonly status
-  readonly partyType
-  readonly relationships
-  readonly reason
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.name = props.name
-    this.aliases = props.aliases
-    this.subject = props.subject
-    this.status = props.status
-    this.partyType = props.partyType
-    this.relationships = props.relationships
-    this.reason = props.reason
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
-  /** 記録した版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
-  static isSame(recorded: CustomerChangeValue, change: CustomerChangeValue): boolean {
-    return (
-      JSON.stringify(new CustomerChangeValue(recorded)) ===
-      JSON.stringify(new CustomerChangeValue(change))
-    )
+  /** 最初の版。 */
+  static open(command: CustomerChangeValue) {
+    if (command.expected_revision !== 0) {
+      return new ConflictError("invalid_customer_transition")
+    }
+
+    return new CustomerEntity({ version: command })
   }
 
-  static change(previous: CustomerChangeValue | null, input: CustomerChangeValue) {
-    const command = new CustomerChangeValue(input)
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 次の版。 */
+  change(command: CustomerChangeValue) {
+    if (command.id !== this.id || command.expected_revision !== this.revision) {
+      return new ConflictError("invalid_customer_transition")
+    }
+
+    if (this.version.party_type && this.version.party_type !== command.party_type) {
+      return new ConflictError("invalid_customer_transition")
+    }
+
+    if (this.version.relationships && !command.relationships) {
+      return new ConflictError("invalid_customer_transition")
+    }
 
     if (
-      previous
-        ? previous.id !== command.id || previous.expected_revision + 1 !== command.expected_revision
-        : command.expected_revision !== 0
+      this.version.subject.type !== command.subject.type ||
+      this.version.subject.id !== command.subject.id
     ) {
-      return null
+      return new ConflictError("invalid_customer_transition")
     }
 
-    if (previous?.party_type && previous.party_type !== command.party_type) {
-      return null
-    }
-
-    if (previous?.relationships && !command.relationships) {
-      return null
-    }
-
-    if (
-      previous &&
-      (previous.subject.type !== command.subject.type || previous.subject.id !== command.subject.id)
-    ) {
-      return null
-    }
-
-    return new CustomerEntity({
-      id: command.id,
-      baseRevision: command.expected_revision,
-      name: command.name,
-      aliases: command.aliases,
-      subject: command.subject,
-      status: command.status,
-      partyType: command.party_type,
-      relationships: command.relationships,
-      reason: command.reason,
-    })
+    return new CustomerEntity({ version: command })
   }
 }

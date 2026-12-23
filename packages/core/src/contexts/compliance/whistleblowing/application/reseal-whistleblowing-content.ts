@@ -1,9 +1,8 @@
-import { ForbiddenError, ValidationError, type ApplicationError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { ResealRequest } from "@open-base/core/lib/crypto/reseal-request"
+import { ForbiddenError, ValidationError } from "@open-base/core/lib/errors"
 import type { WhistleblowingContentResealAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-content-reseal.adapter"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { isResealInput, type ResealResult } from "@open-base/core/lib/crypto/reseal"
 
 type Deps = Readonly<{
   sealer: JsonSealer
@@ -11,7 +10,7 @@ type Deps = Readonly<{
 }>
 
 /** 暗号化し直す人。合成側が配備を運用する人の本人であることを確かめて渡す。 */
-export type WhistleblowingResealActor = Readonly<{
+type WhistleblowingResealActor = Readonly<{
   accountId: string
   requestId: string
   now: Date
@@ -38,8 +37,10 @@ export class ResealWhistleblowingContent {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<ResealResult | ApplicationError> {
-    if (!isResealInput(omitKeys(props, ["actor"]))) {
+  async execute(props: Props) {
+    const request = new ResealRequest({ fromKeyId: props.fromKeyId, limit: props.limit })
+
+    if (!request.isValid) {
       return new ValidationError("暗号化し直す入力が不正です", "whistleblowing_reseal_invalid")
     }
 
@@ -48,7 +49,7 @@ export class ResealWhistleblowingContent {
     }
 
     return this.deps.whistleblowingContentResealAdapter.reseal(
-      omitKeys(props, ["actor"]),
+      request,
       {
         accountId: props.actor.accountId,
         requestId: props.actor.requestId,

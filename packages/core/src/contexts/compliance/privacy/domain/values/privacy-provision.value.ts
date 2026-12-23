@@ -1,22 +1,43 @@
 import { z } from "zod"
-import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+const text = (max: number) => z.string().trim().min(1).max(max)
+/** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
+const asGiven = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim().length > 0, "blank")
+/** 重なりの無い一覧。 */
+const distinct = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(item)
+    .min(1)
+    .max(max)
+    .refine(
+      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
+      "duplicate",
+    )
 
 /** 第三者提供と受領の相手。社外の組織か人物か、台帳にいない相手の名前と住所。 */
 const counterpartySchema = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("organization"), organization_id: privacyFieldsRules.id }),
-  z.strictObject({ type: z.literal("person"), person_id: privacyFieldsRules.id }),
+  z.strictObject({ type: z.literal("organization"), organization_id: id }),
+  z.strictObject({ type: z.literal("person"), person_id: id }),
   z.strictObject({
     type: z.literal("text"),
-    name: privacyFieldsRules.asGiven(200),
-    address: privacyFieldsRules.asGiven(500).nullable(),
+    name: asGiven(200),
+    address: asGiven(500).nullable(),
   }),
 ])
 
 /** 記録の本人。社外の人物、従業員か、本人を特定するに足りる事項の文字。 */
 const privacyProvisionSubjectSchema = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("person"), person_id: privacyFieldsRules.id }),
-  z.strictObject({ type: z.literal("employee"), employee_id: privacyFieldsRules.id }),
-  z.strictObject({ type: z.literal("text"), description: privacyFieldsRules.asGiven(500) }),
+  z.strictObject({ type: z.literal("person"), person_id: id }),
+  z.strictObject({ type: z.literal("employee"), employee_id: id }),
+  z.strictObject({ type: z.literal("text"), description: asGiven(500) }),
 ])
 
 /**
@@ -36,35 +57,33 @@ const PRIVACY_RECORDING_METHODS = ["each", "bulk", "contract"] as const
  * どう取得したかの確認（法30条1項2号、施行規則22条）を持つ。保存の期限は施行規則21条と25条で計算して保存する。
  */
 const schema = z.strictObject({
-  id: privacyFieldsRules.id,
-  expected_revision: privacyFieldsRules.revision,
+  id,
+  expected_revision: revision,
   direction: z.enum(["provided", "received"]),
   counterparty: counterpartySchema,
   /** 相手が法人のときの代表者の氏名。 */
-  counterparty_representative: privacyFieldsRules.asGiven(200).nullable(),
+  counterparty_representative: asGiven(200).nullable(),
   /** 相手の所在国。ISO 3166-1 の2文字。 */
   country: z.string().regex(/^[A-Z]{2}$/u),
-  subjects: privacyFieldsRules.distinct(privacyProvisionSubjectSchema, 100),
-  data_items: privacyFieldsRules.distinct(privacyFieldsRules.text(200), 50),
+  subjects: distinct(privacyProvisionSubjectSchema, 100),
+  data_items: distinct(text(200), 50),
   legal_basis: z.enum(PRIVACY_LEGAL_BASES),
   recording_method: z.enum(PRIVACY_RECORDING_METHODS),
   /** 記録に代えた契約書などの参照。契約書で代えたときだけ持つ。 */
-  contract_reference: privacyFieldsRules.text(500).nullable(),
-  first_provided_on: privacyFieldsRules.date,
-  last_provided_on: privacyFieldsRules.date,
+  contract_reference: text(500).nullable(),
+  first_provided_on: date,
+  last_provided_on: date,
   /** 受領で、提供者が個人データを取得した経緯を確かめた方法と内容。 */
   acquisition: z
     .strictObject({
       method: z.enum(["declaration", "document", "other"]),
-      description: privacyFieldsRules.text(3000),
+      description: text(3000),
     })
     .nullable(),
   /** オプトアウトによる受領で、提供者の届出が公表されていることを確かめたか。 */
   opt_out_published: z.boolean().nullable(),
-  reason: privacyFieldsRules.reason,
+  reason: text(3000),
 })
-
-export type PrivacyRecordingMethod = (typeof PRIVACY_RECORDING_METHODS)[number]
 
 type Props = Readonly<{
   id: string
@@ -93,6 +112,17 @@ type Props = Readonly<{
 }>
 
 export class PrivacyProvisionValue {
+  /**
+   * 第三者提供と受領の記録を保存する年数。個人情報の保護に関する法律施行規則（平成二十八年個人情報保護委員会規則第三号）
+   * の21条（提供）と25条（受領）による。契約書などで代えた記録（19条3項、23条3項）は最後の提供か受領の日から1年、一括
+   * して作った記録（19条2項ただし書、23条2項ただし書）は最後の日から3年、それ以外は3年。
+   */
+  private static readonly RETENTION_YEARS: Readonly<Record<Props["recording_method"], number>> = {
+    contract: 1,
+    bulk: 3,
+    each: 3,
+  }
+
   readonly id
   readonly expected_revision
   readonly direction
@@ -130,5 +160,20 @@ export class PrivacyProvisionValue {
     this.opt_out_published = value.opt_out_published
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  /**
+   * 記録を保存する最後の日。最後の提供か受領の日に年数を足した同じ月日にする。法の「起算して一年を経過する日」より
+   * 一日長く、短く数えて早く消すことを避ける。2月29日は翌年の3月1日にし、SQLiteの `date(x, '+N years')` と同じ値になる。
+   * 提供のたびに作る記録は、提供の日（記録を作る日）から数える。
+   */
+  get retainUntil() {
+    const day = new Date(`${this.last_provided_on}T00:00:00Z`)
+
+    day.setUTCFullYear(
+      day.getUTCFullYear() + PrivacyProvisionValue.RETENTION_YEARS[this.recording_method],
+    )
+
+    return day.toISOString().slice(0, 10)
   }
 }

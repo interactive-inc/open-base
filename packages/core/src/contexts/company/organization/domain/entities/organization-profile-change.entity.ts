@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
+import { OrganizationProfileVersionValue } from "@open-base/core/company/organization/domain/values/organization-profile-version.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -13,17 +13,12 @@ const schema = z
     locale: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/),
     timeZone: z.string().regex(/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+)$/),
     fiscalYearStartMonth: z.number().int().min(1).max(12),
-    version: organizationProfileVersionSchema,
     reason: z.string().trim().min(1).max(2000),
     observedOn: z.string().date(),
     recordedAt: z.number().int().nonnegative(),
   })
   .readonly()
-type Props = z.infer<typeof schema>
-export type OrganizationProfileChangeInput = Omit<
-  Props,
-  "actorAccountId" | "observedOn" | "recordedAt"
->
+type Props = z.infer<typeof schema> & Readonly<{ version: OrganizationProfileVersionValue }>
 
 /** 表示した版に対する会社情報の変更を、確認済みの宣言として固定する。 */
 export class OrganizationProfileChangeEntity {
@@ -34,7 +29,7 @@ export class OrganizationProfileChangeEntity {
   readonly locale
   readonly timeZone
   readonly fiscalYearStartMonth
-  readonly version
+  readonly version: OrganizationProfileVersionValue
   readonly reason
   readonly observedOn
   readonly recordedAt
@@ -53,8 +48,11 @@ export class OrganizationProfileChangeEntity {
     this.recordedAt = props.recordedAt
     Object.freeze(this)
   }
-  static create(value: Props): OrganizationProfileChangeEntity | CompanyValidationError {
-    const parsed = schema.safeParse(value)
+  static create(
+    props: Omit<Props, "version"> &
+      Readonly<{ version: Parameters<typeof OrganizationProfileVersionValue.create>[0] }>,
+  ): OrganizationProfileChangeEntity | CompanyValidationError {
+    const parsed = schema.safeParse(props)
 
     if (!parsed.success) {
       return new CompanyValidationError(
@@ -64,11 +62,21 @@ export class OrganizationProfileChangeEntity {
       )
     }
 
-    const input = parsed.data
+    const version = OrganizationProfileVersionValue.create(props.version)
+
+    if (version instanceof Error) {
+      return new CompanyValidationError(
+        "会社情報の入力が不正です",
+        "invalid_organization_profile",
+        { cause: version },
+      )
+    }
 
     if (
-      (input.version.resourceId === null) !== (input.version.resourceRevision === 0) ||
-      [input.name, input.representativeName, input.reason].some((text) => text.includes("\0"))
+      (version.resourceId === null) !== (version.resourceRevision === 0) ||
+      [parsed.data.name, parsed.data.representativeName, parsed.data.reason].some((text) =>
+        text.includes("\0"),
+      )
     ) {
       return new CompanyValidationError(
         "表示した会社情報の版を指定してください",
@@ -77,7 +85,9 @@ export class OrganizationProfileChangeEntity {
     }
 
     try {
-      new Intl.DateTimeFormat(input.locale, { timeZone: input.timeZone }).format(input.recordedAt)
+      new Intl.DateTimeFormat(parsed.data.locale, { timeZone: parsed.data.timeZone }).format(
+        parsed.data.recordedAt,
+      )
     } catch (cause) {
       return new CompanyValidationError(
         "会社の言語またはtimezoneが不正です",
@@ -86,7 +96,7 @@ export class OrganizationProfileChangeEntity {
       )
     }
 
-    return new OrganizationProfileChangeEntity(input)
+    return new OrganizationProfileChangeEntity({ ...parsed.data, version })
   }
   toResourceChange() {
     return CompanyChangeValue.create({

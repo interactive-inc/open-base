@@ -7,9 +7,10 @@ import {
 import type { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryHarassmentRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-harassment.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InquiryHarassmentEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-harassment.entity"
+import { InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 
 const isInquiryVisibleService = new IsInquiryVisibleService()
@@ -53,18 +54,14 @@ export class RecordInquiryHarassment {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "canReadEscalated",
-      "today",
-      "escalationRole",
-      "isKnownEmployee",
-    ])
+    const command = new InquiryHarassmentValue(
+      omitKeys(props, ["key", "canReadEscalated", "today", "escalationRole", "isKnownEmployee"]),
+    )
 
     const loaded = await this.deps.harassmentRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -79,12 +76,9 @@ export class RecordInquiryHarassment {
       return new ConflictError("inquiry_erased")
     }
 
-    const entity = InquiryHarassmentEntity.change(
-      loaded.latest,
-      command,
-      props.today,
-      props.escalationRole,
-    )
+    const entity = loaded.latest
+      ? loaded.latest.change(command, { today: props.today, escalationRole: props.escalationRole })
+      : InquiryHarassmentEntity.open(command, { today: props.today })
 
     if (entity instanceof ApplicationError) {
       return entity

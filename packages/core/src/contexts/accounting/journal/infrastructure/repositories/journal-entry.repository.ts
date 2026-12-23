@@ -8,18 +8,125 @@ import {
   journalEntryRevisions as entries,
   journalPostings as postings,
 } from "@open-base/core/database/schema/accounting/journal"
-import {
-  journalEntrySnapshotSchema,
-  type JournalEntrySnapshot,
-  JournalEntryEntity,
-} from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
-import type { JournalCorrectionTarget } from "@open-base/core/accounting/journal/domain/services/check-entry-correction.service"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { z } from "zod"
+import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
+import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
+import { JournalTaxResultValue } from "@open-base/core/accounting/journal/domain/values/journal-tax-result.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: entries, target: "journal_entry" }
-const parse = (row: { snapshot_json: string }) =>
-  journalEntrySnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+const ratioSchema = z.strictObject({ numerator: z.number(), denominator: z.number() })
+
+/** 保存した版の、借方か貸方の税額。 */
+const taxSideSchema = z.strictObject({
+  consideration_minor: z.number(),
+  tax_minor: z.number(),
+  total_minor: z.number(),
+  groups: z.array(
+    z.strictObject({
+      kind: z.string(),
+      reduced: z.boolean(),
+      rate: ratioSchema.nullable(),
+      rate_percent: z.number().nullable(),
+      national_rate: ratioSchema.nullable(),
+      consideration_minor: z.number(),
+      tax_minor: z.number(),
+      total_minor: z.number(),
+      lines: z.array(z.number()),
+    }),
+  ),
+  lines: z.array(
+    z.strictObject({
+      index: z.number(),
+      category: z.string(),
+      taxed_on: z.string(),
+      date_basis: z.string(),
+      transitional: z.record(z.string(), z.string()).nullable(),
+      rule_version: z.string(),
+      rate: ratioSchema.nullable(),
+      reduced: z.boolean(),
+    }),
+  ),
+  rule_versions: z.array(z.string()),
+})
+
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  entry_date: z.string(),
+  description: z.string(),
+  counterparty: z
+    .strictObject({ id: z.string(), revision: z.number(), name: z.string() })
+    .nullable(),
+  lines: z.array(
+    z.strictObject({
+      side: z.enum(["debit", "credit"]),
+      account_code: z.string(),
+      sub_account_code: z.string().nullable(),
+      amount_minor: z.number(),
+      role: z.enum(["amount", "tax"]),
+      tax: z
+        .strictObject({
+          category: z.string(),
+          taxed_on: z.string(),
+          date_basis: z.string(),
+          transitional: z.record(z.string(), z.string()).nullable(),
+        })
+        .nullable(),
+      memo: z.string().nullable(),
+    }),
+  ),
+  tax: z
+    .strictObject({
+      price_basis: z.enum(["exclusive", "inclusive"]),
+      rounding: z.enum(["floor", "ceil", "half_up"]).nullable(),
+    })
+    .nullable(),
+  source: z
+    .strictObject({ context: z.string(), record_id: z.string(), revision: z.number() })
+    .nullable(),
+  corrects: z
+    .strictObject({ entry_id: z.string(), kind: z.enum(["reversal", "replacement"]) })
+    .nullable(),
+  evidence: z.array(
+    z.strictObject({
+      attachment_id: z.string(),
+      sha256: z.string(),
+      file_name: z.string(),
+      content_type: z.string(),
+      byte_size: z.number(),
+    }),
+  ),
+  status: z.enum(["draft", "posted", "discarded"]),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("drafted") }),
+    z.strictObject({ type: z.literal("revised") }),
+    z.strictObject({ type: z.literal("posted"), application_number: z.number() }),
+    z.strictObject({ type: z.literal("discarded") }),
+  ]),
+  reason: z.string(),
+  total_minor: z.number(),
+  prepared_by: z.uuid(),
+  approval: z
+    .strictObject({
+      application_number: z.number().int().positive().max(2147483647),
+      entry_revision: z.number().int().min(1),
+    })
+    .nullable(),
+  tax_result: z
+    .strictObject({
+      price_basis: z.enum(["exclusive", "inclusive"]),
+      rounding: z.enum(["floor", "ceil", "half_up"]),
+      rounding_source: z.enum(["entry", "profile"]),
+      profile: z.strictObject({ id: z.string(), revision: z.number() }).nullable(),
+      debit: taxSideSchema.nullable(),
+      credit: taxSideSchema.nullable(),
+    })
+    .nullable(),
+})
 
 /** データベースのtriggerが拒否した理由。保存の時の競合で、事前の確認をすり抜けたものを返す。 */
 const TRIGGER_FAILURES = [
@@ -79,7 +186,7 @@ export class JournalEntryRepository {
       ...(query.status === undefined ? [] : [sql`${field("$.status")} = ${query.status}`]),
     ]
 
-    const rows = await this.c.var.revisions.read<JournalEntrySnapshot>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -101,16 +208,12 @@ export class JournalEntryRepository {
         "request_id",
       ])
 
-      const parsed = journalEntrySnapshotSchema.parse({
-        ...snapshot,
-        expected_revision: row.revision - 1,
-      })
-
+      const entry = this.restore({ ...snapshot, expected_revision: row.revision - 1 })
       const posting = details.get(row.record_id)
 
       return {
         ...row,
-        approval_payload: JournalEntryEntity.approvalPayloadOf(parsed),
+        approval_payload: entry.approvalPayload,
         posting: posting
           ? {
               number: posting.number,
@@ -151,16 +254,14 @@ export class JournalEntryRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      latest: loaded.current ? this.parse(loaded.current) : null,
       recordedAt: loaded.current?.recorded_at ?? null,
     }
   }
 
   /** 訂正する元の仕訳の最新の版と、取消の仕訳を計上したか。照合に使い、利用者には返さない。 */
-  async findCorrectionTarget(id: string): Promise<JournalCorrectionTarget | null> {
+  async findCorrectionTarget(id: string) {
     const latest = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -194,7 +295,7 @@ export class JournalEntryRepository {
     }
 
     return {
-      snapshot: parse({ snapshot_json: row.snapshot_json }),
+      entry: this.parse({ snapshot_json: row.snapshot_json }).version,
       reversed: (reversed?.results.length ?? 0) > 0,
     }
   }
@@ -204,9 +305,6 @@ export class JournalEntryRepository {
    * 明細を写し、締めた期間、貸借の不一致、訂正の重複をデータベースでも拒否する。
    */
   statements(entry: JournalEntryEntity, key: string, evidence: readonly D1PreparedStatement[]) {
-    const snapshot = entry.toSnapshot()
-    const revision = snapshot.expected_revision + 1
-
     const columns = [
       entries.recordId,
       entries.revision,
@@ -218,13 +316,13 @@ export class JournalEntryRepository {
     ].map((column) => sql.identifier(column.name))
 
     const values = [
-      snapshot.id,
-      revision,
+      entry.id,
+      entry.revision,
       this.c.var.revisions.access.accountId,
       this.c.var.revisions.access.requestId,
       key,
       this.c.var.revisions.access.now.toISOString(),
-      JSON.stringify(snapshot),
+      JSON.stringify(this.toRow(entry)),
     ]
 
     const insert = toD1Statement(
@@ -239,7 +337,7 @@ export class JournalEntryRepository {
       ...this.c.var.revisions.access.guards,
       ...evidence,
       insert,
-      ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
+      ...this.c.var.revisions.access.audit(storage.target, entry.id, entry.revision),
     ]
   }
 
@@ -251,13 +349,10 @@ export class JournalEntryRepository {
       return evidence
     }
 
-    const snapshot = entry.toSnapshot()
-    const revision = snapshot.expected_revision + 1
-
     try {
       await this.c.env.DB.batch(this.statements(entry, key, evidence))
 
-      return { id: snapshot.id, revision }
+      return { id: entry.id, revision: entry.revision }
     } catch (error) {
       const replay = toD1Statement(
         this.c.env.DB,
@@ -287,7 +382,7 @@ export class JournalEntryRepository {
       const prior = result?.results[0]
 
       if (prior) {
-        return prior.snapshot_json === JSON.stringify(snapshot)
+        return prior.snapshot_json === JSON.stringify(this.toRow(entry))
           ? { id: prior.record_id, revision: prior.revision }
           : new ConflictError("idempotency_key_reused")
       }
@@ -309,5 +404,52 @@ export class JournalEntryRepository {
 
       throw error
     }
+  }
+
+  private toRow(entry: JournalEntryEntity): z.infer<typeof rowSchema> {
+    return {
+      id: entry.version.id,
+      expected_revision: entry.version.expected_revision,
+      entry_date: entry.version.entry_date,
+      description: entry.version.description,
+      counterparty: entry.version.counterparty,
+      lines: entry.version.lines,
+      tax: entry.version.tax,
+      source: entry.version.source,
+      corrects: entry.version.corrects,
+      evidence: entry.version.evidence,
+      status: entry.version.status,
+      change: entry.version.change,
+      reason: entry.version.reason,
+      total_minor: entry.version.totalMinor,
+      prepared_by: entry.preparedBy,
+      approval: entry.approval,
+      tax_result: entry.taxResult,
+    }
+  }
+
+  private parse(row: Readonly<{ snapshot_json: string }>) {
+    return this.restore(JSON.parse(row.snapshot_json))
+  }
+
+  /** 保存したJSONから版を組み立てる。合計は版から決まるので、食い違う行は壊れた記録として断る。 */
+  private restore(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    const command = new EntryChangeValue(
+      omitKeys(row, ["total_minor", "prepared_by", "approval", "tax_result"]),
+    )
+
+    if (command.totalMinor !== row.total_minor) {
+      throw new Error("inconsistent journal entry")
+    }
+
+    return new JournalEntryEntity({
+      version: command,
+      preparedBy: row.prepared_by,
+      approval: row.approval,
+      taxResult: row.tax_result && new JournalTaxResultValue(row.tax_result),
+      addedEvidence: [],
+    })
   }
 }

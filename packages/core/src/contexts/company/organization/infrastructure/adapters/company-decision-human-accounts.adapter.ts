@@ -1,7 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadSystemPrincipals } from "@open-base/core/system/identity/interface/queries/read-system-principals"
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 /** 判定時点に存在する有効な人間のAccountだけを会社の判断候補へ渡す。 */
 export class CompanyDecisionHumanAccountsAdapter {

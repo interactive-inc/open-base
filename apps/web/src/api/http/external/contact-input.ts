@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { contactRules } from "@open-base/core/external/contact/lib/contact-rules"
+import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 
 const id = z.uuid().lowercase()
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
@@ -47,4 +47,4 @@ export const contactInputSchema = z
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(3000).optional(),
   })
-  .refine(contactRules.isConsistentContact, "inconsistent contact")
+  .refine(ContactChangeValue.isConsistent, "inconsistent contact")

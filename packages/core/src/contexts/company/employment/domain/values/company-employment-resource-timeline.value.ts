@@ -1,8 +1,8 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { EmploymentType } from "@open-base/core/company/employment/lib/employment-type"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EmploymentType } from "@open-base/core/company/employment/domain/values/employment-type.value"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 type StatusPeriod = Readonly<{
   startsOn: CalendarDate
@@ -38,7 +38,7 @@ export class CompanyEmploymentResourceTimelineValue {
   }
 
   static create(
-    history: ReadonlyArray<ResourceRevisionInput>,
+    history: ReadonlyArray<CompanyResourceDraft>,
   ): CompanyEmploymentResourceTimelineValue | CompanyResourceValidationError {
     const revisions = history.toSorted((left, right) => left.revision - right.revision)
     const first = revisions[0]

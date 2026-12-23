@@ -1,6 +1,5 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { type PrivacyErasureOutcome } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
-import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/lib/privacy-record-owners"
+import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-record-owners"
 import { PrivacyShareholderLinkAdapter } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-shareholder-link.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
@@ -25,7 +24,9 @@ const erasureRequest = requestOf({
 
 const linkedShareholderId = nextId()
 
-function handOffOf(outcome: PrivacyErasureOutcome) {
+function handOffOf(
+  outcome: Exclude<Awaited<ReturnType<PrivacyRecordOwners["eraseInquiry"]>>, Error>,
+) {
   const calls: string[] = []
   return {
     calls,

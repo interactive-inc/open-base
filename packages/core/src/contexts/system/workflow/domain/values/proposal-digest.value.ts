@@ -1,24 +1,29 @@
+import type { $brand } from "zod"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import {
-  type ProposalDigest,
-  proposalDigestSchema,
-} from "@open-base/core/system/workflow/lib/system-case-reference"
+import type { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 
-type Props = Readonly<{ value: ProposalDigest }>
+type Props = Readonly<{ value: string }>
 
 /** canonical proposal JSONと一対一に対応する、変更不能なSHA-256 digest。 */
 export class ProposalDigestValue {
-  readonly #value: ProposalDigest
+  private static readonly pattern = /^[a-f0-9]{64}$/
 
-  private constructor(props: Props) {
-    this.#value = props.value
+  readonly value: string & $brand<"ProposalDigest">
+
+  constructor(props: Props) {
+    if (!ProposalDigestValue.isValid(props.value)) {
+      throw new InvalidSystemProposalError("invalid_shape")
+    }
+
+    this.value = props.value
     Object.freeze(this)
   }
 
-  static async create(
-    canonicalJson: CanonicalSystemJsonValue,
-  ): Promise<ProposalDigestValue | InvalidSystemProposalError> {
+  static isValid(value: unknown): value is ProposalDigestValue["value"] {
+    return typeof value === "string" && ProposalDigestValue.pattern.test(value)
+  }
+
+  static async create(canonicalJson: CanonicalSystemJsonValue): Promise<ProposalDigestValue> {
     const bytes = new TextEncoder().encode(canonicalJson.toString())
     const digest = await crypto.subtle.digest("SHA-256", bytes)
 
@@ -26,14 +31,6 @@ export class ProposalDigestValue {
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("")
 
-    const parsed = proposalDigestSchema.safeParse(hexadecimal)
-
-    return parsed.success
-      ? new ProposalDigestValue({ value: parsed.data })
-      : new InvalidSystemProposalError("invalid_shape")
-  }
-
-  toString(): ProposalDigest {
-    return this.#value
+    return new ProposalDigestValue({ value: hexadecimal })
   }
 }

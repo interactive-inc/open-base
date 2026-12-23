@@ -1,31 +1,48 @@
+import { z } from "zod"
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { organizationDepartmentRevisions as departments } from "@open-base/core/database/schema/external/organization"
-import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
-import {
-  departmentRecordSchema,
-  type DepartmentRecord,
-} from "@open-base/core/external/organization/lib/department-record"
-import type { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
+import { DepartmentChangeValue } from "@open-base/core/external/organization/domain/values/department-change.value"
+import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  organization_id: z.string(),
+  periods: z.array(
+    z.strictObject({
+      starts_on: z.string(),
+      ends_on: z.string().nullable(),
+      name: z.string(),
+      parent_id: z.string().nullable(),
+    }),
+  ),
+  ending: z
+    .discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("closed") }),
+      z.strictObject({ type: z.literal("merged"), into_id: z.string() }),
+    ])
+    .nullable(),
+  reason: z.string().optional(),
+})
+
+/** 組織の部署を一度に読む上限。 */
+const MAX_DEPARTMENTS = 500
+
 const storage = { table: departments, target: "organization_department" }
-const parse = (row: { snapshot_json: string }) =>
-  departmentRecordSchema.parse(JSON.parse(row.snapshot_json))
-const ofOrganization = (table: typeof departments, organizationId: string) =>
-  sql`json_extract(${table.snapshotJson}, '$.organization_id') = ${organizationId}`
 
 export class OrganizationDepartmentRepository {
   constructor(private readonly c: Context) {}
 
   /** 組織の部署の版を一覧する。検索語はどれかの期間の名称に一致させる。 */
   list(organizationId: string, query: CatalogQuery) {
-    return this.c.var.revisions.read<DepartmentRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -44,10 +61,8 @@ export class OrganizationDepartmentRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -69,12 +84,14 @@ export class OrganizationDepartmentRepository {
         new QueryBuilder()
           .select({ snapshot_json: departments.snapshotJson })
           .from(departments)
-          .where(and(ofOrganization(departments, organizationId), eq(departments.revision, newest)))
-          .limit(OrganizationChangeValue.MAX_ORGANIZATION_DEPARTMENTS + 1),
+          .where(
+            and(this.ofOrganization(departments, organizationId), eq(departments.revision, newest)),
+          )
+          .limit(MAX_DEPARTMENTS + 1),
       ),
       toD1Statement(
         this.c.env.DB,
-        sql`SELECT count(*) AS revisions FROM ${departments} WHERE ${ofOrganization(departments, organizationId)}`,
+        sql`SELECT count(*) AS revisions FROM ${departments} WHERE ${this.ofOrganization(departments, organizationId)}`,
       ),
       ...this.c.var.revisions.access.guards,
     ])
@@ -83,11 +100,14 @@ export class OrganizationDepartmentRepository {
     const count = batch2[1]
     const found = rows?.results ?? []
 
-    if (found.length > OrganizationChangeValue.MAX_ORGANIZATION_DEPARTMENTS) {
+    if (found.length > MAX_DEPARTMENTS) {
       return new ConflictError("organization_department_limit")
     }
 
-    return { departments: found.map(parse), revisions: count?.results[0]?.revisions ?? 0 }
+    return {
+      departments: found.map((row) => this.restore(row)),
+      revisions: count?.results[0]?.revisions ?? 0,
+    }
   }
 
   /**
@@ -104,7 +124,7 @@ export class OrganizationDepartmentRepository {
           and(
             eq(departments.recordId, id),
             eq(departments.revision, 1),
-            ofOrganization(departments, organizationId),
+            this.ofOrganization(departments, organizationId),
           ),
         ),
     )
@@ -121,22 +141,13 @@ export class OrganizationDepartmentRepository {
    * それぞれは正しくても合わせた木が循環しうるので、版の数が変わっていれば同じバッチで取り消す。
    */
   save(department: DepartmentEntity, key: string, treeRevisions: number) {
-    const command = {
-      id: department.id,
-      expected_revision: department.baseRevision,
-      organization_id: department.organizationId,
-      periods: department.periods,
-      ending: department.ending,
-      reason: department.reason,
-    }
-
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(department),
       key,
       references: [
         batchGuard(
           this.c.env.DB,
-          sql`(SELECT count(*) FROM ${departments} WHERE ${ofOrganization(departments, department.organizationId)}) = ${treeRevisions}`,
+          sql`(SELECT count(*) FROM ${departments} WHERE ${this.ofOrganization(departments, department.version.organization_id)}) = ${treeRevisions}`,
         ),
       ],
     })
@@ -150,7 +161,29 @@ export class OrganizationDepartmentRepository {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: ofOrganization(departments, organizationId),
+      owner: this.ofOrganization(departments, organizationId),
+    })
+  }
+
+  /** 組織の部署の版に絞る条件。 */
+  private ofOrganization(table: typeof departments, organizationId: string) {
+    return sql`json_extract(${table.snapshotJson}, '$.organization_id') = ${organizationId}`
+  }
+
+  private toRow(department: DepartmentEntity): z.infer<typeof rowSchema> {
+    return {
+      id: department.id,
+      expected_revision: department.version.expected_revision,
+      organization_id: department.version.organization_id,
+      periods: department.version.periods,
+      ending: department.version.ending,
+      reason: department.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new DepartmentEntity({
+      version: new DepartmentChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
     })
   }
 }

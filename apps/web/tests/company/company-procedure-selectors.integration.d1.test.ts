@@ -1,9 +1,7 @@
 import { expect, test } from "vitest"
 import { createProcedureCandidatesTestContext } from "@tests/company/procedure-candidates.test-support"
-import {
-  zApplicationWorkflowStep,
-  zWorkflowApproverSelector,
-} from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
 
 test("every accepted selector resolves a canonical candidate with its original index", async () => {
@@ -49,28 +47,54 @@ test("every accepted selector resolves a canonical candidate with its original i
       .bind(operationId),
   ])
 
-  const selectors = zWorkflowApproverSelector
-    .array()
-    .parse([
-      { type: "employee", employee_code: "REVIEWER_1" },
-      { type: "direct_manager" },
-      { type: "department_manager" },
-      { type: "target_department_manager" },
-      { type: "responsibility", responsibility_type: "MANAGER", organization_unit_code: null },
-      { type: "responsibility", responsibility_type: "MANAGER", organization_unit_code: root.code },
-      { type: "management_chain" },
-    ])
+  const selectors: CompanyProcedureStep["approvers"] = [
+    { type: "employee", employee_code: "REVIEWER_1" },
+    { type: "direct_manager" },
+    { type: "department_manager" },
+    { type: "target_department_manager" },
+    { type: "responsibility", responsibility_type: "MANAGER", organization_unit_code: null },
+    { type: "responsibility", responsibility_type: "MANAGER", organization_unit_code: root.code },
+    { type: "management_chain" },
+  ]
+
+  // 条件の種類が増えたら型の検査で気付けるように、全ての種類を鍵として書く。
+  const everyType: Record<(typeof selectors)[number]["type"], true> = {
+    employee: true,
+    direct_manager: true,
+    department_manager: true,
+    target_department_manager: true,
+    responsibility: true,
+    management_chain: true,
+  }
 
   expect(new Set(selectors.map((selector) => selector.type))).toEqual(
-    new Set(zWorkflowApproverSelector.options.map((option) => option.shape.type.value)),
+    new Set(Object.keys(everyType)),
   )
 
-  const step = zApplicationWorkflowStep.parse({
-    key: "review",
-    name: "Review",
-    approvers: selectors,
-    escalation_approvers: selectors,
+  const policy = CompanyProcedureDecisionValue.create({
+    approverRoles: [],
+    workflow: {
+      version: 1,
+      steps: [
+        {
+          key: "review",
+          name: "Review",
+          approvers: selectors,
+          escalation_approvers: selectors,
+        },
+      ],
+    },
   })
+
+  if (policy instanceof Error) {
+    throw policy
+  }
+
+  const step = policy.workflow?.steps[0]
+
+  if (step === undefined) {
+    throw new Error("procedure step is missing")
+  }
 
   for (const candidateSelectors of [step.approvers, step.escalation_approvers]) {
     const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(

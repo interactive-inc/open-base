@@ -32,13 +32,13 @@ export class ReadBudgetVariance {
       return new ConflictError("budget_not_confirmed")
     }
 
-    if (found.chosen.command.scope.kind !== "company") {
+    if (found.chosen.version.scope.kind !== "company") {
       return new ConflictError("budget_actuals_unattributed")
     }
 
     const journal = await this.readPostedAccountTotals.execute({
-      accountIds: [...new Set(found.chosen.command.lines.map((line) => line.account_id))],
-      months: found.chosen.command.fiscal_year.months,
+      accountIds: [...new Set(found.chosen.version.lines.map((line) => line.account_id))],
+      months: found.chosen.version.fiscal_year.months,
     })
 
     if (journal instanceof ApplicationError) {

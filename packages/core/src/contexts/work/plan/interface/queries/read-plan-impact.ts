@@ -1,9 +1,6 @@
 import { NotFoundError } from "@open-base/core/lib/errors"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { PlanImpactService } from "@open-base/core/work/plan/domain/services/plan-impact.service"
-
-const planImpactService = new PlanImpactService()
 
 type Props = Readonly<{ phaseId: string }>
 
@@ -26,32 +23,23 @@ export class ReadPlanImpact {
       return new NotFoundError("plan_phase_not_found")
     }
 
-    const graph = await this.phasesRepository.graph(phase.snapshot.project_id)
-    const versions = new Map(graph.phases.map((item) => [item.snapshot.id, item]))
-
-    const affected = planImpactService
-      .listAffectedPlanPhases(
-        graph.phases.map((item) => item.snapshot),
-        props.phaseId,
-      )
-      .map((impact) => {
-        const version = versions.get(impact.id)!
-
-        return {
-          ...impact,
-          revision: version.revision,
-          name: version.snapshot.name,
-          kind: version.snapshot.kind,
-          assignee_id: version.snapshot.assignee_id,
-          starts_on: version.snapshot.starts_on,
-          ends_on: version.snapshot.ends_on,
-          progress: version.snapshot.progress,
-        }
-      })
+    const graph = await this.phasesRepository.graph(phase.version.project_id)
 
     return {
-      phase: { id: props.phaseId, revision: phase.revision, status: phase.snapshot.status },
-      affected,
+      phase: { id: props.phaseId, revision: phase.revision, status: phase.status },
+      affected: graph.affectedByDelayOf(props.phaseId).map((impact) => ({
+        id: impact.phase.id,
+        distance: impact.distance,
+        via: impact.via,
+        relation: impact.relation,
+        revision: impact.phase.revision,
+        name: impact.phase.version.name,
+        kind: impact.phase.version.kind,
+        assignee_id: impact.phase.version.assignee_id,
+        starts_on: impact.phase.version.starts_on,
+        ends_on: impact.phase.version.ends_on,
+        progress: impact.phase.version.progress,
+      })),
       truncated: graph.truncated,
     }
   }

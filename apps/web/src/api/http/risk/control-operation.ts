@@ -2,26 +2,20 @@ import type { Context, Next } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { routeOperations } from "@/api/route-operations"
-import {
-  operationRiskCatalog,
-  type OperationRiskEntry,
-} from "@/api/http/risk/operation-risk.catalog"
+import type { OperationRiskEntry } from "@/api/http/risk/operation-risk-entry"
+import { operationRiskCatalog } from "@/api/http/risk/operation-risk.catalog"
 import { resolveOperationRisk } from "@/api/http/risk/resolve-operation-risk"
 import { requestControls } from "@/lib/request-controls"
-import { verifySystemStepUp } from "@/api/http/system/require-system-step-up"
-import type { OperationEntry } from "@open-base/core/system/authorization/lib/operation-risk"
-import { OperationRiskService } from "@open-base/core/system/authorization/domain/services/operation-risk.service"
+import { verifySystemStepUp } from "@/api/http/system/verify-system-step-up"
 import type { SystemOperationControlRecord } from "@open-base/core/system/audit/domain/values/operation-control.value"
 import { AppendSystemOperationControl } from "@open-base/core/system/audit/interface/operations/append-system-operation-control"
-
-const operationRiskService = new OperationRiskService()
 
 type Handler = (c: Context<HonoEnv>, next: Next) => unknown
 
 const catalog: Readonly<Record<string, OperationRiskEntry | undefined>> = operationRiskCatalog
 const authorizations: Readonly<Record<string, string | undefined>> = routeOperations
 
-function entryOf(operation: string): OperationEntry {
+function entryOf(operation: string) {
   const declared = authorizations[operation]
   return declared === "public" ? "public" : declared === "machine" ? "machine" : "session"
 }
@@ -41,7 +35,7 @@ function statusOf(error: unknown) {
  */
 async function controlOperation(operation: string, c: Context<HonoEnv>, run: () => unknown) {
   const method = operation.slice(0, operation.indexOf(" "))
-  const principal = c.var.resolveOperationPrincipal()
+  const principal: SystemOperationControlRecord["principalKind"] = c.var.resolveOperationPrincipal()
   const base = {
     requestId: c.get("auditContext")?.requestId ?? crypto.randomUUID(),
     operation,
@@ -79,7 +73,7 @@ async function controlOperation(operation: string, c: Context<HonoEnv>, run: () 
     throw new HTTPException(403, { message: "operation_undeclared" })
   }
   const declaration = resolveOperationRisk(entry, method, c.req.valid("json" as never))
-  const plan = operationRiskService.plan(declaration, principal, entryOf(operation))
+  const plan = declaration.plan({ principal, entry: entryOf(operation) })
   const facts = { feature: entry.feature, level: declaration.level }
   if (plan.kind === "denied") {
     await deny({ ...facts, stepUp: "not_required", reasonCode: plan.reason })

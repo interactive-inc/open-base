@@ -1,11 +1,13 @@
+import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { ConflictError } from "@open-base/core/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, test } from "vitest"
 import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/publish-system-procedure"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { procedureKeySchema } from "@open-base/core/system/workflow/lib/procedure-key"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 async function createFixture(): Promise<{
   database: D1Database
@@ -59,8 +61,10 @@ describe("System procedure application", () => {
 
     expect(first).not.toBeInstanceOf(Error)
     expect(second).not.toBeInstanceOf(Error)
-    expect(await fixture.repository.findNumber(procedureKeySchema.parse("change"))).toBe(1)
-    const current = await fixture.repository.find(procedureKeySchema.parse("change"))
+    expect(
+      await fixture.repository.findNumber(new ProcedureKeyValue({ value: "change" }).value),
+    ).toBe(1)
+    const current = await fixture.repository.find(new ProcedureKeyValue({ value: "change" }).value)
     expect(current).toMatchObject({ revision: 2, title: "Change v2" })
     expect(
       await fixture.database

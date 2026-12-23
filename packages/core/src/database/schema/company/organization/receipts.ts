@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm"
 import { check, foreignKey, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import {
   companyOrganizations,
   companyCommandReceipts,
@@ -35,7 +35,7 @@ export const companyBootstrapReceipts = sqliteTable(
     check("company_bootstrap_command", sql`length(${table.commandId}) BETWEEN 1 AND 200`),
     check(
       "company_bootstrap_default",
-      sql`${table.organizationId} = ${sql.raw(`'${COMPANY_DEFAULT_ORGANIZATION_ID}'`)}`,
+      sql`${table.organizationId} = ${sql.raw(`'${CompanyOrganizationIdValue.DEFAULT}'`)}`,
     ),
     check(
       "company_bootstrap_fingerprint",

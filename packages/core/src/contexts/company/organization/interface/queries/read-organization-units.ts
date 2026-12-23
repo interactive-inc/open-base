@@ -1,15 +1,9 @@
 import { UnavailableError } from "@open-base/core/lib/errors"
-import { organizationUnitPeriods } from "@open-base/core/company/organization/lib/organization-unit-periods"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  type OrganizationRevisionReadResult,
-  type OrganizationUnitReadPort,
-  type OrganizationUnitSnapshotReadResult,
-} from "@open-base/core/company/organization/domain/values/organization-change.value"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { OrganizationUnitSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-unit-snapshot.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { InvalidOrganizationLifecycleStateError } from "@open-base/core/company/organization/domain/errors"
 import { WorkforceSnapshotChangedError } from "@open-base/core/company/workforce/domain/errors"
-import { projectOrganizationUnitSnapshot } from "@open-base/core/company/organization/lib/organization-unit-row.adapter"
 import {
   organizationChangeOperations,
   organizationLifecycleStates,
@@ -17,8 +11,10 @@ import {
 } from "@open-base/core/database/schema/company/organization/organization"
 import { asc, eq } from "drizzle-orm"
 
-/** Company組織のappend-only tablesをrevision付き共通snapshot portへ接続する。 */
-export class ReadOrganizationUnits implements OrganizationUnitReadPort {
+type ReadFailure = Readonly<{ ok: false; cause: unknown }>
+
+/** 追記式の台帳から、組織単位の期間を版と一緒に読む。 */
+export class ReadOrganizationUnits {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
@@ -32,7 +28,7 @@ export class ReadOrganizationUnits implements OrganizationUnitReadPort {
       })
     }
 
-    const unit = organizationUnitPeriods.findActiveOrganizationUnitOn(read.snapshot.units, id, on)
+    const unit = read.snapshot.findActiveOn(id, on)
 
     return unit ? { unit, revision: read.snapshot.revision } : null
   }
@@ -72,7 +68,7 @@ export class ReadOrganizationUnits implements OrganizationUnitReadPort {
     return revision
   }
 
-  async readRevision(): Promise<OrganizationRevisionReadResult> {
+  async readRevision(): Promise<Readonly<{ ok: true; revision: number }> | ReadFailure> {
     try {
       return { ok: true, revision: await this.revision() }
     } catch (cause) {
@@ -80,7 +76,9 @@ export class ReadOrganizationUnits implements OrganizationUnitReadPort {
     }
   }
 
-  async readSnapshot(asOf: CalendarDate): Promise<OrganizationUnitSnapshotReadResult> {
+  async readSnapshot(
+    asOf: CalendarDate,
+  ): Promise<Readonly<{ ok: true; snapshot: OrganizationUnitSnapshotValue }> | ReadFailure> {
     try {
       const revision = await this.revision()
 
@@ -98,7 +96,7 @@ export class ReadOrganizationUnits implements OrganizationUnitReadPort {
 
       return {
         ok: true,
-        snapshot: projectOrganizationUnitSnapshot({ revision, asOf, rows }),
+        snapshot: OrganizationUnitSnapshotValue.restore({ revision, asOf, history: rows }),
       }
     } catch (cause) {
       return { ok: false, cause }

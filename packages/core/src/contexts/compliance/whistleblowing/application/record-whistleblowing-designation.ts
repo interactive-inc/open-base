@@ -1,11 +1,12 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
 import type { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
+import { WhistleblowingDesignationValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-designation.value"
 
 type Deps = Readonly<{
   designationsRepository: WhistleblowingDesignationRepository
@@ -60,19 +61,21 @@ export class RecordWhistleblowingDesignation {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "today",
-      "actorEmployeeId",
-      "decidedByHuman",
-      "procedure",
-      "submission",
-    ])
+    const command = new WhistleblowingDesignationValue(
+      omitKeys(props, [
+        "key",
+        "today",
+        "actorEmployeeId",
+        "decidedByHuman",
+        "procedure",
+        "submission",
+      ]),
+    )
 
     const loaded = await this.deps.designationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -112,12 +115,16 @@ export class RecordWhistleblowingDesignation {
       })
     }
 
-    const designation = WhistleblowingDesignationEntity.change(loaded.state, command, {
+    const context = {
       today: props.today,
       actorEmployeeId: props.actorEmployeeId,
       decidedByHuman: props.decidedByHuman,
       approval,
-    })
+    }
+
+    const designation = loaded.state
+      ? loaded.state.designation.revise(command, context)
+      : WhistleblowingDesignationEntity.open(command, context)
 
     if (designation instanceof ApplicationError) {
       return designation

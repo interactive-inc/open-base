@@ -1,5 +1,5 @@
 /** /company/employee-directory/:code */
-import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
+import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { UpdateEmployeeName } from "@open-base/core/company/change/application/update-employee-name"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
@@ -19,7 +19,7 @@ import { toHttpException } from "@/api/http/company/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const paramSchema = z.object({ code: z.string().trim().min(1).max(64) })
 
@@ -36,7 +36,7 @@ export const GET = companyFactory.createHandlers(
       throw new CompanyAuthenticationRequiredError()
     }
     if (
-      !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
       !actor.hasPermission("employee:read")
     ) {
       throw new CompanyReadForbiddenError()
@@ -125,7 +125,7 @@ export const PUT = companyFactory.createHandlers(
           .trim()
           .min(1)
           .max(200)
-          .refine((value) => isCanonicalEmployeeText(value, 200)),
+          .refine((value) => new EmployeeTextValue({ field: "officialName", value }).isCanonical),
         profile: z
           .object({
             employeeId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),

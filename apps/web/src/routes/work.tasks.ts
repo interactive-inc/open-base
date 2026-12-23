@@ -1,16 +1,20 @@
-import { taskCreateInputSchema } from "@/api/http/work/task-input"
+import { taskCreateInputSchema } from "@/api/http/work/task-create-input"
 import { z } from "zod"
 import { CreateSystemWorkItem } from "@open-base/core/work/task/application/create-system-work-item"
 import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
-import {
-  systemWorkCommandResponseSchema,
-  systemWorkListResponseSchema,
-} from "@/api/http/work/work-item-response-schemas"
+import { workCommandResponseSchema } from "@/api/http/work/work-command-response.schema"
+import { workItemSchema } from "@/api/http/work/work-item.schema"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
+
+/** 作業の一覧の一頁。続きがあれば、最後の作業の番号を nextCursor で返す。 */
+const workListResponseSchema = z.strictObject({
+  workItems: z.array(workItemSchema).max(50),
+  nextCursor: z.uuid().nullable(),
+})
 
 // @authorization service - 作業の依頼と責任者を記録する。
 export const POST = systemFactory.createHandlers(
@@ -43,7 +47,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemWorkItemHttpError(saved)
     }
     return context.json(
-      systemWorkCommandResponseSchema.parse({
+      workCommandResponseSchema.parse({
         workItem: saved.workItem,
         replayed: saved.replayed,
       }),
@@ -88,7 +92,7 @@ export const GET = systemFactory.createHandlers(
     }
     const page = workItems.slice(0, query.limit)
     return context.json(
-      systemWorkListResponseSchema.parse({
+      workListResponseSchema.parse({
         workItems: page,
         nextCursor: workItems.length > query.limit ? (page.at(-1)?.id ?? null) : null,
       }),

@@ -9,25 +9,25 @@ import { RecordInvoice } from "@open-base/core/accounting/invoice/application/re
 import { InvoiceIssuerAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-issuer.adapter"
 import { InvoiceTaxAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-tax.adapter"
 import { RecordInvoicePayment } from "@open-base/core/accounting/invoice/application/record-invoice-payment"
-import {
-  type InvoiceSnapshot,
-  InvoiceEntity,
-} from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
+import type { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
-import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/domain/services/check-invoice-original.service"
 import type { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
 import {
   approvalFor,
+  changed,
   submissionFor,
   approver,
   customer,
   draftOf,
-  draftSnapshot,
+  draftEntity,
   issuer,
   lineOf,
   preparer,
   taxOf,
 } from "@open-base/core/accounting/invoice/test/invoice.test-support"
+
+type Fields = ConstructorParameters<typeof InvoiceChangeValue>[0]
+type PaymentFields = ConstructorParameters<typeof PaymentChangeValue>[0]
 
 const recordedAt = "2027-04-10T00:00:00Z"
 const journal = {
@@ -54,9 +54,9 @@ const inputs = {
 
 function fake(
   state: {
-    replay?: { snapshot: InvoiceSnapshot; revision: number }
-    latest?: InvoiceSnapshot
-    original?: InvoiceOriginalTarget
+    replay?: InvoiceEntity
+    latest?: InvoiceEntity
+    original?: Awaited<ReturnType<InvoiceRepository["findOriginal"]>>
     failure?: ConflictError
   } = {},
 ) {
@@ -85,7 +85,7 @@ function fake(
           return state.failure
         }
         saved.push({ invoice, entry })
-        return { id: invoice.id, revision: invoice.expectedRevision + 1 }
+        return { id: invoice.id, revision: invoice.revision }
       },
     }),
   }
@@ -111,7 +111,7 @@ function preparation(
     }),
     invoiceIssuerAdapter: repositoryFake(InvoiceIssuerAdapter, {
       execute: async (props) => {
-        calls.push(["issuer", props.invoice.status, props.invoice.issuer.profile.id])
+        calls.push(["issuer", props.invoice.version.status, props.invoice.taxing.issuer.profile.id])
         return !state.outdated
       },
     }),
@@ -119,9 +119,9 @@ function preparation(
   return { prepare, calls }
 }
 
-function issuing(draft: InvoiceSnapshot): Readonly<InvoiceChangeValue> {
+function issuing(draft: InvoiceEntity): Fields {
   return {
-    ...InvoiceEntity.commandOf(draft),
+    ...draft.version,
     expected_revision: 1,
     status: "issued",
     change: { type: "issued", application_number: 7 },
@@ -212,13 +212,13 @@ test("発行者を登録していない、端数処理を決めていない、�
 })
 
 test("再送は保存せずに同じ版を返し、内容が違えば冪等キーの再利用として拒否する", async () => {
-  const draft = draftSnapshot()
-  const { store, saved } = fake({ replay: { snapshot: draft, revision: 1 }, latest: draft })
+  const draft = draftEntity()
+  const { store, saved } = fake({ replay: draft, latest: draft })
   const { prepare, calls } = preparation()
   const key = crypto.randomUUID()
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
-      ...InvoiceEntity.commandOf(draft),
+      ...draft.version,
       ...inputs,
       key,
     }),
@@ -226,7 +226,7 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
     id: draft.id,
     revision: 1,
   })
-  const other = { ...InvoiceEntity.commandOf(draft), note: "Other" }
+  const other = { ...draft.version, note: "Other" }
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...other,
@@ -238,10 +238,10 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
 })
 
 test("古い版を前提にした変更は外部の確認より先に競合として拒否する", async () => {
-  const draft = draftSnapshot()
+  const draft = draftEntity()
   const { store, saved, reads } = fake({ latest: draft })
   const { prepare, calls } = preparation()
-  const stale = { ...InvoiceEntity.commandOf(draft), change: { type: "revised" as const } }
+  const stale = { ...draft.version, change: { type: "revised" as const } }
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...stale,
@@ -253,14 +253,14 @@ test("古い版を前提にした変更は外部の確認より先に競合と�
 })
 
 test("交付は下書きを作った人と下書きの時刻で承認を確かめ、発行者の登録情報が最新なら仕訳の下書きを渡して保存する", async () => {
-  const draft = draftSnapshot()
+  const draft = draftEntity()
   const { store, saved } = fake({ latest: draft })
   const { prepare, calls } = preparation()
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...issuing(draft),
       ...inputs,
-      submission: submissionFor(InvoiceEntity.approvalPayloadOf(draft)!),
+      submission: submissionFor(draft.approvalPayload!),
       accountId: approver,
       key: crypto.randomUUID(),
     }),
@@ -280,7 +280,7 @@ test("交付は下書きを作った人と下書きの時刻で承認を確か�
     }).execute({
       ...issuing(draft),
       ...inputs,
-      submission: submissionFor(InvoiceEntity.approvalPayloadOf(draft)!),
+      submission: submissionFor(draft.approvalPayload!),
       accountId: approver,
       key: crypto.randomUUID(),
     }),
@@ -289,7 +289,7 @@ test("交付は下書きを作った人と下書きの時刻で承認を確か�
 })
 
 test("仕訳の下書きを保存できない交付は、その理由をそのまま返す", async () => {
-  const draft = draftSnapshot()
+  const draft = draftEntity()
   const { store, saved } = fake({
     latest: draft,
     failure: new ConflictError("journal_account_invalid"),
@@ -299,7 +299,7 @@ test("仕訳の下書きを保存できない交付は、その理由をその�
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...issuing(draft),
       ...inputs,
-      submission: submissionFor(InvoiceEntity.approvalPayloadOf(draft)!),
+      submission: submissionFor(draft.approvalPayload!),
       accountId: approver,
       key: crypto.randomUUID(),
     }),
@@ -308,10 +308,10 @@ test("仕訳の下書きを保存できない交付は、その理由をその�
 })
 
 test("取消は取り消す人を申請した人として承認を確かめ、取引先と元の請求書を読まない", async () => {
-  const draft = draftSnapshot()
-  const issued = InvoiceEntity.change(draft, issuing(draft), {
+  const draft = draftEntity()
+  const issued = changed(draft, issuing(draft), {
     accountId: approver,
-    approval: approvalFor(InvoiceEntity.approvalPayloadOf(draft)!),
+    approval: approvalFor(draft.approvalPayload!),
     drafting: null,
     original: null,
     order: null,
@@ -319,10 +319,10 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
   if (issued instanceof ApplicationError) {
     throw issued
   }
-  const { store, saved, reads } = fake({ latest: issued.toSnapshot() })
+  const { store, saved, reads } = fake({ latest: issued })
   const { prepare, calls } = preparation()
   const voiding = {
-    ...InvoiceEntity.commandOf(issued.toSnapshot()),
+    ...issued.version,
     expected_revision: 2,
     status: "voided",
     change: { type: "voided", application_number: 9 },
@@ -332,7 +332,7 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...voiding,
       ...inputs,
-      submission: submissionFor(InvoiceEntity.approvalPayloadOf(issued.toSnapshot())!, {
+      submission: submissionFor(issued.approvalPayload!, {
         number: 9,
         author: approver,
         decider: preparer,
@@ -438,7 +438,7 @@ test("入金は消し込む先の残りを読んで照合し、取引先の版�
       },
     }),
   }
-  const command: Readonly<PaymentChangeValue> = {
+  const command: PaymentFields = {
     id: crypto.randomUUID(),
     expected_revision: 0,
     counterparty: customer,

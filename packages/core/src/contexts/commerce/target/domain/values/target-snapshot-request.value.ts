@@ -1,3 +1,4 @@
+import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -32,5 +33,10 @@ export class TargetSnapshotRequestValue {
     this.target_revision = value.target_revision
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  /** 項目が全て同じか。同じ指示の再送を見分ける。 */
+  equals(other: TargetSnapshotRequestValue) {
+    return sameJson(this, other)
   }
 }

@@ -1,75 +1,69 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
+import { ProjectReferenceSourceValue } from "@open-base/core/work/project/domain/values/project-reference-source.value"
 import { ClientProjectEntity } from "@open-base/core/work/project/domain/entities/client-project.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { z } from "zod"
 
-const id = z.uuid()
-
-const name = z.string().trim().min(1).max(200)
-
-const minutes = z.number().int().min(0).max(60000000)
-
-const common = {
-  id: id,
-  expected_revision: z.number().int().min(0).max(2147483646),
-  /** 理由。省ける。書いたときは版に残す。 */
-  reason: z.string().trim().min(1).max(3000).optional(),
-}
-
-/** 保存した版の内容。参照先の台帳は別に持つ。 */
-const snapshotSchema = z.discriminatedUnion("kind", [
-  z
-    .strictObject({
-      ...common,
-      kind: z.literal("project"),
-      name: name,
-      customer_id: id,
-      allocation: z
-        .strictObject({
-          order_id: id,
-          line_number: z.number().int().min(1).max(50),
-          quantity: z.number().int().min(1).max(1000000),
-        })
-        .optional(),
-      offering_id: id.nullable().default(null),
-      objective: z
-        .strictObject({
-          id: id,
-          revision: z.number().int().min(1).max(2147483647),
-        })
-        .optional(),
-      owner_employee_id: id,
-      description: z.string().trim().max(3000),
-      status: z.enum(["planned", "active", "completed", "cancelled"]),
-      starts_on: z.iso.date().nullable(),
-      due_on: z.iso.date().nullable(),
-      planned_minutes: minutes.nullable(),
-      remaining_minutes: minutes.nullable(),
-    })
-    .refine(
-      (item) => item.starts_on === null || item.due_on === null || item.starts_on <= item.due_on,
-    ),
+const sourceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("local") }),
   z.strictObject({
-    ...common,
+    kind: z.literal("external"),
+    connector_id: z.string(),
+    connector_revision: z.number(),
+    record_revision: z.number(),
+  }),
+])
+
+/** 保存した版のJSONの形。参照先の台帳は、残す前に記録した版には無い。 */
+const rowSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    id: z.string(),
+    expected_revision: z.number(),
+    reason: z.string().optional(),
+    kind: z.literal("project"),
+    name: z.string(),
+    customer_id: z.string(),
+    allocation: z
+      .strictObject({
+        order_id: z.string(),
+        line_number: z.number(),
+        quantity: z.number(),
+      })
+      .optional(),
+    offering_id: z.string().nullable().default(null),
+    objective: z.strictObject({ id: z.string(), revision: z.number() }).optional(),
+    owner_employee_id: z.string(),
+    description: z.string(),
+    status: z.enum(["planned", "active", "completed", "cancelled"]),
+    starts_on: z.string().nullable(),
+    due_on: z.string().nullable(),
+    planned_minutes: z.number().nullable(),
+    remaining_minutes: z.number().nullable(),
+    reference_sources: z
+      .strictObject({ customer: sourceSchema, offering: sourceSchema.nullable() })
+      .optional(),
+  }),
+  z.strictObject({
+    id: z.string(),
+    expected_revision: z.number(),
+    reason: z.string().optional(),
     kind: z.literal("effort"),
-    project_id: id,
-    worked_on: z.iso.date(),
-    minutes: z.number().int().min(1).max(1440),
+    project_id: z.string(),
+    worked_on: z.string(),
+    minutes: z.number(),
     status: z.enum(["recorded", "void"]),
   }),
 ])
 
-/** 版の内容。記録した版と、その版を足した依頼を比べるときに使う。 */
-export type ClientProjectSnapshot = z.infer<typeof snapshotSchema>
-
 type Query = Readonly<{
-  kind: ClientProjectSnapshot["kind"]
+  kind: "project" | "effort"
   id?: string
   project_id?: string
   customer_id?: string
@@ -90,6 +84,7 @@ type Row = Readonly<{
   baseline_minutes: number | null
 }>
 
+/** 案件と工数の版を保存する。工数の版を足せるのは記録した本人だけにする。 */
 export class ClientProjectRepository {
   constructor(private readonly c: Context) {}
 
@@ -128,7 +123,7 @@ export class ClientProjectRepository {
     return result!.results.map((row) => this.present(row))
   }
 
-  async load(command: ClientProjectSnapshot) {
+  async load(command: ClientProjectChangeValue) {
     if (command.expected_revision === 0) {
       return null
     }
@@ -137,7 +132,7 @@ export class ClientProjectRepository {
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT v.snapshot_json FROM ${projectRevisions} v JOIN ${projectRecords} r ON r.id=v.record_id WHERE r.id=${command.id} AND r.kind=${command.kind} AND v.revision=${command.expected_revision} AND (r.kind<>'effort' OR r.employee_id=${this.c.var.revisions.employeeId})`,
+          sql`SELECT v.snapshot_json FROM ${projectRevisions} v JOIN ${projectRecords} r ON r.id=v.record_id WHERE r.id=${command.id} AND r.kind=${command.action.kind} AND v.revision=${command.expected_revision} AND (r.kind<>'effort' OR r.employee_id=${this.c.var.revisions.employeeId})`,
         ),
         ...this.c.var.revisions.access.guards,
       ])
@@ -149,7 +144,7 @@ export class ClientProjectRepository {
       return new ConflictError("client_project_write_conflict")
     }
 
-    return ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))
+    return this.restore(prior.snapshot_json)
   }
 
   /** 割当の合計が受注の明細の数量を超えないことを、保存と同じバッチで確かめる文。 */
@@ -167,16 +162,14 @@ export class ClientProjectRepository {
   }
 
   async save(entity: ClientProjectEntity, key: string) {
-    const command = this.toFields(entity)
     const db = this.c.env.DB
-    const snapshot = JSON.stringify(this.toRecord(entity))
-    const revision = command.expected_revision + 1
+    const snapshot = JSON.stringify(this.toRow(entity))
 
     const create = toD1Statement(
       db,
       this.c.var.database.insert(projectRecords).values({
-        id: command.id,
-        kind: command.kind,
+        id: entity.id,
+        kind: entity.version.action.kind,
         employeeId: this.c.var.revisions.employeeId,
       }),
     )
@@ -189,25 +182,27 @@ export class ClientProjectRepository {
         (record_id, revision, actor_account_id, idempotency_key, reason, recorded_at, request_id, snapshot_json)
       VALUES (
         (SELECT r.id FROM ${projectRecords} r
-         WHERE r.id = ${command.id} AND r.kind = ${command.kind} AND (r.kind != 'effort' OR r.employee_id = ${this.c.var.revisions.employeeId})),
-        ${revision}, ${this.c.var.revisions.access.accountId}, ${key}, ${command.reason ?? null}, ${this.c.var.revisions.access.now.toISOString()}, ${this.c.var.revisions.access.requestId}, ${snapshot}
+         WHERE r.id = ${entity.id} AND r.kind = ${entity.version.action.kind} AND (r.kind != 'effort' OR r.employee_id = ${this.c.var.revisions.employeeId})),
+        ${entity.revision}, ${this.c.var.revisions.access.accountId}, ${key}, ${entity.version.reason ?? null}, ${this.c.var.revisions.access.now.toISOString()}, ${this.c.var.revisions.access.requestId}, ${snapshot}
       )
     `,
     )
 
-    const writes = command.expected_revision === 0 ? [create, append] : [append]
+    const writes = entity.version.expected_revision === 0 ? [create, append] : [append]
+
+    const action = entity.version.action
 
     const capacity =
-      entity.allocation && entity.orderedQuantity !== null
-        ? [this.requireCapacity(entity.allocation, entity.orderedQuantity)]
+      action.kind === "project" && action.allocation && entity.orderedQuantity !== null
+        ? [this.requireCapacity(action.allocation, entity.orderedQuantity)]
         : []
 
     try {
       await db.batch([...this.c.var.revisions.access.guards, ...capacity, ...writes])
 
-      return { id: command.id, revision }
+      return { id: entity.id, revision: entity.revision }
     } catch (error) {
-      const replay = await this.replay(key, command)
+      const replay = await this.replay(key, entity.version)
 
       if (replay !== null) {
         return replay
@@ -234,7 +229,7 @@ export class ClientProjectRepository {
    * 案件か工数を全ての版ごと消し、記録の行も同じバッチで消す。誰の工数でも消せ、
    * 種類の違う記録は無いものとして扱う。工数が残る案件はtriggerが削除を拒否する。
    */
-  delete(kind: ClientProjectSnapshot["kind"], command: RevisionToDelete) {
+  delete(kind: "project" | "effort", command: RevisionToDelete) {
     const db = this.c.env.DB
 
     return this.c.var.revisions.delete(
@@ -254,7 +249,7 @@ export class ClientProjectRepository {
     )
   }
 
-  async replay(key: string, command: ClientProjectSnapshot) {
+  async replay(key: string, command: ClientProjectChangeValue) {
     const statement = toD1Statement(
       this.c.env.DB,
       sql`SELECT record_id AS id, revision, snapshot_json FROM ${projectRevisions} WHERE actor_account_id = ${this.c.var.revisions.access.accountId} AND idempotency_key = ${key}`,
@@ -273,13 +268,13 @@ export class ClientProjectRepository {
       return null
     }
 
-    const stored = ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))
+    const stored = this.restore(prior.snapshot_json)
 
     if (stored instanceof ApplicationError) {
       return stored
     }
 
-    if (!sameJson(this.toFields(stored), command)) {
+    if (!stored.version.equals(command)) {
       return new ConflictError("idempotency_key_reused")
     }
 
@@ -287,14 +282,14 @@ export class ClientProjectRepository {
   }
 
   private present(row: Row) {
-    const entity = ClientProjectEntity.restore(JSON.parse(row.snapshot_json))
+    const entity = this.restore(row.snapshot_json)
 
     // 保存した版を読めなければ、一覧の全体を中断する。
     if (entity instanceof ApplicationError) {
       throw entity
     }
 
-    const command = this.toRecord(entity)
+    const command = this.toRow(entity)
     const record = omitKeys(command, ["expected_revision", "reason"])
     const actual = row.actual_minutes
 
@@ -326,42 +321,104 @@ export class ClientProjectRepository {
         : {}),
     }
   }
-  private toFields(entity: ClientProjectEntity) {
-    return snapshotSchema.parse(
-      entity.kind === "project"
-        ? {
-            kind: entity.kind,
-            name: entity.name,
-            customer_id: entity.customerId,
-            offering_id: entity.offeringId,
-            owner_employee_id: entity.ownerEmployeeId,
-            description: entity.description,
-            status: entity.status,
-            starts_on: entity.startsOn,
-            due_on: entity.dueOn,
-            planned_minutes: entity.plannedMinutes,
-            remaining_minutes: entity.remainingMinutes,
-            id: entity.id,
-            expected_revision: entity.baseRevision,
-            allocation: entity.allocation,
-            objective: entity.objective,
-            reason: entity.reason,
-          }
-        : {
-            kind: entity.kind,
-            project_id: entity.projectId,
-            worked_on: entity.workedOn,
-            minutes: entity.minutes,
-            status: entity.status,
-            id: entity.id,
-            expected_revision: entity.baseRevision,
-            reason: entity.reason,
-          },
-    )
-  }
-  private toRecord(entity: ClientProjectEntity) {
-    const fields = this.toFields(entity)
 
-    return entity.provenance ? { ...fields, reference_sources: entity.provenance } : fields
+  private toRow(entity: ClientProjectEntity): z.infer<typeof rowSchema> {
+    const action = entity.version.action
+
+    if (action.kind === "effort") {
+      return {
+        id: entity.id,
+        expected_revision: entity.version.expected_revision,
+        reason: entity.version.reason,
+        kind: action.kind,
+        project_id: action.project_id,
+        worked_on: action.worked_on,
+        minutes: action.minutes,
+        status: action.status,
+      }
+    }
+
+    return {
+      id: entity.id,
+      expected_revision: entity.version.expected_revision,
+      reason: entity.version.reason,
+      kind: action.kind,
+      name: action.name,
+      customer_id: action.customer_id,
+      allocation: action.allocation,
+      offering_id: action.offering_id,
+      objective: action.objective,
+      owner_employee_id: action.owner_employee_id,
+      description: action.description,
+      status: action.status,
+      starts_on: action.starts_on,
+      due_on: action.due_on,
+      planned_minutes: action.planned_minutes,
+      remaining_minutes: action.remaining_minutes,
+      ...(entity.sources
+        ? {
+            reference_sources: {
+              customer: this.toSourceRow(entity.sources.customer),
+              offering: entity.sources.offering ? this.toSourceRow(entity.sources.offering) : null,
+            },
+          }
+        : {}),
+    }
+  }
+
+  private toSourceRow(source: ProjectReferenceSourceValue): z.infer<typeof sourceSchema> {
+    return source.external
+      ? {
+          kind: "external",
+          connector_id: source.external.connector_id,
+          connector_revision: source.external.connector_revision,
+          record_revision: source.external.record_revision,
+        }
+      : { kind: "local" }
+  }
+
+  private restore(snapshotJson: string): ClientProjectEntity | UnavailableError {
+    const stored: unknown = JSON.parse(snapshotJson)
+
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
+      return new UnavailableError("invalid_project_snapshot")
+    }
+
+    const row = rowSchema.parse(stored)
+
+    if (row.kind === "effort") {
+      return new ClientProjectEntity({
+        version: new ClientProjectChangeValue(row),
+        sources: null,
+        orderedQuantity: null,
+      })
+    }
+
+    const command = new ClientProjectChangeValue(omitKeys(row, ["reference_sources"]))
+
+    // 台帳を残す前の版は、どの参照もこのアプリの台帳で確かめている。
+    const sources = row.reference_sources
+      ? {
+          customer: this.toSource(row.reference_sources.customer),
+          offering: row.reference_sources.offering
+            ? this.toSource(row.reference_sources.offering)
+            : null,
+        }
+      : {
+          customer: new ProjectReferenceSourceValue({ external: null }),
+          offering: row.offering_id ? new ProjectReferenceSourceValue({ external: null }) : null,
+        }
+
+    if (Boolean(row.offering_id) !== Boolean(sources.offering)) {
+      return new UnavailableError("invalid_project_snapshot")
+    }
+
+    return new ClientProjectEntity({ version: command, sources, orderedQuantity: null })
+  }
+
+  private toSource(row: z.infer<typeof sourceSchema>) {
+    return new ProjectReferenceSourceValue({
+      external: row.kind === "external" ? omitKeys(row, ["kind"]) : null,
+    })
   }
 }

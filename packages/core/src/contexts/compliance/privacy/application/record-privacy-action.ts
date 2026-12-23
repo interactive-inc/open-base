@@ -1,12 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
-import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
-
-const isIdentityVerifiedService = new IsIdentityVerifiedService()
+import { PrivacyActionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-action.value"
 
 type Deps = Readonly<{
   requestsRepository: PrivacyRequestRepository
@@ -65,18 +63,20 @@ export class RecordPrivacyAction {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "isPersonRevisionRecorded",
-      "isEmployeeRevisionRecorded",
-      "isInquiryCorrectionRecorded",
-    ])
+    const command = new PrivacyActionValue(
+      omitKeys(props, [
+        "key",
+        "isPersonRevisionRecorded",
+        "isEmployeeRevisionRecorded",
+        "isInquiryCorrectionRecorded",
+      ]),
+    )
 
     const loaded = await this.deps.actionsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.isSameAs(command)
+        ? { id: props.id, revision: 1 }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -91,13 +91,8 @@ export class RecordPrivacyAction {
     }
 
     const action = PrivacyActionEntity.record(command, {
-      requestRevision: state.revision,
-      kind: state.request.kind,
-      status: state.request.status,
-      verified: isIdentityVerifiedService.isIdentityVerified(
-        state.verification,
-        state.request.agent !== null,
-      ),
+      request: state.request,
+      isVerified: state.request.isVerifiedBy(state.verification),
     })
 
     if (action instanceof ApplicationError) {
@@ -118,6 +113,6 @@ export class RecordPrivacyAction {
       return new NotFoundError("inquiry_correction_not_found")
     }
 
-    return this.deps.actionsRepository.save(action, props.key)
+    return this.deps.actionsRepository.save(action, props.key, state.revision)
   }
 }

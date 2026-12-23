@@ -1,8 +1,6 @@
 import type { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
-import type {
-  SystemWorkAuthorization,
-  SystemWorkAuthorizationAdapter,
-} from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization"
+import type { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { omitKeys } from "@open-base/core/lib/utils"

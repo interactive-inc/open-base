@@ -5,7 +5,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
 import { ListDueIncidentDeadlines } from "@open-base/core/compliance/incident/interface/queries/list-due-incident-deadlines"
-import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/incident-deadlines"
+import { IncidentDeadlinesValue } from "@open-base/core/compliance/incident/domain/values/incident-deadlines.value"
 
 const querySchema = z.strictObject({
   within_days: z.coerce.number().int().min(0).max(90).default(3),
@@ -22,7 +22,7 @@ export const GET = factory.createHandlers(
     const calendar = incidentCalendar(c, actor.now)
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
-    const until = IncidentDeadlines.addDays({ day: calendar.today, days: query.within_days })
+    const until = IncidentDeadlinesValue.addDays({ day: calendar.today, days: query.within_days })
     const listDueIncidentDeadlines = new ListDueIncidentDeadlines(context)
     const result = await listDueIncidentDeadlines.execute({
       offset: query.offset,

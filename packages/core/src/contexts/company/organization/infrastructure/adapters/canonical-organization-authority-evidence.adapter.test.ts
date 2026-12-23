@@ -1,25 +1,22 @@
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { expect, test } from "vitest"
-import type {
-  OrganizationalAuthorityAssignmentManagementEvidence,
-  OrganizationalAuthorityReportingRelationEvidence,
-} from "@open-base/core/company/organization/domain/values/organizational-authority.value"
+import type { ManagementRelation } from "@open-base/core/company/organization/domain/values/management-relation.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/canonical-organization-authority-evidence.adapter"
 
-const assignment: OrganizationalAuthorityAssignmentManagementEvidence = {
-  employeeId: restoreWorkforceId("employee", testLiteralId("employee-subject")),
-  managerEmployeeId: restoreWorkforceId("employee", testLiteralId("employee-manager")),
-  organizationUnitId: restoreWorkforceId("organization_unit", testLiteralId("unit-product")),
-  assignmentPeriodId: restoreWorkforceId("period", testLiteralId("assignment-subject")),
+const assignment: Extract<ManagementRelation, Readonly<{ assignmentPeriodId: unknown }>> = {
+  employeeId: WorkforceIdValue.restore("employee", testLiteralId("employee-subject")),
+  managerEmployeeId: WorkforceIdValue.restore("employee", testLiteralId("employee-manager")),
+  organizationUnitId: WorkforceIdValue.restore("organization_unit", testLiteralId("unit-product")),
+  assignmentPeriodId: WorkforceIdValue.restore("period", testLiteralId("assignment-subject")),
   assignmentRevision: 3,
   asOf: CalendarDateValue.restore("2026-06-01"),
 }
-const relation: OrganizationalAuthorityReportingRelationEvidence = {
+const relation: Extract<ManagementRelation, Readonly<{ reportingRelationId: unknown }>> = {
   employeeId: assignment.managerEmployeeId,
-  managerEmployeeId: restoreWorkforceId("employee", testLiteralId("employee-executive")),
+  managerEmployeeId: WorkforceIdValue.restore("employee", testLiteralId("employee-executive")),
   organizationUnitId: assignment.organizationUnitId,
   reportingRelationId: "relation-manager",
   reportingRelationRevision: 2,

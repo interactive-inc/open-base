@@ -1,8 +1,8 @@
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { EmploymentType } from "@open-base/core/company/employment/lib/employment-type"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EmploymentType } from "@open-base/core/company/employment/domain/values/employment-type.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 /** 新しい従業員と最初の雇用の宣言。 */
 type InitialWorkforceDeclaration = Readonly<{
@@ -22,9 +22,9 @@ export class InitialWorkforceResourcesService {
   /** 新規登録の宣言から、公開する人、従業員、雇用、Accountとの対応を組み立てる。 */
   initialWorkforceResources(
     input: InitialWorkforceDeclaration,
-  ): ReadonlyArray<ResourceRevisionInput> {
-    const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
-    const personId = companyId.generateCompanyId("person", input.employeeId)
+  ): ReadonlyArray<CompanyResourceDraft> {
+    const organizationId = CompanyOrganizationIdValue.DEFAULT
+    const personId = CompanyIdValue.derive("person", input.employeeId)
 
     const base = {
       organizationId,
@@ -74,14 +74,14 @@ export class InitialWorkforceResourcesService {
             {
               ...base,
               type: "account-employee-link",
-              id: companyId.generateCompanyId("account-link", input.employeeId),
+              id: CompanyIdValue.derive("account-link", input.employeeId),
               state: "active",
               effectiveFrom: input.accountLink.effectiveOn,
               attributes: {
                 accountId: input.accountLink.accountId,
                 employeeId: input.employeeId,
               },
-            } satisfies ResourceRevisionInput,
+            } satisfies CompanyResourceDraft,
           ]),
     ]
   }

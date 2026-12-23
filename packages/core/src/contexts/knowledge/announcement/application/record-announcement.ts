@@ -2,8 +2,9 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-audience.adapter"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+import { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 
 type Deps = Readonly<{
   announcementRepository: AnnouncementRepository
@@ -40,40 +41,43 @@ export class RecordAnnouncement {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "today"])
+    const command = new AnnouncementChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      title: props.title,
+      body: props.body,
+      audience: props.audience,
+      ends_on: props.ends_on,
+      requires_acknowledgment: props.requires_acknowledgment,
+      change: props.change,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.announcementRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, [
-        "status",
-        "published_on",
-        "content_revision",
-        "recipients",
-      ])
-
-      return sameJson(stored, change)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest?.expected_revision ?? -1) + 1 !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("announcement_revision_conflict")
     }
 
     const publishes = loaded.latest?.status === "draft" && props.change.type === "published"
 
     const recipients = publishes
-      ? await this.deps.audienceAdapter.resolve(props.audience, props.today)
+      ? await this.deps.audienceAdapter.resolve(command.audience, props.today)
       : null
 
     if (recipients instanceof ApplicationError) {
       return recipients
     }
 
-    const announcement = AnnouncementEntity.change(loaded.latest, change, {
-      today: props.today,
-      recipients,
-    })
+    const announcement = loaded.latest
+      ? loaded.latest.change(command, { today: props.today, recipients })
+      : AnnouncementEntity.open(command)
 
     if (announcement instanceof ApplicationError) {
       return announcement

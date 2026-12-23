@@ -1,4 +1,4 @@
-import type { ApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import type { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { UnprocessableEntityError } from "@/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -6,7 +6,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 /** Company authorityとして解決できるworkflow selectorだけを許可する。 */
 export async function validateApplicationWorkflowReferences(
   context: Context,
-  workflow: ApplicationWorkflow,
+  workflow: NonNullable<CompanyProcedureDecisionValue["workflow"]>,
 ): Promise<void> {
   const directory = new CompanyEmployeeDirectory(context)
 

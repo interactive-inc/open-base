@@ -1,4 +1,4 @@
-import { affiliationNoteInputSchema } from "@/api/http/external/affiliation-input"
+import { affiliationNoteInputSchema } from "@/api/http/external/affiliation-note-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"

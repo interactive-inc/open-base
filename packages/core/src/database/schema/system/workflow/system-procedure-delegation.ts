@@ -1,8 +1,11 @@
-import type { ProcedureKey } from "@open-base/core/system/workflow/lib/procedure-key"
-import type { DelegationId } from "@open-base/core/system/workflow/lib/delegation-id"
+import type { $brand } from "zod"
+import type { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { systemDelegations } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { systemProcedureDefinitions } from "@open-base/core/database/schema/system/workflow/system-procedure"
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
+
+/** 委任のID。ほかのIDと取り違えないよう区別する。 */
+type DelegationId = string & $brand<"DelegationId">
 
 /** System DelegationEntityを特定のProcedureへ限定する任意scope。 */
 export const systemDelegationProcedureScopes = sqliteTable(
@@ -14,7 +17,7 @@ export const systemDelegationProcedureScopes = sqliteTable(
       .references(() => systemDelegations.id, { onDelete: "restrict" }),
     procedureKey: text("procedure_key")
       .notNull()
-      .$type<ProcedureKey>()
+      .$type<ProcedureKeyValue["value"]>()
       .references(() => systemProcedureDefinitions.key, { onDelete: "restrict" }),
   },
   (table) => [

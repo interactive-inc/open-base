@@ -18,13 +18,14 @@ import type { WhistleblowingEntryEntity } from "@open-base/core/compliance/whist
 import {
   entryOf,
   failureOf,
+  savedEntryOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 function fake(
   state: {
     found?: boolean
     existing?: Readonly<WhistleblowingEntryValue>
-    replay?: { snapshot: Readonly<WhistleblowingEntryValue>; revision: number }
+    replay?: Readonly<WhistleblowingEntryValue>
     corrected?: Readonly<WhistleblowingEntryValue>
   } = {},
 ) {
@@ -38,8 +39,14 @@ function fake(
           : { kind: "public_interest" as const, status: "investigating" as const, revision: 1 },
     }),
     entriesRepository: repositoryFake(WhistleblowingEntryRepository, {
-      load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
-      readCorrected: async () => ({ corrected: state.corrected, alreadyCorrected: false }),
+      load: async () => ({
+        replay: state.replay ? savedEntryOf(state.replay) : null,
+        existing: state.existing ? savedEntryOf(state.existing) : null,
+      }),
+      readCorrected: async () => ({
+        corrected: state.corrected && savedEntryOf(state.corrected),
+        alreadyCorrected: false,
+      }),
       save: async (entry: WhistleblowingEntryEntity) => {
         saved.push(entry)
         return { id: entry.id, revision: 1 }
@@ -106,7 +113,7 @@ test("無い通報、同じ識別子の記録、人でない要求、内容の�
       }),
     ),
   ).toEqual([ForbiddenError, "whistleblowing_human_handler_required"])
-  const replayed = fake({ replay: { snapshot: entry, revision: 1 } })
+  const replayed = fake({ replay: entry })
   expect(
     await new AppendWhistleblowingEntry(unitContext, replayed.context).execute({
       ...entry,

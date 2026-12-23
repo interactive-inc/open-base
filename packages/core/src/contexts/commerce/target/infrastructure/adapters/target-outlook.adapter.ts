@@ -9,7 +9,6 @@ import { TargetRepository } from "@open-base/core/commerce/target/infrastructure
 import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/domain/services/calculate-target-outlook.service"
 import { TargetSalesAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-sales.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { TargetVisibilityService } from "@open-base/core/commerce/target/domain/services/target-visibility.service"
 
 type Props = Readonly<{
   targetId: string
@@ -35,26 +34,23 @@ export class TargetOutlookAdapter {
   async execute(props: Props) {
     const target = await new TargetRepository(this.c).latest(props.targetId)
 
-    if (!target || !new TargetVisibilityService().canViewTarget(target.record, props.employeeId)) {
+    if (!target || !target.isVisibleTo(props.employeeId)) {
       return new NotFoundError("target_not_found")
     }
 
-    if (target.record.status !== "active") {
+    if (target.status !== "active") {
       return new ConflictError("target_cancelled")
     }
 
-    if (
-      props.access === "manage" &&
-      !new TargetVisibilityService().canManageTarget(target.record, props.employeeId)
-    ) {
+    if (props.access === "manage" && !target.isManagedBy(props.employeeId)) {
       return new ConflictError("target_manager_required")
     }
 
-    if (target.record.scope.kind !== "company") {
+    if (target.version.scope.kind !== "company") {
       return new ConflictError("target_outlook_unattributed")
     }
 
-    const period = { starts_on: target.record.starts_on, ends_on: target.record.ends_on }
+    const period = { starts_on: target.version.starts_on, ends_on: target.version.ends_on }
     const probability = await new TargetProbabilityRepository(this.c).forPeriod(period)
 
     if (!probability) {

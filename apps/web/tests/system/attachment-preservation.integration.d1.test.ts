@@ -5,12 +5,11 @@ import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 import { expect, vi, test } from "vitest"
 import { z } from "zod"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
@@ -19,10 +18,19 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { GET, POST } from "@/routes/system.attachments.$attachmentId.preservations"
 import { POST as RELEASE } from "@/routes/system.attachments.$attachmentId.preservations.$preservationId.release"
 import { POST as PURGE } from "@/routes/system.attachments.purge-unlinked"
-import {
-  attachmentPreservationResponseSchema,
-  attachmentPreservationListResponseSchema,
-} from "@/api/http/system/attachment-preservation-response-schemas"
+import { attachmentPreservationSchema } from "@/api/http/system/attachment-preservation.schema"
+
+const attachmentPreservationResponseSchema = z.strictObject({
+  preservation: attachmentPreservationSchema,
+  replayed: z.boolean(),
+})
+
+const attachmentPreservationListResponseSchema = z.strictObject({
+  preservations: z.array(attachmentPreservationSchema).max(100),
+  next_cursor: z.uuid().nullable(),
+})
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const at = new Date("2026-08-21T09:00:00.000Z")
 const old = new Date(at.getTime() - 2 * 24 * 60 * 60 * 1000)
@@ -115,9 +123,8 @@ async function fixture() {
     if (issuance instanceof Error || issuance.kind === "rejected") {
       throw new Error("test token issuance failed")
     }
-    const secret = new SystemPrincipalSecretService()
     const raw = `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll("-", "")
-    const hash = await secret.hashRawSecret(raw)
+    const hash = await new SystemSecretValue({ value: raw }).hash()
     if (hash instanceof Error) {
       throw hash
     }

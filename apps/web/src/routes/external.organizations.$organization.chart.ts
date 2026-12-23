@@ -35,8 +35,11 @@ export const GET = factory.createHandlers(
     if (tree instanceof ApplicationError) {
       throw toHttpException(tree)
     }
-    const data = checkDepartmentTreeService.departmentChartOn(tree.departments, on)
-    const revisions = new Map(tree.departments.map((item) => [item.id, item.expected_revision + 1]))
+    const data = checkDepartmentTreeService.departmentChartOn(
+      tree.departments.map((department) => department.version),
+      on,
+    )
+    const revisions = new Map(tree.departments.map((item) => [item.id, item.revision]))
     await actor.disclose(
       "organization_department",
       data.map((item) => ({ id: item.id, revision: revisions.get(item.id)! })),

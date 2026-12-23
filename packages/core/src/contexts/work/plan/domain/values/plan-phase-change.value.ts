@@ -1,3 +1,4 @@
+import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -11,7 +12,7 @@ type Props = Readonly<{
   assignee_id: string | null
   starts_on: string
   ends_on: string
-  depends_on: string[]
+  depends_on?: string[] | undefined
   progress: "in_progress" | "not_started" | "done"
   action: "register" | "cancel" | "revise"
   reason: string
@@ -61,7 +62,7 @@ const schema = z
     action: z.enum(["register", "revise", "cancel"]),
     reason: reason,
   })
-  .refine((value) => PlanPhaseChangeValue.isWellFormedPlanPhase(value), "invalid plan phase")
+  .refine((value) => PlanPhaseChangeValue.isWellFormed(value), "invalid plan phase")
 
 export class PlanPhaseChangeValue {
   readonly id
@@ -99,16 +100,50 @@ export class PlanPhaseChangeValue {
     Object.freeze(this)
   }
 
-  /** 一つの案件に作れる工程と節目の数の上限。取り消したものも数える。 */
-  static readonly MAX_PLAN_PHASES = 300
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
 
-  /** 工程の木の深さの上限。親を持たない工程を1段目とする。 */
-  static readonly MAX_PLAN_DEPTH = 3
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: PlanPhaseChangeValue) {
+    return sameJson(this, other)
+  }
 
   /** 予定の期間は開始日から終了日まで。節目は一日。工程は自分を親にも前の工程にもできない。 */
-  static readonly isWellFormedPlanPhase = (value: Props) =>
-    value.starts_on <= value.ends_on &&
-    (value.kind === "phase" || value.starts_on === value.ends_on) &&
-    value.parent_id !== value.id &&
-    !value.depends_on.includes(value.id)
+  static isWellFormed(
+    this: void,
+    value: Readonly<{
+      id: string
+      parent_id: string | null
+      kind: "phase" | "milestone"
+      starts_on: string
+      ends_on: string
+      depends_on: readonly string[]
+    }>,
+  ) {
+    return (
+      value.starts_on <= value.ends_on &&
+      (value.kind === "phase" || value.starts_on === value.ends_on) &&
+      value.parent_id !== value.id &&
+      !value.depends_on.includes(value.id)
+    )
+  }
+
+  /** 工程の内容が全て同じか。版の番号、操作、理由は比べない。 */
+  hasSameContent(other: PlanPhaseChangeValue) {
+    return (
+      this.id === other.id &&
+      this.project_id === other.project_id &&
+      this.parent_id === other.parent_id &&
+      this.kind === other.kind &&
+      this.name === other.name &&
+      this.description === other.description &&
+      this.assignee_id === other.assignee_id &&
+      this.starts_on === other.starts_on &&
+      this.ends_on === other.ends_on &&
+      sameJson(this.depends_on, other.depends_on) &&
+      this.progress === other.progress
+    )
+  }
 }

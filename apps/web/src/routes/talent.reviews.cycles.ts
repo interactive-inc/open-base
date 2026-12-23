@@ -6,12 +6,11 @@ import { CreateReviewCycle } from "@open-base/core/talent/review/application/cre
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
+import { reviewCycleResponse } from "@/api/http/talent/review-cycle-response"
 import { reviewContext } from "@/api/http/talent/review-context"
 import { reviewCommand } from "@/api/http/talent/review-command"
-import {
-  reviewPaginationSchema,
-  createReviewCycleSchema,
-} from "@/api/http/talent/review-input.schema"
+import { reviewPaginationSchema } from "@/api/http/talent/review-page-query"
+import { createReviewCycleSchema } from "@/api/http/talent/review-cycle-input"
 
 // @authorization permission - 評価を読む操作能力と現在の在籍を検査する
 export const GET = factory.createHandlers(
@@ -25,16 +24,16 @@ export const GET = factory.createHandlers(
       throw toHttpException(access)
     }
     const reviewCycleRepository = new ReviewCycleRepository(c)
-    const data = await reviewCycleRepository.list(query.limit, query.offset)
-    if (data instanceof ApplicationError) {
-      throw toHttpException(data)
+    const cycles = await reviewCycleRepository.list(query.limit, query.offset)
+    if (cycles instanceof ApplicationError) {
+      throw toHttpException(cycles)
     }
     await context.env.DB.batch(access.guards)
     const result = {
-      data,
+      data: cycles.map(reviewCycleResponse),
       limit: query.limit,
       offset: query.offset,
-      next_offset: data.length === query.limit ? query.offset + query.limit : null,
+      next_offset: cycles.length === query.limit ? query.offset + query.limit : null,
     }
     return c.json(result)
   },
@@ -58,6 +57,6 @@ export const POST = factory.createHandlers(
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }
-    return c.json(result, 201)
+    return c.json(reviewCycleResponse(result), 201)
   },
 )

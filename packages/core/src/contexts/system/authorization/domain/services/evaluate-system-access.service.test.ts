@@ -1,12 +1,9 @@
 import { describe, expect, test } from "vitest"
-import {
-  type SystemAccessPolicyInput,
-  EvaluateSystemAccessService,
-} from "@open-base/core/system/authorization/domain/services/evaluate-system-access.service"
+import { EvaluateSystemAccessService } from "@open-base/core/system/authorization/domain/services/evaluate-system-access.service"
 
 const evaluateSystemAccessService = new EvaluateSystemAccessService()
 
-const baseInput: SystemAccessPolicyInput = {
+const baseInput: Parameters<EvaluateSystemAccessService["evaluate"]>[0] = {
   permissionKeys: new Set(["record:write"]),
   scopedPermissionKeys: new Map(),
   requiredPermission: "record:write",

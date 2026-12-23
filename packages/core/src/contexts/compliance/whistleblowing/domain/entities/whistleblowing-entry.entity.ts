@@ -1,10 +1,11 @@
 import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
-import { WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
 
 /** 訂正する記録を読んだ結果。 */
 type WhistleblowingCorrection = Readonly<{
   /** 訂正する記録。訂正でなければ null、見つからなければ undefined。 */
-  corrected: WhistleblowingEntryValue | null | undefined
+  corrected: WhistleblowingEntryEntity | null | undefined
   /** 訂正する記録を、すでに別の記録が訂正しているか。 */
   alreadyCorrected: boolean
 }>
@@ -40,41 +41,53 @@ export class WhistleblowingEntryEntity {
     Object.freeze(this)
   }
 
+  /** 確かめ終えた内容をそのまま持つ記録。保存した記録を読み戻すときにも使う。 */
+  static from(command: WhistleblowingEntryValue): WhistleblowingEntryEntity {
+    return new WhistleblowingEntryEntity({
+      id: command.id,
+      reportId: command.report_id,
+      kind: command.kind,
+      occurredOn: command.occurred_on,
+      body: command.body,
+      correctsId: command.corrects_id,
+    })
+  }
+
   static append(
-    input: WhistleblowingEntryValue,
+    command: WhistleblowingEntryValue,
     context: WhistleblowingCorrection & Readonly<{ today: string }>,
   ): WhistleblowingEntryEntity | ApplicationError {
-    const next = new WhistleblowingEntryValue(input)
+    const entry = WhistleblowingEntryEntity.from(command)
 
-    if (next.occurred_on > context.today) {
+    if (entry.occurredOn > context.today) {
       return new ConflictError("whistleblowing_entry_in_future")
     }
 
-    if (next.corrects_id !== null) {
-      if (
-        !context.corrected ||
-        context.corrected.report_id !== next.report_id ||
-        context.corrected.id === next.id
-      ) {
-        return new NotFoundError("whistleblowing_correction_not_found")
-      }
-
-      if (context.corrected.kind !== next.kind) {
-        return new ConflictError("whistleblowing_correction_kind_mismatch")
-      }
-
-      if (context.alreadyCorrected) {
-        return new ConflictError("whistleblowing_already_corrected")
-      }
+    if (entry.correctsId === null) {
+      return entry
     }
 
-    return new WhistleblowingEntryEntity({
-      id: next.id,
-      reportId: next.report_id,
-      kind: next.kind,
-      occurredOn: next.occurred_on,
-      body: next.body,
-      correctsId: next.corrects_id,
-    })
+    if (
+      !context.corrected ||
+      context.corrected.reportId !== entry.reportId ||
+      context.corrected.id === entry.id
+    ) {
+      return new NotFoundError("whistleblowing_correction_not_found")
+    }
+
+    if (context.corrected.kind !== entry.kind) {
+      return new ConflictError("whistleblowing_correction_kind_mismatch")
+    }
+
+    if (context.alreadyCorrected) {
+      return new ConflictError("whistleblowing_already_corrected")
+    }
+
+    return entry
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: WhistleblowingEntryValue) {
+    return sameJson(this, WhistleblowingEntryEntity.from(command))
   }
 }

@@ -28,7 +28,7 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   }
   const regulationAcknowledgmentRepository = new RegulationAcknowledgmentRepository(context)
   const data = await regulationAcknowledgmentRepository.list(id)
-  await actor.disclose("regulation_acknowledgment", [{ id, revision: head.expected_revision + 1 }])
+  await actor.disclose("regulation_acknowledgment", [{ id, revision: head.revision }])
   return c.json({ data })
 })
 

@@ -1,10 +1,11 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 
 type Deps = Readonly<{
   regulationsRepository: RegulationRepository
@@ -61,28 +62,36 @@ export class RecordRegulation {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "accountId",
-      "procedure",
-      "isRenewalOwnerActive",
-      "submission",
-    ])
+    const command = new RegulationChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      kind: props.kind,
+      title: props.title,
+      body: props.body,
+      effective_from: props.effective_from,
+      effective_until: props.effective_until,
+      limits: props.limits,
+      documents: props.documents,
+      renewal: props.renewal,
+      amendment_summary: props.amendment_summary,
+      change: props.change,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.regulationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(RegulationEntity.commandOf(loaded.replay.snapshot), command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("regulation_revision_conflict")
     }
 
     if (
-      RegulationEntity.requiresRenewalOwner(loaded.latest, command) &&
+      command.changesRenewalOwner(loaded.latest?.version ?? null) &&
       !props.isRenewalOwnerActive
     ) {
       return new ConflictError("regulation_renewal_owner_unavailable")
@@ -92,7 +101,7 @@ export class RecordRegulation {
       props.change.type === "established" && loaded.latest?.status === "draft" && loaded.recordedAt
         ? ApprovedSubmission.verify({
             submission: props.submission,
-            author: loaded.latest.drafted_by,
+            author: loaded.latest.draftedBy,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
           })
@@ -108,10 +117,9 @@ export class RecordRegulation {
       return new ConflictError("regulation_approval_invalid", undefined, { cause: approval })
     }
 
-    const regulation = RegulationEntity.change(loaded.latest, command, {
-      accountId: props.accountId,
-      approval,
-    })
+    const regulation = loaded.latest
+      ? loaded.latest.change(command, { accountId: props.accountId, approval })
+      : RegulationEntity.open(command, { accountId: props.accountId })
 
     if (regulation instanceof ApplicationError) {
       return regulation

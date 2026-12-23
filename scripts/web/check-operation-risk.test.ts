@@ -66,7 +66,7 @@ describe("操作の危険度の宣言", () => {
 
   test("機能の一覧が機能文書と違えば失敗にする", () => {
     expect(reasons(base({ featureSlugs: ["example", "missing"] }))).toEqual([
-      "FEATURE_SLUGS: 機能の一覧が .docs/features の slug と一致しません",
+      "featureSlugs: 機能の一覧が .docs/features の slug と一致しません",
     ])
   })
 

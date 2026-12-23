@@ -1,22 +1,8 @@
+import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { PersonRegistrationValue } from "@open-base/core/external/person/domain/values/person-registration.value"
+import { ConflictError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import {
-  externalLinksSchema,
-  type ExternalLink,
-} from "@open-base/core/lib/validation/external-link.schema"
-
-/**
- * 外部リンクで人物を探し、無ければ作る登録。渡した外部リンクのどれかを最新の版に持つ人物があれば、足りない外部リンクと、
- * 渡した氏名を含む別名を足す。氏名、読み、状態は変えない。照合は外部リンクの種類と ID の完全一致だけで、氏名の一致では
- * 照合しない。メールアドレスは種類 `email` の外部リンクとして明示的に渡したときだけ照合に使い、連絡先の記録とは
- * 突き合わせない。
- */
-export type PersonRegistration = Readonly<{
-  name: string
-  kana: string | null
-  aliases: string[]
-  links: ExternalLink[]
-  reason?: string
-}>
 
 type Props = Readonly<{
   id: string
@@ -39,6 +25,25 @@ const reason = z.string().trim().min(1).max(3000).optional()
 /** 一人の人物が持てる別名の上限。 */
 const MAX_PERSON_ALIASES = 20
 
+/** 一つの記録が持てる外部リンクの上限。 */
+const MAX_EXTERNAL_LINKS = 50
+
+/** 外部リンク。種類は小文字の英字と数字を間のハイフンでつなぎ、意味は解釈しない。同じ組は二度持てない。 */
+const links = z
+  .array(
+    z
+      .strictObject({
+        kind: z
+          .string()
+          .max(64)
+          .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "invalid link kind"),
+        id: z.string().trim().min(1).max(500),
+      })
+      .overwrite((link) => new ExternalLinkValue(link)),
+  )
+  .max(MAX_EXTERNAL_LINKS)
+  .refine(ExternalLinkValue.areDistinct, "duplicate links")
+
 const schema = z.strictObject({
   id,
   expected_revision: revision,
@@ -49,7 +54,7 @@ const schema = z.strictObject({
     .max(MAX_PERSON_ALIASES)
     .refine((items) => new Set(items).size === items.length, "duplicate aliases")
     .optional(),
-  links: externalLinksSchema.optional(),
+  links: links.optional(),
   status: z.enum(["active", "inactive"]),
   reason,
 })
@@ -61,16 +66,14 @@ const schema = z.strictObject({
  * 結び付けない。
  */
 export class PersonChangeValue {
-  static readonly MAX_PERSON_ALIASES = MAX_PERSON_ALIASES
-
   readonly id
   readonly expected_revision
   readonly name
   readonly kana
   readonly status
-  declare readonly aliases?: Props["aliases"]
-  declare readonly links?: Props["links"]
-  declare readonly reason?: Props["reason"]
+  readonly aliases
+  readonly links
+  readonly reason
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -80,19 +83,74 @@ export class PersonChangeValue {
     this.name = value.name
     this.kana = value.kana
     this.status = value.status
-
-    if (value.aliases !== undefined) {
-      this.aliases = value.aliases
-    }
-
-    if (value.links !== undefined) {
-      this.links = value.links
-    }
-
-    if (value.reason !== undefined) {
-      this.reason = value.reason
-    }
+    this.aliases = value.aliases
+    this.links = value.links
+    this.reason = value.reason
 
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: PersonChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** 別名と外部リンクを省いた版に、前の版の値を引き継ぐ。前の版が無ければ空の並びにする。 */
+  carriedFrom(previous: PersonChangeValue | null) {
+    return new PersonChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      name: this.name,
+      kana: this.kana,
+      status: this.status,
+      aliases: this.aliases ?? previous?.aliases ?? [],
+      links: this.links ?? previous?.links ?? [],
+      reason: this.reason,
+    })
+  }
+
+  /** 同じ種類と ID の外部リンクを持つか。 */
+  holds(link: Readonly<{ kind: string; id: string }>) {
+    return (this.links ?? []).some((held) => held.kind === link.kind && held.id === link.id)
+  }
+
+  /**
+   * 登録を受け、足りない外部リンクと、渡した氏名を含む別名を足した次の版。足すものが無ければ null を返す。
+   */
+  absorb(registration: PersonRegistrationValue): PersonChangeValue | ConflictError | null {
+    const heldAliases = this.aliases ?? []
+    const known = new Set([this.name, ...heldAliases])
+
+    const aliases = [
+      ...heldAliases,
+      ...new Set([registration.name, ...registration.aliases].filter((alias) => !known.has(alias))),
+    ]
+
+    const heldLinks = this.links ?? []
+    const links = [...heldLinks, ...registration.links.filter((link) => !this.holds(link))]
+
+    if (aliases.length === heldAliases.length && links.length === heldLinks.length) {
+      return null
+    }
+
+    if (aliases.length > MAX_PERSON_ALIASES || links.length > MAX_EXTERNAL_LINKS) {
+      return new ConflictError("person_registration_limit_exceeded")
+    }
+
+    return new PersonChangeValue({
+      id: this.id,
+      expected_revision: this.revision,
+      name: this.name,
+      kana: this.kana,
+      status: this.status,
+      aliases,
+      links,
+      reason: registration.reason,
+    })
   }
 }

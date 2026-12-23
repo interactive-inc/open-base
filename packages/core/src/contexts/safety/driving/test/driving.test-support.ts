@@ -1,8 +1,12 @@
 import type { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
-import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
-import type { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
-import type { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
-import type { DrivingManagerChangeValue } from "@open-base/core/safety/driving/domain/values/driving-manager-change.value"
+import { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
+import { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
+import { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
+import { DrivingManagerChangeValue } from "@open-base/core/safety/driving/domain/values/driving-manager-change.value"
+import { DrivingManagerEntity } from "@open-base/core/safety/driving/domain/entities/driving-manager.entity"
+import { AlcoholDetectorEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-detector.entity"
+import { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
+import { AlcoholCheckEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-check.entity"
 
 export const today = "2027-04-10"
 export const now = new Date("2027-04-10T09:00:00+09:00")
@@ -100,3 +104,19 @@ export function logOf(patch: Partial<DrivingLogChangeValue> = {}): Readonly<Driv
     ...patch,
   }
 }
+
+/** 保存して読み戻した版。 */
+export const savedManagerOf = (patch: Partial<DrivingManagerChangeValue> = {}) =>
+  DrivingManagerEntity.from(new DrivingManagerChangeValue(managerOf(patch)))
+
+/** 保存して読み戻した版。 */
+export const savedDetectorOf = (patch: Partial<AlcoholDetectorChangeValue> = {}) =>
+  AlcoholDetectorEntity.from(new AlcoholDetectorChangeValue(detectorOf(patch)))
+
+/** 保存して読み戻した版。 */
+export const savedLogOf = (patch: Partial<DrivingLogChangeValue> = {}) =>
+  DrivingLogEntity.from(new DrivingLogChangeValue(logOf(patch)))
+
+/** 保存して読み戻した版。 */
+export const savedCheckOf = (patch: Partial<AlcoholCheckChangeValue> = {}) =>
+  AlcoholCheckEntity.from(new AlcoholCheckChangeValue(checkOf(patch)))

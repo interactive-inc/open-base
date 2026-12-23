@@ -1,11 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import type {
-  SystemPasskeyEnrollmentAdapter,
-  SystemPasskeyEnrollmentTarget,
-} from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
-import { hashSystemPasskeyEnrollmentToken } from "@open-base/core/system/identity/lib/hash-system-passkey-enrollment-token"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import type { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 
 type Deps = Readonly<{
   enrollments: SystemPasskeyEnrollmentAdapter
@@ -23,10 +20,16 @@ export class CompletePasskeyEnrollment {
     private readonly deps: Deps,
   ) {}
 
-  async execute(props: Props): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
-    const tokenHash = await hashSystemPasskeyEnrollmentToken(props.token)
+  async execute(props: Props) {
+    const token = new SystemSecretValue({ value: props.token })
 
-    if (tokenHash === null || tokenHash instanceof Error) {
+    if (!token.isWellFormed) {
+      return null
+    }
+
+    const tokenHash = await token.hash()
+
+    if (tokenHash instanceof Error) {
       return tokenHash
     }
 
@@ -36,9 +39,9 @@ export class CompletePasskeyEnrollment {
       return target
     }
 
-    const event = createAuditEvent(this.c.var.uuid(), {
+    const event = SystemAuditEventValue.create(this.c.var.uuid(), {
       actorAccountId: target.accountId,
-      action: SYSTEM_AUDIT_ACTIONS.authPasskeyEnrollmentCompleted,
+      action: new SystemAuditActionValue({ name: "authPasskeyEnrollmentCompleted" }).value,
       targetType: "system:account",
       targetId: target.accountId,
       outcome: "succeeded",

@@ -1,4 +1,4 @@
-import { organizationNoteInputSchema } from "@/api/http/external/organization-input"
+import { organizationNoteInputSchema } from "@/api/http/external/organization-note-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"

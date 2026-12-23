@@ -3,33 +3,33 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 import { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
 import { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
-import { type ShareholderMovementValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
+import { ShareholderMovementValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
 import { expect, test } from "vitest"
 import { RecordShareholderMovement } from "@open-base/core/governance/shareholder/application/record-shareholder-movement"
-import type { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"
+import { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"
 import {
   lineOf,
   movementOf,
-  registerOf,
+  versionsOf,
   shareClassOf,
   shareholderOf,
   today,
 } from "@open-base/core/governance/shareholder/test/shareholder.test-support"
 
 function fake(
-  register: ReturnType<typeof registerOf>,
+  register: ReturnType<typeof versionsOf>,
   state: {
-    replay?: { snapshot: ShareholderMovementValue; revision: number }
-    existing?: ShareholderMovementValue
+    replay?: ShareholderMovementEntity
+    existing?: ShareholderMovementEntity
   } = {},
 ) {
-  const saved: ShareholderMovementEntity[] = []
+  const saved: Array<{ movement: ShareholderMovementEntity; recordedCount: number }> = []
   const context = {
     movementsRepository: repositoryFake(ShareholderMovementRepository, {
       load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
       readAll: async () => register.movements,
-      save: async (movement: ShareholderMovementEntity) => {
-        saved.push(movement)
+      save: async (movement: ShareholderMovementEntity, _key: string, recordedCount: number) => {
+        saved.push({ movement, recordedCount })
         return { id: movement.id, revision: 1 }
       },
     }),
@@ -49,7 +49,7 @@ test("読んだ異動の数を付けて記録する", async () => {
   const common = shareClassOf()
   const alice = shareholderOf()
   const issuance = movementOf("issuance", "2020-04-01", [lineOf(alice.id, common.id, 1000)])
-  const { context, saved } = fake(registerOf({ classes: [[common]], shareholders: [[alice]] }))
+  const { context, saved } = fake(versionsOf({ classes: [[common]], shareholders: [[alice]] }))
   expect(
     await new RecordShareholderMovement(unitContext, context).execute({
       ...execution,
@@ -60,15 +60,18 @@ test("読んだ異動の数を付けて記録する", async () => {
     id: issuance.id,
     revision: 1,
   })
-  expect(saved.map((movement) => movement.recordedCount)).toEqual([0])
+  expect(saved.map((item) => item.recordedCount)).toEqual([0])
 })
 
 test("同じ冪等キーの再送は記録済みの異動を返し、内容が違えば拒否し、同じ識別子の異動は足さない", async () => {
   const common = shareClassOf()
   const alice = shareholderOf()
   const issuance = movementOf("issuance", "2020-04-01", [lineOf(alice.id, common.id, 1000)])
-  const register = registerOf({ classes: [[common]], shareholders: [[alice]] })
-  const replayed = fake(register, { replay: { snapshot: issuance, revision: 1 } })
+  const register = versionsOf({ classes: [[common]], shareholders: [[alice]] })
+  const recorded = new ShareholderMovementEntity({
+    version: new ShareholderMovementValue(issuance),
+  })
+  const replayed = fake(register, { replay: recorded })
   expect(
     await new RecordShareholderMovement(unitContext, {
       ...replayed.context,
@@ -91,7 +94,7 @@ test("同じ冪等キーの再送は記録済みの異動を返し、内容が�
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
-  const existing = fake(register, { existing: issuance })
+  const existing = fake(register, { existing: recorded })
   const shareholderMovementExists = await new RecordShareholderMovement(unitContext, {
     ...existing.context,
   }).execute({
@@ -107,7 +110,7 @@ test("同じ冪等キーの再送は記録済みの異動を返し、内容が�
 test("負の持株と種類の合計の不一致は保存しない", async () => {
   const common = shareClassOf()
   const alice = shareholderOf()
-  const { context, saved } = fake(registerOf({ classes: [[common]], shareholders: [[alice]] }))
+  const { context, saved } = fake(versionsOf({ classes: [[common]], shareholders: [[alice]] }))
   const shareholderClassTotalMismatch = await new RecordShareholderMovement(unitContext, {
     ...context,
   }).execute({

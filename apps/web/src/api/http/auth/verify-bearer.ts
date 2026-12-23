@@ -1,10 +1,10 @@
 import { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { HonoEnv } from "@/bindings"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import type { SystemAccountId } from "@open-base/core/company/kernel/domain/values/system-account-id.value"
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
 import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
 import { ResolveAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/resolve-account-employee-link"
-import type { SystemAccountId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { UnauthorizedError } from "@/lib/errors"
 import { createMiddleware } from "hono/factory"
 import { authenticateSystemBearer } from "@/api/http/auth/authenticate-system-bearer"
@@ -17,7 +17,7 @@ import { authenticateSystemBearer } from "@/api/http/auth/authenticate-system-be
 export const verifyBearer = createMiddleware<HonoEnv>(async (c, next) => {
   await authenticateSystemBearer(c)
   const accountId = c.var.userId
-  const workforceAccountId = restoreOpaqueWorkforceId("system_account", accountId)
+  const workforceAccountId = WorkforceIdValue.restoreOpaque("system_account", accountId)
   const resolveAccountEmployeeLink = new ResolveAccountEmployeeLink(
     new ReadAccountEmployeeLink(c),
     {

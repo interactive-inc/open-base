@@ -1,5 +1,5 @@
 import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
-import { type HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
+import { HealthRecordValue } from "@open-base/core/safety/health/domain/values/health-record.value"
 import { expect, test } from "vitest"
 import { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
 import {
@@ -8,16 +8,20 @@ import {
   interviewOf,
   resultOf,
   roundOf,
+  savedRecordOf,
   today,
 } from "@open-base/core/safety/health/test/health.test-support"
 
+type HealthRecord = ConstructorParameters<typeof HealthRecordValue>[0]
+
 const context = { today, decidedByHuman: true, roundExists: true }
-const change = (record: HealthRecord, previous: HealthRecord | null = null, patch = {}) =>
-  HealthRecordEntity.change(
-    previous ? { record: previous, revision: previous.expected_revision + 1 } : null,
-    record,
-    { ...context, ...patch },
-  )
+const change = (record: HealthRecord, previous: HealthRecord | null = null, patch = {}) => {
+  const command = new HealthRecordValue(record)
+
+  return previous
+    ? savedRecordOf(previous).change(command, { ...context, ...patch })
+    : HealthRecordEntity.open(command, { ...context, ...patch })
+}
 const opinion = {
   heard_on: "2027-04-01",
   given_by: "occupational_physician" as const,
@@ -168,4 +172,26 @@ test("ストレスチェックの個人の結果は同意の記録を必須と�
 test("実施の記録は個人の結果を持たない", () => {
   expect(() => change({ ...roundOf(), employee_id: crypto.randomUUID() } as never)).toThrow()
   expect(() => change({ ...roundOf(), result: documentOf("e") } as never)).toThrow()
+})
+
+test("意見を聴く日の目安は実施の日から3か月、自ら受けた結果は出した日から2か月", () => {
+  expect(
+    savedRecordOf(checkupOf({ kind: "periodic", examined_on: "2027-03-01", submitted_on: null }))
+      .opinionDueOn,
+  ).toBe("2027-06-01")
+  expect(
+    savedRecordOf(
+      checkupOf({ kind: "self_initiated", examined_on: "2027-03-01", submitted_on: "2027-03-10" }),
+    ).opinionDueOn,
+  ).toBe("2027-05-10")
+  expect(
+    savedRecordOf(
+      checkupOf({ kind: "submitted", examined_on: "2027-03-01", submitted_on: "2027-03-10" }),
+    ).opinionDueOn,
+  ).toBe("2027-06-10")
+  expect(
+    savedRecordOf(checkupOf({ kind: "submitted", examined_on: "2027-03-01", submitted_on: null }))
+      .opinionDueOn,
+  ).toBeNull()
+  expect(savedRecordOf(interviewOf()).opinionDueOn).toBeNull()
 })

@@ -9,8 +9,9 @@ import { createLocalD1Database } from "@tests/system/create-local-d1-database.te
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SoftwareWebauthnAuthenticator } from "./software-webauthn-authenticator.test-support"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const origin = "https://auth.example.test"
 const optionsSchema = z.object({

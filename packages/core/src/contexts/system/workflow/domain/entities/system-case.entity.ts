@@ -1,26 +1,33 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import {
-  type ProposalDigest,
-  type SystemCaseReference,
-  proposalDigestSchema,
-  systemCaseReferenceSchema,
-} from "@open-base/core/system/workflow/lib/system-case-reference"
-import {
-  type SystemCaseId,
-  type SystemCaseStatus,
-  systemCaseIdSchema,
-  systemCaseStatusSchema,
-} from "@open-base/core/system/workflow/lib/system-case"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
+
+const referenceNameSchema = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
 
 const propsSchema = z
   .object({
-    id: systemCaseIdSchema,
-    subject: systemCaseReferenceSchema,
-    proposalDigest: proposalDigestSchema,
+    id: z.uuid().brand<"SystemCaseId">(),
+    subject: z
+      .object({
+        context: referenceNameSchema,
+        kind: referenceNameSchema,
+        id: z.string().min(1).max(512),
+        version: z.string().min(1).max(255),
+      })
+      .strict(),
+    proposalDigest: z.custom<ProposalDigestValue["value"]>((value) =>
+      ProposalDigestValue.isValid(value),
+    ),
     createdByAccountId: zAccountId,
-    status: systemCaseStatusSchema,
+    status: z.enum(["pending", "approved", "rejected", "returned", "cancelled", "executed"]),
     createdAt: z.date(),
     updatedAt: z.date(),
   })
@@ -28,11 +35,11 @@ const propsSchema = z
 
 type Props = z.output<typeof propsSchema>
 type CreateInput = Readonly<{
-  id: SystemCaseId
-  subject: SystemCaseReference
-  proposalDigest: ProposalDigest
+  id: string
+  subject: Readonly<Props["subject"]>
+  proposalDigest: ProposalDigestValue["value"]
   createdByAccountId: AccountId
-  status: SystemCaseStatus
+  status: Props["status"]
   createdAt: Date
   updatedAt: Date
 }>
@@ -40,10 +47,10 @@ type CreateInput = Readonly<{
 /** 業務payloadを持たず、変更不能な対象版と提案digestだけを追跡するSystem案件。 */
 export class SystemCaseEntity {
   readonly id: SystemCaseId
-  readonly subject: SystemCaseReference
-  readonly proposalDigest: ProposalDigest
+  readonly subject: Readonly<Props["subject"]>
+  readonly proposalDigest: ProposalDigestValue["value"]
   readonly createdByAccountId: AccountId
-  readonly status: SystemCaseStatus
+  readonly status: Props["status"]
   readonly #createdAtEpochMilliseconds: number
   readonly #updatedAtEpochMilliseconds: number
 

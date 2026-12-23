@@ -1,136 +1,32 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
-import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  type JournalEvidence,
-  EntryChangeValue,
-} from "@open-base/core/accounting/journal/domain/values/entry-change.value"
-import type { JournalAccountSnapshot } from "@open-base/core/accounting/journal/domain/entities/journal-account.entity"
-import { journalApprovalRules } from "@open-base/core/accounting/journal/lib/journal-approval-rules"
+import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
+import { JournalTaxResultValue } from "@open-base/core/accounting/journal/domain/values/journal-tax-result.value"
+import type { JournalAccountEntity } from "@open-base/core/accounting/journal/domain/entities/journal-account.entity"
 import { CheckEntryAccountsService } from "@open-base/core/accounting/journal/domain/services/check-entry-accounts.service"
-import {
-  type JournalCorrectionTarget,
-  CheckEntryCorrectionService,
-} from "@open-base/core/accounting/journal/domain/services/check-entry-correction.service"
+import { CheckEntryCorrectionService } from "@open-base/core/accounting/journal/domain/services/check-entry-correction.service"
 import { ReconcileEntryTaxService } from "@open-base/core/accounting/journal/domain/services/reconcile-entry-tax.service"
-import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
-import {
-  type JournalTaxResult,
-  journalTaxRules,
-} from "@open-base/core/accounting/journal/lib/journal-tax-rules"
 
-const derivedSchema = z.strictObject({
-  total_minor: journalFieldRules.minorSchema,
-  prepared_by: z.uuid(),
-  approval: z
-    .strictObject({
-      application_number: journalFieldRules.applicationNumberSchema,
-      entry_revision: z.number().int().min(1),
-    })
-    .nullable(),
-  tax_result: journalTaxRules.resultSchema.nullable(),
-})
-type Derived = z.infer<typeof derivedSchema>
-const DERIVED_KEYS = Object.keys(derivedSchema.shape)
-
-export const journalEntrySnapshotSchema = EntryChangeValue.fieldsSchema
-  .extend(derivedSchema.shape)
-  .refine(EntryChangeValue.isBalanced, "journal_entry_unbalanced")
-  .refine(EntryChangeValue.isConsistent, "inconsistent journal entry")
-export type JournalEntrySnapshot = EntryChangeValue & Derived
-
-/** 一度に紐付ける証憑の上限。添付の確認は一度に10件までを扱う。 */
-const MAX_ADDED_EVIDENCE = 10
-
-function contentOf(source: EntryChangeValue) {
-  const rest = omitKeys(source, ["expected_revision", "status", "change", "reason"])
-
-  return rest
-}
-
-/** 下書きの訂正で足した証憑。前の版の証憑を外さずに、後ろへ足すだけにする。 */
-function addedEvidence(previous: EntryChangeValue | null, next: EntryChangeValue) {
-  const kept = previous?.evidence ?? []
-  if (!sameJson(next.evidence.slice(0, kept.length), kept)) {
-    return null
-  }
-  const added = next.evidence.slice(kept.length)
-  return added.length <= MAX_ADDED_EVIDENCE ? added : null
-}
-
-function allowsTransition(previous: EntryChangeValue, next: EntryChangeValue) {
-  switch (next.change.type) {
-    case "drafted":
-      return false
-    case "revised":
-      return sameJson(previous.source, next.source) && sameJson(previous.corrects, next.corrects)
-    case "posted":
-    case "discarded":
-      return sameJson(contentOf(previous), contentOf(next))
-  }
-}
-
-export type JournalEntryContext = Readonly<{
+/** 版を足すときに、仕訳の外から読んで確かめるもの。 */
+type References = Readonly<{
   accountId: string
-  /** 計上の版で、直前の下書きの版を本文にした申請の承認。 */
-  approval: ApprovedSubmission | null
   /** 下書きと訂正の版で、消費税の公開操作で計算した税額。 */
   tax: unknown
   /** 行が使う勘定科目の、取り消していない最新の版。 */
-  accounts: readonly JournalAccountSnapshot[]
-  /** 計上の版で、仕訳の日付を含む期間を締めているか。 */
-  closed: boolean
-  /** 訂正する元の仕訳。 */
-  original: JournalCorrectionTarget | null
+  accounts: readonly JournalAccountEntity[]
+  /** 訂正する元の仕訳の最新の版と、取消の仕訳を既に計上したか。 */
+  original: Readonly<{ entry: EntryChangeValue; reversed: boolean }> | null
 }>
 
 type Props = Readonly<{
-  id: string
-  expectedRevision: number
-  entryDate: string
-  description: string
-  counterparty: { id: string; revision: number; name: string } | null
-  lines: {
-    side: "debit" | "credit"
-    account_code: string
-    sub_account_code: string | null
-    amount_minor: number
-    role: "amount" | "tax"
-    tax: {
-      category: string
-      taxed_on: string
-      date_basis: string
-      transitional: Record<string, string> | null
-    } | null
-    memo: string | null
-  }[]
-  tax: {
-    price_basis: "inclusive" | "exclusive"
-    rounding: "floor" | "ceil" | "half_up" | null
-  } | null
-  source: { context: string; record_id: string; revision: number } | null
-  corrects: { entry_id: string; kind: "reversal" | "replacement" } | null
-  evidence: {
-    attachment_id: string
-    sha256: string
-    file_name: string
-    content_type: string
-    byte_size: number
-  }[]
-  status: "draft" | "posted" | "discarded"
-  change:
-    | { type: "drafted" }
-    | { type: "revised" }
-    | { type: "posted"; application_number: number }
-    | { type: "discarded" }
-  reason: string
-  totalMinor: number
+  /** 利用者が送った版。 */
+  version: EntryChangeValue
+  /** 最後の下書きの版を記録した人のアカウント。計上の承認は、この人以外の判断を求める。 */
   preparedBy: string
-  approval: { application_number: number; entry_revision: number } | null
-  taxResult: JournalTaxResult | null
-  addedEvidence: readonly JournalEvidence[]
-  checksCounterparty: boolean
+  approval: Readonly<{ application_number: number; entry_revision: number }> | null
+  taxResult: JournalTaxResultValue | null
+  /** この版で新しく結ぶ証憑。保存した版を読んだときは結び終えているので空。 */
+  addedEvidence: EntryChangeValue["evidence"]
 }>
 
 /**
@@ -138,220 +34,200 @@ type Props = Readonly<{
  * 計上した仕訳の訂正は、取消の仕訳と新しい仕訳を、元の仕訳に結び付けて足す。
  */
 export class JournalEntryEntity {
-  readonly id
-  readonly expectedRevision
-  readonly entryDate
-  readonly description
-  readonly counterparty
-  readonly lines
-  readonly tax
-  readonly source
-  readonly corrects
-  readonly evidence
-  readonly status
-  readonly change
-  readonly reason
-  readonly totalMinor
+  readonly version
   readonly preparedBy
   readonly approval
   readonly taxResult
   readonly addedEvidence
-  readonly checksCounterparty
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
-    this.entryDate = props.entryDate
-    this.description = props.description
-    this.counterparty = props.counterparty
-    this.lines = props.lines
-    this.tax = props.tax
-    this.source = props.source
-    this.corrects = props.corrects
-    this.evidence = props.evidence
-    this.status = props.status
-    this.change = props.change
-    this.reason = props.reason
-    this.totalMinor = props.totalMinor
+  constructor(props: Props) {
+    this.version = props.version
     this.preparedBy = props.preparedBy
     this.approval = props.approval
     this.taxResult = props.taxResult
     this.addedEvidence = props.addedEvidence
-    this.checksCounterparty = props.checksCounterparty
     Object.freeze(this)
   }
 
-  /** 現在の状態から履歴に残す業務項目だけを取り出す。 */
-  toSnapshot() {
-    return {
-      id: this.id,
-      expected_revision: this.expectedRevision,
-      entry_date: this.entryDate,
-      description: this.description,
-      counterparty: this.counterparty,
-      lines: this.lines,
-      tax: this.tax,
-      source: this.source,
-      corrects: this.corrects,
-      evidence: this.evidence,
-      status: this.status,
-      change: this.change,
-      reason: this.reason,
-      total_minor: this.totalMinor,
-      prepared_by: this.preparedBy,
-      approval: this.approval,
-      tax_result: this.taxResult,
-    }
-  }
-
-  /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
-  static commandOf(snapshot: JournalEntrySnapshot): Readonly<EntryChangeValue> {
-    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-
-    return EntryChangeValue.schema.parse(Object.fromEntries(entries))
-  }
-
-  /** 下書きの版を計上する申請の本文。下書きの版だけが申請に回せる。 */
-  static approvalPayloadOf(snapshot: JournalEntrySnapshot) {
-    if (snapshot.status !== "draft") {
-      return null
-    }
-
-    return journalApprovalRules.payload("post", snapshot, {
-      entry_date: snapshot.entry_date,
-      description: snapshot.description,
-      total_minor: snapshot.total_minor,
-      line_count: snapshot.lines.length,
-      counterparty: snapshot.counterparty?.name ?? null,
-      corrects: snapshot.corrects
-        ? `${snapshot.corrects.kind}:${snapshot.corrects.entry_id}`
-        : null,
-    })
-  }
-
-  static change(
-    previous: JournalEntrySnapshot | null,
-    input: EntryChangeValue,
-    context: JournalEntryContext,
-  ): JournalEntryEntity | ConflictError {
-    const next = new EntryChangeValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の下書き。 */
+  static open(command: EntryChangeValue, context: References) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("journal_entry_revision_conflict")
     }
 
-    if (previous && previous.status !== "draft") {
+    const added = command.evidenceAddedTo(null)
+
+    if (command.change.type !== "drafted" || added === null) {
+      return new ConflictError("invalid_journal_entry_transition")
+    }
+
+    const failure = JournalEntryEntity.checkReferences(command, context)
+
+    if (failure) {
+      return failure
+    }
+
+    const taxResult = JournalEntryEntity.reconcile(command, context.tax)
+
+    if (taxResult instanceof ApplicationError) {
+      return taxResult
+    }
+
+    return new JournalEntryEntity({
+      version: command,
+      preparedBy: context.accountId,
+      approval: null,
+      taxResult,
+      addedEvidence: added,
+    })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.expected_revision + 1
+  }
+
+  /** 取引先の名称と版が最新かを保存の前に確かめる版か。 */
+  get checksCounterparty() {
+    return this.version.isDraft && this.version.counterparty !== null
+  }
+
+  /**
+   * 下書きの版を計上する申請の本文。下書きでなければ無い。版は追記だけで変えないため、記録の識別子と版で承認する
+   * 内容が一つに決まる。`journal_terms` は判断の画面に出す要約で、明細は件数だけを載せる。
+   */
+  get approvalPayload() {
+    if (this.version.status !== "draft") {
+      return null
+    }
+
+    const corrects = this.version.corrects
+
+    return {
+      journal_action: "post",
+      journal_record_id: this.id,
+      journal_record_revision: this.revision,
+      journal_terms: JSON.stringify({
+        entry_date: this.version.entry_date,
+        description: this.version.description,
+        total_minor: this.version.totalMinor,
+        line_count: this.version.lines.length,
+        counterparty: this.version.counterparty?.name ?? null,
+        corrects: corrects ? `${corrects.kind}:${corrects.entry_id}` : null,
+      }),
+    }
+  }
+
+  /** 次の版。計上の版では、直前の下書きの版を本文にした承認を確かめ、下書きの税額を引き継ぐ。 */
+  change(
+    command: EntryChangeValue,
+    context: References &
+      Readonly<{
+        /** 計上の版で、直前の下書きの版を本文にした申請の承認。 */
+        approval: ApprovedSubmission | null
+        /** 計上の版で、仕訳の日付を含む期間を締めているか。 */
+        closed: boolean
+      }>,
+  ) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("journal_entry_revision_conflict")
+    }
+
+    if (this.version.status !== "draft") {
       return new ConflictError("journal_entry_final")
     }
 
-    if (previous && previous.id !== next.id) {
+    const added = command.evidenceAddedTo(this.version)
+
+    if (command.id !== this.id || !this.allows(command) || added === null) {
       return new ConflictError("invalid_journal_entry_transition")
     }
 
-    const prior = previous ? JournalEntryEntity.commandOf(previous) : null
-    const allowed = prior ? allowsTransition(prior, next) : next.change.type === "drafted"
-    const added = addedEvidence(prior, next)
+    const failure =
+      command.change.type === "discarded"
+        ? null
+        : JournalEntryEntity.checkReferences(command, context)
 
-    if (!allowed || added === null) {
-      return new ConflictError("invalid_journal_entry_transition")
+    if (failure) {
+      return failure
     }
 
-    const drafting = next.change.type === "drafted" || next.change.type === "revised"
+    const taxResult = command.isDraft
+      ? JournalEntryEntity.reconcile(command, context.tax)
+      : this.taxResult
 
-    if (next.change.type !== "discarded") {
-      const failure =
-        new CheckEntryAccountsService().checkEntryAccounts(next, context.accounts) ??
-        new CheckEntryCorrectionService().checkEntryCorrection(next, context.original)
-
-      if (failure) {
-        return failure
-      }
+    if (taxResult instanceof ApplicationError) {
+      return taxResult
     }
 
-    const parsed = drafting ? journalTaxRules.resultSchema.nullable().safeParse(context.tax) : null
-
-    if (parsed && !parsed.success) {
-      return new ConflictError("journal_tax_mismatch")
-    }
-
-    const tax = parsed ? parsed.data : (previous?.tax_result ?? null)
-
-    if (parsed && new ReconcileEntryTaxService().reconcileEntryTax(next, tax)) {
-      return new ConflictError("journal_tax_mismatch")
-    }
-
-    if (next.change.type === "posted" && context.closed) {
+    if (command.change.type === "posted" && context.closed) {
       return new ConflictError("journal_period_closed")
     }
 
-    const approval = JournalEntryEntity.approve(previous, next, context.approval)
+    const approval = this.approve(command, context.approval)
 
     if (approval instanceof ApplicationError) {
       return approval
     }
 
-    const snapshot = journalEntrySnapshotSchema.parse({
-      id: next.id,
-      expected_revision: next.expected_revision,
-      entry_date: next.entry_date,
-      description: next.description,
-      counterparty: next.counterparty,
-      lines: next.lines,
-      tax: next.tax,
-      source: next.source,
-      corrects: next.corrects,
-      evidence: next.evidence,
-      status: next.status,
-      change: next.change,
-      reason: next.reason,
-      total_minor: Number(EntryChangeValue.sides(next.lines).debit),
-      prepared_by: drafting ? context.accountId : previous?.prepared_by,
-      approval,
-      tax_result: tax,
-    })
-
     return new JournalEntryEntity({
-      id: snapshot.id,
-      expectedRevision: snapshot.expected_revision,
-      entryDate: snapshot.entry_date,
-      description: snapshot.description,
-      counterparty: snapshot.counterparty,
-      lines: snapshot.lines,
-      tax: snapshot.tax,
-      source: snapshot.source,
-      corrects: snapshot.corrects,
-      evidence: snapshot.evidence,
-      status: snapshot.status,
-      change: snapshot.change,
-      reason: snapshot.reason,
-      totalMinor: snapshot.total_minor,
-      preparedBy: snapshot.prepared_by,
-      approval: snapshot.approval,
-      taxResult: snapshot.tax_result,
+      version: command,
+      preparedBy: command.isDraft ? context.accountId : this.preparedBy,
+      approval,
+      taxResult,
       addedEvidence: added,
-      checksCounterparty: drafting && next.counterparty !== null,
     })
   }
 
+  private allows(command: EntryChangeValue) {
+    switch (command.change.type) {
+      case "drafted":
+        return false
+      case "revised":
+        return command.hasSameOrigin(this.version)
+      case "posted":
+      case "discarded":
+        return command.hasSameContent(this.version)
+    }
+  }
+
+  /** 行の勘定科目と、訂正する元の仕訳を確かめる。 */
+  private static checkReferences(command: EntryChangeValue, context: References) {
+    return (
+      new CheckEntryAccountsService().checkEntryAccounts(command, context.accounts) ??
+      new CheckEntryCorrectionService().checkEntryCorrection(command, context.original)
+    )
+  }
+
+  /** 計算した税額を確かめ、明細と一致するときだけ版に固定する。 */
+  private static reconcile(command: EntryChangeValue, tax: unknown) {
+    const result = tax === null ? null : JournalTaxResultValue.from(tax)
+
+    if (result instanceof ApplicationError) {
+      return result
+    }
+
+    return new ReconcileEntryTaxService().reconcileEntryTax(command, result) ?? result
+  }
+
   /** 計上の版では、直前の下書きの版を本文にした承認を確かめる。 */
-  private static approve(
-    previous: JournalEntrySnapshot | null,
-    next: EntryChangeValue,
-    approval: ApprovedSubmission | null,
-  ) {
-    if (next.change.type !== "posted") {
+  private approve(command: EntryChangeValue, approval: ApprovedSubmission | null) {
+    if (command.change.type !== "posted") {
       return null
     }
 
-    const payload = previous && JournalEntryEntity.approvalPayloadOf(previous)
+    const payload = this.approvalPayload
 
-    if (!payload || !approval?.matches(next.change.application_number, payload)) {
+    if (!payload || !approval?.matches(command.change.application_number, payload)) {
       return new ConflictError("journal_approval_invalid")
     }
 
     return {
-      application_number: next.change.application_number,
-      entry_revision: payload.journal_record_revision,
+      application_number: command.change.application_number,
+      entry_revision: this.revision,
     }
   }
 }

@@ -1,22 +1,13 @@
-import {
-  systemWorkActorRules,
-  type SystemWorkActor,
-  type SystemWorkAuthentication,
-} from "@open-base/core/work/task/lib/system-work-actor-rules"
+import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"
+import { SystemWorkAuthenticationValue } from "@open-base/core/work/task/domain/values/system-work-authentication.value"
+import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
-export type SystemWorkAuthorization = Readonly<{
-  actor: SystemWorkActor
-  authentication: SystemWorkAuthentication
-  isAdmin: boolean
-  permission: string
-  assertions: () => ReadonlyArray<D1PreparedStatement> | SystemWorkItemError
-}>
 type Snapshot = Readonly<{
   principal_id: string
   kind: string
@@ -24,6 +15,8 @@ type Snapshot = Readonly<{
   is_admin: number
   proof: string
 }>
+type Recipient = Readonly<{ accountId: string; principalId: string; kind: string }>
+
 type AuthorizationParameters = Readonly<{
   accountId: string
   tokenVersion: number
@@ -97,7 +90,7 @@ export class SystemWorkAuthorizationAdapter {
     const hash =
       input.stepUpToken === null
         ? null
-        : await new SystemPrincipalSecretService().hashRawSecret(input.stepUpToken)
+        : await new SystemSecretValue({ value: input.stepUpToken }).hash()
 
     if (hash instanceof Error) {
       return new SystemWorkItemError("forbidden", hash)
@@ -141,25 +134,25 @@ export class SystemWorkAuthorizationAdapter {
         return new SystemWorkItemError("forbidden")
       }
 
-      const actor = systemWorkActorRules.schema.safeParse({
+      const actor = SystemWorkActorValue.restore({
         accountId: authentication.accountId,
         principalId: snapshot.principal_id,
         kind: snapshot.kind,
       })
 
-      const parsedAuthentication = systemWorkActorRules.systemWorkAuthenticationSchema.safeParse({
+      const parsedAuthentication = SystemWorkAuthenticationValue.restore({
         tokenVersion: authentication.tokenVersion,
         credentialId: authentication.machineCredentialId ?? null,
         stepUpGrantId: snapshot.step_up_id,
       })
 
-      if (!actor.success || !parsedAuthentication.success) {
+      if (actor instanceof Error || parsedAuthentication instanceof Error) {
         return new SystemWorkItemError("unavailable")
       }
 
       return Object.freeze({
-        actor: actor.data,
-        authentication: parsedAuthentication.data,
+        actor,
+        authentication: parsedAuthentication,
         isAdmin: snapshot.is_admin === 1,
         permission: input.permission,
         assertions: () => {
@@ -183,7 +176,7 @@ export class SystemWorkAuthorizationAdapter {
     }
   }
 
-  async recipient(accountId: string): Promise<SystemWorkActor | SystemWorkItemError> {
+  async recipient(accountId: string): Promise<SystemWorkActorValue | SystemWorkItemError> {
     try {
       const now = this.c.var.now().getTime()
 
@@ -193,11 +186,9 @@ export class SystemWorkAuthorizationAdapter {
         FROM system_accounts account JOIN system_principals principal ON principal.account_id=account.id
         WHERE account.id=${accountId} AND account.status='active' AND account.closed_at IS NULL
           AND principal.kind IN ('human','agent') AND account.created_at<=${now} AND principal.created_at<=${now}`,
-      ).first()
+      ).first<Recipient>()
 
-      const actor = systemWorkActorRules.schema.safeParse(row)
-
-      return actor.success ? actor.data : new SystemWorkItemError("invalid")
+      return row === null ? new SystemWorkItemError("invalid") : SystemWorkActorValue.restore(row)
     } catch (cause) {
       return new SystemWorkItemError("unavailable", cause)
     }

@@ -14,8 +14,13 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { projectInputSchema, projectRecordKindSchema } from "@/api/http/work/project-input"
+import { projectInputSchema } from "@/api/http/work/project-input"
+import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
+import { ProjectReferenceSourceValue } from "@open-base/core/work/project/domain/values/project-reference-source.value"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
+
+/** 記録の種類。案件か工数。 */
+const projectRecordKindSchema = z.enum(["project", "effort"])
 
 const querySchema = z
   .strictObject({
@@ -68,7 +73,10 @@ export const POST = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const repository = new ClientProjectRepository(context)
     const readAddedReferences = new ReadAddedProjectReferences(context)
-    const added = await readAddedReferences.execute({ command, key: key.data })
+    const added = await readAddedReferences.execute({
+      command: new ClientProjectChangeValue(command),
+      key: key.data,
+    })
     if (added.customerId) {
       requireReadableFeature(c, actor, {
         key: "counterparty",
@@ -89,7 +97,7 @@ export const POST = factory.createHandlers(
         requireReadableFeature(c, actor, { key: feature, message: "order_reference_forbidden" })
       }
     }
-    const local = { kind: "local" } as const
+    const local = new ProjectReferenceSourceValue({ external: null })
     const customerSource = added.customerId
       ? await resolveProjectReference(context, actor, {
           connector: c.env.PROJECT_CUSTOMER_CONNECTOR,
@@ -113,11 +121,11 @@ export const POST = factory.createHandlers(
     )
     const isCustomerActive =
       added.customerId !== null &&
-      customerSource.kind === "local" &&
+      customerSource.isLocal &&
       (await new IsPartyActive(context).execute({ id: added.customerId, role: "customer", date }))
     const isOfferingActive =
       added.offeringId !== null &&
-      offeringSource.kind === "local" &&
+      offeringSource.isLocal &&
       (await new IsOfferingActive(context).execute({ id: added.offeringId, date }))
     const isObjectiveVisible =
       added.objective !== null &&

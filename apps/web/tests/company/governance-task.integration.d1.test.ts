@@ -3,8 +3,8 @@ import { describe, expect, test } from "vitest"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-governance-task.adapter"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { zApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 describe("公開Companyから業務Taskへの接続", () => {
   test.each(["missing", "future", "agent", "locked"])(
@@ -87,7 +87,7 @@ describe("公開Companyから業務Taskへの接続", () => {
       if (person === undefined || assignment === undefined) {
         throw new Error("holder fixture is missing")
       }
-      const changes: ResourceRevisionInput[] = []
+      const changes: CompanyResourceDraft[] = []
       if (holderType === "organizational-office") {
         const employmentId = await c.database
           .prepare(
@@ -296,21 +296,31 @@ describe("公開Companyから業務Taskへの接続", () => {
 
   test("個別候補と人数の上書きを混在させず、定義を保存する", async () => {
     const c = await createGovernanceTaskTestContext()
-    expect(zApplicationWorkflowStep.parse(c.step).governance_authority).toEqual(
-      c.step.governance_authority,
-    )
+    const saved = CompanyProcedureDecisionValue.create({
+      approverRoles: [],
+      workflow: { version: 1, steps: [c.step] },
+    })
+    if (saved instanceof Error) {
+      throw saved
+    }
+    expect(saved.workflow?.steps[0]?.governance_authority).toEqual(c.step.governance_authority)
     expect(
-      zApplicationWorkflowStep.safeParse({
-        ...c.step,
-        approval_mode: "minimum",
-        minimum_approvals: 1,
-      }).success,
-    ).toBe(false)
+      CompanyProcedureDecisionValue.create({
+        approverRoles: [],
+        workflow: {
+          version: 1,
+          steps: [{ ...c.step, approval_mode: "minimum", minimum_approvals: 1 }],
+        },
+      }),
+    ).toBeInstanceOf(Error)
     expect(
-      zApplicationWorkflowStep.safeParse({
-        ...c.step,
-        approvers: [{ type: "management_chain" }],
-      }).success,
-    ).toBe(false)
+      CompanyProcedureDecisionValue.create({
+        approverRoles: [],
+        workflow: {
+          version: 1,
+          steps: [{ ...c.step, approvers: [{ type: "management_chain" }] }],
+        },
+      }),
+    ).toBeInstanceOf(Error)
   })
 })

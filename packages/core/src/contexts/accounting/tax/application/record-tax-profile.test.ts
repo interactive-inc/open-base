@@ -3,13 +3,10 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { TaxProfileRepository } from "@open-base/core/accounting/tax/infrastructure/repositories/tax-profile.repository"
 import { expect, test } from "vitest"
 import { RecordTaxProfile } from "@open-base/core/accounting/tax/application/record-tax-profile"
-import {
-  TaxProfileEntity,
-  type TaxProfileSnapshot,
-} from "@open-base/core/accounting/tax/domain/entities/tax-profile.entity"
-import type { TaxProfileChangeValue } from "@open-base/core/accounting/tax/domain/values/tax-profile-change.value"
+import { TaxProfileEntity } from "@open-base/core/accounting/tax/domain/entities/tax-profile.entity"
+import { TaxProfileChangeValue } from "@open-base/core/accounting/tax/domain/values/tax-profile-change.value"
 
-const command: Readonly<TaxProfileChangeValue> = {
+const command: ConstructorParameters<typeof TaxProfileChangeValue>[0] = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Example Supplier",
@@ -28,10 +25,7 @@ const command: Readonly<TaxProfileChangeValue> = {
   reason: "Checked the registry",
 }
 
-function fake(state: {
-  replay?: { snapshot: TaxProfileSnapshot; revision: number }
-  latest?: TaxProfileSnapshot
-}) {
+function fake(state: { replay?: TaxProfileEntity; latest?: TaxProfileEntity }) {
   const saved: TaxProfileEntity[] = []
   return {
     saved,
@@ -39,18 +33,18 @@ function fake(state: {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
       save: async (profile: TaxProfileEntity) => {
         saved.push(profile)
-        return { id: profile.id, revision: profile.expectedRevision + 1 }
+        return { id: profile.id, revision: profile.revision }
       },
     },
   }
 }
 
-function snapshot() {
-  const entity = TaxProfileEntity.change(null, command)
+function registered() {
+  const entity = TaxProfileEntity.open(new TaxProfileChangeValue(command))
   if (entity instanceof ApplicationError) {
     throw entity
   }
-  return entity.toSnapshot()
+  return entity
 }
 
 test("取引先の名称と版が最新なら保存し、古ければ拒否する", async () => {
@@ -71,7 +65,7 @@ test("取引先の名称と版が最新なら保存し、古ければ拒否す�
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容の違いを拒否する", async () => {
-  const { repository, saved } = fake({ replay: { snapshot: snapshot(), revision: 1 } })
+  const { repository, saved } = fake({ replay: registered() })
   expect(
     await new RecordTaxProfile(unitContext, {
       taxProfileRepository: repositoryFake(TaxProfileRepository, repository),
@@ -98,7 +92,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
 })
 
 test("古い版を前提にした書込みは取引先の版より先に競合として返す", async () => {
-  const { repository, saved } = fake({ latest: snapshot() })
+  const { repository, saved } = fake({ latest: registered() })
   expect(
     await new RecordTaxProfile(unitContext, {
       taxProfileRepository: repositoryFake(TaxProfileRepository, repository),

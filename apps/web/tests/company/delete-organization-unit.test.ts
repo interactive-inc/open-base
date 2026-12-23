@@ -3,23 +3,26 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, vi, test } from "vitest"
 import { DeleteOrganizationUnit } from "@open-base/core/company/organization/application/delete-organization-unit"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/lib/organization-unit"
-import type { WorkforceSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
+import { OrganizationUnitSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-unit-snapshot.value"
+import { WorkforceMemberValue } from "@open-base/core/company/organization/domain/values/workforce-member.value"
+import { EmployeeSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-snapshot.value"
+import { WorkforceScheduleValue } from "@open-base/core/company/workforce/domain/values/workforce-schedule.value"
 
 const AS_OF = CalendarDateValue.restore("2026-10-12")
-const UNIT_ID = restoreOpaqueWorkforceId("organization_unit", testLiteralId("department"))
-const EMPLOYEE_ID = restoreOpaqueWorkforceId("employee", testLiteralId("employee"))
-const EMPLOYMENT_ID = restoreOpaqueWorkforceId("employment", testLiteralId("employment"))
-const ACTION_ID = restoreOpaqueWorkforceId("personnel_action", testLiteralId("prior-action"))
+const UNIT_ID = WorkforceIdValue.restoreOpaque("organization_unit", testLiteralId("department"))
+const EMPLOYEE_ID = WorkforceIdValue.restoreOpaque("employee", testLiteralId("employee"))
+const EMPLOYMENT_ID = WorkforceIdValue.restoreOpaque("employment", testLiteralId("employment"))
+const ACTION_ID = WorkforceIdValue.restoreOpaque("personnel_action", testLiteralId("prior-action"))
 
 /** I/Oは全てspyで差し替え、実際の期間検証だけを通す。 */
 function unexpectedPersistence(): never {
@@ -36,7 +39,7 @@ const binding: D1Database = {
 
 function period(name: string, startsOn: string, endsOn: string | null = null) {
   return {
-    periodId: restoreOpaqueWorkforceId("period", testLiteralId(name)),
+    periodId: WorkforceIdValue.restoreOpaque("period", testLiteralId(name)),
     revision: 1,
     startsOn: CalendarDateValue.restore(startsOn),
     endsOn: endsOn === null ? null : CalendarDateValue.restore(endsOn),
@@ -77,72 +80,75 @@ test.each([
     startsToday: true,
   },
 ])("組織削除は過去を保ち現在の参照だけ拒否する: $name", async (scenario) => {
-  const root: OrganizationUnitPeriod = {
+  const root = new OrganizationUnitPeriodValue({
     ...period("root-period", "2020-01-01"),
-    organizationUnitId: restoreOpaqueWorkforceId("organization_unit", testLiteralId("root")),
+    organizationUnitId: WorkforceIdValue.restoreOpaque("organization_unit", testLiteralId("root")),
     code: "ROOT",
     officialName: "Root",
     kind: "COMPANY",
     parentOrganizationUnitId: null,
-  }
-  const unit: OrganizationUnitPeriod = {
+  })
+  const unit = new OrganizationUnitPeriodValue({
     ...period("department-period", scenario.startsToday ? AS_OF : "2024-04-01"),
     organizationUnitId: UNIT_ID,
     code: "DEPARTMENT",
     officialName: "Department",
     kind: "DEPARTMENT",
     parentOrganizationUnitId: root.organizationUnitId,
-  }
-  const child: OrganizationUnitPeriod = {
+  })
+  const child = new OrganizationUnitPeriodValue({
     ...period("child-period", "2024-04-01", scenario.isCurrent ? null : "2025-04-01"),
-    organizationUnitId: restoreOpaqueWorkforceId("organization_unit", testLiteralId("child")),
+    organizationUnitId: WorkforceIdValue.restoreOpaque("organization_unit", testLiteralId("child")),
     code: "CHILD",
     officialName: "Child",
     kind: "TEAM",
     parentOrganizationUnitId: UNIT_ID,
-  }
-  const snapshot = {
+  })
+  const snapshot = new OrganizationUnitSnapshotValue({
     revision: 1,
     asOf: AS_OF,
     units: [root, unit, ...(scenario.hasChild ? [child] : [])],
-  }
-  const schedule: WorkforceSchedule = {
-    employee: {
+  })
+  const member = new WorkforceMemberValue({
+    employee: new EmployeeSnapshotValue({
       id: EMPLOYEE_ID,
       officialName: "Employee",
       employeeCode: null,
       email: null,
       phone: null,
-    },
-    employments: [
-      {
-        ...period("employment", "2024-04-01"),
-        employmentId: EMPLOYMENT_ID,
-        employeeId: EMPLOYEE_ID,
-      },
-    ],
-    statuses: [
-      {
-        ...period("status", "2024-04-01"),
-        employmentId: EMPLOYMENT_ID,
-        employeeId: EMPLOYEE_ID,
-        status: "ACTIVE",
-      },
-    ],
-    assignments: [
-      {
-        ...period("assignment", "2024-04-01", scenario.isCurrent ? null : "2025-04-01"),
-        employmentId: EMPLOYMENT_ID,
-        employeeId: EMPLOYEE_ID,
-        organizationUnitId: UNIT_ID,
-        assignmentType: "PRIMARY",
-        positionTitle: null,
-        managerEmployeeId: null,
-      },
-    ],
-    responsibilities: [],
+    }),
+    schedule: new WorkforceScheduleValue({
+      employeeId: EMPLOYEE_ID,
+      employments: [
+        {
+          ...period("employment", "2024-04-01"),
+          employmentId: EMPLOYMENT_ID,
+          employeeId: EMPLOYEE_ID,
+        },
+      ],
+      statuses: [
+        {
+          ...period("status", "2024-04-01"),
+          employmentId: EMPLOYMENT_ID,
+          employeeId: EMPLOYEE_ID,
+          status: "ACTIVE",
+        },
+      ],
+      assignments: [
+        {
+          ...period("assignment", "2024-04-01", scenario.isCurrent ? null : "2025-04-01"),
+          employmentId: EMPLOYMENT_ID,
+          employeeId: EMPLOYEE_ID,
+          organizationUnitId: UNIT_ID,
+          assignmentType: "PRIMARY",
+          positionTitle: null,
+          managerEmployeeId: null,
+        },
+      ],
+      responsibilities: [],
+    }),
     accountLink: null,
-  }
+  })
   const company: Context = {
     env: { DB: binding, COMPANY_TIME_ZONE: "Asia/Tokyo" },
     var: {
@@ -159,7 +165,7 @@ test.each([
   const actor = CompanyActorValue.restore({
     accountId: testLiteralId("actor"),
     employeeId: null,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:admin"],
   })
   const find = vi
@@ -175,7 +181,7 @@ test.each([
     .spyOn(ReadOrganizationWorkforceSnapshot.prototype, "readAllSnapshot")
     .mockResolvedValue({
       ok: true,
-      schedules: scenario.hasAssignment ? [schedule] : [],
+      members: scenario.hasAssignment ? [member] : [],
     })
   const append = vi
     .spyOn(OrganizationWorkforceChangeRepository.prototype, "append")

@@ -1,19 +1,21 @@
-import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { beforeAll, expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
-import { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 import { MeetingResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/meeting-resolution.entity"
-import { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
 import { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
+import { MeetingResolutionValue } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
+import { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
 import {
   auditBoardMeetingOf,
+  changeMeeting,
+  changeMinutes,
   frozenOf,
   minutesOf,
   now,
   resolutionOf,
+  saved,
   signatureOf,
   today,
 } from "@open-base/core/governance/resolution/test/resolution.test-support"
@@ -48,38 +50,13 @@ beforeAll(async () => {
 /** 監査役会を開催した版で保存し、保存した版を返す。 */
 async function saveAuditBoard() {
   const command = auditBoardMeetingOf()
-  const entity = MeetingEntity.change(null, command, { today, frozen: frozenOf(command) })
-  if (entity instanceof ApplicationError) {
-    throw entity
-  }
-  const saved = await new MeetingRepository(withRevisionAccess(createContext(db), context)).save(
+  const entity = saved(changeMeeting(null, command, { today, frozen: frozenOf(command) }))
+  const written = await new MeetingRepository(withRevisionAccess(createContext(db), context)).save(
     entity,
     crypto.randomUUID(),
   )
-  expect(saved).toEqual({ id: command.id, revision: 1 })
-  return {
-    command,
-    version: {
-      revision: 1,
-      snapshot: {
-        frozen: entity.frozen,
-        id: entity.id,
-        expected_revision: entity.baseRevision,
-        body: entity.body,
-        title: entity.title,
-        held_on: entity.heldOn,
-        opened_at: entity.openedAt,
-        closed_at: entity.closedAt,
-        place: entity.place,
-        online_method: entity.onlineMethod,
-        chair_attendee_id: entity.chairAttendeeId,
-        attendees: entity.attendees,
-        agenda: entity.agenda,
-        status: entity.status,
-        reason: entity.reason,
-      },
-    },
-  }
+  expect(written).toEqual({ id: command.id, revision: 1 })
+  return { command, version: entity }
 }
 
 test("監査役会の議事録は、出席した監査役の全員の検証できた署名がそろうまでデータベースでも確定しない", async () => {
@@ -88,44 +65,43 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
   const signatures = new MinutesSignatureRepository(withRevisionAccess(createContext(db), context))
   const results = new MeetingResolutionRepository(withRevisionAccess(createContext(db), context))
   for (const index of [0, 1]) {
-    const result = MeetingResolutionEntity.change(null, resolutionOf(command, index), {
-      meeting: version,
-      minutesConfirmed: false,
-      decidedByHuman: true,
-    })
-    if (result instanceof ApplicationError) {
-      throw result
-    }
+    const result = saved(
+      MeetingResolutionEntity.open(new MeetingResolutionValue(resolutionOf(command, index)), {
+        meeting: version,
+        minutesConfirmed: false,
+        decidedByHuman: true,
+      }),
+    )
     expect(await results.save(result, crypto.randomUUID())).toMatchObject({ revision: 1 })
   }
   const recordedResults = (await results.readLatestFor(command.id)).map((result) => ({
-    agenda_item_id: result.snapshot.agenda_item_id,
+    agenda_item_id: result.id,
     revision: result.revision,
   }))
   expect(recordedResults).toHaveLength(2)
   const draftCommand = minutesOf(command, { author_attendee_id: null })
-  const draft = MinutesEntity.change(null, draftCommand, {
-    meeting: version,
-    resolutions: recordedResults,
-    signatures: [],
-    decidedByHuman: true,
-  })
-  if (draft instanceof ApplicationError) {
-    throw draft
-  }
+  const draft = saved(
+    changeMinutes(null, draftCommand, {
+      meeting: version,
+      resolutions: recordedResults,
+      signatures: [],
+      decidedByHuman: true,
+    }),
+  )
   expect(await minutes.save(draft, crypto.randomUUID())).toEqual({ id: command.id, revision: 1 })
-  const draftVersion = { revision: 1, snapshot: toMinutesRecord(draft) }
 
   const auditors = command.attendees.filter((attendee) => attendee.kind === "auditor")
   for (const auditor of auditors.slice(0, 2)) {
-    const signature = MinutesSignatureEntity.record(signatureOf(command, auditor.id, 1), {
-      minutes: draftVersion,
-      meeting: version,
-      now,
-    })
-    if (signature instanceof ApplicationError) {
-      throw signature
-    }
+    const signature = saved(
+      MinutesSignatureEntity.record(
+        new MinutesSignatureValue(signatureOf(command, auditor.id, 1)),
+        {
+          minutes: draft,
+          meeting: version,
+          now,
+        },
+      ),
+    )
     expect(await signatures.save(signature, crypto.randomUUID())).toMatchObject({ revision: 1 })
   }
 
@@ -143,7 +119,10 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
 
   // 署名が二人分だけの確定は、entityを通さずに書いてもtriggerが拒む。
   const confirmed = {
-    ...toMinutesRecord(draft),
+    ...draft.version,
+    meeting_revision: draft.meetingRevision,
+    resolution_revisions: draft.resolutionRevisions,
+    corrects_revision: draft.correctsRevision,
     id: command.id,
     expected_revision: 1,
     status: "confirmed",
@@ -157,29 +136,35 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
       .run()
   await expect(insertMinutes()).rejects.toThrow(/resolution_minutes_signatures_missing/)
 
-  const last = MinutesSignatureEntity.record(signatureOf(command, auditors[2]!.id, 1), {
-    minutes: draftVersion,
-    meeting: version,
-    now,
-  })
-  if (last instanceof ApplicationError) {
-    throw last
-  }
+  const last = saved(
+    MinutesSignatureEntity.record(
+      new MinutesSignatureValue(signatureOf(command, auditors[2]!.id, 1)),
+      {
+        minutes: draft,
+        meeting: version,
+        now,
+      },
+    ),
+  )
   await signatures.save(last, crypto.randomUUID())
   const recorded = await signatures.readFor(command.id)
-  const entity = MinutesEntity.change(
-    draftVersion,
-    {
-      ...draftCommand,
-      original: draft.original,
-      expected_revision: 1,
-      status: "confirmed",
-    },
-    { meeting: version, resolutions: recordedResults, signatures: recorded, decidedByHuman: true },
+  const entity = saved(
+    changeMinutes(
+      draft,
+      {
+        ...draftCommand,
+        original: draft.version.original,
+        expected_revision: 1,
+        status: "confirmed",
+      },
+      {
+        meeting: version,
+        resolutions: recordedResults,
+        signatures: recorded.map((signature) => signature.version),
+        decidedByHuman: true,
+      },
+    ),
   )
-  if (entity instanceof ApplicationError) {
-    throw entity
-  }
   expect(await minutes.save(entity, crypto.randomUUID())).toEqual({ id: command.id, revision: 2 })
 })
 
@@ -205,21 +190,3 @@ test("監査役会の出席者に取締役、会計参与、株主の任期は�
       .run(),
   ).rejects.toThrow(/resolution_audit_board_attendee_invalid/)
 })
-
-function toMinutesRecord(value: MinutesEntity) {
-  return {
-    meeting_revision: value.meetingRevision,
-    resolution_revisions: value.resolutionRevisions,
-    corrects_revision: value.correctsRevision,
-    meeting_id: value.meetingId,
-    expected_revision: value.baseRevision,
-    status: value.status,
-    form: value.form,
-    proceedings: value.proceedings,
-    statements: value.statements,
-    author_attendee_id: value.authorAttendeeId,
-    notes: value.notes,
-    original: value.original,
-    correction_reason: value.correctionReason,
-  }
-}

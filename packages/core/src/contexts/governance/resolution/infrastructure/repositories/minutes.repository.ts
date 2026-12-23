@@ -1,41 +1,47 @@
-import {
-  storedMinutesRules,
-  type StoredMinutesCommand,
-} from "@open-base/core/governance/resolution/lib/stored-minutes-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { desc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { z } from "zod"
 import { resolutionMinutesRevisions as minutes } from "@open-base/core/database/schema/governance/resolution"
-import type {
-  MinutesEntity,
-  MinutesVersion,
-} from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
+import { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
+import { MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: minutes, target: "resolution_minutes" }
-const storedSchema = storedMinutesRules.schema.extend({ id: z.uuid() })
-
-/** 保存した版から、記録の識別子として足した会議の識別子を除く。 */
-const parse = (row: { snapshot_json: string }): StoredMinutesCommand => {
-  const stored = omitKeys(storedSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
-  return stored
-}
+/** 保存した議事録の版のJSONの形。記録の識別子は会議の識別子。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  meeting_revision: z.number().int().min(1),
+  resolution_revisions: z.array(
+    z.strictObject({ agenda_item_id: z.uuid().lowercase(), revision: z.number().int().min(1) }),
+  ),
+  corrects_revision: z.number().int().min(1).nullable(),
+  meeting_id: z.string(),
+  expected_revision: z.number(),
+  status: z.enum(["draft", "confirmed"]),
+  form: z.enum(["paper", "electronic"]),
+  proceedings: z.string(),
+  statements: z.string().nullable(),
+  author_attendee_id: z.string().nullable(),
+  notes: z.string().nullable(),
+  original: z.strictObject({ attachment_id: z.string(), sha256: z.string() }).nullable(),
+  correction_reason: z.string().nullable(),
+})
 
 export class MinutesRepository {
   constructor(private readonly c: Context) {}
 
   /** 一つの会議の議事録のすべての版を、記録した人と時刻とともに返す。読んだ識別子と版を監査に残す。 */
   history(meetingId: string) {
-    return this.c.var.revisions.read<StoredMinutesCommand & { id: string }>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       { ...storage, predicate: () => sql`0` },
       { id: meetingId, history: true, offset: 0, limit: 100 },
     )
   }
 
   /** 議事録の最新の版。記録が無ければ null。書込みの前に確かめるための読み取りで、監査には残さない。 */
-  async readLatest(meetingId: string): Promise<MinutesVersion | null> {
+  async readLatest(meetingId: string): Promise<MinutesEntity | null> {
     const result = (
       await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
         toD1Statement(
@@ -53,7 +59,7 @@ export class MinutesRepository {
 
     const row = result?.results[0]
 
-    return row ? { revision: row.revision, snapshot: parse(row) } : null
+    return row ? this.parse(row) : null
   }
 
   async load(meetingId: string, key: string) {
@@ -64,33 +70,48 @@ export class MinutesRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current
-        ? { revision: loaded.current.revision, snapshot: parse(loaded.current) }
-        : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      latest: loaded.current ? this.parse(loaded.current) : null,
     }
   }
 
   save(record: MinutesEntity, key: string) {
-    const command = {
-      id: record.meetingId,
+    return this.c.var.revisions.save(storage, { command: this.toRow(record), key })
+  }
+
+  private toRow(record: MinutesEntity): z.infer<typeof rowSchema> {
+    return {
+      id: record.id,
       meeting_revision: record.meetingRevision,
       resolution_revisions: record.resolutionRevisions,
       corrects_revision: record.correctsRevision,
-      meeting_id: record.meetingId,
-      expected_revision: record.baseRevision,
-      status: record.status,
-      form: record.form,
-      proceedings: record.proceedings,
-      statements: record.statements,
-      author_attendee_id: record.authorAttendeeId,
-      notes: record.notes,
-      original: record.original,
-      correction_reason: record.correctionReason,
+      meeting_id: record.version.meeting_id,
+      expected_revision: record.version.expected_revision,
+      status: record.version.status,
+      form: record.version.form,
+      proceedings: record.version.proceedings,
+      statements: record.version.statements,
+      author_attendee_id: record.version.author_attendee_id,
+      notes: record.version.notes,
+      original: record.version.original,
+      correction_reason: record.version.correction_reason,
     }
+  }
 
-    return this.c.var.revisions.save(storage, { command, key })
+  private parse(row: Readonly<{ snapshot_json: string }>) {
+    return this.restore(JSON.parse(row.snapshot_json))
+  }
+
+  private restore(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    return new MinutesEntity({
+      version: new MinutesChangeValue(
+        omitKeys(row, ["id", "meeting_revision", "resolution_revisions", "corrects_revision"]),
+      ),
+      meetingRevision: row.meeting_revision,
+      resolutionRevisions: row.resolution_revisions,
+      correctsRevision: row.corrects_revision,
+    })
   }
 }

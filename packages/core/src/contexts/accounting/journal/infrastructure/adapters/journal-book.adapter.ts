@@ -9,6 +9,7 @@ import {
   journalPostings as postings,
 } from "@open-base/core/database/schema/accounting/journal"
 import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
+import { JournalSumValue } from "@open-base/core/accounting/journal/domain/values/journal-sum.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type JournalLedgerQuery = Readonly<{
@@ -40,32 +41,14 @@ type LedgerRow = {
   running: string
 }
 
-/** SQLiteは合計を64bitの整数で返すので、文字列で受け取り、安全な整数に収まるものだけを数にする。 */
-function toMinor(text: string | null | undefined) {
-  const value = BigInt(text ?? "0")
-  const limit = BigInt(Number.MAX_SAFE_INTEGER)
-  return value > limit || value < -limit ? null : Number(value)
-}
-
-/** 借方を正、貸方を負にした明細の金額。明細の表には別名 `l` を付ける。 */
-const signed = sql`CASE l.side WHEN 'debit' THEN l.amount_minor ELSE -l.amount_minor END`
-
-/** 勘定科目ごとの、取り消したものも含む最新の版。 */
-function latestAccounts(db: D1Database, code?: string) {
-  return toD1Statement(
-    db,
-    sql`SELECT a.record_id, a.revision, a.snapshot_json FROM ${accounts} a
-      WHERE a.revision = (SELECT max(revision) FROM ${accounts} WHERE record_id = a.record_id)
-      ${code === undefined ? sql`` : sql`AND json_extract(a.snapshot_json, '$.code') = ${code}`}
-      ORDER BY json_extract(a.snapshot_json, '$.code')`,
-  )
-}
-
 /**
  * 総勘定元帳、補助簿、試算表。計上した仕訳の明細だけから集計し、下書きは含めない。残高は科目の
  * 区分が残高を持つ側を正にする。読んだ仕訳と科目の版は監査に残す。
  */
 export class JournalBookAdapter {
+  /** 借方を正、貸方を負にした明細の金額。明細の表には別名 `l` を付ける。 */
+  private static readonly signed = sql`CASE l.side WHEN 'debit' THEN l.amount_minor ELSE -l.amount_minor END`
+
   constructor(private readonly c: Context) {}
 
   /**
@@ -86,10 +69,10 @@ export class JournalBookAdapter {
     const where = sql.join(filters, sql` AND `)
 
     const batch2 = await this.c.env.DB.batch([
-      latestAccounts(this.c.env.DB, query.account_code),
+      this.latestAccounts(query.account_code),
       toD1Statement(
         this.c.env.DB,
-        sql`SELECT CAST(coalesce(sum(${signed}), 0) AS TEXT) AS net
+        sql`SELECT CAST(coalesce(sum(${JournalBookAdapter.signed}), 0) AS TEXT) AS net
           FROM ${lines} l WHERE ${where} AND l.entry_date < ${query.from}`,
       ),
       toD1Statement(
@@ -108,7 +91,7 @@ export class JournalBookAdapter {
             json_extract(r.snapshot_json, '$.lines[' || (l.line_no - 1) || '].memo') AS memo,
             (SELECT json_group_array(DISTINCT o.journal_account_code) FROM ${lines} o
               WHERE o.entry_id = l.entry_id AND o.side != l.side) AS counter_codes,
-            CAST(sum(${signed}) OVER (ORDER BY l.entry_date, p.number, l.line_no
+            CAST(sum(${JournalBookAdapter.signed}) OVER (ORDER BY l.entry_date, p.number, l.line_no
               ROWS UNBOUNDED PRECEDING) AS TEXT) AS running
           FROM ${lines} l
           JOIN ${postings} p ON p.entry_id = l.entry_id
@@ -130,14 +113,18 @@ export class JournalBookAdapter {
     }
 
     const snapshot = new AccountChangeValue(JSON.parse(found.snapshot_json))
-    const normal = AccountChangeValue.normalSideOf(snapshot.category)
+    const normal = snapshot.normalSide
     const sign = normal === "debit" ? 1 : -1
     const sums = (totals?.results as { debit: string; credit: string }[] | undefined)?.[0]
-    const base = toMinor((opening?.results as { net: string }[] | undefined)?.[0]?.net)
-    const debit = toMinor(sums?.debit)
-    const credit = toMinor(sums?.credit)
+
+    const base = new JournalSumValue({
+      text: (opening?.results as { net: string }[] | undefined)?.[0]?.net ?? "0",
+    }).minor
+
+    const debit = new JournalSumValue({ text: sums?.debit ?? "0" }).minor
+    const credit = new JournalSumValue({ text: sums?.credit ?? "0" }).minor
     const listed = (rows?.results ?? []) as LedgerRow[]
-    const running = listed.map((row) => toMinor(row.running))
+    const running = listed.map((row) => new JournalSumValue({ text: row.running }).minor)
 
     if (base === null || debit === null || credit === null || running.includes(null)) {
       return new UnprocessableError("journal_amount_out_of_range")
@@ -191,11 +178,11 @@ export class JournalBookAdapter {
    */
   async trialBalance(query: JournalTrialBalanceQuery) {
     const batch2 = await this.c.env.DB.batch([
-      latestAccounts(this.c.env.DB),
+      this.latestAccounts(),
       toD1Statement(
         this.c.env.DB,
         sql`SELECT l.journal_account_code AS account_code,
-            CAST(coalesce(sum(CASE WHEN l.entry_date < ${query.from} THEN ${signed} END), 0) AS TEXT) AS opening,
+            CAST(coalesce(sum(CASE WHEN l.entry_date < ${query.from} THEN ${JournalBookAdapter.signed} END), 0) AS TEXT) AS opening,
             CAST(coalesce(sum(CASE WHEN l.entry_date >= ${query.from} AND l.side = 'debit' THEN l.amount_minor END), 0) AS TEXT) AS debit,
             CAST(coalesce(sum(CASE WHEN l.entry_date >= ${query.from} AND l.side = 'credit' THEN l.amount_minor END), 0) AS TEXT) AS credit
           FROM ${lines} l WHERE l.entry_date <= ${query.to}
@@ -229,15 +216,15 @@ export class JournalBookAdapter {
 
     for (const row of rows) {
       const account = byCode.get(row.account_code)
-      const opening = toMinor(row.opening)
-      const debit = toMinor(row.debit)
-      const credit = toMinor(row.credit)
+      const opening = new JournalSumValue({ text: row.opening }).minor
+      const debit = new JournalSumValue({ text: row.debit }).minor
+      const credit = new JournalSumValue({ text: row.credit }).minor
 
       if (!account || opening === null || debit === null || credit === null) {
         return new UnprocessableError("journal_amount_out_of_range")
       }
 
-      const normal = AccountChangeValue.normalSideOf(account.snapshot.category)
+      const normal = account.snapshot.normalSide
       const sign = normal === "debit" ? 1 : -1
 
       net += BigInt(opening) + BigInt(debit) - BigInt(credit)
@@ -258,8 +245,8 @@ export class JournalBookAdapter {
       })
     }
 
-    const debit = toMinor(String(debitTotal))
-    const credit = toMinor(String(creditTotal))
+    const debit = new JournalSumValue({ text: String(debitTotal) }).minor
+    const credit = new JournalSumValue({ text: String(creditTotal) }).minor
 
     if (debit === null || credit === null) {
       return new UnprocessableError("journal_amount_out_of_range")
@@ -278,5 +265,16 @@ export class JournalBookAdapter {
       credit_minor: credit,
       balanced: net === 0n && debitTotal === creditTotal,
     }
+  }
+
+  /** 勘定科目ごとの、取り消したものも含む最新の版。 */
+  private latestAccounts(code?: string) {
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT a.record_id, a.revision, a.snapshot_json FROM ${accounts} a
+      WHERE a.revision = (SELECT max(revision) FROM ${accounts} WHERE record_id = a.record_id)
+      ${code === undefined ? sql`` : sql`AND json_extract(a.snapshot_json, '$.code') = ${code}`}
+      ORDER BY json_extract(a.snapshot_json, '$.code')`,
+    )
   }
 }

@@ -3,12 +3,32 @@ import { companyNotificationKindSchema } from "@/api/http/notifications/notifica
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { UnauthorizedError } from "@/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
-import { zAppNotification } from "@/api/http/company/response-schemas"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { codeSchema } from "@open-base/core/lib/validation/code.schema"
+import { zEmployeeId } from "@/api/http/company/employee-id.schema"
+
+/** 送った通知（POST /notifications）のレスポンス。 */
+const zAppNotification = z.object({
+  id: z.uuid(),
+  recipient_employee_id: zEmployeeId,
+  source_domain: z.string(),
+  source_id: z.number().nullable(),
+  kind: z.enum([
+    "task",
+    "approval_request",
+    "approval_result",
+    "reminder",
+    "announcement",
+    "thanks",
+  ]),
+  title: z.string(),
+  body: z.string().nullable(),
+  is_read: z.boolean(),
+  created_at: z.string(),
+})
 
 // @authorization service - session を application service に渡して判定する
 /** POST /notifications — 権限を持つ役割が通知を作成する */

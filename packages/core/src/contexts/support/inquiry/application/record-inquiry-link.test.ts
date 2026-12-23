@@ -6,13 +6,17 @@ import { expect, test } from "vitest"
 import { RecordInquiryLink } from "@open-base/core/support/inquiry/application/record-inquiry-link"
 import { stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
 import type { InquiryLinkEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-link.entity"
-import { inquiryOf, linkOf } from "@open-base/core/support/inquiry/test/inquiry.test-support"
+import {
+  inquiryOf,
+  linkOf,
+  savedLinkOf,
+} from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
 const inquiry = inquiryOf()
 
 function fake(
   state: {
-    replay?: { snapshot: ReturnType<typeof linkOf>; revision: number }
+    replay?: ReturnType<typeof linkOf>
     otherConfirmed?: boolean
     human?: boolean
     missing?: boolean
@@ -24,7 +28,7 @@ function fake(
       readState: async () => stateOf(inquiry),
     }),
     linksRepository: repositoryFake(InquiryLinkRepository, {
-      load: async () => ({ replay: state.replay ?? null, latest: null }),
+      load: async () => ({ replay: state.replay ? savedLinkOf(state.replay) : null, latest: null }),
       hasOtherConfirmed: async () => state.otherConfirmed ?? false,
       save: async (link: InquiryLinkEntity) => {
         saved.push(link)
@@ -97,7 +101,7 @@ test("組織への結び付けは、組織が無ければ断り、名乗った�
 test("同じ冪等キーの再送は、結び付け先の確認より先に保存済みの版を返し、内容が違えば拒否する", async () => {
   const link = linkOf(inquiry.id)
   const { context, values, saved } = fake({
-    replay: { snapshot: link, revision: 1 },
+    replay: link,
     missing: true,
     otherConfirmed: true,
   })

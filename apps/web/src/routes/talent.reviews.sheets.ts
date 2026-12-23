@@ -8,12 +8,11 @@ import { CreateReviewSheet } from "@open-base/core/talent/review/application/cre
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { reviewSheetResponse } from "@/api/http/talent/review-sheet-response"
 import { reviewContext } from "@/api/http/talent/review-context"
 import { reviewCommand } from "@/api/http/talent/review-command"
-import {
-  reviewPaginationSchema,
-  createReviewSheetSchema,
-} from "@/api/http/talent/review-input.schema"
+import { reviewPaginationSchema } from "@/api/http/talent/review-page-query"
+import { createReviewSheetSchema } from "@/api/http/talent/review-sheet-input"
 
 // @authorization owner - 通常は本人だけを一覧し、全社の閲覧には別の権限を要求する
 export const GET = factory.createHandlers(
@@ -38,7 +37,15 @@ export const GET = factory.createHandlers(
       if (inbox instanceof ApplicationError) {
         throw toHttpException(inbox)
       }
-      return c.json(inbox)
+      return c.json({
+        data: inbox.data.map((entry) => ({
+          ...reviewSheetResponse(entry.sheet),
+          decision_target: entry.decision_target,
+        })),
+        limit: inbox.limit,
+        offset: inbox.offset,
+        next_offset: inbox.next_offset,
+      })
     }
     const reviewAccessAdapter = new ReviewAccessAdapter(c)
     const access = await reviewAccessAdapter.prepare(
@@ -49,25 +56,25 @@ export const GET = factory.createHandlers(
       throw toHttpException(access)
     }
     const repository = new ReviewSheetRepository(c)
-    const data = await repository.list(
+    const sheets = await repository.list(
       context.actor.accountId,
       query.cycle_id,
       query.scope === "all",
       query.limit,
       query.offset,
     )
-    if (data instanceof ApplicationError) {
-      throw toHttpException(data)
+    if (sheets instanceof ApplicationError) {
+      throw toHttpException(sheets)
     }
     const changed = await repository.verify(access.guards)
     if (changed) {
       throw toHttpException(changed)
     }
     const result = {
-      data,
+      data: sheets.map(reviewSheetResponse),
       limit: query.limit,
       offset: query.offset,
-      next_offset: data.length === query.limit ? query.offset + query.limit : null,
+      next_offset: sheets.length === query.limit ? query.offset + query.limit : null,
     }
     return c.json(result)
   },
@@ -91,6 +98,6 @@ export const POST = factory.createHandlers(
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }
-    return c.json(result, 201)
+    return c.json(reviewSheetResponse(result), 201)
   },
 )

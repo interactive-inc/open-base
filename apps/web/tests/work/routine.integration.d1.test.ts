@@ -3,11 +3,12 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { definitionInput, executionInput } from "@/api/http/work/routine-input"
-import {
-  WorkExecutionRepository,
-  type RoutineAccess,
-} from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
+import { definitionInput } from "@/api/http/work/routine-definition-input"
+import { executionInput } from "@/api/http/work/routine-run-input"
+import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
+import type { RoutineAccess } from "@open-base/core/work/routine/infrastructure/repositories/routine-access"
+import { RoutineDefinitionValue } from "@open-base/core/work/routine/domain/values/routine-definition.value"
+import { RoutineRunValue } from "@open-base/core/work/routine/domain/values/routine-run.value"
 
 test("records only assigned agent executions and retains idempotent history after retirement", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
@@ -54,11 +55,16 @@ test("records only assigned agent executions and retains idempotent history afte
     status: "active",
     reason: "Register work",
   })
-  const created = await repository.saveDefinition(definitions, definition)
+  const created = await repository.saveDefinition(
+    definitions,
+    new RoutineDefinitionValue(definition),
+  )
   if (created instanceof ApplicationError) {
     throw created
   }
-  expect(await repository.saveDefinition(definitions, definition)).toEqual(created)
+  expect(
+    await repository.saveDefinition(definitions, new RoutineDefinitionValue(definition)),
+  ).toEqual(created)
   const run = executionInput.parse({
     id: crypto.randomUUID(),
     slug: definition.slug,
@@ -68,38 +74,50 @@ test("records only assigned agent executions and retains idempotent history afte
     outcome: "succeeded",
     summary: "Completed",
   })
-  expect(await repository.record(accessFor(unrelated.accountId), run)).toMatchObject({
+  expect(
+    await repository.record(accessFor(unrelated.accountId), new RoutineRunValue(run)),
+  ).toMatchObject({
     constructor: ConflictError,
     code: "work_execution_conflict",
   })
   const agent = accessFor(assigned.accountId)
   const [first, second] = await Promise.all([
-    repository.record(agent, run),
-    repository.record(agent, run),
+    repository.record(agent, new RoutineRunValue(run)),
+    repository.record(agent, new RoutineRunValue(run)),
   ])
   expect(first).toEqual(second)
-  const manual = await repository.record(definitions, {
-    ...run,
-    id: crypto.randomUUID(),
-    ai_assisted: true,
-    trigger: "scheduled",
-  })
+  const manual = await repository.record(
+    definitions,
+    new RoutineRunValue({
+      ...run,
+      id: crypto.randomUUID(),
+      ai_assisted: true,
+      trigger: "scheduled",
+    }),
+  )
   if (manual instanceof ApplicationError) {
     throw manual
   }
-  expect(await repository.record(agent, { ...run, summary: "Different" })).toMatchObject({
+  expect(
+    await repository.record(agent, new RoutineRunValue({ ...run, summary: "Different" })),
+  ).toMatchObject({
     constructor: ConflictError,
     code: "work_execution_conflict",
   })
-  await repository.saveDefinition(definitions, {
-    ...definition,
-    expected_revision: 1,
-    status: "retired",
-    tags: ["archive"],
-    reason: "Retire work",
-  })
-  expect(await repository.record(agent, run)).toEqual(first)
-  expect(await repository.record(agent, { ...run, id: crypto.randomUUID() })).toMatchObject({
+  await repository.saveDefinition(
+    definitions,
+    new RoutineDefinitionValue({
+      ...definition,
+      expected_revision: 1,
+      status: "retired",
+      tags: ["archive"],
+      reason: "Retire work",
+    }),
+  )
+  expect(await repository.record(agent, new RoutineRunValue(run))).toEqual(first)
+  expect(
+    await repository.record(agent, new RoutineRunValue({ ...run, id: crypto.randomUUID() })),
+  ).toMatchObject({
     constructor: ConflictError,
     code: "work_execution_conflict",
   })
@@ -158,13 +176,16 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
       reason: "Register work",
     })
   const trial = define("example-trial")
-  await repository.saveDefinition(access, trial)
-  await repository.saveDefinition(access, {
-    ...trial,
-    expected_revision: 1,
-    status: "retired",
-    reason: "Retire",
-  })
+  await repository.saveDefinition(access, new RoutineDefinitionValue(trial))
+  await repository.saveDefinition(
+    access,
+    new RoutineDefinitionValue({
+      ...trial,
+      expected_revision: 1,
+      status: "retired",
+      reason: "Retire",
+    }),
+  )
 
   expect(await repository.deleteDefinition(access, trial.slug, 1)).toMatchObject({
     constructor: ConflictError,
@@ -180,21 +201,25 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
   )
   expect(await repository.deleteDefinition(access, trial.slug, 2)).toBeNull()
   // 削除したslugは新しい定義として登録し直せる
-  expect(await repository.saveDefinition(access, trial)).toMatchObject({ revision: 1 })
+  expect(await repository.saveDefinition(access, new RoutineDefinitionValue(trial))).toMatchObject({
+    revision: 1,
+  })
 
   const used = define("example-used")
-  await repository.saveDefinition(access, used)
+  await repository.saveDefinition(access, new RoutineDefinitionValue(used))
   await repository.record(
     access,
-    executionInput.parse({
-      id: crypto.randomUUID(),
-      slug: used.slug,
-      definition_revision: 1,
-      started_at: "2026-11-04T00:00:00.000Z",
-      finished_at: "2026-11-04T00:01:00.000Z",
-      outcome: "succeeded",
-      summary: "Completed",
-    }),
+    new RoutineRunValue(
+      executionInput.parse({
+        id: crypto.randomUUID(),
+        slug: used.slug,
+        definition_revision: 1,
+        started_at: "2026-11-04T00:00:00.000Z",
+        finished_at: "2026-11-04T00:01:00.000Z",
+        outcome: "succeeded",
+        summary: "Completed",
+      }),
+    ),
   )
   expect(await repository.deleteDefinition(access, used.slug, 1)).toMatchObject({
     constructor: ConflictError,
@@ -241,7 +266,7 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
     status: "active",
     reason: "Register work",
   })
-  await repository.saveDefinition(access, definition)
+  await repository.saveDefinition(access, new RoutineDefinitionValue(definition))
   const run = (extra: Record<string, unknown> = {}) =>
     executionInput.parse({
       id: crypto.randomUUID(),
@@ -255,8 +280,8 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
     })
   const original = run()
   const correction = run({ corrects_id: original.id, outcome: "succeeded", summary: "Fixed" })
-  await repository.record(access, original)
-  await repository.record(access, correction)
+  await repository.record(access, new RoutineRunValue(original))
+  await repository.record(access, new RoutineRunValue(correction))
 
   expect(await repository.deleteRun(access, owner.accountId, original.id)).toMatchObject({
     constructor: ConflictError,
@@ -277,7 +302,7 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
   ).toEqual([])
 
   // 実行の記録の書き換えは引き続き拒否する。
-  await repository.record(access, original)
+  await repository.record(access, new RoutineRunValue(original))
   await expect(
     database
       .prepare("UPDATE routine_runs SET received_at = 'x' WHERE id = ?")
@@ -316,30 +341,39 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
   const old = define("example-old")
   const target = define("example-new")
   const retired = define("example-retired")
-  await repository.saveDefinition(access, old)
-  await repository.saveDefinition(access, {
-    ...old,
-    expected_revision: 1,
-    name: "Old work",
-    reason: "Rename",
-  })
-  const created = await repository.saveDefinition(access, target)
+  await repository.saveDefinition(access, new RoutineDefinitionValue(old))
+  await repository.saveDefinition(
+    access,
+    new RoutineDefinitionValue({
+      ...old,
+      expected_revision: 1,
+      name: "Old work",
+      reason: "Rename",
+    }),
+  )
+  const created = await repository.saveDefinition(access, new RoutineDefinitionValue(target))
   if (created instanceof ApplicationError) {
     throw created
   }
-  await repository.saveDefinition(access, {
-    ...target,
-    expected_revision: 1,
-    name: "New",
-    reason: "Rename",
-  })
-  await repository.saveDefinition(access, retired)
-  await repository.saveDefinition(access, {
-    ...retired,
-    expected_revision: 1,
-    status: "retired",
-    reason: "Retire",
-  })
+  await repository.saveDefinition(
+    access,
+    new RoutineDefinitionValue({
+      ...target,
+      expected_revision: 1,
+      name: "New",
+      reason: "Rename",
+    }),
+  )
+  await repository.saveDefinition(access, new RoutineDefinitionValue(retired))
+  await repository.saveDefinition(
+    access,
+    new RoutineDefinitionValue({
+      ...retired,
+      expected_revision: 1,
+      status: "retired",
+      reason: "Retire",
+    }),
+  )
   const run = (extra: Record<string, unknown> = {}) =>
     executionInput.parse({
       id: crypto.randomUUID(),
@@ -353,8 +387,8 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
     })
   const original = run()
   const correction = run({ corrects_id: original.id, outcome: "succeeded", summary: "Fixed" })
-  const first = await repository.record(access, original)
-  await repository.record(access, correction)
+  const first = await repository.record(access, new RoutineRunValue(original))
+  await repository.record(access, new RoutineRunValue(correction))
 
   // 同じ定義どうし、移す先が無いか利用停止の定義、読んだ後に変わった版は断り、何も変えない。
   expect(
@@ -442,16 +476,21 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
     .all<{ definition_revision: number }>()
   expect(filed.results).toEqual([{ definition_revision: 2 }])
   // 再送は報告した時と同じ答えを返し、移した実行の訂正は移す先の定義で記録できる。
-  expect(await repository.record(access, original)).toEqual(first)
-  await repository.record(access, {
-    ...run({ corrects_id: correction.id, summary: "Fixed again" }),
-    slug: target.slug,
-  })
+  expect(await repository.record(access, new RoutineRunValue(original))).toEqual(first)
+  await repository.record(
+    access,
+    new RoutineRunValue({
+      ...run({ corrects_id: correction.id, summary: "Fixed again" }),
+      slug: target.slug,
+    }),
+  )
   expect(
     await repository.executions(access, { slug: target.slug, limit: 10, offset: 0 }),
   ).toHaveLength(3)
   // 元の定義の名前は新しい定義として登録し直せる。
-  expect(await repository.saveDefinition(access, old)).toMatchObject({ revision: 1 })
+  expect(await repository.saveDefinition(access, new RoutineDefinitionValue(old))).toMatchObject({
+    revision: 1,
+  })
 
   // 実行の書き換えは、利用中の別の定義の最新の版へ付け替えることだけを受け付ける。
   const change = (assignment: string) =>

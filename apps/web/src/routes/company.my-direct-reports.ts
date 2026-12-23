@@ -7,7 +7,7 @@ import {
   CompanyReadUnavailableError,
 } from "@/api/http/company/errors"
 import { companyFactory } from "@/api/http/company/factory"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 // @authorization owner - 本人が現在管理する直属のCompany従業員だけを返す
 export const GET = companyFactory.createHandlers(async (context) => {
@@ -17,7 +17,7 @@ export const GET = companyFactory.createHandlers(async (context) => {
   }
   if (
     !actor.hasCapability("company:read") ||
-    !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)
+    !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT)
   ) {
     throw new CompanyReadForbiddenError()
   }

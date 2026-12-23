@@ -1,4 +1,4 @@
-import type { RequestOptions } from "@/mcp/lib/api-client"
+import type { RequestOptions } from "@/mcp/lib/request-options"
 import { sendRequest } from "@/mcp/lib/send-request"
 
 export async function apiRequest<T = unknown>(

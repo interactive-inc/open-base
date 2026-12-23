@@ -1,36 +1,13 @@
-import { ConflictError, ForbiddenError, UnprocessableError } from "@open-base/core/lib/errors"
-import { appChange } from "@open-base/core/app/collection/lib/app-constraints"
-import {
-  type AppMigration,
-  type AppActor,
-  AppChangeValue,
-} from "@open-base/core/app/collection/domain/values/app-change.value"
-import type {
-  AppDefinition,
-  RecordValues,
-} from "@open-base/core/app/collection/lib/collection-fields"
-import { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-actor.value"
+import type { AppDefinitionValue } from "@open-base/core/app/collection/domain/values/app-definition.value"
+import type { AppMigrationValue } from "@open-base/core/app/collection/domain/values/app-migration.value"
+import type { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
 
-export type AppRow = Readonly<{
-  collectionId: string
-  recordId: string
-  revision: number
-  state: "active" | "closed" | "void"
-  values: RecordValues
-  owner: string | null
-}>
-export type AppSnapshot = Readonly<{
-  sequence: number
-  latest: number
-  published: number
-  definition: AppDefinition | null
-  row: AppRow | null
-}>
 type Props = Readonly<{
   actor: AppActor
   sequence: number
-  definition: AppDefinition
-  row: AppRow | null
+  definition: AppDefinitionValue
+  record: RecordEntity | null
   now: number
   action: "draft" | "publish" | "create" | "correct" | "close" | "void"
   appId: string
@@ -39,9 +16,10 @@ type Props = Readonly<{
   effectiveAt: number | undefined
   version: number
   expectedPublishedVersion: number | null
-  migration: AppMigration | null
+  migration: AppMigrationValue | null
 }>
 
+/** アプリの今の状態に操作を当てはめて決めた、一つの変更。履歴の一行になる。 */
 export class AppChangeEntity {
   readonly action
   readonly appId
@@ -55,14 +33,14 @@ export class AppChangeEntity {
   readonly actor
   readonly sequence
   readonly definition
-  readonly row
+  readonly record
   readonly now
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
     this.actor = props.actor
     this.sequence = props.sequence
     this.definition = props.definition
-    this.row = props.row
+    this.record = props.record
     this.now = props.now
     this.action = props.action
     this.appId = props.appId
@@ -73,171 +51,5 @@ export class AppChangeEntity {
     this.expectedPublishedVersion = props.expectedPublishedVersion
     this.migration = props.migration
     Object.freeze(this)
-  }
-  static prepare(input: unknown, actor: AppActor) {
-    const parsed = appChange.safeParse(input)
-
-    if (!parsed.success) {
-      return new UnprocessableError("invalid")
-    }
-
-    const command = parsed.data
-
-    const permitted =
-      command.action === "draft"
-        ? actor.canDesign
-        : command.action === "publish"
-          ? actor.canPublish
-          : actor.canWrite
-
-    return permitted ? new AppChangeValue(command) : new ForbiddenError("forbidden")
-  }
-
-  static plan(request: AppChangeValue, actor: AppActor, current: AppSnapshot, now: number) {
-    const command = request.operation
-
-    const change = {
-      actor,
-      sequence: current.sequence + 1,
-      now,
-      action: command.action,
-      appId: request.appId,
-      commandId: request.commandId,
-      reason: request.reason,
-      effectiveAt: request.effectiveAt,
-      version: command.action === "draft" ? command.expectedVersion + 1 : command.version,
-      expectedPublishedVersion:
-        command.action === "publish" ? command.expectedPublishedVersion : null,
-      migration: command.action === "publish" ? (command.migration ?? null) : null,
-    }
-
-    if ((request.effectiveAt ?? now) > now || !Number.isSafeInteger(change.sequence)) {
-      return new UnprocessableError("invalid")
-    }
-
-    if (command.action === "draft") {
-      if (!actor.canDesign) {
-        return new ForbiddenError("forbidden")
-      }
-
-      if (command.definition.id !== request.appId) {
-        return new UnprocessableError("invalid")
-      }
-
-      if (command.expectedVersion !== current.latest) {
-        return new ConflictError("conflict")
-      }
-
-      return new AppChangeEntity({ ...change, definition: command.definition, row: null })
-    }
-
-    if (!current.definition || current.definition.id !== request.appId) {
-      return new ConflictError("conflict")
-    }
-
-    if (command.action === "publish") {
-      if (command.migration && (!actor.canManage || !actor.canWrite || !actor.canDesign)) {
-        return new ForbiddenError("forbidden")
-      }
-
-      if (
-        command.migration &&
-        (!current.published || command.migration.expectedSequence !== current.sequence)
-      ) {
-        return new ConflictError("conflict")
-      }
-
-      if (!actor.canPublish) {
-        return new ForbiddenError("forbidden")
-      }
-
-      if (
-        command.version !== current.latest ||
-        command.version <= current.published ||
-        command.expectedPublishedVersion !== current.published
-      ) {
-        return new ConflictError("conflict")
-      }
-
-      return new AppChangeEntity({ ...change, definition: current.definition, row: null })
-    }
-
-    if (!actor.canWrite) {
-      return new ForbiddenError("forbidden")
-    }
-
-    if (command.version !== current.published) {
-      return new ConflictError("conflict")
-    }
-
-    const collection = current.definition.collections.find((c) => c.id === command.collectionId)
-
-    if (!collection) {
-      return new UnprocessableError("invalid")
-    }
-
-    const previous = current.row
-
-    if (
-      !actor.canManage &&
-      (collection.access !== "self" ||
-        !actor.employeeId ||
-        (command.action !== "create" &&
-          (command.action !== "close" || previous?.owner !== actor.employeeId)))
-    ) {
-      return new ForbiddenError("forbidden")
-    }
-
-    if (
-      command.action === "create"
-        ? previous !== null
-        : !previous || previous.revision !== command.revision || previous.state !== "active"
-    ) {
-      return new ConflictError("conflict")
-    }
-
-    if (command.action === "create" && Object.values(command.values).includes(null)) {
-      return new UnprocessableError("invalid")
-    }
-
-    if (command.action === "correct" && previous) {
-      if (!Object.keys(command.values).length) {
-        return new UnprocessableError("invalid")
-      }
-
-      for (const entry of Object.entries(command.values)) {
-        if (entry[1] === null && !Object.hasOwn(previous.values, entry[0])) {
-          return new UnprocessableError("invalid")
-        }
-      }
-    }
-
-    const record =
-      command.action === "create" || command.action === "correct"
-        ? RecordEntity.create({
-            definition: collection,
-            values:
-              command.action === "correct" && previous
-                ? { ...previous.values, ...command.values }
-                : command.values,
-            employeeId: actor.employeeId,
-            manager: actor.canManage,
-          })
-        : previous
-
-    if (!record) {
-      return new UnprocessableError("invalid")
-    }
-
-    const row: AppRow = Object.freeze({
-      collectionId: collection.id,
-      recordId: command.recordId,
-      revision: (previous?.revision ?? 0) + 1,
-      state: command.action === "close" ? "closed" : command.action === "void" ? "void" : "active",
-      values: record.values,
-      owner: record.owner,
-    })
-
-    return new AppChangeEntity({ ...change, definition: current.definition, row })
   }
 }

@@ -3,7 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { drizzle } from "drizzle-orm/d1"
 import { schema } from "@/db/auth-schema"
 import authOptions from "@/auth"
-import type { Environment } from "./access"
+import type { Environment } from "./environment"
 
 export function authentication(request: Request, env: Environment) {
   const origin = env.API_ORIGIN

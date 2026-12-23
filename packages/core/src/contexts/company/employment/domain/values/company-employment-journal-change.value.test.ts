@@ -3,11 +3,11 @@ import { CompanyEmploymentJournalChangeValue } from "@open-base/core/company/emp
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
-const employeeId = restoreOpaqueWorkforceId("employee", "employee:journal")
-const employmentId = restoreOpaqueWorkforceId("employment", "employment:journal")
+const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:journal")
+const employmentId = WorkforceIdValue.restoreOpaque("employment", "employment:journal")
 const attributes = { employeeId, employmentType: "PART_TIME", status: "ACTIVE" }
 const base = {
   periodId: employmentId,
@@ -28,7 +28,7 @@ const status = {
 } satisfies Parameters<typeof CompanyEmploymentJournalChangeValue.create>[0]["statuses"][number]
 function initial() {
   const value = ResourceRevisionValue.create({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "employment",
     id: employmentId,
     revision: 1,
@@ -46,7 +46,7 @@ function changes(
   props: Partial<Parameters<typeof CompanyEmploymentJournalChangeValue.create>[0]> = {},
 ) {
   return CompanyEmploymentJournalChangeValue.create({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     employment,
     statuses: [status],
     history: [initial()],
@@ -273,7 +273,7 @@ describe("期間訂正から公開雇用の追記を作る", () => {
     expect(
       changes({
         statuses: [
-          { ...status, employeeId: restoreOpaqueWorkforceId("employee", "employee:other") },
+          { ...status, employeeId: WorkforceIdValue.restoreOpaque("employee", "employee:other") },
         ],
       }),
     ).toBeInstanceOf(Error)

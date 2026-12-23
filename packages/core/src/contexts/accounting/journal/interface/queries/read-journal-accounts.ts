@@ -1,7 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { journalAccountRevisions } from "@open-base/core/database/schema/accounting/journal"
-import { toJournalAccountHead } from "@open-base/core/accounting/journal/interface/queries/utils"
+import { z } from "zod"
+import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Props = Readonly<{
@@ -9,6 +10,12 @@ type Props = Readonly<{
 }>
 
 export class ReadJournalAccounts {
+  private static readonly rowSchema = z.object({
+    id: z.string(),
+    revision: z.number().int(),
+    snapshot_json: z.string(),
+  })
+
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
@@ -25,18 +32,30 @@ export class ReadJournalAccounts {
     )
   }
 
+  /** `statement` の行を、他のcontextに渡す科目の最新の版にする。補助科目と有効期間は返さない。 */
+  toHead(row: unknown) {
+    const stored = ReadJournalAccounts.rowSchema.parse(row)
+    const account = new AccountChangeValue(JSON.parse(stored.snapshot_json))
+
+    return {
+      id: stored.id,
+      revision: stored.revision,
+      code: account.code,
+      name: account.name,
+      normal_side: account.normalSide,
+      status: account.status,
+    }
+  }
+
   /** 指定の勘定科目の最新の版を返し、読んだ版を監査に残す。無い科目は返さない。 */
   async execute(props: Props) {
     const access = this.c.var.revisions.access
 
     const result = (
-      await this.c.env.DB.batch<{ id: string; revision: number; snapshot_json: string }>([
-        this.statement([...new Set(props.accountIds)]),
-        ...access.guards,
-      ])
+      await this.c.env.DB.batch([this.statement([...new Set(props.accountIds)]), ...access.guards])
     )[0]
 
-    const accounts = (result?.results ?? []).map(toJournalAccountHead)
+    const accounts = (result?.results ?? []).map((row) => this.toHead(row))
 
     await access.disclose(
       "journal_account",

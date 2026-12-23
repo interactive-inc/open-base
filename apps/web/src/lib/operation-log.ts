@@ -1,4 +1,5 @@
-import { invocation, measure } from "@/lib/telemetry"
+import { measure } from "@/lib/telemetry"
+import { toolInvocation } from "@/lib/tool-invocation"
 import { rayId } from "@/lib/ray-id"
 import { requestChannel } from "@/lib/request-channel"
 import { appOperation } from "@/lib/app-operation"
@@ -27,7 +28,7 @@ export function logOperation(input: {
     JSON.stringify({
       event: operation ? "app_operation" : "api_operation",
       route: input.route,
-      call_id: invocation.getStore()?.id,
+      call_id: toolInvocation.getStore()?.id,
       operation,
       request_id: requestId,
       ray_id: rayId(ray),

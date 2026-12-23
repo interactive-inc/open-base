@@ -1,7 +1,5 @@
-import { employmentTypes } from "@open-base/core/company/employment/lib/employment-type"
-import { persistedEmploymentStatuses } from "@open-base/core/company/employment/lib/employment-status"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
@@ -19,10 +17,10 @@ export const employments = sqliteTable(
     /** 契約締結時の氏名スナップショット。現在氏名の正本はEmployee.officialName。 */
     contractName: text("contract_name").notNull(),
     employmentType: text("employment_type", {
-      enum: employmentTypes,
+      enum: ["FULL_TIME", "PART_TIME"],
     }).notNull(),
     hireDate: text("hire_date").notNull(),
-    status: text("status", { enum: persistedEmploymentStatuses }).notNull(),
+    status: text("status", { enum: ["ACTIVE", "ON_LEAVE", "TERMINATED"] }).notNull(),
     /** 雇用終了日（inclusive）。継続中はnull。 */
     terminationDate: text("termination_date"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

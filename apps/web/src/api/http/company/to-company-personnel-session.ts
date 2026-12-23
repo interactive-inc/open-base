@@ -1,6 +1,8 @@
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 /** Company Actorを人事発令Applicationのsessionへ写像する。 */
 export function toCompanyPersonnelSession(

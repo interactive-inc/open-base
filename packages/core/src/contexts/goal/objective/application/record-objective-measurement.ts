@@ -3,14 +3,10 @@ import type { ObjectiveMeasurementRepository } from "@open-base/core/goal/object
 import type { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
+import { ObjectiveMeasurementValue } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 import { ObjectiveMeasurementEntity } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
-import {
-  ObjectiveVisibilityService,
-  type ObjectiveViewer,
-} from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-
-const objectiveVisibilityService = new ObjectiveVisibilityService()
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/values/objective-viewer.value"
 
 type Deps = Readonly<{
   measurementsRepository: ObjectiveMeasurementRepository
@@ -49,13 +45,24 @@ export class RecordObjectiveMeasurement {
   }
 
   async execute(props: Props) {
+    const command = new ObjectiveMeasurementValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      indicator_id: props.indicator_id,
+      indicator_revision: props.indicator_revision,
+      measured_on: props.measured_on,
+      value: props.value,
+      evidence: props.evidence,
+      source: props.source,
+      action: props.action,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.measurementsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["objective_id", "recorded_by", "status"])
-
-      return sameJson(stored, omitKeys(props, ["key", "today", "viewer"]))
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -68,28 +75,23 @@ export class RecordObjectiveMeasurement {
       return new ConflictError("objective_indicator_unavailable")
     }
 
-    const objective = await this.deps.objectivesRepository.latest(definition.indicator.objective_id)
+    const objective = await this.deps.objectivesRepository.latest(
+      definition.indicator.version.objective_id,
+    )
 
-    if (
-      !objective ||
-      !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
-    ) {
+    if (!objective || !objective.isVisibleTo(props.viewer)) {
       return new ConflictError("objective_unavailable")
     }
 
-    if (objective.snapshot.status !== "active") {
+    if (objective.status !== "active") {
       return new ConflictError("objective_finalized")
     }
 
-    const measurement = ObjectiveMeasurementEntity.change(
-      loaded.latest,
-      omitKeys(props, ["key", "today", "viewer"]),
-      definition,
-      {
-        today: props.today,
-        employeeId: props.viewer.employeeId,
-      },
-    )
+    const context = { today: props.today, employeeId: props.viewer.employeeId }
+
+    const measurement = loaded.latest
+      ? loaded.latest.change(command, definition, context)
+      : ObjectiveMeasurementEntity.open(command, definition, context)
 
     if (measurement instanceof ApplicationError) {
       return measurement

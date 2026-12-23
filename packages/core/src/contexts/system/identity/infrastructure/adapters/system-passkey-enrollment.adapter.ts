@@ -2,27 +2,20 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
-import type { PasskeyEnrollmentReason } from "@open-base/core/system/identity/lib/create-passkey-enrollment-issue"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
+import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import type { PasskeyEnrollmentEntity } from "@open-base/core/system/identity/domain/entities/passkey-enrollment.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { z } from "zod"
 
-export type SystemPasskeyEnrollmentTarget = Readonly<{
+const zIdentityId = z.uuid().brand<"IdentityId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
+
+type SystemPasskeyEnrollmentTarget = Readonly<{
   accountId: AccountId
   identityId: IdentityId
   email: string
-}>
-
-type PasskeyEnrollmentIssue = Readonly<{
-  id: string
-  accountId: AccountId
-  identityId: IdentityId
-  tokenHash: string
-  reason: PasskeyEnrollmentReason
-  issuedByAccountId: AccountId | null
-  createdAt: Date
-  expiresAt: Date
-  audit: SystemAuditEventProps
 }>
 
 type TargetRow = Readonly<{ account_id: string; identity_id: string; email: string | null }>
@@ -40,16 +33,19 @@ export class SystemPasskeyEnrollmentAdapter {
   }
 
   /** 前の招待の失効、発行、監査の文。AccountやIdentityの作成と同じbatchへ載せられる。 */
-  prepareIssue(issue: PasskeyEnrollmentIssue): ReadonlyArray<D1PreparedStatement> {
+  prepareIssue(
+    enrollment: PasskeyEnrollmentEntity,
+    audit: SystemAuditEventValue,
+  ): ReadonlyArray<D1PreparedStatement> {
     const database = this.c.env.DB
-    const createdAt = issue.createdAt.getTime()
+    const createdAt = enrollment.createdAt.getTime()
 
     return [
       toD1Statement(
         database,
         sql`UPDATE system_passkey_enrollments
            SET revoked_at = ${createdAt}
-           WHERE account_id = ${issue.accountId} AND consumed_at IS NULL AND revoked_at IS NULL
+           WHERE account_id = ${enrollment.accountId} AND consumed_at IS NULL AND revoked_at IS NULL
              AND created_at <= ${createdAt}`,
       ),
       toD1Statement(
@@ -57,16 +53,19 @@ export class SystemPasskeyEnrollmentAdapter {
         sql`INSERT INTO system_passkey_enrollments
              (id, account_id, identity_id, token_hash, reason, issued_by_account_id,
               created_at, expires_at, consumed_at, revoked_at)
-           VALUES (${issue.id}, ${issue.accountId}, ${issue.identityId}, ${issue.tokenHash}, ${issue.reason}, ${issue.issuedByAccountId}, ${createdAt}, ${issue.expiresAt.getTime()}, NULL, NULL)`,
+           VALUES (${enrollment.id}, ${enrollment.accountId}, ${enrollment.identityId}, ${enrollment.tokenHash}, ${enrollment.reason}, ${enrollment.issuedByAccountId}, ${createdAt}, ${enrollment.expiresAt.getTime()}, NULL, NULL)`,
       ),
-      ...new SystemAuditWriter(this.c).prepareAppend(issue.audit),
+      ...new SystemAuditWriter(this.c).prepareAppend(audit),
     ]
   }
 
   /** 招待だけを発行する。前の招待の失効と監査も同じbatchで行う。 */
-  async issue(issue: PasskeyEnrollmentIssue): Promise<"issued" | Error> {
+  async issue(
+    enrollment: PasskeyEnrollmentEntity,
+    audit: SystemAuditEventValue,
+  ): Promise<"issued" | Error> {
     try {
-      const results = await this.c.env.DB.batch([...this.prepareIssue(issue)])
+      const results = await this.c.env.DB.batch([...this.prepareIssue(enrollment, audit)])
 
       return results.some((result) => !result.success)
         ? new Error("passkey enrollment issuance did not succeed")
@@ -139,7 +138,7 @@ export class SystemPasskeyEnrollmentAdapter {
   async consume(
     tokenHash: string,
     now: Date,
-    audit: SystemAuditEventProps,
+    audit: SystemAuditEventValue,
   ): Promise<"consumed" | null | Error> {
     const database = this.c.env.DB
     const consumedAt = now.getTime()

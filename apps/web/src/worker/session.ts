@@ -1,7 +1,7 @@
 import { readSignedInSession } from "@/api/http/auth/read-signed-in-session"
-import { readSignInMethod } from "@/api/http/auth/sign-in-method"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
-import type { Environment } from "./access"
+import { readSignInMethod } from "@/api/http/auth/read-sign-in-method"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
+import type { Environment } from "./environment"
 import { authentication } from "@/worker/authentication"
 
 export async function withSession(request: Request, env: Environment, remote: boolean) {

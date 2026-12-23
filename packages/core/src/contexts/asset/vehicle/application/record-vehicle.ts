@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { VehicleRepository } from "@open-base/core/asset/vehicle/infrastructure/repositories/vehicle.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { VehicleEntity } from "@open-base/core/asset/vehicle/domain/entities/vehicle.entity"
+import { VehicleChangeValue } from "@open-base/core/asset/vehicle/domain/values/vehicle-change.value"
 
 type Deps = Readonly<{
   vehicleRepository: VehicleRepository
@@ -41,23 +42,39 @@ export class RecordVehicle {
   }
 
   async execute(props: Props) {
+    const command = new VehicleChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      registration_number: props.registration_number,
+      kind: props.kind,
+      name: props.name,
+      capacity: props.capacity,
+      home_base: props.home_base,
+      holding: props.holding,
+      holding_reference: props.holding_reference,
+      inspection_expires_on: props.inspection_expires_on,
+      compulsory_insurance_expires_on: props.compulsory_insurance_expires_on,
+      voluntary_insurance_expires_on: props.voluntary_insurance_expires_on,
+      status: props.status,
+      effective_on: props.effective_on,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.vehicleRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "context"]))
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.state?.revision ?? 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const vehicle = VehicleEntity.change(
-      loaded.state?.vehicle ?? null,
-      omitKeys(props, ["key", "context"]),
-      props.context,
-    )
+    const vehicle = loaded.latest
+      ? loaded.latest.change(command, props.context)
+      : VehicleEntity.open(command, props.context)
 
     if (vehicle instanceof ApplicationError) {
       return vehicle

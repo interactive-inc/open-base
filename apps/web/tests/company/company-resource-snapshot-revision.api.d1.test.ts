@@ -4,7 +4,6 @@ import { expect, test } from "vitest"
 import { Hono } from "hono"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/api/http/company/errors"
@@ -15,7 +14,8 @@ import { GET as GET_1 } from "@/routes/company.employees"
 import { GET as GET_2 } from "@/routes/company.employments"
 import { GET as GET_3 } from "@/routes/company.profile"
 import { GET as GET_4 } from "@/routes/company.account-employee-links"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 test("会社の各台帳は同じ会社版で取得でき、遡及更新後も旧版の内容と有効期間を保つ", async () => {
   const database = await createUnregisteredCompanyDatabase()
@@ -24,7 +24,7 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
     "INSERT INTO system_accounts (id, status, created_at, updated_at) VALUES ('f1c2f755-e201-42b2-a586-2d79c0d8bbca', 'active', 0, 0)",
   )
   const repository = new RevisionFixture({ database })
-  const specifications: Pick<ResourceRevisionInput, "type" | "id" | "attributes">[] = [
+  const specifications: Pick<CompanyResourceDraft, "type" | "id" | "attributes">[] = [
     { type: "person", id: "person:test", attributes: { officialName: "Person" } },
     {
       type: "employee",
@@ -68,7 +68,7 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
       recordedAt: revision,
       resources: specifications.map((specification) => ({
         ...specification,
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         revision,
         state: "active",
         effectiveFrom: CalendarDateValue.restore("2030-01-01"),
@@ -95,7 +95,7 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
         employeeId: null,
         organizationIds: [
           state.authorized
-            ? COMPANY_DEFAULT_ORGANIZATION_ID
+            ? CompanyOrganizationIdValue.DEFAULT
             : "01900060-0000-7000-8000-12268fccf2cc",
         ],
         capabilities: ["company:read"],
@@ -119,7 +119,7 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
   app.get("/account-employee-links", ...GET_4)
   for (const path of ["people", "employees", "employments", "profile", "account-employee-links"]) {
     const headers = {
-      "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
     }
     for (const revision of [1, 2]) {
       const response = await app.request(
@@ -165,7 +165,7 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
   }
 
   const headers = {
-    "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+    "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
   }
   state.employeeRead = false
   for (const path of ["people", "employees", "employments", "account-employee-links"]) {

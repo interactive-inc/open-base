@@ -1,21 +1,17 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
-import {
-  type AttachmentErasureRequestBody,
-  attachmentErasureScopeSchema,
-} from "@open-base/core/system/attachment/lib/attachment-erasure-request-body"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 import { AttachmentKeyDestructionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-key-destruction.adapter"
 import { z } from "zod"
 
 type PreparedAttachmentErasureRequest = Readonly<{
-  body: AttachmentErasureRequestBody
+  body: AttachmentErasureRequestValue["body"]
   /** 申請IDを提案seriesにした汎用の提案案件。承認対象は提案本文のdigestで固定される。 */
   seriesId: string
   subject: Readonly<{ context: "system"; kind: "proposal"; id: string; version: "1" }>
@@ -50,10 +46,10 @@ export class AttachmentErasureRequestAdapter {
   private async validateRequest(
     input: Parameters<AttachmentErasureRequestAdapter["build"]>[0],
   ): Promise<PreparedAttachmentErasureRequest | AttachmentErasureError> {
-    const scope = attachmentErasureScopeSchema.safeParse(input.scope)
+    const scope = AttachmentErasureRequestValue.parseScope(input.scope)
 
     if (
-      !scope.success ||
+      scope === null ||
       !z.uuid().safeParse(input.requestId).success ||
       !Number.isSafeInteger(input.at.getTime())
     ) {
@@ -84,7 +80,7 @@ export class AttachmentErasureRequestAdapter {
     }
 
     const destruction = new AttachmentKeyDestructionAdapter(this.c)
-    const targets = await destruction.findTargets(scope.data, input.at)
+    const targets = await destruction.findTargets(scope, input.at)
 
     if (targets instanceof Error) {
       return new AttachmentErasureError("unavailable", { cause: targets })
@@ -114,7 +110,7 @@ export class AttachmentErasureRequestAdapter {
 
     const request = AttachmentErasureRequestValue.create({
       requestId: input.requestId,
-      scope: scope.data,
+      scope,
       reason: input.reason,
       requestedByAccountId: input.authentication.accountId,
       requestedAt: input.at.toISOString(),
@@ -126,9 +122,9 @@ export class AttachmentErasureRequestAdapter {
       return new AttachmentErasureError("invalid", { cause: request })
     }
 
-    const audit = createAuditEvent(this.c.var.uuid(), {
+    const audit = SystemAuditEventValue.create(this.c.var.uuid(), {
       actorAccountId: input.authentication.accountId,
-      action: SYSTEM_AUDIT_ACTIONS.systemAttachmentErasureRequested,
+      action: new SystemAuditActionValue({ name: "systemAttachmentErasureRequested" }).value,
       targetType: "system:attachment-erasure",
       targetId: request.body.requestId,
       outcome: "succeeded",

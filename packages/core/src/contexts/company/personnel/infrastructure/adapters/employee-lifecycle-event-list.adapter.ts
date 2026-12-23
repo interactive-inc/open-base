@@ -1,20 +1,19 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { decodeEmployeeLifecycleEventCursor } from "@open-base/core/company/personnel/lib/decode-employee-lifecycle-event-cursor"
-import { EncodeEmployeeLifecycleEventCursorService } from "@open-base/core/company/personnel/domain/services/encode-employee-lifecycle-event-cursor.service"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import {
   CompanyOperationError,
   CompanyUnavailableError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import {
-  PersonnelActionAdapter,
-  type PersonnelActionListRecord,
-} from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import { EmployeeLifecycleEventCursorValue } from "@open-base/core/company/personnel/domain/values/employee-lifecycle-event-cursor.value"
+import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
 
-type EmployeeLifecycleEvent = PersonnelActionListRecord & {
+type EmployeeLifecycleEvent = PersonnelActionRecord & {
+  rowId: number
+  corrected: boolean
   displayStatus: "correction" | "corrected" | "scheduled" | "confirmed"
 }
 
@@ -45,7 +44,8 @@ export class EmployeeLifecycleEventListAdapter {
       return new CompanyValidationError("履歴の期間指定が不正です", "personnel_action_invalid")
     }
 
-    const decoded = input.cursor === null ? null : decodeEmployeeLifecycleEventCursor(input.cursor)
+    const decoded =
+      input.cursor === null ? null : EmployeeLifecycleEventCursorValue.decode(input.cursor)
 
     if (decoded instanceof CompanyValidationError) {
       return decoded
@@ -123,8 +123,7 @@ export class EmployeeLifecycleEventListAdapter {
     const nextCursor =
       rows.length <= input.limit || last === undefined
         ? null
-        : new EncodeEmployeeLifecycleEventCursorService().encode({
-            version: 1,
+        : new EmployeeLifecycleEventCursorValue({
             employeeId: input.employeeId,
             from: input.from,
             to: input.to,
@@ -133,7 +132,7 @@ export class EmployeeLifecycleEventListAdapter {
             recordedAt: last.recordedAt,
             id: last.id,
             limit: input.limit,
-          })
+          }).encode()
 
     return { data, nextCursor }
   }

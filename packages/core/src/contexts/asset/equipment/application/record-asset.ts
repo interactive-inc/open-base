@@ -1,8 +1,9 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import { AssetEntity } from "@open-base/core/asset/equipment/domain/entities/asset.entity"
+import { AssetChangeValue } from "@open-base/core/asset/equipment/domain/values/asset-change.value"
 
 type Deps = Readonly<{
   assetRepository: AssetRepository
@@ -41,40 +42,43 @@ export class RecordAsset {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "employeeId",
-      "now",
-      "isHolderActive",
-      "isFacilityBooked",
-    ])
+    const command = new AssetChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      tag: props.tag,
+      kind: props.kind,
+      name: props.name,
+      location: props.location,
+      action: props.action,
+      holder_id: props.holder_id,
+      due_on: props.due_on,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.assetRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const performed_by = loaded.replay.snapshot.performed_by
-      const stored = omitKeys(loaded.replay.snapshot, ["performed_by", "status", "inspected_at"])
-
-      return performed_by === props.employeeId && sameJson(stored, change)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return loaded.replay.performedBy === props.employeeId &&
+        sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const asset = AssetEntity.change(loaded.original, change, props.employeeId, props.now)
+    const actor = { employeeId: props.employeeId, now: props.now }
+
+    const asset = loaded.latest
+      ? loaded.latest.change(command, actor)
+      : AssetEntity.open(command, actor)
 
     if (!asset) {
       return new ConflictError("asset_unavailable")
     }
 
-    if (asset.action === "lend" && !props.isHolderActive) {
+    if (props.action === "lend" && !props.isHolderActive) {
       return new ConflictError("asset_holder_unavailable")
     }
 
-    if (
-      asset.kind === "facility" &&
-      (asset.action === "repair" || asset.action === "retire") &&
-      props.isFacilityBooked
-    ) {
+    if (command.closesFacility && props.isFacilityBooked) {
       return new ConflictError("asset_facility_booked")
     }
 

@@ -1,3 +1,4 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -8,14 +9,10 @@ import { drizzle } from "drizzle-orm/d1"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
-import { decryptAttachment } from "@open-base/core/system/attachment/lib/decrypt-attachment"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/attachment-kek-registry"
+import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/reject-system-task"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
@@ -27,6 +24,9 @@ import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachme
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // 読取資格は実時刻でも有効期間を確かめるため、実時刻を使う。
 const now = new Date(Math.floor(Date.now() / 1_000) * 1_000)
@@ -167,7 +167,7 @@ async function createFixture() {
             evidenceKind: "qualification",
             evidenceId: "erasure-reviewer",
             evidenceVersion: "1",
-            eligibilityDigest: proposalDigestSchema.parse("a".repeat(64)),
+            eligibilityDigest: new ProposalDigestValue({ value: "a".repeat(64) }).value,
             eligibleFrom: null,
             resolvedAt: now,
           },
@@ -205,7 +205,7 @@ async function createFixture() {
       decisionEffects: audit,
     })
     const command = {
-      caseId: systemCaseIdSchema.parse(current.caseId),
+      caseId: z.uuid().brand<"SystemCaseId">().parse(current.caseId),
       taskKey: "review",
       round: 1,
       actorAccountId: zAccountId.parse(reviewerAccountId),
@@ -364,7 +364,7 @@ describe("添付DEKの破棄", () => {
     const erased = await c.row(attachmentId)
     const stored = c.bucket.storedBytes(`att/${attachmentId}`)
     const ciphertext = stored === null ? null : new Uint8Array(stored)
-    const registry = AttachmentKekRegistry.fromEnv(c.context.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistryValue.fromEnv(c.context.env.ATTACHMENT_KEKS)
     if (ciphertext === null || registry instanceof Error) {
       throw new Error("fixture is incomplete")
     }
@@ -374,16 +374,13 @@ describe("添付DEKの破棄", () => {
     }
     expect(erased.wrappedDek).toBeNull()
     expect(
-      await decryptAttachment(
-        ciphertext,
-        {
-          wrappedDek: erased.wrappedDek ?? "",
-          wrappedDekIv: erased.wrappedDekIv ?? "",
-          contentIv: erased.contentIv,
-          kekVersion: erased.kekVersion,
-        },
-        kek,
-      ),
+      await kek.decrypt(ciphertext, {
+        wrappedDek: erased.wrappedDek ?? "",
+        wrappedDekIv: erased.wrappedDekIv ?? "",
+        contentIv: erased.contentIv,
+        plaintextSha256: erased.plaintextSha256,
+        byteSize: erased.byteSize,
+      }),
     ).toBeInstanceOf(Error)
   })
 

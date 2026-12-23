@@ -1,11 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import {
-  type CompanyGovernanceAuthorityCriterion,
-  type CompanyGovernanceAuthorityResolution,
-  CompanyGovernanceAuthorityService,
-} from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
+import { CompanyGovernanceAuthorityService } from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 
@@ -48,7 +45,7 @@ export class CompanyGovernanceAuthorityResolutionAdapter {
       organizationId: string
       asOf: CalendarDate
       subjectEmployeeId: string | null
-      criteria: ReadonlyArray<CompanyGovernanceAuthorityCriterion>
+      criteria: Parameters<CompanyGovernanceAuthorityService["resolve"]>[0]["criteria"]
     }>,
   ): Promise<Result> {
     const read = await sources.repository.findMany({

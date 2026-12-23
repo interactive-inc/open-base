@@ -1,6 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { projectOrganizationUnit } from "@open-base/core/company/organization/lib/organization-unit-projection"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyResponsibilityResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-responsibility-resource-projection.adapter"
 import { CompanyAssignmentResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-assignment-resource-projection.adapter"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -8,12 +10,7 @@ import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organ
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { OrganizationUnitChangeStatementAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-unit-change-statement.adapter"
-import {
-  OrganizationStructureValue,
-  type OrganizationUnitPeriod,
-} from "@open-base/core/company/organization/domain/values/organization-structure.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
 import { sql } from "drizzle-orm"
 import { organizationUnits } from "@open-base/core/database/schema/company/organization/organization"
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
@@ -36,7 +33,7 @@ export class CompanyOrganizationResourceProjectionAdapter {
     const resources = change.resources.filter(
       (resource) =>
         resource.type === "organization-unit" &&
-        resource.organizationId === COMPANY_DEFAULT_ORGANIZATION_ID,
+        new CompanyOrganizationIdValue({ id: resource.organizationId }).isDefault,
     )
 
     if (
@@ -62,9 +59,9 @@ export class CompanyOrganizationResourceProjectionAdapter {
 
     const operationKey = `org-resource:${fingerprint}`
 
-    const operationId = restoreOpaqueWorkforceId(
+    const operationId = WorkforceIdValue.restoreOpaque(
       "personnel_action",
-      companyId.organizationOperationId(operationKey),
+      CompanyIdValue.ofOrganizationOperation(operationKey),
     )
 
     const assignmentProjection = await new CompanyAssignmentResourceProjectionAdapter(
@@ -100,10 +97,10 @@ export class CompanyOrganizationResourceProjectionAdapter {
       return new Error("organization projection snapshot unavailable", { cause: snapshot.cause })
     }
 
-    const periods: OrganizationUnitPeriod[] = []
+    const periods: OrganizationUnitPeriodValue[] = []
 
     for (const resource of resources) {
-      const period = projectOrganizationUnit(resource)
+      const period = OrganizationUnitPeriodValue.fromResource(resource)
 
       if (period === null) {
         return new CompanyResourceValidationError("invalid_organization")
@@ -125,7 +122,9 @@ export class CompanyOrganizationResourceProjectionAdapter {
       return new Error("organization bindings unavailable")
     }
 
-    if (existing.results.some((unit) => unit.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID)) {
+    if (
+      existing.results.some((unit) => unit.organization_id !== CompanyOrganizationIdValue.DEFAULT)
+    ) {
       return new CompanyResourceValidationError("invalid_organization")
     }
 
@@ -215,7 +214,7 @@ export class CompanyOrganizationResourceProjectionAdapter {
           toD1Statement(
             this.c.env.DB,
             sql`INSERT INTO ${companyOrganizationResourceBindings}
-      (organization_unit_id, organization_id, recorded_at) VALUES (${id}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${change.recordedAt})`,
+      (organization_unit_id, organization_id, recorded_at) VALUES (${id}, ${CompanyOrganizationIdValue.DEFAULT}, ${change.recordedAt})`,
           ),
         ),
         ...assignmentProjection.bindings,

@@ -1,9 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
-import { positiveIntText } from "@/lib/validate-int-param"
-import { intentNote, numericText } from "@/mcp/lib/tool-inputs"
+import { positiveIntText } from "@/lib/positive-int-text"
+import { intentNote } from "@/mcp/lib/intent-note"
+import { numericText } from "@/mcp/lib/numeric-text"
 
 const applicationId = positiveIntText.describe("Application request number")
 const templateCode = z
@@ -29,14 +31,14 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_templates_list",
     description: "List application templates that can be submitted and their input schemas.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { category: z.string().optional().describe("Filter by template category") },
     request: ({ category }) => ({ path: "/company/application-templates", query: { category } }),
   })
   registerApiTool(server, {
     name: "application_requests_submit",
     description: `Submit an application request using the template's input schema. ${intentNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: { template_code: z.string().describe("Template code to submit against"), payload },
     request: ({ template_code, payload }) => ({
       path: "/company/application-requests",
@@ -47,7 +49,7 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_requests_mine",
     description: "List my own application requests.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       status: z.string().optional().describe("Filter by status (e.g. pending, approved, rejected)"),
     },
@@ -56,7 +58,7 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_requests_inbox",
     description: `List application requests waiting for my approval. ${decisionNote}`,
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/application-requests/inbox" }),
   })
@@ -64,7 +66,7 @@ export function registerApplicationTools(server: McpServer) {
     name: "application_requests_show",
     description:
       "Get an application request by number, including its payload and approval history.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { application_id: applicationId },
     request: ({ application_id }) => ({
       path: `/company/application-requests/${segment(application_id)}`,
@@ -74,7 +76,7 @@ export function registerApplicationTools(server: McpServer) {
     name: "application_requests_admin_list",
     description:
       "List every application request for audit and administration. Requires application:read:all.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       status: z.enum(["pending", "approved", "rejected"]).optional(),
       applicant_id: z.uuid().optional(),
@@ -89,14 +91,14 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_requests_me",
     description: "List application requests I submitted, newest first.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: page,
     request: (query) => ({ path: "/company/application-requests/me", query }),
   })
   registerApiTool(server, {
     name: "application_requests_update",
     description: `Replace the payload of my undecided application request as a new proposal version. ${intentNote} ${decisionNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: { application_id: applicationId, payload },
     request: ({ application_id, payload }) => ({
       path: `/company/application-requests/${segment(application_id)}`,
@@ -107,7 +109,7 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_requests_withdraw",
     description: `Withdraw my unfinished application request. The decision history is kept. ${intentNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: { application_id: applicationId },
     request: ({ application_id }) => ({
       path: `/company/application-requests/${segment(application_id)}`,
@@ -117,7 +119,7 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_requests_resubmit",
     description: `Resubmit my returned application request with corrected values. ${intentNote} ${decisionNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: { application_id: applicationId, payload },
     request: ({ application_id, payload }) => ({
       path: `/company/application-requests/${segment(application_id)}/resubmit`,
@@ -129,14 +131,14 @@ export function registerApplicationTools(server: McpServer) {
     name: "application_workflow_repairs_list",
     description:
       "List application requests whose current approval step has no qualified candidate. Requires workflow audit and template management permissions.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: page,
     request: (query) => ({ path: "/company/application-requests/workflow-repairs", query }),
   })
   registerApiTool(server, {
     name: "application_requests_reassign_workflow_step",
     description: `Assign new candidate employees to the current approval step of a stuck application request. This does not decide the request. ${intentNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       application_id: applicationId,
       candidate_employee_ids: z.array(z.uuid()).min(1).max(20),
@@ -152,14 +154,14 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_templates_show",
     description: "Read one application template and its field schema.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { code: templateCode },
     request: ({ code }) => ({ path: `/company/application-templates/${segment(code)}` }),
   })
   registerApiTool(server, {
     name: "application_templates_create",
     description: `Create an application template. Requires application_template:manage. ${intentNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       code: z.string().min(1).max(200),
       ...templateBody,
@@ -170,7 +172,7 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_templates_update",
     description: `Replace an application template's name, category, description and field schema. Requires application_template:manage. ${intentNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: { code: templateCode, ...templateBody },
     request: ({ code, ...body }) => ({
       path: `/company/application-templates/${segment(code)}`,
@@ -181,7 +183,7 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_templates_delete",
     description: `Delete an application template. Requires application_template:manage. ${intentNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: { code: templateCode },
     request: ({ code }) => ({
       path: `/company/application-templates/${segment(code)}`,
@@ -192,14 +194,14 @@ export function registerApplicationTools(server: McpServer) {
     name: "application_templates_workflow_show",
     description:
       "Read the approval workflow of an application template and its revision. Requires application_template:manage.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { code: templateCode },
     request: ({ code }) => ({ path: `/company/application-templates/${segment(code)}/workflow` }),
   })
   registerApiTool(server, {
     name: "application_templates_workflow_save",
     description: `Replace the approval workflow of an application template at the revision you read. Steps use the shape returned by application_templates_workflow_show (key, name, approvers, approval_mode, conditions, rejection_behavior, ...); the API validates them. Requires application_template:manage. ${intentNote} After a revision conflict read again.`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       code: templateCode,
       expected_revision: z.number().int().nonnegative(),
@@ -214,14 +216,14 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "approval_delegations_list",
     description: "List approval delegations where I am the delegator or the delegate.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/approval-delegations" }),
   })
   registerApiTool(server, {
     name: "approval_delegations_create",
     description: `Delegate my approval qualification to an active employee for a period, optionally for one template. ${intentNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       delegate_employee_code: z.string().min(1).max(64),
       template_code: z.string().min(1).max(64).nullable().default(null),
@@ -233,7 +235,7 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "approval_delegations_revoke",
     description: `Revoke an approval delegation I created. ${intentNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: { delegation_id: positiveIntText.describe("Approval delegation number") },
     request: ({ delegation_id }) => ({
       path: `/company/approval-delegations/${segment(delegation_id)}`,

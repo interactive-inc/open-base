@@ -1,80 +1,97 @@
-import { systemWorkItemRules } from "@open-base/core/work/task/lib/system-work-item-rules"
+import { z } from "zod"
 import { SystemWorkChangeValue } from "@open-base/core/work/task/domain/values/system-work-change.value"
-import {
-  type SystemWorkResult,
-  type SystemWorkHandover,
-} from "@open-base/core/work/task/lib/system-work-result-rules"
-import {
-  systemWorkActorRules,
-  type SystemWorkActor,
-  type SystemWorkAuthentication,
-  type SystemWorkHuman,
-} from "@open-base/core/work/task/lib/system-work-actor-rules"
-import { restoreAuditEvent } from "@open-base/core/system/audit/lib/restore-audit-event"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"
+import { SystemWorkAuthenticationValue } from "@open-base/core/work/task/domain/values/system-work-authentication.value"
+import { SystemWorkHandoverValue } from "@open-base/core/work/task/domain/values/system-work-handover.value"
+import { SystemWorkResultValue } from "@open-base/core/work/task/domain/values/system-work-result.value"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkDigestValue } from "@open-base/core/work/task/domain/values/system-work-digest.value"
 
 const systemWorkAuditActions = Object.freeze({
-  create: SYSTEM_AUDIT_ACTIONS.systemWorkCreate,
-  accept: SYSTEM_AUDIT_ACTIONS.systemWorkAccept,
-  submit: SYSTEM_AUDIT_ACTIONS.systemWorkSubmit,
-  approve: SYSTEM_AUDIT_ACTIONS.systemWorkApprove,
-  return: SYSTEM_AUDIT_ACTIONS.systemWorkReturn,
-  request_handover: SYSTEM_AUDIT_ACTIONS.systemWorkRequestHandover,
-  accept_handover: SYSTEM_AUDIT_ACTIONS.systemWorkAcceptHandover,
-  decline_handover: SYSTEM_AUDIT_ACTIONS.systemWorkDeclineHandover,
-  cancel: SYSTEM_AUDIT_ACTIONS.systemWorkCancel,
+  create: new SystemAuditActionValue({ name: "systemWorkCreate" }).value,
+  accept: new SystemAuditActionValue({ name: "systemWorkAccept" }).value,
+  submit: new SystemAuditActionValue({ name: "systemWorkSubmit" }).value,
+  approve: new SystemAuditActionValue({ name: "systemWorkApprove" }).value,
+  return: new SystemAuditActionValue({ name: "systemWorkReturn" }).value,
+  request_handover: new SystemAuditActionValue({ name: "systemWorkRequestHandover" }).value,
+  accept_handover: new SystemAuditActionValue({ name: "systemWorkAcceptHandover" }).value,
+  decline_handover: new SystemAuditActionValue({ name: "systemWorkDeclineHandover" }).value,
+  cancel: new SystemAuditActionValue({ name: "systemWorkCancel" }).value,
 })
+
+const content = z
+  .string()
+  .trim()
+  .min(1)
+  .max(10000)
+  .transform((value) => value.replaceAll("\r\n", "\n"))
+
+const instant = z.iso.datetime().transform((value) => new Date(value).toISOString())
+
+const actor = z.custom<SystemWorkActorValue>((value) => value instanceof SystemWorkActorValue)
+
+/** 責任を負えるのは人だけに限る。 */
+const human = actor.refine((value) => value.isHuman)
+
+const schema = z.object({
+  id: z.uuid().lowercase(),
+  revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  commandId: z.uuid(),
+  requestDigest: z.string().regex(/^[0-9a-f]{64}$/),
+  action: z.enum([
+    "create",
+    "accept",
+    "submit",
+    "approve",
+    "return",
+    "request_handover",
+    "accept_handover",
+    "decline_handover",
+    "cancel",
+  ]),
+  title: z.string().trim().min(1).max(300),
+  instructions: content,
+  acceptanceCriteria: content,
+  dueAt: instant.nullable(),
+  previousRevisionId: z.uuid().nullable(),
+  createdBy: human,
+  createdAt: instant,
+  assignee: actor,
+  accountable: human,
+  state: z.enum(["offered", "active", "review_pending", "completed", "cancelled"]),
+  result: z
+    .custom<SystemWorkResultValue>((value) => value instanceof SystemWorkResultValue)
+    .nullable(),
+  handover: z
+    .custom<SystemWorkHandoverValue>((value) => value instanceof SystemWorkHandoverValue)
+    .nullable(),
+  actor,
+  authentication: z.custom<SystemWorkAuthenticationValue>(
+    (value) => value instanceof SystemWorkAuthenticationValue,
+  ),
+  recovery: z.boolean(),
+  reason: z.string().trim().min(1).max(1000),
+  recordedAt: instant,
+  auditEventId: z.uuid(),
+})
+
+type Props = z.output<typeof schema>
 
 type Transition = Readonly<{
   auditEventId: string
   command: unknown
-  actor: SystemWorkActor
-  authentication: SystemWorkAuthentication
+  actor: SystemWorkActorValue
+  authentication: SystemWorkAuthenticationValue
   now: Date
-  recipient?: SystemWorkActor
+  recipient?: SystemWorkActorValue
   recovery?: boolean
 }>
-
-function sameActor(left: SystemWorkActor, right: SystemWorkActor): boolean {
-  return (
-    left.accountId === right.accountId &&
-    left.principalId === right.principalId &&
-    left.kind === right.kind
-  )
-}
 
 function requiresStepUp(kind: SystemWorkChangeValue["action"]["kind"]): boolean {
   return kind !== "create" && kind !== "accept" && kind !== "submit"
 }
-
-type Props = Readonly<{
-  id: string
-  revision: number
-  commandId: string
-  requestDigest: string
-  action: keyof typeof systemWorkAuditActions
-  title: string
-  instructions: string
-  acceptanceCriteria: string
-  dueAt: string | null
-  previousRevisionId: string | null
-  createdBy: SystemWorkHuman
-  createdAt: string
-  assignee: SystemWorkActor
-  accountable: SystemWorkHuman
-  state: "active" | "offered" | "review_pending" | "completed" | "cancelled"
-  result: SystemWorkResult | null
-  handover: SystemWorkHandover | null
-  actor: SystemWorkActor
-  authentication: SystemWorkAuthentication
-  recovery: boolean
-  reason: string
-  recordedAt: string
-  auditEventId: string
-}>
 
 /** 依頼・成果・確認・責任者の引継ぎを、変更不能な版として保持する。 */
 export class SystemWorkItemEntity {
@@ -129,8 +146,8 @@ export class SystemWorkItemEntity {
     Object.freeze(this)
   }
 
-  static restore(input: unknown): SystemWorkItemEntity | SystemWorkItemError {
-    const parsed = systemWorkItemRules.schema.safeParse(input)
+  static restore(input: Props): SystemWorkItemEntity | SystemWorkItemError {
+    const parsed = schema.safeParse(input)
 
     if (!parsed.success) {
       return new SystemWorkItemError("invalid", parsed.error)
@@ -149,12 +166,8 @@ export class SystemWorkItemEntity {
       (value.state === "completed" && value.action !== "approve") ||
       (value.state === "cancelled" && value.action !== "cancel") ||
       ((value.state === "completed" || value.state === "cancelled") && value.handover !== null) ||
-      (value.actor.kind === "human" && value.authentication.credentialId !== null) ||
-      (value.actor.kind === "agent" &&
-        (value.authentication.credentialId === null ||
-          value.authentication.stepUpGrantId !== null)) ||
-      (requiresStepUp(value.action) &&
-        (value.actor.kind !== "human" || value.authentication.stepUpGrantId === null)) ||
+      !value.authentication.fits(value.actor) ||
+      (requiresStepUp(value.action) && !value.authentication.isSteppedUpBy(value.actor)) ||
       (value.recovery && value.action !== "request_handover")
     ) {
       return new SystemWorkItemError("invalid")
@@ -162,7 +175,7 @@ export class SystemWorkItemEntity {
 
     if (
       value.result !== null &&
-      (!sameActor(value.result.submittedBy, value.assignee) ||
+      (!value.result.submittedBy.equals(value.assignee) ||
         Date.parse(value.result.submittedAt) < Date.parse(value.createdAt) ||
         Date.parse(value.result.submittedAt) > Date.parse(value.recordedAt))
     ) {
@@ -171,7 +184,7 @@ export class SystemWorkItemEntity {
 
     if (
       value.handover !== null &&
-      (sameActor(value.handover.to, value.accountable) ||
+      (value.handover.to.equals(value.accountable) ||
         Date.parse(value.handover.requestedAt) < Date.parse(value.createdAt) ||
         Date.parse(value.handover.requestedAt) > Date.parse(value.recordedAt))
     ) {
@@ -180,9 +193,9 @@ export class SystemWorkItemEntity {
 
     if (
       value.state === "completed" &&
-      (!sameActor(value.actor, value.accountable) ||
-        value.actor.principalId === value.result?.submittedBy.principalId ||
-        value.actor.accountId === value.result?.submittedBy.accountId)
+      (!value.actor.equals(value.accountable) ||
+        value.result === null ||
+        value.actor.overlaps(value.result.submittedBy))
     ) {
       return new SystemWorkItemError("invalid")
     }
@@ -193,8 +206,8 @@ export class SystemWorkItemEntity {
         value.result !== null ||
         value.handover !== null ||
         value.createdAt !== value.recordedAt ||
-        !sameActor(value.actor, value.createdBy) ||
-        !sameActor(value.accountable, value.createdBy) ||
+        !value.actor.equals(value.createdBy) ||
+        !value.accountable.equals(value.createdBy) ||
         value.previousRevisionId === value.commandId)
     ) {
       return new SystemWorkItemError("invalid")
@@ -205,7 +218,7 @@ export class SystemWorkItemEntity {
       (value.state !== "active" ||
         value.result !== null ||
         value.handover !== null ||
-        !sameActor(value.actor, value.assignee))
+        !value.actor.equals(value.assignee))
     ) {
       return new SystemWorkItemError("invalid")
     }
@@ -216,7 +229,7 @@ export class SystemWorkItemEntity {
         value.result?.id !== value.commandId ||
         value.result.submittedAt !== value.recordedAt ||
         value.handover !== null ||
-        !sameActor(value.actor, value.assignee))
+        !value.actor.equals(value.assignee))
     ) {
       return new SystemWorkItemError("invalid")
     }
@@ -226,7 +239,7 @@ export class SystemWorkItemEntity {
       (value.state !== "active" ||
         value.result === null ||
         value.handover !== null ||
-        !sameActor(value.actor, value.accountable))
+        !value.actor.equals(value.accountable))
     ) {
       return new SystemWorkItemError("invalid")
     }
@@ -235,27 +248,27 @@ export class SystemWorkItemEntity {
       value.action === "request_handover" &&
       (value.handover?.id !== value.commandId ||
         value.handover.requestedAt !== value.recordedAt ||
-        !sameActor(value.actor, value.handover.requestedBy) ||
-        (!value.recovery && !sameActor(value.actor, value.accountable)))
+        !value.actor.equals(value.handover.requestedBy) ||
+        (!value.recovery && !value.actor.equals(value.accountable)))
     ) {
       return new SystemWorkItemError("invalid")
     }
 
     if (
       value.action === "accept_handover" &&
-      (value.handover !== null || !sameActor(value.actor, value.accountable))
+      (value.handover !== null || !value.actor.equals(value.accountable))
     ) {
       return new SystemWorkItemError("invalid")
     }
 
     if (
       value.action === "decline_handover" &&
-      (value.handover !== null || sameActor(value.actor, value.accountable))
+      (value.handover !== null || value.actor.equals(value.accountable))
     ) {
       return new SystemWorkItemError("invalid")
     }
 
-    if (value.action === "cancel" && !sameActor(value.actor, value.accountable)) {
+    if (value.action === "cancel" && !value.actor.equals(value.accountable)) {
       return new SystemWorkItemError("invalid")
     }
 
@@ -288,36 +301,30 @@ export class SystemWorkItemEntity {
 
   static async create(input: Transition): Promise<SystemWorkItemEntity | SystemWorkItemError> {
     const command = SystemWorkChangeValue.parse(input.command)
-    const actor = systemWorkActorRules.schema.safeParse(input.actor)
-
-    const authentication = systemWorkActorRules.systemWorkAuthenticationSchema.safeParse(
-      input.authentication,
-    )
 
     if (
       !command ||
       command.action.kind !== "create" ||
-      !actor.success ||
-      !authentication.success ||
       !Number.isSafeInteger(input.now.getTime()) ||
       input.now.getTime() < 0
     ) {
       return new SystemWorkItemError("invalid")
     }
 
-    const assignee = systemWorkActorRules.schema.safeParse(input.recipient)
-
-    if (!assignee.success || assignee.data.accountId !== command.action.assigneeAccountId) {
+    if (
+      input.recipient === undefined ||
+      input.recipient.accountId !== command.action.assigneeAccountId
+    ) {
       return new SystemWorkItemError("invalid")
     }
 
-    if (actor.data.kind !== "human") {
+    if (!input.actor.isHuman) {
       return new SystemWorkItemError("forbidden")
     }
 
     const requestDigest = await SystemWorkDigestValue.create({
       command: command.toRecord(),
-      actor: actor.data,
+      actor: input.actor.toRecord(),
     })
 
     if (requestDigest instanceof Error) {
@@ -335,15 +342,15 @@ export class SystemWorkItemEntity {
       acceptanceCriteria: command.action.acceptanceCriteria,
       dueAt: command.action.dueAt,
       previousRevisionId: command.action.previousRevisionId,
-      createdBy: actor.data,
+      createdBy: input.actor,
       createdAt: input.now.toISOString(),
-      assignee: assignee.data,
-      accountable: actor.data,
+      assignee: input.recipient,
+      accountable: input.actor,
       state: "offered",
       result: null,
       handover: null,
-      actor: actor.data,
-      authentication: authentication.data,
+      actor: input.actor,
+      authentication: input.authentication,
       recovery: false,
       reason: command.reason,
       recordedAt: input.now.toISOString(),
@@ -353,43 +360,31 @@ export class SystemWorkItemEntity {
 
   async transition(input: Transition): Promise<SystemWorkItemEntity | SystemWorkItemError> {
     const command = SystemWorkChangeValue.parse(input.command)
-    const actor = systemWorkActorRules.schema.safeParse(input.actor)
-
-    const authentication = systemWorkActorRules.systemWorkAuthenticationSchema.safeParse(
-      input.authentication,
-    )
 
     if (
       !command ||
       command.action.kind === "create" ||
-      !actor.success ||
-      !authentication.success ||
       !Number.isSafeInteger(input.now.getTime())
     ) {
       return new SystemWorkItemError("invalid")
     }
 
-    const previous = systemWorkItemRules.schema.parse(this)
-
     if (
-      !command.matchesRevision(previous) ||
-      previous.revision === Number.MAX_SAFE_INTEGER ||
-      input.now.getTime() < Date.parse(previous.recordedAt) ||
-      previous.state === "completed" ||
-      previous.state === "cancelled"
+      !command.matchesRevision(this) ||
+      this.revision === Number.MAX_SAFE_INTEGER ||
+      input.now.getTime() < Date.parse(this.recordedAt) ||
+      this.state === "completed" ||
+      this.state === "cancelled"
     ) {
       return new SystemWorkItemError("conflict")
     }
 
-    if (
-      requiresStepUp(command.action.kind) &&
-      (actor.data.kind !== "human" || authentication.data.stepUpGrantId === null)
-    ) {
+    if (requiresStepUp(command.action.kind) && !input.authentication.isSteppedUpBy(input.actor)) {
       return new SystemWorkItemError("forbidden")
     }
 
     if (
-      previous.handover !== null &&
+      this.handover !== null &&
       command.action.kind !== "accept_handover" &&
       command.action.kind !== "decline_handover" &&
       command.action.kind !== "cancel" &&
@@ -400,21 +395,33 @@ export class SystemWorkItemEntity {
 
     const requestDigest = await SystemWorkDigestValue.create({
       command: command.toRecord(),
-      actor: actor.data,
+      actor: input.actor.toRecord(),
     })
 
     if (requestDigest instanceof Error) {
       return requestDigest
     }
 
-    const next = {
-      ...previous,
-      revision: previous.revision + 1,
+    const next: Props = {
+      id: this.id,
+      revision: this.revision + 1,
       commandId: command.commandId,
-      action: command.action.kind,
       requestDigest: requestDigest.toString(),
-      actor: actor.data,
-      authentication: authentication.data,
+      action: command.action.kind,
+      title: this.title,
+      instructions: this.instructions,
+      acceptanceCriteria: this.acceptanceCriteria,
+      dueAt: this.dueAt,
+      previousRevisionId: this.previousRevisionId,
+      createdBy: this.createdBy,
+      createdAt: this.createdAt,
+      assignee: this.assignee,
+      accountable: this.accountable,
+      state: this.state,
+      result: this.result,
+      handover: this.handover,
+      actor: input.actor,
+      authentication: input.authentication,
       recovery: false,
       reason: command.reason,
       recordedAt: input.now.toISOString(),
@@ -423,11 +430,11 @@ export class SystemWorkItemEntity {
 
     switch (command.action.kind) {
       case "accept":
-        if (!sameActor(actor.data, previous.assignee)) {
+        if (!input.actor.equals(this.assignee)) {
           return new SystemWorkItemError("forbidden")
         }
 
-        if (previous.state !== "offered") {
+        if (this.state !== "offered") {
           return new SystemWorkItemError("conflict")
         }
 
@@ -435,33 +442,27 @@ export class SystemWorkItemEntity {
 
         break
       case "submit": {
-        if (!sameActor(actor.data, previous.assignee)) {
+        if (!input.actor.equals(this.assignee)) {
           return new SystemWorkItemError("forbidden")
         }
 
-        if (previous.state !== "active") {
+        if (this.state !== "active") {
           return new SystemWorkItemError("conflict")
         }
 
-        const digest = await SystemWorkDigestValue.create({
-          workItemId: previous.id,
-          acceptanceCriteria: previous.acceptanceCriteria,
-          instructions: previous.instructions,
-          resultId: command.commandId,
-          ...command.action.result,
+        const result = await SystemWorkResultValue.submit(this, {
+          summary: command.action.result.summary,
+          evidence: command.action.result.evidence,
+          id: command.commandId,
+          submittedAt: input.now.toISOString(),
+          submittedBy: input.actor,
         })
 
-        if (digest instanceof Error) {
-          return digest
+        if (result instanceof Error) {
+          return result
         }
 
-        next.result = {
-          id: command.commandId,
-          ...command.action.result,
-          digest: digest.toString(),
-          submittedAt: input.now.toISOString(),
-          submittedBy: actor.data,
-        }
+        next.result = result
 
         next.state = "review_pending"
 
@@ -469,23 +470,19 @@ export class SystemWorkItemEntity {
       }
       case "approve":
       case "return":
-        if (!sameActor(actor.data, previous.accountable)) {
+        if (!input.actor.equals(this.accountable)) {
           return new SystemWorkItemError("forbidden")
         }
 
         if (
-          previous.state !== "review_pending" ||
-          previous.result?.id !== command.action.resultId ||
-          previous.result.digest !== command.action.resultDigest
+          this.state !== "review_pending" ||
+          this.result === null ||
+          !this.result.isReviewedAs(command.action)
         ) {
           return new SystemWorkItemError("conflict")
         }
 
-        if (
-          command.action.kind === "approve" &&
-          (actor.data.accountId === previous.result.submittedBy.accountId ||
-            actor.data.principalId === previous.result.submittedBy.principalId)
-        ) {
+        if (command.action.kind === "approve" && input.actor.overlaps(this.result.submittedBy)) {
           return new SystemWorkItemError("forbidden")
         }
 
@@ -493,52 +490,56 @@ export class SystemWorkItemEntity {
 
         break
       case "request_handover": {
-        if (!sameActor(actor.data, previous.accountable) && input.recovery !== true) {
+        if (!input.actor.equals(this.accountable) && input.recovery !== true) {
           return new SystemWorkItemError("forbidden")
         }
 
-        const recipient = systemWorkActorRules.schema.safeParse(input.recipient)
-
         if (
-          !recipient.success ||
-          recipient.data.kind !== "human" ||
-          recipient.data.accountId !== command.action.toAccountId ||
-          sameActor(recipient.data, previous.accountable)
+          input.recipient === undefined ||
+          !input.recipient.isHuman ||
+          input.recipient.accountId !== command.action.toAccountId ||
+          input.recipient.equals(this.accountable)
         ) {
           return new SystemWorkItemError("invalid")
         }
 
-        next.handover = {
+        const handover = SystemWorkHandoverValue.restore({
           id: command.commandId,
-          to: { ...recipient.data, kind: "human" },
-          requestedBy: { ...actor.data, kind: "human" },
+          to: input.recipient,
+          requestedBy: input.actor,
           requestedAt: input.now.toISOString(),
           reason: command.reason,
+        })
+
+        if (handover instanceof Error) {
+          return handover
         }
 
-        next.recovery = previous.handover !== null || !sameActor(actor.data, previous.accountable)
+        next.handover = handover
+
+        next.recovery = this.handover !== null || !input.actor.equals(this.accountable)
 
         break
       }
       case "accept_handover":
       case "decline_handover":
-        if (previous.handover === null || previous.handover.id !== command.action.handoverId) {
+        if (this.handover === null || this.handover.id !== command.action.handoverId) {
           return new SystemWorkItemError("conflict")
         }
 
-        if (!sameActor(actor.data, previous.handover.to)) {
+        if (!input.actor.equals(this.handover.to)) {
           return new SystemWorkItemError("forbidden")
         }
 
         if (command.action.kind === "accept_handover") {
-          next.accountable = previous.handover.to
+          next.accountable = this.handover.to
         }
 
         next.handover = null
 
         break
       case "cancel":
-        if (!sameActor(actor.data, previous.accountable)) {
+        if (!input.actor.equals(this.accountable)) {
           return new SystemWorkItemError("forbidden")
         }
 
@@ -551,33 +552,23 @@ export class SystemWorkItemEntity {
     return SystemWorkItemEntity.restore(next)
   }
 
-  async matches(command: unknown, actor: SystemWorkActor): Promise<boolean> {
+  async matches(command: unknown, actor: SystemWorkActorValue): Promise<boolean> {
     const change = SystemWorkChangeValue.parse(command)
 
     if (!change) {
       return false
     }
 
-    const digest = await SystemWorkDigestValue.create({ command: change.toRecord(), actor })
+    const digest = await SystemWorkDigestValue.create({
+      command: change.toRecord(),
+      actor: actor.toRecord(),
+    })
 
     return digest instanceof SystemWorkDigestValue && digest.toString() === this.requestDigest
   }
 
   async verifyResult(): Promise<boolean> {
-    if (this.result === null) {
-      return true
-    }
-
-    const digest = await SystemWorkDigestValue.create({
-      workItemId: this.id,
-      acceptanceCriteria: this.acceptanceCriteria,
-      instructions: this.instructions,
-      resultId: this.result.id,
-      summary: this.result.summary,
-      evidence: this.result.evidence,
-    })
-
-    return digest instanceof SystemWorkDigestValue && digest.toString() === this.result.digest
+    return this.result === null || this.result.isFor(this)
   }
 
   /** 消せる作業か。成果を承認した作業は、承認の記録を残すため消さない。 */
@@ -585,8 +576,8 @@ export class SystemWorkItemEntity {
     return this.state !== "completed"
   }
 
-  audit(before: SystemWorkItemEntity | null): SystemAuditEventProps | Error {
-    return restoreAuditEvent({
+  audit(before: SystemWorkItemEntity | null): SystemAuditEventValue | Error {
+    return SystemAuditEventValue.restore({
       eventId: this.auditEventId,
       actorAccountId: this.actor.accountId,
       action: systemWorkAuditActions[this.action],

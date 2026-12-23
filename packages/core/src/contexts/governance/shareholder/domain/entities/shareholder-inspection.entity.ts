@@ -1,5 +1,5 @@
 import { type ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
-import { ShareholderInspectionValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
+import type { ShareholderInspectionValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
 
 /** 請求の版を記録するときに読む、会社の今日と要求の主体。 */
 type ShareholderInspectionContext = Readonly<{
@@ -9,21 +9,8 @@ type ShareholderInspectionContext = Readonly<{
 }>
 
 type Props = Readonly<{
-  id: string
-  baseRevision: number
-  requester: { type: "other" | "shareholder" | "creditor"; name: string }
-  kinds: ("inspection" | "copy")[]
-  statedReason: string
-  receivedOn: string
-  status: "received" | "complied" | "refused"
-  respondedOn: string | null
-  refusalReason:
-    | "purpose_other_than_rights"
-    | "obstruction_or_common_interest"
-    | "selling_information"
-    | "sold_information_within_two_years"
-    | null
-  note: string | null
+  /** 利用者が送った版。 */
+  version: ShareholderInspectionValue
 }>
 
 /**
@@ -32,86 +19,72 @@ type Props = Readonly<{
  * しない。
  */
 export class ShareholderInspectionEntity {
-  readonly id
-  readonly baseRevision
-  readonly requester
-  readonly kinds
-  readonly statedReason
-  readonly receivedOn
-  readonly status
-  readonly respondedOn
-  readonly refusalReason
-  readonly note
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.requester = props.requester
-    this.kinds = props.kinds
-    this.statedReason = props.statedReason
-    this.receivedOn = props.receivedOn
-    this.status = props.status
-    this.respondedOn = props.respondedOn
-    this.refusalReason = props.refusalReason
-    this.note = props.note
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
-  static change(
-    previous: ShareholderInspectionValue | null,
-    input: ShareholderInspectionValue,
+  static open(
+    command: ShareholderInspectionValue,
     context: ShareholderInspectionContext,
   ): ShareholderInspectionEntity | ApplicationError {
-    const next = new ShareholderInspectionValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("shareholder_inspection_revision_conflict")
     }
 
-    if (previous) {
-      if (previous.status !== "received") {
-        return new ConflictError("shareholder_inspection_closed")
-      }
+    return ShareholderInspectionEntity.answered(command, context)
+  }
 
-      if (
-        JSON.stringify(previous.requester) !== JSON.stringify(next.requester) ||
-        JSON.stringify(previous.kinds) !== JSON.stringify(next.kinds) ||
-        previous.stated_reason !== next.stated_reason ||
-        previous.received_on !== next.received_on
-      ) {
-        return new ConflictError("shareholder_inspection_content_fixed")
-      }
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  change(
+    command: ShareholderInspectionValue,
+    context: ShareholderInspectionContext,
+  ): ShareholderInspectionEntity | ApplicationError {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("shareholder_inspection_revision_conflict")
     }
 
-    if (next.received_on > context.today) {
+    if (this.version.status !== "received") {
+      return new ConflictError("shareholder_inspection_closed")
+    }
+
+    if (!command.hasSameRequest(this.version)) {
+      return new ConflictError("shareholder_inspection_content_fixed")
+    }
+
+    return ShareholderInspectionEntity.answered(command, context)
+  }
+
+  /** どの版でも、受け付けた日と対応した日を今日までにし、拒んだ記録を人の本人に限る。 */
+  private static answered(
+    command: ShareholderInspectionValue,
+    context: ShareholderInspectionContext,
+  ): ShareholderInspectionEntity | ApplicationError {
+    if (command.received_on > context.today) {
       return new ConflictError("shareholder_inspection_received_in_future")
     }
 
-    if (next.responded_on !== null) {
-      if (next.responded_on < next.received_on) {
-        return new ConflictError("shareholder_inspection_responded_before_received")
-      }
-
-      if (next.responded_on > context.today) {
-        return new ConflictError("shareholder_inspection_responded_in_future")
-      }
+    if (command.responded_on !== null && command.responded_on < command.received_on) {
+      return new ConflictError("shareholder_inspection_responded_before_received")
     }
 
-    if (next.status === "refused" && !context.decidedByHuman) {
+    if (command.responded_on !== null && command.responded_on > context.today) {
+      return new ConflictError("shareholder_inspection_responded_in_future")
+    }
+
+    if (command.status === "refused" && !context.decidedByHuman) {
       return new ForbiddenError("shareholder_human_decision_required")
     }
 
-    return new ShareholderInspectionEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      requester: next.requester,
-      kinds: next.kinds,
-      statedReason: next.stated_reason,
-      receivedOn: next.received_on,
-      status: next.status,
-      respondedOn: next.responded_on,
-      refusalReason: next.refusal_reason,
-      note: next.note,
-    })
+    return new ShareholderInspectionEntity({ version: command })
   }
 }

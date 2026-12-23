@@ -1,11 +1,11 @@
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
 
 /** 版の履歴の一件。訂正のために足した版は、訂正先の版の番号を持つ。 */
-type AssignmentRevision = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
+type AssignmentRevision = CompanyResourceDraft & Readonly<{ correctsRevision?: number | null }>
 
 type AssignmentSegment = Readonly<
   Pick<
@@ -87,7 +87,7 @@ export class CompanyAssignmentResourceTimelineValue {
     const segments: AssignmentSegment[] = []
 
     try {
-      const employeeId = restoreOpaqueWorkforceId(
+      const employeeId = WorkforceIdValue.restoreOpaque(
         "employee",
         typeof owner === "string" ? owner : "",
       )
@@ -107,11 +107,11 @@ export class CompanyAssignmentResourceTimelineValue {
 
         segments.push({
           employeeId,
-          employmentId: restoreOpaqueWorkforceId(
+          employmentId: WorkforceIdValue.restoreOpaque(
             "employment",
             entry[1].readText("employmentId") ?? "",
           ),
-          organizationUnitId: restoreOpaqueWorkforceId(
+          organizationUnitId: WorkforceIdValue.restoreOpaque(
             "organization_unit",
             entry[1].readText("organizationUnitId") ?? "",
           ),

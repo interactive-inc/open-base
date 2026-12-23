@@ -1,6 +1,7 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { FixedAssetRunEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
+import { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -425,8 +426,8 @@ test("確かめた後に期間を締めるか特例の上限に達したら、�
   const planned = async (id: string) => {
     const candidates = await new FixedAssetRepository(context).candidates("2027-10", 20)
     const plan = FixedAssetRunEntity.plan(
-      { ...run("2027-10"), expected_revision: 0 },
-      candidates.filter((candidate) => candidate.snapshot.id === id),
+      new FixedAssetRunChangeValue({ ...run("2027-10"), expected_revision: 0 }),
+      candidates.filter((candidate) => candidate.asset.id === id),
       { journalEntryId: null, smeUsedYen: 0, remaining: false },
     )
     if (plan instanceof ApplicationError) {

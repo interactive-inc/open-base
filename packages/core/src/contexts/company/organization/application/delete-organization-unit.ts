@@ -2,7 +2,6 @@ import type { OrganizationWorkforceChangeRepository } from "@open-base/core/comp
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOrganizationChangeOperationId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
 import { FingerprintOrganizationUnitCommandService } from "@open-base/core/company/organization/domain/services/fingerprint-organization-unit-command.service"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
@@ -16,7 +15,7 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 type Deps = Readonly<{
   organizationWorkforceChangeRepository: OrganizationWorkforceChangeRepository
@@ -43,7 +42,7 @@ export class DeleteOrganizationUnit {
 
   async execute(props: Props): Promise<{ replayed: boolean } | CompanyOperationError> {
     if (
-      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !props.actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
       !props.actor.hasPermission("org:write")
     ) {
       return new CompanyForbiddenError()
@@ -57,7 +56,7 @@ export class DeleteOrganizationUnit {
       return new CompanyValidationError("確認した組織版と日付が必要です", "invalid_change")
     }
 
-    const operationId = restoreOrganizationChangeOperationId(props.operationId)
+    const operationId = OrganizationWorkforceChangeEntity.operationIdOf(props.operationId)
 
     if (operationId instanceof Error) {
       return operationId
@@ -183,7 +182,7 @@ export class DeleteOrganizationUnit {
 
     const validation = await this.deps.validator.execute({ change })
 
-    if (validation.kind === "conflict" || validation.kind === "operation_conflict") {
+    if (validation.kind === "conflict") {
       const replay = await this.deps.organizationWorkforceChangeRepository.find({
         operationId,
         requestFingerprint,

@@ -1,5 +1,6 @@
 import { ApplicationError, UnprocessableError } from "@open-base/core/lib/errors"
 import { z } from "zod"
+import type { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
 import { ReviewEvaluationPolicyValue } from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
 
 /** 評価制度は値オブジェクトが確かめる。省いたときは標準の制度になる。 */
@@ -19,32 +20,21 @@ const policySchema = z
   })
 
 const date = z.iso.date()
-const cycleSchema = z.strictObject({
+const schema = z.strictObject({
   id: z.uuid().lowercase(),
   name: z.string().trim().min(1).max(200),
-  starts_on: date,
-  ends_on: date,
-  evaluation_policy: policySchema,
-  goals_procedure_key: z.string().min(1),
-  evaluation_procedure_key: z.string().min(1),
-  created_by_account_id: z.uuid(),
-  created_at: z.iso.datetime(),
+  startsOn: date,
+  endsOn: date,
+  evaluationPolicy: policySchema,
+  goalsProcedureKey: z.string().min(1),
+  evaluationProcedureKey: z.string().min(1),
+  createdByAccountId: z.uuid(),
+  createdAt: z.iso.datetime(),
 })
-type Props = Readonly<{
-  id: string
-  name: string
-  startsOn: string
-  endsOn: string
-  evaluationPolicy: {
-    version: 1
-    scale: { value: number; label: string }[]
-    sections: { key: string; name: string; weight: number }[]
-  }
-  goalsProcedureKey: string
-  evaluationProcedureKey: string
-  createdByAccountId: string
-  createdAt: string
-}>
+type Props = z.output<typeof schema>
+
+/** 確かめる前の内容。評価制度は省くと標準の制度になる。 */
+type Fields = Readonly<z.input<typeof schema>>
 
 /** 一つの評価期間と、その期間で固定する二つの承認規程への参照。 */
 export class ReviewCycleEntity {
@@ -70,23 +60,18 @@ export class ReviewCycleEntity {
     this.createdAt = props.createdAt
     Object.freeze(this)
   }
-  static create(input: unknown): ReviewCycleEntity | UnprocessableError {
-    const parsed = cycleSchema.safeParse(input)
+  static create(input: Fields): ReviewCycleEntity | UnprocessableError {
+    const parsed = schema.safeParse(input)
 
-    if (!parsed.success || parsed.data.starts_on > parsed.data.ends_on) {
+    if (!parsed.success || parsed.data.startsOn > parsed.data.endsOn) {
       return new UnprocessableError("invalid_review_period")
     }
 
-    return new ReviewCycleEntity({
-      id: parsed.data.id,
-      name: parsed.data.name,
-      startsOn: parsed.data.starts_on,
-      endsOn: parsed.data.ends_on,
-      evaluationPolicy: parsed.data.evaluation_policy.terms(),
-      goalsProcedureKey: parsed.data.goals_procedure_key,
-      evaluationProcedureKey: parsed.data.evaluation_procedure_key,
-      createdByAccountId: parsed.data.created_by_account_id,
-      createdAt: parsed.data.created_at,
-    })
+    return new ReviewCycleEntity(parsed.data)
+  }
+
+  /** 段階の承認で使う手続きの鍵。 */
+  procedureKeyOf(phase: ReviewPhaseValue): string {
+    return phase.value === "goals" ? this.goalsProcedureKey : this.evaluationProcedureKey
   }
 }

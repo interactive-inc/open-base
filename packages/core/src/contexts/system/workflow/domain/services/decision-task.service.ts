@@ -1,44 +1,20 @@
+import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { DecisionTaskCandidateEntity } from "@open-base/core/system/workflow/domain/entities/decision-task-candidate.entity"
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import type { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
-
-type StartSystemProcedureTaskCandidate = Readonly<{
-  accountId: AccountId
-  source: "primary" | "escalation"
-  evidenceContext: string
-  evidenceKind: string
-  evidenceId: string
-  evidenceVersion: string
-  eligibilityDigest: ProposalDigest
-  eligibleFrom: Date | null
-  resolvedAt: Date
-}>
-
-export type StartSystemProcedureTask = Readonly<{
-  key: string
-  requiredApprovals: number
-  requiredParticipants?: number
-  negativeDecisionRule?: "any-reject" | "approval-impossible"
-  delegationPolicy?: "allowed" | "forbidden"
-  returnPolicy?: "allowed" | "forbidden"
-  openedAt: Date
-  dueAt: Date | null
-  candidates: ReadonlyArray<StartSystemProcedureTaskCandidate>
-  excludedAccountIds: ReadonlyArray<AccountId>
-}>
+import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 
 export class DecisionTaskService {
   /** 解決済み候補を検証し、一つのSystem判断Taskへ変換する。 */
   create(
     input: Readonly<{
-      task: StartSystemProcedureTask
+      task: ResolvedDecisionTask
       caseId: SystemCaseEntity["id"]
       createdByAccountId: AccountId
-      proposalDigest: ProposalDigest
+      proposalDigest: ProposalDigestValue["value"]
       round?: number
     }>,
   ): SystemDecisionTaskBundle | InvalidSystemWorkflowError {

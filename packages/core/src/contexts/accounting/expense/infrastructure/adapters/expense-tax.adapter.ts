@@ -1,7 +1,6 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
-import type { ExpenseSupplier } from "@open-base/core/accounting/expense/lib/expense-tax-rules"
 import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
 import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/tax-calculator"
 import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/tax-registrations"
@@ -13,8 +12,15 @@ type Props = Readonly<{
 }>
 
 type TaxGroups = ReadonlyArray<
-  Readonly<{ kind: string; lines: readonly number[]; tax_minor: number; total_minor: number }>
+  Readonly<{ kind: string; lines: readonly number[]; total_minor: number }>
 >
+
+type Supplier = Readonly<{
+  status: "registered" | "unregistered"
+  registration_number: string | null
+  basis: "profile" | "receipt"
+  profile: { id: string; revision: number } | null
+}>
 
 type Period = Readonly<{ starts_on: string; prior_inclusive_minor: number }>
 
@@ -68,7 +74,7 @@ export class ExpenseTaxAdapter {
    * 領収書に登録番号があるときだけ登録のある相手とする。取引先の登録情報があれば、支払った日の登録と
    * 番号が一致することを確かめる。
    */
-  private async supplierOf(expense: ExpenseChangeValue): Promise<ExpenseSupplier | ConflictError> {
+  private async supplierOf(expense: ExpenseChangeValue): Promise<Supplier | ConflictError> {
     const number = expense.payee.registration_number
     const counterparty = expense.payee.counterparty
 
@@ -111,28 +117,12 @@ export class ExpenseTaxAdapter {
         return new ConflictError("expense_tax_invalid", undefined, { cause: result })
       }
 
-      if (this.reproduces(result.groups, expense.lines)) {
+      if (expense.statesTaxOf(result.groups)) {
         return { ...result, price_basis: "inclusive" as const }
       }
     }
 
     return new ConflictError("expense_tax_mismatch")
-  }
-
-  /** 領収書に書かれた税額が、税率ごとに一回だけ端数処理した税額と一致するか。書かれていない組は問わない。 */
-  private reproduces(groups: TaxGroups, lines: ExpenseChangeValue["lines"]) {
-    return groups.every((group) => {
-      const values = group.lines.map((index) => lines[index]?.stated_tax_minor ?? null)
-
-      if (values.every((value) => value === null)) {
-        return true
-      }
-
-      return (
-        values.every((value) => value !== null) &&
-        values.reduce((sum: number, value) => sum + (value ?? 0), 0) === group.tax_minor
-      )
-    })
   }
 
   /** 支払った日を含む課税期間の初日と、その期間に同じ取引先へ立て替えた他の経費の合計。 */
@@ -159,7 +149,7 @@ export class ExpenseTaxAdapter {
 
   private deductionsOf(
     expense: ExpenseChangeValue,
-    supplier: ExpenseSupplier,
+    supplier: Supplier,
     groups: TaxGroups,
     period: Period | null,
   ) {

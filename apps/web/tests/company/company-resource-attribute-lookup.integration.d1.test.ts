@@ -2,8 +2,10 @@ import { createLocalD1Database } from "@tests/system/create-local-d1-database.te
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import type { CompanyResourceQuery } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import type { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+
+type CompanyResourceQuery = Parameters<ReadCompanyResources["findMany"]>[0]
 
 const ORGANIZATION_ID = "01900000-0000-7000-8000-0000000000aa"
 const AUTUMN = CalendarDateValue.restore("2026-09-01")

@@ -1,13 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ClientProjectEntity } from "@open-base/core/work/project/domain/entities/client-project.entity"
-import {
-  ClientProjectRepository,
-  type ClientProjectSnapshot,
-} from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
+import type { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
+import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 
 type Props = Readonly<{
-  command: ClientProjectSnapshot
+  command: ClientProjectChangeValue
   key: string
 }>
 
@@ -22,15 +19,16 @@ export class ReadAddedProjectReferences {
 
   async execute(props: Props) {
     const repository = new ClientProjectRepository(this.c)
+    const none = { customerId: null, offeringId: null, objective: null, allocation: null }
 
     if (await repository.replay(props.key, props.command)) {
-      return ClientProjectEntity.noReferences
+      return none
     }
 
     const previous = await repository.load(props.command)
 
     return previous instanceof ApplicationError
-      ? ClientProjectEntity.noReferences
-      : ClientProjectEntity.addedReferences(previous, props.command)
+      ? none
+      : props.command.referencesAddedTo(previous?.version ?? null)
   }
 }

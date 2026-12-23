@@ -1,25 +1,9 @@
 import type { EmployeeProfileRepository } from "@open-base/core/company/change/infrastructure/repositories/employee-profile.repository"
-import type { EmployeeProfileVersion } from "@open-base/core/company/change/lib/employee-profile-version"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  EmployeeProfileChangeEntity,
-  type EmployeeProfileUpdateInput,
-} from "@open-base/core/company/change/domain/entities/employee-profile-change.entity"
-import {
-  CompanyForbiddenError,
-  type CompanyOperationError,
-} from "@open-base/core/company/kernel/domain/errors"
+import { EmployeeProfileChangeEntity } from "@open-base/core/company/change/domain/entities/employee-profile-change.entity"
+import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-
-type EmployeeProfileUpdateResult = Readonly<{
-  employeeId: string
-  employeeCode: string | null
-  officialName: string
-  phone: string | null
-  profile: EmployeeProfileVersion
-  replayed: boolean
-}>
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 type Deps = Readonly<{
   employeeProfileRepository: EmployeeProfileRepository
@@ -27,7 +11,12 @@ type Deps = Readonly<{
 
 type Props = Readonly<{
   commandId: string
-  profile: EmployeeProfileUpdateInput["profile"]
+  profile: Readonly<{
+    employeeId: string
+    organizationRevision: number
+    personRevision: number
+    effectiveOn: string
+  }>
   reason: string
   phone: string | null
   actor: CompanyActorValue
@@ -42,9 +31,9 @@ export class UpdateEmployeePhone {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<EmployeeProfileUpdateResult | CompanyOperationError> {
+  async execute(props: Props) {
     if (
-      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !props.actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
       props.actor.employeeId !== props.profile.employeeId
     ) {
       return new CompanyForbiddenError()

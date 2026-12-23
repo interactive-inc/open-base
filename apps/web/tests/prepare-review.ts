@@ -1,5 +1,5 @@
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { expect } from "vitest"
 import type { employedApiFixture } from "@tests/employed-api"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
@@ -96,7 +96,7 @@ export async function prepareReview(
     | "privacy_erasure",
 ) {
   const employees = await new RevisionFixture({ database: fixture.database }).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employee"],
     ids: fixture.people.map((person) => person.employeeId),
   })

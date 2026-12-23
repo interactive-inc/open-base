@@ -4,8 +4,8 @@ import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastr
 import type { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
-import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
+import type { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 
 type Deps = Readonly<{
   reviewCycleRepository: ReviewCycleRepository
@@ -22,7 +22,7 @@ type Props = Readonly<{
   evaluation_workflow: unknown
   evaluation_policy?: unknown
 
-  command: ReviewCommand
+  command: ReviewCommandValue
   session: ReviewSession
 }>
 
@@ -41,13 +41,13 @@ export class CreateReviewCycle {
     const cycle = ReviewCycleEntity.create({
       id: props.id,
       name: props.name,
-      starts_on: props.starts_on,
-      ends_on: props.ends_on,
-      evaluation_policy: props.evaluation_policy,
-      goals_procedure_key: `review_${props.id.replaceAll("-", "")}_goals`,
-      evaluation_procedure_key: `review_${props.id.replaceAll("-", "")}_evaluation`,
-      created_by_account_id: props.session.actor.accountId,
-      created_at: props.session.now().toISOString(),
+      startsOn: props.starts_on,
+      endsOn: props.ends_on,
+      evaluationPolicy: props.evaluation_policy,
+      goalsProcedureKey: `review_${props.id.replaceAll("-", "")}_goals`,
+      evaluationProcedureKey: `review_${props.id.replaceAll("-", "")}_evaluation`,
+      createdByAccountId: props.session.actor.accountId,
+      createdAt: props.session.now().toISOString(),
     })
 
     if (cycle instanceof ApplicationError) {

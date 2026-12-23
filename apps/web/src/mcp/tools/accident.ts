@@ -1,9 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { accidentInputSchema, accidentReportInputSchema } from "@/api/http/safety/accident-input"
+import { accidentInputSchema } from "@/api/http/safety/accident-input"
+import { accidentReportInputSchema } from "@/api/http/safety/accident-report-input"
 
 /** 労働災害の記録と、労働者死傷病報告を出した記録。報告そのものは出さない。 */
 export function registerAccidentTools(server: McpServer) {
@@ -17,14 +18,14 @@ export function registerAccidentTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/safety/accidents", { query })),
   )
   server.tool(
     "accident_save",
     "Record a work accident only with explicit user intent. Write only the facts the user gives, and never write the name or body part of an injury or illness; keep those in the original document. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: accidentInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/safety/accidents", {
@@ -44,14 +45,14 @@ export function registerAccidentTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/safety/accidents/reports", { query })),
   )
   server.tool(
     "accident_report_save",
     "Record that a report of work accidents was filed with the authority, only with explicit user intent. This tool does not file the report. A without_delay report names one accident; a quarterly report names accidents of the same quarter. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: accidentReportInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/safety/accidents/reports", {

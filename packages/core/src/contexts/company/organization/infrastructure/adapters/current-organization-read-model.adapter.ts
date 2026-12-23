@@ -1,18 +1,13 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/read-company-snapshot-employees.adapter"
-import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { WorkforceStateProps } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
-import type {
-  EmployeeId,
-  OrganizationUnitId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
-import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
-import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
-import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/lib/read-organization-workforce-state"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
+import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-state"
 import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 
 type CurrentOrganizationAssignment = {
   departmentCode: string
@@ -60,7 +55,7 @@ type EmployeeDirectoryRow = Readonly<{
   officialName: string
 }>
 
-function activeStatus(state: WorkforceStateProps): "active" | "leave" | null {
+function activeStatus(state: WorkforceStateValue): "active" | "leave" | null {
   if (state.status === "ACTIVE") {
     return "active"
   }
@@ -87,11 +82,9 @@ export class CurrentOrganizationReadModelAdapter {
         return businessDate
       }
 
-      const snapshot = await new ReadOrganizationWorkforceState({
-        organization: new ReadOrganizationUnits(this.c),
-        workforce: new ReadOrganizationWorkforceSnapshot(this.c),
-        reporting: new CompanyReportingRelationsReadAdapter(this.c),
-      }).execute({ asOf: CalendarDateValue.restore(businessDate) })
+      const snapshot = await new ReadOrganizationWorkforceState(this.c).execute({
+        asOf: CalendarDateValue.restore(businessDate),
+      })
 
       if (snapshot.kind !== "found") {
         return new CompanyUnavailableError(

@@ -1,16 +1,16 @@
 import { InvalidIamRoleError } from "@open-base/core/system/authorization/domain/errors"
-import {
-  type IamRoleId,
-  iamRoleIdSchema,
-  iamRoleKeySchema,
-} from "@open-base/core/system/authorization/lib/iam-role"
+import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 import { z } from "zod"
 
 const propsSchema = z
   .object({
-    id: iamRoleIdSchema,
-    key: iamRoleKeySchema,
+    id: z.uuid().brand<"IamRoleId">(),
+    key: z
+      .string()
+      .min(3)
+      .max(100)
+      .regex(/^[a-z][a-z0-9_-]*(?::[a-z0-9][a-z0-9_-]*)+$/),
     kind: z.enum(["managed", "custom"]),
     resourceType: z.string().min(3).max(100).nullable().default(null),
     name: z.string().min(1).max(100),

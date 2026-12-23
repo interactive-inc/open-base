@@ -16,7 +16,7 @@ const command = {
 } as const
 
 function fake() {
-  const saved = new Map<string, ReturnType<typeof OpportunityRepository.revisionOf>>()
+  const saved = new Map<string, OpportunityEntity>()
   const deps = {
     opportunityRepository: repositoryFake(OpportunityRepository, {
       load: async (_id: string, key: string) => ({
@@ -24,8 +24,8 @@ function fake() {
         latest: [...saved.values()].at(-1) ?? null,
       }),
       save: async (opportunity: OpportunityEntity, key: string) => {
-        saved.set(key, OpportunityRepository.revisionOf(opportunity))
-        return { id: opportunity.id, revision: opportunity.expectedRevision + 1 }
+        saved.set(key, opportunity)
+        return { id: opportunity.id, revision: opportunity.revision }
       },
     }),
   }

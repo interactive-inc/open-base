@@ -1,4 +1,4 @@
-import type { AppType } from "web/app"
+import type { app } from "web/app"
 import { hc } from "hono/client"
 import { resolveBaseUrl } from "@/lib/config/resolve-base-url"
 import { SettingsFile } from "@/lib/config/settings-file"
@@ -50,5 +50,5 @@ export async function createClient(baseUrlOverride?: string | null) {
     headers.Authorization = `Bearer ${tokens.token}`
   }
 
-  return hc<AppType>(apiBaseUrl(baseUrl), { headers, fetch: toFetchOrThrow() })
+  return hc<typeof app>(apiBaseUrl(baseUrl), { headers, fetch: toFetchOrThrow() })
 }

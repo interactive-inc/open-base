@@ -1,18 +1,30 @@
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { factory } from "@/api/http/factory"
-import {
-  DEFAULT_LIST_LIMIT,
-  MAX_LIST_LIMIT,
-  MAX_LIST_OFFSET,
-  toBoundedInt,
-} from "@/lib/to-bounded-int"
+import { toListPage } from "@/lib/to-list-page"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { InternalError, UnauthorizedError } from "@/lib/errors"
-import { zAppApplicationMineList } from "@/api/http/company/response-schemas"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
 import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
+import { z } from "zod"
+
+/** 本人の申請一覧（GET /application-requests/me）の 1 件。template_id と payload を含む。 */
+const zAppApplicationMineItem = z.object({
+  id: z.number().nullable(),
+  template_id: z.number(),
+  template_name: z.string(),
+  status: z.enum(["pending", "approved", "rejected"]),
+  current_step: z.string().nullable(),
+  payload: z.unknown(),
+  created_at: z.string(),
+})
+
+/** 本人の申請一覧（GET /application-requests/me）のレスポンス。 */
+const zAppApplicationMineList = z.object({
+  data: z.array(zAppApplicationMineItem),
+  total: z.number(),
+})
 
 // @authorization owner - 本人のリソースに限定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
@@ -20,17 +32,9 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   if (session === null) {
     throw new UnauthorizedError()
   }
-  const limit = toBoundedInt({
-    raw: c.req.query("limit"),
-    fallback: DEFAULT_LIST_LIMIT,
-    min: 1,
-    max: MAX_LIST_LIMIT,
-  })
-  const offset = toBoundedInt({
-    raw: c.req.query("offset"),
-    fallback: 0,
-    min: 0,
-    max: MAX_LIST_OFFSET,
+  const { limit, offset } = toListPage({
+    limit: c.req.query("limit"),
+    offset: c.req.query("offset"),
   })
   const accountIds = await resolveSystemAccountIdsForEmployees(c, [session.employeeId])
   if (accountIds instanceof Error) {

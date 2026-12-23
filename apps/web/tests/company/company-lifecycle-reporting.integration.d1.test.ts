@@ -3,11 +3,12 @@ import { expect, vi, test } from "vitest"
 import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle-read.adapter"
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
+import { EmployeeLifecycleStateValue } from "@open-base/core/company/personnel/domain/values/employee-lifecycle-state.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { GET } from "@/routes/company.employee-lifecycle.$code.state"
@@ -31,7 +32,7 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
         (
           await f.write([
             {
-              organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+              organizationId: CompanyOrganizationIdValue.DEFAULT,
               type: "organization-unit",
               id: "0190005f-0000-7000-8000-0e0100000008",
               revision: 1,
@@ -79,7 +80,7 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
   }
   await f.assignEmployeeCode(f.people[1]!.employeeId, "MANAGER-001")
   const relation = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "reporting-relation" as const,
     id: "reporting:lifecycle",
     revision: 1,
@@ -103,7 +104,7 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
         "companyActor",
         CompanyActorValue.restore({
           ...f.creator,
-          organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+          organizationIds: [CompanyOrganizationIdValue.DEFAULT],
           capabilities: [],
           permissions: [],
         }),
@@ -190,7 +191,7 @@ test("人事状態は公開所属と同じ組織の公開上長を組織参照�
 test("組織番号・名称の変更と上長を同日予約しても主務・兼務の表示が組織参照と一致する", async () => {
   const f = await createContext(false, "2030-07-01")
   const primaryUnit = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "organization-unit" as const,
     id: "0190005f-0000-7000-8000-0e0100000008",
     revision: 1,
@@ -318,7 +319,7 @@ test("上長の登録・変更・終了と主務・兼務を同じ基準日で�
         await f.write(
           [
             {
-              organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+              organizationId: CompanyOrganizationIdValue.DEFAULT,
               type: "organization-unit",
               id: "0190005f-0000-7000-8000-0e0100000003",
               revision: 1,
@@ -416,7 +417,7 @@ test("複数上長は重複のない集合を返し、コード未設定の上�
 test("上長の従業員コードも関係と同じ基準日の公開値で返す", async () => {
   const f = await createContext()
   const snapshot = await new RevisionFixture({ database: f.database }).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employee"],
     ids: [f.people[1]!.employeeId],
   })
@@ -435,13 +436,13 @@ test("上長の従業員コードも関係と同じ基準日の公開値で返�
           header: {
             "idempotency-key": "manager:future-code",
             "if-match": String(await f.companyRevision()),
-            "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+            "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
           },
           json: {
             reason: "Reserve manager code",
             resources: [
               {
-                organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+                organizationId: CompanyOrganizationIdValue.DEFAULT,
                 type: "employee",
                 id: employee.id,
                 revision: employee.revision + 1,
@@ -472,7 +473,7 @@ test.each(["reporting", "projection", "organization", "directory"])(
               stage === "organization"
                 ? [
                     {
-                      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+                      organizationId: CompanyOrganizationIdValue.DEFAULT,
                       type: "organization-unit",
                       id: "0190005f-0000-7000-8000-0e0100000008",
                       revision: 2,
@@ -553,13 +554,16 @@ test("公開上長の合成前に所属の投影と共通状態の不一致を�
       if (state === undefined || state.primaryAssignment === null) {
         throw new Error("assignment missing")
       }
-      return new Map(states).set(state.employeeId, {
-        ...state,
-        primaryAssignment: {
-          ...state.primaryAssignment,
-          managerEmployeeId: f.people[1]!.employeeId,
-        },
-      })
+      return new Map(states).set(
+        state.employeeId,
+        new EmployeeLifecycleStateValue({
+          ...state,
+          primaryAssignment: {
+            ...state.primaryAssignment,
+            managerEmployeeId: f.people[1]!.employeeId,
+          },
+        }),
+      )
     })
   try {
     const response = await f.request("2030-06-01")

@@ -5,7 +5,7 @@ import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-ser
 import { z } from "zod"
 
 /** Service Binding RPCの `request` が返す値。structured cloneで渡せる値だけを持つ。 */
-export type ServiceBindingRequestResult =
+type ServiceBindingRequestResult =
   | Readonly<{
       ok: true
       status: number
@@ -16,18 +16,6 @@ export type ServiceBindingRequestResult =
       truncated: boolean
     }>
   | Readonly<{ ok: false; reason: "rejected" | "unavailable" }>
-
-/** Service Binding RPCの `request` が受け取る要求。実行時にはすべての項目を検証し直す。 */
-export type ServiceBindingRequestInput = Readonly<{
-  method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"
-  /** 先頭が `/` の絶対path。queryは含めず `query` で渡す。 */
-  path: string
-  query?: Readonly<Record<string, string>>
-  /** JSONとして送る本文。GET・HEADでは渡さない。 */
-  body?: unknown
-  /** 書き込みの再送を同一要求として扱うUUID。任意headerは受け取らない。 */
-  idempotencyKey?: string
-}>
 
 type ServiceBindingApp = Readonly<{
   fetch(

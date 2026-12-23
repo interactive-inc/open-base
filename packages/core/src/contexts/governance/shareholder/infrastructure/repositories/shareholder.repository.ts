@@ -1,42 +1,29 @@
 import { z } from "zod"
-import { shareholderFieldsRules } from "@open-base/core/governance/shareholder/lib/shareholder-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { shareholderRevisions as shareholders } from "@open-base/core/database/schema/governance/shareholder"
-import type { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
-import {
-  shareholderRegisterRules,
-  type StoredShareholder,
-} from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
-import { shareholderViewRules } from "@open-base/core/governance/shareholder/lib/shareholder-view-rules"
+import { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
+import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: shareholders, target: "shareholder" }
 
-/** 名簿の記載の行に保存する記録の形。保存済みの行を読むための約束。 */
-const recordSchema = z.strictObject({
-  id: shareholderFieldsRules.id,
-  expected_revision: shareholderFieldsRules.revision,
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
   kind: z.enum(["individual", "corporation"]),
-  name: shareholderFieldsRules.asGiven(300),
-  address: shareholderFieldsRules.asGiven(500),
-  effective_on: shareholderFieldsRules.date,
-  reason: shareholderFieldsRules.text(1000),
+  name: z.string(),
+  address: z.string(),
+  effective_on: z.string(),
+  reason: z.string(),
 })
 
-type ShareholderRecord = Readonly<z.infer<typeof recordSchema>>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
+/** 版を記録した主体と時刻。 */
+type Recorded = Readonly<{ actor_account_id: string; request_id: string; recorded_at: string }>
 
 /** 一度に読む版の数。 */
 const PAGE = 500
-
-/**
- * 監査に残す対象の名前。個人の株主の氏名と住所を返しうる読み取りは `shareholder_personal` に分け、誰がいつ個人の
- * 情報を読んだかを後から絞り込めるようにする。
- */
-const shareholderDisclosureTarget = (personal: boolean) =>
-  personal ? "shareholder_personal" : "shareholder"
 
 export class ShareholderRepository {
   constructor(private readonly c: Context) {}
@@ -49,41 +36,41 @@ export class ShareholderRepository {
     query: Readonly<{ id?: string; history: boolean; offset: number; limit: number }>,
     personal: boolean,
   ) {
-    const rows = await this.c.var.revisions.read<ShareholderRecord>(
-      { ...storage, target: shareholderDisclosureTarget(personal), predicate: () => sql`0` },
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+      { ...storage, target: this.targetOf(personal), predicate: () => sql`0` },
       query,
     )
 
-    return rows.map((row) => shareholderViewRules.viewShareholder(row, personal))
+    return rows.map((row) => this.recorded(row).disclosedTo({ personal }))
   }
 
   /**
-   * すべての記載のすべての版を、記載ごとに版の昇順で読む。異動を確かめ、ある日の名簿を組み立てるための読み取りで、
+   * すべての記載のすべての版を読む。異動を確かめ、ある日の名簿を組み立てるための読み取りで、
    * 返す前に読んだ記録を監査に残すのは呼び出し側（`disclose`）。
    */
-  async readAll(): Promise<Map<string, StoredShareholder[]>> {
+  async readAll(): Promise<ShareholderEntity[]> {
     const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
-    const rows: StoredShareholder[] = []
+    const versions: ShareholderEntity[] = []
 
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
-        .read<ShareholderRecord>(
+        .read<z.infer<typeof rowSchema>>(
           { ...storage, predicate: () => sql`0` },
           { offset, limit: PAGE, history: true },
         )
 
-      rows.push(...page)
+      versions.push(...page.map((row) => this.recorded(row)))
 
       if (page.length < PAGE) {
-        return shareholderRegisterRules.groupVersions(rows)
+        return versions
       }
     }
   }
 
   /** 返す記載の識別子と版を、返す前に監査に残す。 */
   disclose(records: ReadonlyArray<{ id: string; revision: number }>, personal: boolean) {
-    return this.c.var.revisions.access.disclose(shareholderDisclosureTarget(personal), records)
+    return this.c.var.revisions.access.disclose(this.targetOf(personal), records)
   }
 
   /** 記載の最新の版。記録が無ければ null。 */
@@ -101,7 +88,7 @@ export class ShareholderRepository {
 
     const row = result?.results[0]
 
-    return row ? parse(row) : null
+    return row ? this.restore(row) : null
   }
 
   async load(id: string, key: string) {
@@ -112,24 +99,63 @@ export class ShareholderRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   save(shareholder: ShareholderEntity, key: string) {
-    const command = {
-      id: shareholder.id,
-      expected_revision: shareholder.baseRevision,
-      kind: shareholder.kind,
-      name: shareholder.name,
-      address: shareholder.address,
-      effective_on: shareholder.effectiveOn,
-      reason: shareholder.reason,
-    }
+    return this.c.var.revisions.save(storage, { command: this.toRow(shareholder), key })
+  }
 
-    return this.c.var.revisions.save(storage, { command, key })
+  /**
+   * 監査に残す対象の名前。個人の株主の氏名と住所を返しうる読み取りは `shareholder_personal` に分け、誰がいつ個人の
+   * 情報を読んだかを後から絞り込めるようにする。
+   */
+  private targetOf(personal: boolean) {
+    return personal ? "shareholder_personal" : "shareholder"
+  }
+
+  private toRow(shareholder: ShareholderEntity): z.infer<typeof rowSchema> {
+    return {
+      id: shareholder.id,
+      expected_revision: shareholder.version.expected_revision,
+      kind: shareholder.version.kind,
+      name: shareholder.version.name,
+      address: shareholder.version.address,
+      effective_on: shareholder.version.effective_on,
+      reason: shareholder.version.reason,
+    }
+  }
+
+  /** 保存したJSONから記載の版を組み立てる。 */
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    return this.toEntity(rowSchema.parse(JSON.parse(stored.snapshot_json)), null)
+  }
+
+  /** 一覧で読んだ行から、記録した主体と時刻の付いた記載の版を組み立てる。 */
+  private recorded(
+    row: Omit<z.infer<typeof rowSchema>, "expected_revision"> & Recorded & { revision: number },
+  ) {
+    return this.toEntity({ ...row, expected_revision: row.revision - 1 }, row)
+  }
+
+  private toEntity(row: z.infer<typeof rowSchema>, recorded: Recorded | null) {
+    return new ShareholderEntity({
+      version: new ShareholderChangeValue({
+        id: row.id,
+        expected_revision: row.expected_revision,
+        kind: row.kind,
+        name: row.name,
+        address: row.address,
+        effective_on: row.effective_on,
+        reason: row.reason,
+      }),
+      recorded: recorded && {
+        accountId: recorded.actor_account_id,
+        requestId: recorded.request_id,
+        at: recorded.recorded_at,
+      },
+    })
   }
 }

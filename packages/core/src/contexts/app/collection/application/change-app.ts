@@ -1,11 +1,9 @@
-import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
-import type {
-  AppRepository,
-  AppWriteAccess,
-} from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
+import { ApplicationError, ForbiddenError, UnprocessableError } from "@open-base/core/lib/errors"
+import type { AppRepository } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
+import type { AppWriteAccess } from "@open-base/core/app/collection/infrastructure/repositories/app-write-access"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { AppChangeEntity } from "@open-base/core/app/collection/domain/entities/app-change.entity"
+import { AppChangeValue } from "@open-base/core/app/collection/domain/values/app-change.value"
 
 type Deps = Readonly<{
   appRepository: AppRepository
@@ -57,10 +55,14 @@ export class ChangeApp {
     private readonly deps: Deps,
   ) {}
   async execute(props: Props) {
-    const command = AppChangeEntity.prepare(omitKeys(props, ["access", "now"]), props.access.actor)
+    const command = AppChangeValue.parse(omitKeys(props, ["access", "now"]))
 
-    if (command instanceof ApplicationError) {
-      return command
+    if (command === null) {
+      return new UnprocessableError("invalid")
+    }
+
+    if (!command.isPermittedTo(props.access.actor)) {
+      return new ForbiddenError("forbidden")
     }
 
     const identity = [
@@ -74,40 +76,18 @@ export class ChangeApp {
       props.access.actor.canManage,
     ]
 
-    // 既存の冪等キーと照合できるよう、変更前と同じ順序で入力を組み立てる。
-    const input = {
-      appId: command.appId,
-      commandId: command.commandId,
-      reason: command.reason,
-      effectiveAt: command.effectiveAt,
-      ...command.operation,
-    }
-
-    const payload =
-      "values" in input
-        ? {
-            ...input,
-            values: Object.entries(input.values).sort((left, right) =>
-              left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0,
-            ),
-          }
-        : input
-
     const digest = await crypto.subtle.digest(
       "SHA-256",
-      new TextEncoder().encode(JSON.stringify([identity, payload])),
+      new TextEncoder().encode(JSON.stringify([identity, command.toRecord()])),
     )
 
     const fingerprint = Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("")
 
-    const change = AppChangeEntity.plan(
-      command,
-      props.access.actor,
-      await this.deps.appRepository.load(props.access, command),
-      props.now,
-    )
+    const app = await this.deps.appRepository.load(props.access, command)
+
+    const change = app.change(command, props.access.actor, props.now)
 
     if (change instanceof ForbiddenError) {
       return change

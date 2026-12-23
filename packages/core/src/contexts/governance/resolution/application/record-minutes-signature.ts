@@ -2,7 +2,8 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { MinutesSignatureRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes-signature.repository"
 import type { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
 import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
+import { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
 
@@ -45,11 +46,22 @@ export class RecordMinutesSignature {
   }
 
   async execute(props: Props) {
+    const command = new MinutesSignatureValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      meeting_id: props.meeting_id,
+      minutes_revision: props.minutes_revision,
+      attendee_id: props.attendee_id,
+      method: props.method,
+      verification: props.verification,
+      note: props.note,
+    })
+
     const loaded = await this.deps.signaturesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "now"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -60,13 +72,10 @@ export class RecordMinutesSignature {
     const minutes = await this.deps.minutesRepository.readLatest(props.meeting_id)
 
     const meeting = minutes
-      ? await this.deps.meetingsRepository.readRevision(
-          props.meeting_id,
-          minutes.snapshot.meeting_revision,
-        )
+      ? await this.deps.meetingsRepository.readRevision(props.meeting_id, minutes.meetingRevision)
       : null
 
-    const signature = MinutesSignatureEntity.record(omitKeys(props, ["key", "now"]), {
+    const signature = MinutesSignatureEntity.record(command, {
       minutes,
       meeting,
       now: props.now,

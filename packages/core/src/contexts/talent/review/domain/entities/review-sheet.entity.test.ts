@@ -17,9 +17,9 @@ function sheet() {
     ReviewSheetEntity.create(
       {
         id: crypto.randomUUID(),
-        cycle_id: crypto.randomUUID(),
-        owner_account_id: crypto.randomUUID(),
-        employee_id: crypto.randomUUID(),
+        cycleId: crypto.randomUUID(),
+        ownerAccountId: crypto.randomUUID(),
+        employeeId: crypto.randomUUID(),
         goals: [goal],
       },
       at,

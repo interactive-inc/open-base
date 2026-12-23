@@ -1,26 +1,26 @@
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { expect, test } from "vitest"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const common = {
-  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+  organizationId: CompanyOrganizationIdValue.DEFAULT,
   revision: 1,
   state: "active" as const,
   effectiveFrom: CalendarDateValue.restore("2030-01-01"),
   effectiveTo: null,
 }
-const responsibility: ResourceRevisionInput = {
+const responsibility: CompanyResourceDraft = {
   ...common,
   type: "responsibility",
   id: "responsibility:review",
   attributes: { code: "REVIEW", officialName: "Review" },
 }
-const body: ResourceRevisionInput = {
+const body: CompanyResourceDraft = {
   ...common,
   type: "collective-body",
   id: "body:review",
@@ -32,7 +32,7 @@ const body: ResourceRevisionInput = {
     decisionRule: "unanimity",
   },
 }
-const assignment: ResourceRevisionInput = {
+const assignment: CompanyResourceDraft = {
   ...common,
   type: "responsibility-assignment",
   id: "assignment:review",
@@ -44,19 +44,19 @@ const assignment: ResourceRevisionInput = {
     delegationAllowed: false,
   },
 }
-const job: ResourceRevisionInput = {
+const job: CompanyResourceDraft = {
   ...common,
   type: "job",
   id: "job:review",
   attributes: { code: "REVIEW", officialName: "Review" },
 }
-const position: ResourceRevisionInput = {
+const position: CompanyResourceDraft = {
   ...common,
   type: "position",
   id: "position:review",
   attributes: { code: "REVIEW", officialName: "Reviewer", jobId: job.id },
 }
-const unit: ResourceRevisionInput = {
+const unit: CompanyResourceDraft = {
   ...common,
   type: "organization-unit",
   id: "0190005f-0000-7000-8000-0e0100000001",
@@ -68,7 +68,7 @@ const unit: ResourceRevisionInput = {
     parentOrganizationUnitId: null,
   },
 }
-const office: ResourceRevisionInput = {
+const office: CompanyResourceDraft = {
   ...common,
   type: "organizational-office",
   id: "office:review",
@@ -79,13 +79,13 @@ const office: ResourceRevisionInput = {
     organizationUnitId: "0190005f-0000-7000-8000-3d39a82ae356",
   },
 }
-const scope: ResourceRevisionInput = {
+const scope: CompanyResourceDraft = {
   ...common,
   type: "authority-scope",
   id: "scope:review",
   attributes: { scopeType: "region", regionCode: "REGION" },
 }
-const legalEntity: ResourceRevisionInput = {
+const legalEntity: CompanyResourceDraft = {
   ...common,
   type: "legal-entity",
   id: "legal:company",
@@ -96,7 +96,7 @@ const legalEntity: ResourceRevisionInput = {
     defaultCurrencyCode: "JPY",
   },
 }
-const site: ResourceRevisionInput = {
+const site: CompanyResourceDraft = {
   ...common,
   type: "site",
   id: "site:office",
@@ -109,7 +109,7 @@ const site: ResourceRevisionInput = {
     countryCode: "JP",
   },
 }
-const workplace: ResourceRevisionInput = {
+const workplace: CompanyResourceDraft = {
   ...common,
   type: "workplace",
   id: "workplace:office",
@@ -120,19 +120,19 @@ const workplace: ResourceRevisionInput = {
     kind: "office",
   },
 }
-const person: ResourceRevisionInput = {
+const person: CompanyResourceDraft = {
   ...common,
   type: "person",
   id: "person:member",
   attributes: { officialName: "Member" },
 }
-const employee: ResourceRevisionInput = {
+const employee: CompanyResourceDraft = {
   ...common,
   type: "employee",
   id: testDerivedId("employee", "member"),
   attributes: { personId: person.id },
 }
-const employment: ResourceRevisionInput = {
+const employment: CompanyResourceDraft = {
   ...common,
   type: "employment",
   id: testDerivedId("employment", "member"),
@@ -145,9 +145,9 @@ const employment: ResourceRevisionInput = {
 const references: ReadonlyArray<
   Readonly<{
     name: string
-    target: ResourceRevisionInput
-    dependent: ResourceRevisionInput
-    prerequisites: ReadonlyArray<ResourceRevisionInput>
+    target: CompanyResourceDraft
+    dependent: CompanyResourceDraft
+    prerequisites: ReadonlyArray<CompanyResourceDraft>
   }>
 > = [
   { name: "職位から職務", target: job, dependent: position, prerequisites: [] },
@@ -256,7 +256,7 @@ async function fixture() {
   const database = await createUnregisteredCompanyDatabase()
   const repository = new RevisionFixture({ database })
   const write = async (
-    resources: ReadonlyArray<ResourceRevisionInput>,
+    resources: ReadonlyArray<CompanyResourceDraft>,
     expectedRevision: number,
     commandId = `command:${expectedRevision}`,
   ) => {
@@ -276,7 +276,7 @@ async function fixture() {
   const saved = () =>
     database
       .prepare(`SELECT
-    (SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}') AS revision,
+    (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS revision,
     (SELECT count(*) FROM company_resource_revisions) AS resources,
     (SELECT count(*) FROM company_command_receipts) AS receipts`)
       .first()

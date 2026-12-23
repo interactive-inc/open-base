@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** 同一バッチに組み込む文を値ごと組み立てる。実行と監査は呼び出し元がまとめる。 */
 export const assignmentChanges = Object.freeze({
@@ -28,7 +28,7 @@ export const assignmentChanges = Object.freeze({
   ): SQL {
     return sql`INSERT INTO company_assignment_resource_bindings
           (resource_id, organization_id, employee_id, resource_revision, recorded_at)
-          VALUES (${input.resourceId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${input.employeeId}, ${input.resourceRevision}, ${input.recordedAt})
+          VALUES (${input.resourceId}, ${CompanyOrganizationIdValue.DEFAULT}, ${input.employeeId}, ${input.resourceRevision}, ${input.recordedAt})
           ON CONFLICT (resource_id) DO UPDATE SET resource_revision = excluded.resource_revision, recorded_at = excluded.recorded_at`
   },
 

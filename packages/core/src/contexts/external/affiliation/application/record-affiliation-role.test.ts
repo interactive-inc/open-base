@@ -1,19 +1,15 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
-import {
-  AffiliationNoteRepository,
-  type AffiliationNoteRecord,
-} from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
-import {
-  AffiliationRoleRepository,
-  type AffiliationRoleRecord,
-} from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
+import { AffiliationNoteRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
+import { AffiliationRoleRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
 import { expect, test } from "vitest"
 import { RecordAffiliationRole } from "@open-base/core/external/affiliation/application/record-affiliation-role"
 import { RecordAffiliationNote } from "@open-base/core/external/affiliation/application/record-affiliation-note"
-import type { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
-import type { AffiliationNoteEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-note.entity"
+import { AffiliationRoleChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-role-change.value"
+import { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
+import { AffiliationNoteChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-note-change.value"
+import { AffiliationNoteEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-note.entity"
 import {
   affiliationOf,
   noteOf,
@@ -26,9 +22,9 @@ const today = "2027-04-10"
 function fake(
   state: {
     status?: "active" | "voided" | null
-    latest?: AffiliationRoleRecord
+    latest?: ReturnType<typeof roleOf>
     taken?: boolean
-    note?: AffiliationNoteRecord
+    note?: ReturnType<typeof noteOf>
   } = {},
 ) {
   const saved: Array<AffiliationRoleEntity | AffiliationNoteEntity> = []
@@ -36,18 +32,28 @@ function fake(
     readStatus: async () => (state.status === undefined ? ("active" as const) : state.status),
   }
   const roles = {
-    load: async () => ({ replay: null, latest: state.latest ?? null }),
+    load: async () => ({
+      replay: null,
+      latest: state.latest
+        ? new AffiliationRoleEntity({ version: new AffiliationRoleChangeValue(state.latest) })
+        : null,
+    }),
     isRoleTaken: async () => state.taken ?? false,
     save: async (role: AffiliationRoleEntity) => {
       saved.push(role)
-      return { id: role.id, revision: role.baseRevision + 1 }
+      return { id: role.id, revision: role.revision }
     },
   }
   const notes = {
-    load: async () => ({ replay: null, latest: state.note ?? null }),
+    load: async () => ({
+      replay: null,
+      latest: state.note
+        ? new AffiliationNoteEntity({ version: new AffiliationNoteChangeValue(state.note) })
+        : null,
+    }),
     save: async (note: AffiliationNoteEntity) => {
       saved.push(note)
-      return { id: note.id, revision: note.baseRevision + 1 }
+      return { id: note.id, revision: note.revision }
     },
   }
   return {

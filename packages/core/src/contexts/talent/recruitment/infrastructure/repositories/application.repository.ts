@@ -6,42 +6,46 @@ import {
   recruitmentApplicationRevisions as applications,
   recruitmentPostingRevisions as postings,
 } from "@open-base/core/database/schema/talent/recruitment"
+import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import { ApplicationEntity } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
-import { applicationRules } from "@open-base/core/talent/recruitment/lib/application-rules"
-import { freeTextRules } from "@open-base/core/talent/recruitment/lib/free-text-rules"
-import { workingConditionsRules } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
 const storage = { table: applications, target: "recruitment_application" }
 
-const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
-
-const employeeId = z.uuid().lowercase()
-
-const candidateSchema = z.strictObject({
-  name: z.string().trim().min(1).max(200),
-  email: z.email().max(254).nullable(),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+?[0-9() -]{6,30}$/u)
+const conditionsSchema = z.strictObject({
+  employer: z.string(),
+  duties: z.string(),
+  duties_scope: z.string(),
+  work_place: z.string(),
+  work_place_scope: z.string(),
+  contract: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("indefinite") }),
+    z.strictObject({
+      type: z.literal("fixed"),
+      term: z.string(),
+      renewal: z.string(),
+      renewal_limit: z.string().nullable(),
+      conversion: z.string().nullable(),
+    }),
+  ]),
+  part_time: z.boolean(),
+  dispatch: z.boolean(),
+  trial_period: z.string().nullable(),
+  hours: z.string(),
+  holidays: z.string(),
+  wages: z.string(),
+  insurance: z.string(),
+  smoking: z.string(),
+  non_regular: z
+    .strictObject({
+      pay_raise: z.boolean(),
+      retirement_allowance: z.boolean(),
+      bonus: z.boolean(),
+      consultation_contact: z.string(),
+      treatment_explanation: z.string(),
+    })
     .nullable(),
-  note: freeTextRules.freeText(2000).nullable(),
-})
-
-const evaluationSchema = z.strictObject({
-  stage: z.string().trim().min(1).max(100),
-  evaluator_id: employeeId,
-  recommendation: z.enum(["advance", "undecided", "not_advance"]),
-  comment: freeTextRules.freeText(2000).nullable(),
-  evaluated_on: date,
-})
-
-const offerSchema = z.strictObject({
-  conditions: workingConditionsRules.schema,
-  starts_on: date,
-  response_due_on: date.nullable(),
 })
 
 const changeSchema = z.discriminatedUnion("type", [
@@ -53,7 +57,7 @@ const changeSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("offer_proposed") }),
   z.strictObject({
     type: z.literal("offered"),
-    application_number: z.number().int().positive().max(2147483647),
+    application_number: z.number(),
   }),
   z.strictObject({ type: z.literal("responded") }),
   z.strictObject({ type: z.literal("handed_over") }),
@@ -62,49 +66,61 @@ const changeSchema = z.discriminatedUnion("type", [
 ])
 
 /** 保存した一つの版。依頼の項目と、版ごとに導いた項目を持つ。 */
-const recordSchema = z
-  .strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: z.number().int().min(0).max(2147483646),
-    posting_id: z.uuid().lowercase(),
-    posting_revision: z.number().int().min(1).max(2147483647),
-    candidate_id: z.uuid().lowercase(),
-    candidate: candidateSchema,
-    applied_on: date,
-    stage: z.string().trim().min(1).max(100),
-    status: z.enum(applicationRules.APPLICATION_STATUSES),
-    evaluations: z.array(evaluationSchema).max(50),
-    offer: offerSchema.nullable(),
-    response: z
-      .strictObject({
-        answer: z.enum(["accepted", "declined"]),
-        responded_on: date,
-      })
-      .nullable(),
-    closed_on: date.nullable(),
-    handover: z
-      .strictObject({
-        employee_id: employeeId,
-        handed_over_on: date,
-      })
-      .nullable(),
-    change: changeSchema,
-    reason: z.string().trim().min(1).max(1000),
-    proposed_by: z.uuid().nullable(),
-    approval: z
-      .strictObject({
-        application_number: z.number().int().positive(),
-        offer_revision: z.number().int().positive(),
-      })
-      .nullable(),
-    condition_differences: z.array(z.string()).nullable(),
-    erase_due_on: z.iso.date().nullable(),
-  })
-  .refine(applicationRules.isConsistentApplication, "inconsistent application")
-
-type ApplicationRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  posting_id: z.string(),
+  posting_revision: z.number(),
+  candidate_id: z.string(),
+  candidate: z.strictObject({
+    name: z.string(),
+    email: z.string().nullable(),
+    phone: z.string().nullable(),
+    note: z.string().nullable(),
+  }),
+  applied_on: z.string(),
+  stage: z.string(),
+  status: z.enum([
+    "screening",
+    "offer_proposed",
+    "offered",
+    "accepted",
+    "handed_over",
+    "rejected",
+    "declined",
+    "withdrawn",
+    "cancelled",
+  ]),
+  evaluations: z.array(
+    z.strictObject({
+      stage: z.string(),
+      evaluator_id: z.string(),
+      recommendation: z.enum(["advance", "undecided", "not_advance"]),
+      comment: z.string().nullable(),
+      evaluated_on: z.string(),
+    }),
+  ),
+  offer: z
+    .strictObject({
+      conditions: conditionsSchema,
+      starts_on: z.string(),
+      response_due_on: z.string().nullable(),
+    })
+    .nullable(),
+  response: z
+    .strictObject({ answer: z.enum(["accepted", "declined"]), responded_on: z.string() })
+    .nullable(),
+  closed_on: z.string().nullable(),
+  handover: z.strictObject({ employee_id: z.string(), handed_over_on: z.string() }).nullable(),
+  change: changeSchema,
+  reason: z.string(),
+  proposed_by: z.string().nullable(),
+  approval: z
+    .strictObject({ application_number: z.number(), offer_revision: z.number() })
+    .nullable(),
+  condition_differences: z.array(z.string()).nullable(),
+  erase_due_on: z.string().nullable(),
+})
 
 /** 求人の最新の版で、その人が選考に関わるか。 */
 const selects = (postingId: SQL, employeeId: string) => sql`EXISTS (
@@ -124,7 +140,7 @@ export class ApplicationRepository {
   constructor(private readonly c: Context) {}
 
   async list(query: CatalogQuery) {
-    const rows = await this.c.var.revisions.read<ApplicationRecord>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -146,12 +162,9 @@ export class ApplicationRepository {
         "request_id",
       ])
 
-      const parsed = recordSchema.parse({
-        ...snapshot,
-        expected_revision: row.revision - 1,
-      })
+      const application = this.toEntity({ ...snapshot, expected_revision: row.revision - 1 })
 
-      return { ...row, approval_payload: ApplicationEntity.approvalPayload(parsed) }
+      return { ...row, approval_payload: application.approvalPayload }
     })
   }
 
@@ -163,48 +176,66 @@ export class ApplicationRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
       recordedAt: loaded.current?.recorded_at ?? null,
     }
   }
 
   /** 版を足す。候補者の情報を書ける人かは、保存と同じバッチで確かめ直す。 */
   save(application: ApplicationEntity, key: string) {
-    const command = {
-      id: application.id,
-      expected_revision: application.baseRevision,
-      posting_id: application.postingId,
-      posting_revision: application.postingRevision,
-      candidate_id: application.candidateId,
-      candidate: application.candidate,
-      applied_on: application.appliedOn,
-      stage: application.stage,
-      status: application.status,
-      evaluations: application.evaluations,
-      offer: application.offer,
-      response: application.response,
-      closed_on: application.closedOn,
-      handover: application.handover,
-      change: application.change,
-      reason: application.reason,
+    return this.c.var.revisions.save(storage, {
+      command: this.toRow(application),
+      key,
+      references: [
+        batchGuard(
+          this.c.env.DB,
+          selects(sql`${application.version.posting_id}`, this.c.var.revisions.employeeId),
+        ),
+      ],
+    })
+  }
+
+  private toRow(application: ApplicationEntity): z.infer<typeof rowSchema> {
+    return {
+      id: application.version.id,
+      expected_revision: application.version.expected_revision,
+      posting_id: application.version.posting_id,
+      posting_revision: application.version.posting_revision,
+      candidate_id: application.version.candidate_id,
+      candidate: application.version.candidate,
+      applied_on: application.version.applied_on,
+      stage: application.version.stage,
+      status: application.version.status,
+      evaluations: application.version.evaluations,
+      offer: application.version.offer,
+      response: application.version.response,
+      closed_on: application.version.closed_on,
+      handover: application.version.handover,
+      change: application.version.change,
+      reason: application.version.reason,
       proposed_by: application.proposedBy,
       approval: application.approval,
       condition_differences: application.conditionDifferences,
       erase_due_on: application.eraseDueOn,
     }
+  }
 
-    return this.c.var.revisions.save(storage, {
-      command,
-      key,
-      references: [
-        batchGuard(
-          this.c.env.DB,
-          selects(sql`${application.postingId}`, this.c.var.revisions.employeeId),
-        ),
-      ],
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return this.toEntity(JSON.parse(row.snapshot_json))
+  }
+
+  private toEntity(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    return new ApplicationEntity({
+      version: new ApplicationChangeValue(
+        omitKeys(row, ["proposed_by", "approval", "condition_differences", "erase_due_on"]),
+      ),
+      proposedBy: row.proposed_by,
+      approval: row.approval,
+      conditionDifferences: row.condition_differences,
+      eraseDueOn: row.erase_due_on,
     })
   }
 }

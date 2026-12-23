@@ -1,17 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
-import type {
-  SystemExternalIdentityContext,
-  SystemJwtSecretContext,
-} from "@open-base/core/system/identity/lib/system-context"
-import {
-  ResolveBearerAccount,
-  type VerifiedExternalAccessTokenAccount,
-} from "@open-base/core/system/identity/interface/queries/resolve-bearer-account"
-import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
+import { ResolveBearerAccount } from "@open-base/core/system/identity/interface/queries/resolve-bearer-account"
+import type { VerifiedExternalAccount } from "@open-base/core/system/identity/domain/values/verified-external-account.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 
 type BearerPrincipalResolution =
   | Readonly<{
@@ -20,7 +12,14 @@ type BearerPrincipalResolution =
       tokenVersion: number
       readAuthentication: SystemReadAuthentication
       /** Systemが発行したaccess tokenで認証したときだけ持つ。 */
-      systemAccessToken: AccessTokenClaims | undefined
+      systemAccessToken:
+        | Readonly<{
+            sub: AccountId
+            ver: number
+            issuedAtMs: number
+            machineCredentialId?: string
+          }>
+        | undefined
       permissionKeys: ReadonlySet<string>
       scopedPermissionKeys: ReadonlyMap<string, ReadonlySet<string>>
       roleKeys: ReadonlyArray<string>
@@ -33,10 +32,10 @@ type Credential =
       signedInSession: Parameters<ResolveBearerAccount["resolveSignedIn"]>[0]["session"]
     }>
   | Readonly<{ token: string }>
-  | Readonly<{ serviceBindingAccount: VerifiedExternalAccessTokenAccount }>
+  | Readonly<{ serviceBindingAccount: VerifiedExternalAccount }>
 
 type Props = Readonly<{
-  env: (SystemD1Context & SystemExternalIdentityContext & SystemJwtSecretContext)["env"]
+  env: Parameters<ResolveBearerAccount["resolve"]>[0]["env"]
   credential: Credential
   now: Date
 }>

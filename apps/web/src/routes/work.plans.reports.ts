@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { planReportInputSchema } from "@/api/http/work/plan-input"
+import { planReportInputSchema } from "@/api/http/work/plan-report-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -67,7 +67,7 @@ export const POST = factory.createHandlers(
       today: c.var.businessDateOf(actor.now.toISOString()),
       isProjectOpen:
         phase !== null &&
-        (await new IsProjectOpen(context).execute({ projectId: phase.snapshot.project_id })),
+        (await new IsProjectOpen(context).execute({ projectId: phase.version.project_id })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

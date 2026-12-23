@@ -1,4 +1,4 @@
-import { coreRoot as root, owners as directories, sharedCompanyLibraries } from "./ownership"
+import { coreRoot as root, owners as directories } from "./ownership"
 import { readModuleReferences } from "./module-references"
 import { globSync } from "node:fs"
 import { readFileSync } from "node:fs"
@@ -246,70 +246,6 @@ const statements: Record<string, readonly string[]> = {
   "system/authorization": ["database/statements/system/identity"],
 }
 const owners = Object.keys(dependencies)
-/** 依存先として許可された所有者から利用できる計算・検証・語彙。 */
-const publicLibraries = new Set([
-  "company/employment/lib/employment-status",
-  "company/employment/lib/employment-type",
-  "company/employment/lib/personnel-action-kind",
-  "company/kernel/lib/company-id",
-  "company/kernel/lib/company-locale",
-  "company/kernel/lib/company-officer-attributes",
-  "company/kernel/lib/company-organization-identity",
-  "company/kernel/lib/employee-text",
-  "company/kernel/lib/opaque-workforce-id",
-  "company/kernel/lib/org-responsibility-type",
-  "company/kernel/lib/workforce-id",
-  "company/kernel/lib/workforce-id-validation",
-  "company/organization/lib/assignment-manager-period",
-  "company/organization/lib/company-procedure-workflow",
-  "company/organization/lib/lifecycle-schedules",
-  "company/organization/lib/organization-unit",
-  "company/organization/lib/organization-unit-projection",
-  "company/personnel/lib/lifecycle-types",
-  "company/revision/lib/company-resource-type",
-  "company/workforce/lib/employee-identity",
-  "company/workforce/lib/company-permission-key",
-  "company/workforce/lib/lifecycle-digest",
-  "company/workforce/lib/org-assignment-type",
-  "company/workforce/lib/workforce-period",
-  "company/workforce/lib/workforce-responsibility-type",
-  "company/workforce/lib/workforce-schedule",
-  "system/attachment/lib/attachment-content-constants",
-  "system/attachment/lib/attachment-evidence",
-  "system/attachment/lib/attachment-preservation",
-  "system/attachment/lib/attachment-scan",
-  "system/attachment/lib/attachment-status",
-  "system/audit/lib/audit-event",
-  "system/audit/lib/restore-audit-event",
-  "system/audit/lib/system-audit-action",
-  "system/audit/lib/system-audit-disclosed-event",
-  "system/audit/lib/system-audit-disclosure-policy",
-  "system/authorization/lib/iam-role",
-  "system/authorization/lib/system-feature-permission",
-  "system/authorization/lib/system-permission",
-  "system/delivery/lib/system-batch-job-status",
-  "system/identity/lib/access-token-claims",
-  "system/identity/lib/account-id",
-  "system/identity/lib/account-status",
-  "system/identity/lib/hash-password",
-  "system/identity/lib/identity-id",
-  "system/identity/lib/identity-provider",
-  "system/identity/lib/identity-subject",
-  "system/identity/lib/system-context",
-  "system/identity/lib/system-read-authentication",
-  "system/identity/lib/system-principal-secret-service",
-  "system/workflow/lib/delegation-id",
-  "system/workflow/lib/execution-authorization-id",
-  "system/workflow/lib/execution-authorization-snapshot",
-  "system/workflow/lib/consume-execution-authorization",
-  "system/workflow/lib/procedure-key",
-  "system/workflow/lib/proposal-id",
-  "system/workflow/lib/proposal-series-id",
-  "system/workflow/lib/system-case",
-  "system/workflow/lib/system-case-reference",
-  "system/workflow/lib/system-workflow-writer",
-])
-
 const publicDomain = /^domain\/(?:errors$|(?:values|services)\/)/
 const publicInterface = /^(?:interface\/(?:ports|operations|queries)\/|permissions$)/
 function owner(path: string) {
@@ -383,14 +319,13 @@ export function inspectDependencies(sourcePath: string, source: string) {
     }
     const resolved = relative(root, resolve(root, fileName.replace(/^(@open-base\/core|@)\//, "")))
     const path = resolved.replace(/^contexts\//, "").replace(/\.[jt]sx?$/, "")
-    if (builder && path !== "company/kernel/lib/company-organization-identity") {
+    if (builder && path !== "company/kernel/domain/values/company-organization-id.value") {
       errors.push(file + " → " + fileName)
       continue
     }
     if (database) {
       if (
         !path.startsWith("database/") &&
-        !publicLibraries.has(path) &&
         !publicDomain.test(path.split("/").slice(2).join("/")) &&
         !path.startsWith("lib/")
       ) {
@@ -444,19 +379,8 @@ export function inspectDependencies(sourcePath: string, source: string) {
     if (to === "lib" || from === to) {
       continue
     }
-    if (
-      to.startsWith("company/") &&
-      !from.startsWith("company/") &&
-      target.startsWith("lib/") &&
-      !sharedCompanyLibraries.has(path)
-    ) {
-      errors.push(file + " → " + fileName)
-      continue
-    }
     const published =
-      publicLibraries.has(path) ||
-      publicDomain.test(target) ||
-      (!current.startsWith("domain/") && publicInterface.test(target))
+      publicDomain.test(target) || (!current.startsWith("domain/") && publicInterface.test(target))
     if (!published || !dependencies[from]?.includes(to)) {
       errors.push(file + " → " + fileName)
     }

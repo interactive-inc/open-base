@@ -1,16 +1,17 @@
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
-import { proposalIdSchema } from "@open-base/core/system/workflow/lib/proposal-id"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const accountId = zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")
 
 describe("ProposalEntity", () => {
   test("同じJSON意味を同じcanonical bodyとSHA-256 digestへ固定する", async () => {
     const left = await ProposalEntity.create({
-      id: proposalIdSchema.parse(testLiteralId("proposal-1")),
+      id: testLiteralId("proposal-1"),
       seriesId: testLiteralId("series-1"),
       version: 1,
       procedureKey: "change",
@@ -21,7 +22,7 @@ describe("ProposalEntity", () => {
       createdAt: new Date(100),
     })
     const right = await ProposalEntity.create({
-      id: proposalIdSchema.parse(testLiteralId("proposal-2")),
+      id: testLiteralId("proposal-2"),
       seriesId: testLiteralId("series-2"),
       version: 1,
       procedureKey: "change",
@@ -44,7 +45,7 @@ describe("ProposalEntity", () => {
 
   test("__proto__の値が異なる本文を異なるcanonical bodyとdigestへ固定する", async () => {
     const input = {
-      id: proposalIdSchema.parse(testLiteralId("proposal-1")),
+      id: testLiteralId("proposal-1"),
       seriesId: testLiteralId("series-1"),
       version: 1,
       procedureKey: "change",
@@ -122,7 +123,7 @@ describe("ProposalEntity", () => {
 
   test("版とsupersedesのshapeを検査する", async () => {
     const result = await ProposalEntity.create({
-      id: proposalIdSchema.parse(testLiteralId("proposal-1")),
+      id: testLiteralId("proposal-1"),
       seriesId: testLiteralId("series-1"),
       version: 0,
       procedureKey: "change",
@@ -134,5 +135,25 @@ describe("ProposalEntity", () => {
     })
 
     expect(result).toBeInstanceOf(InvalidSystemProposalError)
+  })
+
+  test("提案のIDはUUIDだけを受け付ける", async () => {
+    const input = {
+      seriesId: testLiteralId("series-1"),
+      version: 1,
+      procedureKey: "change",
+      procedureRevision: 3,
+      body: {},
+      createdByAccountId: accountId,
+      supersedesProposalId: null,
+      createdAt: new Date(100),
+    }
+    const id = crypto.randomUUID()
+    const proposal = await ProposalEntity.create({ ...input, id })
+
+    expect(proposal).toMatchObject({ id })
+    expect(await ProposalEntity.create({ ...input, id: "unknown" })).toBeInstanceOf(
+      InvalidSystemProposalError,
+    )
   })
 })

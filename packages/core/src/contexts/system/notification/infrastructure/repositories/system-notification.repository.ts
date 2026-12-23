@@ -1,22 +1,13 @@
-import { type NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
-import { type NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
-import { type AccountId } from "@open-base/core/system/identity/lib/account-id"
-import { type NotificationDeliveryId } from "@open-base/core/system/notification/lib/notification-delivery-id"
+import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
+import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notification-delivery-batch.value"
-import { notificationPublicationStatements } from "@open-base/core/system/notification/infrastructure/lib/notification-publication-statements"
-import {
-  type SystemNotificationPublication,
-  publicationStatements,
-} from "@open-base/core/system/notification/infrastructure/lib/publication-statements"
+import { SystemNotificationPublicationAdapter } from "@open-base/core/system/notification/infrastructure/adapters/system-notification-publication.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { prepareDeliverySelect } from "@open-base/core/system/notification/infrastructure/lib/delivery-select"
-import { prepareNotificationSelect } from "@open-base/core/system/notification/infrastructure/lib/notification-select"
-import { toSystemNotification } from "@open-base/core/system/notification/infrastructure/lib/to-system-notification"
-import { toSystemNotificationDelivery } from "@open-base/core/system/notification/infrastructure/lib/to-system-notification-delivery"
 
-export type SystemNotification = Readonly<{
+type SystemNotification = Readonly<{
   delivery: NotificationDeliveryEntity
   message: NotificationMessageEntity
 }>
@@ -34,7 +25,7 @@ type ListSystemNotificationsProps = Readonly<{
 }>
 
 type MarkNotificationDeliveryReadProps = Readonly<{
-  deliveryId: NotificationDeliveryId
+  deliveryId: NotificationDeliveryEntity["id"]
   recipientAccountId: AccountId
   readAt: Date
 }>
@@ -50,14 +41,14 @@ export class SystemNotificationRepository {
     message: NotificationMessageEntity,
     deliveries: NotificationDeliveryBatchValue,
   ): ReadonlyArray<D1PreparedStatement> | Error {
-    return notificationPublicationStatements(this.c.env.DB, message, deliveries)
+    return new SystemNotificationPublicationAdapter(this.c).prepare(message, deliveries)
   }
 
   /** 複数Messageのfan-outを件数に依存しない4文で他の業務statementと同時に確定する。 */
   preparePublishBatch(
-    publications: ReadonlyArray<SystemNotificationPublication>,
+    publications: Parameters<SystemNotificationPublicationAdapter["prepareBatch"]>[0],
   ): ReadonlyArray<D1PreparedStatement> | Error {
-    return publicationStatements(this.c.env.DB, publications)
+    return new SystemNotificationPublicationAdapter(this.c).prepareBatch(publications)
   }
 
   async publish(
@@ -82,15 +73,15 @@ export class SystemNotificationRepository {
   }
 
   async findDeliveryByIdForAccount(
-    deliveryId: NotificationDeliveryId,
+    deliveryId: NotificationDeliveryEntity["id"],
     recipientAccountId: AccountId,
   ): Promise<NotificationDeliveryEntity | null | Error> {
     try {
-      const row = await prepareDeliverySelect(this.c.env.DB, deliveryId, recipientAccountId).first<
+      const row = await this.prepareDeliverySelect(deliveryId, recipientAccountId).first<
         Record<string, unknown>
       >()
 
-      return row === null ? null : toSystemNotificationDelivery(row)
+      return row === null ? null : this.toDelivery(row)
     } catch (caught) {
       return caught instanceof Error
         ? caught
@@ -99,17 +90,41 @@ export class SystemNotificationRepository {
   }
 
   async findByDeliveryIdForAccount(
-    deliveryId: NotificationDeliveryId,
+    deliveryId: NotificationDeliveryEntity["id"],
     recipientAccountId: AccountId,
   ): Promise<SystemNotification | null | Error> {
     try {
-      const row = await prepareNotificationSelect(
+      const row = await toD1Statement(
         this.c.env.DB,
-        deliveryId,
-        recipientAccountId,
+        sql`SELECT
+             delivery.id AS delivery_id,
+             delivery.message_id,
+             delivery.recipient_account_id,
+             delivery.delivered_at,
+             delivery.read_at,
+             delivery.dismissed_at,
+             message.id AS message_id_value,
+             message.kind,
+             message.title,
+             message.body,
+             message.source_type,
+             message.source_id,
+             message.priority,
+             message.action_type,
+             message.action_id,
+             message.dedupe_key,
+             scope.resource_type,
+             scope.resource_id,
+             message.created_at
+           FROM system_notification_deliveries AS delivery
+           INNER JOIN system_notification_messages AS message ON message.id = delivery.message_id
+           LEFT JOIN system_notification_resource_scopes AS scope ON scope.message_id = message.id
+           WHERE delivery.id = ${deliveryId} AND delivery.recipient_account_id = ${recipientAccountId}
+             AND delivery.dismissed_at IS NULL
+           LIMIT 1`,
       ).first<Record<string, unknown>>()
 
-      return row === null ? null : toSystemNotification(row)
+      return row === null ? null : this.toNotification(row)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to find System Notification")
     }
@@ -169,7 +184,7 @@ export class SystemNotificationRepository {
       const items: Array<SystemNotification> = []
 
       for (const row of results[0]?.results ?? []) {
-        const notification = toSystemNotification(row)
+        const notification = this.toNotification(row)
 
         if (notification instanceof Error) {
           return notification
@@ -226,7 +241,7 @@ export class SystemNotificationRepository {
                AND delivered_at <= ${props.readAt.getTime()}
                AND (read_at IS NULL OR read_at <= ${props.readAt.getTime()})`,
         ),
-        prepareDeliverySelect(database, props.deliveryId, props.recipientAccountId),
+        this.prepareDeliverySelect(props.deliveryId, props.recipientAccountId),
       ])
 
       if (results.length !== 2 || results.some((result) => !result.success)) {
@@ -243,7 +258,7 @@ export class SystemNotificationRepository {
         return null
       }
 
-      const delivery = toSystemNotificationDelivery(rows[0])
+      const delivery = this.toDelivery(rows[0])
 
       if (delivery instanceof Error) {
         return delivery
@@ -295,7 +310,7 @@ export class SystemNotificationRepository {
   }
 
   async dismissDelivery(
-    deliveryId: NotificationDeliveryId,
+    deliveryId: NotificationDeliveryEntity["id"],
     recipientAccountId: AccountId,
     dismissedAt: Date,
   ): Promise<boolean | Error> {
@@ -312,5 +327,128 @@ export class SystemNotificationRepository {
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to dismiss System Notification")
     }
+  }
+
+  private prepareDeliverySelect(
+    deliveryId: NotificationDeliveryEntity["id"],
+    recipientAccountId: AccountId,
+  ): D1PreparedStatement {
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT id, message_id, recipient_account_id, delivered_at, read_at, dismissed_at
+         FROM system_notification_deliveries
+         WHERE id = ${deliveryId} AND recipient_account_id = ${recipientAccountId} AND dismissed_at IS NULL
+         LIMIT 1`,
+    )
+  }
+
+  private toNotification(row: unknown): SystemNotification | Error {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) {
+      return new Error("System Notification row is invalid")
+    }
+
+    const values = row as Record<string, unknown>
+
+    const delivery = this.toDelivery({
+      id: values.delivery_id,
+      message_id: values.message_id,
+      recipient_account_id: values.recipient_account_id,
+      delivered_at: values.delivered_at,
+      read_at: values.read_at,
+      dismissed_at: values.dismissed_at,
+    })
+
+    if (delivery instanceof Error) {
+      return delivery
+    }
+
+    const message = this.toMessage({
+      id: values.message_id_value,
+      kind: values.kind,
+      title: values.title,
+      body: values.body,
+      source_type: values.source_type,
+      source_id: values.source_id,
+      priority: values.priority,
+      action_type: values.action_type,
+      action_id: values.action_id,
+      dedupe_key: values.dedupe_key,
+      resource_type: values.resource_type,
+      resource_id: values.resource_id,
+      created_at: values.created_at,
+    })
+
+    if (message instanceof Error) {
+      return message
+    }
+
+    if (message.id !== delivery.messageId) {
+      return new Error("System Notification Message and Delivery do not match")
+    }
+
+    return Object.freeze({ message, delivery })
+  }
+
+  /** untrustedなD1 rowをcanonical Notification Deliveryへfail closedに変換する。 */
+  private toDelivery(row: unknown): NotificationDeliveryEntity | Error {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) {
+      return new Error("System Notification Delivery row is invalid")
+    }
+
+    const record = row as Record<string, unknown>
+
+    return NotificationDeliveryEntity.create({
+      id: record.id,
+      messageId: record.message_id,
+      recipientAccountId: record.recipient_account_id,
+      deliveredAt:
+        typeof record.delivered_at === "number"
+          ? new Date(record.delivered_at)
+          : record.delivered_at,
+      readAt:
+        record.read_at === null
+          ? null
+          : typeof record.read_at === "number"
+            ? new Date(record.read_at)
+            : record.read_at,
+      dismissedAt:
+        record.dismissed_at == null
+          ? null
+          : typeof record.dismissed_at === "number"
+            ? new Date(record.dismissed_at)
+            : record.dismissed_at,
+    })
+  }
+
+  /** untrustedなD1 rowをcanonical Notification Messageへfail closedに変換する。 */
+  private toMessage(row: unknown): NotificationMessageEntity | Error {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) {
+      return new Error("System Notification Message row is invalid")
+    }
+
+    const record = row as Record<string, unknown>
+
+    return NotificationMessageEntity.create({
+      id: record.id,
+      kind: record.kind,
+      title: record.title,
+      body: record.body,
+      source:
+        record.source_type === null && record.source_id === null
+          ? null
+          : { type: record.source_type, id: record.source_id },
+      action:
+        record.action_type == null && record.action_id == null
+          ? null
+          : { type: record.action_type, id: record.action_id },
+      resourceScope:
+        record.resource_type == null && record.resource_id == null
+          ? null
+          : { type: record.resource_type, id: record.resource_id },
+      priority: record.priority ?? "normal",
+      publicationKey: record.dedupe_key ?? null,
+      createdAt:
+        typeof record.created_at === "number" ? new Date(record.created_at) : record.created_at,
+    })
   }
 }

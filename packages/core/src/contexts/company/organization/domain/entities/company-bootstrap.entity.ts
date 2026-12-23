@@ -28,7 +28,6 @@ const schema = z
   })
   .readonly()
 type Props = z.infer<typeof schema>
-export type CompanyBootstrapInput = Omit<Props, "accountId" | "observedOn" | "recordedAt">
 
 /** 確認した会社文脈と最初の従業員の在籍事実を、初期化の宣言として固定する。 */
 export class CompanyBootstrapEntity {

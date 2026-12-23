@@ -1,4 +1,4 @@
-import { leaveChange } from "@open-base/core/attendance/leave/lib/leave-constraints"
+import { z } from "zod"
 
 type Props = Readonly<{
   id: string
@@ -11,7 +11,27 @@ type Props = Readonly<{
   reference?: string | undefined
 }>
 
+/** 利用者が送る休暇の一つの版。届出、日程変更、取得、訂正、取消を `action` で区別する。 */
 export class LeaveChangeValue {
+  private static readonly instant = z.iso
+    .datetime({ precision: 3 })
+    .refine((value) => new Date(value).toISOString() === value)
+
+  private static readonly schema = z
+    .strictObject({
+      id: z.uuid().lowercase(),
+      expected_revision: z.number().int().nonnegative().max(2147483646),
+      reason: z.string().trim().min(1).max(500),
+      action: z.enum(["notify", "reschedule", "take", "cancel", "correct"]),
+      starts_at: LeaveChangeValue.instant,
+      ends_at: LeaveChangeValue.instant,
+      category: z.enum(["annual", "special", "other"]),
+      reference: z.string().trim().min(1).max(200).optional(),
+    })
+    .refine(
+      (c) => c.ends_at > c.starts_at && (!["take", "correct"].includes(c.action) || !!c.reference),
+    )
+
   readonly id
   readonly expected_revision
   readonly reason
@@ -22,7 +42,7 @@ export class LeaveChangeValue {
   readonly reference?
 
   constructor(props: Props) {
-    const change = leaveChange.parse(props)
+    const change = LeaveChangeValue.schema.parse(props)
 
     this.id = change.id
     this.expected_revision = change.expected_revision
@@ -33,5 +53,14 @@ export class LeaveChangeValue {
     this.category = change.category
     this.reference = change.reference
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  hasSamePeriod(other: LeaveChangeValue) {
+    return this.starts_at === other.starts_at && this.ends_at === other.ends_at
   }
 }

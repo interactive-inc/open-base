@@ -2,7 +2,6 @@ import { systemDatabaseMiddleware } from "@tests/system/system-database-middlewa
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { systemFactory } from "@/api/http/system/system-factory"
@@ -12,6 +11,9 @@ import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-s
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 class PurgeTestBucket extends SystemAttachmentTestBucket {
   beforeDelete: (() => Promise<void>) | undefined

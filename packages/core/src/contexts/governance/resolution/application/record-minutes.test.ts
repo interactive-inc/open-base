@@ -1,4 +1,4 @@
-import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
+import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
 import { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
@@ -6,75 +6,52 @@ import { MeetingResolutionRepository } from "@open-base/core/governance/resoluti
 import { MinutesSignatureRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes-signature.repository"
 import { expect, test } from "vitest"
 import { RecordMinutes } from "@open-base/core/governance/resolution/application/record-minutes"
-import { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
+import type { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
+import { MeetingResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/meeting-resolution.entity"
+import { MeetingResolutionValue } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
 import {
+  changeMinutes,
   meetingOf,
   meetingVersionOf,
   minutesOf,
+  resolutionOf,
+  saved,
   signatureOf,
+  signedOf,
 } from "@open-base/core/governance/resolution/test/resolution.test-support"
 
 const meeting = meetingOf()
 const version = meetingVersionOf(meeting)
 const resolutions = {
   readLatestFor: async () =>
-    meeting.agenda.map((item) => ({
-      revision: 1,
-      snapshot: {
-        agenda_item_id: item.id,
-        meeting_id: meeting.id,
-        expected_revision: 0,
-        result: item.kind === "report" ? ("reported" as const) : ("adopted" as const),
-        votes: null,
-        special_interest_attendee_ids: [],
-        summary: null,
-        reason: "Recorded",
-        meeting_revision: 1,
-      },
-    })),
+    meeting.agenda.map(
+      (_, index) =>
+        new MeetingResolutionEntity({
+          version: new MeetingResolutionValue(resolutionOf(meeting, index)),
+          meetingRevision: 1,
+        }),
+    ),
 }
 
 test("確定のときだけ署名を読み、取締役会では全員の署名がそろってから確定する", async () => {
   const command = minutesOf(meeting)
-  const draft = MinutesEntity.change(null, command, {
-    meeting: version,
-    resolutions: meeting.agenda.map((item) => ({ agenda_item_id: item.id, revision: 1 })),
-    signatures: [],
-    decidedByHuman: true,
-  })
-  if (draft instanceof ApplicationError) {
-    throw draft
-  }
+  const draft = saved(
+    changeMinutes(null, command, {
+      meeting: version,
+      resolutions: meeting.agenda.map((item) => ({ agenda_item_id: item.id, revision: 1 })),
+      signatures: [],
+      decidedByHuman: true,
+    }),
+  )
   let reads = 0
-  const signed = meeting.attendees.map((attendee) => ({
-    ...signatureOf(meeting, attendee.id, 1),
-    actor_account_id: "account",
-    recorded_at: "2027-06-28T01:00:00.000Z",
-  }))
+  const signed = meeting.attendees.map((attendee) => signedOf(signatureOf(meeting, attendee.id, 1)))
   const context = (signatures: typeof signed) => ({
     minutesRepository: repositoryFake(MinutesRepository, {
       load: async () => ({
         replay: null,
-        latest: {
-          revision: 1,
-          snapshot: {
-            meeting_revision: draft.meetingRevision,
-            resolution_revisions: draft.resolutionRevisions,
-            corrects_revision: draft.correctsRevision,
-            meeting_id: draft.meetingId,
-            expected_revision: draft.baseRevision,
-            status: draft.status,
-            form: draft.form,
-            proceedings: draft.proceedings,
-            statements: draft.statements,
-            author_attendee_id: draft.authorAttendeeId,
-            notes: draft.notes,
-            original: draft.original,
-            correction_reason: draft.correctionReason,
-          },
-        },
+        latest: draft,
       }),
-      save: async (entity: MinutesEntity) => ({ id: entity.meetingId, revision: 2 }),
+      save: async (entity: MinutesEntity) => ({ id: entity.id, revision: 2 }),
     }),
     meetingsRepository: repositoryFake(MeetingRepository, { readLatest: async () => version }),
     resolutionsRepository: repositoryFake(MeetingResolutionRepository, resolutions),

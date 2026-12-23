@@ -1,9 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
 
-type OperationOptions = SystemAttachmentStorageContext
+/** 配備の添付の保存先。 */
+type OperationOptions = Readonly<{ env: Readonly<{ ATTACHMENTS?: R2Bucket }> }>
 
 /**
  * 添付本体の保管。暗号文だけを扱い、同じキーへの上書き API を持たない（write-once）。

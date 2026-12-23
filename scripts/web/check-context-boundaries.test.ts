@@ -219,7 +219,7 @@ test("Systemのpackage名による参照は製品の識別子として扱わず�
 })
 
 test("Companyの公開済みの語彙だけをHTTP合成に許可する", () => {
-  const shared = 'import "@open-base/core/company/kernel/lib/workforce-id"'
+  const shared = 'import "@open-base/core/company/kernel/domain/values/workforce-id.value"'
   const internal = 'import "@open-base/core/company/kernel/lib/workforce-id-private"'
   expect(inspectImports("x.ts", shared, "api")).toEqual([])
   expect(inspectImports("x.ts", internal, "api")).toHaveLength(1)
@@ -231,9 +231,7 @@ test("業務のフォルダは決めた階層までで、話題ごとのフォ�
     "domain/errors.ts",
     "domain/values/order.value.ts",
     "application/record-order.ts",
-    "infrastructure/lib/order-sql.ts",
     "interface/queries/read-order.ts",
-    "lib/order-rules.ts",
     "test/order.test-support.ts",
   ]) {
     expect(inspectContextFolder("x.ts", path)).toEqual([])
@@ -242,9 +240,9 @@ test("業務のフォルダは決めた階層までで、話題ごとのフォ�
     "domain/order.ts",
     "domain/values/orders/order.value.ts",
     "application/orders/record-order.ts",
-    "infrastructure/repositories/lib/order-sql.ts",
+    "infrastructure/lib/order-sql.ts",
     "interface/order-input.ts",
-    "lib/orders/order-rules.ts",
+    "lib/order-rules.ts",
     "helpers/order.ts",
   ]) {
     expect(inspectContextFolder("x.ts", path)).toHaveLength(1)

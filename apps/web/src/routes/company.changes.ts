@@ -1,7 +1,6 @@
 import { CompanyChangeFeedRepository } from "@open-base/core/company/revision/infrastructure/repositories/company-change-feed.repository"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyChangeCursorValue } from "@open-base/core/company/revision/domain/values/company-change-cursor.value"
-import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { RedactCompanyChangeReasons } from "@open-base/core/company/workforce/interface/queries/redact-company-change-reasons"
 import {
   CompanyAuthenticationRequiredError,
@@ -14,6 +13,7 @@ import {
 import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 // @authorization service - 資源ごとの閲覧資格で変更理由・証跡を絞って取得する
 export const GET = companyFactory.createHandlers(
@@ -37,7 +37,7 @@ export const GET = companyFactory.createHandlers(
         .max(Number.MAX_SAFE_INTEGER)
         .optional(),
       limit: z.coerce.number().int().min(1).max(100).default(25),
-      resource_type: z.enum(companyResourceTypes).optional(),
+      resource_type: z.enum(ResourceRevisionValue.types).optional(),
     }),
     (validation) => {
       if (!validation.success) {
@@ -58,7 +58,7 @@ export const GET = companyFactory.createHandlers(
       throw new CompanyDatabaseUnavailableError()
     }
     const query = context.req.valid("query")
-    const visibleTypes = companyResourceTypes.filter(
+    const visibleTypes = ResourceRevisionValue.types.filter(
       (type) =>
         (query.resource_type === undefined || type === query.resource_type) &&
         actor.canReadResource(type),

@@ -1,11 +1,10 @@
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
@@ -16,6 +15,9 @@ import * as coreTables from "@open-base/core/database/schema/system/identity/sys
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const ownerAccountId = testAccountId("acc_owner")
 
@@ -255,7 +257,7 @@ test("保全提案が参照した添付は掃除しない", async () => {
           evidenceKind: "qualification",
           evidenceId: "preservation-reviewer",
           evidenceVersion: "1",
-          eligibilityDigest: proposalDigestSchema.parse("a".repeat(64)),
+          eligibilityDigest: new ProposalDigestValue({ value: "a".repeat(64) }).value,
           eligibleFrom: null,
           resolvedAt: now,
         },

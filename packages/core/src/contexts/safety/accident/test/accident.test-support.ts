@@ -1,5 +1,6 @@
-import type { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
+import { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
 import type { AccidentReportChangeValue } from "@open-base/core/safety/accident/domain/values/accident-report-change.value"
+import { AccidentEntity } from "@open-base/core/safety/accident/domain/entities/accident.entity"
 
 export const today = "2027-04-10"
 export const injured = "b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1"
@@ -44,3 +45,7 @@ export function reportOf(
     ...patch,
   }
 }
+
+/** 保存して読み戻した版。 */
+export const savedAccidentOf = (patch: Partial<AccidentChangeValue> = {}) =>
+  AccidentEntity.from(new AccidentChangeValue(accidentOf(patch)))

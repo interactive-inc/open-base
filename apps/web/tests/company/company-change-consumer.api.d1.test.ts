@@ -3,7 +3,6 @@ import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/api/http/company/errors"
@@ -16,7 +15,8 @@ import { GET as employments } from "@/routes/company.employments"
 import { GET as profile } from "@/routes/company.profile"
 import { GET as organizationSnapshots } from "@/routes/company.organization-snapshots"
 import { GET as definitions } from "@/routes/company.definitions"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const resourceSchema = z.object({
   id: z.string(),
@@ -76,7 +76,7 @@ async function fixture() {
       CompanyActorValue.restore({
         accountId: "1227c813-1159-4405-9f5b-5e54df944b9a",
         employeeId: null,
-        organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+        organizationIds: [CompanyOrganizationIdValue.DEFAULT],
         capabilities: ["company:read"],
         permissions: ["employee:read", "employee:attributes:read"],
       }),
@@ -97,7 +97,7 @@ async function fixture() {
   app.get("/organization-snapshots", ...organizationSnapshots)
   app.get("/definitions", ...definitions)
   return {
-    async write(revision: number, resources: ResourceRevisionInput[]) {
+    async write(revision: number, resources: CompanyResourceDraft[]) {
       const command = CompanyChangeValue.create({
         commandId: `consumer:${revision}`,
         expectedRevision: revision - 1,
@@ -116,7 +116,7 @@ async function fixture() {
         path,
         {
           headers: {
-            "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+            "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
           },
         },
         { DB: database, COMPANY_TIME_ZONE: "UTC" },
@@ -127,9 +127,9 @@ async function fixture() {
   }
 }
 
-function resources(revision: number): ResourceRevisionInput[] {
+function resources(revision: number): CompanyResourceDraft[] {
   const base = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     revision,
     effectiveFrom: CalendarDateValue.restore("2030-01-01"),
     effectiveTo: null,

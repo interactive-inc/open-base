@@ -5,12 +5,12 @@ import { companyWorkforceResourceBindings } from "@open-base/core/database/schem
 import { sql } from "drizzle-orm"
 import { workforceChanges } from "@open-base/core/database/statements/company/workforce"
 import { CompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/company-employment-resource-projection"
-import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
+import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /**
  * 公開Company resourceと業務の人・雇用を、同じcommandのtransactionへ接続する。
@@ -146,7 +146,7 @@ export class CompanyWorkforceResourceProjection {
       change.resources.some(
         (resource) =>
           (resource.type === "employee" || resource.type === "employment") &&
-          resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID,
+          resource.organizationId !== CompanyOrganizationIdValue.DEFAULT,
       )
     ) {
       return new CompanyResourceValidationError("invalid_resource")
@@ -210,8 +210,8 @@ export class CompanyWorkforceResourceProjection {
 
       return (
         name !== null &&
-        isCanonicalEmployeeText(name, 200) &&
-        (phone === undefined || isCanonicalEmployeeText(phone, 64))
+        new EmployeeTextValue({ field: "officialName", value: name }).isCanonical &&
+        (phone === undefined || new EmployeeTextValue({ field: "phone", value: phone }).isCanonical)
       )
     }
 
@@ -222,7 +222,10 @@ export class CompanyWorkforceResourceProjection {
     if (resource.type === "employee") {
       const code = resource.readNullableText("employeeCode")
 
-      return code === undefined || isCanonicalEmployeeText(code, 64)
+      return (
+        code === undefined ||
+        new EmployeeTextValue({ field: "employeeCode", value: code }).isCanonical
+      )
     }
 
     const employmentType = resource.readText("employmentType")

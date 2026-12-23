@@ -11,7 +11,7 @@ import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
 import { createCompanyGradeAssignmentTestContext } from "@tests/company/company-grade-assignment.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("公開組織snapshotは指定会社版と有効日を維持し、未来版・不正値・権限不足を拒否する", async () => {
   const database = await createUnregisteredCompanyDatabase()
@@ -25,7 +25,7 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
       recordedAt: revision,
       resources: [
         {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "organization-unit",
           id: "0190005f-0000-7000-8000-0e0100000001",
           revision,
@@ -57,7 +57,7 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
         employeeId: null,
         organizationIds: [
           state.authorized
-            ? COMPANY_DEFAULT_ORGANIZATION_ID
+            ? CompanyOrganizationIdValue.DEFAULT
             : "01900060-0000-7000-8000-12268fccf2cc",
         ],
         capabilities: ["company:read"],
@@ -79,7 +79,7 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
   for (const version of ["1", "2"]) {
     const response = await client.snapshots.$get({
       header: {
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
       },
       query: { organization_revision: version, effective_on: "2030-06-01" },
     })
@@ -93,7 +93,7 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
   for (const version of ["3", "-1", "1.5", "9007199254740992", "invalid"]) {
     const response = await client.snapshots.$get({
       header: {
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
       },
       query: { organization_revision: version },
     })
@@ -102,7 +102,7 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
   state.authorized = false
   const forbidden = await client.snapshots.$get({
     header: {
-      "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
     },
     query: { organization_revision: "1" },
   })
@@ -119,7 +119,7 @@ test("組織閲覧だけのsnapshotは従業員の等級割当を含まない", 
         CompanyActorValue.restore({
           accountId: "1227c813-1159-4405-9f5b-5e54df944b9a",
           employeeId: null,
-          organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+          organizationIds: [CompanyOrganizationIdValue.DEFAULT],
           capabilities: ["company:read"],
           permissions: access.attributesRead
             ? ["org:read", "employee:attributes:read"]
@@ -134,7 +134,7 @@ test("組織閲覧だけのsnapshotは従業員の等級割当を含まない", 
       "/snapshots?effective_on=2030-04-01",
       {
         headers: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         },
       },
       { DB: f.database },

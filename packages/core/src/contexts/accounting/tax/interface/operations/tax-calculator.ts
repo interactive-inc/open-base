@@ -1,9 +1,9 @@
-import { UnprocessableError } from "@open-base/core/lib/errors"
-import { InvoiceTaxCalculator } from "@open-base/core/accounting/tax/lib/calculate-invoice-tax"
-import { TaxDeductionCalculator } from "@open-base/core/accounting/tax/lib/determine-deduction"
-import { TaxRateResolver } from "@open-base/core/accounting/tax/lib/resolve-tax-rate"
-import { taxLineRules } from "@open-base/core/accounting/tax/lib/tax-line-rules"
-import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/tax-deduction-input-rules"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { TaxDeductionVersionValue } from "@open-base/core/accounting/tax/domain/values/tax-deduction-version.value"
+import { TaxInvoiceValue } from "@open-base/core/accounting/tax/domain/values/tax-invoice.value"
+import { TaxPurchaseValue } from "@open-base/core/accounting/tax/domain/values/tax-purchase.value"
+import { TaxRateVersionValue } from "@open-base/core/accounting/tax/domain/values/tax-rate-version.value"
+import { TaxUnregisteredCapValue } from "@open-base/core/accounting/tax/domain/values/tax-unregistered-cap.value"
 
 /**
  * 請求と仕訳から使う税額の計算。DBを使わない純粋な計算で、入力を検証してから規則の版で計算する。
@@ -13,28 +13,44 @@ import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/tax-d
 export class TaxCalculator {
   /** 一枚の請求書の、税率ごとの対価の合計と税額。 */
   invoice(input: unknown) {
-    const parsed = taxLineRules.invoiceTaxInputSchema.safeParse(input)
+    const invoice = TaxInvoiceValue.from(input)
 
-    return parsed.success
-      ? InvoiceTaxCalculator.calculateInvoiceTax(parsed.data)
-      : new UnprocessableError("tax_input_invalid")
+    return invoice instanceof ApplicationError ? invoice : invoice.calculate()
   }
 
   /** 一つの仕入の控除できる割合。相手の登録の有無は取引の日付で判定した結果を渡す。 */
   deduction(input: unknown) {
-    const parsed = taxDeductionInputRules.taxDeductionInputSchema.safeParse(input)
+    const purchase = TaxPurchaseValue.from(input)
 
-    return parsed.success
-      ? TaxDeductionCalculator.determineDeduction(parsed.data)
-      : new UnprocessableError("tax_input_invalid")
+    return purchase instanceof ApplicationError ? purchase : purchase.deduct()
+  }
+
+  /** 仕入の控除を求めるのに要る課税期間が揃っているか。入口が計算の前に理由を分けて断るために使う。 */
+  isPeriodGiven(
+    input: Readonly<{
+      taxed_on: string
+      supplier: "registered" | "unregistered"
+      period: Readonly<{ starts_on: string; prior_inclusive_minor: number }> | null
+    }>,
+  ) {
+    return TaxPurchaseValue.isComplete(input)
   }
 
   /** 取引の日付と課税期間の初日で選ぶ規則の版。版の無い日付はnull。 */
   rules(on: string, periodStartsOn: string = on) {
     return {
-      rate: TaxRateResolver.selectTaxRateVersion(on),
-      deduction: TaxDeductionCalculator.selectDeductionVersion(on),
-      cap: TaxDeductionCalculator.selectCapVersion(periodStartsOn),
+      rate: TaxRateVersionValue.on(on),
+      deduction: TaxDeductionVersionValue.on(on),
+      cap: TaxUnregisteredCapValue.forPeriod(periodStartsOn),
+    }
+  }
+
+  /** 公開した規則の全ての版。施行日の古い順。 */
+  versions() {
+    return {
+      rates: TaxRateVersionValue.all,
+      deductions: TaxDeductionVersionValue.all,
+      caps: TaxUnregisteredCapValue.all,
     }
   }
 }

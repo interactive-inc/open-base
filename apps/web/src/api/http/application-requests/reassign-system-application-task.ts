@@ -1,4 +1,6 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import { z } from "zod"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
@@ -14,14 +16,14 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/services/decision-task.service"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
+import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
-import { decisionTaskService } from "@/api/http/application-requests/decide-system-application"
+
+const decisionTaskService = new DecisionTaskService()
 
 export async function reassignSystemApplicationTask(
   c: Context & { readonly var: Pick<Variables, "session"> },
@@ -131,7 +133,7 @@ export async function reassignSystemApplicationTask(
     })
   }
   const resolutionId = crypto.randomUUID()
-  const candidates: StartSystemProcedureTask["candidates"][number][] = []
+  const candidates: ResolvedDecisionTask["candidates"][number][] = []
   for (const participant of liveParticipants) {
     const evidence = CanonicalSystemJsonValue.create({
       actorAccountId,
@@ -144,9 +146,7 @@ export async function reassignSystemApplicationTask(
       return new UnexpectedError("failed to canonicalize repair evidence", { cause: evidence })
     }
     const digest = await ProposalDigestValue.create(evidence)
-    if (digest instanceof Error) {
-      return new UnexpectedError("failed to digest repair evidence", { cause: digest })
-    }
+
     candidates.push({
       accountId: participant.accountId,
       source: "primary",
@@ -154,12 +154,12 @@ export async function reassignSystemApplicationTask(
       evidenceKind: "manual-workflow-repair",
       evidenceId: resolutionId,
       evidenceVersion: input.reassignedAt.toISOString(),
-      eligibilityDigest: digest.toString(),
+      eligibilityDigest: digest.value,
       eligibleFrom: null,
       resolvedAt: input.reassignedAt,
     })
   }
-  const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
+  const caseId = z.uuid().brand<"SystemCaseId">().safeParse(proposal.caseId)
   if (!caseId.success) {
     return new UnexpectedError("invalid System Case ID")
   }

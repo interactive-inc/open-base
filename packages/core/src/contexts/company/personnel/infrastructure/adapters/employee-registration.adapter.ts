@@ -5,16 +5,16 @@ import {
   ForbiddenError,
   UnexpectedError,
 } from "@open-base/core/lib/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ReadOrganizationLifecycleRevision } from "@open-base/core/company/organization/interface/queries/read-organization-lifecycle-revision"
-import { isAbortedByGuard } from "@open-base/core/company/personnel/infrastructure/lib/is-aborted-by-guard"
 import { InitialAccountProfile } from "@open-base/core/company/profile/interface/operations/initial-account-profile"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
 import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
-import type { IamRoleId } from "@open-base/core/system/authorization/lib/iam-role"
+import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { PersonnelWriteFailureAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-write-failure.adapter"
 
 type AccountProps = Readonly<{
   issuedByAccountId: AccountId
@@ -122,7 +122,7 @@ export class EmployeeRegistrationAdapter {
       accountStatement: system.accountStatement,
       identityStatements: [
         new InitialAccountProfile(this.c).prepare({
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           accountId: system.accountId,
           displayName: props.displayName,
           at: props.now.getTime(),
@@ -145,7 +145,7 @@ export class EmployeeRegistrationAdapter {
         ? new UnexpectedError("従業員登録transactionが完了しませんでした")
         : null
     } catch (cause) {
-      if (isAbortedByGuard(cause)) {
+      if (new PersonnelWriteFailureAdapter(this.c).isConflict(cause)) {
         return new ConflictError(
           "登録中にCompanyの状態が変更されました",
           "employee_registration_conflict",

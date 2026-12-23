@@ -6,7 +6,6 @@ import {
   invoicePaymentRevisions as payments,
   invoiceRevisions as invoices,
 } from "@open-base/core/database/schema/accounting/invoice"
-import type { InvoiceReceivableTarget } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 売掛金の一覧。`overdue_on` を指定すると、その日より前が支払期日で残りのある請求書だけを返す。 */
@@ -28,6 +27,14 @@ type ReceivableRow = {
   total_minor: number
   returned_minor: number
   allocated_minor: number
+  outstanding_minor: number
+}
+
+type TargetRow = {
+  id: string
+  kind: "invoice" | "return"
+  status: "draft" | "issued" | "voided" | "discarded"
+  counterparty_id: string
   outstanding_minor: number
 }
 
@@ -109,10 +116,7 @@ export class InvoiceReceivableAdapter {
    * 消し込む先の請求書の今の状態。残りは指定した入金の消し込みを除いて求める。照合だけに使い、
    * 利用者には返さない。
    */
-  async findTargets(
-    ids: readonly string[],
-    excludingPaymentId: string,
-  ): Promise<InvoiceReceivableTarget[]> {
+  async findTargets(ids: readonly string[], excludingPaymentId: string) {
     if (ids.length === 0) {
       return []
     }
@@ -132,10 +136,7 @@ export class InvoiceReceivableAdapter {
     )
 
     const result = (
-      await this.c.env.DB.batch<InvoiceReceivableTarget>([
-        statement,
-        ...this.c.var.revisions.access.guards,
-      ])
+      await this.c.env.DB.batch<TargetRow>([statement, ...this.c.var.revisions.access.guards])
     )[0]
 
     if (!result) {

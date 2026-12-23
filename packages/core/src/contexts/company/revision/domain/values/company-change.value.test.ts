@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const employee = {
-  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+  organizationId: CompanyOrganizationIdValue.DEFAULT,
   type: "employee",
   id: "employee:1",
   revision: 1,
@@ -13,7 +13,7 @@ const employee = {
   effectiveFrom: CalendarDateValue.restore("2026-01-01"),
   effectiveTo: null,
   attributes: { personId: "person:1" },
-} as const satisfies ResourceRevisionInput
+} as const satisfies CompanyResourceDraft
 
 describe("CompanyChangeValue", () => {
   test("一command内の同一resource重複を拒否する", () => {

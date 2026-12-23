@@ -1,7 +1,7 @@
 import { organizationUnits } from "@open-base/core/database/schema/company/organization/organization"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
 
 export const companyOrganizationResourceBindings = sqliteTable(
@@ -18,7 +18,7 @@ export const companyOrganizationResourceBindings = sqliteTable(
   (table) => [
     check(
       "company_org_binding_default",
-      sql`${table.organizationId} = ${sql.raw(`'${COMPANY_DEFAULT_ORGANIZATION_ID}'`)}`,
+      sql`${table.organizationId} = ${sql.raw(`'${CompanyOrganizationIdValue.DEFAULT}'`)}`,
     ),
     check("company_org_binding_time", sql`${table.recordedAt} >= 0`),
   ],

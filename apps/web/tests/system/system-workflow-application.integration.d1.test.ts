@@ -1,3 +1,4 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -10,18 +11,17 @@ import { RejectSystemTask } from "@open-base/core/system/workflow/application/re
 import { ReturnSystemTask } from "@open-base/core/system/workflow/application/return-system-task"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { DecisionTaskCandidateEntity } from "@open-base/core/system/workflow/domain/entities/decision-task-candidate.entity"
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import { proposalIdSchema } from "@open-base/core/system/workflow/lib/proposal-id"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
+import { z } from "zod"
 
-const evidenceDigest = proposalDigestSchema.parse("b".repeat(64))
+const zAccountId = z.uuid().brand<"AccountId">()
+
+const evidenceDigest = new ProposalDigestValue({ value: "b".repeat(64) }).value
 
 async function createFixture(): Promise<{
   database: D1Database
@@ -680,8 +680,8 @@ describe("System workflow application", () => {
   test("提案、Case、Taskを同時作成し、quorumと次TaskをSystemだけで進める", async () => {
     const fixture = await createFixture()
     const at = new Date(200)
-    const proposalId = proposalIdSchema.parse("e42be528-73db-4ad0-86f3-1083e6a413f2")
-    const systemCaseId = systemCaseIdSchema.parse("9055d4a0-416c-40c4-814b-0c6df2d0f691")
+    const proposalId = "e42be528-73db-4ad0-86f3-1083e6a413f2"
+    const systemCaseId = "9055d4a0-416c-40c4-814b-0c6df2d0f691"
     const ids: string[] = [proposalId, systemCaseId]
     const context = createContext(fixture.database)
     const numbered = {

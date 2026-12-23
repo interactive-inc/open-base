@@ -8,14 +8,14 @@ import {
 } from "@open-base/core/lib/errors"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 
 const sheet = ReviewSheetEntity.create(
   {
     id: crypto.randomUUID(),
-    cycle_id: crypto.randomUUID(),
-    owner_account_id: crypto.randomUUID(),
-    employee_id: crypto.randomUUID(),
+    cycleId: crypto.randomUUID(),
+    ownerAccountId: crypto.randomUUID(),
+    employeeId: crypto.randomUUID(),
     goals: [{ id: crypto.randomUUID(), title: "目標", success_criteria: "完了条件", weight: 100 }],
   },
   "2026-10-01T00:00:00.000Z",

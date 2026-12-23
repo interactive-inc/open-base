@@ -1,11 +1,11 @@
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { IsExcludedDecisionParticipantService } from "@open-base/core/company/organization/domain/services/is-excluded-decision-participant.service"
 import { describe, expect, test } from "vitest"
 
-const requester = restoreWorkforceId("employee", "00000000-0000-4000-8000-000000000001")
-const target = restoreWorkforceId("employee", "00000000-0000-4000-8000-000000000002")
-const approver = restoreWorkforceId("employee", "00000000-0000-4000-8000-000000000003")
-const otherDelegate = restoreWorkforceId("employee", "00000000-0000-4000-8000-000000000004")
+const requester = WorkforceIdValue.restore("employee", "00000000-0000-4000-8000-000000000001")
+const target = WorkforceIdValue.restore("employee", "00000000-0000-4000-8000-000000000002")
+const approver = WorkforceIdValue.restore("employee", "00000000-0000-4000-8000-000000000003")
+const otherDelegate = WorkforceIdValue.restore("employee", "00000000-0000-4000-8000-000000000004")
 const excludedEmployeeIds = new Set([requester, target])
 
 describe("isExcludedDecisionParticipant", () => {

@@ -2,19 +2,19 @@ import { expect, test } from "vitest"
 import { Hono } from "hono"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { GET } from "@/routes/company.grade-assignment-history"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 test("本人の等級履歴は訂正・取消・根拠を保持し、ページ間の更新で指定版が変わらない", async () => {
   const database = await createLocalD1Database()
   const repository = new RevisionFixture({ database })
-  const specifications: Pick<ResourceRevisionInput, "type" | "id" | "attributes">[] = [
+  const specifications: Pick<CompanyResourceDraft, "type" | "id" | "attributes">[] = [
     { type: "person", id: "person:test", attributes: { officialName: "Person" } },
     {
       type: "employee",
@@ -54,7 +54,7 @@ test("本人の等級履歴は訂正・取消・根拠を保持し、ページ�
     actor: CompanyActorValue.restore({
       accountId: "1227c813-1159-4405-9f5b-5e54df944b9a",
       employeeId: "d47aa389-c802-4a4a-bf7c-c359b764474b",
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: [],
     }),
   }
@@ -73,7 +73,7 @@ test("本人の等級履歴は訂正・取消・根拠を保持し、ページ�
   })
   app.get("/history", ...GET)
   const headers = {
-    "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+    "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
   }
   for (const revision of [1, 2, 3]) {
     const command = CompanyChangeValue.create({
@@ -86,7 +86,7 @@ test("本人の等級履歴は訂正・取消・根拠を保持し、ページ�
         .filter((specification) => revision === 1 || specification.type === "grade-assignment")
         .map((specification) => ({
           ...specification,
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           revision,
           state: revision === 3 ? "void" : "active",
           effectiveFrom: CalendarDateValue.restore(
@@ -176,7 +176,7 @@ test("本人の等級履歴は訂正・取消・根拠を保持し、ページ�
   state.actor = CompanyActorValue.restore({
     accountId: "1227c813-1159-4405-9f5b-5e54df944b9a",
     employeeId: null,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: [],
     permissions: ["employee:attributes:read"],
   })
@@ -211,7 +211,7 @@ test("本人の等級履歴は訂正・取消・根拠を保持し、ページ�
   state.actor = CompanyActorValue.restore({
     accountId: "1227c813-1159-4405-9f5b-5e54df944b9a",
     employeeId: "d47aa389-c802-4a4a-bf7c-c359b764474b",
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: [],
   })
   database.prepare = () => {

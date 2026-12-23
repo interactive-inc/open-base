@@ -1,33 +1,11 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { ObjectiveMeasurementValue } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
-import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
-import { omitKeys } from "@open-base/core/lib/utils"
-
-export type ObjectiveMeasurementSnapshot = Readonly<{
-  id: string
-  expected_revision: number
-  indicator_id: string
-  indicator_revision: number
-  measured_on: string
-  value: string
-  evidence: string
-  source: { kind: "manual" } | { kind: "import"; origin: string; retrieved_at: string }
-  action: "void" | "record" | "correct"
-  reason?: string | undefined
-  objective_id: string
-  recorded_by: string
-  status: "recorded" | "void"
-}>
+import type { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
+import type { ObjectiveMeasurementValue } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 
 /** 記録する時点の指標。合成側が読み、データベースのtriggerも同じ条件で確かめる。 */
 type ObjectiveMeasurementDefinition = Readonly<{
   /** 実績値が指す版の指標。 */
-  indicator: Readonly<{
-    id: string
-    objective_id: string
-    scale: number
-    status: "active" | "retired"
-  }> | null
+  indicator: ObjectiveIndicatorEntity | null
   /** 指標の最新の版の番号。 */
   latestRevision: number | null
 }>
@@ -40,19 +18,12 @@ type ObjectiveMeasurementContext = Readonly<{
 }>
 
 type Props = Readonly<{
-  id: string
-  baseRevision: number
-  indicatorId: string
-  indicatorRevision: number
-  measuredOn: string
-  value: string
-  evidence: string
-  source: { kind: "manual" } | { kind: "import"; origin: string; retrieved_at: string }
-  action: "void" | "record" | "correct"
+  /** 利用者が送った版。 */
+  version: ObjectiveMeasurementValue
+  /** 測る目標。記録した時点の指標の版から写し、版を足しても変えない。 */
   objectiveId: string
+  /** この版を記録した人の従業員。 */
   recordedBy: string
-  status: "void" | "recorded"
-  reason: string | undefined
 }>
 
 /**
@@ -60,122 +31,104 @@ type Props = Readonly<{
  * 改め、取消は内容を変えずに版を足す。取り消した実績値には版を足さない。定義を改定しても、前の実績値は当時の版を指す。
  */
 export class ObjectiveMeasurementEntity {
-  readonly id
-  readonly baseRevision
-  readonly indicatorId
-  readonly indicatorRevision
-  readonly measuredOn
-  readonly value
-  readonly evidence
-  readonly source
-  readonly action
+  readonly version
   readonly objectiveId
   readonly recordedBy
-  readonly status
-  readonly reason
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.indicatorId = props.indicatorId
-    this.indicatorRevision = props.indicatorRevision
-    this.measuredOn = props.measuredOn
-    this.value = props.value
-    this.evidence = props.evidence
-    this.source = props.source
-    this.action = props.action
+  constructor(props: Props) {
+    this.version = props.version
     this.objectiveId = props.objectiveId
     this.recordedBy = props.recordedBy
-    this.status = props.status
-    this.reason = props.reason
     Object.freeze(this)
   }
 
-  static change(
-    previous: ObjectiveMeasurementSnapshot | null,
-    input: ObjectiveMeasurementValue,
+  static open(
+    command: ObjectiveMeasurementValue,
     definition: ObjectiveMeasurementDefinition,
     context: ObjectiveMeasurementContext,
   ): ObjectiveMeasurementEntity | ApplicationError {
-    const next = new ObjectiveMeasurementValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("objective_measurement_revision_conflict")
     }
 
-    if (previous?.status === "void") {
-      return new ConflictError("objective_measurement_void")
-    }
-
-    if (!previous) {
-      if (next.action !== "record") {
-        return new ConflictError("invalid_objective_measurement")
-      }
-
-      if (
-        !definition.indicator ||
-        definition.indicator.status !== "active" ||
-        definition.indicator.id !== next.indicator_id
-      ) {
-        return new ConflictError("objective_indicator_unavailable")
-      }
-
-      if (definition.latestRevision !== next.indicator_revision) {
-        return new ConflictError("objective_indicator_revised")
-      }
-    } else {
-      if (
-        previous.id !== next.id ||
-        previous.indicator_id !== next.indicator_id ||
-        previous.indicator_revision !== next.indicator_revision ||
-        next.action === "record"
-      ) {
-        return new ConflictError("invalid_objective_measurement")
-      }
-
-      if (!definition.indicator || definition.indicator.id !== next.indicator_id) {
-        return new ConflictError("objective_indicator_unavailable")
-      }
-
-      if (next.action === "void") {
-        const kept = omitKeys(next, ["action", "reason", "expected_revision"])
-
-        const before = omitKeys(previous, [
-          "action",
-          "reason",
-          "expected_revision",
-          "status",
-          "objective_id",
-          "recorded_by",
-        ])
-
-        if (JSON.stringify(kept) !== JSON.stringify(before)) {
-          return new ConflictError("invalid_objective_measurement")
-        }
-      }
+    if (command.action !== "record") {
+      return new ConflictError("invalid_objective_measurement")
     }
 
     if (
-      objectiveFieldsRules.decimalScale(next.value) !== definition.indicator.scale ||
-      next.measured_on > context.today
+      !definition.indicator ||
+      definition.indicator.status !== "active" ||
+      definition.indicator.id !== command.indicator_id
+    ) {
+      return new ConflictError("objective_indicator_unavailable")
+    }
+
+    if (definition.latestRevision !== command.indicator_revision) {
+      return new ConflictError("objective_indicator_revised")
+    }
+
+    return ObjectiveMeasurementEntity.measured(command, definition.indicator, context)
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  get status() {
+    return this.version.action === "void" ? "void" : "recorded"
+  }
+
+  /** 次の版。指標が改定や廃止の後でも、記録した時点の版のまま訂正と取消ができる。 */
+  change(
+    command: ObjectiveMeasurementValue,
+    definition: ObjectiveMeasurementDefinition,
+    context: ObjectiveMeasurementContext,
+  ): ObjectiveMeasurementEntity | ApplicationError {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("objective_measurement_revision_conflict")
+    }
+
+    if (this.status === "void") {
+      return new ConflictError("objective_measurement_void")
+    }
+
+    if (
+      command.id !== this.id ||
+      command.action === "record" ||
+      !command.measuresSameIndicator(this.version)
     ) {
       return new ConflictError("invalid_objective_measurement")
     }
 
+    if (!definition.indicator || definition.indicator.id !== command.indicator_id) {
+      return new ConflictError("objective_indicator_unavailable")
+    }
+
+    if (command.action === "void" && !command.hasSameResult(this.version)) {
+      return new ConflictError("invalid_objective_measurement")
+    }
+
+    return ObjectiveMeasurementEntity.measured(command, definition.indicator, context)
+  }
+
+  /** どの操作でも、値は指標の桁数で書き、時点は今日までにする。 */
+  private static measured(
+    command: ObjectiveMeasurementValue,
+    indicator: ObjectiveIndicatorEntity,
+    context: ObjectiveMeasurementContext,
+  ): ObjectiveMeasurementEntity | ApplicationError {
+    if (!indicator.version.isWrittenToScale(command.value) || command.measured_on > context.today) {
+      return new ConflictError("invalid_objective_measurement")
+    }
+
     return new ObjectiveMeasurementEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      indicatorId: next.indicator_id,
-      indicatorRevision: next.indicator_revision,
-      measuredOn: next.measured_on,
-      value: next.value,
-      evidence: next.evidence,
-      source: next.source,
-      action: next.action,
-      objectiveId: definition.indicator.objective_id,
+      version: command,
+      objectiveId: indicator.version.objective_id,
       recordedBy: context.employeeId,
-      status: next.action === "void" ? "void" : "recorded",
-      reason: next.reason,
     })
   }
 }

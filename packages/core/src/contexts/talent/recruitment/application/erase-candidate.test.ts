@@ -3,18 +3,18 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { CandidateErasureRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/candidate-erasure.repository"
 import { expect, test } from "vitest"
 import { EraseCandidate } from "@open-base/core/talent/recruitment/application/erase-candidate"
-import type {
-  CandidateErasureEntity,
-  ErasureTarget,
-} from "@open-base/core/talent/recruitment/domain/entities/candidate-erasure.entity"
+import type { CandidateErasureEntity } from "@open-base/core/talent/recruitment/domain/entities/candidate-erasure.entity"
+import { ApplicationRetentionValue } from "@open-base/core/talent/recruitment/domain/values/application-retention.value"
 
 const candidate_id = crypto.randomUUID()
-const target: ErasureTarget = {
+const fields = {
   id: crypto.randomUUID(),
   revision: 2,
-  status: "withdrawn",
+  status: "withdrawn" as const,
   erase_due_on: "2026-12-01",
 }
+const target = new ApplicationRetentionValue(fields)
+
 const record = {
   candidate_id,
   basis: "retention_expired",
@@ -25,7 +25,7 @@ const record = {
 function fake(state: {
   replay?: typeof record
   erased?: typeof record
-  targets?: ErasureTarget[]
+  targets?: ApplicationRetentionValue[]
 }) {
   const saved: CandidateErasureEntity[] = []
   return {
@@ -88,7 +88,8 @@ test("消去済みの候補者と、期限前の候補者は消さない", async
   expect(
     await new EraseCandidate(
       unitContext,
-      fake({ targets: [{ ...target, erase_due_on: "2026-12-03" }] }).context,
+      fake({ targets: [new ApplicationRetentionValue({ ...fields, erase_due_on: "2026-12-03" })] })
+        .context,
     ).execute({ ...command, key: "other", today: "2026-12-02" }),
   ).toMatchObject({ constructor: ConflictError, code: "recruitment_erasure_not_due" })
 })

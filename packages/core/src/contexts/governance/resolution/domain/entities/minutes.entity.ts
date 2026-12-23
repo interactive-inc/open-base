@@ -1,59 +1,30 @@
 import {
-  type ApplicationError,
+  ApplicationError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
 } from "@open-base/core/lib/errors"
-import { MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
-import {
-  storedMinutesRules,
-  type StoredMinutesCommand,
-} from "@open-base/core/governance/resolution/lib/stored-minutes-rules"
-import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
-import { omitKeys } from "@open-base/core/lib/utils"
-import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
-import {
-  minutesSignaturesRules,
-  type StoredMinutesSignature,
-} from "@open-base/core/governance/resolution/lib/minutes-signatures-rules"
-
-/** 記録した議事録の版。 */
-export type MinutesVersion = Readonly<{ revision: number; snapshot: StoredMinutesCommand }>
-
-/** 議事録の版を足すときに読む、会議の最新の版、議題ごとの決議の最新の版、署名、要求の主体。 */
-export type MinutesContext = Readonly<{
-  meeting: MeetingVersion | null
-  resolutions: ReadonlyArray<Readonly<{ agenda_item_id: string; revision: number }>>
-  signatures: ReadonlyArray<StoredMinutesSignature>
-  decidedByHuman: boolean
-}>
-
-/** 確定のときに下書きと同じであることを求める内容。 */
-const content = (value: MinutesChangeValue | StoredMinutesCommand) =>
-  JSON.stringify([
-    value.form,
-    value.proceedings,
-    value.statements,
-    value.author_attendee_id,
-    value.notes,
-    value.original,
-    value.correction_reason,
-  ])
+import type { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
+import type { MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
+import type { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
 
 type Props = Readonly<{
+  /** 利用者が送った版。 */
+  version: MinutesChangeValue
+  /** 議事録を書いたときの会議の版。 */
   meetingRevision: number
+  /** 議題ごとの決議の版。議題の識別子の順に並べる。 */
   resolutionRevisions: { agenda_item_id: string; revision: number }[]
+  /** 訂正する確定の版。訂正の版とその下書きだけが持つ。 */
   correctsRevision: number | null
-  meetingId: string
-  baseRevision: number
-  status: "draft" | "confirmed"
-  form: "paper" | "electronic"
-  proceedings: string
-  statements: string | null
-  authorAttendeeId: string | null
-  notes: string | null
-  original: { attachment_id: string; sha256: string } | null
-  correctionReason: string | null
+}>
+
+/** 議事録の版を足すときに読む、会議の最新の版、議題ごとの決議の最新の版、署名、要求の主体。 */
+type MinutesContext = Readonly<{
+  meeting: MeetingEntity | null
+  resolutions: ReadonlyArray<Readonly<{ agenda_item_id: string; revision: number }>>
+  signatures: readonly MinutesSignatureEntity[]
+  decidedByHuman: boolean
 }>
 
 /**
@@ -64,174 +35,150 @@ type Props = Readonly<{
  * 理由は確定まで同じにする。確定は人の本人に限る。
  */
 export class MinutesEntity {
+  readonly version
   readonly meetingRevision
   readonly resolutionRevisions
   readonly correctsRevision
-  readonly meetingId
-  readonly baseRevision
-  readonly status
-  readonly form
-  readonly proceedings
-  readonly statements
-  readonly authorAttendeeId
-  readonly notes
-  readonly original
-  readonly correctionReason
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
+    this.version = props.version
     this.meetingRevision = props.meetingRevision
     this.resolutionRevisions = props.resolutionRevisions
     this.correctsRevision = props.correctsRevision
-    this.meetingId = props.meetingId
-    this.baseRevision = props.baseRevision
-    this.status = props.status
-    this.form = props.form
-    this.proceedings = props.proceedings
-    this.statements = props.statements
-    this.authorAttendeeId = props.authorAttendeeId
-    this.notes = props.notes
-    this.original = props.original
-    this.correctionReason = props.correctionReason
     Object.freeze(this)
   }
 
-  /** 保存した版から、受け取った内容だけを取り出す。 */
-  static commandOf(stored: StoredMinutesCommand): Readonly<MinutesChangeValue> {
-    const command = omitKeys(stored, [
-      "meeting_revision",
-      "resolution_revisions",
-      "corrects_revision",
-    ])
-
-    return command
-  }
-
-  static change(
-    previous: MinutesVersion | null,
-    input: MinutesChangeValue,
-    context: MinutesContext,
-  ): MinutesEntity | ApplicationError {
-    const command = new MinutesChangeValue(input)
-
-    if ((previous?.revision ?? 0) !== command.expected_revision) {
+  /** 最初の下書き。確定は直前の下書きを求めるので、最初の版では受け付けない。 */
+  static open(command: MinutesChangeValue, context: MinutesContext) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("resolution_minutes_revision_conflict")
     }
 
-    if (!context.meeting) {
+    const meeting = MinutesEntity.meetingFor(command, context.meeting)
+
+    if (meeting instanceof ApplicationError) {
+      return meeting
+    }
+
+    if (command.correction_reason !== null) {
+      return new ConflictError("resolution_minutes_correction_invalid")
+    }
+
+    if (command.status === "confirmed") {
+      return new ConflictError("resolution_minutes_draft_required")
+    }
+
+    return new MinutesEntity({
+      version: command,
+      meetingRevision: meeting.revision,
+      resolutionRevisions: MinutesEntity.revisionsFor(meeting, context.resolutions),
+      correctsRevision: null,
+    })
+  }
+
+  /** 記録の識別子は会議の識別子。 */
+  get id() {
+    return this.version.meeting_id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  get isConfirmed() {
+    return this.version.status === "confirmed"
+  }
+
+  /** 次の版。確定した版の後は、理由を付けた訂正の下書きだけを足す。 */
+  change(command: MinutesChangeValue, context: MinutesContext) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("resolution_minutes_revision_conflict")
+    }
+
+    const meeting = MinutesEntity.meetingFor(command, context.meeting)
+
+    if (meeting instanceof ApplicationError) {
+      return meeting
+    }
+
+    if (
+      this.isConfirmed
+        ? command.correction_reason === null || command.status !== "draft"
+        : command.correction_reason !== this.version.correction_reason
+    ) {
+      return new ConflictError("resolution_minutes_correction_invalid")
+    }
+
+    const next = new MinutesEntity({
+      version: command,
+      meetingRevision: meeting.revision,
+      resolutionRevisions: MinutesEntity.revisionsFor(meeting, context.resolutions),
+      correctsRevision: this.isConfirmed ? this.revision : this.correctsRevision,
+    })
+
+    return (next.isConfirmed ? this.confirmationFailure(next, meeting, context) : null) ?? next
+  }
+
+  /** 議事録を書ける会議。作成した取締役を持てるのは、取締役の任期で出席した人だけで、監査役会では持たない。 */
+  private static meetingFor(command: MinutesChangeValue, meeting: MeetingEntity | null) {
+    if (!meeting) {
       return new NotFoundError("resolution_meeting_not_found")
     }
 
-    if (context.meeting.snapshot.status !== "held") {
+    if (meeting.version.status !== "held") {
       return new ConflictError("resolution_meeting_not_held")
     }
 
     if (
       command.author_attendee_id !== null &&
-      (context.meeting.snapshot.body === "audit_board" ||
-        !context.meeting.snapshot.attendees.some(
-          (attendee) => attendee.id === command.author_attendee_id && attendee.kind === "director",
-        ))
+      (meeting.version.body === "audit_board" ||
+        !meeting.version.hasDirector(command.author_attendee_id))
     ) {
       return new ConflictError("resolution_minutes_author_invalid")
     }
 
-    let correctsRevision: number | null = null
+    return meeting
+  }
 
-    if (!previous) {
-      if (command.correction_reason !== null) {
-        return new ConflictError("resolution_minutes_correction_invalid")
-      }
-    } else if (previous.snapshot.status === "confirmed") {
-      if (command.correction_reason === null || command.status !== "draft") {
-        return new ConflictError("resolution_minutes_correction_invalid")
-      }
+  /** 会議の最新の版にある議題の、決議の版。 */
+  private static revisionsFor(meeting: MeetingEntity, resolutions: MinutesContext["resolutions"]) {
+    const agenda = new Set(meeting.version.agenda.map((item) => item.id))
 
-      correctsRevision = previous.revision
-    } else {
-      if (command.correction_reason !== previous.snapshot.correction_reason) {
-        return new ConflictError("resolution_minutes_correction_invalid")
-      }
-
-      correctsRevision = previous.snapshot.corrects_revision
-    }
-
-    const agenda = new Set(context.meeting.snapshot.agenda.map((item) => item.id))
-
-    const resolutions = context.resolutions
+    return resolutions
       .filter((resolution) => agenda.has(resolution.agenda_item_id))
       .map((resolution) => ({
         agenda_item_id: resolution.agenda_item_id,
         revision: resolution.revision,
       }))
       .sort((left, right) => left.agenda_item_id.localeCompare(right.agenda_item_id))
+  }
 
-    if (command.status === "confirmed") {
-      if (!previous || previous.snapshot.status !== "draft") {
-        return new ConflictError("resolution_minutes_draft_required")
-      }
-
-      if (content(previous.snapshot) !== content(command)) {
-        return new ConflictError("resolution_minutes_content_changed")
-      }
-
-      if (previous.snapshot.meeting_revision !== context.meeting.revision) {
-        return new ConflictError("resolution_minutes_meeting_changed")
-      }
-
-      if (resolutions.length !== agenda.size) {
-        return new ConflictError("resolution_minutes_results_missing")
-      }
-
-      if (JSON.stringify(previous.snapshot.resolution_revisions) !== JSON.stringify(resolutions)) {
-        return new ConflictError("resolution_minutes_results_changed")
-      }
-
-      if (
-        meetingBodyRules.minutesRequireSignatures(context.meeting.snapshot.body) &&
-        minutesSignaturesRules.unsignedSigners(
-          context.meeting.snapshot,
-          previous.revision,
-          context.signatures,
-        ).length > 0
-      ) {
-        return new ConflictError("resolution_minutes_signatures_missing")
-      }
-
-      if (!context.decidedByHuman) {
-        return new ForbiddenError("resolution_human_decision_required")
-      }
+  /** この下書きを確定できない理由。下書きのときから内容、会議の版、決議の版が変わっていないことを確かめる。 */
+  private confirmationFailure(
+    next: MinutesEntity,
+    meeting: MeetingEntity,
+    context: Pick<MinutesContext, "signatures" | "decidedByHuman">,
+  ) {
+    if (!this.version.hasSameContent(next.version)) {
+      return new ConflictError("resolution_minutes_content_changed")
     }
 
-    const fields = storedMinutesRules.schema.parse({
-      meeting_id: command.meeting_id,
-      expected_revision: command.expected_revision,
-      status: command.status,
-      form: command.form,
-      proceedings: command.proceedings,
-      statements: command.statements,
-      author_attendee_id: command.author_attendee_id,
-      notes: command.notes,
-      original: command.original,
-      correction_reason: command.correction_reason,
-      meeting_revision: context.meeting.revision,
-      resolution_revisions: resolutions,
-      corrects_revision: correctsRevision,
-    })
+    if (this.meetingRevision !== next.meetingRevision) {
+      return new ConflictError("resolution_minutes_meeting_changed")
+    }
 
-    return new MinutesEntity({
-      meetingRevision: fields.meeting_revision,
-      resolutionRevisions: fields.resolution_revisions,
-      correctsRevision: fields.corrects_revision,
-      meetingId: fields.meeting_id,
-      baseRevision: fields.expected_revision,
-      status: fields.status,
-      form: fields.form,
-      proceedings: fields.proceedings,
-      statements: fields.statements,
-      authorAttendeeId: fields.author_attendee_id,
-      notes: fields.notes,
-      original: fields.original,
-      correctionReason: fields.correction_reason,
-    })
+    if (next.resolutionRevisions.length !== meeting.version.agenda.length) {
+      return new ConflictError("resolution_minutes_results_missing")
+    }
+
+    if (JSON.stringify(this.resolutionRevisions) !== JSON.stringify(next.resolutionRevisions)) {
+      return new ConflictError("resolution_minutes_results_changed")
+    }
+
+    if (meeting.unsignedSigners(this.revision, context.signatures).length > 0) {
+      return new ConflictError("resolution_minutes_signatures_missing")
+    }
+
+    return context.decidedByHuman ? null : new ForbiddenError("resolution_human_decision_required")
   }
 }

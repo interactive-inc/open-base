@@ -7,7 +7,6 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
-import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting-input-rules"
 import { RemindIncidentDeadline } from "@open-base/core/compliance/incident/application/remind-incident-deadline"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
@@ -18,7 +17,7 @@ const params = z.strictObject({ incident: z.uuid().lowercase() })
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
-  zValidator("json", z.strictObject({ deadline: z.enum(reportingInputRules.INCIDENT_DEADLINES) })),
+  zValidator("json", z.strictObject({ deadline: z.enum(["preliminary", "final", "gdpr"]) })),
   async (c) => {
     const actor = await c.var.requireEmployedActor("incident:write", "incident:read")
     const calendar = incidentCalendar(c, actor.now)

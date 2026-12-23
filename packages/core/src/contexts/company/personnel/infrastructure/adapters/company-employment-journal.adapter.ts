@@ -7,7 +7,6 @@ import { CompanyAccountResourceProjection } from "@open-base/core/company/profil
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { CompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/queries/company-employment-resource-history"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/lib/personnel-action-persistence-props"
 import { CompanyEmploymentJournalChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-journal-change.value"
 import {
   CompanyConflictError,
@@ -18,7 +17,8 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
 
 const bindingRow = z.object({
   organization_id: z.string(),
@@ -48,7 +48,7 @@ export class CompanyEmploymentJournalAdapter {
   }
 
   async prepare(
-    props: PersonnelActionPersistenceProps,
+    props: ConfirmedPersonnelAction,
   ): Promise<PreparedCompanyEmploymentJournal | CompanyOperationError> {
     try {
       const snapshot = await this.c.env.DB.batch([
@@ -59,7 +59,7 @@ export class CompanyEmploymentJournalAdapter {
         ),
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
+          sql`SELECT revision FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT}`,
         ),
         toD1Statement(
           this.c.env.DB,
@@ -168,7 +168,7 @@ export class CompanyEmploymentJournalAdapter {
         // 公開履歴と食い違う記録を作らないよう拒否し、記録の前なら保存時にも同じ条件を再検査する。
         const completed = await toD1Statement(
           this.c.env.DB,
-          sql`SELECT 1 FROM company_workforce_connection_completions WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
+          sql`SELECT 1 FROM company_workforce_connection_completions WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT}`,
         ).first()
 
         if (completed !== null) {
@@ -184,7 +184,7 @@ export class CompanyEmploymentJournalAdapter {
               this.c.env.DB,
               sql`SELECT CASE WHEN EXISTS (
               SELECT 1 FROM company_workforce_connection_completions
-              WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}
+              WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT}
             ) THEN json_extract('', '$') ELSE 1 END`,
             ),
           ],
@@ -196,7 +196,7 @@ export class CompanyEmploymentJournalAdapter {
 
       if (
         revision.data === null ||
-        employee.data.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID ||
+        employee.data.organization_id !== CompanyOrganizationIdValue.DEFAULT ||
         employee.data.lifecycle_revision !== props.revisions.employeeRevision ||
         employments.data.some(
           (binding) =>

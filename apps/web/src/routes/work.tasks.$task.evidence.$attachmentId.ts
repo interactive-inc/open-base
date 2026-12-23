@@ -1,5 +1,5 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/api/http/system/system-factory"
@@ -12,9 +12,7 @@ import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operat
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import { SystemWorkEvidenceGuardAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-evidence-guard.adapter"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/attachment-kek-registry"
-import { decryptAttachment } from "@open-base/core/system/attachment/lib/decrypt-attachment"
-import { toSha256Hex } from "@open-base/core/system/attachment/lib/to-sha256-hex"
+import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
 
 // @authorization service - 現在の参加資格・証拠の完全性・開示監査を確認して添付を渡す
 export const GET = systemFactory.createHandlers(
@@ -73,7 +71,7 @@ export const GET = systemFactory.createHandlers(
     if (verified instanceof Error) {
       throw new SystemWorkItemHttpError(verified)
     }
-    const registry = AttachmentKekRegistry.fromEnv(context.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistryValue.fromEnv(context.env.ATTACHMENT_KEKS)
     if (registry instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", registry))
     }
@@ -86,32 +84,23 @@ export const GET = systemFactory.createHandlers(
     if (ciphertext instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", ciphertext))
     }
-    const plaintext = await decryptAttachment(
-      ciphertext,
-      {
-        wrappedDek: attachment.wrappedDek,
-        wrappedDekIv: attachment.wrappedDekIv,
-        contentIv: attachment.contentIv,
-        kekVersion: attachment.kekVersion,
-      },
-      kek,
-    )
-    if (
-      plaintext instanceof Error ||
-      plaintext.byteLength !== attachment.byteSize ||
-      (await toSha256Hex(plaintext)) !== attachment.plaintextSha256
-    ) {
-      throw new SystemWorkItemHttpError(
-        new SystemWorkItemError("unavailable", plaintext instanceof Error ? plaintext : undefined),
-      )
+    const plaintext = await kek.decrypt(ciphertext, {
+      wrappedDek: attachment.wrappedDek,
+      wrappedDekIv: attachment.wrappedDekIv,
+      contentIv: attachment.contentIv,
+      plaintextSha256: attachment.plaintextSha256,
+      byteSize: attachment.byteSize,
+    })
+    if (plaintext instanceof Error) {
+      throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", plaintext))
     }
     const assertions = authorization.assertions()
     if (assertions instanceof Error) {
       throw new SystemWorkItemHttpError(assertions)
     }
-    const audit = createAuditEvent(context.var.uuid(), {
+    const audit = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: authorization.actor.accountId,
-      action: SYSTEM_AUDIT_ACTIONS.systemWorkEvidenceRead,
+      action: new SystemAuditActionValue({ name: "systemWorkEvidenceRead" }).value,
       targetType: "system:work-item",
       targetId: parameters.task,
       outcome: "succeeded",

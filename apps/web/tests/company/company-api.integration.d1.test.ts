@@ -15,12 +15,12 @@ import { CompanyHTTPException } from "@/api/http/company/errors"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
 import { Hono } from "hono"
 import { hc } from "hono/client"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const actor = CompanyActorValue.restore({
   accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
   employeeId: "b4b9edaa-1e08-46d5-b0bc-1798cc369fd1",
-  organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+  organizationIds: [CompanyOrganizationIdValue.DEFAULT],
   capabilities: ["company:read", "company:write"],
   permissions: [
     "employee:read",
@@ -70,7 +70,7 @@ async function seedOrganization(database: D1Database): Promise<void> {
          (id, revision, name, representative_name, created_at, updated_at)
        VALUES (?, 0, '', '', 0, 0)`,
     )
-    .bind(COMPANY_DEFAULT_ORGANIZATION_ID)
+    .bind(CompanyOrganizationIdValue.DEFAULT)
     .run()
 }
 
@@ -81,7 +81,7 @@ const organizationProfileInput = {
   timeZone: "Asia/Tokyo",
   fiscalYearStartMonth: 4,
   version: {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     organizationRevision: 0,
     resourceId: null,
     resourceRevision: 0,
@@ -93,17 +93,17 @@ const organizationProfileInput = {
 }
 
 const readHeaders = {
-  "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+  "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
 } as const
 
 const writeHeaders = (commandId: string, expectedRevision: number) => ({
-  "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+  "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
   "idempotency-key": commandId,
   "if-match": `"${expectedRevision}"`,
 })
 
 const person = {
-  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+  organizationId: CompanyOrganizationIdValue.DEFAULT,
   type: "person",
   id: "person:1",
   revision: 1,
@@ -128,7 +128,7 @@ describe("canonical Company API", () => {
     const basicEditor = CompanyActorValue.restore({
       accountId: "76e2eea1-f607-4020-90cf-7433ebf4d242",
       employeeId: null,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: ["company:workforce:update"],
     })
     const client = createClient(database, basicEditor)
@@ -158,7 +158,7 @@ describe("canonical Company API", () => {
     expect(Number(cancellation.status)).toBe(403)
 
     const legalEntity = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "legal-entity" as const,
       id: "legal-entity:one",
       revision: 1,
@@ -181,7 +181,7 @@ describe("canonical Company API", () => {
       (
         await database
           .prepare("SELECT revision FROM company_organizations WHERE id = ?")
-          .bind(COMPANY_DEFAULT_ORGANIZATION_ID)
+          .bind(CompanyOrganizationIdValue.DEFAULT)
           .first<{ revision: number }>()
       )?.revision,
     ).toBe(2)
@@ -215,7 +215,7 @@ describe("canonical Company API", () => {
     const basicEditor = CompanyActorValue.restore({
       accountId: "76e2eea1-f607-4020-90cf-7433ebf4d242",
       employeeId: null,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: ["company:workforce:update"],
     })
     const updated = await createClient(database, basicEditor).company["organization-changes"].$post(
@@ -378,7 +378,7 @@ describe("canonical Company API", () => {
     await seedLegalEntity(database)
     const client = createClient(database)
     const site = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "site" as const,
       id: "site:main",
       revision: 1,
@@ -395,7 +395,7 @@ describe("canonical Company API", () => {
       },
     }
     const workplace = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "workplace" as const,
       id: "workplace:main-office",
       revision: 1,
@@ -429,7 +429,7 @@ describe("canonical Company API", () => {
     await seedOrganization(database)
     const client = createClient(database)
     const job = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "job" as const,
       id: "job:engineer",
       revision: 1,
@@ -439,7 +439,7 @@ describe("canonical Company API", () => {
       attributes: { code: "ENGINEER", officialName: "Engineer" },
     }
     const position = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "position" as const,
       id: "position:engineer",
       revision: 1,
@@ -453,7 +453,7 @@ describe("canonical Company API", () => {
       },
     }
     const authorityScope = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "authority-scope" as const,
       id: "authority-scope:region",
       revision: 1,
@@ -463,7 +463,7 @@ describe("canonical Company API", () => {
       attributes: { scopeType: "region" as const, regionCode: "NORTH" },
     }
     const collectiveBody = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "collective-body" as const,
       id: "collective-body:board",
       revision: 1,
@@ -622,7 +622,7 @@ describe("canonical Company API", () => {
   test("組織変更は上長関係の循環を永続化前に拒否する", async () => {
     const client = createClient(await createUnregisteredCompanyDatabase())
     const organizationUnit = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "organization-unit",
       id: "organization-unit-period:root",
       revision: 1,
@@ -638,7 +638,7 @@ describe("canonical Company API", () => {
       },
     } as const
     const reportingRelation = (employeeId: string, managerEmployeeId: string) => ({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "reporting-relation" as const,
       id: `reporting:${employeeId}`,
       revision: 1,
@@ -711,7 +711,7 @@ async function seedLegalEntity(database: D1Database): Promise<void> {
          (organization_id, resource_type, resource_id, revision, organization_revision,
           state, effective_from, effective_to, attributes_json, command_id,
           actor_account_id, reason, recorded_at)
-       VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'legal-entity', 'legal-entity:primary', 1, 1,
+       VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 'legal-entity', 'legal-entity:primary', 1, 1,
          'active', '2026-01-01', NULL,
          '{"officialName":"Example Corporation","jurisdictionCountryCode":"US","registrationNumber":null,"defaultCurrencyCode":"USD"}',
          'command:legal-entity', 'c0975461-26d2-43a1-86d2-124bd000d9c9', 'register legal entity', 1)`,
@@ -720,13 +720,13 @@ async function seedLegalEntity(database: D1Database): Promise<void> {
       `INSERT INTO company_resource_heads
          (organization_id, resource_type, resource_id, revision, organization_revision,
           state, effective_from, effective_to, attributes_json, updated_at)
-       VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'legal-entity', 'legal-entity:primary', 1, 1,
+       VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 'legal-entity', 'legal-entity:primary', 1, 1,
          'active', '2026-01-01', NULL,
          '{"officialName":"Example Corporation","jurisdictionCountryCode":"US","registrationNumber":null,"defaultCurrencyCode":"USD"}', 1)`,
     ),
     database.prepare(
       `UPDATE company_organizations SET revision = 1, updated_at = 1
-       WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND revision = 0`,
+       WHERE id = '${CompanyOrganizationIdValue.DEFAULT}' AND revision = 0`,
     ),
   ])
 }
@@ -760,7 +760,7 @@ for (const character of ["\n", "\t", "\u007f"]) {
               reason: "Confirmed employee code",
               resources: [
                 {
-                  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+                  organizationId: CompanyOrganizationIdValue.DEFAULT,
                   type: "employee",
                   id: "employee:invalid",
                   revision: 1,
@@ -778,7 +778,7 @@ for (const character of ["\n", "\t", "\u007f"]) {
     expect(
       await database
         .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
-        .bind(COMPANY_DEFAULT_ORGANIZATION_ID)
+        .bind(CompanyOrganizationIdValue.DEFAULT)
         .first<number>("revision"),
     ).toBe(0)
     expect(

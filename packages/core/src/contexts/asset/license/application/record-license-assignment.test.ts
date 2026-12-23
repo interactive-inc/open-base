@@ -1,17 +1,13 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import type { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
+import { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import { expect, test } from "vitest"
 import { RecordLicenseAssignment } from "@open-base/core/asset/license/application/record-license-assignment"
-import type {
-  LicenseAssignmentEntity,
-  LicenseAssignmentSnapshot,
-  LicenseSeatUsage,
-} from "@open-base/core/asset/license/domain/entities/license-assignment.entity"
+import { LicenseAssignmentEntity } from "@open-base/core/asset/license/domain/entities/license-assignment.entity"
 
 const licenseId = crypto.randomUUID()
-const command: Readonly<LicenseAssignmentChangeValue> = {
+const command: ConstructorParameters<typeof LicenseAssignmentChangeValue>[0] = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   license_id: licenseId,
@@ -20,33 +16,25 @@ const command: Readonly<LicenseAssignmentChangeValue> = {
   revoked_on: null,
   reason: "Joined the team",
 }
-const usage: LicenseSeatUsage = {
-  license: {
-    id: licenseId,
-    expected_revision: 0,
-    name: "Example Editor",
-    unit: "Per user",
-    seats: 1,
-    renews_on: null,
-    owner_id: crypto.randomUUID(),
-    contract: null,
-    action: "register",
-    reason: "Subscribed",
-    status: "active",
-  },
+const usage: Parameters<typeof LicenseAssignmentEntity.assign>[1] = {
+  license: { id: licenseId, status: "active", seats: 1 },
   assigned: 0,
   held: false,
 }
 const actor = crypto.randomUUID()
-const assigned: LicenseAssignmentSnapshot = { ...command, assigned_by: actor, revoked_by: null }
+const assigned = new LicenseAssignmentEntity({
+  version: new LicenseAssignmentChangeValue(command),
+  assignedBy: actor,
+  revokedBy: null,
+})
 
 const facts = { today: "2027-01-10", actorEmployeeId: actor, isAssigneeActive: true }
 const absentFacts = { ...facts, isAssigneeActive: false }
 
 function fake(state: {
-  replay?: { snapshot: LicenseAssignmentSnapshot; revision: number }
-  latest?: LicenseAssignmentSnapshot
-  usage?: LicenseSeatUsage
+  replay?: LicenseAssignmentEntity
+  latest?: LicenseAssignmentEntity
+  usage?: typeof usage
 }) {
   const saved: LicenseAssignmentEntity[] = []
   const store = {
@@ -54,7 +42,7 @@ function fake(state: {
     usage: async () => state.usage ?? usage,
     save: async (assignment: LicenseAssignmentEntity) => {
       saved.push(assignment)
-      return { id: assignment.id, revision: assignment.expectedRevision + 1 }
+      return { id: assignment.id, revision: assignment.revision }
     },
   }
   return { store, saved }
@@ -102,9 +90,9 @@ test("回収は在籍を問わず、割り当てた担当者を残して回収�
     id: command.id,
     revision: 2,
   })
-  expect(LicenseAssignmentRepository.revisionOf(saved[0]!)).toMatchObject({
-    assigned_by: actor,
-    revoked_by: actor,
+  expect(saved[0]).toMatchObject({
+    assignedBy: actor,
+    revokedBy: actor,
   })
   expect(
     await new RecordLicenseAssignment(unitContext, {
@@ -118,7 +106,7 @@ test("回収は在籍を問わず、割り当てた担当者を残して回収�
 })
 
 test("同じ冪等キーの再送は、従業員が在籍しなくなった後も保存済みの版を返し、内容が違えば拒否する", async () => {
-  const { store, saved } = fake({ replay: { snapshot: assigned, revision: 1 } })
+  const { store, saved } = fake({ replay: assigned })
   expect(
     await new RecordLicenseAssignment(unitContext, {
       licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, store),

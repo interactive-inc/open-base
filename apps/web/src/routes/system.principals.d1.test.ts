@@ -1,7 +1,6 @@
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { POST as machineSessionPOST } from "@/routes/system.machine-sessions"
 import { DELETE as credentialDELETE } from "@/routes/system.principals.$principalId.machine-credentials.$credentialId"
@@ -14,6 +13,9 @@ import { createSystemSessionApplications } from "@tests/system/create-system-ses
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
 const rootAccountId = zAccountId.parse("06b683a4-a91c-4b76-af75-d34d402f0ac6")
@@ -28,7 +30,7 @@ describe("System Principal HTTP", () => {
       throw accessToken
     }
     const rawStepUp = "1".repeat(64)
-    const stepUpHash = await new SystemPrincipalSecretService().hashRawSecret(rawStepUp)
+    const stepUpHash = await new SystemSecretValue({ value: rawStepUp }).hash()
     expect(stepUpHash).not.toBeInstanceOf(Error)
     if (stepUpHash instanceof Error) {
       return
@@ -259,7 +261,7 @@ async function createCredentialClient(
     return accessToken
   }
   const rawStepUp = crypto.randomUUID().replaceAll("-", "").repeat(2)
-  const stepUpHash = await new SystemPrincipalSecretService().hashRawSecret(rawStepUp)
+  const stepUpHash = await new SystemSecretValue({ value: rawStepUp }).hash()
   if (stepUpHash instanceof Error) {
     return stepUpHash
   }

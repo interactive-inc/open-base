@@ -1,60 +1,9 @@
 import { ConflictError } from "@open-base/core/lib/errors"
+import type { InventoryBookValue } from "@open-base/core/commerce/inventory/domain/values/inventory-book.value"
 import type { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
-import {
-  type InventoryEntry,
-  type StoredInventoryItem,
-  type StoredInventoryLocation,
-  type StoredInventoryStocktake,
-  inventoryLedgerRules,
-} from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import { InventoryLedgerValue } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
 
-/** 入出庫を確かめるときに読む、記録済みの品目、置き場、棚卸と、触れる品目と置き場の組の増減。 */
-export type InventoryMovementContext = Readonly<{
-  today: string
-  items: ReadonlyMap<string, readonly StoredInventoryItem[]>
-  locations: ReadonlyMap<string, readonly StoredInventoryLocation[]>
-  stocktakes: ReadonlyMap<string, readonly StoredInventoryStocktake[]>
-  /** 触れる品目と置き場の組の、記録済みのすべての増減。 */
-  entries: readonly InventoryEntry[]
-}>
-
-type Props = Readonly<{
-  id: string
-  expectedRevision: 0
-  effectiveOn: string
-  reason: string
-  evidence: (
-    | { type: "attachment"; attachment_id: string; sha256: string }
-    | { type: "document"; description: string }
-  )[]
-  movement:
-    | {
-        kind: "receipt"
-        locationId: string
-        purchaseId: string | null
-        lines: { item_id: string; quantity: number; unit: string; unit_cost_yen: number | null }[]
-      }
-    | {
-        kind: "issue"
-        locationId: string
-        orderId: string | null
-        lines: { item_id: string; quantity: number; unit: string }[]
-      }
-    | {
-        kind: "transfer"
-        fromLocationId: string
-        toLocationId: string
-        lines: { item_id: string; quantity: number; unit: string }[]
-      }
-    | {
-        kind: "adjustment"
-        locationId: string
-        cause: "other" | "count_difference" | "damage" | "loss" | "found"
-        stocktake: { id: string; revision: number } | null
-        lines: { item_id: string; quantity: number; unit: string }[]
-      }
-  entries: readonly InventoryEntry[]
-}>
+type Props = Readonly<{ version: InventoryMovementChangeValue }>
 
 /**
  * 入出庫の記録。有効日は今日より後にしない。品目はその日に版があり、単位は品目の単位と同じで、入庫は取扱中の品目に
@@ -63,149 +12,83 @@ type Props = Readonly<{
  * 確かめる。
  */
 export class InventoryMovementEntity {
-  readonly id
-  readonly expectedRevision
-  readonly effectiveOn
-  readonly reason
-  readonly evidence
-  readonly movement
-  readonly entries
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
-    this.effectiveOn = props.effectiveOn
-    this.reason = props.reason
-    this.evidence = props.evidence
-    this.movement = props.movement
-    this.entries = props.entries
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
   /** 人やAIが記録する入出庫。棚卸の差異の調整は棚卸の確定だけが作る。 */
-  static record(
-    next: InventoryMovementChangeValue,
-    context: InventoryMovementContext,
-  ): InventoryMovementEntity | ConflictError {
-    if (next.movement.kind === "adjustment" && next.movement.stocktake !== null) {
+  static record(command: InventoryMovementChangeValue, book: InventoryBookValue) {
+    if (command.movement.kind === "adjustment" && command.movement.stocktake !== null) {
       return new ConflictError("inventory_stocktake_adjustment_reserved")
     }
 
-    return InventoryMovementEntity.check(next, context)
+    return InventoryMovementEntity.check(command, book)
   }
 
   /** 棚卸の確定が作る、棚卸の差異の調整。 */
-  static fromStocktake(
-    next: InventoryMovementChangeValue,
-    context: InventoryMovementContext,
-  ): InventoryMovementEntity | ConflictError {
-    return InventoryMovementEntity.check(next, context)
+  static fromStocktake(command: InventoryMovementChangeValue, book: InventoryBookValue) {
+    return InventoryMovementEntity.check(command, book)
   }
 
-  private static check(
-    change: InventoryMovementChangeValue,
-    context: InventoryMovementContext,
-  ): InventoryMovementEntity | ConflictError {
-    const next = change.movement
+  get id() {
+    return this.version.id
+  }
 
-    if (change.effective_on > context.today) {
+  /** 追記だけで版を足さないので、いつも最初の版になる。 */
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 触れる品目と置き場の組。同じ組の増減が保存の時にも変わっていないことを確かめるために使う。 */
+  get pairs() {
+    return this.version.entriesAt("").map((entry) => ({
+      item_id: entry.item_id,
+      location_id: entry.location_id,
+    }))
+  }
+
+  private static check(command: InventoryMovementChangeValue, book: InventoryBookValue) {
+    if (command.effective_on > book.today) {
       return new ConflictError("inventory_movement_in_future")
     }
 
-    const entries = inventoryLedgerRules.entriesOf(next, "")
+    const entries = command.entriesAt("")
 
     for (const entry of entries) {
-      const items = context.items.get(entry.item_id)
+      const item = book.itemOn(entry.item_id, entry.unit, entry.effective_on)
 
-      if (!items?.length) {
-        return new ConflictError("inventory_item_unavailable")
-      }
-
-      const item = inventoryLedgerRules.versionOn(items, entry.effective_on)
-
-      if (!item) {
-        return new ConflictError("inventory_item_not_effective")
-      }
-
-      if (items[0]?.unit !== entry.unit) {
-        return new ConflictError("inventory_unit_mismatch")
+      if (item instanceof ConflictError) {
+        return item
       }
 
       if (entry.kind === "receipt" && item.status !== "active") {
         return new ConflictError("inventory_item_discontinued")
       }
 
-      const locations = context.locations.get(entry.location_id)
+      const location = book.activeLocationOn(entry.location_id, entry.effective_on)
 
-      if (!locations?.length) {
-        return new ConflictError("inventory_location_unavailable")
+      if (location instanceof ConflictError) {
+        return location
       }
 
-      if (inventoryLedgerRules.versionOn(locations, entry.effective_on)?.status !== "active") {
-        return new ConflictError("inventory_location_not_active")
-      }
-
-      if (
-        inventoryLedgerRules.countedBy(
-          context.stocktakes,
-          entry.location_id,
-          entry.effective_on,
-          entry.stocktake_id,
-        )
-      ) {
+      if (book.isCounted(entry.location_id, entry.effective_on, entry.stocktake_id)) {
         return new ConflictError("inventory_period_counted")
       }
     }
 
     const rejecting = new Set(
       entries
-        .filter((entry) => context.items.get(entry.item_id)?.at(-1)?.negative_on_hand === "reject")
-        .map((entry) => inventoryLedgerRules.balanceKey(entry.item_id, entry.location_id)),
+        .filter((entry) => book.rejectsNegative(entry.item_id))
+        .map((entry) => entry.balanceKey),
     )
 
-    if (
-      inventoryLedgerRules.firstNegativeBalance([...context.entries, ...entries], rejecting) !==
-      null
-    ) {
-      return new ConflictError("inventory_on_hand_negative")
-    }
+    const next = new InventoryLedgerValue({ entries: [...book.ledger.entries, ...entries] })
 
-    return new InventoryMovementEntity({
-      id: change.id,
-      expectedRevision: change.expected_revision,
-      effectiveOn: change.effective_on,
-      reason: change.reason,
-      evidence: change.evidence,
-      movement:
-        next.kind === "receipt"
-          ? {
-              kind: next.kind,
-              locationId: next.location_id,
-              purchaseId: next.purchase_id,
-              lines: next.lines,
-            }
-          : next.kind === "issue"
-            ? {
-                kind: next.kind,
-                locationId: next.location_id,
-                orderId: next.order_id,
-                lines: next.lines,
-              }
-            : next.kind === "transfer"
-              ? {
-                  kind: next.kind,
-                  fromLocationId: next.from_location_id,
-                  toLocationId: next.to_location_id,
-                  lines: next.lines,
-                }
-              : {
-                  kind: next.kind,
-                  locationId: next.location_id,
-                  cause: next.cause,
-                  stocktake: next.stocktake,
-                  lines: next.lines,
-                },
-      entries,
-    })
+    return next.hasNegativeBalance(rejecting)
+      ? new ConflictError("inventory_on_hand_negative")
+      : new InventoryMovementEntity({ version: command })
   }
 }

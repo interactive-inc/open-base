@@ -1,22 +1,19 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
-import type { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
-import type { FixedAssetApprovalPayload } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-approval-rules"
-import {
-  FixedAssetEntity,
-  type FixedAssetContext,
-  type FixedAssetSnapshot,
-} from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
+import { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
+import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
+import { FixedAssetEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
+
+type Fields = ConstructorParameters<typeof FixedAssetChangeValue>[0]
+type References = Parameters<FixedAssetEntity["change"]>[1]
+type Payload = NonNullable<FixedAssetEntity["approvalPayload"]>
 
 export const requester = crypto.randomUUID()
 export const approver = crypto.randomUUID()
 
 /** 2027年4月に供用した、耐用年数5年の定額法の備品。 */
-export function assetOf(
-  extra: Partial<FixedAssetChangeValue> = {},
-): Readonly<FixedAssetChangeValue> {
+export function assetOf(extra: Partial<Fields> = {}): Fields {
   return {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -42,19 +39,19 @@ export function assetOf(
 export const fiscal2027 = { starts_on: "2027-04-01", ends_on: "2028-03-31" }
 
 export function runOf(
-  extra: Partial<FixedAssetRunChangeValue> = {},
-): Readonly<FixedAssetRunChangeValue> {
-  return {
+  extra: Partial<ConstructorParameters<typeof FixedAssetRunChangeValue>[0]> = {},
+) {
+  return new FixedAssetRunChangeValue({
     id: crypto.randomUUID(),
     expected_revision: 0,
     fiscal_year: fiscal2027,
     through_month: "2027-09",
     reason: "Monthly depreciation",
     ...extra,
-  }
+  })
 }
 
-export const contextOf = (extra: Partial<FixedAssetContext> = {}): FixedAssetContext => ({
+export const contextOf = (extra: Partial<References> = {}): References => ({
   accountId: requester,
   approval: null,
   thresholdYen: 10_000_000,
@@ -64,22 +61,38 @@ export const contextOf = (extra: Partial<FixedAssetContext> = {}): FixedAssetCon
   ...extra,
 })
 
-/** 版を順に足す。失敗すれば例外にする。 */
-export function snapshotOf(
-  previous: FixedAssetSnapshot | null,
-  command: Readonly<FixedAssetChangeValue>,
-  context: FixedAssetContext = contextOf(),
+/** 直前の版の内容を引き継いだ次の版。 */
+export function next(asset: FixedAssetEntity, extra: Partial<Fields>): Fields {
+  return { ...asset.version, expected_revision: asset.revision, ...extra }
+}
+
+/** 版を一つ足した結果。断られればその失敗を返す。 */
+export function changed(
+  previous: FixedAssetEntity | null,
+  fields: Fields,
+  context: References = contextOf(),
 ) {
-  const entity = FixedAssetEntity.change(previous, command, context)
+  const command = new FixedAssetChangeValue(fields)
+
+  return previous ? previous.change(command, context) : FixedAssetEntity.open(command, context)
+}
+
+/** 版を順に足す。失敗すれば例外にする。 */
+export function recorded(
+  previous: FixedAssetEntity | null,
+  fields: Fields,
+  context: References = contextOf(),
+) {
+  const entity = changed(previous, fields, context)
   if (entity instanceof ApplicationError) {
     throw entity
   }
-  return entity.toSnapshot()
+  return entity
 }
 
 /** 本文を作った人以外が最後に承認した申請。 */
 export function submissionFor(
-  body: FixedAssetApprovalPayload,
+  body: Payload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const author = options.author ?? requester
@@ -112,7 +125,7 @@ export function submissionFor(
 
 /** `submissionFor` の申請を、業務の版へ使える承認として確かめる。 */
 export function approvalFor(
-  body: FixedAssetApprovalPayload,
+  body: Payload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const approval = ApprovedSubmission.verify({

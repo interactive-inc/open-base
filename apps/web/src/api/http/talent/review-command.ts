@@ -1,7 +1,7 @@
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
-import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
+import { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
@@ -11,7 +11,7 @@ export async function reviewCommand(
   operation: string,
   input: { reason: string },
   id: string | null,
-): Promise<ReviewCommand> {
+): Promise<ReviewCommandValue> {
   const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
   if (!key.success) {
     throw new HTTPException(400, { message: "a UUID Idempotency-Key is required" })
@@ -21,14 +21,11 @@ export async function reviewCommand(
     throw new HTTPException(422, { message: "invalid command" })
   }
   const digest = await ProposalDigestValue.create(canonical)
-  if (digest instanceof Error) {
-    throw new HTTPException(422, { message: "invalid command" })
-  }
-  return {
+  return new ReviewCommandValue({
     idempotencyKey: key.data,
-    digest: digest.toString(),
+    digest: digest.value,
     reason: input.reason,
     operation,
     detail: input,
-  }
+  })
 }

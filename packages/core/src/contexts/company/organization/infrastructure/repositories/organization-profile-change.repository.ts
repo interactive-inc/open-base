@@ -11,10 +11,10 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/d1-organization-profile.adapter"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import { lifecycleSha256 } from "@open-base/core/company/workforce/lib/lifecycle-digest"
 import { sql } from "drizzle-orm"
 import { companyProfileChangeReceipts } from "@open-base/core/database/schema/company/organization/receipts"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 
 type Result = Readonly<{ organizationRevision: number; replayed: boolean }>
 const receiptSchema = z.object({
@@ -36,7 +36,7 @@ export class OrganizationProfileChangeRepository {
       locale: command.locale,
       timeZone: command.timeZone,
       fiscalYearStartMonth: command.fiscalYearStartMonth,
-      version: command.version,
+      version: { ...command.version },
       reason: command.reason,
       observedOn: null,
       recordedAt: null,
@@ -46,7 +46,7 @@ export class OrganizationProfileChangeRepository {
       return this.unavailable(canonical)
     }
 
-    const fingerprint = await lifecycleSha256(canonical.toString())
+    const fingerprint = await toSha256Hex(canonical.toString())
 
     try {
       const previous = await this.replay(command, fingerprint)

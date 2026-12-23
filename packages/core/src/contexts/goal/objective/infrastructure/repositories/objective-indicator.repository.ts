@@ -1,23 +1,34 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { objectiveIndicatorRevisions as indicators } from "@open-base/core/database/schema/goal/objective"
-import type { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
-import {
-  objectiveIndicatorRecordSchema,
-  type ObjectiveIndicatorRecord,
-} from "@open-base/core/goal/objective/lib/objective-indicator-record"
-import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { latestObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/latest-objective-sql"
-import { objectiveManagerSql } from "@open-base/core/goal/objective/infrastructure/lib/objective-manager-sql"
-import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/visible-objective-sql"
+import { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
+import { ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/values/objective-viewer.value"
+import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
+
+/** 保存した版のJSONの形。`expected_revision` は一つ前の版の番号を表す。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  objective_id: z.string(),
+  name: z.string(),
+  definition: z.string(),
+  unit: z.string(),
+  method: z.string(),
+  scale: z.number(),
+  target: z.string(),
+  action: z.enum(["define", "revise", "retire"]),
+  status: z.enum(["active", "retired"]),
+  reason: z.string().optional(),
+})
 
 const storage = { table: indicators, target: null }
-const parse = (row: { snapshot_json: string }) =>
-  objectiveIndicatorRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class ObjectiveIndicatorRepository {
   constructor(private readonly c: Context) {}
@@ -25,13 +36,13 @@ export class ObjectiveIndicatorRepository {
   /** 読む人が閲覧の範囲に入る目標の指標だけを返す。`objective_id` で目標に絞る。 */
   list(query: CatalogQuery & { objective_id?: string }, viewer: ObjectiveViewer) {
     const objective = sql`json_extract(current.snapshot_json, '$.objective_id')`
-    const conditions: SQL[] = [visibleObjectiveSql(objective, viewer)]
+    const conditions: SQL[] = [new ObjectiveRepository(this.c).visibleTo(objective, viewer)]
 
     if (query.objective_id !== undefined) {
       conditions.push(sql`${objective} = ${query.objective_id}`)
     }
 
-    return this.c.var.revisions.read<ObjectiveIndicatorRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -50,10 +61,8 @@ export class ObjectiveIndicatorRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -77,9 +86,33 @@ export class ObjectiveIndicatorRepository {
     const top = latest?.results[0]?.revision
 
     return {
-      indicator: row ? parse(row) : null,
+      indicator: row ? this.restore(row) : null,
       latestRevision: typeof top === "number" ? top : null,
     }
+  }
+
+  /** 指定した版の指標を一度に読む。実績値に、記録した時点の定義を付けるときに使う。 */
+  async versions(pairs: ReadonlyArray<{ id: string; revision: number }>) {
+    const unique = [...new Map(pairs.map((pair) => [`${pair.id}:${pair.revision}`, pair])).values()]
+
+    if (unique.length === 0) {
+      return []
+    }
+
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT found.snapshot_json FROM ${indicators} found
+            WHERE EXISTS (SELECT 1 FROM json_each(${JSON.stringify(unique)}) pair
+              WHERE json_extract(pair.value, '$.id') = found.record_id
+                AND json_extract(pair.value, '$.revision') = found.revision)`,
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
+
+    return (result?.results ?? []).map((row) => this.restore(row))
   }
 
   /**
@@ -87,30 +120,15 @@ export class ObjectiveIndicatorRepository {
    * バッチで確かめる。
    */
   save(indicator: ObjectiveIndicatorEntity, key: string, viewer: ObjectiveViewer) {
-    const command = {
-      id: indicator.id,
-      expected_revision: indicator.baseRevision,
-      objective_id: indicator.objectiveId,
-      name: indicator.name,
-      definition: indicator.definition,
-      unit: indicator.unit,
-      method: indicator.method,
-      scale: indicator.scale,
-      target: indicator.target,
-      action: indicator.action,
-      status: indicator.status,
-      reason: indicator.reason,
-    }
-
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(indicator),
       key,
       references: [
         batchGuard(
           this.c.env.DB,
-          latestObjectiveSql(
-            sql`${indicator.objectiveId}`,
-            sql`json_extract(scope.snapshot_json, '$.status') = 'active' AND ${objectiveManagerSql(viewer.employeeId)}`,
+          new ObjectiveRepository(this.c).managedBy(
+            sql`${indicator.version.objective_id}`,
+            viewer.employeeId,
           ),
         ),
       ],
@@ -132,7 +150,7 @@ export class ObjectiveIndicatorRepository {
 
     const row = result?.results[0]
 
-    return row ? { revision: row.revision, snapshot: parse(row) } : null
+    return row ? this.restore(row) : null
   }
 
   /**
@@ -143,10 +161,42 @@ export class ObjectiveIndicatorRepository {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: visibleObjectiveSql(
+      owner: new ObjectiveRepository(this.c).visibleTo(
         sql`json_extract(${indicators.snapshotJson}, '$.objective_id')`,
         viewer,
       ),
     })
+  }
+
+  private toRow(indicator: ObjectiveIndicatorEntity): z.infer<typeof rowSchema> {
+    return {
+      id: indicator.id,
+      expected_revision: indicator.version.expected_revision,
+      objective_id: indicator.version.objective_id,
+      name: indicator.version.name,
+      definition: indicator.version.definition,
+      unit: indicator.version.unit,
+      method: indicator.version.method,
+      scale: indicator.version.scale,
+      target: indicator.version.target,
+      action: indicator.version.action,
+      status: indicator.status,
+      reason: indicator.version.reason,
+    }
+  }
+
+  /** 保存したJSONから指標の版を組み立てる。状態は版から決まるので、食い違う行は壊れた記録として断る。 */
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
+
+    const indicator = new ObjectiveIndicatorEntity({
+      version: new ObjectiveIndicatorValue(omitKeys(row, ["status"])),
+    })
+
+    if (indicator.status !== row.status) {
+      throw new Error("inconsistent objective indicator")
+    }
+
+    return indicator
   }
 }

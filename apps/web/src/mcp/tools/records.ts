@@ -1,16 +1,17 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
-import { positiveIntText } from "@/lib/validate-int-param"
-import { intentNote } from "@/mcp/lib/tool-inputs"
+import { positiveIntText } from "@/lib/positive-int-text"
+import { intentNote } from "@/mcp/lib/intent-note"
 
 /** 個人情報の消去の申請と実行、案件の版の閲覧を扱う。 */
 export function registerRecordTools(server: McpServer) {
   registerApiTool(server, {
     name: "personal_data_erasure_requests_create",
     description: `Request erasure of an attachment or of an employee's personal data through an approval template. The erasure runs only after a person approves it in the browser. Requires personal_data:erase or system:admin. ${intentNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       request_id: z.uuid().describe("New UUID; reuse it when retrying"),
       template_code: z.string().trim().min(1).max(100),
@@ -32,7 +33,7 @@ export function registerRecordTools(server: McpServer) {
   registerApiTool(server, {
     name: "personal_data_erasure_execute",
     description: `Execute the erasure of an approved erasure request. Cannot be undone. Requires personal_data:erase or system:admin. ${intentNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: { application_id: positiveIntText.describe("Approved erasure request number") },
     request: ({ application_id }) => ({
       path: `/company/personal-data-erasure-requests/${segment(application_id)}/execute`,
@@ -43,7 +44,7 @@ export function registerRecordTools(server: McpServer) {
     name: "proposal_versions_show",
     description:
       "Read one version of a System case proposal. Cases of other contexts are disclosed by their owners.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
       version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),

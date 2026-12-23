@@ -1,18 +1,20 @@
 import { isEnabledAuthPath } from "./api/http/auth/auth-path-policy.ts"
 import { requiresCurrentSession } from "./api/http/auth/requires-current-session.ts"
 import { syncPasswordCredential } from "./api/http/auth/sync-password-credential.ts"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
-import { verifyPassword } from "@open-base/core/system/identity/lib/verify-password"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import { passkey } from "@better-auth/passkey"
 import { bearer, deviceAuthorization } from "better-auth/plugins"
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 import type { BetterAuthOptions } from "better-auth"
-import { BASE_CLI_CLIENT_ID, readAuthSessionMethod } from "./api/http/auth/auth-session-method.ts"
+import { readAuthSessionMethod } from "./api/http/auth/auth-session-method.ts"
 import { isFreshSignInSession } from "./api/http/auth/is-fresh-sign-in-session.ts"
 import { ensureAuthUser } from "./api/http/auth/ensure-auth-user.ts"
 import { cliBrowserSignIn } from "./api/http/auth/cli-browser-sign-in-plugin.ts"
 import { oidcSignIn } from "./api/http/auth/oidc-sign-in-plugin.ts"
-import { readSignInMethod } from "./api/http/auth/sign-in-method.ts"
+import { readSignInMethod } from "./api/http/auth/read-sign-in-method.ts"
+
+/** CLIがデバイス認証で名乗るclient ID。MCPはCLIのログインを共有する。 */
+const BASE_CLI_CLIENT_ID = "base-cli"
 
 /**
  * 人のサインインは、配備ごとに `SIGN_IN_METHOD` で選んだパスワード・パスキー・OIDCのいずれか一つで行う。
@@ -48,14 +50,16 @@ export default function authOptions({
       enabled: signInMethod === "password",
       disableSignUp: true,
       password: {
-        hash: (password) => {
+        hash: async (password) => {
           if (pepper === null) {
             throw new Error("password authentication is not configured")
           }
-          return hashPassword(password, pepper)
+          return (await PasswordHashValue.derive(password, pepper)).value
         },
         verify: ({ hash, password }) =>
-          pepper === null ? Promise.resolve(false) : verifyPassword(password, hash, pepper),
+          pepper === null
+            ? Promise.resolve(false)
+            : new PasswordHashValue({ value: hash }).verify(password, pepper),
       },
     },
     session: {
@@ -186,7 +190,10 @@ export default function authOptions({
                 credential === null ||
                 credential instanceof Error ||
                 credential.accountId !== session.userId ||
-                !(await verifyPassword(body.password, credential.passwordHash, pepper))
+                !(await new PasswordHashValue({ value: credential.passwordHash }).verify(
+                  body.password,
+                  pepper,
+                ))
               ) {
                 return false
               }

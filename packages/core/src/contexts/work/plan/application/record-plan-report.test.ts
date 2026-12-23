@@ -1,18 +1,20 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import type { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
+import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import { expect, test } from "vitest"
 import { RecordPlanReport } from "@open-base/core/work/plan/application/record-plan-report"
-import type { PlanPhaseSnapshot } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
-import type {
-  PlanReportEntity,
-  PlanReportSnapshot,
-} from "@open-base/core/work/plan/domain/entities/plan-report.entity"
+import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
+import { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
+import { PlanReportEntity } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
 
 const employeeId = crypto.randomUUID()
-const phase: PlanPhaseSnapshot = {
+type Fields = ConstructorParameters<typeof PlanReportChangeValue>[0]
+
+type PhaseFields = ConstructorParameters<typeof PlanPhaseChangeValue>[0]
+
+const phaseFields: PhaseFields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   project_id: crypto.randomUUID(),
@@ -27,10 +29,16 @@ const phase: PlanPhaseSnapshot = {
   progress: "in_progress",
   action: "register",
   reason: "Plan",
-  depth: 1,
-  status: "active",
 }
-const command: Readonly<PlanReportChangeValue> = {
+
+const phaseOf = (fields: Partial<PhaseFields> = {}, depth = 1) =>
+  new PlanPhaseEntity({
+    version: new PlanPhaseChangeValue({ ...phaseFields, ...fields }),
+    depth,
+  })
+
+const phase = phaseOf()
+const command: Fields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   phase_id: phase.id,
@@ -44,9 +52,9 @@ const command: Readonly<PlanReportChangeValue> = {
 
 function fake(
   state: {
-    latest?: PlanReportSnapshot | null
-    replay?: { snapshot: PlanReportSnapshot; revision: number }
-    phase?: PlanPhaseSnapshot | null
+    latest?: PlanReportEntity | null
+    replay?: PlanReportEntity
+    phase?: PlanPhaseEntity | null
     recorded?: boolean
     result?: { id: string; revision: number } | ConflictError
   } = {},
@@ -61,14 +69,13 @@ function fake(
         return (
           state.result ?? {
             id: report.id,
-            revision: report.baseRevision + 1,
+            revision: report.revision,
           }
         )
       },
     }),
     phasesRepository: repositoryFake(PlanPhaseRepository, {
-      latest: async () =>
-        state.phase === null ? null : { revision: 1, snapshot: state.phase ?? phase },
+      latest: async () => (state.phase === null ? null : (state.phase ?? phase)),
     }),
   }
   return { context, saved }
@@ -118,7 +125,7 @@ test("記録は開いている案件の自分が担当する工程に限り、�
       isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_phase_unavailable" })
-  const others = fake({ phase: { ...phase, assignee_id: crypto.randomUUID() } })
+  const others = fake({ phase: phaseOf({ assignee_id: crypto.randomUUID() }) })
   expect(
     await new RecordPlanReport(unitContext, others.context).execute({
       ...command,
@@ -129,13 +136,12 @@ test("記録は開いている案件の自分が担当する工程に限り、�
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_reporter_not_assigned" })
   // 再送は、その後に締めた案件でも保存済みの版を返し、内容が違えば拒否する。
-  const stored: PlanReportSnapshot = {
-    ...command,
-    project_id: phase.project_id,
-    reporter_id: employeeId,
-    status: "recorded",
-  }
-  const replay = fake({ replay: { snapshot: stored, revision: 1 } })
+  const stored = new PlanReportEntity({
+    version: new PlanReportChangeValue(command),
+    projectId: phase.version.project_id,
+    reporterId: employeeId,
+  })
+  const replay = fake({ replay: stored })
   const resend = {
     ...command,
     key: crypto.randomUUID(),
@@ -153,14 +159,13 @@ test("記録は開いている案件の自分が担当する工程に限り、�
 })
 
 test("訂正は担当を確かめ直さず、案件が開いていることだけを確かめる", async () => {
-  const latest: PlanReportSnapshot = {
-    ...command,
-    project_id: phase.project_id,
-    reporter_id: employeeId,
-    status: "recorded",
-  }
+  const latest = new PlanReportEntity({
+    version: new PlanReportChangeValue(command),
+    projectId: phase.version.project_id,
+    reporterId: employeeId,
+  })
   const correction = { ...command, expected_revision: 1, action: "correct" as const, minutes: 30 }
-  const ok = fake({ latest, phase: { ...phase, assignee_id: null } })
+  const ok = fake({ latest, phase: phaseOf({ assignee_id: null }) })
   expect(
     await new RecordPlanReport(unitContext, ok.context).execute({
       ...correction,
@@ -184,13 +189,12 @@ test("訂正は担当を確かめ直さず、案件が開いていることだ�
 })
 
 test("訂正で工程を移すときは、記録と同じく移す先の担当と同じ日の重複を確かめる", async () => {
-  const latest: PlanReportSnapshot = {
-    ...command,
-    project_id: phase.project_id,
-    reporter_id: employeeId,
-    status: "recorded",
-  }
-  const target = { ...phase, id: crypto.randomUUID() }
+  const latest = new PlanReportEntity({
+    version: new PlanReportChangeValue(command),
+    projectId: phase.version.project_id,
+    reporterId: employeeId,
+  })
+  const target = phaseOf({ id: crypto.randomUUID() })
   const move = {
     ...command,
     expected_revision: 1,
@@ -211,7 +215,7 @@ test("訂正で工程を移すときは、記録と同じく移す先の担当�
     id: command.id,
     revision: 2,
   })
-  expect(ok.saved[0]!.phaseId).toBe(target.id)
+  expect(ok.saved[0]!.version.phase_id).toBe(target.id)
   const duplicate = fake({ latest, phase: target, recorded: true })
   expect(
     await new RecordPlanReport(unitContext, duplicate.context).execute({
@@ -222,7 +226,10 @@ test("訂正で工程を移すときは、記録と同じく移す先の担当�
       isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_report_duplicate" })
-  const elsewhere = fake({ latest, phase: { ...target, project_id: crypto.randomUUID() } })
+  const elsewhere = fake({
+    latest,
+    phase: phaseOf({ id: target.id, project_id: crypto.randomUUID() }),
+  })
   expect(
     await new RecordPlanReport(unitContext, elsewhere.context).execute({
       ...move,

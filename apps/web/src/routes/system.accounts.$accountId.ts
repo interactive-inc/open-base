@@ -1,6 +1,6 @@
 /** /system/accounts/:accountId */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemAccountConflictError,
   SystemAccountNotFoundError,
@@ -9,7 +9,6 @@ import {
   SystemInvalidSessionError,
   SystemLastRootAccountError,
 } from "@/api/http/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-account-catalog.repository"
@@ -18,6 +17,8 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization permission iam:read - 一つのSystem AccountをCompany情報なしで読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
@@ -105,9 +106,9 @@ export const PATCH = systemFactory.createHandlers(
     if (beforeJson instanceof Error || afterJson instanceof Error) {
       throw new SystemAccountUnavailableError()
     }
-    const auditEvent = createAuditEvent(context.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
-      action: SYSTEM_AUDIT_ACTIONS.systemAccountStatusUpdated,
+      action: new SystemAuditActionValue({ name: "systemAccountStatusUpdated" }).value,
       targetType: "system:account",
       targetId: targetAccountId.data,
       outcome: "succeeded",

@@ -1,17 +1,28 @@
-import {
-  CompanyChangeValue,
-  type CompanyChangeInput,
-} from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
   CompanyResourceValidationError,
   CompanyForbiddenError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { OfficerTermValue } from "@open-base/core/company/officer/domain/values/officer-term.value"
+import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 type OfficerChangeAction = "register" | "revise" | "void"
 
 const changeAction = { register: "create", revise: "update", void: "delete" } as const
+
+/** 利用者が送った変更。記録する人は、送られた値ではなく認証した主体から決める。 */
+type CompanyChangeRequest = Readonly<{
+  commandId: string
+  expectedRevision: number
+  reason: string
+  recordedAt: number
+  evidenceReferences?: ReadonlyArray<EvidenceReference>
+  corrections?: ReadonlyArray<CompanyResourceCorrection>
+  resources: ReadonlyArray<CompanyResourceDraft>
+}>
 
 type Props = Readonly<{ entry: CompanyChangeValue }>
 
@@ -38,7 +49,7 @@ export class OfficerChangeEntity {
   static plan(
     action: OfficerChangeAction,
     actor: CompanyActorValue,
-    change: Omit<CompanyChangeInput, "actorAccountId">,
+    change: CompanyChangeRequest,
   ): OfficerChangeEntity | CompanyResourceValidationError | CompanyForbiddenError {
     const organizationId = change.resources[0]?.organizationId ?? ""
 

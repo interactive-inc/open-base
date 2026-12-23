@@ -2,7 +2,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireWhistleblowingEmployee } from "@/api/http/compliance/require-whistleblowing-employee"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 
@@ -13,7 +13,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const designations = await whistleblowingDesignationReadAdapter.effective()
   const openCompanyEmployeeDirectory = new CompanyEmployeeDirectory(c)
   const entries = await openCompanyEmployeeDirectory.findForEmployeeIds(
-    designations.map((designation) => restoreWorkforceId("employee", designation.employee_id)),
+    designations.map((designation) => WorkforceIdValue.restore("employee", designation.employeeId)),
     actor.today,
   )
   if (entries instanceof Error) {
@@ -23,10 +23,10 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   return c.json({
     data: designations.map((designation) => ({
       designation_id: designation.id,
-      employee_id: designation.employee_id,
-      name: names.get(designation.employee_id) ?? null,
+      employee_id: designation.employeeId,
+      name: names.get(designation.employeeId) ?? null,
       kinds: designation.kinds,
-      acknowledged_on: designation.acknowledged_on,
+      acknowledged_on: designation.acknowledgedOn,
     })),
   })
 })

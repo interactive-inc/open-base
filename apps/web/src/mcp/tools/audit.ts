@@ -1,8 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
-import { intentNote, stepUpNote, stepUpToken } from "@/mcp/lib/tool-inputs"
+import { intentNote } from "@/mcp/lib/intent-note"
+import { stepUpNote } from "@/mcp/lib/step-up-note"
+import { stepUpToken } from "@/mcp/lib/step-up-token"
 
 const outcome = z.enum(["succeeded", "denied", "failed"])
 const exactSecond = z.iso.datetime({ offset: true, precision: 0 })
@@ -21,7 +24,7 @@ export function registerAuditTools(server: McpServer) {
     name: "company_audit_events_list",
     description:
       "Search the Company audit log. Timestamps are exact seconds with offset. Continue with cursor. Reading is itself audited.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       ...companyFilters,
       from: exactSecond.optional(),
@@ -34,14 +37,14 @@ export function registerAuditTools(server: McpServer) {
   registerApiTool(server, {
     name: "company_audit_events_show",
     description: "Read one Company audit event. Reading is itself audited.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { event_id: z.uuid() },
     request: ({ event_id }) => ({ path: `/company/audit-events/${segment(event_id)}` }),
   })
   registerApiTool(server, {
     name: "company_audit_events_export",
     description: `Export Company audit events in a range of at most 31 days as CSV text. The export is itself audited. ${intentNote}`,
-    annotations: { ...write, idempotentHint: true },
+    annotations: { ...toolAnnotations.write, idempotentHint: true },
     input: { ...companyFilters, from: exactSecond, to: exactSecond },
     request: (body) => ({ path: "/company/audit-event-exports", method: "POST", json: body }),
   })
@@ -49,7 +52,7 @@ export function registerAuditTools(server: McpServer) {
     name: "system_audit_events_list",
     description:
       "Search the append-only System audit log under the disclosure policy. Pass the boundary from the first page to later pages. Reading is itself audited.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       purpose: z.string().trim().min(1).max(100).optional(),
       action: z.string().min(3).max(200).optional(),
@@ -69,7 +72,7 @@ export function registerAuditTools(server: McpServer) {
     name: "system_audit_events_show",
     description:
       "Read one System audit event under the disclosure policy. Reading is itself audited.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { event_id: z.uuid(), purpose: z.string().trim().min(1).max(100).optional() },
     request: ({ event_id, purpose }) => ({
       path: `/system/audit-events/${segment(event_id)}`,
@@ -80,14 +83,14 @@ export function registerAuditTools(server: McpServer) {
     name: "audit_disclosure_policies_show",
     description:
       "Read the current audit disclosure policy for every Account (*) or one Account. Requires system:admin.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { scope: z.union([z.literal("*"), z.uuid()]) },
     request: (query) => ({ path: "/system/audit-disclosure-policies", query }),
   })
   registerApiTool(server, {
     name: "audit_disclosure_policies_publish",
     description: `Publish a new revision of the audit disclosure policy: which fields, target types and purposes may be disclosed, until when. Requires system:admin. ${intentNote} ${stepUpNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       scope: z.union([z.literal("*"), z.uuid()]),
       commandId: z.uuid(),

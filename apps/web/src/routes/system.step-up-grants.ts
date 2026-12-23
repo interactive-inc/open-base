@@ -1,8 +1,7 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemStepUpGrantEntity } from "@open-base/core/system/identity/domain/entities/system-step-up-grant.entity"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/login-rate-limit.adapter"
 import { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-password-credential.adapter"
@@ -11,11 +10,8 @@ import { SystemIdentityLoginAdapter } from "@open-base/core/system/identity/infr
 import { SystemIdentityVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-identity-verification-key.adapter"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemStepUpGrantRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-step-up-grant.repository"
-import { decoySystemPasswordHash } from "@open-base/core/system/identity/lib/decoy-system-password-hash"
-import { passwordHashNeedsRehash } from "@open-base/core/system/identity/lib/password-hash-needs-rehash"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
-import { SystemIdentityTokenVerifier } from "@open-base/core/system/identity/lib/system-identity-token-verifier"
-import { verifySystemPassword } from "@open-base/core/system/identity/lib/verify-system-password"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
+import { SystemIdentityTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-identity-token.adapter"
 import {
   SystemAuthenticationRateLimitedError,
   SystemCredentialsInvalidError,
@@ -25,6 +21,8 @@ import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-sy
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const STEP_UP_LIFETIME_MILLISECONDS = 5 * 60 * 1_000
 const EXTERNAL_IDENTITY_FRESHNESS_MILLISECONDS = 5 * 60 * 1_000
@@ -83,14 +81,12 @@ export const POST = systemFactory.createHandlers(
         throw new SystemAuthenticationRateLimitedError()
       }
       const systemPasswordCredentialAdapter = new SystemPasswordCredentialAdapter(context)
-      const authentication = await systemPasswordCredentialAdapter.authenticateAccount(
-        { accountId: accountId.data, password: body.password, now },
-        {
-          dummyHash: decoySystemPasswordHash,
-          needsRehash: (passwordHash) => passwordHashNeedsRehash(passwordHash),
-          verify: (password, passwordHash) => verifySystemPassword(password, passwordHash, pepper),
-        },
-      )
+      const authentication = await systemPasswordCredentialAdapter.authenticateAccount({
+        accountId: accountId.data,
+        password: body.password,
+        pepper,
+        now,
+      })
       if (authentication instanceof Error) {
         throw new SystemPrincipalUnavailableError(authentication)
       }
@@ -113,14 +109,12 @@ export const POST = systemFactory.createHandlers(
       if (verificationKey instanceof Error) {
         throw new SystemPrincipalUnavailableError(verificationKey)
       }
-      const systemIdentityTokenVerifier = new SystemIdentityTokenVerifier({
-        excludedAudience: context.env.SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE,
-      })
-      const claims = await systemIdentityTokenVerifier.verify({
+      const claims = await new SystemIdentityTokenAdapter(context).verify({
         token: body.token,
         verificationKey,
         issuer,
         audience,
+        excludedAudience: context.env.SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE,
         now,
       })
       // token の発行時刻は更新でも新しくなるので、利用者が認証した時刻で新しさを判定する。
@@ -164,12 +158,11 @@ export const POST = systemFactory.createHandlers(
       }
     }
 
-    const material = new SystemPrincipalSecretService()
-    const rawToken = material.generateRawSecret()
-    if (rawToken instanceof Error) {
-      throw new SystemPrincipalUnavailableError(rawToken)
+    const token = SystemSecretValue.generate()
+    if (token instanceof Error) {
+      throw new SystemPrincipalUnavailableError(token)
     }
-    const tokenHash = await material.hashRawSecret(rawToken)
+    const tokenHash = await token.hash()
     if (tokenHash instanceof Error) {
       throw new SystemPrincipalUnavailableError(tokenHash)
     }
@@ -181,9 +174,9 @@ export const POST = systemFactory.createHandlers(
     if (metadata === null || metadata instanceof Error) {
       throw new SystemPrincipalUnavailableError(metadata)
     }
-    const event = createAuditEvent(context.var.uuid(), {
+    const event = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: context.var.userId,
-      action: SYSTEM_AUDIT_ACTIONS.authStepUpIssued,
+      action: new SystemAuditActionValue({ name: "authStepUpIssued" }).value,
       targetType: "system:account",
       targetId: context.var.userId,
       outcome: "succeeded",
@@ -217,7 +210,7 @@ export const POST = systemFactory.createHandlers(
     }
 
     return context.json(
-      { step_up_token: rawToken, method, expires_at: expiresAt.toISOString() },
+      { step_up_token: token.toString(), method, expires_at: expiresAt.toISOString() },
       201,
     )
   },

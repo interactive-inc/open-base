@@ -1,83 +1,81 @@
-import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting-input-rules"
-import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
 import { z } from "zod"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { incidentReports as reports } from "@open-base/core/database/schema/compliance/incident"
-import type { IncidentReportEntity } from "@open-base/core/compliance/incident/domain/entities/incident-report.entity"
+import { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
+import { IncidentReportEntity } from "@open-base/core/compliance/incident/domain/entities/incident-report.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: reports, target: "incident_report" }
 
 /** 保存する報告か通知の記録。 */
 const incidentReportRecordSchema = z.strictObject({
-  id: incidentFields.id,
+  id: z.string(),
   expected_revision: z.literal(0),
-  incident_id: incidentFields.id,
-  kind: z.enum(reportingInputRules.INCIDENT_REPORT_KINDS),
+  incident_id: z.string(),
+  kind: z.enum([
+    "preliminary_report",
+    "final_report",
+    "gdpr_notification",
+    "person_notice",
+    "other",
+  ]),
   recipient: z.strictObject({
     type: z.enum(["regulator", "affected_people", "other"]),
-    description: incidentFields.text(500).nullable(),
+    description: z.string().nullable(),
   }),
-  sent_at: incidentFields.instant,
+  sent_at: z.string(),
   content: z.discriminatedUnion("type", [
     z.strictObject({
       type: z.literal("attachment"),
-      attachment_id: incidentFields.id,
-      sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+      attachment_id: z.string(),
+      sha256: z.string(),
     }),
-    z.strictObject({ type: z.literal("text_hash"), sha256: z.string().regex(/^[0-9a-f]{64}$/u) }),
+    z.strictObject({ type: z.literal("text_hash"), sha256: z.string() }),
   ]),
-  note: incidentFields.text(1000).nullable(),
-  corrects_id: incidentFields.id.nullable(),
+  note: z.string().nullable(),
+  corrects_id: z.string().nullable(),
 })
 
 type IncidentReportRecord = z.infer<typeof incidentReportRecordSchema>
 
-const parse = (row: { snapshot_json: string }) =>
-  incidentReportRecordSchema.parse(JSON.parse(row.snapshot_json))
-
-/** 一度に読む記録の数。 */
-const PAGE = 500
+type Row = Omit<IncidentReportRecord, "expected_revision"> &
+  Readonly<{ record_id: string; revision: number; recorded_at: string; actor_account_id: string }>
 
 export class IncidentReportRepository {
+  /** 一度に読む記録の数。 */
+  private static readonly PAGE = 500
+
   constructor(private readonly c: Context) {}
 
   /**
    * 事故ごとの報告と通知の記録をすべて読む。訂正された記録も残して返す。読んだ識別子だけを監査に残す。事故の
-   * 識別子の一覧は一つのJSONの値で渡す。
+   * 識別子の一覧は一つのJSONの値で渡す。`records` は応答に返す行、`reports` は期限の計算に使う同じ記録。
    */
   async listFor(incidentIds: readonly string[]) {
     if (incidentIds.length === 0) {
-      return []
+      return { records: [], reports: [] }
     }
 
     const ids = JSON.stringify([...new Set(incidentIds)])
 
-    const rows: Array<
-      Omit<IncidentReportRecord, "expected_revision"> & {
-        record_id: string
-        revision: number
-        recorded_at: string
-        actor_account_id: string
-      }
-    > = []
+    const rows: Row[] = []
 
-    for (let offset = 0; ; offset += PAGE) {
+    for (let offset = 0; ; offset += IncidentReportRepository.PAGE) {
       const page = await this.c.var.revisions.read<IncidentReportRecord>(
         {
           ...storage,
           predicate: () => sql`0`,
           scope: sql`json_extract(current.snapshot_json, '$.incident_id') IN (SELECT value FROM json_each(${ids}))`,
         },
-        { offset, limit: PAGE, history: false },
+        { offset, limit: IncidentReportRepository.PAGE, history: false },
       )
 
       rows.push(...page)
 
-      if (page.length < PAGE) {
-        return rows
+      if (page.length < IncidentReportRepository.PAGE) {
+        return { records: rows, reports: rows.map((row) => this.fromRecord(row)) }
       }
     }
   }
@@ -90,10 +88,8 @@ export class IncidentReportRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      existing: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      existing: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -117,13 +113,13 @@ export class IncidentReportRepository {
     const row = target?.results[0]
 
     return {
-      corrected: row ? parse(row) : undefined,
+      corrected: row ? this.restore(row) : undefined,
       alreadyCorrected: (corrections?.results.length ?? 0) > 0,
     }
   }
 
-  /** 読んだ事故の版が最新のままであることを、保存と同じバッチで確かめる。 */
-  save(report: IncidentReportEntity, key: string) {
+  /** `incidentRevision` は記録の前に読んだ事故の版。その版が最新のままであることを、保存と同じバッチで確かめる。 */
+  save(report: IncidentReportEntity, key: string, incidentRevision: number) {
     const command = {
       id: report.id,
       expected_revision: 0 as const,
@@ -140,8 +136,31 @@ export class IncidentReportRepository {
       command,
       key,
       references: [
-        new IncidentRepository(this.c).requireRevision(report.incidentId, report.incidentRevision),
+        new IncidentRepository(this.c).requireRevision(report.incidentId, incidentRevision),
       ],
     })
+  }
+
+  /** 一覧で読んだ行から記録を組み立てる。 */
+  private fromRecord(record: Row) {
+    return IncidentReportEntity.from(
+      new IncidentReportChange({
+        id: record.id,
+        expected_revision: 0,
+        incident_id: record.incident_id,
+        kind: record.kind,
+        recipient: record.recipient,
+        sent_at: record.sent_at,
+        content: record.content,
+        note: record.note,
+        corrects_id: record.corrects_id,
+      }),
+    )
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = incidentReportRecordSchema.parse(JSON.parse(stored.snapshot_json))
+
+    return IncidentReportEntity.from(new IncidentReportChange(row))
   }
 }

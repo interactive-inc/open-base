@@ -4,7 +4,7 @@
 
 ## 規則の版
 
-税率と経過措置は `lib/consumption-tax/tax-rate.rule.ts`、登録の無い相手からの仕入を控除できる割合と一つの相手からの仕入の上限は `lib/consumption-tax/tax-deduction.rule.ts` に、施行日の順の版として持つ。
+税率と経過措置は `domain/values/tax-rate-version.value.ts`、登録の無い相手からの仕入を控除できる割合は `tax-deduction-version.value.ts`、一つの相手からの仕入の上限は `tax-unregistered-cap.value.ts` に、施行日の順の版として持つ。請求書の税額は `tax-invoice.value.ts`、仕入の控除は `tax-purchase.value.ts` が、これらの版を日付で選んで計算する。
 
 - 版は取引の日付で選ぶ。上限だけは課税期間の初日で選ぶ。版の無い日付は計算しない。
 - 公開した版の値は変えない。改正は新しい版を足し、前の版の `ends_on` を決める。`tax-rule-versions.test.ts` が公開した値を固定し、版が隙間なく続くことを確かめる。
@@ -15,7 +15,7 @@
 
 請求、経費、仕訳はこの公開操作を呼び、結果を自分の版に固定する。
 
-- `interface/operations/tax-calculator` の `invoice` は、一枚の請求書の税率ごとの対価と税額、明細ごとの税率と規則の版を返す。`deduction` は一つの仕入の控除できる割合を、上限の中と外に分けて返す。`rules` は日付で選んだ版を返す。入力はここで検証し、形が違えば `code` が `tax_input_invalid` の `UnprocessableError` を返す。
+- `interface/operations/tax-calculator` の `invoice` は、一枚の請求書の税率ごとの対価と税額、明細ごとの税率と規則の版を返す。`deduction` は一つの仕入の控除できる割合を、上限の中と外に分けて返す。`rules` は日付で選んだ版、`versions` は全ての版を返す。入力はここで検証し、形が違えば `code` が `tax_input_invalid` の `UnprocessableError` を返す。
 - `interface/operations/tax-registrations` は、自社の登録情報と、取引の日付に取引先が登録していたかを読む。読んだ版は監査に残る。
 - `interface/queries/is-tax-profile-version-current` は、計算に使った登録情報の版が最新で、取り消されていないかを返す。
 

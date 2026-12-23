@@ -1,30 +1,24 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import {
-  type ProposalDigest,
-  proposalDigestSchema,
-} from "@open-base/core/system/workflow/lib/system-case-reference"
-import {
-  type HumanAttestationId,
-  humanAttestationIdSchema,
-} from "@open-base/core/system/workflow/lib/human-attestation-id"
-import {
-  type SystemCaseId,
-  systemCaseIdSchema,
-} from "@open-base/core/system/workflow/lib/system-case"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
-    id: humanAttestationIdSchema,
-    caseId: systemCaseIdSchema,
+    id: z.uuid().brand<"HumanAttestationId">(),
+    caseId: z.uuid().brand<"SystemCaseId">(),
     taskKey: z.string().min(1).max(100),
     round: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     actorAccountId: zAccountId,
     representedAccountId: zAccountId,
     delegationId: z.string().min(1).max(255).nullable(),
     action: z.enum(["approve", "reject", "return"]),
-    proposalDigest: proposalDigestSchema,
+    proposalDigest: z.custom<ProposalDigestValue["value"]>((value) =>
+      ProposalDigestValue.isValid(value),
+    ),
     comment: z.string().max(4000).nullable(),
     decidedAt: z.date(),
   })
@@ -34,7 +28,7 @@ type Props = z.output<typeof propsSchema>
 
 /** 人間が特定の提案digestへ行った、後から対象を差し替えられない判断証明。 */
 export class HumanAttestationEntity {
-  readonly id: HumanAttestationId
+  readonly id: Props["id"]
   readonly caseId: SystemCaseId
   readonly taskKey: string
   readonly round: number
@@ -42,7 +36,7 @@ export class HumanAttestationEntity {
   readonly representedAccountId: AccountId
   readonly delegationId: string | null
   readonly action: "approve" | "reject" | "return"
-  readonly proposalDigest: ProposalDigest
+  readonly proposalDigest: ProposalDigestValue["value"]
   readonly comment: string | null
   readonly #decidedAtEpochMilliseconds: number
 

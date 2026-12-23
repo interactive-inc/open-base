@@ -11,7 +11,10 @@ function articles(latest: { revision: number; kind: string } | null, outcome: un
     calls,
     repository: {
       latest: async () =>
-        latest && { revision: latest.revision, snapshot: { content: { kind: latest.kind } } },
+        latest && {
+          revision: latest.revision,
+          content: { isDecision: latest.kind === "decision" },
+        },
       delete: async (command: unknown) => {
         calls.push(command)
         return outcome

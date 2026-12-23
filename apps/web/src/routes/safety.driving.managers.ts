@@ -6,20 +6,21 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
-import { DrivingManagerRule } from "@open-base/core/safety/driving/lib/driving-manager.rule"
-import { drivingManagerInputSchema } from "@/api/http/safety/driving-input"
+import { drivingManagerInputSchema } from "@/api/http/safety/driving-manager-input"
 import { RecordDrivingManager } from "@open-base/core/safety/driving/application/record-driving-manager"
 import { DrivingManagerRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-manager.repository"
 
 /** 記録の識別子と従業員で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: catalogQueryShape.id,
+    id: z.uuid().optional(),
     employee_id: z.uuid().lowercase().optional(),
-    history: catalogQueryShape.history,
-    offset: catalogQueryShape.offset,
-    limit: catalogQueryShape.limit,
+    history: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || query.id !== undefined)
 
@@ -32,20 +33,13 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const drivingManagerRepository = new DrivingManagerRepository(context)
     const query = c.req.valid("query")
-    const rows = await drivingManagerRepository.list({
+    const data = await drivingManagerRepository.list({
       id: query.id,
       employeeId: query.employee_id,
       history: query.history,
       offset: query.offset,
       limit: query.limit,
     })
-    const data = rows.map((row) => ({
-      ...row,
-      /** 公安委員会への届出の期限の目安。届け出たかは判定しない。 */
-      appointment_notice_due_on: DrivingManagerRule.drivingManagerNoticeDueOn(row.starts_on),
-      dismissal_notice_due_on:
-        row.ends_on === null ? null : DrivingManagerRule.drivingManagerNoticeDueOn(row.ends_on),
-    }))
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

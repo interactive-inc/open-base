@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AlcoholDetectorEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-detector.entity"
+import { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
 
 type Deps = Readonly<{
   detectorsRepository: AlcoholDetectorRepository
@@ -31,10 +32,12 @@ export class RecordAlcoholDetector {
   }
 
   async execute(props: Props) {
+    const command = new AlcoholDetectorChangeValue(omitKeys(props, ["key"]))
+
     const loaded = await this.deps.detectorsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -43,10 +46,9 @@ export class RecordAlcoholDetector {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const detector = AlcoholDetectorEntity.change(
-      loaded.state?.detector ?? null,
-      omitKeys(props, ["key"]),
-    )
+    const detector = loaded.state
+      ? loaded.state.change(command)
+      : AlcoholDetectorEntity.open(command)
 
     if (detector instanceof ApplicationError) {
       return detector

@@ -1,4 +1,4 @@
-import { personNoteInputSchema } from "@/api/http/external/person-input"
+import { personNoteInputSchema } from "@/api/http/external/person-note-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"

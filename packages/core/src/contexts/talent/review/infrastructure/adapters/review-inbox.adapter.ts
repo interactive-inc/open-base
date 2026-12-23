@@ -1,10 +1,8 @@
 import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
-import {
-  REVIEW_COMPLETION_KEYS,
-  ReviewAccessAdapter,
-} from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
+import { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
+import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
@@ -22,7 +20,11 @@ export class ReviewInboxAdapter {
     }
 
     const proposals = await new SystemProposals(this.c)
-      .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
+      .withVisibility({
+        visibleCompletionOperationKeys: ReviewPhaseValue.all().map(
+          (phase) => phase.completionOperationKey,
+        ),
+      })
       .list({
         creatorAccountIds: null,
         actorAccountId: session.actor.accountId,
@@ -115,21 +117,7 @@ export class ReviewInboxAdapter {
         repository.guard(sheet.id, sheet.revision),
       )
 
-      data.push({
-        id: sheet.id,
-        cycle_id: sheet.cycleId,
-        owner_account_id: sheet.ownerAccountId,
-        employee_id: sheet.employeeId,
-        revision: sheet.revision,
-        status: sheet.status,
-        goals: sheet.goals,
-        evaluation_policy: sheet.evaluationPolicy,
-        self_assessments: sheet.selfAssessments,
-        approval: sheet.approval,
-        created_at: sheet.createdAt,
-        updated_at: sheet.updatedAt,
-        decision_target: target,
-      })
+      data.push({ sheet, decision_target: target })
     }
 
     const changed = await repository.verify(guards)

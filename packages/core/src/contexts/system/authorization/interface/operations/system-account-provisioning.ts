@@ -3,16 +3,20 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import type { IamRoleId } from "@open-base/core/system/authorization/lib/iam-role"
-import type { IdentityProvider } from "@open-base/core/system/identity/lib/identity-provider"
-import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
-import { identitySubjectSchema } from "@open-base/core/system/identity/lib/identity-subject"
+import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
+import { z } from "zod"
+
+const zIdentityId = z.uuid().brand<"IdentityId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type PreparedSystemAccountProvisioning = Readonly<{
   accountId: AccountId
@@ -47,7 +51,7 @@ export class SystemAccountProvisioning {
     input: Readonly<{
       accountId: string
       roleKey: string
-      provider: IdentityProvider
+      provider: "password" | "passkey" | "google" | "github" | "oidc"
       subject: string | null
     }>,
   ): Promise<Readonly<{ email: string | null; hasExpectedRole: boolean }> | Error> {
@@ -114,7 +118,7 @@ export class SystemAccountProvisioning {
     } & (
       | Readonly<{ provider: "passkey"; subject?: never; passwordHash?: never }>
       | Readonly<{
-          provider: Exclude<IdentityProvider, "passkey">
+          provider: "password" | "google" | "github" | "oidc"
           subject: string
           passwordHash: string | null
         }>
@@ -123,13 +127,13 @@ export class SystemAccountProvisioning {
     const accountId = zAccountId.safeParse(this.c.var.uuid())
     const identityId = zIdentityId.safeParse(this.c.var.uuid())
 
-    const subject = identitySubjectSchema.safeParse(
+    const subject = IdentitySubjectValue.create(
       input.provider === "passkey" ? accountId.data : input.subject,
     )
 
     const passwordHash = input.provider === "passkey" ? null : input.passwordHash
 
-    if (!accountId.success || !identityId.success || !subject.success) {
+    if (!accountId.success || !identityId.success || subject instanceof Error) {
       return new Error("invalid System provisioning identity")
     }
 
@@ -151,9 +155,9 @@ export class SystemAccountProvisioning {
       return afterJson
     }
 
-    const auditEvent = createAuditEvent(this.c.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create(this.c.var.uuid(), {
       actorAccountId: input.actorAccountId,
-      action: SYSTEM_AUDIT_ACTIONS.systemAccountProvisioned,
+      action: new SystemAuditActionValue({ name: "systemAccountProvisioned" }).value,
       targetType: "system:account",
       targetId: accountId.data,
       outcome: "succeeded",
@@ -218,7 +222,7 @@ export class SystemAccountProvisioning {
           id: identityId.data,
           accountId: accountId.data,
           provider: input.provider,
-          subject: subject.data,
+          subject: subject.value,
           createdAt: input.now.getTime(),
           activatedAt: input.provider === "passkey" ? null : input.now.getTime(),
         }),

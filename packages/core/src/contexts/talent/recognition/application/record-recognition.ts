@@ -1,7 +1,7 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { RecognitionChangeValue } from "@open-base/core/talent/recognition/domain/values/recognition-change.value"
 import { RecognitionEntity } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
 
 type Deps = Readonly<{
@@ -32,27 +32,36 @@ export class RecordRecognition {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "sender", "now", "isRecipientActive"])
+    const command = new RecognitionChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      recipient_id: props.recipient_id,
+      points: props.points,
+      message: props.message,
+      status: props.status,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.recognitionRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["sender_id", "month"])
-
-      return sameJson(stored, change)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const entity = RecognitionEntity.change(loaded.original, change, props.sender, props.now)
+    const recognition = loaded.original
+      ? loaded.original.cancel(command, props.sender)
+      : RecognitionEntity.give(command, props.sender, props.now)
 
-    if (!entity) {
-      return new ConflictError("invalid_recognition_transition")
+    if (recognition instanceof ApplicationError) {
+      return recognition
     }
 
     if (!loaded.original && !props.isRecipientActive) {
       return new ConflictError("recognition_recipient_inactive")
     }
 
-    return this.deps.recognitionRepository.save(entity, props.key)
+    return this.deps.recognitionRepository.save(recognition, props.key)
   }
 }

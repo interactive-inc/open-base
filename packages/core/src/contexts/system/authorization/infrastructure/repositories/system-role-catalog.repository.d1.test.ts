@@ -1,12 +1,15 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/iam-role"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
+import { z } from "zod"
+
+const iamRoleIdSchema = z.uuid().brand<"IamRoleId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
 const operatorAccountId = zAccountId.parse("1a2b3c4d-5e6f-4a70-8b81-9c0d1e2f3a41")

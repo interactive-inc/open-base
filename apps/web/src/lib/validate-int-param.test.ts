@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
 import { NotFoundError } from "@/lib/errors"
-import { positiveIntText, validateIntParam } from "@/lib/validate-int-param"
+import { positiveIntText } from "@/lib/positive-int-text"
+import { validateIntParam } from "@/lib/validate-int-param"
 
 test.each(["1", "42", "9007199254740991"])(
   "申請番号 %s を文字列として受け、HTTPで整数にする",

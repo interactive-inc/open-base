@@ -1,50 +1,13 @@
-import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
+import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import type { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 
-/** 記録した工程の版。段と状態は、版ごとに導いた項目。 */
-export type PlanPhaseSnapshot = PlanPhaseChangeValue &
-  Readonly<{
-    /** 木の中の段。親を持たない工程は1。登録した後は変えない。 */
-    depth: number
-    status: "active" | "cancelled"
-  }>
-
-/** 取消で変えてはいけない内容。版の番号、操作、理由、段、状態を除く。 */
-const content = (value: PlanPhaseChangeValue) => {
-  return JSON.stringify({
-    id: value.id,
-    project_id: value.project_id,
-    parent_id: value.parent_id,
-    kind: value.kind,
-    name: value.name,
-    description: value.description,
-    assignee_id: value.assignee_id,
-    starts_on: value.starts_on,
-    ends_on: value.ends_on,
-    depends_on: value.depends_on,
-    progress: value.progress,
-  })
-}
+/** 工程の木の深さの上限。親を持たない工程を1段目とする。 */
+const MAX_DEPTH = 3
 
 type Props = Readonly<{
-  id: string
-  baseRevision: number
-  projectId: string
-  parentId: string | null
-  kind: "phase" | "milestone"
-  name: string
-  description: string
-  assigneeId: string | null
-  startsOn: string
-  endsOn: string
-  dependsOn: string[]
-  progress: "in_progress" | "not_started" | "done"
-  action: "cancel" | "register" | "revise"
-  reason: string
+  version: PlanPhaseChangeValue
+  /** 木の中の段。親を持たない工程は1。登録した後は変えない。 */
   depth: number
-  status: "active" | "cancelled"
-  addedDependencies: readonly string[]
-  checksAssignee: boolean
 }>
 
 /**
@@ -52,128 +15,96 @@ type Props = Readonly<{
  * 変えない。親は同じ案件の有効な工程に限り、節目は親にならない。
  */
 export class PlanPhaseEntity {
-  readonly id
-  readonly baseRevision
-  readonly projectId
-  readonly parentId
-  readonly kind
-  readonly name
-  readonly description
-  readonly assigneeId
-  readonly startsOn
-  readonly endsOn
-  readonly dependsOn
-  readonly progress
-  readonly action
-  readonly reason
+  readonly version
   readonly depth
-  readonly status
-  readonly addedDependencies
-  readonly checksAssignee
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.projectId = props.projectId
-    this.parentId = props.parentId
-    this.kind = props.kind
-    this.name = props.name
-    this.description = props.description
-    this.assigneeId = props.assigneeId
-    this.startsOn = props.startsOn
-    this.endsOn = props.endsOn
-    this.dependsOn = props.dependsOn
-    this.progress = props.progress
-    this.action = props.action
-    this.reason = props.reason
+  constructor(props: Props) {
+    this.version = props.version
     this.depth = props.depth
-    this.status = props.status
-    this.addedDependencies = props.addedDependencies
-    this.checksAssignee = props.checksAssignee
     Object.freeze(this)
   }
 
-  static change(
-    previous: PlanPhaseSnapshot | null,
-    input: PlanPhaseChangeValue,
-    parent: PlanPhaseSnapshot | null,
+  /** 最初の版。`parent` は送られた親の工程の最新の版で、案件に無ければ null。 */
+  static open(
+    command: PlanPhaseChangeValue,
+    parent: PlanPhaseEntity | null,
   ): PlanPhaseEntity | ApplicationError {
-    const next = new PlanPhaseChangeValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("plan_phase_revision_conflict")
     }
 
-    if (previous && previous.status !== "active") {
+    if (command.action !== "register") {
+      return new ConflictError("invalid_plan_phase_transition")
+    }
+
+    if (command.parent_id === null) {
+      return new PlanPhaseEntity({ version: command, depth: 1 })
+    }
+
+    if (
+      !parent ||
+      parent.id !== command.parent_id ||
+      parent.version.project_id !== command.project_id ||
+      parent.status !== "active" ||
+      parent.version.kind !== "phase"
+    ) {
+      return new ConflictError("plan_parent_unavailable")
+    }
+
+    if (parent.depth >= MAX_DEPTH) {
+      return new ConflictError("plan_hierarchy_too_deep")
+    }
+
+    return new PlanPhaseEntity({ version: command, depth: parent.depth + 1 })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  get status() {
+    return this.version.action === "cancel" ? "cancelled" : "active"
+  }
+
+  /** 次の版。 */
+  change(command: PlanPhaseChangeValue): PlanPhaseEntity | ApplicationError {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("plan_phase_revision_conflict")
+    }
+
+    if (this.status !== "active") {
       return new ConflictError("plan_phase_cancelled")
     }
 
-    let depth = 1
-
-    if (!previous) {
-      if (next.action !== "register") {
-        return new ConflictError("invalid_plan_phase_transition")
-      }
-
-      if (next.parent_id !== null) {
-        if (
-          !parent ||
-          parent.id !== next.parent_id ||
-          parent.project_id !== next.project_id ||
-          parent.status !== "active" ||
-          parent.kind !== "phase"
-        ) {
-          return new ConflictError("plan_parent_unavailable")
-        }
-
-        if (parent.depth >= PlanPhaseChangeValue.MAX_PLAN_DEPTH) {
-          return new ConflictError("plan_hierarchy_too_deep")
-        }
-
-        depth = parent.depth + 1
-      }
-    } else {
-      if (
-        previous.id !== next.id ||
-        next.action === "register" ||
-        previous.project_id !== next.project_id ||
-        previous.parent_id !== next.parent_id ||
-        previous.kind !== next.kind
-      ) {
-        return new ConflictError("invalid_plan_phase_transition")
-      }
-
-      if (next.action === "cancel" && content(next) !== content(previous)) {
-        return new ConflictError("invalid_plan_phase_transition")
-      }
-
-      depth = previous.depth
+    if (
+      command.id !== this.id ||
+      command.action === "register" ||
+      command.project_id !== this.version.project_id ||
+      command.parent_id !== this.version.parent_id ||
+      command.kind !== this.version.kind ||
+      (command.action === "cancel" && !command.hasSameContent(this.version))
+    ) {
+      return new ConflictError("invalid_plan_phase_transition")
     }
 
-    const before = new Set(previous?.depends_on ?? [])
+    return new PlanPhaseEntity({ version: command, depth: this.depth })
+  }
 
-    return new PlanPhaseEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      projectId: next.project_id,
-      parentId: next.parent_id,
-      kind: next.kind,
-      name: next.name,
-      description: next.description,
-      assigneeId: next.assignee_id,
-      startsOn: next.starts_on,
-      endsOn: next.ends_on,
-      dependsOn: next.depends_on,
-      progress: next.progress,
-      action: next.action,
-      reason: next.reason,
-      depth,
-      status: next.action === "cancel" ? ("cancelled" as const) : ("active" as const),
-      addedDependencies: next.depends_on.filter((phaseId) => !before.has(phaseId)),
-      checksAssignee:
-        next.action !== "cancel" &&
-        next.assignee_id !== null &&
-        previous?.assignee_id !== next.assignee_id,
-    })
+  /** 前の版に無く、新しく前に置く工程。 */
+  dependenciesAddedTo(previous: PlanPhaseEntity | null) {
+    return this.version.depends_on.filter((id) => !previous?.version.depends_on.includes(id))
+  }
+
+  /** 前の版と違う担当者を置くか。取消では担当者の在籍を問わない。 */
+  assignsAnew(previous: PlanPhaseEntity | null) {
+    return (
+      this.version.action !== "cancel" &&
+      this.version.assignee_id !== null &&
+      previous?.version.assignee_id !== this.version.assignee_id
+    )
   }
 }

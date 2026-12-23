@@ -2,14 +2,16 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { createExternalIdentityImportTestContext } from "@tests/company/external-identity-import.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 /** 公開Companyへの入社登録と責務規程を、両製品の実migrationへ作成する。 */
 export async function createGovernanceTaskTestContext(databaseOverride?: D1Database) {
@@ -37,7 +39,7 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
     JOIN company_account_employee_links link ON link.employee_id = employee.id ORDER BY employee.official_name`)
       .all<{ id: string; account_id: string }>()
   ).results.map((row) => ({
-    employeeId: restoreOpaqueWorkforceId("employee", row.id),
+    employeeId: WorkforceIdValue.restoreOpaque("employee", row.id),
     accountId: zAccountId.parse(row.account_id),
   }))
   const creator = people[0]
@@ -52,12 +54,12 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
     throw date
   }
   const base = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     revision: 1,
     effectiveFrom: CalendarDateValue.restore(date),
     effectiveTo: null,
   }
-  const resources: ResourceRevisionInput[] = [
+  const resources: CompanyResourceDraft[] = [
     {
       ...base,
       state: "active",
@@ -104,7 +106,7 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
       },
     },
     ...people.slice(1).map(
-      (person, index): ResourceRevisionInput => ({
+      (person, index): CompanyResourceDraft => ({
         ...base,
         state: "active",
         type: "collective-body-membership",
@@ -118,10 +120,10 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
       }),
     ),
   ]
-  const write = async (changes: ReadonlyArray<ResourceRevisionInput>) => {
+  const write = async (changes: ReadonlyArray<CompanyResourceDraft>) => {
     const revision = await database
       .prepare(
-        `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
       )
       .first<number>("revision")
     if (revision === null) {
@@ -145,14 +147,14 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
   }
   await write(resources)
   const accountLinks = await new RevisionFixture({ database }).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["account-employee-link"],
   })
   if (!accountLinks.ok) {
     throw accountLinks.cause
   }
   resources.push(...accountLinks.resources)
-  const step: ApplicationWorkflowStep = {
+  const step: CompanyProcedureStep = {
     key: "governance-review",
     name: "Committee review",
     approvers: [],
@@ -164,7 +166,7 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
     rejection_behavior: "reject",
     allow_delegation: true,
     governance_authority: {
-      organization_id: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organization_id: CompanyOrganizationIdValue.DEFAULT,
       responsibility_code: "APPROVE",
       scope: { scope_type: "amount", currency_code: "JPY", amount_field: "amount" },
     },

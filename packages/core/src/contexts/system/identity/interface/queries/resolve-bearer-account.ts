@@ -1,40 +1,42 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
-import type { SystemSignedInSession } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
-import {
-  ResolveExternalAccessTokenAccountAdapter,
-  type ExternalAccessTokenAccountResolution,
-} from "@open-base/core/system/identity/infrastructure/adapters/resolve-external-access-token-account.adapter"
-import type {
-  SystemExternalIdentityContext,
-  SystemJwtSecretContext,
-} from "@open-base/core/system/identity/lib/system-context"
-import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { ResolveExternalAccessTokenAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/resolve-external-access-token-account.adapter"
+import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { VerifiedExternalAccount } from "@open-base/core/system/identity/domain/values/verified-external-account.value"
 import { SystemAccessTokenSecretValue } from "@open-base/core/system/identity/domain/values/system-access-token-secret.value"
 import { ReadAccessTokenState } from "@open-base/core/system/identity/interface/queries/read-access-token-state"
-import { AccessTokenService } from "@open-base/core/system/identity/lib/access-token-service"
-import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@open-base/core/system/identity/lib/system-access-token-profile"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
+import { z } from "zod"
 
-type Bindings = (SystemD1Context & SystemExternalIdentityContext & SystemJwtSecretContext)["env"]
+const zAccountId = z.uuid().brand<"AccountId">()
+
+type Bindings = Parameters<ResolveExternalAccessTokenAccountAdapter["resolve"]>[0]["env"] &
+  Readonly<{ JWT_SECRET?: string }>
+
+/** 製品のcompositionが検証したサインイン済みセッションのうち、Accountの現在状態と照合する項目。 */
+type SignedInSession = Readonly<{
+  accountId: string
+  accountTokenVersion: number
+  createdAt: Date
+  expiresAt: Date
+}>
 
 type BearerAccountResolution =
   | Readonly<{
       kind: "accepted"
-      accountId: ReturnType<typeof zAccountId.parse>
+      accountId: AccountId
       tokenVersion: number
       readAuthentication: SystemReadAuthentication
-      systemAccessToken?: AccessTokenClaims
+      /** このリポジトリが発行したtokenで来たときだけ持つ、署名を検証済みのclaim。 */
+      systemAccessToken?: Readonly<{
+        sub: AccountId
+        ver: number
+        issuedAtMs: number
+        machineCredentialId?: string
+      }>
     }>
   | Readonly<{ kind: "rejected"; reason: string }>
   | Readonly<{ kind: "unavailable" }>
-
-/** 署名とIdentity bindingを検証済みの外部access tokenの主体。 */
-export type VerifiedExternalAccessTokenAccount = Extract<
-  ExternalAccessTokenAccountResolution,
-  Readonly<{ kind: "accepted" }>
->
 
 /** Bearerを外部access tokenまたは従来System sessionとしてAccountへ解決する。 */
 type OperationOptions = Readonly<{ env: Bindings }>
@@ -73,7 +75,7 @@ export class ResolveBearerAccount {
    * セッション作成時のtoken版が現在の値と違えば、Accountの停止や失効の後のセッションとして拒否する。
    */
   async resolveSignedIn(
-    input: Readonly<{ session: SystemSignedInSession; now: Date }>,
+    input: Readonly<{ session: SignedInSession; now: Date }>,
   ): Promise<BearerAccountResolution> {
     const accountId = zAccountId.safeParse(input.session.accountId)
 
@@ -127,7 +129,7 @@ export class ResolveBearerAccount {
    * HTTPのBearerとService Binding RPCが同じ照合を通るよう、ここだけで組み立てる。
    */
   async resolveVerifiedExternal(
-    input: Readonly<{ external: VerifiedExternalAccessTokenAccount; now: Date }>,
+    input: Readonly<{ external: VerifiedExternalAccount; now: Date }>,
   ): Promise<BearerAccountResolution> {
     const accountId = zAccountId.safeParse(input.external.accountId)
 
@@ -179,11 +181,11 @@ export class ResolveBearerAccount {
       return { kind: "unavailable" }
     }
 
-    const claims = await new AccessTokenService({ profile: SYSTEM_ACCESS_TOKEN_PROFILE }).verify(
-      props.token,
-      secret.toString(),
-      new Date(this.c.var.wallTime()),
-    )
+    const claims = await new SystemAccessTokenAdapter(this.c).verify({
+      token: props.token,
+      secret: secret.toString(),
+      now: new Date(this.c.var.wallTime()),
+    })
 
     if (claims instanceof Error) {
       return { kind: "rejected", reason: "invalid token" }

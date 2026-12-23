@@ -2,9 +2,9 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/password-reset-token-hash"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/values/password-reset-token-hash.value"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 type Props = Readonly<{
@@ -25,9 +25,9 @@ export class CompleteSystemPasswordResetChallengeAdapter {
   }
 
   async completeSystemPasswordResetChallenge(props: Props): Promise<boolean | Error> {
-    const audit = createAuditEvent(this.c.var.uuid(), {
+    const audit = SystemAuditEventValue.create(this.c.var.uuid(), {
       actorAccountId: null,
-      action: SYSTEM_AUDIT_ACTIONS.authPasswordResetCompleted,
+      action: new SystemAuditActionValue({ name: "authPasswordResetCompleted" }).value,
       targetType: "account",
       targetId: props.accountId,
       outcome: "succeeded",

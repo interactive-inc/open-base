@@ -1,12 +1,83 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
+import { z } from "zod"
+import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"
+import { SystemWorkAuthenticationValue } from "@open-base/core/work/task/domain/values/system-work-authentication.value"
+import { SystemWorkHandoverValue } from "@open-base/core/work/task/domain/values/system-work-handover.value"
+import { SystemWorkResultValue } from "@open-base/core/work/task/domain/values/system-work-result.value"
 import { taskEvidence, taskRevisions, tasks } from "@open-base/core/database/schema/work/task"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
-import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
+
+const actorSchema = z.strictObject({
+  accountId: z.string(),
+  principalId: z.string(),
+  kind: z.string(),
+})
+
+/** 作業の一つの版の保存の形。項目の順番も保存と監査で同じにする。 */
+const snapshotSchema = z.strictObject({
+  id: z.string(),
+  revision: z.number(),
+  commandId: z.string(),
+  requestDigest: z.string(),
+  action: z.enum([
+    "create",
+    "accept",
+    "submit",
+    "approve",
+    "return",
+    "request_handover",
+    "accept_handover",
+    "decline_handover",
+    "cancel",
+  ]),
+  title: z.string(),
+  instructions: z.string(),
+  acceptanceCriteria: z.string(),
+  dueAt: z.string().nullable(),
+  previousRevisionId: z.string().nullable(),
+  createdBy: actorSchema,
+  createdAt: z.string(),
+  assignee: actorSchema,
+  accountable: actorSchema,
+  state: z.enum(["offered", "active", "review_pending", "completed", "cancelled"]),
+  result: z
+    .strictObject({
+      summary: z.string(),
+      evidence: z.array(z.strictObject({ attachmentId: z.string(), sha256: z.string() })),
+      id: z.string(),
+      digest: z.string(),
+      submittedAt: z.string(),
+      submittedBy: actorSchema,
+    })
+    .nullable(),
+  handover: z
+    .strictObject({
+      id: z.string(),
+      to: actorSchema,
+      requestedBy: actorSchema,
+      requestedAt: z.string(),
+      reason: z.string(),
+    })
+    .nullable(),
+  actor: actorSchema,
+  authentication: z.strictObject({
+    tokenVersion: z.number(),
+    credentialId: z.string().nullable(),
+    stepUpGrantId: z.string().nullable(),
+  }),
+  recovery: z.boolean(),
+  reason: z.string(),
+  recordedAt: z.string(),
+  auditEventId: z.string(),
+})
+
+type Snapshot = z.infer<typeof snapshotSchema>
 
 type Row = Readonly<{ snapshot_json: string; access_command: string }>
 const latest = sql`current.revision=(SELECT max(revision) FROM ${taskRevisions} WHERE work_item_id=current.work_item_id)`
@@ -125,7 +196,7 @@ export class SystemWorkItemRepository {
       const entities: SystemWorkItemEntity[] = []
 
       for (const row of rows) {
-        const entity = SystemWorkItemEntity.restore(JSON.parse(row.snapshot_json))
+        const entity = this.toEntity(row.snapshot_json)
 
         if (entity instanceof Error || !(await entity.verifyResult())) {
           return new SystemWorkItemError("unavailable")
@@ -177,7 +248,7 @@ export class SystemWorkItemRepository {
     if (
       value.actor.accountId !== authorization.actor.accountId ||
       value.actor.principalId !== authorization.actor.principalId ||
-      JSON.stringify(value.authentication) !== JSON.stringify(authorization.authentication)
+      !value.authentication.equals(authorization.authentication)
     ) {
       return new SystemWorkItemError("forbidden")
     }
@@ -206,7 +277,7 @@ export class SystemWorkItemRepository {
           sql`INSERT INTO ${taskRevisions}
         (id,work_item_id,revision,command_id,action,state,actor_account_id,actor_principal_id,accountable_account_id,accountable_principal_id,
           assignee_account_id,assignee_principal_id,recorded_at,snapshot_json,audit_event_id)
-        VALUES (${this.c.var.uuid()},${value.id},${value.revision},${value.commandId},${value.action},${value.state},${value.actor.accountId},${value.actor.principalId},${value.accountable.accountId},${value.accountable.principalId},${value.assignee.accountId},${value.assignee.principalId},${Date.parse(value.recordedAt)},${JSON.stringify(value)},${value.auditEventId})`,
+        VALUES (${this.c.var.uuid()},${value.id},${value.revision},${value.commandId},${value.action},${value.state},${value.actor.accountId},${value.actor.principalId},${value.accountable.accountId},${value.accountable.principalId},${value.assignee.accountId},${value.assignee.principalId},${Date.parse(value.recordedAt)},${JSON.stringify(this.toSnapshot(value))},${value.auditEventId})`,
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         ...assertions,
@@ -287,6 +358,160 @@ export class SystemWorkItemRepository {
 
       return this.failure(cause)
     }
+  }
+
+  private toSnapshot(entity: SystemWorkItemEntity): Snapshot {
+    return {
+      id: entity.id,
+      revision: entity.revision,
+      commandId: entity.commandId,
+      requestDigest: entity.requestDigest,
+      action: entity.action,
+      title: entity.title,
+      instructions: entity.instructions,
+      acceptanceCriteria: entity.acceptanceCriteria,
+      dueAt: entity.dueAt,
+      previousRevisionId: entity.previousRevisionId,
+      createdBy: entity.createdBy.toRecord(),
+      createdAt: entity.createdAt,
+      assignee: entity.assignee.toRecord(),
+      accountable: entity.accountable.toRecord(),
+      state: entity.state,
+      result:
+        entity.result === null
+          ? null
+          : {
+              summary: entity.result.summary,
+              evidence: entity.result.evidence.map((item) => ({
+                attachmentId: item.attachmentId,
+                sha256: item.sha256,
+              })),
+              id: entity.result.id,
+              digest: entity.result.digest,
+              submittedAt: entity.result.submittedAt,
+              submittedBy: entity.result.submittedBy.toRecord(),
+            },
+      handover:
+        entity.handover === null
+          ? null
+          : {
+              id: entity.handover.id,
+              to: entity.handover.to.toRecord(),
+              requestedBy: entity.handover.requestedBy.toRecord(),
+              requestedAt: entity.handover.requestedAt,
+              reason: entity.handover.reason,
+            },
+      actor: entity.actor.toRecord(),
+      authentication: {
+        tokenVersion: entity.authentication.tokenVersion,
+        credentialId: entity.authentication.credentialId,
+        stepUpGrantId: entity.authentication.stepUpGrantId,
+      },
+      recovery: entity.recovery,
+      reason: entity.reason,
+      recordedAt: entity.recordedAt,
+      auditEventId: entity.auditEventId,
+    }
+  }
+
+  /** 保存した版を読み戻す。形か関係者のどれかが読めなければ、版の全体を読めないものとして返す。 */
+  private toEntity(json: string): SystemWorkItemEntity | SystemWorkItemError {
+    const row = snapshotSchema.parse(JSON.parse(json))
+
+    const createdBy = SystemWorkActorValue.restore(row.createdBy)
+
+    const assignee = SystemWorkActorValue.restore(row.assignee)
+
+    const accountable = SystemWorkActorValue.restore(row.accountable)
+
+    const actor = SystemWorkActorValue.restore(row.actor)
+
+    const authentication = SystemWorkAuthenticationValue.restore(row.authentication)
+
+    const result = row.result === null ? null : this.toResult(row.result)
+
+    const handover = row.handover === null ? null : this.toHandover(row.handover)
+
+    if (
+      createdBy instanceof Error ||
+      assignee instanceof Error ||
+      accountable instanceof Error ||
+      actor instanceof Error ||
+      authentication instanceof Error ||
+      result instanceof Error ||
+      handover instanceof Error
+    ) {
+      return new SystemWorkItemError("invalid")
+    }
+
+    return SystemWorkItemEntity.restore({
+      id: row.id,
+      revision: row.revision,
+      commandId: row.commandId,
+      requestDigest: row.requestDigest,
+      action: row.action,
+      title: row.title,
+      instructions: row.instructions,
+      acceptanceCriteria: row.acceptanceCriteria,
+      dueAt: row.dueAt,
+      previousRevisionId: row.previousRevisionId,
+      createdBy,
+      createdAt: row.createdAt,
+      assignee,
+      accountable,
+      state: row.state,
+      result,
+      handover,
+      actor,
+      authentication,
+      recovery: row.recovery,
+      reason: row.reason,
+      recordedAt: row.recordedAt,
+      auditEventId: row.auditEventId,
+    })
+  }
+
+  private toResult(
+    row: NonNullable<Snapshot["result"]>,
+  ): SystemWorkResultValue | SystemWorkItemError {
+    const submittedBy = SystemWorkActorValue.restore(row.submittedBy)
+
+    if (submittedBy instanceof Error) {
+      return submittedBy
+    }
+
+    return SystemWorkResultValue.restore({
+      summary: row.summary,
+      evidence: row.evidence,
+      id: row.id,
+      digest: row.digest,
+      submittedAt: row.submittedAt,
+      submittedBy,
+    })
+  }
+
+  private toHandover(
+    row: NonNullable<Snapshot["handover"]>,
+  ): SystemWorkHandoverValue | SystemWorkItemError {
+    const to = SystemWorkActorValue.restore(row.to)
+
+    if (to instanceof Error) {
+      return to
+    }
+
+    const requestedBy = SystemWorkActorValue.restore(row.requestedBy)
+
+    if (requestedBy instanceof Error) {
+      return requestedBy
+    }
+
+    return SystemWorkHandoverValue.restore({
+      id: row.id,
+      to,
+      requestedBy,
+      requestedAt: row.requestedAt,
+      reason: row.reason,
+    })
   }
 
   private failure(cause: unknown): SystemWorkItemError {

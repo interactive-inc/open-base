@@ -3,14 +3,13 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
 import { requireHealthHandler } from "@/api/http/safety/require-health-handler"
 import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 
 const querySchema = z.strictObject({
   employee_id: z.uuid().lowercase().optional(),
-  offset: catalogQueryShape.offset,
-  limit: catalogQueryShape.limit,
+  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 
 // @authorization owner - 受諾した担当者の指定を持つ在籍の人の本人だけに、受け持つ範囲の読み書きと拒否の記録を識別子と版だけで返し、読んだことも同じ表に残す

@@ -2,12 +2,12 @@ import { expect, test } from "vitest"
 import { CompanyEmploymentDependentChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-dependent-change.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-const employeeId = restoreOpaqueWorkforceId("employee", "employee:one")
-const employmentId = restoreOpaqueWorkforceId("employment", "employment:one")
+const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:one")
+const employmentId = WorkforceIdValue.restoreOpaque("employment", "employment:one")
 
 function schedule(
   endsOn: string | null = "2030-07-01",
@@ -30,7 +30,7 @@ function schedule(
         endsOn: assignmentEndsOn,
         employeeId,
         employmentPeriodId: employmentId,
-        organizationUnitId: restoreOpaqueWorkforceId(
+        organizationUnitId: WorkforceIdValue.restoreOpaque(
           "organization_unit",
           "0190005f-0000-7000-8000-c9ae95875c9c",
         ),
@@ -52,7 +52,7 @@ function version(
   type: "office-assignment" | "organizational-authority" = "office-assignment",
 ) {
   const resource = ResourceRevisionValue.create({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type,
     id: "appointment:one",
     revision,
@@ -96,7 +96,7 @@ function change(
 test("退職は対象者の予約だけを閉じ、将来の別任用を維持する", () => {
   const history = [
     version(1),
-    version(2, "2030-09-01", restoreOpaqueWorkforceId("employee", "employee:two")),
+    version(2, "2030-09-01", WorkforceIdValue.restoreOpaque("employee", "employee:two")),
     version(3, "2030-11-01"),
   ]
   expect(
@@ -138,7 +138,7 @@ test("再入社で終了済みの任用を復活させない", () => {
         ...periods.employments,
         {
           ...previous,
-          employmentId: restoreOpaqueWorkforceId("employment", "employment:two"),
+          employmentId: WorkforceIdValue.restoreOpaque("employment", "employment:two"),
           startsOn: "2030-09-01",
           endsOn: null,
         },

@@ -4,7 +4,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { inventoryValuationQuerySchema } from "@/api/http/commerce/inventory-query"
+import { inventoryValuationQuerySchema } from "@/api/http/commerce/inventory-valuation-query"
 import { ReadInventoryValuation } from "@open-base/core/commerce/inventory/interface/queries/read-inventory-valuation"
 
 // @authorization permission - 在籍と在庫の参照権限を検査し、品目の評価額を返す前に品目の識別子と版を監査に残す

@@ -1,5 +1,5 @@
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const schema = `
   CREATE TABLE company_workforce_resource_bindings (
@@ -57,10 +57,10 @@ export async function createEmployeeEmploymentTestDatabase(
   const resources = published
     ? `
       INSERT INTO company_workforce_resource_bindings VALUES
-        ('employee', 'employee:1', '${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee:1');
+        ('employee', 'employee:1', '${CompanyOrganizationIdValue.DEFAULT}', 'employee:1');
       INSERT INTO company_resource_revisions VALUES
-        ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:1', 1, 'active', '2026-01-01', NULL, '{"officialName":"Example Person","email":null,"phone":null}'),
-        ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee', 'employee:1', 1, 'active', '2026-01-01', NULL, '{"personId":"person:1","employeeCode":"E001"}');
+        ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:1', 1, 'active', '2026-01-01', NULL, '{"officialName":"Example Person","email":null,"phone":null}'),
+        ('${CompanyOrganizationIdValue.DEFAULT}', 'employee', 'employee:1', 1, 'active', '2026-01-01', NULL, '{"personId":"person:1","employeeCode":"E001"}');
     `
     : ""
   // 版を選ぶ読み取りは訂正元の列を見る。列の並びに依存する既存の INSERT を保つため、行を入れた後に足す。

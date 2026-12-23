@@ -2,10 +2,14 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { attachmentEvidenceSchema } from "@open-base/core/system/attachment/lib/attachment-evidence"
 import { z } from "zod"
 
-const rowSchema = attachmentEvidenceSchema.extend({
+const rowSchema = z.strictObject({
+  id: z.string().min(1).max(64),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  fileName: z.string().min(1).max(255),
+  contentType: z.string().min(1).max(255),
+  byteSize: z.number().int().positive().safe(),
   ownerAccountId: z.string(),
   objectKey: z.string(),
   status: z.enum(["pending", "linked"]),

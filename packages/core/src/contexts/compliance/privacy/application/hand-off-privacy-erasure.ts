@@ -1,21 +1,15 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
-import {
-  type PrivacyErasureOutcome,
-  type PrivacyErasureTarget,
-} from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
-import { type PrivacyRequester } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
-import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/lib/privacy-record-owners"
+import { PrivacyActionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-action.value"
+import type { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
+import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-record-owners"
 import type { PrivacyShareholderLinkAdapter } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-shareholder-link.adapter"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
-import { PrivacyActionService } from "@open-base/core/compliance/privacy/domain/services/privacy-action.service"
-import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 
-const isIdentityVerifiedService = new IsIdentityVerifiedService()
-const privacyActionService = new PrivacyActionService()
+type PrivacyErasure = Extract<PrivacyActionEntity["action"], { kind: "erasure" }>
 
 type Deps = Readonly<{
   requestsRepository: PrivacyRequestRepository
@@ -54,12 +48,12 @@ export class HandOffPrivacyErasure {
     const loaded = await this.deps.actionsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const action = loaded.replay.snapshot.action
+      const action = loaded.replay.action
 
-      return loaded.replay.snapshot.request_id === props.request_id &&
+      return loaded.replay.requestId === props.request_id &&
         action.kind === "erasure" &&
         sameJson(action.target, props.target)
-        ? { id: props.id, revision: loaded.replay.revision, outcome: action.outcome }
+        ? { id: props.id, revision: 1, outcome: action.outcome }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -73,17 +67,8 @@ export class HandOffPrivacyErasure {
       return new NotFoundError("privacy_request_not_found")
     }
 
-    const context = {
-      requestRevision: state.revision,
-      kind: state.request.kind,
-      status: state.request.status,
-      verified: isIdentityVerifiedService.isIdentityVerified(
-        state.verification,
-        state.request.agent !== null,
-      ),
-    }
-
-    const failure = privacyActionService.checkPrivacyAction(context, { kind: "erasure" })
+    const isVerified = state.request.isVerifiedBy(state.verification)
+    const failure = state.request.checkAction({ kind: "erasure" }, isVerified)
 
     if (failure) {
       return failure
@@ -102,7 +87,7 @@ export class HandOffPrivacyErasure {
       return new ConflictError("privacy_erasure_target_mismatch")
     }
 
-    const outcome: PrivacyErasureOutcome | ApplicationError =
+    const outcome: PrivacyErasure["outcome"] | ApplicationError =
       props.blocked !== null
         ? { type: "blocked", ...props.blocked }
         : await this.handOff(props.target, props.id, requester)
@@ -112,20 +97,20 @@ export class HandOffPrivacyErasure {
     }
 
     const action = PrivacyActionEntity.record(
-      {
+      new PrivacyActionValue({
         id: props.id,
         expected_revision: 0,
         request_id: props.request_id,
         action: { kind: "erasure", target: props.target, outcome },
-      },
-      context,
+      }),
+      { request: state.request, isVerified },
     )
 
     if (action instanceof ApplicationError) {
       return action
     }
 
-    const saved = await this.deps.actionsRepository.save(action, props.key)
+    const saved = await this.deps.actionsRepository.save(action, props.key, state.revision)
 
     if (saved instanceof ApplicationError) {
       return saved
@@ -136,10 +121,10 @@ export class HandOffPrivacyErasure {
 
   /** 消去を所有する業務の手続きに渡し、結果を返す。 */
   private async handOff(
-    target: PrivacyErasureTarget,
+    target: PrivacyErasure["target"],
     actionId: string,
-    requester: PrivacyRequester,
-  ): Promise<PrivacyErasureOutcome | ApplicationError> {
+    requester: PrivacyRequestEntity["requester"],
+  ): Promise<PrivacyErasure["outcome"] | ApplicationError> {
     switch (target.type) {
       case "employee":
         return this.deps.recordOwners.requestEmployeeErasure({
@@ -166,8 +151,8 @@ export class HandOffPrivacyErasure {
    */
   private async keepShareholder(
     shareholderId: string,
-    requester: PrivacyRequester,
-  ): Promise<PrivacyErasureOutcome | ApplicationError> {
+    requester: PrivacyRequestEntity["requester"],
+  ): Promise<PrivacyErasure["outcome"] | ApplicationError> {
     const isLinked =
       requester.type === "person" &&
       (await this.deps.shareholderLinkAdapter.execute({

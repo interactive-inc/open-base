@@ -1,10 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { CompanyBootstrapEntity } from "@open-base/core/company/organization/domain/entities/company-bootstrap.entity"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { CompanyBootstrapRootSnapshotValue } from "@open-base/core/company/organization/domain/values/company-bootstrap-root-snapshot.value"
@@ -12,11 +12,11 @@ import {
   CompanyConflictError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { sql } from "drizzle-orm"
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
+import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
 
 /** 初期ルートの履歴を保全し、確認した会社名と会社文脈を同じ初期化へ保存する。 */
 export class InitialCompanyResourceJournalAdapter {
@@ -51,8 +51,8 @@ export class InitialCompanyResourceJournalAdapter {
       )
     }
 
-    const originalRoot: ResourceRevisionInput = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    const originalRoot: CompanyResourceDraft = {
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "organization-unit",
       id: root.periodId,
       revision: root.revision,
@@ -88,17 +88,17 @@ export class InitialCompanyResourceJournalAdapter {
       )
     }
 
-    const currentPeriodId = companyId.generateCompanyId("bootstrap-root", fingerprint)
+    const currentPeriodId = CompanyIdValue.derive("bootstrap-root", fingerprint)
     const closeOriginal = root.startsOn < command.observedOn
 
-    const closedRoot: ResourceRevisionInput = {
+    const closedRoot: CompanyResourceDraft = {
       ...originalRoot,
       revision: 2,
       state: closeOriginal ? "active" : "void",
       effectiveTo: closeOriginal ? CalendarDateValue.restore(command.observedOn) : null,
     }
 
-    const currentRoot: ResourceRevisionInput = {
+    const currentRoot: CompanyResourceDraft = {
       ...originalRoot,
       id: currentPeriodId,
       revision: 1,
@@ -107,7 +107,7 @@ export class InitialCompanyResourceJournalAdapter {
     }
 
     const responsibilities = await new CompanyResponsibilityJournal(this.c).prepare({
-      employeeId: restoreOpaqueWorkforceId("employee", workforce.employeeId),
+      employeeId: WorkforceIdValue.restoreOpaque("employee", workforce.employeeId),
       recordedAt: command.recordedAt,
       correctsActionId: null,
       connectNew: true,
@@ -115,28 +115,28 @@ export class InitialCompanyResourceJournalAdapter {
       changes: command.initialResponsibilities.map((code) => ({
         before: null,
         after: {
-          periodId: restoreOpaqueWorkforceId(
+          periodId: WorkforceIdValue.restoreOpaque(
             "period",
-            companyId.generateCompanyId(
+            CompanyIdValue.derive(
               "bootstrap-responsibility",
               code.toLowerCase(),
               workforce.employeeId,
             ),
           ),
           revision: 1,
-          employeeId: restoreOpaqueWorkforceId("employee", workforce.employeeId),
-          employmentId: restoreOpaqueWorkforceId("employment", workforce.employmentId),
-          organizationUnitId: restoreOpaqueWorkforceId(
+          employeeId: WorkforceIdValue.restoreOpaque("employee", workforce.employeeId),
+          employmentId: WorkforceIdValue.restoreOpaque("employment", workforce.employmentId),
+          organizationUnitId: WorkforceIdValue.restoreOpaque(
             "organization_unit",
             root.organizationUnitId,
           ),
-          responsibilityType: workforceResponsibilityType.restoreWorkforceResponsibilityType(code),
+          responsibilityType: new WorkforceResponsibilityTypeValue({ type: code }).type,
           startsOn: CalendarDateValue.restore(command.observedOn),
           endsOn: null,
           isVoid: false,
-          recordedByActionId: restoreOpaqueWorkforceId(
+          recordedByActionId: WorkforceIdValue.restoreOpaque(
             "personnel_action",
-            companyId.generateCompanyId("bootstrap-organization", workforce.employeeId),
+            CompanyIdValue.derive("bootstrap-organization", workforce.employeeId),
           ),
           recordedAt: command.recordedAt,
         },
@@ -158,9 +158,9 @@ export class InitialCompanyResourceJournalAdapter {
         closedRoot,
         currentRoot,
         {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "account-employee-link",
-          id: companyId.generateCompanyId("account-link", workforce.employeeId),
+          id: CompanyIdValue.derive("account-link", workforce.employeeId),
           revision: 1,
           state: "active",
           effectiveFrom: CalendarDateValue.restore(command.observedOn),
@@ -168,9 +168,9 @@ export class InitialCompanyResourceJournalAdapter {
           attributes: { accountId: command.accountId, employeeId: workforce.employeeId },
         },
         {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "assignment",
-          id: companyId.generateCompanyId("assignment", workforce.assignmentPeriodId),
+          id: CompanyIdValue.derive("assignment", workforce.assignmentPeriodId),
           revision: 1,
           state: "active",
           effectiveFrom: CalendarDateValue.restore(command.effectiveOn),
@@ -184,7 +184,7 @@ export class InitialCompanyResourceJournalAdapter {
           },
         },
         {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "company-profile",
           id: "company-profile:default",
           revision: 1,
@@ -227,7 +227,7 @@ export class InitialCompanyResourceJournalAdapter {
         ...beginning.statements,
         toD1Statement(
           this.c.env.DB,
-          sql`INSERT INTO ${companyOrganizationResourceBindings} (organization_unit_id, organization_id, recorded_at) VALUES (${root.organizationUnitId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${command.recordedAt})`,
+          sql`INSERT INTO ${companyOrganizationResourceBindings} (organization_unit_id, organization_id, recorded_at) VALUES (${root.organizationUnitId}, ${CompanyOrganizationIdValue.DEFAULT}, ${command.recordedAt})`,
         ),
         beginning.commit,
       ],
@@ -237,12 +237,12 @@ export class InitialCompanyResourceJournalAdapter {
           this.c.env.DB,
           sql`INSERT INTO company_assignment_resource_bindings
           (resource_id, organization_id, employee_id, resource_revision, recorded_at)
-          VALUES (${companyId.generateCompanyId("assignment", workforce.assignmentPeriodId)}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${workforce.employeeId}, 1, ${command.recordedAt})`,
+          VALUES (${CompanyIdValue.derive("assignment", workforce.assignmentPeriodId)}, ${CompanyOrganizationIdValue.DEFAULT}, ${workforce.employeeId}, 1, ${command.recordedAt})`,
         ),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO company_assignment_period_bindings
-          (period_id, resource_id, period_revision, source_revision) VALUES (${workforce.assignmentPeriodId}, ${companyId.generateCompanyId("assignment", workforce.assignmentPeriodId)}, 1, 1)`,
+          (period_id, resource_id, period_revision, source_revision) VALUES (${workforce.assignmentPeriodId}, ${CompanyIdValue.derive("assignment", workforce.assignmentPeriodId)}, 1, 1)`,
         ),
         ...responsibilities.bindings,
         completion.commit,

@@ -4,22 +4,19 @@ import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastruc
 import { expect, test } from "vitest"
 import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
 import { ExpenseTaxAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-tax.adapter"
-import {
-  type ExpenseCorrectedTarget,
-  type ExpenseSnapshot,
-  ExpenseEntity,
-} from "@open-base/core/accounting/expense/domain/entities/expense.entity"
+import type { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 import type { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
 import {
   submissionFor,
   claimant,
   draftOf,
-  draftSnapshot,
+  draftEntity,
   employee,
   evidenceOf,
   settler,
   taxingOf,
   today,
+  voidedEntity,
 } from "@open-base/core/accounting/expense/test/expense.test-support"
 
 const recordedAt = "2027-04-11T00:00:00Z"
@@ -43,9 +40,9 @@ const inputs = {
 
 function fake(
   state: {
-    replay?: { snapshot: ExpenseSnapshot; revision: number }
-    latest?: ExpenseSnapshot
-    corrected?: ExpenseCorrectedTarget
+    replay?: ExpenseEntity
+    latest?: ExpenseEntity
+    corrected?: ExpenseEntity
     failure?: ConflictError
   } = {},
 ) {
@@ -74,7 +71,7 @@ function fake(
           return state.failure
         }
         saved.push({ expense, entry })
-        return { id: expense.id, revision: expense.expectedRevision + 1 }
+        return { id: expense.id, revision: expense.revision }
       },
     }),
   }
@@ -100,9 +97,9 @@ function preparation(
   return { prepare, calls }
 }
 
-function approving(draft: ExpenseSnapshot): Readonly<ExpenseChangeValue> {
+function approving(draft: ExpenseEntity): ConstructorParameters<typeof ExpenseChangeValue>[0] {
   return {
-    ...ExpenseEntity.commandOf(draft),
+    ...draft.version,
     expected_revision: 1,
     status: "approved",
     change: { type: "approved", application_number: 7 },
@@ -181,9 +178,9 @@ test("登録番号が登録情報と合わない、計算できない下書き�
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、古い版の前提は競合にする", async () => {
-  const draft = draftSnapshot()
-  const command = ExpenseEntity.commandOf(draft)
-  const replay = fake({ replay: { snapshot: draft, revision: 1 } })
+  const draft = draftEntity()
+  const command = draft.version
+  const replay = fake({ replay: draft })
   const { prepare, calls } = preparation()
   expect(
     await new RecordExpense(unitContext, { ...replay.store, ...prepare }).execute({
@@ -215,14 +212,14 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
 })
 
 test("承認の版は立て替えた本人の申請の承認を確かめ、仕訳の下書きを渡して保存する", async () => {
-  const draft = draftSnapshot()
+  const draft = draftEntity()
   const { store, saved } = fake({ latest: draft })
   const { prepare, calls } = preparation()
   expect(
     await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
       ...approving(draft),
       ...inputs,
-      submission: submissionFor(ExpenseEntity.approvalPayloadOf(draft)!),
+      submission: submissionFor(draft.approvalPayload!),
       accountId: settler,
       settles: true,
       key: crypto.randomUUID(),
@@ -236,7 +233,7 @@ test("承認の版は立て替えた本人の申請の承認を確かめ、仕�
 })
 
 test("仕訳の下書きを保存できなければ、その理由をそのまま返す", async () => {
-  const draft = draftSnapshot()
+  const draft = draftEntity()
   const { store, saved } = fake({
     latest: draft,
     failure: new ConflictError("journal_account_invalid"),
@@ -246,7 +243,7 @@ test("仕訳の下書きを保存できなければ、その理由をそのま�
     await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
       ...approving(draft),
       ...inputs,
-      submission: submissionFor(ExpenseEntity.approvalPayloadOf(draft)!),
+      submission: submissionFor(draft.approvalPayload!),
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_account_invalid" })
@@ -268,9 +265,7 @@ test("取り消した経費を直す申請は元の経費を読み、取り消�
     }),
   ).toMatchObject({ constructor: ConflictError, code: "expense_correction_invalid" })
   expect(missing.reads).toEqual([["corrected", original]])
-  const voided = fake({
-    corrected: { status: "voided", claimant_account_id: claimant, attachment_ids: [] },
-  })
+  const voided = fake({ corrected: voidedEntity() })
   expect(
     await new RecordExpense(unitContext, {
       ...voided.store,

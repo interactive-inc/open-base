@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryLinkRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-link.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InquiryLinkEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-link.entity"
+import { InquiryLinkValue } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 
 const isInquiryVisibleService = new IsInquiryVisibleService()
@@ -45,18 +46,20 @@ export class RecordInquiryLink {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "canReadEscalated",
-      "confirmedByHuman",
-      "isKnownPerson",
-      "organization",
-    ])
+    const command = new InquiryLinkValue(
+      omitKeys(props, [
+        "key",
+        "canReadEscalated",
+        "confirmedByHuman",
+        "isKnownPerson",
+        "organization",
+      ]),
+    )
 
     const loaded = await this.deps.linksRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -79,10 +82,15 @@ export class RecordInquiryLink {
       return new NotFoundError("organization_not_found")
     }
 
-    const link = InquiryLinkEntity.change(loaded.latest, command, state.inquiry, {
+    const context = {
+      inquiry: state.inquiry,
       confirmedByHuman: props.confirmedByHuman,
       organizationCorporateNumber: props.organization?.corporate_number ?? null,
-    })
+    }
+
+    const link = loaded.latest
+      ? loaded.latest.change(command, context)
+      : InquiryLinkEntity.open(command, context)
 
     if (link instanceof ApplicationError) {
       return link

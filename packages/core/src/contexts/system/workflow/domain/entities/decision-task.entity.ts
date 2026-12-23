@@ -1,19 +1,15 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import {
-  type ProposalDigest,
-  proposalDigestSchema,
-} from "@open-base/core/system/workflow/lib/system-case-reference"
-import {
-  type SystemCaseId,
-  systemCaseIdSchema,
-} from "@open-base/core/system/workflow/lib/system-case"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
-    caseId: systemCaseIdSchema,
+    caseId: z.uuid().brand<"SystemCaseId">(),
     key: z.string().min(1).max(100),
     round: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     candidateAccountIds: z.array(zAccountId).min(1).max(100),
@@ -23,7 +19,9 @@ const propsSchema = z
     negativeDecisionRule: z.enum(["any-reject", "approval-impossible"]).default("any-reject"),
     delegationPolicy: z.enum(["allowed", "forbidden"]).default("allowed"),
     returnPolicy: z.enum(["allowed", "forbidden"]).default("allowed"),
-    proposalDigest: proposalDigestSchema,
+    proposalDigest: z.custom<ProposalDigestValue["value"]>((value) =>
+      ProposalDigestValue.isValid(value),
+    ),
     openedAt: z.date(),
     dueAt: z.date().nullable(),
   })
@@ -45,7 +43,7 @@ export class DecisionTaskEntity {
   readonly negativeDecisionRule: "any-reject" | "approval-impossible"
   readonly delegationPolicy: "allowed" | "forbidden"
   readonly returnPolicy: "allowed" | "forbidden"
-  readonly proposalDigest: ProposalDigest
+  readonly proposalDigest: ProposalDigestValue["value"]
   readonly #openedAtEpochMilliseconds: number
   readonly #dueAtEpochMilliseconds: number | null
 

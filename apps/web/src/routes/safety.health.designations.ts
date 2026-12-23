@@ -6,9 +6,8 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
 import { readRequestSubmission } from "@/api/http/read-request-submission"
-import { healthDesignationInputSchema } from "@/api/http/safety/health-input"
+import { healthDesignationInputSchema } from "@/api/http/safety/health-designation-input"
 import { isEmployeeActiveWithAccount } from "@/api/http/safety/is-employee-active-with-account"
 import { requireHealthManager } from "@/api/http/safety/require-health-manager"
 import { RecordHealthDesignation } from "@open-base/core/safety/health/application/record-health-designation"
@@ -16,11 +15,14 @@ import { HealthDesignationRepository } from "@open-base/core/safety/health/infra
 
 const querySchema = z
   .strictObject({
-    id: catalogQueryShape.id,
+    id: z.uuid().optional(),
     status: z.enum(["proposed", "withdrawn", "designated", "released"]).optional(),
-    history: catalogQueryShape.history,
-    offset: catalogQueryShape.offset,
-    limit: catalogQueryShape.limit,
+    history: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || query.id !== undefined)
 

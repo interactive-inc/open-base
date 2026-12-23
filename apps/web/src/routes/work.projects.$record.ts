@@ -6,9 +6,11 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { IsProjectReferencedByPlans } from "@open-base/core/work/plan/interface/queries/is-project-referenced-by-plans"
-import { projectRecordKindSchema } from "@/api/http/work/project-input"
 import { DeleteClientProject } from "@open-base/core/work/project/application/delete-client-project"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
+
+/** 記録の種類。案件か工数。 */
+const projectRecordKindSchema = z.enum(["project", "effort"])
 
 const params = z.strictObject({ record: z.uuid().lowercase() })
 const query = z.strictObject({

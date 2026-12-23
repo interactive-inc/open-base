@@ -1,4 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyOrganizations,
@@ -6,25 +7,37 @@ import {
 } from "@open-base/core/database/schema/company/revision"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import {
-  ResourceRevisionValue,
-  type CompanyJsonObject,
-} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeRecordEntity } from "@open-base/core/company/revision/domain/entities/company-change-record.entity"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
-import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 
 type Query = Readonly<{
   organizationId: string
-  type: CompanyResourceType
+  type: ResourceRevisionValue["type"]
   id: string
   afterRevision: number
   throughRevision: number | null
   limit: number
 }>
 
-const resourceRowSchema = z.object({ attributes_json: z.string() })
+/** 台帳の版の行。根拠はJSONの文字列で持つ。 */
+const rowSchema = z.object({
+  organization_revision: z.number(),
+  resource_type: z.enum(ResourceRevisionValue.types),
+  resource_id: z.string(),
+  revision: z.number(),
+  command_id: z.string(),
+  actor_account_id: z.string(),
+  reason: z.string(),
+  evidence_references_json: z.string(),
+  corrects_revision: z.number().nullable(),
+  state: z.enum(["active", "void"]),
+  effective_from: z.string(),
+  effective_to: z.string().nullable(),
+  recorded_at: z.number(),
+  attributes_json: z.string(),
+})
 
 /** 一資源の全revisionを、指定した会社版を超えない位置で順に取得する。 */
 export class CompanyResourceHistoryRepository {
@@ -71,15 +84,9 @@ export class CompanyResourceHistoryRepository {
         resource: ReturnType<ResourceRevisionValue["toProps"]>
       }> = []
 
-      for (const row of z.array(z.unknown()).parse(pages[1]?.results)) {
-        const change = CompanyChangeRecordEntity.restore(row)
-
-        if (change instanceof Error) {
-          return change
-        }
-
-        const resourceRow = resourceRowSchema.parse(row)
-        const attributes: unknown = JSON.parse(resourceRow.attributes_json)
+      for (const row of z.array(rowSchema).parse(pages[1]?.results)) {
+        const change = this.restore(row)
+        const attributes: unknown = JSON.parse(row.attributes_json)
 
         if (attributes === null || typeof attributes !== "object" || Array.isArray(attributes)) {
           return new Error("Invalid Company resource attributes")
@@ -94,7 +101,7 @@ export class CompanyResourceHistoryRepository {
           effectiveFrom: CalendarDateValue.restore(change.effective_from),
           effectiveTo:
             change.effective_to === null ? null : CalendarDateValue.restore(change.effective_to),
-          attributes: attributes as CompanyJsonObject,
+          attributes: { ...attributes },
         })
 
         if (resource instanceof Error) {
@@ -117,5 +124,12 @@ export class CompanyResourceHistoryRepository {
     } catch (cause) {
       return new Error("Company resource history is unavailable", { cause })
     }
+  }
+
+  private restore(row: z.infer<typeof rowSchema>) {
+    return new CompanyChangeRecordEntity({
+      ...omitKeys(row, ["evidence_references_json", "attributes_json"]),
+      evidence_references: JSON.parse(row.evidence_references_json),
+    })
   }
 }

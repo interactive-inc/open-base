@@ -1,11 +1,13 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 
 const propsSchema = z
   .object({
     proposalVersion: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    proposalDigest: proposalDigestSchema,
+    proposalDigest: z.custom<ProposalDigestValue["value"]>((value) =>
+      ProposalDigestValue.isValid(value),
+    ),
     taskKey: z.string().min(1).max(100),
     taskRound: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   })

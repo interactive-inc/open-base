@@ -1,8 +1,8 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import type { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { PersonNoteChangeValue } from "@open-base/core/external/person/domain/values/person-note-change.value"
 import { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
 
 type Deps = Readonly<{
@@ -33,15 +33,24 @@ export class RecordPersonNote {
   }
 
   async execute(props: Props) {
+    const command = new PersonNoteChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      person_id: props.person_id,
+      body: props.body,
+      status: props.status,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.notesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const note = PersonNoteEntity.change(loaded.latest, omitKeys(props, ["key"]))
+    const note = loaded.latest ? loaded.latest.change(command) : PersonNoteEntity.open(command)
 
     if (note instanceof ApplicationError) {
       return note

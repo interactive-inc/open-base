@@ -1,7 +1,6 @@
 import { z } from "zod"
-import { invoiceFieldRules } from "@open-base/core/accounting/invoice/lib/invoice-field-rules"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 
-type InvoiceFields = z.infer<typeof InvoiceChangeValue.fieldsSchema>
 type Props = Readonly<{
   id: string
   expected_revision: number
@@ -43,10 +42,137 @@ type Props = Readonly<{
     | { type: "voided"; application_number: number }
     | { type: "discarded" }
   reason: string
-  contact?: { id: string; revision: number } | null | undefined
+  contact: { id: string; revision: number } | null
 }>
 
+/**
+ * 請求書の一つの版。`kind` が `invoice` なら適格請求書、`return` なら返品や値引きの返還の請求書。
+ * `original` は、返還の請求書では交付した元の請求書を、請求書では取り消した請求書を修正して交付し直す
+ * ときの元の請求書を指す。下書きを足し、訂正し、承認を受けた版を交付するか、下書きを取り消す。
+ * 交付した請求書は承認を受けて取り消す。`contact` は送る相手の連絡先の版で、交付した版から変えない。
+ */
 export class InvoiceChangeValue {
+  /** 暦の日付で持ち、時刻を持たない。 */
+  private static readonly date = z.iso
+    .date()
+    .refine((value) => value >= "1900-01-01", "date out of range")
+  private static readonly text = z.string().trim().min(1).max(200)
+  private static readonly note = z.string().trim().min(1).max(1000)
+  private static readonly minor = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
+  private static readonly revision = z.number().int().min(1).max(2147483647)
+  /** Systemの申請と判断の番号。承認を受けた申請だけを交付と取消の版に使う。 */
+  private static readonly applicationNumber = z.number().int().positive().max(2147483647)
+  /** 取引先の識別子、版、名称を版に固定する。 */
+  private static readonly counterpartyRef = z.strictObject({
+    id: z.uuid(),
+    revision: InvoiceChangeValue.revision,
+    name: InvoiceChangeValue.text,
+  })
+  private static readonly token = z.string().regex(/^[a-z][a-z_]{0,39}$/)
+
+  /**
+   * 明細の消費税の区分と、税率を選ぶ取引の日付。区分と日付の根拠の値は消費税の公開操作が検証する。
+   * ここでは形だけを確かめる。
+   */
+  private static readonly lineTax = z.strictObject({
+    category: InvoiceChangeValue.token,
+    taxed_on: InvoiceChangeValue.date,
+    date_basis: InvoiceChangeValue.token,
+    transitional: z.record(InvoiceChangeValue.token, z.string().min(1).max(40)).nullable(),
+  })
+
+  /**
+   * 請求書の一行。取引の内容、数量、単価、値引きと、その差の金額を持つ。金額は税抜か税込かを請求書の
+   * `price_basis` で決める。`order_line` は受注の明細の番号（1から）で、受注から作る請求書だけが持つ。
+   */
+  private static readonly line = z
+    .strictObject({
+      description: InvoiceChangeValue.text,
+      quantity: z.number().int().positive().max(1000000),
+      unit_minor: InvoiceChangeValue.minor,
+      discount_minor: InvoiceChangeValue.minor,
+      amount_minor: InvoiceChangeValue.minor,
+      tax: InvoiceChangeValue.lineTax,
+      order_line: z.number().int().min(1).max(50).nullable(),
+    })
+    .refine(
+      (line) =>
+        BigInt(line.quantity) * BigInt(line.unit_minor) - BigInt(line.discount_minor) ===
+        BigInt(line.amount_minor),
+      "invoice line amount mismatch",
+    )
+
+  /**
+   * 請求書の元になった取引。受注は明細の番号で、契約は版と請求する期間で指す。どちらも各台帳の公開操作で、
+   * 版の追記と同じバッチで確かめる。
+   */
+  private static readonly basis = z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("order"), order_id: z.uuid() }),
+    z.strictObject({
+      type: z.literal("contract"),
+      contract_id: z.uuid(),
+      contract_revision: InvoiceChangeValue.revision,
+      period: z
+        .strictObject({
+          starts_on: InvoiceChangeValue.date,
+          ends_on: InvoiceChangeValue.date,
+        })
+        .refine((value) => value.starts_on <= value.ends_on, "period ends before it starts"),
+    }),
+  ])
+
+  /**
+   * 請求書を送る相手の連絡先。取引先の主体（社外の人物か組織）の連絡先の識別子と版で指し、ユースケースが連絡先の公開操作で
+   * 主体のものであることを保存の前に確かめる。交付した版で固定し、受け手の名称は取引先の名称の写しのまま
+   * 持つ。
+   */
+  private static readonly contact = z.strictObject({
+    id: z.uuid().lowercase(),
+    revision: InvoiceChangeValue.revision,
+  })
+
+  private static readonly change = z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("drafted") }),
+    z.strictObject({ type: z.literal("revised") }),
+    z.strictObject({
+      type: z.literal("issued"),
+      application_number: InvoiceChangeValue.applicationNumber,
+    }),
+    z.strictObject({
+      type: z.literal("voided"),
+      application_number: InvoiceChangeValue.applicationNumber,
+    }),
+    z.strictObject({ type: z.literal("discarded") }),
+  ])
+
+  private static readonly STATUS_OF = {
+    drafted: "draft",
+    revised: "draft",
+    issued: "issued",
+    voided: "voided",
+    discarded: "discarded",
+  } as const
+
+  private static readonly schema = z
+    .strictObject({
+      id: z.uuid().lowercase(),
+      expected_revision: z.number().int().min(0).max(2147483646),
+      kind: z.enum(["invoice", "return"]),
+      original: z.strictObject({ invoice_id: z.uuid() }).nullable(),
+      basis: InvoiceChangeValue.basis.nullable(),
+      counterparty: InvoiceChangeValue.counterpartyRef,
+      contact: InvoiceChangeValue.contact.nullable(),
+      issued_on: InvoiceChangeValue.date,
+      due_on: InvoiceChangeValue.date.nullable(),
+      price_basis: z.enum(["exclusive", "inclusive"]),
+      lines: z.array(InvoiceChangeValue.line).min(1).max(1000),
+      note: InvoiceChangeValue.note.nullable(),
+      status: z.enum(["draft", "issued", "voided", "discarded"]),
+      change: InvoiceChangeValue.change,
+      reason: InvoiceChangeValue.note,
+    })
+    .refine((value) => InvoiceChangeValue.isConsistent(value), "inconsistent invoice")
+
   readonly id
   readonly expected_revision
   readonly kind
@@ -84,118 +210,8 @@ export class InvoiceChangeValue {
     Object.freeze(this)
   }
 
-  private static readonly token = z.string().regex(/^[a-z][a-z_]{0,39}$/)
-
-  /**
-   * 明細の消費税の区分と、税率を選ぶ取引の日付。区分と日付の根拠の値は消費税の公開操作が検証する。
-   * ここでは形だけを確かめる。
-   */
-  private static readonly lineTax = z.strictObject({
-    category: InvoiceChangeValue.token,
-    taxed_on: invoiceFieldRules.dateSchema,
-    date_basis: InvoiceChangeValue.token,
-    transitional: z.record(InvoiceChangeValue.token, z.string().min(1).max(40)).nullable(),
-  })
-
-  /**
-   * 請求書の一行。取引の内容、数量、単価、値引きと、その差の金額を持つ。金額は税抜か税込かを請求書の
-   * `price_basis` で決める。`order_line` は受注の明細の番号（1から）で、受注から作る請求書だけが持つ。
-   */
-  static readonly lineSchema = z
-    .strictObject({
-      description: invoiceFieldRules.textSchema,
-      quantity: z.number().int().positive().max(1000000),
-      unit_minor: invoiceFieldRules.minorSchema,
-      discount_minor: invoiceFieldRules.minorSchema,
-      amount_minor: invoiceFieldRules.minorSchema,
-      tax: InvoiceChangeValue.lineTax,
-      order_line: z.number().int().min(1).max(50).nullable(),
-    })
-    .refine(
-      (line) =>
-        BigInt(line.quantity) * BigInt(line.unit_minor) - BigInt(line.discount_minor) ===
-        BigInt(line.amount_minor),
-      "invoice line amount mismatch",
-    )
-
-  /**
-   * 請求書の元になった取引。受注は明細の番号で、契約は版と請求する期間で指す。どちらも各台帳の公開操作で、
-   * 版の追記と同じバッチで確かめる。
-   */
-  private static readonly basis = z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal("order"), order_id: z.uuid() }),
-    z.strictObject({
-      type: z.literal("contract"),
-      contract_id: z.uuid(),
-      contract_revision: invoiceFieldRules.revisionSchema,
-      period: z
-        .strictObject({
-          starts_on: invoiceFieldRules.dateSchema,
-          ends_on: invoiceFieldRules.dateSchema,
-        })
-        .refine((value) => value.starts_on <= value.ends_on, "period ends before it starts"),
-    }),
-  ])
-
-  /**
-   * 請求書を送る相手の連絡先。取引先の主体（社外の人物か組織）の連絡先の識別子と版で指し、ユースケースが連絡先の公開操作で
-   * 主体のものであることを保存の前に確かめる。交付した版で固定し、受け手の名称は取引先の名称の写しのまま
-   * 持つ。
-   */
-  private static readonly contact = z.strictObject({
-    id: z.uuid().lowercase(),
-    revision: invoiceFieldRules.revisionSchema,
-  })
-
-  private static readonly change = z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal("drafted") }),
-    z.strictObject({ type: z.literal("revised") }),
-    z.strictObject({
-      type: z.literal("issued"),
-      application_number: invoiceFieldRules.applicationNumberSchema,
-    }),
-    z.strictObject({
-      type: z.literal("voided"),
-      application_number: invoiceFieldRules.applicationNumberSchema,
-    }),
-    z.strictObject({ type: z.literal("discarded") }),
-  ])
-
-  private static readonly STATUS_OF = {
-    drafted: "draft",
-    revised: "draft",
-    issued: "issued",
-    voided: "voided",
-    discarded: "discarded",
-  } as const
-
-  /**
-   * 請求書の一つの版。`kind` が `invoice` なら適格請求書、`return` なら返品や値引きの返還の請求書。
-   * `original` は、返還の請求書では交付した元の請求書を、請求書では取り消した請求書を修正して交付し直す
-   * ときの元の請求書を指す。下書きを足し、訂正し、承認を受けた版を交付するか、下書きを取り消す。
-   * 交付した請求書は承認を受けて取り消す。`contact` は送る相手の連絡先の版で、交付した版から変えない。
-   */
-  static readonly fieldsSchema = z.strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: invoiceFieldRules.expectedRevisionSchema,
-    kind: z.enum(["invoice", "return"]),
-    original: z.strictObject({ invoice_id: z.uuid() }).nullable(),
-    basis: InvoiceChangeValue.basis.nullable(),
-    counterparty: invoiceFieldRules.counterpartySchema,
-    /** 以前の版は持たないため、省いたときは連絡先を指さない。 */
-    contact: InvoiceChangeValue.contact.nullable().default(null),
-    issued_on: invoiceFieldRules.dateSchema,
-    due_on: invoiceFieldRules.dateSchema.nullable(),
-    price_basis: z.enum(["exclusive", "inclusive"]),
-    lines: z.array(InvoiceChangeValue.lineSchema).min(1).max(1000),
-    note: invoiceFieldRules.noteSchema.nullable(),
-    status: z.enum(["draft", "issued", "voided", "discarded"]),
-    change: InvoiceChangeValue.change,
-    reason: invoiceFieldRules.noteSchema,
-  })
-
   /** 一つの版の中で成り立つ規則。版をまたぐ規則は `InvoiceEntity` が持つ。 */
-  static isConsistent(this: void, invoice: InvoiceFields) {
+  static isConsistent(this: void, invoice: Props) {
     const ordered = invoice.lines.flatMap((line) =>
       line.order_line === null ? [] : [line.order_line],
     )
@@ -218,8 +234,27 @@ export class InvoiceChangeValue {
     )
   }
 
-  static readonly schema = InvoiceChangeValue.fieldsSchema.refine(
-    InvoiceChangeValue.isConsistent,
-    "inconsistent invoice",
-  )
+  /** 下書きを足すか訂正する版か。発行者と税額を求めるのはこの版だけ。 */
+  get isDraft() {
+    return this.change.type === "drafted" || this.change.type === "revised"
+  }
+
+  /** 明細の金額の合計。税抜か税込かは `price_basis` で決まる。安全な整数を超えうるのでBigIntで返す。 */
+  get linesTotal() {
+    return this.lines.reduce((sum, line) => sum + BigInt(line.amount_minor), 0n)
+  }
+
+  /** 種類と元の請求書が前の版と同じか。下書きを訂正しても変えない。 */
+  hasSameOrigin(other: InvoiceChangeValue) {
+    return this.kind === other.kind && sameJson(this.original, other.original)
+  }
+
+  /** 前の版と内容が同じか。下書きと訂正の他の版は内容を変えない。 */
+  hasSameContent(other: InvoiceChangeValue) {
+    return sameJson(this.content, other.content)
+  }
+
+  private get content() {
+    return omitKeys(this, ["expected_revision", "status", "change", "reason"])
+  }
 }

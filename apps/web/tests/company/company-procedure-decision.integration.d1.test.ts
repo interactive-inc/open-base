@@ -20,7 +20,9 @@ import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operat
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/reject-system-task"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 async function fixture(requiredParticipants = 2) {
   const c = await createGovernanceTaskTestContext()

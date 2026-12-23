@@ -3,17 +3,18 @@ import { ReadCompanyResources } from "@open-base/core/company/revision/interface
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { expect, test } from "vitest"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
-import {
-  ResourceRevisionValue,
-  type CompanyJsonObject,
-} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const asOf = CalendarDateValue.restore("2030-01-01")
-function resource(type: ResourceRevisionValue["type"], id: string, attributes: CompanyJsonObject) {
+function resource(
+  type: ResourceRevisionValue["type"],
+  id: string,
+  attributes: ResourceRevisionValue["attributes"],
+) {
   const value = ResourceRevisionValue.create({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type,
     id,
     attributes,
@@ -58,7 +59,7 @@ function fixture() {
       findMany: async () => ({ ok: true as const, organizationRevision: 7, resources }),
     }),
     input: {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       asOf,
       subjectEmployeeId: null,
       criteria: [{ responsibilityCode: "REVIEW", scope: null }],

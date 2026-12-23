@@ -1,19 +1,13 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { InvalidNotificationDeliveryError } from "@open-base/core/system/notification/domain/errors"
-import {
-  type NotificationDeliveryId,
-  notificationDeliveryIdSchema,
-} from "@open-base/core/system/notification/lib/notification-delivery-id"
-import {
-  type NotificationMessageId,
-  notificationMessageIdSchema,
-} from "@open-base/core/system/notification/lib/notification-reference"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
-    id: notificationDeliveryIdSchema,
-    messageId: notificationMessageIdSchema,
+    id: z.uuid().brand<"NotificationDeliveryId">(),
+    messageId: z.uuid().brand<"NotificationMessageId">(),
     recipientAccountId: zAccountId,
     deliveredAt: z.date(),
     readAt: z.date().nullable(),
@@ -25,8 +19,8 @@ type Props = z.output<typeof propsSchema>
 
 /** concreteなAccount宛ての配信と単調な既読・非表示状態だけを所有するSystem receipt。 */
 export class NotificationDeliveryEntity {
-  readonly id: NotificationDeliveryId
-  readonly messageId: NotificationMessageId
+  readonly id: Props["id"]
+  readonly messageId: Props["messageId"]
   readonly recipientAccountId: AccountId
   readonly #deliveredAtEpochMilliseconds: number
   readonly #readAtEpochMilliseconds: number | null

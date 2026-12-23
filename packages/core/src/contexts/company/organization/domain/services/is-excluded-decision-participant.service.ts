@@ -1,4 +1,4 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
 export class IsExcludedDecisionParticipantService {
   /**

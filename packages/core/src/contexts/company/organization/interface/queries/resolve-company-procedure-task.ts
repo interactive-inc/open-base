@@ -1,16 +1,14 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
-import { CompanyProcedureApplicableStepsService } from "@open-base/core/company/organization/domain/services/company-procedure-applicable-steps.service"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-governance-task.adapter"
 import { CompanyProcedureDueAtService } from "@open-base/core/company/organization/domain/services/company-procedure-due-at.service"
 import { ResolveCompanyProcedureTaskSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-procedure-task-snapshot.adapter"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
-import type { CompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
-import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import type { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
 type CompanyProcedureApplicant = Readonly<{
   employeeId: EmployeeId
@@ -27,12 +25,12 @@ type ResolvedCompanyProcedureTask = Readonly<{
   name: string
   rejectionBehavior: "reject" | "return"
   allowDelegation: boolean
-  task: StartSystemProcedureTask
+  task: ResolvedDecisionTask
   guards: ReadonlyArray<D1PreparedStatement>
 }>
 type ResolutionInput = Readonly<{
-  approvalTask?: SystemTaskApprovalTarget
-  policy: CompanyProcedureDecisionPolicy
+  approvalTask?: Readonly<{ caseId: string; taskKey: string; round: number }>
+  policy: CompanyProcedureDecisionValue
   payload: unknown
   applicant: CompanyProcedureApplicant
   activatedAt: Date
@@ -55,8 +53,7 @@ export class ResolveCompanyProcedureTask {
       return new Error("Company procedure requires an explicit authority workflow")
     }
 
-    const steps = new CompanyProcedureApplicableStepsService().applicableWorkflowSteps({
-      workflow: input.policy.workflow,
+    const steps = input.policy.applicableSteps({
       payload: input.payload,
       applicant: input.applicant,
     })
@@ -88,7 +85,7 @@ export class ResolveCompanyProcedureTask {
   private static async resolveConfiguredTask(
     c: Context,
     input: ResolutionInput,
-    step: ApplicationWorkflowStep,
+    step: CompanyProcedureStep,
   ): Promise<ResolvedCompanyProcedureTask | Error> {
     const activatedAt = input.activatedAt.toISOString()
 
@@ -169,7 +166,7 @@ export class ResolveCompanyProcedureTask {
       return after
     }
 
-    const candidates: StartSystemProcedureTask["candidates"][number][] = []
+    const candidates: ResolvedDecisionTask["candidates"][number][] = []
 
     for (const candidate of snapshot.candidates) {
       const evidence = CanonicalSystemJsonValue.create(JSON.parse(candidate.selectorsJson))
@@ -180,10 +177,6 @@ export class ResolveCompanyProcedureTask {
 
       const digest = await ProposalDigestValue.create(evidence)
 
-      if (digest instanceof Error) {
-        return digest
-      }
-
       candidates.push({
         accountId: candidate.accountId,
         source: candidate.source,
@@ -191,7 +184,7 @@ export class ResolveCompanyProcedureTask {
         evidenceKind: "organizational-authority",
         evidenceId: snapshot.resolutionId,
         evidenceVersion: candidate.resolvedAt,
-        eligibilityDigest: digest.toString(),
+        eligibilityDigest: digest.value,
         eligibleFrom: candidate.eligibleFrom === null ? null : new Date(candidate.eligibleFrom),
         resolvedAt: new Date(candidate.resolvedAt),
       })

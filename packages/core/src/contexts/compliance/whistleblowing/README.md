@@ -44,7 +44,7 @@
 
 ## 指定と周知
 
-- `whistleblowing_designation_revisions` は指定の版。案、取り下げ、承認を受けた指定、本人の受諾、解除の案、解除の案の取り下げ、承認を受けた解除で進み、従業員と受け持つ種類は最初の版から変えない。承認の本文は `lib/whistleblowing-approval-rules` が案を書いた版から作る。
+- `whistleblowing_designation_revisions` は指定の版。案、取り下げ、承認を受けた指定、本人の受諾、解除の案、解除の案の取り下げ、承認を受けた解除で進み、従業員と受け持つ種類は最初の版から変えない。承認の本文は `WhistleblowingDesignationEntity.approvalPayload` が案を書いた版から作る。
 - `whistleblowing_notice_revisions` は周知の記録の版。
 - 指定と周知の読み書きはSystemの監査に残す。
 

@@ -12,12 +12,10 @@ packages/core/src/contexts/<分類>/<context>/
   infrastructure/
     repositories/  Entityの保存
     adapters/      照会、外部通信、通知など
-    lib/           上の二つが共有するSQLの断片
   interface/       他のcontextに公開する本体
     queries/
     operations/
     ports/         Companyだけが使う型の接続点
-  lib/             DBもHTTPも使わない計算、規則、語彙
   permissions.ts   業務アプリの技術権限のキーと説明
   test/            テスト用データ、偽物、テスト専用の補助処理
 
@@ -29,10 +27,10 @@ apps/web/tests/<話題>/
 
 フォルダはここに書いた階層までにする。種類はフォルダで、話題はファイル名で表す。話題ごとのフォルダを足すと、ファイルが一つだけのフォルダが増え、置き場所の判断も人によって変わる。表の定義が複数のファイルに分かれる所有者だけは、`schema/<分類>/<context>/` に並べる。
 
-- `domain/values` と `domain/services` は、実装を公開する場合は1ファイル1クラスにする。型だけの定義は必要な型を公開する。値とサービスから別のサービスを読み込まない。共通の計算や規則は、それを所有する業務の `lib` に分ける。
-- 税率や報告期限などの規則は、適用する計算、入力値、直接のテストとともに各contextの `lib` で管理する。
-- 公開操作と照会は `interface` のクラスで実装する。データ変換は利用箇所に近い `utils.ts` に置き、同じ場所の `utils.test.ts` で直接検証する。
-- 業務アプリの権限キーと説明は各context直下の `permissions.ts` にまとめ、Webで一覧にまとめる。SystemとCompanyが自身の認可や属性の書き込みの判定に使う権限定義は、`system/authorization/lib` と `company/workforce/lib` に置く。
+- 業務に `lib` を作らない。計算、規則、語彙は、それが決める値のクラスとして `domain/values` に置く。税率や報告期限の表も、それを使って計算する値のクラスが private で持つ。複数の対象にまたがる計算は `domain/services` に置く。値とサービスから別のサービスを読み込まない。
+- SQLの断片は、使うRepositoryかAdapterのメソッドにする。複数から使うなら、その読み取りを持つAdapterを一つ書いて呼ぶ。
+- 公開操作と照会は `interface` のクラスで実装する。データ変換はそのクラスの private なメソッドにし、業務の中に `utils.ts` を作らない。
+- 業務アプリの権限キーと説明は各context直下の `permissions.ts` にまとめ、Webで一覧にまとめる。SystemとCompanyの権限定義も、`system/authorization` と `company/workforce` の直下の `permissions.ts` に置く。
 - `system` 内の各所有者は他の分類へ依存しない。
 - `company` が他の分類から参照できるのは `system` だけ。分類内の業務判断は登録された依存順序を守る。
 - 業務コンテキストは `system`、`company` と、登録した順番で下に並ぶ業務の公開操作を利用できる。逆向きには依存しない。規則は `contexts/README.md` に従う。ユースケースは `interface` を読まない。
@@ -42,14 +40,14 @@ apps/web/tests/<話題>/
 - `src/lib` はコンテキスト、API、DBに依存しない中立な共通処理だけを持つ。
 - Interface は Hono、Infrastructure は Drizzle・D1などの実装技術を利用してよい。
 - SQLはDrizzleのschemaの表と列から組み、`@open-base/core/lib/d1/to-d1-statement` でD1の文に変えて `db.batch` に並べる。新しく書くSQLと触れたSQLは文字列で書かない（`.docs/decisions/005-drizzle-built-d1-statements.md`）。
-- Infrastructure 直下は `repositories/`、`adapters/`、`lib/` と必要な `errors.ts` に限定する。物理定義は `database/schema/<分類>/<所有者>` に、関連は `database/relations` に置く。Domain と Application はこれらに依存しない。
+- Infrastructure 直下は `repositories/`、`adapters/` と必要な `errors.ts` に限定する。物理定義は `database/schema/<分類>/<所有者>` に、関連は `database/relations` に置く。Domain と Application はこれらに依存しない。
 - `*.repository.ts` は集約ルートまたは Entity の永続化を担う、ファイル名と一致した単一の `XxxRepository` class だけに使う。照会、外部通信、通知、base64変換などは `adapters/` の単一 `XxxAdapter` class にする。
 - テスト専用の補助ファイル（`.test-support.ts`）は利用する層の数によらず各contextの `test/` に置く。単体テストは対象の隣に置く。
-- Entity と値オブジェクトのコンストラクタは同じファイルに定義した `props: Props` 一つを受け取り、呼び出し側は項目名を指定する。業務上の各項目を独立した readonly プロパティで保持する。入力命令や保存用のレコードを丸ごと保持しない。保存形式への変換は永続化側が担う。
+- Entity と値オブジェクトのコンストラクタは同じファイルに定義した `props: Props` 一つを受け取り、呼び出し側は項目名を指定する。業務上の各項目を独立した readonly プロパティで保持する。保存用のレコードや、検証していない入力を丸ごと保持しない。版を持つ記録は、検証済みの値オブジェクトを `version` に持ってよい。保存形式への変換は永続化側が担う。
 - 外部入力の形式は、HTTPとMCPの入口（`apps/web`）で検証する。保存や復元でも守る制約は対象の値やエンティティと一緒に定義する。検証ライブラリに合わせて `domain` の下に `schemas` を作らない。
 - Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置き、ユースケースだけが使う読み取りは `infrastructure/adapters` に置く。閲覧の監査だけを記録する処理も照会として扱う。
 - Application は一つのユースケースを一つのクラスにし、公開する操作を `async execute(props: Props)` に限る。実行ごとの入力は同じファイルの `type Props` に明記する。ドメインの検証用スキーマから `Props` を推論しない。入力全体を外部のスキーマで再検証しない。業務上の制約はエンティティや値が保証する。入力項目は `Props` 直下に明記し、`props` に別名を付けずに参照する。SQL の組み立てと実行は永続化側に置く。同一バッチに必要な照合や書き込みを受け渡す場合、Application は具体的な SQL の型を知らず、型引数 `Effect` で準備側と保存側を対応付ける。
-- 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。`errors.ts` と `utils.ts` は例外。計算や変換が対象のクラスに属するなら、そのクラスのメソッドにする。
+- 一つのファイルが公開するのは、そのファイルの目的の一つだけにする。型、定数、スキーマを添えない。`errors.ts`、`permissions.ts`、`lib/utils.ts` だけは名前を並べることが目的になる。業務の中で公開できるのはクラスか、一つの型だけのファイルとする。計算と検証は対象の値オブジェクトかEntityのメソッドにし、どの業務にも属さない関数だけを `lib/utils.ts` に置く。クラスの静的な項目としてもスキーマを公開しない。同じコードだから、という理由で公開しない。判断は `.docs/decisions/020-export-only-the-purpose.md` に書く。
 - `packages/core/src/lib` の直下に置けるフォルダとファイルは `scripts/web/check-context-boundaries.ts` に登録したものに限る。どの業務にも属さない小さな関数は `lib/utils.ts` に足し、関数一つのためにフォルダを作らない。利用箇所が一つなら利用元に置く。
 - ユースケースの失敗は文字列で返さず、`@open-base/core/lib/errors` の派生（`new ConflictError("invalid_order_transition")`）か所有者の `errors.ts` のErrorで返す。ドメイン、Repository、公開操作の失敗も同じ型にし、文字列からの対応表を作らない。原因は `cause` に残す。HTTPでは `if (result instanceof ApplicationError) throw toHttpException(result)` に揃える。
 - 全contextの本番コードでは層を問わず、引数・変数宣言・代入に分割代入を使わない。`props.id` や `this.c.repository` のように参照元を明示する。
@@ -57,7 +55,6 @@ apps/web/tests/<話題>/
 - 業務時刻（`now`）、認証の有効期限判定などに使う実時刻（`wallTime`）、UUID 生成（`uuid`）、DB 接続など共通の技術部品はリクエスト開始時に `c.var` に用意し、同じ実行環境を渡す。台帳の操作には認可済みの主体と監査を設定した `c.var.revisions` を使う。
 - ユースケースごとに必要な Repository と Adapter を `Deps` にまとめる。Repository は `incidentsRepository: IncidentRepository` のように実体の型を直接指定し、操作の型を再定義したり `Pick` で切り出したりしない。Application から Infrastructure の Repository と Adapter への参照は `import type` に限る。組み立ては HTTP やバッチの入口が行う。業務判断のテストは Repository の操作を差し替え、DBなしで検証する。fakeは D1、Drizzle、SQLのAPIを模倣せず、Repositoryのmethodが返す Domain model と失敗だけを返す。SQLの意味（upsert、条件付き更新、制約、transaction）は Repository の `*.d1.test.ts` でローカルD1に対して検証する。
 - 型のためだけの `contracts` 層は作らず、型の所有レイヤーから `import type` する。
-- 業務の `lib` は純粋な入力と出力に限り、application、infrastructure、interface を読まない。責務はファイルの先頭のコメントに書く。
 - 失敗の符号は一つの型だけで返す。操作の対象が無ければ `NotFoundError("asset_not_found")`、参照先が無いか使えなければ `ConflictError("asset_unavailable")` とする。下の処理の失敗は符号の文字列ではなく `instanceof` で見分ける。`scripts/web/check-code-structure.ts` が検査する。
 - Error classと失敗型は所有単位の`errors.ts`にまとめる。`errors/`、`*.error.ts`、`*.errors.ts`は作らず、別ファイルからre-exportしない。
 - re-exportは禁止する。利用側は定義元を直接importする。

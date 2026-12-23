@@ -3,10 +3,12 @@ import {
   SystemInvalidSessionError,
   SystemNotificationUnavailableError,
 } from "@/api/http/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization authenticated - 自分のAccount Deliveryだけを集計する
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {

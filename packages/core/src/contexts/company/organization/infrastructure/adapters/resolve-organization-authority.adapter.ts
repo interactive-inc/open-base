@@ -1,8 +1,7 @@
-import type { Context } from "@open-base/core/lib/database/execution-context"
-import { type EmployeeManagementAuthority as OrganizationAuthority } from "@open-base/core/company/organization/lib/employee-management-authority"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { managementAuthority } from "@open-base/core/company/organization/lib/management-authority"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { EmployeeManagementAuthorityValue } from "@open-base/core/company/organization/domain/values/employee-management-authority.value"
 import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 
 export class ResolveOrganizationAuthorityAdapter {
   constructor(private readonly c: Context) {
@@ -16,14 +15,14 @@ export class ResolveOrganizationAuthorityAdapter {
   async resolveOrganizationAuthority(
     actorEmployeeId: EmployeeId,
     targetEmployeeId: EmployeeId,
-  ): Promise<OrganizationAuthority | Error> {
+  ): Promise<EmployeeManagementAuthorityValue | Error> {
     const snapshot = await new ReadCanonicalOrganizationState(this.c).execute()
 
     if (snapshot instanceof Error) {
       return snapshot
     }
 
-    return managementAuthority.resolveEmployeeManagementAuthority({
+    return EmployeeManagementAuthorityValue.resolve({
       states: snapshot.employees,
       managementRelations: snapshot.managementRelations,
       actorEmployeeId,

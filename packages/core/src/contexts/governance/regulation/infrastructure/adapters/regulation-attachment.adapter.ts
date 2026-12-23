@@ -1,12 +1,12 @@
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
-import type { RegulationDocument } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
+import type { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 
 export class RegulationAttachmentAdapter {
   constructor(private readonly c: Context) {}
   async documents(
-    input: Readonly<{ added: readonly RegulationDocument[]; accountId: string; now: Date }>,
+    input: Readonly<{ added: RegulationChangeValue["documents"]; accountId: string; now: Date }>,
   ) {
     const evidence = new SystemAttachmentEvidence(this.c)
 

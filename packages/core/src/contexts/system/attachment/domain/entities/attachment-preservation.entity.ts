@@ -1,15 +1,37 @@
-import { restoreAuditEvent } from "@open-base/core/system/audit/lib/restore-audit-event"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import {
-  attachmentPreservationCommandSchema,
-  attachmentPreservationFields,
-  attachmentPreservationSnapshotSchema,
-} from "@open-base/core/system/attachment/lib/attachment-preservation"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { z } from "zod"
 
-const attachmentPreservationReleaseCommandSchema = z.strictObject({
+const commandSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  attachmentId: z.string().min(1).max(64),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  kind: z.enum(["hold", "retention"]),
+  retainUntil: z.iso
+    .datetime()
+    .transform((value) => new Date(value).toISOString())
+    .nullable(),
+  reason: z.string().trim().min(1).max(1000),
+  actorAccountId: z.string().min(1).max(255),
+})
+
+const releaseSchema = z.strictObject({
+  operationId: z.uuid(),
+  reason: z.string().trim().min(1).max(1000),
+  actorAccountId: z.string().min(1).max(255),
+  at: z.iso.datetime(),
+  auditEventId: z.uuid(),
+})
+
+const preservationSchema = commandSchema.extend({
+  createdAt: z.iso.datetime(),
+  auditEventId: z.uuid(),
+  revision: z.union([z.literal(1), z.literal(2)]),
+  release: releaseSchema.nullable(),
+})
+
+const releaseCommandSchema = z.strictObject({
   id: z.uuid().lowercase(),
   attachmentId: z.string().min(1).max(64),
   operationId: z.uuid(),
@@ -18,7 +40,7 @@ const attachmentPreservationReleaseCommandSchema = z.strictObject({
   actorAccountId: z.string().min(1).max(255),
 })
 
-type Props = z.output<typeof attachmentPreservationSnapshotSchema>
+type Props = z.output<typeof preservationSchema>
 
 /** 内容を固定した添付の保全と、削除停止の一度だけの解除を記録する。 */
 export class AttachmentPreservationEntity {
@@ -50,7 +72,7 @@ export class AttachmentPreservationEntity {
   }
 
   static prepareCreation(input: unknown, now: Date) {
-    const command = attachmentPreservationCommandSchema.safeParse(input)
+    const command = commandSchema.safeParse(input)
 
     if (!command.success || !Number.isSafeInteger(now.getTime())) {
       return new SystemAttachmentError("validation", "preservation_invalid", "保全の指定が不正です")
@@ -60,7 +82,7 @@ export class AttachmentPreservationEntity {
   }
 
   static prepareRelease(input: unknown, now: Date) {
-    const command = attachmentPreservationReleaseCommandSchema.safeParse(input)
+    const command = releaseCommandSchema.safeParse(input)
 
     if (!command.success || !Number.isSafeInteger(now.getTime())) {
       return new SystemAttachmentError(
@@ -74,7 +96,7 @@ export class AttachmentPreservationEntity {
   }
 
   static create(input: unknown): AttachmentPreservationEntity | SystemAttachmentError {
-    const parsed = attachmentPreservationSnapshotSchema.safeParse(input)
+    const parsed = preservationSchema.safeParse(input)
 
     if (!parsed.success) {
       return new SystemAttachmentError("validation", "preservation_invalid", "保全の指定が不正です")
@@ -105,12 +127,11 @@ export class AttachmentPreservationEntity {
   }
 
   matchesCreation(input: unknown): boolean {
-    const command = attachmentPreservationCommandSchema.safeParse(input)
+    const command = commandSchema.safeParse(input)
 
     return (
       command.success &&
-      JSON.stringify(command.data) ===
-        JSON.stringify(attachmentPreservationCommandSchema.strip().parse(this))
+      JSON.stringify(command.data) === JSON.stringify(commandSchema.strip().parse(this))
     )
   }
 
@@ -124,20 +145,20 @@ export class AttachmentPreservationEntity {
     }
 
     return AttachmentPreservationEntity.create({
-      ...attachmentPreservationFields(this),
+      ...this.fields(),
       revision: 2,
       release: input,
     })
   }
 
-  audit(before: AttachmentPreservationEntity | null): SystemAuditEventProps | Error {
-    return restoreAuditEvent({
+  audit(before: AttachmentPreservationEntity | null): SystemAuditEventValue | Error {
+    return SystemAuditEventValue.restore({
       eventId: this.release?.auditEventId ?? this.auditEventId,
       actorAccountId: this.release?.actorAccountId ?? this.actorAccountId,
       action:
         this.release === null
-          ? SYSTEM_AUDIT_ACTIONS.systemAttachmentPreservationCreated
-          : SYSTEM_AUDIT_ACTIONS.systemAttachmentPreservationReleased,
+          ? new SystemAuditActionValue({ name: "systemAttachmentPreservationCreated" }).value
+          : new SystemAuditActionValue({ name: "systemAttachmentPreservationReleased" }).value,
       targetType: "system:attachment-preservation",
       targetId: this.id,
       outcome: "succeeded",
@@ -147,10 +168,27 @@ export class AttachmentPreservationEntity {
         principal_kind: "human",
         step_up: true,
       }),
-      beforeJson: before === null ? null : JSON.stringify(attachmentPreservationFields(before)),
-      afterJson: JSON.stringify(attachmentPreservationFields(this)),
+      beforeJson: before === null ? null : JSON.stringify(before.fields()),
+      afterJson: JSON.stringify(this.fields()),
       metadataJson: null,
       occurredAtEpochMilliseconds: Date.parse(this.release?.at ?? this.createdAt),
     })
+  }
+
+  /** 監査に残す項目と並びを固定する。 */
+  private fields(): Props {
+    return {
+      id: this.id,
+      attachmentId: this.attachmentId,
+      sha256: this.sha256,
+      kind: this.kind,
+      retainUntil: this.retainUntil,
+      reason: this.reason,
+      actorAccountId: this.actorAccountId,
+      createdAt: this.createdAt,
+      auditEventId: this.auditEventId,
+      revision: this.revision,
+      release: this.release,
+    }
   }
 }

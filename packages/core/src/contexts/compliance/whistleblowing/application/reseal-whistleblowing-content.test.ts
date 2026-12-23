@@ -5,7 +5,11 @@ import { WhistleblowingContentResealAdapter } from "@open-base/core/compliance/w
 import { testSealer } from "@open-base/core/compliance/whistleblowing/test/application.test-support"
 import { expect, test } from "vitest"
 import { ResealWhistleblowingContent } from "@open-base/core/compliance/whistleblowing/application/reseal-whistleblowing-content"
-import type { ResealResult } from "@open-base/core/lib/crypto/reseal"
+
+type ResealResult = Exclude<
+  Awaited<ReturnType<WhistleblowingContentResealAdapter["reseal"]>>,
+  Error
+>
 
 type Actor = Readonly<{ accountId: string; requestId: string; now: Date; today: string }>
 

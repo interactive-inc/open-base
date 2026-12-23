@@ -8,10 +8,10 @@ import {
 } from "@open-base/core/database/schema/compliance/whistleblowing"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
-import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
+import type { WhistleblowingHandler } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-handler.value"
 
 /** 監査に残す記録の参照。識別子と版だけで、中身を持たない。 */
-export type WhistleblowingRecordReference = Readonly<{
+type WhistleblowingRecordReference = Readonly<{
   type:
     | "report"
     | "report_revision"
@@ -76,18 +76,8 @@ type WhistleblowingAccessEvent =
       occurredAt: Date
       occurredOn: string
       action: "resealed"
-      reseal: ResealSummary
+      reseal: Readonly<{ fromKeyId: number; toKeyId: number; rows: number }>
     }>
-
-/**
- * 担当者の判定（`requireWhistleblowingHandler`）が返した担当者。`employeeId` は外された通報を除くのに使う従業員、
- * `kinds` は受け持つ種類、`today` は監査に残す会社の日。資格と指定と除外を確かめる文は、認可済みの主体が持つ。
- */
-export type WhistleblowingHandler = Readonly<{
-  employeeId: string
-  kinds: ReadonlyArray<string>
-  today: string
-}>
 
 type WhistleblowingAccessEventQuery = Readonly<{
   reportId?: string

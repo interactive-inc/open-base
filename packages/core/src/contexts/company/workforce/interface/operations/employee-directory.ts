@@ -1,7 +1,7 @@
 import { UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 
 export class EmployeeDirectory {
@@ -11,7 +11,7 @@ export class EmployeeDirectory {
     const directory = new CompanyEmployeeDirectory(this.c)
 
     const entries = await directory.findForEmployeeIds(
-      ids.map((id) => restoreWorkforceId("employee", id)),
+      ids.map((id) => WorkforceIdValue.restore("employee", id)),
       on,
     )
 

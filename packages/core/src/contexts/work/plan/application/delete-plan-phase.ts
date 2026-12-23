@@ -3,9 +3,6 @@ import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructu
 import type { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { PlanPhaseDeletionService } from "@open-base/core/work/plan/domain/services/plan-phase-deletion.service"
-
-const planPhaseDeletionService = new PlanPhaseDeletionService()
 
 type Deps = Readonly<{
   phasesRepository: PlanPhaseRepository
@@ -39,14 +36,11 @@ export class DeletePlanPhase {
       return new ConflictError("plan_phase_revision_conflict")
     }
 
-    const projectId = phase.snapshot.project_id
+    const check = async () => {
+      const graph = await this.deps.phasesRepository.graph(phase.version.project_id)
 
-    const check = async () =>
-      planPhaseDeletionService.checkPlanPhaseDeletion(
-        (await this.deps.phasesRepository.graph(projectId)).phases.map((item) => item.snapshot),
-        command.id,
-        await this.deps.reportsRepository.hasAny(command.id),
-      )
+      return graph.refuseDeletion(command.id, await this.deps.reportsRepository.hasAny(command.id))
+    }
 
     const refused = await check()
 

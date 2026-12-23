@@ -9,7 +9,7 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { resolveTargetOutlookReader } from "@/api/http/commerce/resolve-target-outlook-reader"
 import { TargetOutlookAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-outlook.adapter"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { targetSnapshotInputSchema } from "@/api/http/commerce/target-input"
+import { targetSnapshotInputSchema } from "@/api/http/commerce/target-snapshot-input"
 import { TakeTargetSnapshot } from "@open-base/core/commerce/target/application/take-target-snapshot"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 

@@ -3,49 +3,36 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { drivingAlcoholCheckRevisions as records } from "@open-base/core/database/schema/safety/driving"
-import type { AlcoholCheckEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-check.entity"
+import { AlcoholCheckEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-check.entity"
+import { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_alcohol_check" }
 
-const id = z.uuid().lowercase()
-
-const revision = z.number().int().min(0).max(2147483646)
-
-const date = z.iso.date()
-
-const instant = z.iso.datetime({ offset: true })
-
-const text = (max: number) => z.string().trim().min(1).max(max)
-
-/** 保存した一つの版。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: revision,
+/** 保存した版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
   phase: z.enum(["before", "after"]),
-  driver_employee_id: id,
-  checker_employee_id: id,
-  vehicle_id: id,
-  checked_at: instant,
+  driver_employee_id: z.string(),
+  checker_employee_id: z.string(),
+  vehicle_id: z.string(),
+  checked_at: z.string(),
   observation: z.strictObject({
     method: z.enum(["in_person", "video", "voice", "other"]),
-    note: text(1000).nullable(),
+    note: z.string().nullable(),
   }),
   detector: z
     .strictObject({
-      detector_id: id,
+      detector_id: z.string(),
       result: z.enum(["present", "absent"]),
     })
     .nullable(),
-  instruction: text(1000).nullable(),
-  recorded_on: date,
+  instruction: z.string().nullable(),
+  recorded_on: z.string(),
   status: z.enum(["recorded", "voided"]),
-  reason: text(1000).nullable(),
+  reason: z.string().nullable(),
 })
-
-type AlcoholCheckRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 酒気帯びの有無の確認の版。読んだ識別子と版をSystemの監査に残す。 */
 export class AlcoholCheckRepository {
@@ -64,7 +51,7 @@ export class AlcoholCheckRepository {
     const filter = query.driverEmployeeId
     const page = omitKeys(query, ["driverEmployeeId"])
 
-    return this.c.var.revisions.read<AlcoholCheckRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -81,7 +68,7 @@ export class AlcoholCheckRepository {
     const replay = (await this.c.var.revisions.load(records, { id, key, compare: "latest" })).replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
@@ -89,10 +76,10 @@ export class AlcoholCheckRepository {
   /** 最新の版。記録が無ければ null。 */
   async readState(id: string) {
     const rows = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${records}
+          sql`SELECT snapshot_json FROM ${records}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -101,7 +88,7 @@ export class AlcoholCheckRepository {
 
     const row = rows?.results[0]
 
-    return row ? { check: parse(row), revision: row.revision } : null
+    return row ? this.restore(row.snapshot_json) : null
   }
 
   save(record: AlcoholCheckEntity, key: string) {
@@ -122,5 +109,12 @@ export class AlcoholCheckRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return AlcoholCheckEntity.from(
+      new AlcoholCheckChangeValue(rowSchema.parse(JSON.parse(snapshotJson))),
+    )
   }
 }

@@ -36,8 +36,9 @@ export class ReadSubmittedQuotation {
       return null
     }
 
-    const quote = new QuotationChangeValue(JSON.parse(row.snapshot_json))
-    const payload = QuotationEntity.approvalPayload(quote)
+    const payload = new QuotationEntity({
+      version: new QuotationChangeValue(JSON.parse(row.snapshot_json)),
+    }).approvalPayload
 
     if (!payload) {
       return null

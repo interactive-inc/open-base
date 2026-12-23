@@ -4,8 +4,8 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import { expect, test } from "vitest"
 import { RecordAffiliation } from "@open-base/core/external/affiliation/application/record-affiliation"
-import type { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
-import type { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
+import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
 import {
   affiliationOf,
   departmentId,
@@ -19,23 +19,34 @@ const checked = {
   departmentPeriods: [new HalfOpenPeriod({ startsOn: "2027-04-01", endsOn: null })],
 }
 
+type Fields = ReturnType<typeof affiliationOf>
+
+const entityOf = (fields: Fields) =>
+  new AffiliationEntity({ version: new AffiliationChangeValue(fields) })
+
 function fake(
   state: {
-    latest?: Readonly<AffiliationChangeValue>
-    replay?: { snapshot: Readonly<AffiliationChangeValue>; revision: number }
-    affiliations?: AffiliationChangeValue[] | ConflictError
+    latest?: Fields
+    replay?: Fields
+    affiliations?: Fields[] | ConflictError
   } = {},
 ) {
   const saved: AffiliationEntity[] = []
   const context = {
     affiliationsRepository: repositoryFake(AffiliationRepository, {
-      load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
-      readOfPerson: async () => state.affiliations ?? [],
+      load: async () => ({
+        replay: state.replay ? entityOf(state.replay) : null,
+        latest: state.latest ? entityOf(state.latest) : null,
+      }),
+      readOfPerson: async () =>
+        state.affiliations instanceof ConflictError
+          ? state.affiliations
+          : (state.affiliations ?? []).map(entityOf),
       save: async (affiliation: AffiliationEntity) => {
         saved.push(affiliation)
         return {
           id: affiliation.id,
-          revision: affiliation.baseRevision + 1,
+          revision: affiliation.revision,
         }
       },
     }),
@@ -151,7 +162,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   const affiliation = affiliationOf()
   // 保存の後に人物が消えても、再送は保存済みの版を返す。
   const { context, saved } = fake({
-    replay: { snapshot: affiliation, revision: 1 },
+    replay: affiliation,
   })
   expect(
     await new RecordAffiliation(unitContext, context).execute({

@@ -1,9 +1,9 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/api/http/company/errors"
@@ -13,9 +13,9 @@ import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregis
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
+const organizationId = CompanyOrganizationIdValue.DEFAULT
 const asOf = CalendarDateValue.restore("2026-01-01")
 const accountIds = {
   active: "f916f832-e97a-448a-a4c4-399ca2b9d39d",
@@ -23,9 +23,9 @@ const accountIds = {
 } as const
 const employeeIds = {
   active: "51102976-22e7-44e7-bb93-c33967b91fa6",
-  suspended: companyId.generateCompanyId("employee", "suspended"),
+  suspended: CompanyIdValue.derive("employee", "suspended"),
 } as const
-const responsibilityId = companyId.generateCompanyId("responsibility", "approve")
+const responsibilityId = CompanyIdValue.derive("responsibility", "approve")
 
 describe("Company authority resolution HTTP", () => {
   test("候補取得と期間照合の間の変更は409で拒否し、同じ照会を再試行できる", async () => {
@@ -269,7 +269,7 @@ async function seed(
     effectiveFrom: asOf,
     effectiveTo: null,
   }
-  const resources: ResourceRevisionInput[] = [
+  const resources: CompanyResourceDraft[] = [
     {
       ...base,
       type: "responsibility",
@@ -282,7 +282,7 @@ async function seed(
       {
         ...base,
         type: "person",
-        id: companyId.generateCompanyId("person", state),
+        id: CompanyIdValue.derive("person", state),
         attributes: { officialName: `Example ${state}` },
       },
       {
@@ -290,14 +290,14 @@ async function seed(
         type: "employee",
         id: employeeIds[state],
         attributes: {
-          personId: companyId.generateCompanyId("person", state),
+          personId: CompanyIdValue.derive("person", state),
           employeeCode: state.toUpperCase(),
         },
       },
       {
         ...base,
         type: "employment",
-        id: companyId.generateCompanyId("employment", state),
+        id: CompanyIdValue.derive("employment", state),
         attributes: {
           employeeId: employeeIds[state],
           status: "ACTIVE",
@@ -307,7 +307,7 @@ async function seed(
       {
         ...base,
         type: "account-employee-link",
-        id: companyId.generateCompanyId("account-link", state),
+        id: CompanyIdValue.derive("account-link", state),
         attributes: {
           accountId: accountIds[state],
           employeeId: employeeIds[state],
@@ -316,7 +316,7 @@ async function seed(
       {
         ...base,
         type: "responsibility-assignment",
-        id: companyId.generateCompanyId("responsibility-assignment", state),
+        id: CompanyIdValue.derive("responsibility-assignment", state),
         attributes: {
           responsibilityId,
           holderType: "employee",

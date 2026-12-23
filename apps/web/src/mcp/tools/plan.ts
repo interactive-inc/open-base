@@ -1,7 +1,8 @@
-import { planPhaseInputSchema, planReportInputSchema } from "@/api/http/work/plan-input"
+import { planPhaseInputSchema } from "@/api/http/work/plan-phase-input"
+import { planReportInputSchema } from "@/api/http/work/plan-report-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
@@ -20,14 +21,14 @@ export function registerPlanTools(server: McpServer) {
     "plan_phase_records",
     "List the phases and milestones of client projects with their parent, assignee, planned start and end dates, predecessors and progress. Without history each row also carries the baseline dates from the first version and the start and end variance in days. Set project_id or parent_id to narrow, and history with an ID to read every version.",
     { ...page, project_id: z.uuid().optional(), parent_id: z.uuid().optional() },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/work/plans/phases", { query })),
   )
   server.tool(
     "plan_phase_save",
     "Register, revise or cancel a phase or milestone of a client project only with explicit user intent. The project must be planned or active; completed and cancelled projects are read-only. Expected revision 0 registers it; its project, parent and kind never change afterwards. A milestone is a single day and cannot have children. A parent must be an active phase of the same project, and the tree is at most three levels deep. depends_on lists predecessor phases that finish before this one starts; newly added predecessors must be active phases of the same project, and any dependency cycle is rejected. A new assignee must be an active employee. Cancelling keeps the content, is final, and needs no active children; phases depending on it keep their records. To remove a phase entirely use plan_phase_delete. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: planPhaseInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/work/plans/phases", {
@@ -41,7 +42,7 @@ export function registerPlanTools(server: McpServer) {
     "plan_phase_impact",
     "List the phases and milestones affected when a phase is delayed, nearest first. A delay passes to phases that depend on it and to parent phases; cancelled phases are left out and pass nothing on. Planned dates are not moved and the length of the delay is not computed.",
     { phase_id: z.uuid() },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ phase_id }) =>
       jsonResult(await apiRequest(`/work/plans/phases/${segment(phase_id)}/impact`, {})),
   )
@@ -49,7 +50,7 @@ export function registerPlanTools(server: McpServer) {
     "plan_phase_delete",
     "Delete a phase or milestone with all its versions only with explicit user intent. Plans are working records for improving the work, so a phase that is no longer useful can be removed instead of cancelled. A phase that still has child phases (even cancelled ones), phases that depend on it, or reports on it is refused: delete or move those first and remove the dependency. A completed or cancelled project is allowed. Pass the revision from a fresh read as expected_revision; after a 409 read again.",
     { phase_id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ phase_id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/work/plans/phases/${segment(phase_id)}`, {
@@ -69,14 +70,14 @@ export function registerPlanTools(server: McpServer) {
       from: z.iso.date().optional(),
       to: z.iso.date().optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/work/plans/reports", { query })),
   )
   server.tool(
     "plan_report_save",
     "Record, correct or void the caller's daily work report on a phase only with explicit user intent. Only the phase's current assignee can record, for a day no later than today, and only one report per phase and day. Only the reporter can correct or void it; the day never changes. A correction may move the report to another active phase of the same project that the reporter is currently assigned to, if they have no other report on that phase and day. The project must be planned or active. minutes is a whole number of minutes and is not added to project effort. Voiding keeps the content and is final. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: planReportInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/work/plans/reports", {
@@ -90,7 +91,7 @@ export function registerPlanTools(server: McpServer) {
     "plan_report_delete",
     "Delete a daily work report, whoever wrote it, with all its versions only with explicit user intent, including a voided one. A completed or cancelled project is allowed. Pass the revision from a fresh read as expected_revision; after a 409 read again.",
     { report_id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ report_id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/work/plans/reports/${segment(report_id)}`, {

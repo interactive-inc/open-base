@@ -1,8 +1,7 @@
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
-import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { requireIssuedSystemSession } from "@tests/system/require-issued-system-session.test-support"
@@ -13,6 +12,8 @@ import { GET as GET_MANY } from "@/routes/system.audit-events"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-02T00:00:00.000Z")
 const occurredAt = new Date("2026-01-01T00:00:00.000Z")
@@ -45,7 +46,7 @@ describe("System Audit HTTP", () => {
       .bind(readerAccountId, occurredAt.getTime())
       .run()
 
-    const seedEvent = SystemAuditEventEntity.create(crypto.randomUUID(), {
+    const seedEvent = SystemAuditEventValue.create(crypto.randomUUID(), {
       actorAccountId: readerAccountId,
       action: "system.session.issued",
       targetType: "system:session",
@@ -180,7 +181,7 @@ describe("System Audit HTTP", () => {
 
     const repository = new SystemAuditWriter(createContext(fixture.context.env.DB))
     const append = async (props: Readonly<{ targetId: string; occurredAt: Date }>) => {
-      const event = SystemAuditEventEntity.create(crypto.randomUUID(), {
+      const event = SystemAuditEventValue.create(crypto.randomUUID(), {
         actorAccountId: deniedAccountId,
         action: "system.record.updated",
         targetType: "system:record",

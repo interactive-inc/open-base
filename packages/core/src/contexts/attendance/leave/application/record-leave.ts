@@ -1,8 +1,9 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { LeaveRepository } from "@open-base/core/attendance/leave/infrastructure/repositories/leave.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { LeaveEntity } from "@open-base/core/attendance/leave/domain/entities/leave.entity"
+import { LeaveChangeValue } from "@open-base/core/attendance/leave/domain/values/leave-change.value"
 
 type Deps = Readonly<{
   leaveRepository: LeaveRepository
@@ -32,31 +33,35 @@ export class RecordLeave {
   }
 
   async execute(props: Props) {
+    const command = new LeaveChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      reason: props.reason,
+      action: props.action,
+      starts_at: props.starts_at,
+      ends_at: props.ends_at,
+      category: props.category,
+      reference: props.reference,
+    })
+
     const loaded = await this.deps.leaveRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(
-        loaded.replay.snapshot.command,
-        omitKeys(props, ["key", "employeeId", "now", "zone"]),
-      )
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.previous ? loaded.previous.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("stale_leave_revision")
     }
 
-    const entity = LeaveEntity.change(
-      loaded.previous,
-      omitKeys(props, ["key", "employeeId", "now", "zone"]),
-      props.employeeId,
-      props.now,
-      props.zone,
-    )
+    const leave = loaded.latest
+      ? loaded.latest.change(command, { employeeId: props.employeeId, now: props.now })
+      : LeaveEntity.open(command, { employeeId: props.employeeId, zone: props.zone })
 
-    return entity
-      ? this.deps.leaveRepository.save(entity, props.key)
+    return leave
+      ? this.deps.leaveRepository.save(leave, props.key)
       : new ConflictError("invalid_leave_transition")
   }
 }

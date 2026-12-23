@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { isAuthorizationRejected } from "@open-base/core/system/authorization/interface/operations/utils"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import { expect, test } from "vitest"
@@ -123,7 +123,7 @@ test("検査後の状態・付与元の変化で、保存transaction全体を取
         () => null,
         (cause: unknown) => cause,
       )
-    expect(isAuthorizationRejected("human", result)).toBe(true)
+    expect(new AuthorizationRecheckFailureValue({ cause: result }).rejects("human")).toBe(true)
     expect(
       await database
         .prepare("SELECT count(*) AS count FROM test_records")
@@ -169,7 +169,7 @@ test("同じSession familyのlogout後は時刻に関係なく保存全体を取
       ...proof.assertions,
     ])
     .catch((cause: unknown) => cause)
-  expect(isAuthorizationRejected("human", failure)).toBe(true)
+  expect(new AuthorizationRecheckFailureValue({ cause: failure }).rejects("human")).toBe(true)
   expect(
     await fixtureContext.database
       .prepare("SELECT count(*) AS count FROM test_records")

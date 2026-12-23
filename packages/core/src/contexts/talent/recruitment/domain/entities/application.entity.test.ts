@@ -2,11 +2,9 @@ import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core
 import { expect, test } from "vitest"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  ApplicationEntity,
-  type ApplicationContext,
-  type ApplicationSnapshot,
-} from "@open-base/core/talent/recruitment/domain/entities/application.entity"
+import { ApplicationEntity } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
+import { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
+import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
 import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import {
   applied,
@@ -18,45 +16,41 @@ import {
 } from "@open-base/core/talent/recruitment/test/recruitment-command.test-support"
 
 const proposer = crypto.randomUUID()
-const context: ApplicationContext = {
+type Fields = ConstructorParameters<typeof ApplicationChangeValue>[0]
+
+/** 求人の版。`revision` は版の番号。 */
+const postingOf = (fields: Partial<typeof posting> = {}, revision = 1) =>
+  new PostingEntity({
+    version: new PostingChangeValue({ ...posting, ...fields, expected_revision: revision - 1 }),
+  })
+
+const context: Parameters<typeof ApplicationEntity.open>[1] = {
   accountId: proposer,
   employeeId: selector,
-  posting: { snapshot: posting, revision: 1 },
-  shown: posting,
+  posting: postingOf(),
+  shown: postingOf(),
   approval: null,
 }
 
+/** 前の版があれば次の版を、無ければ最初の版を足す。 */
+function attempt(previous: ApplicationEntity | null, fields: Fields, selection = context) {
+  const command = new ApplicationChangeValue(fields)
+
+  return previous ? previous.change(command, selection) : ApplicationEntity.open(command, selection)
+}
+
 function apply(
-  previous: ApplicationSnapshot | null,
-  command: Readonly<ApplicationChangeValue>,
-  overrides: Partial<ApplicationContext> = {},
+  previous: ApplicationEntity | null,
+  fields: Fields,
+  overrides: Partial<typeof context> = {},
 ) {
-  const result = ApplicationEntity.change(previous, command, { ...context, ...overrides })
+  const result = attempt(previous, fields, { ...context, ...overrides })
+
   if (result instanceof ApplicationError) {
     throw result
   }
-  return {
-    id: result.id,
-    expected_revision: result.baseRevision,
-    posting_id: result.postingId,
-    posting_revision: result.postingRevision,
-    candidate_id: result.candidateId,
-    candidate: result.candidate,
-    applied_on: result.appliedOn,
-    stage: result.stage,
-    status: result.status,
-    evaluations: result.evaluations,
-    offer: result.offer,
-    response: result.response,
-    closed_on: result.closedOn,
-    handover: result.handover,
-    change: result.change,
-    reason: result.reason,
-    proposed_by: result.proposedBy,
-    approval: result.approval,
-    condition_differences: result.conditionDifferences,
-    erase_due_on: result.eraseDueOn,
-  }
+
+  return result
 }
 
 function submissionFor(body: Record<string, string | number>, decider = crypto.randomUUID()) {
@@ -105,7 +99,7 @@ function approvalFor(body: Record<string, string | number>, decider = crypto.ran
 function finalStage() {
   let snapshot = apply(null, applied)
   for (const stage of ["Interview", "Final interview"]) {
-    snapshot = apply(snapshot, next(snapshot, { type: "advanced" }, { stage }))
+    snapshot = apply(snapshot, next(snapshot.version, { type: "advanced" }, { stage }))
   }
   return snapshot
 }
@@ -114,24 +108,22 @@ const offer = { conditions, starts_on: "2026-10-01", response_due_on: "2026-07-1
 
 test("受付は開いた求人の最新の版と最初の段階で、選考に関わる人だけが記録する", () => {
   const first = apply(null, applied)
-  expect(first.erase_due_on).toBeNull()
-  expect(first.proposed_by).toBeNull()
-  const failure = (
-    command: Readonly<ApplicationChangeValue>,
-    overrides: Partial<ApplicationContext> = {},
-  ) => ApplicationEntity.change(null, command, { ...context, ...overrides })
+  expect(first.eraseDueOn).toBeNull()
+  expect(first.proposedBy).toBeNull()
+  const failure = (fields: Fields, overrides: Partial<typeof context> = {}) =>
+    attempt(null, fields, { ...context, ...overrides })
   expect(failure(applied, { employeeId: crypto.randomUUID() })).toMatchObject({
     constructor: ForbiddenError,
     code: "recruitment_selector_required",
   })
   expect(
-    failure(applied, { posting: { snapshot: { ...posting, status: "closed" }, revision: 2 } }),
+    failure(applied, { posting: postingOf({ status: "closed", change: { type: "closed" } }, 2) }),
   ).toMatchObject({ constructor: ConflictError, code: "recruitment_posting_closed" })
   expect(failure({ ...applied, stage: "Interview" })).toMatchObject({
     constructor: ConflictError,
     code: "invalid_recruitment_application_transition",
   })
-  expect(failure(applied, { posting: { snapshot: posting, revision: 2 } })).toMatchObject({
+  expect(failure(applied, { posting: postingOf({}, 2) })).toMatchObject({
     constructor: ConflictError,
     code: "invalid_recruitment_application_transition",
   })
@@ -149,9 +141,7 @@ test("法令が収集を禁じる項目の欄を持たず、自由記述の個�
     { gender: "Example" },
     { status: "offered" },
   ]) {
-    expect(
-      () => new ApplicationChangeValue({ ...applied, ...invalid } as ApplicationChangeValue),
-    ).toThrow()
+    expect(() => new ApplicationChangeValue({ ...applied, ...invalid } as Fields)).toThrow()
   }
   expect(
     new ApplicationChangeValue({
@@ -172,19 +162,19 @@ test("評価は今の段階に評価した本人の名前で一件ずつ足し�
   } as const
   const evaluated = apply(
     first,
-    next(first, { type: "evaluated" }, { evaluations: [evaluation] }),
+    next(first.version, { type: "evaluated" }, { evaluations: [evaluation] }),
     { employeeId: interviewer },
   )
-  expect(evaluated.evaluations).toEqual([evaluation])
+  expect(evaluated.version.evaluations).toEqual([evaluation])
   for (const [evaluations, employeeId] of [
     [[evaluation], selector],
     [[{ ...evaluation, stage: "Interview" }], interviewer],
     [[evaluation, evaluation], interviewer],
   ] as const) {
     expect(
-      ApplicationEntity.change(
+      attempt(
         first,
-        next(first, { type: "evaluated" }, { evaluations: [...evaluations] }),
+        next(first.version, { type: "evaluated" }, { evaluations: [...evaluations] }),
         {
           ...context,
           employeeId,
@@ -196,49 +186,54 @@ test("評価は今の段階に評価した本人の名前で一件ずつ足し�
     })
   }
   expect(
-    ApplicationEntity.change(
+    attempt(
       evaluated,
-      next(evaluated, { type: "advanced" }, { stage: "Final interview" }),
+      next(evaluated.version, { type: "advanced" }, { stage: "Final interview" }),
       context,
     ),
   ).toMatchObject({
     constructor: ConflictError,
     code: "invalid_recruitment_application_transition",
   })
-  const advanced = apply(evaluated, next(evaluated, { type: "advanced" }, { stage: "Interview" }))
-  expect(advanced.evaluations).toEqual([evaluation])
+  const advanced = apply(
+    evaluated,
+    next(evaluated.version, { type: "advanced" }, { stage: "Interview" }),
+  )
+  expect(advanced.version.evaluations).toEqual([evaluation])
 })
 
 test("不採用は選考を終えた日から求人の日数で消去の期限を決め、訂正で日を変えると期限も変わる", () => {
   const first = apply(null, applied)
   const rejected = apply(
     first,
-    next(first, { type: "rejected" }, { status: "rejected", closed_on: "2026-06-10" }),
+    next(first.version, { type: "rejected" }, { status: "rejected", closed_on: "2026-06-10" }),
   )
-  expect(rejected.erase_due_on).toBe("2026-12-07")
+  expect(rejected.eraseDueOn).toBe("2026-12-07")
   const renamed = apply(
     rejected,
-    next(rejected, { type: "corrected" }, { candidate: { ...applied.candidate, name: "Fixed" } }),
-    { posting: { snapshot: { ...posting, retention_days: 30 }, revision: 2 } },
-  )
-  expect(renamed.erase_due_on).toBe("2026-12-07")
-  const moved = apply(renamed, next(renamed, { type: "corrected" }, { closed_on: "2026-06-12" }), {
-    posting: { snapshot: { ...posting, retention_days: 30 }, revision: 2 },
-  })
-  expect(moved.erase_due_on).toBe("2026-07-12")
-  expect(
-    ApplicationEntity.change(
-      moved,
-      next(moved, { type: "corrected" }, { stage: "Interview" }),
-      context,
+    next(
+      rejected.version,
+      { type: "corrected" },
+      { candidate: { ...applied.candidate, name: "Fixed" } },
     ),
+    { posting: postingOf({ retention_days: 30 }, 2) },
+  )
+  expect(renamed.eraseDueOn).toBe("2026-12-07")
+  const moved = apply(
+    renamed,
+    next(renamed.version, { type: "corrected" }, { closed_on: "2026-06-12" }),
+    {
+      posting: postingOf({ retention_days: 30 }, 2),
+    },
+  )
+  expect(moved.eraseDueOn).toBe("2026-07-12")
+  expect(
+    attempt(moved, next(moved.version, { type: "corrected" }, { stage: "Interview" }), context),
   ).toMatchObject({
     constructor: ConflictError,
     code: "invalid_recruitment_application_transition",
   })
-  expect(
-    ApplicationEntity.change(moved, next(moved, { type: "corrected" }), context),
-  ).toMatchObject({
+  expect(attempt(moved, next(moved.version, { type: "corrected" }), context)).toMatchObject({
     constructor: ConflictError,
     code: "invalid_recruitment_application_transition",
   })
@@ -247,9 +242,9 @@ test("不採用は選考を終えた日から求人の日数で消去の期限�
 test("内定は最後の段階の案を承認した申請でだけ出し、条件の差を版に残す", () => {
   const first = apply(null, applied)
   expect(
-    ApplicationEntity.change(
+    attempt(
       first,
-      next(first, { type: "offer_proposed" }, { status: "offer_proposed", offer }),
+      next(first.version, { type: "offer_proposed" }, { status: "offer_proposed", offer }),
       context,
     ),
   ).toMatchObject({
@@ -260,20 +255,24 @@ test("内定は最後の段階の案を承認した申請でだけ出し、条�
   const changed = { ...offer, conditions: { ...conditions, wages: "Monthly salary of 260000 yen" } }
   const proposed = apply(
     ready,
-    next(ready, { type: "offer_proposed" }, { status: "offer_proposed", offer: changed }),
+    next(ready.version, { type: "offer_proposed" }, { status: "offer_proposed", offer: changed }),
   )
-  expect(proposed.proposed_by).toBe(proposer)
-  expect(proposed.condition_differences).toEqual(["wages"])
-  const payload = ApplicationEntity.approvalPayload(proposed)!
+  expect(proposed.proposedBy).toBe(proposer)
+  expect(proposed.conditionDifferences).toEqual(["wages"])
+  const payload = proposed.approvalPayload!
   expect(payload).toMatchObject({ application_id: applied.id, application_revision: 4 })
   expect(payload.offer_terms).not.toContain(applied.candidate.name)
-  const offered = next(proposed, { type: "offered", application_number: 9 }, { status: "offered" })
-  expect(ApplicationEntity.change(proposed, offered, context)).toMatchObject({
+  const offered = next(
+    proposed.version,
+    { type: "offered", application_number: 9 },
+    { status: "offered" },
+  )
+  expect(attempt(proposed, offered, context)).toMatchObject({
     constructor: ConflictError,
     code: "recruitment_offer_approval_invalid",
   })
   expect(
-    ApplicationEntity.change(proposed, offered, {
+    attempt(proposed, offered, {
       ...context,
       approval: approvalFor({ ...payload, application_revision: 3 }),
     }),
@@ -283,7 +282,7 @@ test("内定は最後の段階の案を承認した申請でだけ出し、条�
   const accepted = apply(
     made,
     next(
-      made,
+      made.version,
       { type: "responded" },
       { status: "accepted", response: { answer: "accepted", responded_on: "2026-07-10" } },
     ),
@@ -292,16 +291,20 @@ test("内定は最後の段階の案を承認した申請でだけ出し、条�
   const handed = apply(
     accepted,
     next(
-      accepted,
+      accepted.version,
       { type: "handed_over" },
       { status: "handed_over", handover: { employee_id: employee, handed_over_on: "2026-07-11" } },
     ),
   )
   expect(handed.approval).toEqual(made.approval)
   expect(
-    ApplicationEntity.change(
+    attempt(
       handed,
-      next(handed, { type: "handed_over" }, { candidate: { ...applied.candidate, name: "Other" } }),
+      next(
+        handed.version,
+        { type: "handed_over" },
+        { candidate: { ...applied.candidate, name: "Other" } },
+      ),
       context,
     ),
   ).toMatchObject({
@@ -314,28 +317,36 @@ test("内定を辞退した候補者は辞退の日を選考を終えた日に�
   const ready = finalStage()
   const proposed = apply(
     ready,
-    next(ready, { type: "offer_proposed" }, { status: "offer_proposed", offer }),
+    next(ready.version, { type: "offer_proposed" }, { status: "offer_proposed", offer }),
   )
   const made = apply(
     proposed,
-    next(proposed, { type: "offered", application_number: 9 }, { status: "offered" }),
-    { approval: approvalFor(ApplicationEntity.approvalPayload(proposed)!) },
+    next(proposed.version, { type: "offered", application_number: 9 }, { status: "offered" }),
+    { approval: approvalFor(proposed.approvalPayload!) },
   )
   const response = { answer: "declined", responded_on: "2026-07-12" } as const
   expect(
     () =>
       new ApplicationChangeValue(
-        next(made, { type: "responded" }, { status: "declined", response, closed_on: null }),
+        next(
+          made.version,
+          { type: "responded" },
+          { status: "declined", response, closed_on: null },
+        ),
       ),
   ).toThrow()
   const declined = apply(
     made,
-    next(made, { type: "responded" }, { status: "declined", response, closed_on: "2026-07-12" }),
+    next(
+      made.version,
+      { type: "responded" },
+      { status: "declined", response, closed_on: "2026-07-12" },
+    ),
   )
-  expect(declined.erase_due_on).toBe("2027-01-08")
+  expect(declined.eraseDueOn).toBe("2027-01-08")
   const withdrawn = apply(
     made,
-    next(made, { type: "withdrawn" }, { status: "withdrawn", closed_on: "2026-07-05" }),
+    next(made.version, { type: "withdrawn" }, { status: "withdrawn", closed_on: "2026-07-05" }),
   )
-  expect(withdrawn.erase_due_on).toBe("2027-01-01")
+  expect(withdrawn.eraseDueOn).toBe("2027-01-01")
 })

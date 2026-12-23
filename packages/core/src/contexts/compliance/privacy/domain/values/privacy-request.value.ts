@@ -1,5 +1,26 @@
 import { z } from "zod"
-import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+const text = (max: number) => z.string().trim().min(1).max(max)
+/** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
+const asGiven = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim().length > 0, "blank")
+/** 重なりの無い一覧。 */
+const distinct = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(item)
+    .min(1)
+    .max(max)
+    .refine(
+      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
+      "duplicate",
+    )
 
 /**
  * 請求の種類。開示（33条）、訂正・追加・削除（34条）、利用の停止（35条1項）、消去（35条1項）、第三者への提供の停止
@@ -44,12 +65,12 @@ const PRIVACY_DATA_CATEGORIES = [
  * 名前の一致で人物や従業員に結び付けない。
  */
 const privacyRequesterSchema = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("person"), person_id: privacyFieldsRules.id }),
-  z.strictObject({ type: z.literal("employee"), employee_id: privacyFieldsRules.id }),
+  z.strictObject({ type: z.literal("person"), person_id: id }),
+  z.strictObject({ type: z.literal("employee"), employee_id: id }),
   z.strictObject({
     type: z.literal("unknown"),
-    name: privacyFieldsRules.asGiven(200),
-    contact: privacyFieldsRules.asGiven(500).nullable(),
+    name: asGiven(200),
+    contact: asGiven(500).nullable(),
   }),
 ])
 
@@ -59,7 +80,7 @@ const privacyRequesterSchema = z.discriminatedUnion("type", [
  */
 const privacyAgentSchema = z.strictObject({
   kind: z.enum(["legal_representative", "delegated_agent"]),
-  name: privacyFieldsRules.asGiven(200),
+  name: asGiven(200),
   authority_evidence: z.enum([
     "family_register",
     "guardianship_registration",
@@ -74,47 +95,35 @@ const privacyAgentSchema = z.strictObject({
  * 承認してから、承認の番号を付けて終える。
  */
 const schema = z.strictObject({
-  id: privacyFieldsRules.id,
-  expected_revision: privacyFieldsRules.revision,
+  id,
+  expected_revision: revision,
   kind: z.enum(PRIVACY_REQUEST_KINDS),
   requester: privacyRequesterSchema,
   agent: privacyAgentSchema.nullable(),
   scope: z.strictObject({
-    description: privacyFieldsRules.text(3000),
-    categories: privacyFieldsRules.distinct(
-      z.enum(PRIVACY_DATA_CATEGORIES),
-      PRIVACY_DATA_CATEGORIES.length,
-    ),
+    description: text(3000),
+    categories: distinct(z.enum(PRIVACY_DATA_CATEGORIES), PRIVACY_DATA_CATEGORIES.length),
   }),
   received_at: z.iso.datetime({ offset: true }),
-  due_on: privacyFieldsRules.date.nullable(),
+  due_on: date.nullable(),
   status: z.enum(PRIVACY_REQUEST_STATUSES),
   /** 応じない部分を含めて終えるときの案。承認に回す版で書く。 */
   proposal: z
     .strictObject({
       status: z.enum(PRIVACY_NON_COMPLIANCE_STATUSES),
-      non_compliance_reason: privacyFieldsRules.text(3000),
+      non_compliance_reason: text(3000),
     })
     .nullable(),
   /** 終えた版で、本人に伝えた内容の要約と、応じなかった理由と、承認の番号を持つ。 */
   response: z
     .strictObject({
-      summary: privacyFieldsRules.text(3000),
-      non_compliance_reason: privacyFieldsRules.text(3000).nullable(),
+      summary: text(3000),
+      non_compliance_reason: text(3000).nullable(),
       application_number: z.number().int().positive().max(2147483647).nullable(),
     })
     .nullable(),
-  reason: privacyFieldsRules.reason,
+  reason: text(3000),
 })
-
-export type PrivacyRequestKind = (typeof PRIVACY_REQUEST_KINDS)[number]
-
-export type PrivacyRequestStatus = (typeof PRIVACY_REQUEST_STATUSES)[number]
-
-export type PrivacyNonComplianceStatus =
-  (typeof PrivacyRequestValue.PRIVACY_NON_COMPLIANCE_STATUSES)[number]
-
-export type PrivacyRequester = z.infer<typeof privacyRequesterSchema>
 
 type Props = Readonly<{
   id: string
@@ -171,8 +180,9 @@ type Props = Readonly<{
 }>
 
 export class PrivacyRequestValue {
-  static readonly PRIVACY_NON_COMPLIANCE_STATUSES = PRIVACY_NON_COMPLIANCE_STATUSES
-  static readonly PRIVACY_DATA_CATEGORIES = PRIVACY_DATA_CATEGORIES
+  /** 応じない部分を含む終わり方。Systemの承認を要する。 */
+  private static readonly NON_COMPLIANCE: ReadonlyArray<string> = PRIVACY_NON_COMPLIANCE_STATUSES
+
   readonly id
   readonly expected_revision
   readonly kind
@@ -202,5 +212,10 @@ export class PrivacyRequestValue {
     this.response = value.response
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  /** 応じない部分を含めて終える版か。 */
+  get isNonCompliance() {
+    return PrivacyRequestValue.NON_COMPLIANCE.includes(this.status)
   }
 }

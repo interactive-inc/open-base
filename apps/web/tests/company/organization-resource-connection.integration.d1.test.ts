@@ -10,8 +10,8 @@ import {
 import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-organization-resource-projection.adapter"
 import { CompanyOrganizationResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-organization-resource-journal.adapter"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const resourceSchema = z.object({
   organizationId: z.string(),
@@ -39,7 +39,7 @@ const snapshotSchema = z.object({
 const operationKey = (key: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(key)
     ? key
-    : companyId.generateCompanyId("test-operation", key)
+    : CompanyIdValue.derive("test-operation", key)
 
 async function fixture() {
   const base = await createUnpublishedEmployeeFixture()
@@ -79,7 +79,7 @@ async function fixture() {
   const snapshot = async (asOf = "2026-09-07") => {
     const response = await client["organization-snapshots"].$get({
       header: {
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
       },
       query: { as_of: asOf },
     })
@@ -89,7 +89,7 @@ async function fixture() {
   const change = (resources: Resource[], revision: number, key: string) =>
     client["organization-changes"].$post({
       header: {
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         "if-match": String(revision),
         "idempotency-key": key,
       },
@@ -105,7 +105,7 @@ async function fixture() {
     ).results
   const state = async () =>
     await base.database
-      .prepare(`SELECT (SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}') AS companyRevision,
+      .prepare(`SELECT (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS companyRevision,
     (SELECT revision FROM company_organization_lifecycle_states WHERE id = 1) AS lifecycleRevision,
     (SELECT count(*) FROM company_command_receipts) AS receipts, (SELECT count(*) FROM company_resource_revisions) AS resources,
     (SELECT count(*) FROM company_organization_change_operations) AS operations, (SELECT count(*) FROM company_organization_resource_bindings) AS bindings`)
@@ -237,7 +237,7 @@ describe("organization resources and the company period records", () => {
     const root = await f.connect()
     const current = await f.snapshot()
     const resource: Resource = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "organization-unit",
       id: "0190005f-0000-7000-8000-0e0100000005",
       revision: 1,

@@ -1,11 +1,9 @@
-import {
-  affiliationInputSchema,
-  affiliationRoleInputSchema,
-  affiliationNoteInputSchema,
-} from "@/api/http/external/affiliation-input"
+import { affiliationInputSchema } from "@/api/http/external/affiliation-input"
+import { affiliationRoleInputSchema } from "@/api/http/external/affiliation-role-input"
+import { affiliationNoteInputSchema } from "@/api/http/external/affiliation-note-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
@@ -34,14 +32,14 @@ export function registerAffiliationTools(server: McpServer) {
       organization_id: z.uuid().optional(),
       department_id: z.uuid().optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(root, { query })),
   )
   server.tool(
     "external_affiliation_save",
     "Record or correct an affiliation only with explicit user intent. Expected revision 0 records it. Concurrent posts are allowed, but the same person, organization and department cannot overlap in time. A department must exist in that organization for the whole period. Person, organization and department never change: record a transfer by adding the next affiliation first, then ending this one on the day the next starts with ending transferred. Void a mistaken affiliation instead of deleting it. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: affiliationInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
@@ -51,7 +49,7 @@ export function registerAffiliationTools(server: McpServer) {
     "external_affiliation_role_records",
     "List what you know about the decision role of an affiliation on the other side (drafter, approver, influencer or user), with the evidence (business card, self reported, inferred, meeting, document, other), the date it was checked, and the account that recorded it (actor_account_id). This is recorded knowledge, not a fact or an internal authority.",
     { affiliation_id: z.uuid(), ...page },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ affiliation_id, ...query }) =>
       jsonResult(await apiRequest(path(affiliation_id, "roles"), { query })),
   )
@@ -59,7 +57,7 @@ export function registerAffiliationTools(server: McpServer) {
     "external_affiliation_role_save",
     "Record, correct or retract a decision role on an affiliation only with explicit user intent. State the evidence and the date you checked it, never later than today. One active record per role and affiliation; the affiliation and role never change and a retracted role takes no further versions. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: affiliationRoleInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(path(record.affiliation_id, "roles"), {
@@ -73,7 +71,7 @@ export function registerAffiliationTools(server: McpServer) {
     "external_affiliation_note_records",
     "Read notes on an affiliation. Notes are personal data: reading needs the note permission and records the note IDs and revisions you read in the audit, never the note text.",
     { affiliation_id: z.uuid(), ...page },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ affiliation_id, ...query }) =>
       jsonResult(await apiRequest(path(affiliation_id, "notes"), { query })),
   )
@@ -81,7 +79,7 @@ export function registerAffiliationTools(server: McpServer) {
     "external_affiliation_note_save",
     "Write, correct or retract a note on an affiliation only with explicit user intent. The affiliation never changes and a retracted note takes no further versions. Do not put personal numbers or sensitive personal data in notes. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: affiliationNoteInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(path(record.affiliation_id, "notes"), {
@@ -95,7 +93,7 @@ export function registerAffiliationTools(server: McpServer) {
     "external_affiliation_delete",
     "Delete an affiliation with all its versions, including an ended or voided one. One still referenced by a role, note, contact or as the transfer target of another affiliation is refused: delete those first. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`${root}/${segment(id)}`, {
@@ -112,7 +110,7 @@ export function registerAffiliationTools(server: McpServer) {
       id: z.uuid(),
       expected_revision: z.number().int().positive().max(2147483647),
     },
-    destructive,
+    toolAnnotations.destructive,
     async ({ affiliation_id, id, expected_revision }) =>
       jsonResult(
         await apiRequest(path(affiliation_id, `roles/${segment(id)}`), {
@@ -129,7 +127,7 @@ export function registerAffiliationTools(server: McpServer) {
       id: z.uuid(),
       expected_revision: z.number().int().positive().max(2147483647),
     },
-    destructive,
+    toolAnnotations.destructive,
     async ({ affiliation_id, id, expected_revision }) =>
       jsonResult(
         await apiRequest(path(affiliation_id, `notes/${segment(id)}`), {

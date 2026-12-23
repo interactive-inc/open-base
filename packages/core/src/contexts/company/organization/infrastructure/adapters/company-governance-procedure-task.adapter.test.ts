@@ -1,17 +1,18 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-procedure-task.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
-import type {
-  CompanyGovernanceAuthorityQualification,
-  CompanyGovernanceAuthorityResolution,
-} from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
+import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { describe, expect, test } from "vitest"
+import { z } from "zod"
+
+type Qualification =
+  CompanyGovernanceAuthorityResolution["candidates"][number]["qualifications"][number]
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const decisionTaskService = new DecisionTaskService()
 
@@ -49,9 +50,9 @@ describe("CompanyGovernanceProcedureTaskAdapter", () => {
 
     const persistence = decisionTaskService.create({
       task,
-      caseId: systemCaseIdSchema.parse(testDerivedId("case", "governance")),
+      caseId: z.uuid().brand<"SystemCaseId">().parse(testDerivedId("case", "governance")),
       createdByAccountId: zAccountId.parse(testDerivedId("account", "creator")),
-      proposalDigest: proposalDigestSchema.parse("a".repeat(64)),
+      proposalDigest: new ProposalDigestValue({ value: "a".repeat(64) }).value,
     })
     expect(persistence).not.toBeInstanceOf(Error)
     if (persistence instanceof Error) {
@@ -126,7 +127,7 @@ function collectiveResolution(): CompanyGovernanceAuthorityResolution {
   }
 }
 
-function qualification(assignmentId: string): CompanyGovernanceAuthorityQualification {
+function qualification(assignmentId: string): Qualification {
   return {
     criterionIndex: 0,
     responsibilityId: "responsibility:approve",

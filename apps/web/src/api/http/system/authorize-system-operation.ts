@@ -1,9 +1,7 @@
 import { EvaluateSystemAccessService } from "@open-base/core/system/authorization/domain/services/evaluate-system-access.service"
-import { SystemResourceScopeKeyService } from "@open-base/core/system/authorization/domain/services/system-resource-scope-key.service"
-import type { RoleBindingResource } from "@open-base/core/system/authorization/lib/role-binding"
+import { RoleBindingResourceValue } from "@open-base/core/system/authorization/domain/values/role-binding-resource.value"
 
 const evaluateSystemAccessService = new EvaluateSystemAccessService()
-const systemResourceScopeKeyService = new SystemResourceScopeKeyService()
 
 /** HTTP操作をcanonical System policyのfail-closed既定値で評価する。 */
 export function authorizeSystemOperation(
@@ -12,7 +10,7 @@ export function authorizeSystemOperation(
   evaluatedAt: Date,
   scope: Readonly<{
     scopedPermissionKeys?: ReadonlyMap<string, ReadonlySet<string>>
-    resource?: RoleBindingResource
+    resource?: Readonly<{ type: string; id: string }>
   }> = {},
 ): boolean {
   return evaluateSystemAccessService.evaluate({
@@ -20,7 +18,7 @@ export function authorizeSystemOperation(
     scopedPermissionKeys: scope.scopedPermissionKeys ?? new Map(),
     requiredPermission,
     resourceScope:
-      scope.resource === undefined ? null : systemResourceScopeKeyService.create(scope.resource),
+      scope.resource === undefined ? null : new RoleBindingResourceValue(scope.resource).scopeKey,
     field: null,
     allowedFields: null,
     purpose: null,

@@ -1,6 +1,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createToolServer } from "../server"
-import { clients, type ToolClient } from "./api-client"
+import { clients } from "./tool-clients"
+import { type ToolClient } from "./tool-client"
 
 // 登録時のツール選択と、標準入力から届く各要求で同じクライアントを使う。
 export async function connectStdio(client: ToolClient, upload?: (path: string) => Promise<string>) {

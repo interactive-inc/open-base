@@ -1,8 +1,6 @@
 import { expect, test } from "vitest"
-import {
-  inventoryOnHandQuerySchema,
-  inventoryValuationQuerySchema,
-} from "@/api/http/commerce/inventory-query"
+import { inventoryOnHandQuerySchema } from "@/api/http/commerce/inventory-on-hand-query"
+import { inventoryValuationQuerySchema } from "@/api/http/commerce/inventory-valuation-query"
 
 const item = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 

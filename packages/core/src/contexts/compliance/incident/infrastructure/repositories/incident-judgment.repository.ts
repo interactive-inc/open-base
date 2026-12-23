@@ -1,32 +1,30 @@
-import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { incidentJudgmentRevisions as judgments } from "@open-base/core/database/schema/compliance/incident"
-import type { IncidentJudgmentEntity } from "@open-base/core/compliance/incident/domain/entities/incident-judgment.entity"
+import { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
+import { IncidentJudgmentEntity } from "@open-base/core/compliance/incident/domain/entities/incident-judgment.entity"
 
 const storage = { table: judgments, target: "incident_judgment" }
 
 /** 保存する判定の版。記録の識別子に事故の識別子を使う。 */
 const incidentJudgmentRecordSchema = z.strictObject({
-  id: z.uuid(),
-  incident_id: incidentFields.id,
-  expected_revision: incidentFields.revision,
-  incident_revision: z.number().int().positive().max(2147483647),
+  id: z.string(),
+  incident_id: z.string(),
+  expected_revision: z.number(),
+  incident_revision: z.number(),
   result: z.enum(["reportable", "not_reportable"]),
-  judged_at: incidentFields.instant,
-  facts: incidentFields.text(5000),
-  evidence: incidentFields.evidence,
-  reason: incidentFields.text(3000).nullable(),
+  judged_at: z.string(),
+  facts: z.string(),
+  evidence: z.array(
+    z.strictObject({ type: z.enum(["audit_event", "observability"]), id: z.string() }),
+  ),
+  reason: z.string().nullable(),
 })
 
 type IncidentJudgmentRecord = z.infer<typeof incidentJudgmentRecordSchema>
-
-/** 保存した版から、記録の識別子として足した事故の識別子を除く。 */
-const parse = (row: { snapshot_json: string }) =>
-  omitKeys(incidentJudgmentRecordSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
 
 export class IncidentJudgmentRepository {
   constructor(private readonly c: Context) {}
@@ -48,10 +46,8 @@ export class IncidentJudgmentRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -79,5 +75,11 @@ export class IncidentJudgmentRepository {
         ),
       ],
     })
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = incidentJudgmentRecordSchema.parse(JSON.parse(stored.snapshot_json))
+
+    return IncidentJudgmentEntity.from(new IncidentJudgmentChange(omitKeys(row, ["id"])))
   }
 }

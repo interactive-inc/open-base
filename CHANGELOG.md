@@ -4,9 +4,15 @@
 
 ## 未リリース
 
+- 互換性のない変更。ファイルは目的の一つだけを公開する（`.docs/decisions/020-export-only-the-purpose.md`）。APIとMCPの入力、応答、エラーの符号、保存する記録の形は変わらない。
+  - 業務の `lib` と `infrastructure/lib` をなくした。`@open-base/core/<分類>/<所有者>/lib/*` をimportしている箇所は、同じ所有者の `domain/values` のクラスのメソッドに替える。例えば `budgetMonthRules.list(year)` は `new BudgetFiscalYearValue(year).months` になる。
+  - `*SnapshotSchema`、`*Snapshot`、値オブジェクトの公開の `schema` をなくした。RepositoryはEntityを返し、利用者が送った版は `entity.version`、承認に回す本文は `entity.approvalPayload` で得る。`BudgetEntity.commandOf(snapshot)` のような、保存した形を受け取る静的なメソッドは無い。
+  - 最初の版は `Entity.open(...)`、次の版は `entity.change(...)` で作る。
+  - SystemとCompanyの権限の定義は `system/authorization/permissions` と `company/workforce/permissions` に、パスワードのハッシュは `PasswordHashValue` に移した。
+  - Repositoryは、合計や状態のように版から決まる値が食い違う保存行を、読むときに断る。業務の操作で書いた行は影響を受けない。
 - 互換性のない変更。ユースケースは、SystemとCompanyのものを含めてどの公開操作も `Deps` で受け取らない。
   - 承認の要る業務の `approval` をなくし、入口が `ReadSystemApprovalEvidence` で読んだ申請と判断を `submission` で渡す。`VerifyApprovedSubmission` はなくなり、`ApprovedSubmission.verify` が理由ごとの失敗を返す。
-  - `RecordObjective` は `isOrganizationActive` と `activeEmployeeIds`、`RecordRegulation` は `isRenewalOwnerActive`、`RecordRoutineDefinition` は `isOwnerActive`、`CompleteApprovedPersonnelActionRequest` は `accountId`、`BootstrapSystemRoot` は `passwordPepper` を `execute` で受け取る。`SystemPasswordHasher` はなくなり、`system/identity/lib/hash-password` を使う。
+  - `RecordObjective` は `isOrganizationActive` と `activeEmployeeIds`、`RecordRegulation` は `isRenewalOwnerActive`、`RecordRoutineDefinition` は `isOwnerActive`、`CompleteApprovedPersonnelActionRequest` は `accountId`、`BootstrapSystemRoot` は `passwordPepper` を `execute` で受け取る。`SystemPasswordHasher` はなくなった。
   - `HireEmployee` のAccount、Role、招待は `EmployeeRegistrationAdapter`、`CreatePersonnelActionRequest` の申請者と手続きは自分のAdapterが読む。`CompletePasskeyEnrollment` の監査は招待のAdapterが同じバッチで残す。
   - 会社の記録を変えるユースケース（`CreatePeople`、`UpdateEmployees`、`UpdateEmployeeName`、`ApplyOrganizationChange`、`CreateOfficerTerms` など24本）と変更のEntityを `company/change` へ移した。Repositoryは `CompanyChangeRepository` 一つになり、保存する関数を渡さない。`OpenCompanyRevisions` の `writeGuard`、`atomicStatements`、`atomicPayload` はなくした。
   - 統制の記録の `approval` は、承認の要る操作が成功したときだけ `verified` になる。後の検査で断った要求は `not_verified` で残る。

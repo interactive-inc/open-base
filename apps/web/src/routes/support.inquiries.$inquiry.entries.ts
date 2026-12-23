@@ -1,4 +1,4 @@
-import { inquiryEntryInputSchema } from "@/api/http/support/inquiry-input"
+import { inquiryEntryInputSchema } from "@/api/http/support/inquiry-entry-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"

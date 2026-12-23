@@ -1,77 +1,45 @@
 import { z } from "zod"
-import { shareholderFieldsRules } from "@open-base/core/governance/shareholder/lib/shareholder-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { shareholderMovements as movements } from "@open-base/core/database/schema/governance/shareholder"
-import type { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"
-import type { StoredShareholderMovement } from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
+import { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"
+import { ShareholderMovementValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: movements, target: "shareholder_movement" }
 
-const certificateNumberSchema = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z-]{0,39}$/u, "certificate")
-
-const lineSchema = z
-  .strictObject({
-    shareholder_id: shareholderFieldsRules.id,
-    class_id: shareholderFieldsRules.id,
-    shares: z
-      .number()
-      .int()
-      .min(-shareholderFieldsRules.MAX_SHARES)
-      .max(shareholderFieldsRules.MAX_SHARES)
-      .refine((value) => value !== 0, "zero"),
-    acquired_on: shareholderFieldsRules.date.nullable(),
-    certificate_numbers: shareholderFieldsRules.distinct(certificateNumberSchema, 0, 1000),
-  })
-  .refine(
-    (line) => line.shares > 0 === (line.acquired_on !== null),
-    "an increase has the acquired date and a decrease does not",
-  )
-
-const evidenceSchema = z.discriminatedUnion("type", [
-  z.strictObject({
-    type: z.literal("attachment"),
-    attachment_id: shareholderFieldsRules.id,
-    sha256: z.string().regex(/^[0-9a-f]{64}$/u),
-  }),
-  z.strictObject({ type: z.literal("document"), description: shareholderFieldsRules.text(500) }),
-])
-
-const decisionSchema = z.strictObject({
-  decided_on: shareholderFieldsRules.date,
-  decided_by: shareholderFieldsRules.text(200),
-  reference: shareholderFieldsRules.text(500),
+/** 保存した異動のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.literal(0),
+  kind: z.enum(["transfer", "issuance", "cancellation", "split", "consolidation", "other"]),
+  effective_on: z.string(),
+  lines: z.array(
+    z.strictObject({
+      shareholder_id: z.string(),
+      class_id: z.string(),
+      shares: z.number(),
+      acquired_on: z.string().nullable(),
+      certificate_numbers: z.array(z.string()),
+    }),
+  ),
+  evidence: z.array(
+    z.discriminatedUnion("type", [
+      z.strictObject({
+        type: z.literal("attachment"),
+        attachment_id: z.string(),
+        sha256: z.string(),
+      }),
+      z.strictObject({ type: z.literal("document"), description: z.string() }),
+    ]),
+  ),
+  decision: z
+    .strictObject({ decided_on: z.string(), decided_by: z.string(), reference: z.string() })
+    .nullable(),
+  note: z.string().nullable(),
 })
-
-/** 株式の異動の行に保存する記録の形。保存済みの行を読むための約束。 */
-const recordSchema = z
-  .strictObject({
-    id: shareholderFieldsRules.id,
-    expected_revision: z.literal(0),
-    kind: z.enum(["transfer", "issuance", "cancellation", "split", "consolidation", "other"]),
-    effective_on: shareholderFieldsRules.date,
-    lines: z.array(lineSchema).min(1).max(1000),
-    evidence: shareholderFieldsRules.distinct(evidenceSchema, 1, 20),
-    decision: decisionSchema.nullable(),
-    note: shareholderFieldsRules.text(1000).nullable(),
-  })
-  .refine(
-    (movement) =>
-      new Set(movement.lines.map((line) => `${line.shareholder_id}:${line.class_id}`)).size ===
-      movement.lines.length,
-    "one line per shareholder and class",
-  )
-  .refine(
-    (movement) => movement.lines.every((line) => (line.acquired_on ?? "") <= movement.effective_on),
-    "the acquired date is not after the effective date",
-  )
-
-type ShareholderMovementRecord = Readonly<z.infer<typeof recordSchema>>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む記録の数。 */
 const PAGE = 500
@@ -106,7 +74,7 @@ export class ShareholderMovementRepository {
       ...line("$.class_id", query.class_id),
     ]
 
-    return this.c.var.revisions.read<ShareholderMovementRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -117,17 +85,20 @@ export class ShareholderMovementRepository {
   }
 
   /**
-   * すべての異動を読む。異動を確かめ、ある日の持株を求めるための読み取りで、監査に残すのは返す記録を決めた呼び出し側。
+   * すべての異動を記録した順に読む。異動を確かめ、ある日の持株を求めるための読み取りで、監査に残すのは返す記録を決めた呼び出し側。
    * 読んだ数を保存と同じバッチで確かめると、読んだ後に足された異動を見落とさない。
    */
-  async readAll(): Promise<StoredShareholderMovement[]> {
+  async readAll(): Promise<ShareholderMovementEntity[]> {
     const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
-    const rows: StoredShareholderMovement[] = []
+
+    const rows: Array<
+      Omit<z.infer<typeof rowSchema>, "expected_revision"> & { recorded_at: string }
+    > = []
 
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
-        .read<ShareholderMovementRecord>(
+        .read<z.infer<typeof rowSchema>>(
           { ...storage, predicate: () => sql`0` },
           { offset, limit: PAGE, history: true },
         )
@@ -136,6 +107,11 @@ export class ShareholderMovementRepository {
 
       if (page.length < PAGE) {
         return rows
+          .toSorted(
+            (left, right) =>
+              left.recorded_at.localeCompare(right.recorded_at) || left.id.localeCompare(right.id),
+          )
+          .map((row) => this.toEntity(row))
       }
     }
   }
@@ -164,35 +140,55 @@ export class ShareholderMovementRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      existing: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      existing: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
-  /** 異動を足す。持株を確かめたときの異動の数が変わっていないことを、同じバッチで確かめる。 */
-  save(movement: ShareholderMovementEntity, key: string) {
-    const command = {
-      id: movement.id,
-      expected_revision: 0 as const,
-      kind: movement.kind,
-      effective_on: movement.effectiveOn,
-      lines: movement.lines,
-      evidence: movement.evidence,
-      decision: movement.decision,
-      note: movement.note,
-    }
-
+  /**
+   * 異動を足す。`recordedCount` は持株を確かめたときに記録済みだった異動の数で、変わっていないことを同じバッチで確かめる。
+   * 増えていれば、確かめた持株が古い。
+   */
+  save(movement: ShareholderMovementEntity, key: string, recordedCount: number) {
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(movement),
       key,
       references: [
-        batchGuard(
-          this.c.env.DB,
-          sql`(SELECT count(*) FROM ${movements}) = ${movement.recordedCount}`,
-        ),
+        batchGuard(this.c.env.DB, sql`(SELECT count(*) FROM ${movements}) = ${recordedCount}`),
       ],
+    })
+  }
+
+  private toRow(movement: ShareholderMovementEntity): z.infer<typeof rowSchema> {
+    return {
+      id: movement.id,
+      expected_revision: 0,
+      kind: movement.version.kind,
+      effective_on: movement.version.effective_on,
+      lines: movement.version.lines,
+      evidence: movement.version.evidence,
+      decision: movement.version.decision,
+      note: movement.version.note,
+    }
+  }
+
+  /** 保存したJSONから異動を組み立てる。 */
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    return this.toEntity(rowSchema.parse(JSON.parse(stored.snapshot_json)))
+  }
+
+  private toEntity(row: Omit<z.infer<typeof rowSchema>, "expected_revision">) {
+    return new ShareholderMovementEntity({
+      version: new ShareholderMovementValue({
+        id: row.id,
+        expected_revision: 0,
+        kind: row.kind,
+        effective_on: row.effective_on,
+        lines: row.lines,
+        evidence: row.evidence,
+        decision: row.decision,
+        note: row.note,
+      }),
     })
   }
 }

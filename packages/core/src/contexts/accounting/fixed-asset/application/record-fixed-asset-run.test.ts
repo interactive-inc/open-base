@@ -4,15 +4,11 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
 import { expect, test } from "vitest"
 import { RecordFixedAssetRun } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset-run"
-import {
-  FixedAssetRunEntity,
-  type FixedAssetRunCandidate,
-  type FixedAssetRunSnapshot,
-} from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
+import { FixedAssetRunEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
 import {
   assetOf,
+  recorded,
   runOf,
-  snapshotOf,
 } from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
 
 const entryId = crypto.randomUUID()
@@ -26,16 +22,15 @@ const accounts = {
 }
 const journal = { entryId, accounts }
 
-const candidate = (extra: Parameters<typeof assetOf>[0] = {}): FixedAssetRunCandidate => ({
-  snapshot: snapshotOf(null, assetOf(extra)),
-  revision: 1,
+const candidate = (extra: Parameters<typeof assetOf>[0] = {}) => ({
+  asset: recorded(null, assetOf(extra)),
   last: null,
 })
 
 function fake(state: {
-  candidates?: FixedAssetRunCandidate[]
-  replay?: { snapshot: FixedAssetRunSnapshot; revision: number }
-  latest?: FixedAssetRunSnapshot
+  candidates?: ReturnType<typeof candidate>[]
+  replay?: FixedAssetRunEntity
+  latest?: FixedAssetRunEntity
 }) {
   const saved: Array<{
     run: FixedAssetRunEntity
@@ -139,9 +134,7 @@ test("同じ冪等キーの再送は保存済みの要約を返し、内容が�
   if (planned instanceof ApplicationError) {
     throw planned
   }
-  const replay = fake({
-    replay: { snapshot: planned.toSnapshot(), revision: 1 },
-  })
+  const replay = fake({ replay: planned })
   expect(
     await new RecordFixedAssetRun(unitContext, replay.context).execute({
       ...command,
@@ -163,7 +156,7 @@ test("同じ冪等キーの再送は保存済みの要約を返し、内容が�
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
-  const conflict = fake({ latest: planned.toSnapshot() })
+  const conflict = fake({ latest: planned })
   expect(
     await new RecordFixedAssetRun(unitContext, conflict.context).execute({
       ...command,

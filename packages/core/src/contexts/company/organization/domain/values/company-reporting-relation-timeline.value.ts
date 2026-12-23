@@ -1,7 +1,7 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { OrganizationRelation } from "@open-base/core/company/organization/domain/values/organization-relation.value"
-import { managementChain } from "@open-base/core/company/organization/lib/management-chain"
+import { ManagementGraphValue } from "@open-base/core/company/organization/domain/values/management-graph.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 type Props = Readonly<{ relations: ReadonlyArray<OrganizationRelation> }>
@@ -117,17 +117,8 @@ export class CompanyReportingRelationTimelineValue {
   }
 
   private hasCycleAt(date: string, relations: ReadonlyArray<OrganizationRelation>): boolean {
-    const managersByEmployee = new Map<string, string[]>()
-
-    for (const relation of relations) {
-      if (new HalfOpenPeriod(relation).containsDate(date)) {
-        const managers = managersByEmployee.get(relation.employeeId) ?? []
-
-        managers.push(relation.managerEmployeeId)
-        managersByEmployee.set(relation.employeeId, managers)
-      }
-    }
-
-    return managementChain.hasManagementCycle(managersByEmployee)
+    return new ManagementGraphValue({
+      relations: relations.filter((relation) => new HalfOpenPeriod(relation).containsDate(date)),
+    }).hasCycle
   }
 }

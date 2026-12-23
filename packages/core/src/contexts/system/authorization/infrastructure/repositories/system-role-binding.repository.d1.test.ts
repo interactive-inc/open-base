@@ -1,12 +1,14 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-account-catalog.repository"
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-binding.repository"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 /**
  * last-root guardはbatch内でUPDATEの「後ろ」に置かれたpost-state checkであり、

@@ -70,7 +70,7 @@ export class RecordBudget {
     const loaded = await this.deps.budgetRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.command, command)
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }

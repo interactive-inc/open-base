@@ -1,27 +1,27 @@
-import {
-  storedMeetingResolutionRules,
-  type StoredMeetingResolutionCommand,
-} from "@open-base/core/governance/resolution/lib/stored-meeting-resolution-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { z } from "zod"
 import { resolutionItemRevisions as items } from "@open-base/core/database/schema/governance/resolution"
-import type {
-  MeetingResolutionEntity,
-  MeetingResolutionVersion,
-} from "@open-base/core/governance/resolution/domain/entities/meeting-resolution.entity"
+import { MeetingResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/meeting-resolution.entity"
+import { MeetingResolutionValue } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: items, target: "resolution_item" }
-const storedSchema = storedMeetingResolutionRules.schema.extend({ id: z.uuid() })
-
-/** 保存した版から、記録の識別子として足した議題の識別子を除く。 */
-const parse = (row: { snapshot_json: string }): StoredMeetingResolutionCommand => {
-  const stored = omitKeys(storedSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
-  return stored
-}
+/** 保存した決議の版のJSONの形。記録の識別子は議題の識別子。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  meeting_revision: z.number().int().min(1),
+  agenda_item_id: z.string(),
+  meeting_id: z.string(),
+  expected_revision: z.number(),
+  result: z.enum(["adopted", "rejected", "withdrawn", "reported"]),
+  votes: z.strictObject({ for: z.number(), against: z.number(), abstained: z.number() }).nullable(),
+  special_interest_attendee_ids: z.array(z.string()),
+  summary: z.string().nullable(),
+  reason: z.string(),
+})
 
 /** 一つの会議の決議の版の上限。議題は100まで。 */
 const LIMIT = 1000
@@ -31,7 +31,7 @@ export class MeetingResolutionRepository {
 
   /** 一つの会議のすべての決議の版を、記録した人と時刻とともに返す。読んだ識別子と版を監査に残す。 */
   history(meetingId: string) {
-    return this.c.var.revisions.read<StoredMeetingResolutionCommand & { id: string }>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -42,7 +42,7 @@ export class MeetingResolutionRepository {
   }
 
   /** 一つの会議の議題ごとの最新の決議の版。書込みの前に確かめるための読み取りで、監査には残さない。 */
-  async readLatestFor(meetingId: string): Promise<MeetingResolutionVersion[]> {
+  async readLatestFor(meetingId: string): Promise<MeetingResolutionEntity[]> {
     const latest = alias(items, "latest")
 
     const result = (
@@ -71,7 +71,7 @@ export class MeetingResolutionRepository {
       ])
     )[0]
 
-    return (result?.results ?? []).map((row) => ({ revision: row.revision, snapshot: parse(row) }))
+    return (result?.results ?? []).map((row) => this.parse(row))
   }
 
   async load(agendaItemId: string, key: string) {
@@ -82,29 +82,40 @@ export class MeetingResolutionRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current
-        ? { revision: loaded.current.revision, snapshot: parse(loaded.current) }
-        : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      latest: loaded.current ? this.parse(loaded.current) : null,
     }
   }
 
   save(resolution: MeetingResolutionEntity, key: string) {
-    const command = {
-      id: resolution.agendaItemId,
-      meeting_revision: resolution.meetingRevision,
-      agenda_item_id: resolution.agendaItemId,
-      meeting_id: resolution.meetingId,
-      expected_revision: resolution.baseRevision,
-      result: resolution.result,
-      votes: resolution.votes,
-      special_interest_attendee_ids: resolution.specialInterestAttendeeIds,
-      summary: resolution.summary,
-      reason: resolution.reason,
-    }
+    return this.c.var.revisions.save(storage, { command: this.toRow(resolution), key })
+  }
 
-    return this.c.var.revisions.save(storage, { command, key })
+  private toRow(resolution: MeetingResolutionEntity): z.infer<typeof rowSchema> {
+    return {
+      id: resolution.id,
+      meeting_revision: resolution.meetingRevision,
+      agenda_item_id: resolution.version.agenda_item_id,
+      meeting_id: resolution.version.meeting_id,
+      expected_revision: resolution.version.expected_revision,
+      result: resolution.version.result,
+      votes: resolution.version.votes,
+      special_interest_attendee_ids: resolution.version.special_interest_attendee_ids,
+      summary: resolution.version.summary,
+      reason: resolution.version.reason,
+    }
+  }
+
+  private parse(row: Readonly<{ snapshot_json: string }>) {
+    return this.restore(JSON.parse(row.snapshot_json))
+  }
+
+  private restore(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    return new MeetingResolutionEntity({
+      version: new MeetingResolutionValue(omitKeys(row, ["id", "meeting_revision"])),
+      meetingRevision: row.meeting_revision,
+    })
   }
 }

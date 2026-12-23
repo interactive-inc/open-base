@@ -1,27 +1,28 @@
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import {
-  OrganizationStructureValue,
-  type OrganizationUnitPeriod,
-} from "@open-base/core/company/organization/domain/values/organization-structure.value"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
+import type { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { describe, expect, test } from "vitest"
 
-const rootId = restoreWorkforceId("organization_unit", testLiteralId("company"))
-const divisionId = restoreWorkforceId("organization_unit", testLiteralId("division"))
-const teamId = restoreWorkforceId("organization_unit", testLiteralId("team"))
+const rootId = WorkforceIdValue.restore("organization_unit", testLiteralId("company"))
+const divisionId = WorkforceIdValue.restore("organization_unit", testLiteralId("division"))
+const teamId = WorkforceIdValue.restore("organization_unit", testLiteralId("team"))
 
 function period(
-  overrides: Partial<OrganizationUnitPeriod> &
-    Pick<OrganizationUnitPeriod, "organizationUnitId" | "code" | "kind">,
-): OrganizationUnitPeriod {
+  overrides: Partial<OrganizationUnitPeriodValue> &
+    Pick<OrganizationUnitPeriodValue, "organizationUnitId" | "code" | "kind">,
+): OrganizationUnitPeriodValue {
   return {
-    periodId: restoreWorkforceId("period", testLiteralId(`period:${overrides.organizationUnitId}`)),
+    periodId: WorkforceIdValue.restore(
+      "period",
+      testLiteralId(`period:${overrides.organizationUnitId}`),
+    ),
     revision: 1,
     startsOn: CalendarDateValue.restore("2026-01-01"),
     endsOn: null,
     isVoid: false,
-    recordedByActionId: restoreWorkforceId("personnel_action", testLiteralId("action:1")),
+    recordedByActionId: WorkforceIdValue.restore("personnel_action", testLiteralId("action:1")),
     recordedAt: 1,
     officialName: overrides.code,
     parentOrganizationUnitId: null,
@@ -29,7 +30,7 @@ function period(
   }
 }
 
-function snapshot(units: ReadonlyArray<OrganizationUnitPeriod>) {
+function snapshot(units: ReadonlyArray<OrganizationUnitPeriodValue>) {
   return {
     revision: 1,
     asOf: CalendarDateValue.restore("2026-06-01"),

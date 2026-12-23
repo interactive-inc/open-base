@@ -2,20 +2,20 @@ import { setCompanyExecution } from "@tests/company/company-execution.test-suppo
 import { expect, test } from "vitest"
 import { Hono } from "hono"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/company-permission-key"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/permissions"
 import { GET as PEOPLE_GET } from "@/routes/company.people"
 import { POST as ORGANIZATION_POST } from "@/routes/company.organization-changes"
 import { GET, POST } from "@/routes/company.definitions"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("等級と役職の限定資格は他の定義を読まず変更せず、再送でも現在資格を検査する", async () => {
   const database = await createLocalD1Database()
   const state: { permissions: CompanyPermissionKey[]; organizationId: string } = {
     permissions: ["master:grade:write"],
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
   }
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
@@ -41,11 +41,11 @@ test("等級と役職の限定資格は他の定義を読まず変更せず、�
   app.get("/definitions", ...GET).post("/definitions", ...POST)
   app.get("/people", ...PEOPLE_GET).post("/organization-changes", ...ORGANIZATION_POST)
   const headers = {
-    "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+    "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
     "Content-Type": "application/json",
   }
   const grade = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "grade",
     id: "grade:test",
     revision: 1,

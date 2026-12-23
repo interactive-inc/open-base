@@ -1,16 +1,13 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import type { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
+import { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import { expect, test } from "vitest"
 import { RecordLicense } from "@open-base/core/asset/license/application/record-license"
-import type {
-  LicenseEntity,
-  LicenseSnapshot,
-} from "@open-base/core/asset/license/domain/entities/license.entity"
+import { LicenseEntity } from "@open-base/core/asset/license/domain/entities/license.entity"
 
-const command: Readonly<LicenseChangeValue> = {
+const command: ConstructorParameters<typeof LicenseChangeValue>[0] = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Example Editor",
@@ -22,22 +19,18 @@ const command: Readonly<LicenseChangeValue> = {
   action: "register",
   reason: "Subscribed",
 }
-const stored: LicenseSnapshot = { ...command, status: "active" }
+const stored = new LicenseEntity({ version: new LicenseChangeValue(command) })
 const facts = { isOwnerActive: true, isContractActive: true }
 const absentFacts = { ...facts, isOwnerActive: false }
 
-function fake(state: {
-  replay?: { snapshot: LicenseSnapshot; revision: number }
-  latest?: LicenseSnapshot
-  assigned?: number
-}) {
+function fake(state: { replay?: LicenseEntity; latest?: LicenseEntity; assigned?: number }) {
   const saved: LicenseEntity[] = []
   const context = {
     licenseRepository: repositoryFake(LicenseRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
       save: async (license: LicenseEntity) => {
         saved.push(license)
-        return { id: license.id, revision: license.expectedRevision + 1 }
+        return { id: license.id, revision: license.revision }
       },
     }),
     licenseAssignmentRepository: repositoryFake(LicenseAssignmentRepository, {
@@ -117,7 +110,7 @@ test("同じ契約と担当者のままの変更は、照合をし直さない",
 
 test("同じ冪等キーの再送は、契約と担当者が使えなくなった後も保存済みの版を返し、内容が違えば拒否する", async () => {
   const replayed = fake({
-    replay: { snapshot: stored, revision: 1 },
+    replay: stored,
   })
   expect(
     await new RecordLicense(unitContext, replayed.context).execute({

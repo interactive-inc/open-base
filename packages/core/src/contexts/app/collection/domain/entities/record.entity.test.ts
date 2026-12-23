@@ -1,8 +1,9 @@
 import { expect, test } from "vitest"
-import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
+import { CollectionDefinitionValue } from "@open-base/core/app/collection/domain/values/collection-definition.value"
+import { RecordValuesValue } from "@open-base/core/app/collection/domain/values/record-values.value"
 import { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
 
-const definition = collectionRules.collectionDefinition.parse({
+const terms = {
   id: "loans",
   label: "貸出",
   access: "self",
@@ -20,10 +21,18 @@ const definition = collectionRules.collectionDefinition.parse({
     },
     { id: "due", label: "期限", kind: "date", required: true, visibility: "owner" },
   ],
-})
+}
+
+const definition = CollectionDefinitionValue.parse(terms)!
 const values = { book: "b1", due: "2030-02-28" }
-const create = (input: unknown) =>
-  RecordEntity.create({ definition, values: input, employeeId: "e1", manager: false })
+const create = (input: unknown) => {
+  const values = RecordValuesValue.parse(input)
+
+  return (
+    values &&
+    RecordEntity.create({ definition, recordId: "l1", values, employeeId: "e1", manager: false })
+  )
+}
 test("本人の従業員IDを固定し偽装や未定義項目を拒否する", () => {
   expect(create(values)?.owner).toBe("e1")
   for (const invalid of [
@@ -36,13 +45,11 @@ test("本人の従業員IDを固定し偽装や未定義項目を拒否する", 
   }
 })
 test("所有者の公開と重複した項目を拒否する", () => {
-  const [owner, ...others] = definition.fields
+  const [owner, ...others] = terms.fields
   for (const fields of [
     [{ ...owner, visibility: "members" }, ...others],
     [owner, owner, ...others],
   ]) {
-    expect(collectionRules.collectionDefinition.safeParse({ ...definition, fields }).success).toBe(
-      false,
-    )
+    expect(CollectionDefinitionValue.parse({ ...terms, fields })).toBeNull()
   }
 })

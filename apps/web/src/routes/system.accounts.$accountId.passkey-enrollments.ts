@@ -1,4 +1,3 @@
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -11,6 +10,9 @@ import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/applicat
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { NotFoundError } from "@open-base/core/lib/errors"
 import { systemFactory } from "@/api/http/system/system-factory"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization permission iam:write - 再認証した管理者が、パスキーを失くしたAccountへ招待を発行し直す
 export const POST = systemFactory.createHandlers(

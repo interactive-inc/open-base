@@ -1,19 +1,16 @@
 import { PersonnelActionRequestRecordAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-record.adapter"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import type {
-  PersonnelActionRequestRecord,
-  PersonnelActionRequestStatus,
-} from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
-import { personnelActionInputSchema } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import { UnexpectedError } from "@open-base/core/lib/errors"
 import { ReadSystemWorkflowReferences } from "@open-base/core/system/workflow/interface/queries/read-system-workflow-references"
+import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
 type Props = Readonly<{
   session: CompanySessionValue
   targetEmployeeCode?: string
-  status?: PersonnelActionRequestStatus
+  status?: PersonnelActionRequestRecord["status"]
   limit: number
 }>
 
@@ -90,10 +87,10 @@ export class ReadPersonnelActionRequests {
           continue
         }
 
-        const action = personnelActionInputSchema.safeParse(JSON.parse(row.payload_json))
+        const action = PersonnelActionInputValue.create(JSON.parse(row.payload_json))
 
         if (
-          !action.success ||
+          action instanceof Error ||
           row.system_proposal_series_id === null ||
           row.system_proposal_series_id !== workflow.seriesId ||
           row.payload_fingerprint === null ||
@@ -102,7 +99,7 @@ export class ReadPersonnelActionRequests {
           return new UnexpectedError("人事変更申請の保存データが不正です")
         }
 
-        const status: PersonnelActionRequestStatus =
+        const status: PersonnelActionRequestRecord["status"] =
           row.withdrawn_at !== null
             ? "withdrawn"
             : workflow.status === "pending"
@@ -126,7 +123,7 @@ export class ReadPersonnelActionRequests {
           targetEmployeeName: targetName,
           targetDepartmentCode: row.target_department_code,
           kind: row.kind,
-          action: action.data,
+          action: action.action,
           payloadFingerprint: row.payload_fingerprint,
           requestedByEmployeeId: row.requested_by_employee_id,
           requestedByEmployeeCode: requester.employeeCode,

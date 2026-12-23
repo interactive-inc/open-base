@@ -1,5 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { ErasureChangeValue } from "@open-base/core/talent/recruitment/domain/values/erasure-change.value"
 import type { CandidateErasureRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/candidate-erasure.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CandidateErasureEntity } from "@open-base/core/talent/recruitment/domain/entities/candidate-erasure.entity"
@@ -42,7 +42,7 @@ export class EraseCandidate {
     }
 
     const erasure = CandidateErasureEntity.plan(
-      omitKeys(props, ["key", "today"]),
+      new ErasureChangeValue({ candidate_id: props.candidate_id, basis: props.basis }),
       loaded.targets,
       props.today,
     )

@@ -50,8 +50,8 @@ test("締めた月だけ、科目が残高を持つ側の増減を実績にし�
   expect(result.budget).toEqual({
     id: budget.id,
     revision: 2,
-    title: budget.command.title,
-    fiscal_year: budget.command.fiscal_year,
+    title: budget.version.title,
+    fiscal_year: budget.version.fiscal_year,
     scope: { kind: "company" },
     application_number: 7,
     organization_unit: null,

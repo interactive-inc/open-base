@@ -2,16 +2,18 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/values/employee-directory-entry.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { companyEmployeeDirectorySql } from "@open-base/core/company/workforce/infrastructure/lib/company-employee-directory-sql"
-import { checkPublicEmployeeBindings } from "@open-base/core/company/workforce/infrastructure/lib/check-public-employee-bindings"
-import { publicEmployeeBindingStatement } from "@open-base/core/company/workforce/infrastructure/lib/public-employee-binding-statement"
+import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
+import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
+import { EmployeeSearchKeyValue } from "@open-base/core/company/workforce/domain/values/employee-search-key.value"
 import { z } from "zod"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { toEmployeeSearchKey } from "@open-base/core/company/workforce/infrastructure/lib/to-employee-search-key"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const employeeDirectoryRow = z.object({
   id: z.string(),
@@ -45,6 +47,66 @@ type CompanyAccountEmployeeDirectoryEntry = Readonly<{
 export class CompanyEmployeeDirectory {
   constructor(private readonly c: Context) {
     Object.freeze(this)
+  }
+
+  /** 一覧と単体参照で共通に使う、会社営業日の在籍、主務、組織の時点。 */
+  static currentPeriodsSql(props: Readonly<{ businessDate: string }>): SQL {
+    return sql`${new CompanyEmploymentStateSql().execute({ businessDate: props.businessDate })},
+  current_employment AS (
+    SELECT employee_id, min(employment_id) AS id,
+           CASE min(status) WHEN 'active' THEN 'ACTIVE' WHEN 'leave' THEN 'ON_LEAVE' END AS status,
+           (count(*) = 1 AND count(status_period_id) = 1
+            AND min(status_starts_on >= employment_starts_on
+              AND (employment_ends_on IS NULL
+                OR (status_ends_on IS NOT NULL AND status_ends_on <= employment_ends_on)))) AS is_valid
+    FROM current_employment_states
+    GROUP BY employee_id
+    UNION ALL
+    SELECT period.employee_id, period.period_id AS id, 'TERMINATED' AS status, 1 AS is_valid
+    FROM latest_employment_periods AS period
+    WHERE period.is_void = 0 AND period.ends_on <= ${props.businessDate}
+      AND NOT EXISTS (
+        SELECT 1 FROM current_employment_states AS current
+        WHERE current.employee_id = period.employee_id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM latest_employment_periods AS newer
+        WHERE newer.employee_id = period.employee_id AND newer.is_void = 0 AND newer.ends_on <= ${props.businessDate}
+          AND (newer.ends_on > period.ends_on OR (newer.ends_on = period.ends_on
+            AND (newer.starts_on > period.starts_on
+              OR (newer.starts_on = period.starts_on AND newer.period_id > period.period_id))))
+      )
+  ),
+  current_assignment AS (
+    SELECT assignment.employee_id,
+           min(assignment.organization_unit_id) AS organization_unit_id,
+           min(assignment.position_title) AS position_title,
+           min(assignment.employment_id) AS employment_id,
+           count(*) AS matching_count
+    FROM company_organization_assignment_period_versions AS assignment
+    WHERE assignment.assignment_type = 'PRIMARY'
+      AND assignment.is_void = 0
+      AND assignment.starts_on <= ${props.businessDate}
+      AND (assignment.ends_on IS NULL OR ${props.businessDate} < assignment.ends_on)
+      AND NOT EXISTS (
+        SELECT 1 FROM company_organization_assignment_period_versions AS newer
+        WHERE newer.period_id = assignment.period_id AND newer.revision > assignment.revision
+      )
+    GROUP BY assignment.employee_id
+  ),
+  current_unit AS (
+    SELECT unit.organization_unit_id, min(unit.code) AS code, min(unit.official_name) AS official_name,
+           count(*) AS matching_count
+    FROM company_organization_unit_period_versions AS unit
+    WHERE unit.is_void = 0
+      AND unit.starts_on <= ${props.businessDate}
+      AND (unit.ends_on IS NULL OR ${props.businessDate} < unit.ends_on)
+      AND NOT EXISTS (
+        SELECT 1 FROM company_organization_unit_period_versions AS newer
+        WHERE newer.period_id = unit.period_id AND newer.revision > unit.revision
+      )
+    GROUP BY unit.organization_unit_id
+  )`
   }
 
   findById(
@@ -87,20 +149,17 @@ export class CompanyEmployeeDirectory {
         statements.push(
           toD1Statement(
             this.c.env.DB,
-            sql`${companyEmployeeDirectorySql(businessDate)} ${this.selectSql()} ${this.fromSql()}
+            sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} ${this.selectSql()} ${this.fromSql()}
              WHERE employee.id IN (SELECT value FROM json_each(${JSON.stringify(chunk)})) ORDER BY employee.id`,
           ),
         )
       }
 
-      const batch2 = await this.c.env.DB.batch([
-        publicEmployeeBindingStatement(this.c.env.DB),
-        ...statements,
-      ])
+      const batch2 = await this.c.env.DB.batch([this.bindingStatement(), ...statements])
 
       const binding = batch2[0]
       const snapshots = batch2.slice(1)
-      const bindingError = checkPublicEmployeeBindings(binding)
+      const bindingError = this.checkBindings(binding)
 
       if (bindingError !== null) {
         return bindingError
@@ -164,7 +223,7 @@ export class CompanyEmployeeDirectory {
       statements.push(
         toD1Statement(
           this.c.env.DB,
-          sql`${companyEmployeeDirectorySql(businessDate)} ${this.selectSql()}, link.account_id
+          sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} ${this.selectSql()}, link.account_id
          ${this.fromSql()}
          JOIN company_account_employee_resource_bindings AS link ON link.employee_id = employee.id
          JOIN company_resource_revisions AS link_revision
@@ -188,14 +247,11 @@ export class CompanyEmployeeDirectory {
     }
 
     try {
-      const batch2 = await this.c.env.DB.batch([
-        publicEmployeeBindingStatement(this.c.env.DB),
-        ...statements,
-      ])
+      const batch2 = await this.c.env.DB.batch([this.bindingStatement(), ...statements])
 
       const binding = batch2[0]
       const snapshots = batch2.slice(1)
-      const bindingError = checkPublicEmployeeBindings(binding)
+      const bindingError = this.checkBindings(binding)
 
       if (bindingError !== null) {
         return bindingError
@@ -287,21 +343,21 @@ export class CompanyEmployeeDirectory {
 
     try {
       const batch2 = await this.c.env.DB.batch([
-        publicEmployeeBindingStatement(this.c.env.DB),
+        this.bindingStatement(),
         toD1Statement(
           this.c.env.DB,
-          sql`${companyEmployeeDirectorySql(businessDate)} ${this.selectSql()} ${source}
+          sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} ${this.selectSql()} ${source}
            ORDER BY employee.employee_code, employee.id${input.query === null ? sql` LIMIT ${input.limit} OFFSET ${input.offset}` : sql``}`,
         ),
         toD1Statement(
           this.c.env.DB,
-          sql`${companyEmployeeDirectorySql(businessDate)} SELECT count(*) AS total ${source}`,
+          sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} SELECT count(*) AS total ${source}`,
         ),
       ])
 
       const binding = batch2[0]
       const snapshot = batch2.slice(1)
-      const bindingError = checkPublicEmployeeBindings(binding)
+      const bindingError = this.checkBindings(binding)
 
       if (bindingError !== null) {
         return bindingError
@@ -338,7 +394,7 @@ export class CompanyEmployeeDirectory {
 
       // SQLite は NFKC を持たないため、氏名と番号を共通の規則で照合してから件数とページを決める。
       // 照合に当たった行だけを検査し、検索の対象外の行の不整合で検索全体を止めない。
-      const nameSearch = toEmployeeSearchKey(input.query)
+      const nameSearch = new EmployeeSearchKeyValue({ text: input.query })
       const codeSearch = input.query.toLowerCase()
 
       const matched = rows.results.filter((row) => {
@@ -355,7 +411,8 @@ export class CompanyEmployeeDirectory {
 
         // 読み取れない氏名は一致扱いにしない。番号で当たった行は、ページに入れば後で検査する。
         return (
-          (typeof name === "string" && toEmployeeSearchKey(name).includes(nameSearch)) ||
+          (typeof name === "string" &&
+            new EmployeeSearchKeyValue({ text: name }).includes(nameSearch)) ||
           (typeof code === "string" && code.toLowerCase().includes(codeSearch))
         )
       })
@@ -390,17 +447,17 @@ export class CompanyEmployeeDirectory {
 
     try {
       const batch2 = await this.c.env.DB.batch([
-        publicEmployeeBindingStatement(this.c.env.DB),
+        this.bindingStatement(),
         toD1Statement(
           this.c.env.DB,
-          sql`${companyEmployeeDirectorySql(businessDate)} ${this.selectSql()} ${this.fromSql()}
+          sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} ${this.selectSql()} ${this.fromSql()}
            WHERE ${predicate} LIMIT 2`,
         ),
       ])
 
       const binding = batch2[0]
       const rows = batch2[1]
-      const bindingError = checkPublicEmployeeBindings(binding)
+      const bindingError = this.checkBindings(binding)
 
       if (bindingError !== null) {
         return bindingError
@@ -422,6 +479,35 @@ export class CompanyEmployeeDirectory {
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to read Company employee directory")
     }
+  }
+
+  /**
+   * 公開束縛が欠けた従業員の有無を読む1文。同じbatchの先頭に置き、別の往復を増やさずに同じ時点の状態で検査する。
+   * 結果は checkBindings で判定する。
+   */
+  private bindingStatement(): D1PreparedStatement {
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT 1 AS missing FROM ${employees} AS employee
+    WHERE NOT EXISTS (
+      SELECT 1 FROM ${companyWorkforceResourceBindings} AS binding
+      WHERE binding.resource_type = 'employee' AND binding.employee_id = employee.id
+    )
+    LIMIT 1`,
+    )
+  }
+
+  /** bindingStatement の結果を判定する。読めない結果も不完全として扱う。 */
+  private checkBindings(result: D1Result | undefined): Error | null {
+    if (result === undefined || !result.success) {
+      return new Error("failed to verify Company employee public bindings")
+    }
+
+    if (result.results.length !== 0) {
+      return new Error("Company employee public binding is incomplete")
+    }
+
+    return null
   }
 
   private businessDate(asOf?: CalendarDate) {
@@ -470,7 +556,7 @@ export class CompanyEmployeeDirectory {
     }
 
     return Object.freeze({
-      id: restoreOpaqueWorkforceId("employee", row.id),
+      id: WorkforceIdValue.restoreOpaque("employee", row.id),
       officialName: row.official_name,
       employeeCode: row.employee_code,
       email: row.email,
@@ -479,7 +565,7 @@ export class CompanyEmployeeDirectory {
         row.employment_id === null || row.employment_status === null
           ? null
           : Object.freeze({
-              id: restoreOpaqueWorkforceId("employment", row.employment_id),
+              id: WorkforceIdValue.restoreOpaque("employment", row.employment_id),
               status: row.employment_status,
             }),
       primaryAssignment:

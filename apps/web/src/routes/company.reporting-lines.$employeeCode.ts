@@ -1,6 +1,7 @@
 import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
 import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/read-company-snapshot-employees.adapter"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -12,7 +13,6 @@ import {
 import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization permission - employee:read または company:admin で報告ラインを読む
 export const GET = companyFactory.createHandlers(
@@ -32,7 +32,7 @@ export const GET = companyFactory.createHandlers(
     }
     if (
       !actor.canReadResource("employee") ||
-      !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)
+      !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT)
     ) {
       throw new CompanyReadForbiddenError()
     }

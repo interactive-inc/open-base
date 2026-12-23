@@ -9,11 +9,6 @@ import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
 } from "@open-base/core/company/kernel/domain/errors"
-import {
-  COMPANY_OFFICER_END_REASONS,
-  COMPANY_OFFICER_KINDS,
-} from "@open-base/core/company/kernel/lib/company-officer-attributes"
-import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
@@ -38,6 +33,16 @@ import { z } from "zod"
 
 const identifier = z.string().regex(/^\S{1,255}$/)
 
+const officerKind = z.enum([
+  "director",
+  "representative-director",
+  "auditor",
+  "accounting-advisor",
+  "executive-officer",
+  "representative-executive-officer",
+  "accounting-auditor",
+])
+
 /**
  * 役員等の任期を会社版か日付で読む。役員等は登記する事項のため、会社の閲覧資格だけで読める。人物の氏名は
  * `/company/people` で従業員名簿の閲覧資格を持つ人だけが読む。
@@ -53,7 +58,7 @@ export const GET = companyFactory.createHandlers(
     "query",
     z.object({
       id: z.union([identifier, z.array(identifier).max(100)]).optional(),
-      kind: z.enum(COMPANY_OFFICER_KINDS).optional(),
+      kind: officerKind.optional(),
       organization_revision: z
         .string()
         .regex(/^(0|[1-9]\d*)$/)
@@ -186,7 +191,7 @@ export const POST = companyFactory.createHandlers(
             effectiveTo: date.nullable(),
             attributes: z
               .object({
-                kind: z.enum(COMPANY_OFFICER_KINDS),
+                kind: officerKind,
                 holderType: z.enum(["person", "corporation"]),
                 personId: identifier.nullable(),
                 employeeId: identifier.nullable(),
@@ -200,7 +205,9 @@ export const POST = companyFactory.createHandlers(
                 appointmentResolutionId: identifier.nullable(),
                 scheduledEndOn: date.nullable(),
                 endedOn: date.nullable(),
-                endReason: z.enum(COMPANY_OFFICER_END_REASONS).nullable(),
+                endReason: z
+                  .enum(["term-expired", "resigned", "dismissed", "deceased", "other"])
+                  .nullable(),
                 endResolutionId: identifier.nullable(),
               })
               .strict(),
@@ -264,7 +271,7 @@ export const POST = companyFactory.createHandlers(
         effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
           resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
-        attributes: resource.attributes as CompanyJsonObject,
+        attributes: resource.attributes,
       })),
     })
     if (result.kind === "forbidden") {

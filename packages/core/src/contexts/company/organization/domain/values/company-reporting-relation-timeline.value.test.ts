@@ -1,20 +1,18 @@
 import { describe, expect, test } from "vitest"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
-import {
-  ResourceRevisionValue,
-  type ResourceRevisionInput,
-} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 const january = CalendarDateValue.restore("2030-01-01")
 const february = CalendarDateValue.restore("2030-02-01")
 const march = CalendarDateValue.restore("2030-03-01")
 
-function relation(id: string, manager: string, overrides: Partial<ResourceRevisionInput> = {}) {
+function relation(id: string, manager: string, overrides: Partial<CompanyResourceDraft> = {}) {
   const resource = ResourceRevisionValue.create({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "reporting-relation",
     id,
     revision: 1,
@@ -100,7 +98,7 @@ describe("CompanyReportingRelationTimelineValue", () => {
   })
 
   test("does not revive an earlier version after a newer void or active version expires", () => {
-    const states: ReadonlyArray<ResourceRevisionInput["state"]> = ["active", "void"]
+    const states: ReadonlyArray<CompanyResourceDraft["state"]> = ["active", "void"]
     for (const state of states) {
       expect(
         hasCycle([

@@ -1,5 +1,7 @@
-import type { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
-import type { CommitteeMeetingChangeValue } from "@open-base/core/safety/committee/domain/values/committee-meeting-change.value"
+import { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import { CommitteeMeetingChangeValue } from "@open-base/core/safety/committee/domain/values/committee-meeting-change.value"
+import { CommitteeEntity } from "@open-base/core/safety/committee/domain/entities/committee.entity"
+import { CommitteeMeetingEntity } from "@open-base/core/safety/committee/domain/entities/committee-meeting.entity"
 
 export const today = "2027-04-10"
 export const chair = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1"
@@ -44,3 +46,11 @@ export function meetingOf(
     ...patch,
   }
 }
+
+/** 保存して読み戻した版。 */
+export const savedCommitteeOf = (patch: Partial<CommitteeChangeValue> = {}) =>
+  CommitteeEntity.from(new CommitteeChangeValue(committeeOf(patch)))
+
+/** 保存して読み戻した版。 */
+export const savedMeetingOf = (patch: Partial<CommitteeMeetingChangeValue> = {}) =>
+  CommitteeMeetingEntity.from(new CommitteeMeetingChangeValue(meetingOf(patch)))

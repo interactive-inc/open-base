@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { IncidentEntryRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-entry.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
+import { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
 
 type Deps = Readonly<{
   incidentsRepository: IncidentRepository
@@ -37,11 +38,12 @@ export class AppendIncidentEntry {
   }
 
   async execute(props: Props) {
+    const command = new IncidentEntryChange(omitKeys(props, ["key", "now"]))
     const loaded = await this.deps.entriesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "now"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.isSameAs(command)
+        ? { id: props.id, revision: 1 }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -60,9 +62,8 @@ export class AppendIncidentEntry {
         ? { corrected: null, alreadyCorrected: false }
         : await this.deps.entriesRepository.readCorrected(props.corrects_id)
 
-    const entry = IncidentEntryEntity.append(omitKeys(props, ["key", "now"]), {
+    const entry = IncidentEntryEntity.append(command, {
       status: state.incident.status,
-      incidentRevision: state.revision,
       now: props.now,
       ...correction,
     })
@@ -71,6 +72,6 @@ export class AppendIncidentEntry {
       return entry
     }
 
-    return this.deps.entriesRepository.save(entry, props.key)
+    return this.deps.entriesRepository.save(entry, props.key, state.revision)
   }
 }

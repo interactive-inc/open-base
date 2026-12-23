@@ -1,6 +1,5 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-machine-credential.repository"
@@ -16,6 +15,8 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const params = z
   .object({
@@ -44,9 +45,9 @@ export const DELETE = systemFactory.createHandlers(
     if (metadata === null || metadata instanceof Error) {
       throw new SystemPrincipalUnavailableError(metadata)
     }
-    const event = createAuditEvent(context.var.uuid(), {
+    const event = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: context.var.userId,
-      action: SYSTEM_AUDIT_ACTIONS.authMachineCredentialRevoked,
+      action: new SystemAuditActionValue({ name: "authMachineCredentialRevoked" }).value,
       targetType: "system:machine_credential",
       targetId: identifiers.credentialId,
       outcome: "succeeded",

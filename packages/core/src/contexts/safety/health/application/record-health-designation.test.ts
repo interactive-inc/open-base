@@ -6,22 +6,22 @@ import {
 } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
-import { type HealthDesignation } from "@open-base/core/safety/health/lib/health-designation-rules"
 import { expect, test } from "vitest"
 import { RecordHealthDesignation } from "@open-base/core/safety/health/application/record-health-designation"
 import type { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
-import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
+import type { HealthDesignationValue } from "@open-base/core/safety/health/domain/values/health-designation.value"
 import {
   submissionOf,
   designationOf,
   designationStateOf,
+  savedDesignationOf,
   today,
 } from "@open-base/core/safety/health/test/health.test-support"
 
 function fake(
   state: {
-    current?: HealthDesignation | null
-    replay?: { snapshot: HealthDesignation; revision: number }
+    current?: HealthDesignationValue | null
+    replay?: HealthDesignationEntity
     open?: boolean
   } = {},
 ) {
@@ -93,7 +93,7 @@ test("指定は案を書いた人と時刻で承認を確かめ、承認を使�
     await new RecordHealthDesignation(unitContext, { ...context }).execute({
       ...designated,
       ...requested,
-      submission: submissionOf(healthApprovalRules.healthApprovalPayloadOf(designationOf(), 1)!),
+      submission: submissionOf(savedDesignationOf(designationOf()).approvalPayload!),
     }),
   ).toEqual({
     id: designated.id,
@@ -115,7 +115,7 @@ test("指定は案を書いた人と時刻で承認を確かめ、承認を使�
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、版の食い違いは競合", async () => {
-  const replay = { snapshot: designationOf(), revision: 1 }
+  const replay = savedDesignationOf(designationOf())
   expect(
     await new RecordHealthDesignation(unitContext, {
       ...fake({ replay }).context,

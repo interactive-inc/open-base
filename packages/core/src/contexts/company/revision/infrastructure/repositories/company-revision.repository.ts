@@ -8,17 +8,20 @@ import {
 } from "@open-base/core/database/schema/company/revision"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { type PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
-import {
-  CompanyRevisionEntity,
-  type ResourceHead,
-} from "@open-base/core/company/revision/domain/entities/company-revision.entity"
+import { CompanyRevisionEntity } from "@open-base/core/company/revision/domain/entities/company-revision.entity"
 
 type CompanyCommandReceiptRow = Readonly<{
   fingerprint: string
   organization_revision: number
+}>
+
+/** 台帳の側の文。会社の版を進める文は、ほかの文が全て通った後に置く。 */
+type RevisionJournal = Readonly<{
+  fingerprint: string
+  statements: ReadonlyArray<D1PreparedStatement>
+  commit: D1PreparedStatement
 }>
 
 /** 会社の版と同じバッチで書く文を準備する部品。 */
@@ -86,7 +89,7 @@ export class CompanyRevisionRepository {
   private async commit(
     projection: RevisionProjection,
     entry: CompanyRevisionEntity,
-    journal: PreparedCompanyResourceJournal,
+    journal: RevisionJournal,
   ): Promise<CompanyResourceWriteResult> {
     const organizationRevision = entry.revision
     const actualRevision = await this.readOrganizationRevision(entry.organizationId)
@@ -232,7 +235,7 @@ export class CompanyRevisionRepository {
     AND (resource_type,resource_id) IN (
      SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(${JSON.stringify(keys)})
     )`,
-    ).all<ResourceHead>()
+    ).all<{ type: string; id: string; revision: number }>()
 
     return entry.conflict(heads.results)
   }

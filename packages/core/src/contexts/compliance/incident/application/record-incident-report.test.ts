@@ -8,23 +8,30 @@ import { RecordIncidentReport } from "@open-base/core/compliance/incident/applic
 import { incidentsOf } from "@open-base/core/compliance/incident/test/application.test-support"
 import type { IncidentReportEntity } from "@open-base/core/compliance/incident/domain/entities/incident-report.entity"
 import {
+  failureOf,
   incidentOf,
   now,
   reportOf,
-  failureOf,
+  savedReportOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const incident = incidentOf()
 
 function fake(state: { existing?: IncidentReportChange; corrected?: IncidentReportChange } = {}) {
-  const saved: IncidentReportEntity[] = []
+  const saved: { incidentId: string; incidentRevision: number }[] = []
   const context = {
     incidentsRepository: repositoryFake(IncidentRepository, incidentsOf(incident)),
     reportsRepository: repositoryFake(IncidentReportRepository, {
-      load: async () => ({ replay: null, existing: state.existing ?? null }),
-      readCorrected: async () => ({ corrected: state.corrected, alreadyCorrected: false }),
-      save: async (report: IncidentReportEntity) => {
-        saved.push(report)
+      load: async () => ({
+        replay: null,
+        existing: state.existing ? savedReportOf(state.existing) : null,
+      }),
+      readCorrected: async () => ({
+        corrected: state.corrected && savedReportOf(state.corrected),
+        alreadyCorrected: false,
+      }),
+      save: async (report: IncidentReportEntity, _key: string, incidentRevision: number) => {
+        saved.push({ incidentId: report.incidentId, incidentRevision })
         return { id: report.id, revision: 1 }
       },
     }),

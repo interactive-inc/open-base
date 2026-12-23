@@ -11,7 +11,7 @@ import {
 import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 // @authorization permission - 本人またはemployee:readで履歴を読む
 export const GET = companyFactory.createHandlers(
@@ -43,7 +43,7 @@ export const GET = companyFactory.createHandlers(
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const query = context.req.valid("query")
     if (
-      !actor.organizationIds.includes(COMPANY_DEFAULT_ORGANIZATION_ID) &&
+      !actor.organizationIds.includes(CompanyOrganizationIdValue.DEFAULT) &&
       !actor.organizationIds.includes("*")
     ) {
       throw new CompanyReadForbiddenError()

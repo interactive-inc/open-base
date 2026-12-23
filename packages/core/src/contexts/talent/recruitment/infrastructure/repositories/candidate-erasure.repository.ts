@@ -7,11 +7,8 @@ import {
   recruitmentApplicationRevisions as applications,
   recruitmentErasures as erasures,
 } from "@open-base/core/database/schema/talent/recruitment"
-import { applicationRules } from "@open-base/core/talent/recruitment/lib/application-rules"
-import type {
-  CandidateErasureEntity,
-  ErasureTarget,
-} from "@open-base/core/talent/recruitment/domain/entities/candidate-erasure.entity"
+import { ApplicationRetentionValue } from "@open-base/core/talent/recruitment/domain/values/application-retention.value"
+import type { CandidateErasureEntity } from "@open-base/core/talent/recruitment/domain/entities/candidate-erasure.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { z } from "zod"
@@ -25,7 +22,17 @@ type ErasureRow = Readonly<{
 const targetSchema = z.strictObject({
   id: z.uuid(),
   revision: z.number().int().positive(),
-  status: z.enum(applicationRules.APPLICATION_STATUSES),
+  status: z.enum([
+    "screening",
+    "offer_proposed",
+    "offered",
+    "accepted",
+    "handed_over",
+    "rejected",
+    "declined",
+    "withdrawn",
+    "cancelled",
+  ]),
   erase_due_on: z.iso.date().nullable(),
 })
 const CLOSED = sql`('rejected', 'declined', 'withdrawn', 'cancelled')`
@@ -155,7 +162,7 @@ export class CandidateErasureRepository {
       targets: (targets?.results ?? []).map((row) => {
         const target = omitKeys(row as Record<string, unknown>, ["candidate_id"])
 
-        return targetSchema.parse(target) as ErasureTarget
+        return new ApplicationRetentionValue(targetSchema.parse(target))
       }),
     }
   }
@@ -168,13 +175,13 @@ export class CandidateErasureRepository {
     const unchanged = batchGuard(
       this.c.env.DB,
       sql`(SELECT count(DISTINCT ${applications.recordId}) FROM ${applications}
-          WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${erasure.candidateId}
+          WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${erasure.version.candidate_id}
         ) = ${erasure.applications.length} AND (
           SELECT count(*) FROM json_each(${expected}) target
           WHERE (
             SELECT max(${applications.revision}) FROM ${applications}
             WHERE ${applications.recordId} = json_extract(target.value, '$.id')
-              AND json_extract(${applications.snapshotJson}, '$.candidate_id') = ${erasure.candidateId}
+              AND json_extract(${applications.snapshotJson}, '$.candidate_id') = ${erasure.version.candidate_id}
           ) = json_extract(target.value, '$.revision')
         ) = ${erasure.applications.length}`,
     )
@@ -195,12 +202,12 @@ export class CandidateErasureRepository {
           erasures.applicationIdsJson,
         ].map((column) => sql.identifier(column.name)),
         sql`, `,
-      )}) VALUES (${erasure.candidateId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.basis}, ${ids})`,
+      )}) VALUES (${erasure.version.candidate_id}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.version.basis}, ${ids})`,
     )
 
     const remove = toD1Statement(
       this.c.env.DB,
-      sql`DELETE FROM ${applications} WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${erasure.candidateId}`,
+      sql`DELETE FROM ${applications} WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${erasure.version.candidate_id}`,
     )
 
     try {
@@ -209,21 +216,25 @@ export class CandidateErasureRepository {
         unchanged,
         insert,
         remove,
-        ...this.c.var.revisions.access.audit("recruitment_erasure", erasure.candidateId, 1),
+        ...this.c.var.revisions.access.audit(
+          "recruitment_erasure",
+          erasure.version.candidate_id,
+          1,
+        ),
       ])
 
       return {
-        candidate_id: erasure.candidateId,
-        basis: erasure.basis,
+        candidate_id: erasure.version.candidate_id,
+        basis: erasure.version.basis,
         erased_at: erasedAt,
         application_ids: erasure.applicationIds,
       }
     } catch (error) {
-      const loaded = await this.load(erasure.candidateId, key)
+      const loaded = await this.load(erasure.version.candidate_id, key)
 
       if (loaded.replay) {
-        return loaded.replay.candidate_id === erasure.candidateId &&
-          loaded.replay.basis === erasure.basis
+        return loaded.replay.candidate_id === erasure.version.candidate_id &&
+          loaded.replay.basis === erasure.version.basis
           ? loaded.replay
           : new ConflictError("idempotency_key_reused")
       }

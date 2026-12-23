@@ -1,4 +1,5 @@
-import { type RequestOptions, currentClient } from "@/mcp/lib/api-client"
+import { type RequestOptions } from "@/mcp/lib/request-options"
+import { currentClient } from "@/mcp/lib/current-client"
 import { sendRequest } from "@/mcp/lib/send-request"
 
 export async function apiDownload(path: string, output: string, options: RequestOptions) {

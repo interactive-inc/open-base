@@ -8,17 +8,18 @@ import { PersonRepository } from "@open-base/core/external/person/infrastructure
 import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
 import { expect, test } from "vitest"
 import { RegisterPerson } from "@open-base/core/external/person/application/register-person"
-import type { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
+import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 import type { PersonRegistrationEntity } from "@open-base/core/external/person/domain/entities/person-registration.entity"
-import type {
-  PersonChangeValue,
-  PersonRegistration,
-} from "@open-base/core/external/person/domain/values/person-change.value"
+import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
+import type { PersonRegistrationValue } from "@open-base/core/external/person/domain/values/person-registration.value"
+
+type Fields = ConstructorParameters<typeof PersonChangeValue>[0]
+type Registration = ConstructorParameters<typeof PersonRegistrationValue>[0]
 
 const newId = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 const mail = { kind: "email", id: "you@example.com" }
 const crm = { kind: "crm-contact", id: "C-1" }
-const person: Readonly<PersonChangeValue> = {
+const person: Fields = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   expected_revision: 0,
   name: "Alex Example",
@@ -32,7 +33,7 @@ const unitContext = createUnitContext(
   () => newId,
 )
 
-const registrationOf = (extra: Partial<PersonRegistration> = {}): PersonRegistration => ({
+const registrationOf = (extra: Partial<Registration> = {}): Registration => ({
   name: "Alex Example",
   kana: null,
   aliases: [],
@@ -43,7 +44,7 @@ const registrationOf = (extra: Partial<PersonRegistration> = {}): PersonRegistra
 
 function fake(
   state: {
-    matches?: PersonChangeValue[]
+    matches?: Fields[]
     receipt?: PersonRegistrationEntity
   } = {},
 ) {
@@ -52,7 +53,10 @@ function fake(
   const prepared: PersonRegistrationEntity[] = []
   const context = {
     peopleRepository: repositoryFake(PersonRepository, {
-      findByLinks: async () => state.matches ?? [],
+      findByLinks: async () =>
+        (state.matches ?? []).map(
+          (match) => new PersonEntity({ version: new PersonChangeValue(match) }),
+        ),
       load: async () => ({ replay: null, latest: null }),
       disclose: async () => {},
       save: async (entity: PersonEntity, _key: string, receipt?: PersonRegistrationEntity) => {
@@ -60,7 +64,7 @@ function fake(
         if (receipt) {
           prepared.push(receipt)
         }
-        return { id: entity.id, revision: entity.baseRevision + 1 }
+        return { id: entity.id, revision: entity.revision }
       },
     }),
     registrationsRepository: repositoryFake(PersonRegistrationRepository, {
@@ -86,7 +90,7 @@ test("外部リンクを持つ人物が無ければ、読みを含めて最初�
       internalEmails: [],
     }),
   ).toEqual({ id: newId, revision: 1, outcome: "created" })
-  expect(saved[0]).toMatchObject({
+  expect(saved[0]?.version).toMatchObject({
     id: newId,
     kana: "Arekkusu",
     aliases: [],
@@ -105,7 +109,7 @@ test("外部リンクで見つけた人物に足りない外部リンクと氏�
       internalEmails: [],
     }),
   ).toEqual({ id: person.id, revision: 2, outcome: "updated" })
-  expect(saved[0]).toMatchObject({
+  expect(saved[0]?.version).toMatchObject({
     name: "Alex Example",
     kana: "Arekkusu",
     aliases: ["A. Example"],

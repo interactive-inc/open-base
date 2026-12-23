@@ -1,5 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { latestCorporateNumber } from "@open-base/core/external/organization/interface/queries/utils"
+import { sql } from "drizzle-orm"
+import {
+  organizationHeads as heads,
+  organizationRevisions as organizations,
+} from "@open-base/core/database/schema/external/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Props = Readonly<{
@@ -17,7 +21,13 @@ export class ReadOrganizationCorporateNumber {
   async execute(props: Props) {
     const result = (
       await this.c.env.DB.batch<{ corporate_number: string | null }>([
-        toD1Statement(this.c.env.DB, latestCorporateNumber(props.id)),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT json_extract(${organizations.snapshotJson}, '$.corporate_number') AS corporate_number
+    FROM ${organizations} JOIN ${heads}
+      ON ${heads.recordId} = ${organizations.recordId} AND ${heads.revision} = ${organizations.revision}
+    WHERE ${heads.recordId} = ${props.id}`,
+        ),
         ...this.c.var.revisions.access.guards,
       ])
     )[0]

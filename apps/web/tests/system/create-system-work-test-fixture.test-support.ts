@@ -1,10 +1,12 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { zAccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 /** 他のcontextと製品migrationを使わず、作業の権限・監査・証拠を検証する。 */
 export async function createSystemWorkTestFixture() {
@@ -62,12 +64,12 @@ export async function createSystemWorkTestFixture() {
       .bind(crypto.randomUUID(), accountId, roleId)
       .run()
     if (account !== "worker") {
-      const raw = await new SystemPrincipalSecretService().hashRawSecret(`${stepUpToken}${account}`)
+      const raw = await new SystemSecretValue({ value: `${stepUpToken}${account}` }).hash()
       if (raw instanceof Error) {
         throw raw
       }
       stepUpTokens.set(accountId, raw)
-      const hash = await new SystemPrincipalSecretService().hashRawSecret(raw)
+      const hash = await new SystemSecretValue({ value: raw }).hash()
       if (hash instanceof Error) {
         throw hash
       }
@@ -84,20 +86,16 @@ export async function createSystemWorkTestFixture() {
     .bind("a".repeat(64), issuedAt)
     .run()
   function claims(account: string) {
-    return zAccessTokenClaims.parse({
-      sub: testAccountId(account),
-      ver: 0,
-      purpose: "api-session",
-      iss: "test",
-      aud: "test",
-      jti: crypto.randomUUID(),
-      iat: Math.floor(issuedAt / 1000),
+    return {
+      accountId: zAccountId.parse(testAccountId(account)),
+      tokenVersion: 0,
       issuedAtMs: issuedAt,
-      exp: Math.floor(issuedAt / 1000) + 3600,
-      ...(testAccountId(account) === testAccountId("worker")
-        ? { machineCredentialId: "087f472e-41a4-42b5-a66f-c625597754b0" }
-        : {}),
-    })
+      expiresAtMs: (Math.floor(issuedAt / 1000) + 3600) * 1000,
+      machineCredentialId:
+        testAccountId(account) === testAccountId("worker")
+          ? "087f472e-41a4-42b5-a66f-c625597754b0"
+          : null,
+    }
   }
   function adapter(
     account: string,
@@ -110,11 +108,7 @@ export async function createSystemWorkTestFixture() {
       var: { ...c.var, now: () => clock.now },
     })
     const authentication = {
-      accountId: claims(account).sub,
-      tokenVersion: claims(account).ver,
-      issuedAtMs: claims(account).issuedAtMs,
-      expiresAtMs: claims(account).exp * 1000,
-      machineCredentialId: claims(account).machineCredentialId ?? null,
+      ...claims(account),
       identityBindingId,
       sessionFamilyId,
     }

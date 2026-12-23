@@ -3,14 +3,14 @@ import { handleApiError } from "@/api/error-response/handle-api-error"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { createRuntimeApp } from "@/api/runtime-app"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { GET as GET_DEFINITIONS } from "@/routes/company.definitions"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 import { Hono } from "hono"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 async function createTestDatabase() {
   const binding = await createLocalD1Database()
@@ -36,7 +36,7 @@ function createApp(
       CompanyActorValue.restore({
         accountId: "d5858208-e680-4db8-a05d-8bf4f900c24e",
         employeeId: null,
-        organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+        organizationIds: [CompanyOrganizationIdValue.DEFAULT],
         capabilities,
         permissions: [],
       }),
@@ -102,7 +102,7 @@ describe("Company等級定義の権限", () => {
       "/definitions",
       {
         headers: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         },
       },
       { DB: binding },
@@ -111,7 +111,7 @@ describe("Company等級定義の権限", () => {
       "/definitions",
       {
         headers: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         },
       },
       {

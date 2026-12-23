@@ -2,19 +2,14 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { committeeRevisions as committees } from "@open-base/core/database/schema/safety/committee"
-import type { CommitteeEntity } from "@open-base/core/safety/committee/domain/entities/committee.entity"
+import { CommitteeEntity } from "@open-base/core/safety/committee/domain/entities/committee.entity"
+import { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: committees, target: "committee" }
 
-const id = z.uuid().lowercase()
-
-const revision = z.number().int().min(0).max(2147483646)
-
-const text = (max: number) => z.string().trim().min(1).max(max)
-
 const committeeMemberSchema = z.strictObject({
-  employee_id: id,
+  employee_id: z.string(),
   seat: z.enum([
     "chair",
     "safety_manager",
@@ -28,27 +23,17 @@ const committeeMemberSchema = z.strictObject({
   recommended: z.boolean(),
 })
 
-/** 保存した一つの版。 */
-const recordSchema = z
-  .strictObject({
-    id,
-    expected_revision: revision,
-    kind: z.enum(["safety", "health", "safety_and_health"]),
-    name: text(200),
-    workplace: text(200),
-    members: z.array(committeeMemberSchema).min(1).max(100),
-    status: z.enum(["active", "dissolved"]),
-    reason: text(1000).nullable(),
-  })
-  .refine(
-    (value) =>
-      new Set(value.members.map((member) => member.employee_id)).size === value.members.length,
-    { message: "duplicate member", path: ["members"] },
-  )
-
-type CommitteeRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
+/** 保存した版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  kind: z.enum(["safety", "health", "safety_and_health"]),
+  name: z.string(),
+  workplace: z.string(),
+  members: z.array(committeeMemberSchema),
+  status: z.enum(["active", "dissolved"]),
+  reason: z.string().nullable(),
+})
 
 /** 委員会の構成の版。読んだ識別子と版をSystemの監査に残す。 */
 export class CommitteeRepository {
@@ -64,7 +49,7 @@ export class CommitteeRepository {
       limit: number
     }>,
   ) {
-    return this.c.var.revisions.read<CommitteeRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       { ...storage, predicate: () => sql`0` },
       query,
     )
@@ -75,7 +60,7 @@ export class CommitteeRepository {
       .replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
@@ -83,10 +68,10 @@ export class CommitteeRepository {
   /** 委員会の最新の版。記録が無ければ null。 */
   async readState(id: string) {
     const rows = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${committees}
+          sql`SELECT snapshot_json FROM ${committees}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -95,7 +80,7 @@ export class CommitteeRepository {
 
     const row = rows?.results[0]
 
-    return row ? { committee: parse(row), revision: row.revision } : null
+    return row ? this.restore(row.snapshot_json) : null
   }
 
   save(committee: CommitteeEntity, key: string) {
@@ -111,5 +96,10 @@ export class CommitteeRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return CommitteeEntity.from(new CommitteeChangeValue(rowSchema.parse(JSON.parse(snapshotJson))))
   }
 }

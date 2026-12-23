@@ -1,5 +1,5 @@
 /** /company/my-profile */
-import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
+import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { UpdateEmployeePhone } from "@open-base/core/company/change/application/update-employee-phone"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { EmployeeProfileRepository } from "@open-base/core/company/change/infrastructure/repositories/employee-profile.repository"
@@ -18,7 +18,7 @@ import { toHttpException } from "@/api/http/company/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 // @authorization owner - 本人の人物表示と編集対象の版だけを読む
 export const GET = companyFactory.createHandlers(async (context) => {
@@ -26,7 +26,10 @@ export const GET = companyFactory.createHandlers(async (context) => {
   if (actor === undefined) {
     throw new CompanyAuthenticationRequiredError()
   }
-  if (actor.employeeId === null || !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)) {
+  if (
+    actor.employeeId === null ||
+    !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT)
+  ) {
     throw new CompanyReadForbiddenError()
   }
   if (context.env.DB === undefined) {
@@ -93,7 +96,7 @@ export const PUT = companyFactory.createHandlers(
           .trim()
           .min(1)
           .max(64)
-          .refine((value) => isCanonicalEmployeeText(value, 64))
+          .refine((value) => new EmployeeTextValue({ field: "phone", value }).isCanonical)
           .nullable(),
         profile: z
           .object({

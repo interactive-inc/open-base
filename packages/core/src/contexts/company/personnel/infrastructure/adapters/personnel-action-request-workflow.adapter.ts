@@ -1,3 +1,5 @@
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/services/system-workflow-writer.service"
+import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   type ApplicationError,
@@ -8,17 +10,15 @@ import { CompanyProcedureDecisionValue } from "@open-base/core/company/organizat
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
-import { procedureKeySchema } from "@open-base/core/system/workflow/lib/procedure-key"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { PersonnelActionRequestRecordAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-record.adapter"
 import { CompanyRevisionGuard } from "@open-base/core/company/revision/interface/operations/company-revision-guard"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
+import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
-import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/lib/system-workflow-writer"
 
 type PersonnelActionRequest = Readonly<{
   id: string
@@ -51,12 +51,14 @@ type StartProps = Readonly<{
   firstTask: FirstTask
   request: PersonnelActionRequest
   authorityGuards: ReadonlyArray<D1PreparedStatement>
-  audit: SystemAuditEventProps
+  audit: SystemAuditEventValue
 }>
 
 /** 人事変更の申請が使う手続きを読み、Systemの提案と同じD1 batchで、申請、確認した会社版、監査を保存する。 */
 export class PersonnelActionRequestWorkflowAdapter {
-  private static readonly procedureKey = procedureKeySchema.parse("personnel_action_request")
+  private static readonly procedureKey = new ProcedureKeyValue({
+    value: "personnel_action_request",
+  }).value
   private static readonly operationKey = "company.personnel-action.apply"
 
   constructor(private readonly c: Context) {
@@ -183,7 +185,7 @@ export class PersonnelActionRequestWorkflowAdapter {
     }
 
     const guard = new CompanyRevisionGuard(this.c).statement({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       expectedRevision,
     })
 

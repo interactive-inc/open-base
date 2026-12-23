@@ -6,8 +6,7 @@ import {
   CompanyUnexpectedError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import type { PersonnelPositionReference } from "@open-base/core/company/personnel/lib/personnel-position-reference"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 
 type Props = Readonly<{
@@ -16,7 +15,17 @@ type Props = Readonly<{
   organizationRevision: number
 }>
 
-type PersonnelPosition = Readonly<{ title: string; reference: PersonnelPositionReference }>
+type PersonnelPosition = Readonly<{
+  title: string
+  reference: Readonly<{
+    organizationId: string
+    organizationRevision: number
+    resourceId: string
+    resourceRevision: number
+    code: string
+    effectiveOn: string
+  }>
+}>
 
 /** 発令で指定した役職コードを、確認した会社版と発効日の役職名と参照に解決する。 */
 export class ReadPersonnelPosition {
@@ -26,7 +35,7 @@ export class ReadPersonnelPosition {
 
   async execute(props: Props): Promise<PersonnelPosition | CompanyOperationError> {
     const snapshot = await new ReadCompanyResources(this.c).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       organizationRevision: props.organizationRevision,
       effectiveOn: CalendarDateValue.restore(props.effectiveOn),
       types: ["position"],

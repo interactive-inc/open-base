@@ -1,5 +1,5 @@
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import {
   createUnpublishedEmployeeFixture,
   unpublishedEmployeeId,
@@ -69,7 +69,7 @@ test("公開履歴へ接続した従業員の本人連絡先、復職・退職�
     .first<string>("id")
   const revision = await f.database
     .prepare(
-      `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+      `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
     )
     .first<number>("revision")
   const write = await f.app.request(
@@ -78,7 +78,7 @@ test("公開履歴へ接続した従業員の本人連絡先、復職・退職�
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         "if-match": `"${revision}"`,
         "idempotency-key": "published-public",
       },
@@ -86,7 +86,7 @@ test("公開履歴へ接続した従業員の本人連絡先、復職・退職�
         reason: "Confirmed future leave",
         resources: [
           {
-            organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+            organizationId: CompanyOrganizationIdValue.DEFAULT,
             type: "employment",
             id: newContract,
             revision: 2,
@@ -123,7 +123,7 @@ test("完了を記録した会社では、公開履歴へ未接続の従業員�
     `DROP TRIGGER company_workforce_connection_completions_requires_connection;
     INSERT INTO company_workforce_connection_completions
     (organization_id, command_id, actor_account_id, reason, employee_count, employment_count, completed_at)
-    VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'completion-test', '7a0b75ec-d7b9-4f49-b023-432c8f109a40', 'Test', 1, 1, 0);`,
+    VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 'completion-test', '7a0b75ec-d7b9-4f49-b023-432c8f109a40', 'Test', 1, 1, 0);`,
   )
   const rejected = await f.personnel(
     {

@@ -1,24 +1,13 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import type { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
-import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
+import { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
 import { expect, test } from "vitest"
 import { LicenseAssignmentEntity } from "@open-base/core/asset/license/domain/entities/license-assignment.entity"
-import type { LicenseSnapshot } from "@open-base/core/asset/license/domain/entities/license.entity"
 
-const license: LicenseSnapshot = {
-  id: crypto.randomUUID(),
-  expected_revision: 0,
-  name: "Example Editor",
-  unit: "Per user",
-  seats: 2,
-  renews_on: null,
-  owner_id: crypto.randomUUID(),
-  contract: null,
-  action: "register",
-  reason: "Subscribed",
-  status: "active",
-}
-const assignment: Readonly<LicenseAssignmentChangeValue> = {
+type Fields = ConstructorParameters<typeof LicenseAssignmentChangeValue>[0]
+type Usage = Parameters<typeof LicenseAssignmentEntity.assign>[1]
+
+const license = { id: crypto.randomUUID(), status: "active" as const, seats: 2 }
+const assignment: Fields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   license_id: license.id,
@@ -28,74 +17,50 @@ const assignment: Readonly<LicenseAssignmentChangeValue> = {
   reason: "Joined the team",
 }
 const context = { today: "2027-01-10", employeeId: crypto.randomUUID() }
-const free = { license, assigned: 1, held: false }
+
+const versionOf = (extra: Partial<Fields> = {}) =>
+  new LicenseAssignmentChangeValue({ ...assignment, ...extra })
+
+const assign = (extra: Partial<Fields> = {}, usage: Partial<Usage> = {}) =>
+  LicenseAssignmentEntity.assign(
+    versionOf(extra),
+    { license, assigned: 1, held: false, ...usage },
+    context,
+  )
 
 test("割当は有効な契約に空いた席があり、同じ従業員に回収していない割当が無いときだけ", () => {
-  expect(LicenseAssignmentEntity.assign(assignment, free, context)).toMatchObject({
-    assignedBy: context.employeeId,
-    revokedBy: null,
-  })
-  expect(
-    LicenseAssignmentEntity.assign(assignment, { ...free, assigned: 2 }, context),
-  ).toMatchObject({ constructor: ConflictError, code: "license_seats_exhausted" })
-  expect(
-    LicenseAssignmentEntity.assign(assignment, { ...free, held: true }, context),
-  ).toMatchObject({ constructor: ConflictError, code: "license_already_assigned" })
-  expect(
-    LicenseAssignmentEntity.assign(
-      assignment,
-      { ...free, license: { ...license, status: "ended" } },
-      context,
-    ),
-  ).toMatchObject({ constructor: ConflictError, code: "license_unavailable" })
-  expect(
-    LicenseAssignmentEntity.assign(assignment, { ...free, license: null }, context),
-  ).toMatchObject({ constructor: ConflictError, code: "license_unavailable" })
-  expect(
-    LicenseAssignmentEntity.assign({ ...assignment, assigned_on: "2027-01-11" }, free, context),
-  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
-  expect(
-    LicenseAssignmentEntity.assign({ ...assignment, revoked_on: "2027-01-06" }, free, context),
-  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
+  expect(assign()).toMatchObject({ assignedBy: context.employeeId, revokedBy: null })
+  for (const [result, code] of [
+    [assign({}, { assigned: 2 }), "license_seats_exhausted"],
+    [assign({}, { held: true }), "license_already_assigned"],
+    [assign({}, { license: { ...license, status: "ended" } }), "license_unavailable"],
+    [assign({}, { license: null }), "license_unavailable"],
+    [assign({ assigned_on: "2027-01-11" }), "invalid_license_assignment"],
+    [assign({ revoked_on: "2027-01-06" }), "invalid_license_assignment"],
+  ] as const) {
+    expect(result).toMatchObject({ constructor: ConflictError, code })
+  }
 })
 
 test("回収は割り当てた内容を変えず、回収した日と担当者を足す", () => {
-  const assigned = LicenseAssignmentEntity.assign(assignment, free, context)
+  const assigned = assign()
   if (assigned instanceof ApplicationError) {
     throw assigned
   }
-  const revoke = { ...assignment, expected_revision: 1 as const, revoked_on: "2027-01-09" }
   const other = { today: "2027-01-10", employeeId: crypto.randomUUID() }
-  expect(
-    LicenseAssignmentEntity.revoke(LicenseAssignmentRepository.revisionOf(assigned), revoke, other),
-  ).toMatchObject({
+  const revoke = (extra: Partial<Fields> = {}) =>
+    assigned.revoke(versionOf({ expected_revision: 1, revoked_on: "2027-01-09", ...extra }), other)
+  expect(revoke()).toMatchObject({
     assignedBy: context.employeeId,
     revokedBy: other.employeeId,
-    revokedOn: "2027-01-09",
+    version: { revoked_on: "2027-01-09" },
   })
-  expect(
-    LicenseAssignmentEntity.revoke(
-      LicenseAssignmentRepository.revisionOf(assigned),
-      { ...revoke, employee_id: crypto.randomUUID() },
-      other,
-    ),
-  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
-  expect(
-    LicenseAssignmentEntity.revoke(
-      LicenseAssignmentRepository.revisionOf(assigned),
-      { ...revoke, revoked_on: null },
-      other,
-    ),
-  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
-  expect(
-    LicenseAssignmentEntity.revoke(
-      LicenseAssignmentRepository.revisionOf(assigned),
-      { ...revoke, revoked_on: "2027-01-11" },
-      other,
-    ),
-  ).toMatchObject({ constructor: ConflictError, code: "invalid_license_assignment" })
-  expect(LicenseAssignmentEntity.revoke(null, revoke, other)).toMatchObject({
-    constructor: ConflictError,
-    code: "license_assignment_revision_conflict",
-  })
+  for (const [result, code] of [
+    [revoke({ employee_id: crypto.randomUUID() }), "invalid_license_assignment"],
+    [revoke({ revoked_on: null }), "invalid_license_assignment"],
+    [revoke({ revoked_on: "2027-01-11" }), "invalid_license_assignment"],
+    [revoke({ expected_revision: 0 }), "license_assignment_revision_conflict"],
+  ] as const) {
+    expect(result).toMatchObject({ constructor: ConflictError, code })
+  }
 })

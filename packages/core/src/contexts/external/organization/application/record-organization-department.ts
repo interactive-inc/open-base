@@ -1,9 +1,8 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
+import { DepartmentChangeValue } from "@open-base/core/external/organization/domain/values/department-change.value"
 import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
 import { CheckDepartmentTreeService } from "@open-base/core/external/organization/domain/services/check-department-tree.service"
 
@@ -38,15 +37,26 @@ export class RecordOrganizationDepartment {
   }
 
   async execute(props: Props) {
+    const command = new DepartmentChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      organization_id: props.organization_id,
+      periods: props.periods,
+      ending: props.ending,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.departmentsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const department = DepartmentEntity.change(loaded.latest, omitKeys(props, ["key"]))
+    const department = loaded.latest
+      ? loaded.latest.change(command)
+      : DepartmentEntity.open(command)
 
     if (department instanceof ApplicationError) {
       return department
@@ -62,22 +72,9 @@ export class RecordOrganizationDepartment {
       return tree
     }
 
-    const others = tree.departments.filter((item) => item.id !== props.id)
-
-    if (others.length >= OrganizationChangeValue.MAX_ORGANIZATION_DEPARTMENTS) {
-      return new ConflictError("organization_department_limit")
-    }
-
     const failure = checkDepartmentTreeService.checkDepartmentTree(props.organization_id, [
-      ...others,
-      {
-        id: department.id,
-        expected_revision: department.baseRevision,
-        organization_id: department.organizationId,
-        periods: department.periods,
-        ending: department.ending,
-        reason: department.reason,
-      },
+      ...tree.departments.filter((other) => other.id !== props.id).map((other) => other.version),
+      command,
     ])
 
     if (failure) {

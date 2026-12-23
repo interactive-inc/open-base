@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { jsonResult } from "@/mcp/lib/json-result"
-import { readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { apiRequest } from "@/mcp/lib/api-request"
 import { invoiceInputSchema } from "@/api/http/accounting/invoice-input"
 import { invoicePaymentInputSchema } from "@/api/http/accounting/invoice-payment-input"
@@ -27,14 +27,14 @@ export function registerInvoiceTools(server: McpServer) {
       status: z.enum(["draft", "issued", "voided", "discarded"]).optional(),
       kind: z.enum(["invoice", "return"]).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/invoices", { query })),
   )
   server.tool(
     "invoice_save",
     "Draft, revise, issue, void or discard a qualified invoice or a return invoice only with explicit user intent. Amounts are integer yen; each line has a tax category and the transaction date that picks its rate, and tax is rounded once per rate per invoice by the consumption tax rules with the company's registration number. Lines from an order copy its agreed lines; lines from a contract name its revision and billing period. Optionally name the contact channel to send it to by ID and current revision; it must belong to the counterparty's organization (or one of its departments) or person, be active and valid on the issue date (needs the contact feature and contact:read), and it is fixed once issued, while the recipient name stays the counterparty name snapshot. Issue or void only with the application number another person approved; this tool cannot approve. Fix an issued invoice by voiding it and issuing a corrected one that names it as original, or issue a return invoice against it for returns and discounts. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: invoiceInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/accounting/invoices", {
@@ -54,14 +54,14 @@ export function registerInvoiceTools(server: McpServer) {
       counterparty_id: z.uuid().optional(),
       invoice_id: z.uuid().optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/invoices/payments", { query })),
   )
   server.tool(
     "invoice_payment_save",
     "Record a received payment, reapply it, or void a wrong record only with explicit user intent. Apply it to one or more issued invoices of the same counterparty, never more than each invoice's outstanding amount; a partial payment leaves the rest outstanding and an overpayment stays unapplied. This records money received and never sends or collects money. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: invoicePaymentInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/accounting/invoices/payments", {
@@ -80,7 +80,7 @@ export function registerInvoiceTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/invoices/receivables", { query })),
   )
 }

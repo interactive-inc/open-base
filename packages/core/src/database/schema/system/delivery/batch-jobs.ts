@@ -1,4 +1,3 @@
-import type { SystemBatchJobStatus } from "@open-base/core/system/delivery/lib/system-batch-job-status"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
@@ -10,7 +9,7 @@ export const systemBatchJobs = sqliteTable(
     /** 主キーを UUID へ移す前の整数の主キー。移行前の記録を現在の行へ辿るために残す。 */
     legacyId: text("legacy_id").unique(),
     name: text("name").notNull(),
-    status: text("status").notNull().$type<SystemBatchJobStatus>(),
+    status: text("status").notNull().$type<"running" | "completed" | "failed">(),
     startedAt: integer("started_at", { mode: "timestamp_ms" }),
     finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
     message: text("message"),

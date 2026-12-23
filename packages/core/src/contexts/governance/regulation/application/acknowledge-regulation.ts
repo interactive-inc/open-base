@@ -3,7 +3,6 @@ import type { RegulationRepository } from "@open-base/core/governance/regulation
 import type { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
 import type { RegulationAcknowledgmentRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-acknowledgment.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { regulationEventRules } from "@open-base/core/governance/regulation/lib/regulation-event-rules"
 
 type Deps = Readonly<{
   regulationsRepository: RegulationRepository
@@ -51,12 +50,7 @@ export class AcknowledgeRegulation {
 
     const events = await this.deps.eventsRepository.list(props.regulationId)
 
-    const noticed = events.some(
-      (event) =>
-        event.kind === "notified" &&
-        event.revision === props.revision &&
-        regulationEventRules.isStandingEvent(event, events),
-    )
+    const noticed = events.some((event) => event.notifies(props.revision, events))
 
     if (version?.status !== "established" || !noticed) {
       return new NotFoundError("regulation_not_found")

@@ -7,12 +7,13 @@ import {
 } from "@/api/http/system/errors"
 import { DismissSystemNotification } from "@open-base/core/system/notification/application/dismiss-system-notification"
 import { MarkSystemNotificationRead } from "@open-base/core/system/notification/application/mark-system-notification-read"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization owner - 自分のAccount Deliveryだけを読む
 export const GET = systemFactory.createHandlers(

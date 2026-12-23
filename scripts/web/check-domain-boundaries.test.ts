@@ -242,7 +242,7 @@ test("lib の計算は同じ業務の保存処理にもユースケースにも�
 
 test("公開ライブラリでも所有者間の依存方向を守り、内部の補助処理は公開しない", () => {
   const company = "company/workforce/domain/values/example.value.ts"
-  const shared = 'import "@open-base/core/company/kernel/lib/workforce-id"'
+  const shared = 'import "@open-base/core/company/kernel/domain/values/workforce-id.value"'
   expect(inspectDependencies(company, shared)).toEqual([])
   expect(inspectDependencies("system/identity/application/example.ts", shared)).toHaveLength(1)
   expect(
@@ -278,7 +278,10 @@ test("業務のlibに置いた部品は保存処理と公開操作の実体に�
 test("他の業務は、公開したCompanyの語彙だけを使える", () => {
   const file = "talent/review/application/example.ts"
   expect(
-    inspectDependencies(file, 'import "@open-base/core/company/kernel/lib/workforce-id"'),
+    inspectDependencies(
+      file,
+      'import "@open-base/core/company/kernel/domain/values/workforce-id.value"',
+    ),
   ).toEqual([])
   expect(
     inspectDependencies(file, 'import "@open-base/core/company/kernel/lib/employee-text"'),

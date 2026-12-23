@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
+import { ContractTransitionService } from "@open-base/core/commerce/contract/domain/services/contract-transition.service"
+import { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
 
 type Deps = Readonly<{
   contractRepository: ContractRepository
@@ -91,28 +92,58 @@ export class RecordContract {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "isCounterpartyActive", "isCounterpartyCurrent"])
+    const command = new ContractChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      reference: props.reference,
+      counterparty_id: props.counterparty_id,
+      counterparty_revision: props.counterparty_revision,
+      counterparty_name: props.counterparty_name,
+      counterparty_role: props.counterparty_role,
+      kind: props.kind,
+      consumer: props.consumer,
+      formation: props.formation,
+      concluded_on: props.concluded_on,
+      starts_on: props.starts_on,
+      ends_on: props.ends_on,
+      renewal: props.renewal,
+      termination_notice_days: props.termination_notice_days,
+      pricing: props.pricing,
+      pricing_note: props.pricing_note,
+      obligations: props.obligations,
+      terms: props.terms,
+      documents: props.documents,
+      status: props.status,
+      termination: props.termination,
+      change: props.change,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.contractRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["deadline_on"])
-
-      return sameJson(stored, change)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const contract = ContractEntity.change(loaded.latest, change)
+    const contract = loaded.latest ? loaded.latest.change(command) : ContractEntity.open(command)
 
     if (contract instanceof ApplicationError) {
       return contract
     }
 
-    if (contract.counterpartyCheck === "active" && !props.isCounterpartyActive) {
+    const check = new ContractTransitionService().counterpartyCheck(
+      loaded.latest?.version ?? null,
+      command,
+    )
+
+    if (check === "active" && !props.isCounterpartyActive) {
       return new ConflictError("contract_counterparty_inactive")
     }
 
-    if (contract.counterpartyCheck !== "none" && !props.isCounterpartyCurrent) {
+    if (check !== "none" && !props.isCounterpartyCurrent) {
       return new ConflictError("contract_counterparty_outdated")
     }
 

@@ -2,7 +2,7 @@ import { z } from "zod"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 async function legacyLinks(database: D1Database) {
   const rows = await database
@@ -43,7 +43,7 @@ test("同じ対の再公開は対応表を変えず、別の相手への付け�
   await execSql(c.database, "DROP TRIGGER company_account_employee_resource_owner_guard")
   const revision = await c.database
     .prepare(
-      `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+      `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
     )
     .first<number>("revision")
   await expect(
@@ -59,7 +59,7 @@ test("同じ対の再公開は対応表を変えず、別の相手への付け�
   expect(
     await c.database
       .prepare(
-        `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
       )
       .first<number>("revision"),
   ).toBe(revision)

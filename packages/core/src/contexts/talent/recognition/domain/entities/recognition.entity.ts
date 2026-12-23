@@ -1,90 +1,67 @@
-import { RecognitionChangeValue } from "@open-base/core/talent/recognition/domain/values/recognition-change.value"
-
-/** 直前の版のうち、次の版を確かめるのに使う項目。 */
-type Previous = Readonly<{
-  id: string
-  sender_id: string
-  recipient_id: string
-  points: number
-  message: string
-  status: "given" | "cancelled"
-  month: string
-}>
+import { ConflictError } from "@open-base/core/lib/errors"
+import type { RecognitionChangeValue } from "@open-base/core/talent/recognition/domain/values/recognition-change.value"
 
 type Props = Readonly<{
-  id: string
-  baseRevision: 0 | 1
-  recipientId: string
-  points: number
-  message: string
-  status: "cancelled" | "given"
+  version: RecognitionChangeValue
   senderId: string
+  /** 贈った月。取り消しても元の月のままにする。 */
   month: string
-  reason: string | undefined
 }>
 
+/** 称賛の版。贈った版と、それを取り消す版の二つだけがある。 */
 export class RecognitionEntity {
-  readonly id
-  readonly baseRevision
-  readonly recipientId
-  readonly points
-  readonly message
-  readonly status
+  readonly version
   readonly senderId
   readonly month
-  readonly reason
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.recipientId = props.recipientId
-    this.points = props.points
-    this.message = props.message
-    this.status = props.status
+  constructor(props: Props) {
+    this.version = props.version
     this.senderId = props.senderId
     this.month = props.month
-    this.reason = props.reason
     Object.freeze(this)
   }
-  static change(
-    previous: Previous | null,
-    input: RecognitionChangeValue,
-    sender: string,
-    now: Date,
-  ) {
-    const command = new RecognitionChangeValue(input)
 
-    if (command.recipient_id === sender) {
-      return null
-    }
-
-    if (!previous) {
-      if (command.expected_revision !== 0 || command.status !== "given") {
-        return null
-      }
-    } else if (
-      command.expected_revision !== 1 ||
-      command.status !== "cancelled" ||
-      previous.id !== command.id ||
-      previous.sender_id !== sender ||
-      previous.status !== "given" ||
-      previous.recipient_id !== command.recipient_id ||
-      previous.points !== command.points ||
-      previous.message !== command.message
+  /** 称賛を贈る。自分には贈れない。 */
+  static give(command: RecognitionChangeValue, senderId: string, now: Date) {
+    if (
+      command.recipient_id === senderId ||
+      command.expected_revision !== 0 ||
+      command.status !== "given"
     ) {
-      return null
+      return new ConflictError("invalid_recognition_transition")
     }
 
     return new RecognitionEntity({
-      id: command.id,
-      baseRevision: command.expected_revision,
-      recipientId: command.recipient_id,
-      points: command.points,
-      message: command.message,
-      status: command.status,
-      senderId: sender,
-      month: previous?.month ?? now.toISOString().slice(0, 7),
-      reason: command.reason,
+      version: command,
+      senderId,
+      month: now.toISOString().slice(0, 7),
     })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 贈った内容を変えずに取り消す。 */
+  cancel(command: RecognitionChangeValue, senderId: string) {
+    if (
+      command.recipient_id === senderId ||
+      command.expected_revision !== 1 ||
+      command.status !== "cancelled" ||
+      command.id !== this.id ||
+      this.senderId !== senderId ||
+      this.version.status !== "given" ||
+      command.recipient_id !== this.version.recipient_id ||
+      command.points !== this.version.points ||
+      command.message !== this.version.message
+    ) {
+      return new ConflictError("invalid_recognition_transition")
+    }
+
+    return new RecognitionEntity({ version: command, senderId, month: this.month })
   }
 }

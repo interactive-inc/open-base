@@ -1,8 +1,8 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { InventoryLedgerValue } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
 import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 import { InventoryItemChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
 
@@ -42,16 +42,25 @@ export class RecordInventoryItem {
   }
 
   async execute(props: Props) {
-    const command = {
-      ...omitKeys(props, ["key", "isOfferingRegistered"]),
-      negative_on_hand: props.negative_on_hand ?? "reject",
-    }
+    const command = new InventoryItemChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      offering: props.offering,
+      name: props.name,
+      code: props.code,
+      unit: props.unit,
+      negative_on_hand: props.negative_on_hand,
+      valuation_method: props.valuation_method,
+      status: props.status,
+      effective_on: props.effective_on,
+      reason: props.reason,
+    })
 
-    const loaded = await this.deps.inventoryItemRepository.load(command.id, props.key)
+    const loaded = await this.deps.inventoryItemRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: command.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -59,18 +68,18 @@ export class RecordInventoryItem {
       return new ConflictError("inventory_offering_unavailable")
     }
 
-    const entries = loaded.latest
-      ? await this.deps.inventoryEntryAdapter.readEntries({ item_id: command.id })
-      : []
+    const ledger = loaded.latest
+      ? await this.deps.inventoryEntryAdapter.readLedger({ item_id: command.id })
+      : new InventoryLedgerValue({ entries: [] })
 
-    const item = InventoryItemEntity.change(loaded.latest, new InventoryItemChangeValue(command), {
-      entries,
-    })
+    const item = loaded.latest
+      ? loaded.latest.change(command, ledger)
+      : InventoryItemEntity.open(command)
 
     if (item instanceof ApplicationError) {
       return item
     }
 
-    return this.deps.inventoryItemRepository.save(item, props.key, entries.length)
+    return this.deps.inventoryItemRepository.save(item, props.key, ledger.entries.length)
   }
 }

@@ -4,15 +4,14 @@ import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/re
 import { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import { expect, test } from "vitest"
 import { DeletePlanPhase } from "@open-base/core/work/plan/application/delete-plan-phase"
-import type { PlanPhaseSnapshot } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
-
-type PlanPhaseVersion = Readonly<{
-  revision: number
-  snapshot: PlanPhaseSnapshot
-}>
+import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
+import { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
+import { PlanGraphValue } from "@open-base/core/work/plan/domain/values/plan-graph.value"
 
 const projectId = crypto.randomUUID()
-const phase: PlanPhaseSnapshot = {
+type PhaseFields = ConstructorParameters<typeof PlanPhaseChangeValue>[0]
+
+const phaseFields: PhaseFields = {
   id: crypto.randomUUID(),
   expected_revision: 1,
   project_id: projectId,
@@ -27,30 +26,32 @@ const phase: PlanPhaseSnapshot = {
   progress: "not_started",
   action: "revise",
   reason: "Replan",
-  depth: 1,
-  status: "active",
 }
+
+const phaseOf = (fields: Partial<PhaseFields> = {}, depth = 1) =>
+  new PlanPhaseEntity({
+    version: new PlanPhaseChangeValue({ ...phaseFields, ...fields }),
+    depth,
+  })
+
+const phase = phaseOf()
 
 function fake(
   state: {
-    latest?: PlanPhaseVersion | null
-    others?: PlanPhaseSnapshot[]
+    latest?: PlanPhaseEntity | null
+    others?: PlanPhaseEntity[]
     reports?: boolean
     result?: { id: string; deleted_revisions: number } | ConflictError
   } = {},
 ) {
-  const deleted: PlanPhaseVersion[] = []
+  const deleted: PlanPhaseEntity[] = []
   const context = {
     phasesRepository: repositoryFake(PlanPhaseRepository, {
-      latest: async () =>
-        state.latest === undefined ? { revision: 2, snapshot: phase } : state.latest,
-      graph: async () => ({
-        phases: [phase, ...(state.others ?? [])].map((snapshot) => ({ revision: 1, snapshot })),
-        truncated: false,
-      }),
-      delete: async (target: PlanPhaseVersion) => {
+      latest: async () => (state.latest === undefined ? phase : state.latest),
+      graph: async () => new PlanGraphValue({ phases: [phase, ...(state.others ?? [])] }),
+      delete: async (target: PlanPhaseEntity) => {
         deleted.push(target)
-        return state.result ?? { id: target.snapshot.id, deleted_revisions: target.revision }
+        return state.result ?? { id: target.id, deleted_revisions: target.revision }
       },
     }),
     reportsRepository: repositoryFake(PlanReportRepository, {
@@ -68,7 +69,7 @@ test("読んだ最新の版の工程を消し、無い工程、古い版、読�
     id: phase.id,
     deleted_revisions: 2,
   })
-  expect(ok.deleted).toEqual([{ revision: 2, snapshot: phase }])
+  expect(ok.deleted).toEqual([phase])
   const missing = fake({ latest: null })
   expect(await new DeletePlanPhase(unitContext, missing.context).execute(command)).toMatchObject({
     constructor: NotFoundError,
@@ -92,13 +93,13 @@ test("読んだ最新の版の工程を消し、無い工程、古い版、読�
 })
 
 test("子、後の工程、作業報告の残る工程は消さない", async () => {
-  const other = { ...phase, id: crypto.randomUUID(), depth: 2 }
-  const child = fake({ others: [{ ...other, parent_id: phase.id }] })
+  const other = crypto.randomUUID()
+  const child = fake({ others: [phaseOf({ id: other, parent_id: phase.id }, 2)] })
   expect(await new DeletePlanPhase(unitContext, child.context).execute(command)).toMatchObject({
     constructor: ConflictError,
     code: "plan_phase_has_children",
   })
-  const dependent = fake({ others: [{ ...other, depth: 1, depends_on: [phase.id] }] })
+  const dependent = fake({ others: [phaseOf({ id: other, depends_on: [phase.id] })] })
   expect(await new DeletePlanPhase(unitContext, dependent.context).execute(command)).toMatchObject({
     constructor: ConflictError,
     code: "plan_phase_has_dependents",

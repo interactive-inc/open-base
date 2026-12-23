@@ -5,11 +5,12 @@ import {
   UnavailableError,
 } from "@open-base/core/lib/errors"
 import type { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
+import { HealthDesignationValue } from "@open-base/core/safety/health/domain/values/health-designation.value"
 
 type Deps = Readonly<{
   designationsRepository: HealthDesignationRepository
@@ -60,20 +61,22 @@ export class RecordHealthDesignation {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "today",
-      "actorEmployeeId",
-      "decidedByHuman",
-      "isEmployeeActiveWithAccount",
-      "submission",
-      "procedure",
-    ])
+    const command = new HealthDesignationValue(
+      omitKeys(props, [
+        "key",
+        "today",
+        "actorEmployeeId",
+        "decidedByHuman",
+        "isEmployeeActiveWithAccount",
+        "submission",
+        "procedure",
+      ]),
+    )
 
     const loaded = await this.deps.designationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, change)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -109,12 +112,16 @@ export class RecordHealthDesignation {
       }
     }
 
-    const designation = HealthDesignationEntity.change(loaded.state, change, {
+    const context = {
       today: props.today,
       actorEmployeeId: props.actorEmployeeId,
       decidedByHuman: props.decidedByHuman,
       approval,
-    })
+    }
+
+    const designation = loaded.state
+      ? loaded.state.designation.revise(command, context)
+      : HealthDesignationEntity.open(command, context)
 
     if (designation instanceof ApplicationError) {
       return designation

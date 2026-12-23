@@ -1,35 +1,19 @@
+import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm"
 import { alias, QueryBuilder } from "drizzle-orm/sqlite-core"
 import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import type {
-  CatalogHeadTable,
-  CatalogPredicate,
-  CatalogQuery,
-  CatalogRevisionTable,
-  CatalogStorage,
-} from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
+import type { CatalogStorage } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Row = Readonly<{ revision: number; snapshot_json: string; recorded_at: string }>
 
-export interface RevisionPort extends Pick<
-  RevisionStore,
-  | "employeeId"
-  | "today"
-  | "access"
-  | "load"
-  | "read"
-  | "save"
-  | "delete"
-  | "loadEmployee"
-  | "snapshot"
-> {
-  forActor(access: RevisionAccess): RevisionPort
-}
+/** 一覧の検索語と表の別名 `current` から、業務ごとの絞り込みを作る。 */
+type CatalogPredicate = (search: string) => SQL
 
 /** 台帳の版を扱う。照合条件と監査は主体ごとのインスタンスに閉じ込める。 */
 export class RevisionStore implements RevisionPort {
@@ -76,13 +60,13 @@ export class RevisionStore implements RevisionPort {
    * 最新の版の表と記録の識別子と版で結んで読む。
    */
   async load(
-    table: CatalogRevisionTable,
+    table: CatalogStorage["table"],
     input: Readonly<{
       id: string
       key: string
       compare: "latest" | "first"
       owner?: SQL
-      head?: CatalogHeadTable
+      head?: NonNullable<CatalogStorage["head"]>
     }>,
   ): Promise<Readonly<{ replay: Row | null; current: Row | null }>> {
     const guards = this.access.guards
@@ -450,7 +434,7 @@ export class RevisionStore implements RevisionPort {
   }
 
   async loadEmployee<T>(
-    table: CatalogRevisionTable,
+    table: CatalogStorage["table"],
     employeeId: string,
     id: string,
     key: string,
@@ -477,7 +461,7 @@ export class RevisionStore implements RevisionPort {
 
   /** 指定した版の記録を読む。版 0 はまだ記録が無いことを表す。 */
   async snapshot<T>(
-    table: CatalogRevisionTable,
+    table: CatalogStorage["table"],
     input: Readonly<{ id: string; revision: number }>,
     decode: (value: unknown) => T,
   ): Promise<T | null> {

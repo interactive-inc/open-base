@@ -1,22 +1,22 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyEmploymentJournalChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-journal-change.value"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import { CompanyEmploymentStartCorrectionTargetValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction-target.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 
-type HistoricalEmployment = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
+type HistoricalEmployment = CompanyResourceDraft & Readonly<{ correctsRevision?: number | null }>
 type Props = Readonly<{
-  resources: ReadonlyArray<ResourceRevisionInput>
+  resources: ReadonlyArray<CompanyResourceDraft>
   corrections: ReadonlyArray<CompanyResourceCorrection>
 }>
 
 /** 確認済みの開始revisionと全雇用履歴から、追記する訂正だけを計画する。 */
 export class CompanyEmploymentStartCorrectionValue {
-  readonly resources: ReadonlyArray<ResourceRevisionInput>
+  readonly resources: ReadonlyArray<CompanyResourceDraft>
   readonly corrections: ReadonlyArray<CompanyResourceCorrection>
 
   private constructor(props: Props) {
@@ -76,8 +76,8 @@ export class CompanyEmploymentStartCorrectionValue {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    const employeeId = restoreOpaqueWorkforceId("employee", timeline.employeeId)
-    const employmentId = restoreOpaqueWorkforceId("employment", timeline.employmentId)
+    const employeeId = WorkforceIdValue.restoreOpaque("employee", timeline.employeeId)
+    const employmentId = WorkforceIdValue.restoreOpaque("employment", timeline.employmentId)
 
     const expectedPeriods = timeline.periods.map((period, index) => ({
       startsOn: index === 0 ? input.startsOn : period.startsOn,

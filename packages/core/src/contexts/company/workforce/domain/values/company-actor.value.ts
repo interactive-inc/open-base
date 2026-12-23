@@ -2,32 +2,31 @@ import { InvalidCompanyActorError } from "@open-base/core/company/workforce/doma
 import {
   type CompanyPermissionKey,
   COMPANY_PERMISSION_KEYS,
-} from "@open-base/core/company/workforce/lib/company-permission-key"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+} from "@open-base/core/company/workforce/permissions"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
-export type CompanyCapability = (typeof CompanyActorValue.companyCapabilities)[number]
+const companyCapabilities = [
+  "company:read",
+  "company:write",
+  "company:workforce:update",
+  "company:master:write",
+  "company:admin",
+] as const
 
-type CompanyActorProps = Readonly<{
+type CompanyCapability = (typeof companyCapabilities)[number]
+
+type Props = Readonly<{
   accountId: string
   employeeId: string | null
   organizationIds: ReadonlyArray<string>
   capabilities: ReadonlyArray<CompanyCapability>
   permissions?: ReadonlyArray<CompanyPermissionKey>
 }>
-type Props = CompanyActorProps
 
 /** 認証結果からCompanyへ渡す、検証済みかつ変更不能な実行主体。 */
 export class CompanyActorValue {
-  static readonly companyCapabilities = [
-    "company:read",
-    "company:write",
-    "company:workforce:update",
-    "company:master:write",
-    "company:admin",
-  ] as const
-
   readonly accountId: string
   readonly employeeId: EmployeeId | null
   readonly organizationIds: ReadonlyArray<string>
@@ -42,7 +41,9 @@ export class CompanyActorValue {
     this.accountId = props.accountId
 
     this.employeeId =
-      props.employeeId === null ? null : restoreOpaqueWorkforceId("employee", props.employeeId)
+      props.employeeId === null
+        ? null
+        : WorkforceIdValue.restoreOpaque("employee", props.employeeId)
 
     this.organizationIds = Object.freeze([...props.organizationIds])
     this.capabilities = Object.freeze([...props.capabilities])
@@ -50,12 +51,12 @@ export class CompanyActorValue {
     Object.freeze(this)
   }
 
-  static restore(props: CompanyActorProps): CompanyActorValue {
+  static restore(props: Props): CompanyActorValue {
     let employeeIdIsValid = true
 
     if (props.employeeId !== null) {
       try {
-        restoreOpaqueWorkforceId("employee", props.employeeId)
+        WorkforceIdValue.restoreOpaque("employee", props.employeeId)
       } catch {
         employeeIdIsValid = false
       }
@@ -70,9 +71,7 @@ export class CompanyActorValue {
           organizationId !== "*" && !CompanyActorValue.isOpaqueIdentifier(organizationId),
       ) ||
       new Set(props.organizationIds).size !== props.organizationIds.length ||
-      props.capabilities.some(
-        (capability) => !CompanyActorValue.companyCapabilities.includes(capability),
-      ) ||
+      props.capabilities.some((capability) => !companyCapabilities.includes(capability)) ||
       new Set(props.capabilities).size !== props.capabilities.length ||
       (props.permissions ?? []).some(
         (permission) => !COMPANY_PERMISSION_KEYS.includes(permission),
@@ -102,7 +101,7 @@ export class CompanyActorValue {
   }
 
   /** 資源の公開属性と履歴・変更理由を読む、会社共通の閲覧資格。 */
-  canReadResource(type: CompanyResourceType): boolean {
+  canReadResource(type: ResourceRevisionValue["type"]): boolean {
     if (!this.hasCapability("company:read")) {
       return false
     }

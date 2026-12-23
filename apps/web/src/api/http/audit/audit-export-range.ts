@@ -1,11 +1,11 @@
-import { CompanyAuditRecordValue } from "@open-base/core/company/audit/domain/values/company-audit-record.value"
-import type { AuditEventFilters } from "@open-base/core/company/audit/interface/operations/company-audit-events"
+import { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"
 import { parseExactSecond } from "@/api/http/audit/parse-exact-second"
 import { ValidationError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 
-type Props = { filters: AuditEventFilters }
+const zAccountId = z.uuid().brand<"AccountId">()
+
+type Props = { filters: AuditEventFiltersValue }
 
 const EXPORT_BODY_MAX_BYTES = 16_384
 const EXPORT_MAX_RANGE_SECONDS = 2_678_400
@@ -15,7 +15,7 @@ const exportRangeSchema = z.strictObject({
   action: z.string().min(1).max(200).optional(),
   target_type: z.string().min(1).max(200).optional(),
   target_id: z.string().max(512).optional(),
-  outcome: CompanyAuditRecordValue.auditOutcomeSchema.optional(),
+  outcome: z.enum(["succeeded", "denied", "failed"]).optional(),
   from: z.string(),
   to: z.string(),
 })
@@ -69,7 +69,7 @@ export class AuditExportRange {
     Object.freeze(this)
   }
 
-  get filters(): AuditEventFilters {
+  get filters(): AuditEventFiltersValue {
     return this.props.filters
   }
 
@@ -84,27 +84,15 @@ export class AuditExportRange {
         throw new Error("audit export range is empty, reversed, or too wide")
       }
 
-      const filters: AuditEventFilters = { fromEpoch, toEpoch }
-
-      if (parsed.actor_account_id !== undefined) {
-        filters.actorAccountId = parsed.actor_account_id
-      }
-
-      if (parsed.action !== undefined) {
-        filters.action = parsed.action
-      }
-
-      if (parsed.target_type !== undefined) {
-        filters.targetType = parsed.target_type
-      }
-
-      if (parsed.target_id !== undefined) {
-        filters.targetId = parsed.target_id
-      }
-
-      if (parsed.outcome !== undefined) {
-        filters.outcome = parsed.outcome
-      }
+      const filters = AuditEventFiltersValue.create({
+        actorAccountId: parsed.actor_account_id,
+        action: parsed.action,
+        targetType: parsed.target_type,
+        targetId: parsed.target_id,
+        outcome: parsed.outcome,
+        fromEpoch,
+        toEpoch,
+      })
 
       return new AuditExportRange({ filters })
     } catch (error) {

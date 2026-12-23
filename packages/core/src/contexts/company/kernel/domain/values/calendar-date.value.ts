@@ -2,10 +2,7 @@ import {
   InvalidBusinessDateError,
   InvalidCalendarDateError,
 } from "@open-base/core/company/kernel/domain/errors"
-
-declare const calendarDateBrand: unique symbol
-
-export type CalendarDate = string & { readonly [calendarDateBrand]: true }
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 
 type Props = Readonly<{ date: CalendarDate }>
 

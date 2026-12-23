@@ -13,7 +13,7 @@ const SESSION_PATHS = new Set([
 ])
 
 /** READ_ONLY_MODE が未設定・空・"false" 以外なら読み取り専用とみなす。不正値は安全側に倒す。 */
-export function isReadOnlyMode(value: string | undefined): boolean {
+function isReadOnlyMode(value: string | undefined): boolean {
   if (value === undefined) {
     return false
   }

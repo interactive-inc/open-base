@@ -9,7 +9,7 @@ import {
   type CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { sql } from "drizzle-orm"
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -37,7 +37,7 @@ export class CompanyOrganizationResourceJournalAdapter {
     try {
       const bindings = await toD1Statement(
         this.c.env.DB,
-        sql`SELECT organization_unit_id FROM ${companyOrganizationResourceBindings} WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
+        sql`SELECT organization_unit_id FROM ${companyOrganizationResourceBindings} WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT}`,
       ).all<{ organization_unit_id: string }>()
 
       if (!bindings.success) {
@@ -77,7 +77,7 @@ export class CompanyOrganizationResourceJournalAdapter {
       const repository = new ReadCompanyResources(this.c)
 
       const current = await repository.findMany({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         types: ["organization-unit"],
       })
 
@@ -96,7 +96,7 @@ export class CompanyOrganizationResourceJournalAdapter {
         reason: change.reason,
         recordedAt: change.recordedAt,
         resources: periods.map((period) => ({
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "organization-unit",
           id: period.periodId,
           revision: period.revision,
@@ -120,7 +120,7 @@ export class CompanyOrganizationResourceJournalAdapter {
       }
 
       const reportingHistory = await repository.findReportingRelationHistory(
-        COMPANY_DEFAULT_ORGANIZATION_ID,
+        CompanyOrganizationIdValue.DEFAULT,
         current.organizationRevision,
       )
 
@@ -164,7 +164,7 @@ export class CompanyOrganizationResourceJournalAdapter {
             toD1Statement(
               this.c.env.DB,
               sql`INSERT INTO ${companyOrganizationResourceBindings}
-        (organization_unit_id, organization_id, recorded_at) VALUES (${id}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${change.recordedAt})`,
+        (organization_unit_id, organization_id, recorded_at) VALUES (${id}, ${CompanyOrganizationIdValue.DEFAULT}, ${change.recordedAt})`,
             ),
           ),
         journal.commit,

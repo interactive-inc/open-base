@@ -1,19 +1,12 @@
-import {
-  resolveCompanyAccountParticipants,
-  type CompanyAccountParticipant,
-} from "@/api/http/accounts/resolve-company-account-participants"
+import type { CompanyAccountParticipant } from "@/api/http/accounts/company-account-participant"
+import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { factory } from "@/api/http/factory"
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import {
-  DEFAULT_LIST_LIMIT,
-  MAX_LIST_LIMIT,
-  MAX_LIST_OFFSET,
-  toBoundedInt,
-} from "@/lib/to-bounded-int"
+import { toListPage } from "@/lib/to-list-page"
 import { canRepairWorkflow } from "@/api/http/application-requests/can-repair-workflow"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -58,17 +51,9 @@ export const GET = factory.createHandlers(
       throw new ForbiddenError()
     }
     const queryParameters = c.req.valid("query")
-    const limit = toBoundedInt({
-      raw: queryParameters.limit,
-      fallback: DEFAULT_LIST_LIMIT,
-      min: 1,
-      max: MAX_LIST_LIMIT,
-    })
-    const offset = toBoundedInt({
-      raw: queryParameters.offset,
-      fallback: 0,
-      min: 0,
-      max: MAX_LIST_OFFSET,
+    const { limit, offset } = toListPage({
+      limit: queryParameters.limit,
+      offset: queryParameters.offset,
     })
     const now = new Date(c.env.NOW ?? Date.now())
     const query = systemProposalQuery(c)

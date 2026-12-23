@@ -17,19 +17,16 @@ const command = {
 } as const
 
 function fake() {
-  const saved = new Map<string, ReturnType<typeof BookingRepository.revisionOf>>()
+  const saved = new Map<string, BookingEntity>()
   const deps = {
     bookingRepository: repositoryFake(BookingRepository, {
-      load: async (_id: string, key: string) => {
-        const replay = saved.get(key)
-        return {
-          replay: replay ? { snapshot: replay, revision: replay.expected_revision + 1 } : null,
-          original: [...saved.values()].at(-1) ?? null,
-        }
-      },
+      load: async (_id: string, key: string) => ({
+        replay: saved.get(key) ?? null,
+        latest: [...saved.values()].at(-1) ?? null,
+      }),
       save: async (booking: BookingEntity, key: string) => {
-        saved.set(key, BookingRepository.revisionOf(booking))
-        return { id: booking.id, revision: booking.expectedRevision + 1 }
+        saved.set(key, booking)
+        return { id: booking.id, revision: booking.revision }
       },
     }),
   }

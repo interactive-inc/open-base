@@ -1,12 +1,12 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { SystemResourceScopeKeyService } from "@open-base/core/system/authorization/domain/services/system-resource-scope-key.service"
+import { RoleBindingResourceValue } from "@open-base/core/system/authorization/domain/values/role-binding-resource.value"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
 import { describe, expect, test } from "vitest"
+import { z } from "zod"
 
-const systemResourceScopeKeyService = new SystemResourceScopeKeyService()
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const schema = `
 CREATE TABLE system_accounts (
@@ -72,7 +72,7 @@ describe("canonical System authorization", () => {
     expect(global.roleKeys).toEqual(["system:operator"])
     expect([
       ...(global.scopedPermissionKeys.get(
-        systemResourceScopeKeyService.create({ type: "example:organization", id: "org-1" }),
+        new RoleBindingResourceValue({ type: "example:organization", id: "org-1" }).scopeKey,
       ) ?? []),
     ]).toEqual(["example:write"])
 

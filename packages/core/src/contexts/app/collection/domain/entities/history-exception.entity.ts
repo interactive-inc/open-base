@@ -1,5 +1,4 @@
-import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
-import type { HistoryExceptionCommand } from "@open-base/core/app/collection/lib/history-fields"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-actor.value"
 
 type Props = Readonly<{
   actor: AppActor
@@ -16,6 +15,27 @@ type Props = Readonly<{
   recordSequence: number | null
 }>
 
+type Command =
+  | Readonly<{
+      action: "issue"
+      appId: string
+      exceptionId: string
+      reason: string
+      recipient: string
+      incident: string
+      collectionId: string
+      recordId: string
+      recordSequence: number
+      expiresAt: number
+    }>
+  | Readonly<{
+      action: "read" | "revoke" | "review"
+      appId: string
+      exceptionId: string
+      reason: string
+    }>
+
+/** 管理者以外の一人に、一件の記録の履歴を一度だけ読ませる例外の操作。 */
 export class HistoryExceptionEntity {
   readonly action
   readonly exceptionId
@@ -46,7 +66,7 @@ export class HistoryExceptionEntity {
     this.recordSequence = props.recordSequence
     Object.freeze(this)
   }
-  static authorize(command: HistoryExceptionCommand, actor: AppActor, now: number) {
+  static authorize(command: Command, actor: AppActor, now: number) {
     if (actor.credentialId || !actor.employeeId) {
       return null
     }
@@ -75,7 +95,7 @@ export class HistoryExceptionEntity {
       expiresAt: command.action === "issue" ? command.expiresAt : null,
       incident: command.action === "issue" ? command.incident : null,
       recordId: command.action === "issue" ? command.recordId : null,
-      collectionId: command.action === "issue" ? (command.collectionId ?? null) : null,
+      collectionId: command.action === "issue" ? command.collectionId : null,
       recordSequence: command.action === "issue" ? command.recordSequence : null,
     })
   }

@@ -1,8 +1,8 @@
-import type { CompanyCapability } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/company-permission-key"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/permissions"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 
 type CompanyActorGrants = Readonly<{
-  capabilities: ReadonlyArray<CompanyCapability>
+  capabilities: CompanyActorValue["capabilities"]
   permissions: ReadonlyArray<CompanyPermissionKey>
 }>
 
@@ -16,7 +16,7 @@ export function toCompanyActorGrants(
 ): CompanyActorGrants {
   const isAdmin = hasPermission("system:admin")
   const managesOrganization = hasPermission("org:manage")
-  const capabilities: CompanyCapability[] = []
+  const capabilities: CompanyActorValue["capabilities"][number][] = []
   const permissions: CompanyPermissionKey[] = []
 
   if (isAdmin || hasPermission("employee:read") || managesOrganization) {

@@ -1,7 +1,10 @@
 import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
-import type { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
-import { AccidentReportChangeValue } from "@open-base/core/safety/accident/domain/values/accident-report-change.value"
-import { AccidentReportDue } from "@open-base/core/safety/accident/lib/accident-report-due"
+import type { AccidentEntity } from "@open-base/core/safety/accident/domain/entities/accident.entity"
+import type { AccidentReportChangeValue } from "@open-base/core/safety/accident/domain/values/accident-report-change.value"
+import { sameJson } from "@open-base/core/lib/utils"
+
+/** 版を記録する日と、確かめに使う記録。 */
+type RecordContext = Readonly<{ today: string; accidents: ReadonlyArray<AccidentEntity> }>
 
 type Props = Readonly<{
   id: string
@@ -50,18 +53,59 @@ export class AccidentReportEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: AccidentReportChangeValue | null,
-    input: AccidentReportChangeValue,
-    context: Readonly<{ today: string; accidents: ReadonlyArray<AccidentChangeValue> }>,
-  ): AccidentReportEntity | ApplicationError {
-    const next = new AccidentReportChangeValue(input)
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: AccidentReportChangeValue): AccidentReportEntity {
+    return new AccidentReportEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      kind: command.kind,
+      accidentIds: command.accident_ids,
+      quarter: command.quarter,
+      submittedOn: command.submitted_on,
+      reference: command.reference,
+      document: command.document,
+      recordedOn: command.recorded_on,
+      status: command.status,
+      reason: command.reason,
+    })
+  }
 
-    if (!previous && (next.status !== "recorded" || next.reason !== null)) {
+  /** 最初の版を記録する。 */
+  static open(
+    command: AccidentReportChangeValue,
+    context: RecordContext,
+  ): AccidentReportEntity | ApplicationError {
+    return AccidentReportEntity.advance(null, command, context)
+  }
+
+  /** この版の次の版を記録する。 */
+  change(
+    command: AccidentReportChangeValue,
+    context: RecordContext,
+  ): AccidentReportEntity | ApplicationError {
+    return AccidentReportEntity.advance(this, command, context)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: AccidentReportChangeValue) {
+    return sameJson(this, AccidentReportEntity.from(command))
+  }
+
+  private static advance(
+    previous: AccidentReportEntity | null,
+    command: AccidentReportChangeValue,
+    context: RecordContext,
+  ): AccidentReportEntity | ApplicationError {
+    if (!previous && (command.status !== "recorded" || command.reason !== null)) {
       return new ConflictError("accident_report_first_revision_invalid")
     }
 
-    if (previous && next.reason === null) {
+    if (previous && command.reason === null) {
       return new ConflictError("accident_report_reason_required")
     }
 
@@ -71,63 +115,45 @@ export class AccidentReportEntity {
 
     if (
       previous &&
-      (previous.kind !== next.kind ||
-        JSON.stringify(previous.accident_ids) !== JSON.stringify(next.accident_ids) ||
-        JSON.stringify(previous.quarter) !== JSON.stringify(next.quarter))
+      (previous.kind !== command.kind ||
+        JSON.stringify(previous.accidentIds) !== JSON.stringify(command.accident_ids) ||
+        JSON.stringify(previous.quarter) !== JSON.stringify(command.quarter))
     ) {
       return new ConflictError("accident_report_content_fixed")
     }
 
     const accidents = new Map(context.accidents.map((accident) => [accident.id, accident]))
-    const referenced = next.accident_ids.map((accidentId) => accidents.get(accidentId))
+    const referenced = command.accident_ids.map((accidentId) => accidents.get(accidentId))
 
     if (referenced.some((accident) => !accident || (!previous && accident.status !== "recorded"))) {
       return new NotFoundError("accident_not_found")
     }
 
-    if (next.quarter) {
-      const year = next.quarter.year
-      const quarter = next.quarter.quarter
+    if (command.quarter) {
+      const year = command.quarter.year
+      const quarter = command.quarter.quarter
 
       if (
         referenced.some((accident) => {
-          const of = AccidentReportDue.accidentQuarterOf(accident!)
-
-          return of.year !== year || of.quarter !== quarter
+          return accident?.quarter.year !== year || accident.quarter.quarter !== quarter
         })
       ) {
         return new ConflictError("accident_report_quarter_mismatch")
       }
     }
 
-    if (next.recorded_on !== context.today) {
+    if (command.recorded_on !== context.today) {
       return new ConflictError("accident_report_date_invalid")
     }
 
-    if (next.submitted_on > context.today) {
+    if (command.submitted_on > context.today) {
       return new ConflictError("accident_report_in_future")
     }
 
-    if (
-      referenced.some(
-        (accident) => AccidentReportDue.accidentOccurredOn(accident!) > next.submitted_on,
-      )
-    ) {
+    if (referenced.some((accident) => accident && accident.occurredOn > command.submitted_on)) {
       return new ConflictError("accident_report_date_invalid")
     }
 
-    return new AccidentReportEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      kind: next.kind,
-      accidentIds: next.accident_ids,
-      quarter: next.quarter,
-      submittedOn: next.submitted_on,
-      reference: next.reference,
-      document: next.document,
-      recordedOn: next.recorded_on,
-      status: next.status,
-      reason: next.reason,
-    })
+    return AccidentReportEntity.from(command)
   }
 }

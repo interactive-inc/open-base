@@ -1,15 +1,13 @@
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
 import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
-import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/values/organization-structure.value"
-import type {
-  OrgAssignmentPeriod,
-  OrgResponsibilityPeriod,
-} from "@open-base/core/company/organization/lib/workforce-schedule-periods"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type {
-  OrganizationUnitId,
-  PersonnelActionId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
+import type { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
+import type { PersonnelActionId } from "@open-base/core/company/kernel/domain/values/personnel-action-id.value"
 
 type OrganizationUnitIdentity = Readonly<{
   id: OrganizationUnitId
@@ -27,7 +25,7 @@ type Props = Readonly<{
   reason: string
   evidenceReferences: ReadonlyArray<EvidenceReference>
   organizationUnits: ReadonlyArray<OrganizationUnitIdentity>
-  unitPeriods: ReadonlyArray<OrganizationUnitPeriod>
+  unitPeriods: ReadonlyArray<OrganizationUnitPeriodValue>
   assignments: ReadonlyArray<OrgAssignmentPeriod>
   responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
 }>
@@ -53,7 +51,7 @@ export class OrganizationWorkforceChangeEntity {
   readonly reason: string
   readonly evidenceReferences: ReadonlyArray<EvidenceReference>
   readonly organizationUnits: ReadonlyArray<OrganizationUnitIdentity>
-  readonly unitPeriods: ReadonlyArray<OrganizationUnitPeriod>
+  readonly unitPeriods: ReadonlyArray<OrganizationUnitPeriodValue>
   readonly assignments: ReadonlyArray<OrgAssignmentPeriod>
   readonly responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
 
@@ -71,6 +69,18 @@ export class OrganizationWorkforceChangeEntity {
     this.assignments = freezeRecords(props.assignments)
     this.responsibilities = freezeRecords(props.responsibilities)
     Object.freeze(this)
+  }
+
+  /**
+   * 利用者が送った操作のIDを確かめる。保存先の表が小文字の UUID（版1〜8）だけを受けるので、それ以外は保存の前に断り、
+   * 利用者の入力の誤りとして返せるようにする。
+   */
+  static operationIdOf(value: string): PersonnelActionId | CompanyValidationError {
+    try {
+      return WorkforceIdValue.restore("personnel_action", value)
+    } catch (cause) {
+      return new CompanyValidationError("組織変更IDが不正です", "invalid_change", { cause })
+    }
   }
 
   static restore(

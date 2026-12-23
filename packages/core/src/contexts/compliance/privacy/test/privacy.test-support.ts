@@ -1,7 +1,14 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { type PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
-import { type PrivacyVerificationValue } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
-import { type PrivacyRequestValue } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+import { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
+import { PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
+import { PrivacyVerificationEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-verification.entity"
+import { PrivacyVerificationValue } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
+import { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
+import { PrivacyRequestValue } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+
+type RequestFields = ConstructorParameters<typeof PrivacyRequestValue>[0]
+type VerificationFields = ConstructorParameters<typeof PrivacyVerificationValue>[0]
+type ProvisionFields = ConstructorParameters<typeof PrivacyProvisionValue>[0]
 
 export const now = new Date("2027-04-10T01:00:00.000Z")
 export const today = "2027-04-10"
@@ -18,7 +25,7 @@ export function nextId() {
 }
 
 /** 社外の人物からの、受け付けた開示の請求。 */
-export function requestOf(extra: Partial<PrivacyRequestValue> = {}): Readonly<PrivacyRequestValue> {
+export function requestOf(extra: Partial<RequestFields> = {}): RequestFields {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -37,10 +44,7 @@ export function requestOf(extra: Partial<PrivacyRequestValue> = {}): Readonly<Pr
 }
 
 /** 前の版に続く版。 */
-export function nextOf(
-  previous: Readonly<PrivacyRequestValue>,
-  extra: Partial<PrivacyRequestValue>,
-): Readonly<PrivacyRequestValue> {
+export function nextOf(previous: RequestFields, extra: Partial<RequestFields>): RequestFields {
   return {
     ...previous,
     expected_revision: previous.expected_revision + 1,
@@ -52,8 +56,8 @@ export function nextOf(
 /** 請求者の本人確認。 */
 export function verificationOf(
   requestId: string,
-  extra: Partial<PrivacyVerificationValue> = {},
-): Readonly<PrivacyVerificationValue> {
+  extra: Partial<VerificationFields> = {},
+): VerificationFields {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -68,9 +72,7 @@ export function verificationOf(
 }
 
 /** 本人の同意による、提供のたびに作る第三者提供の記録。 */
-export function provisionOf(
-  extra: Partial<PrivacyProvisionValue> = {},
-): Readonly<PrivacyProvisionValue> {
+export function provisionOf(extra: Partial<ProvisionFields> = {}): ProvisionFields {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -95,4 +97,17 @@ export function provisionOf(
 /** 失敗の種類と識別子を取り出す。失敗でなければ受け取った値をそのまま返し、検査で気付けるようにする。 */
 export function failureOf(value: unknown) {
   return value instanceof ApplicationError ? [value.constructor, value.code] : value
+}
+
+/** 送られた内容をそのまま保存した版。途中の状態から始める試験に使う。 */
+export const savedRequestOf = (command: RequestFields) =>
+  PrivacyRequestEntity.from(new PrivacyRequestValue(command))
+
+export const savedVerificationOf = (command: VerificationFields) =>
+  PrivacyVerificationEntity.from(new PrivacyVerificationValue(command))
+
+/** 保存した第三者提供の記録。期限は記録の作り方から決まる値にする。 */
+export function savedProvisionOf(fields: ProvisionFields) {
+  const command = new PrivacyProvisionValue(fields)
+  return PrivacyProvisionEntity.from(command, command.retainUntil)
 }

@@ -9,5 +9,3 @@ export const companyNotificationKindSchema = z.enum([
   "announcement",
   "thanks",
 ])
-
-export type CompanyNotificationKind = z.infer<typeof companyNotificationKindSchema>

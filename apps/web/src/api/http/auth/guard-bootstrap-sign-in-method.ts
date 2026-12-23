@@ -1,6 +1,6 @@
 import { factory } from "@/api/http/factory"
 import { BadRequestError } from "@/lib/errors"
-import { readSignInMethod } from "./sign-in-method"
+import { readSignInMethod } from "./read-sign-in-method"
 
 /** 初期アカウントを、その配備でサインインできない方式では作らない。 */
 export const guardBootstrapSignInMethod = factory.createMiddleware(async (context, next) => {

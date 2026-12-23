@@ -1,8 +1,5 @@
 import { z } from "zod"
 
-/** 記録の種類。案件か工数。 */
-export const projectRecordKindSchema = z.enum(["project", "effort"])
-
 const id = z.uuid()
 
 const name = z.string().trim().min(1).max(200)

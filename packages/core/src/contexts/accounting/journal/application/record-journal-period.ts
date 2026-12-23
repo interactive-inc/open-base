@@ -1,11 +1,11 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { JournalPeriodEntity } from "@open-base/core/accounting/journal/domain/entities/journal-period.entity"
-import { journalPeriodRules } from "@open-base/core/accounting/journal/lib/journal-period-rules"
+import { PeriodChangeValue } from "@open-base/core/accounting/journal/domain/values/period-change.value"
 
 type Deps = Readonly<{
   journalPeriodRepository: JournalPeriodRepository
@@ -44,32 +44,33 @@ export class RecordJournalPeriod {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "accountId", "procedure", "submission"])
+    const command = new PeriodChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      period: props.period,
+      status: props.status,
+      pending: props.pending,
+      change: props.change,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.journalPeriodRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(JournalPeriodEntity.commandOf(loaded.replay.snapshot), command)
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("journal_period_revision_conflict")
     }
 
-    const range = journalPeriodRules.range(props.period)
-
-    if (!range) {
-      return new ConflictError("invalid_journal_period_transition")
-    }
-
-    const confirming = props.change.type === "closed" || props.change.type === "reopened"
-
     const approval =
-      confirming && "application_number" in props.change && loaded.latest && loaded.recordedAt
+      "application_number" in props.change && loaded.latest && loaded.recordedAt
         ? ApprovedSubmission.verify({
             submission: props.submission,
-            author: loaded.latest.requested_by,
+            author: loaded.latest.requestedBy,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
           })
@@ -86,15 +87,13 @@ export class RecordJournalPeriod {
     }
 
     const others = await this.deps.journalPeriodRepository.findOverlapping(
-      range.starts_on,
-      range.ends_on,
+      command.range.starts_on,
+      command.range.ends_on,
     )
 
-    const period = JournalPeriodEntity.change(loaded.latest, command, {
-      accountId: props.accountId,
-      approval,
-      others,
-    })
+    const period = loaded.latest
+      ? loaded.latest.change(command, { accountId: props.accountId, approval, others })
+      : JournalPeriodEntity.open(command, { accountId: props.accountId, others })
 
     if (period instanceof ApplicationError) {
       return period

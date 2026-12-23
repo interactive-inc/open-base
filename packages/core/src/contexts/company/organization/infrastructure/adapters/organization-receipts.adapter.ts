@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import {
   companyBootstrapReceipts,
   companyProfileChangeReceipts,
@@ -45,7 +45,7 @@ export class OrganizationReceiptsAdapter {
       this.c.env.DB,
       sql`INSERT INTO ${companyBootstrapReceipts}
         (command_id, organization_id, actor_account_id, fingerprint, employee_id, organization_revision, declaration_json, source_json, recorded_at)
-        VALUES (${receipt.commandId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${receipt.actorAccountId}, ${receipt.fingerprint},
+        VALUES (${receipt.commandId}, ${CompanyOrganizationIdValue.DEFAULT}, ${receipt.actorAccountId}, ${receipt.fingerprint},
           ${receipt.employeeId}, 3, ${receipt.declarationJson}, ${receipt.sourceJson}, ${receipt.recordedAt})`,
     )
   }

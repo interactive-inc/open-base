@@ -1,13 +1,7 @@
-import { sameJson } from "@open-base/core/lib/utils"
-import {
-  type FixedAssetMethod,
-  depreciationInputRules,
-} from "@open-base/core/accounting/fixed-asset/lib/depreciation-input-rules"
 import { z } from "zod"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
+import { FixedAssetContentValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-content.value"
+import { FixedAssetYearValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-year.value"
 
-export type FixedAssetContent = z.infer<typeof FixedAssetChangeValue.contentSchema>
-type FixedAssetFields = z.infer<typeof FixedAssetChangeValue.fieldsSchema>
 type Props = Readonly<{
   name: string
   category: string
@@ -69,7 +63,130 @@ type Props = Readonly<{
   non_core_lending?: true | undefined
 }>
 
+/**
+ * 固定資産の一つの版。登録の下書き（drafted）、登録（registered）、訂正の申請（correction_requested）と
+ * 訂正（corrected）、除却と売却の申請（disposal_requested）と記録（disposed）、申請の取り下げ（withdrawn）を
+ * `change` で区別する。承認の要る登録と訂正、すべての除却と売却は申請の版を足し、本人以外の承認を受けてから
+ * 記録の版を足す。
+ */
 export class FixedAssetChangeValue {
+  private static readonly id = z.uuid().lowercase()
+  private static readonly date = z.iso.date()
+  private static readonly text = (max: number) => z.string().trim().min(1).max(max)
+
+  /** 円の整数。浮動小数点の端数を持たない。 */
+  private static readonly yen = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+
+  /** Systemの申請と判断の番号。承認を受けた申請だけを使う。 */
+  private static readonly applicationNumber = z.number().int().positive().max(2147483647)
+
+  /**
+   * 他の台帳から移した資産の期首の状態。`on` はこの台帳で最初に償却を記録する事業年度の初日、
+   * `accumulated_yen` はその日までの償却累計額、`revised_base_yen` は200%定率法で改定償却率に
+   * 切り替えた資産の改定取得価額。
+   */
+  private static readonly opening = z.strictObject({
+    on: FixedAssetChangeValue.date,
+    accumulated_yen: FixedAssetChangeValue.yen,
+    revised_base_yen: FixedAssetChangeValue.yen.positive().nullable(),
+  })
+
+  /** 資産の内容。 */
+  private static readonly content = z.strictObject({
+    name: FixedAssetChangeValue.text(200),
+    category: FixedAssetChangeValue.text(100),
+    acquired_on: FixedAssetChangeValue.date,
+    service_started_on: FixedAssetChangeValue.date,
+    acquisition_cost_yen: FixedAssetChangeValue.yen.positive(),
+    /**
+     * 償却の方法と税務上の処理の区分。定額法、200%定率法、3年で均等に損金にする一括償却資産（lump_sum）、
+     * 一度に損金にする少額の資産（immediate）、中小企業者等の特例（immediate_sme）。どれを使うかは導入先が
+     * 判断する。
+     */
+    method: z.enum([
+      "straight_line",
+      "declining_balance",
+      "lump_sum",
+      "immediate",
+      "immediate_sme",
+    ]),
+    /** 導入先が判定した耐用年数。定額法と200%定率法だけが持つ。 */
+    useful_life_years: z.number().int().min(2).max(100).nullable(),
+    /**
+     * 償却資産の申告での資産の種類。建物、土地、無形の資産、自動車税の対象の車両など、申告の対象でない資産は
+     * null にする。判断は導入先が行う。
+     */
+    property_tax_class: z
+      .enum(["structure", "machinery", "vessel", "aircraft", "vehicle", "tools_furniture"])
+      .nullable(),
+    /** Companyの組織の単位。登録と訂正の時に今日あることを確かめる。 */
+    organization_unit_id: FixedAssetChangeValue.id.nullable(),
+    /** 所在の市町村と、その中の場所。償却資産の申告は市町村ごとに分ける。 */
+    location: z.strictObject({
+      municipality: FixedAssetChangeValue.text(100),
+      detail: FixedAssetChangeValue.text(200).nullable(),
+    }),
+    opening: FixedAssetChangeValue.opening.nullable(),
+    /**
+     * 貸付け（主要な事業として行われるものを除く。）の用に供した資産。2022年4月1日以後に取得したものは、
+     * 少額の資産、一括償却資産、中小企業者等の特例から外れる。あたるかは導入先が判断し、あたらなければ省く。
+     */
+    non_core_lending: z.literal(true).optional(),
+  })
+
+  /** 除却（disposed）か売却（sold）。日付、売却額、理由と、償却を締める事業年度を持つ。 */
+  private static readonly disposal = z.strictObject({
+    kind: z.enum(["disposed", "sold"]),
+    on: FixedAssetChangeValue.date,
+    fiscal_year: z
+      .strictObject({ starts_on: FixedAssetChangeValue.date, ends_on: FixedAssetChangeValue.date })
+      .refine((year) => FixedAssetYearValue.isFiscalYear(year), "invalid fiscal year"),
+    proceeds_yen: FixedAssetChangeValue.yen,
+    reason: FixedAssetChangeValue.text(1000),
+  })
+
+  private static readonly change = z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("drafted") }),
+    z.strictObject({
+      type: z.literal("registered"),
+      application_number: FixedAssetChangeValue.applicationNumber.nullable(),
+    }),
+    z.strictObject({ type: z.literal("correction_requested") }),
+    z.strictObject({
+      type: z.literal("corrected"),
+      application_number: FixedAssetChangeValue.applicationNumber.nullable(),
+    }),
+    z.strictObject({ type: z.literal("disposal_requested") }),
+    z.strictObject({
+      type: z.literal("disposed"),
+      application_number: FixedAssetChangeValue.applicationNumber,
+    }),
+    z.strictObject({ type: z.literal("withdrawn") }),
+  ])
+
+  private static readonly CARRIES = {
+    drafted: "none",
+    registered: "none",
+    correction_requested: "correction",
+    corrected: "none",
+    disposal_requested: "disposal",
+    disposed: "disposal",
+    withdrawn: "none",
+  } as const
+
+  private static readonly schema = FixedAssetChangeValue.content
+    .extend({
+      id: FixedAssetChangeValue.id,
+      expected_revision: z.number().int().min(0).max(2147483646),
+      /** 承認を待つ訂正の内容。訂正の申請の版だけが持つ。 */
+      correction: FixedAssetChangeValue.content.nullable(),
+      /** 除却と売却の内容。申請の版と記録の版が持つ。 */
+      disposal: FixedAssetChangeValue.disposal.nullable(),
+      change: FixedAssetChangeValue.change,
+      reason: FixedAssetChangeValue.text(1000),
+    })
+    .refine((value) => FixedAssetChangeValue.isWellFormed(value), "invalid fixed asset")
+
   readonly name
   readonly category
   readonly acquired_on
@@ -117,204 +234,29 @@ export class FixedAssetChangeValue {
     Object.freeze(this)
   }
 
-  private static readonly id = z.uuid().lowercase()
-  private static readonly date = z.iso.date()
-  private static readonly text = (max: number) => z.string().trim().min(1).max(max)
-
-  /** 円の整数。浮動小数点の端数を持たない。 */
-  static readonly yenSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-
-  /** 申請番号。Systemの申請と判断の番号で、承認を受けた申請だけを使う。 */
-  static readonly applicationNumberSchema = z.number().int().positive().max(2147483647)
-
-  /** 耐用年数で償却し、帳簿価額に備忘価額を残す方法。 */
-  static readonly usesUsefulLife = (method: FixedAssetMethod) =>
-    method === "straight_line" || method === "declining_balance"
-
-  /**
-   * 償却資産の申告での資産の種類。構築物、機械及び装置、船舶、航空機、車両及び運搬具、工具器具備品。
-   * 建物、土地、無形の資産、自動車税の対象の車両など申告の対象でない資産は null にする。判断は導入先が行う。
-   */
-  static readonly PROPERTY_TAX_CLASSES = [
-    "structure",
-    "machinery",
-    "vessel",
-    "aircraft",
-    "vehicle",
-    "tools_furniture",
-  ] as const
-
-  /** 事業年度。仕訳と帳簿の年度と同じく、月の初日に始まり月の末日に終わる1か月から12か月。 */
-  static readonly fiscalYearSchema = z
-    .strictObject({ starts_on: FixedAssetChangeValue.date, ends_on: FixedAssetChangeValue.date })
-    .refine((year) => fixedAssetMonthRules.fiscalYearRange(year) !== null, "invalid fiscal year")
-
-  /**
-   * 他の台帳から移した資産の期首の状態。`on` はこの台帳で最初に償却を記録する事業年度の初日、
-   * `accumulated_yen` はその日までの償却累計額、`revised_base_yen` は200%定率法で改定償却率に
-   * 切り替えた資産の改定取得価額。
-   */
-  static readonly openingSchema = z.strictObject({
-    on: FixedAssetChangeValue.date,
-    accumulated_yen: FixedAssetChangeValue.yenSchema,
-    revised_base_yen: FixedAssetChangeValue.yenSchema.positive().nullable(),
-  })
-
-  /** 資産の内容。訂正は内容を変えた新しい版にする。 */
-  static readonly contentSchema = z.strictObject({
-    name: FixedAssetChangeValue.text(200),
-    category: FixedAssetChangeValue.text(100),
-    acquired_on: FixedAssetChangeValue.date,
-    service_started_on: FixedAssetChangeValue.date,
-    acquisition_cost_yen: FixedAssetChangeValue.yenSchema.positive(),
-    method: z.enum(depreciationInputRules.FIXED_ASSET_METHODS),
-    /** 導入先が判定した耐用年数。定額法と200%定率法だけが持つ。 */
-    useful_life_years: z.number().int().min(2).max(100).nullable(),
-    property_tax_class: z.enum(FixedAssetChangeValue.PROPERTY_TAX_CLASSES).nullable(),
-    /** Companyの組織の単位。登録と訂正の時に今日あることを確かめる。 */
-    organization_unit_id: FixedAssetChangeValue.id.nullable(),
-    /** 所在の市町村と、その中の場所。償却資産の申告は市町村ごとに分ける。 */
-    location: z.strictObject({
-      municipality: FixedAssetChangeValue.text(100),
-      detail: FixedAssetChangeValue.text(200).nullable(),
-    }),
-    opening: FixedAssetChangeValue.openingSchema.nullable(),
-    /**
-     * 貸付け（主要な事業として行われるものを除く。）の用に供した資産。2022年4月1日以後に取得したものは、
-     * 少額の資産、一括償却資産、中小企業者等の特例から外れる。あたるかは導入先が判断し、あたらなければ省く。
-     */
-    non_core_lending: z.literal(true).optional(),
-  })
-
-  /** 内容の中で償却の計算が依る項目。変えると承認と償却の記録の確認が要る。 */
-  static readonly BASIS_KEYS = [
-    "acquired_on",
-    "service_started_on",
-    "acquisition_cost_yen",
-    "method",
-    "useful_life_years",
-    "opening",
-    "non_core_lending",
-  ] as const satisfies readonly (keyof FixedAssetContent)[]
-
-  /** 償却を記録した後は変えない項目。過去の記録がこの値で計算されている。 */
-  static readonly FIXED_AFTER_DEPRECIATION_KEYS = [
-    "acquired_on",
-    "service_started_on",
-    "method",
-    "opening",
-  ] as const satisfies readonly (keyof FixedAssetContent)[]
-
-  /** 除却（disposed）か売却（sold）。日付、売却額、理由と、償却を締める事業年度を持つ。 */
-  static readonly disposalSchema = z.strictObject({
-    kind: z.enum(["disposed", "sold"]),
-    on: FixedAssetChangeValue.date,
-    fiscal_year: FixedAssetChangeValue.fiscalYearSchema,
-    proceeds_yen: FixedAssetChangeValue.yenSchema,
-    reason: FixedAssetChangeValue.text(1000),
-  })
-
-  private static readonly change = z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal("drafted") }),
-    z.strictObject({
-      type: z.literal("registered"),
-      application_number: FixedAssetChangeValue.applicationNumberSchema.nullable(),
-    }),
-    z.strictObject({ type: z.literal("correction_requested") }),
-    z.strictObject({
-      type: z.literal("corrected"),
-      application_number: FixedAssetChangeValue.applicationNumberSchema.nullable(),
-    }),
-    z.strictObject({ type: z.literal("disposal_requested") }),
-    z.strictObject({
-      type: z.literal("disposed"),
-      application_number: FixedAssetChangeValue.applicationNumberSchema,
-    }),
-    z.strictObject({ type: z.literal("withdrawn") }),
-  ])
-
-  static readonly fieldsSchema = FixedAssetChangeValue.contentSchema.extend({
-    id: FixedAssetChangeValue.id,
-    expected_revision: z.number().int().min(0).max(2147483646),
-    /** 承認を待つ訂正の内容。訂正の申請の版だけが持つ。 */
-    correction: FixedAssetChangeValue.contentSchema.nullable(),
-    /** 除却と売却の内容。申請の版と記録の版が持つ。 */
-    disposal: FixedAssetChangeValue.disposalSchema.nullable(),
-    change: FixedAssetChangeValue.change,
-    reason: FixedAssetChangeValue.text(1000),
-  })
-
-  /** 内容の中で成り立つ規則。供用の日は取得日より前にならず、耐用年数と期首の状態は方法に合う。 */
-  static isWellFormedContent(this: void, value: FixedAssetContent) {
-    const lives = FixedAssetChangeValue.usesUsefulLife(value.method)
-
-    return (
-      value.acquired_on <= value.service_started_on &&
-      (value.useful_life_years !== null) === lives &&
-      (value.opening === null ||
-        (lives &&
-          value.opening.on > value.service_started_on &&
-          value.opening.on.endsWith("-01") &&
-          value.opening.accumulated_yen < value.acquisition_cost_yen &&
-          (value.opening.revised_base_yen === null || value.method === "declining_balance")))
-    )
-  }
-
-  private static readonly CARRIES = {
-    drafted: "none",
-    registered: "none",
-    correction_requested: "correction",
-    corrected: "none",
-    disposal_requested: "disposal",
-    disposed: "disposal",
-    withdrawn: "none",
-  } as const
-
   /** 版の変更が持つ訂正と除却の内容が揃い、除却の日が供用の日より後で事業年度に入るか。 */
-  static isWellFormed(this: void, value: FixedAssetFields) {
+  static isWellFormed(this: void, value: Props) {
     const carries = FixedAssetChangeValue.CARRIES[value.change.type]
 
     return (
-      FixedAssetChangeValue.isWellFormedContent(value) &&
-      (value.correction === null || FixedAssetChangeValue.isWellFormedContent(value.correction)) &&
+      FixedAssetContentValue.isWellFormed(value) &&
+      (value.correction === null || FixedAssetContentValue.isWellFormed(value.correction)) &&
       (value.correction !== null) === (carries === "correction") &&
       (value.disposal !== null) === (carries === "disposal") &&
       (value.disposal === null ||
         (value.disposal.on >= value.service_started_on &&
-          fixedAssetMonthRules.inFiscalYear(value.disposal.fiscal_year, value.disposal.on)))
+          value.disposal.fiscal_year.starts_on <= value.disposal.on &&
+          value.disposal.on <= value.disposal.fiscal_year.ends_on))
     )
   }
 
-  /**
-   * 固定資産の一つの版。登録の下書き（drafted）、登録（registered）、訂正の申請（correction_requested）と
-   * 訂正（corrected）、除却と売却の申請（disposal_requested）と記録（disposed）、申請の取り下げ（withdrawn）を
-   * `change` で区別する。承認の要る登録と訂正、すべての除却と売却は申請の版を足し、本人以外の承認を受けてから
-   * 記録の版を足す。
-   */
-  static readonly schema = FixedAssetChangeValue.fieldsSchema.refine(
-    FixedAssetChangeValue.isWellFormed,
-    "invalid fixed asset",
-  )
-
-  /** 内容だけを取り出す。 */
-  static contentOf(value: FixedAssetContent): FixedAssetContent {
-    return FixedAssetChangeValue.contentSchema.parse(
-      Object.fromEntries(
-        Object.keys(FixedAssetChangeValue.contentSchema.shape).map((key) => [
-          key,
-          Reflect.get(value, key),
-        ]),
-      ),
-    )
+  /** この版の資産の内容。 */
+  get content() {
+    return new FixedAssetContentValue(this)
   }
 
-  static readonly sameContent = (left: FixedAssetContent, right: FixedAssetContent) =>
-    sameJson(FixedAssetChangeValue.contentOf(left), FixedAssetChangeValue.contentOf(right))
-
-  /** 指定した項目のどれかが違うか。 */
-  static readonly differs = (
-    left: FixedAssetContent,
-    right: FixedAssetContent,
-    keys: readonly (keyof FixedAssetContent)[],
-  ) => keys.some((key) => !sameJson(left[key], right[key]))
+  /** 承認を待つ訂正の内容。訂正の申請の版でなければ null。 */
+  get correctedContent() {
+    return this.correction && new FixedAssetContentValue(this.correction)
+  }
 }

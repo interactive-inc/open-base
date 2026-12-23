@@ -2,13 +2,15 @@ import type { CompanyChangeRepository } from "@open-base/core/company/change/inf
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PersonChangeEntity } from "@open-base/core/company/change/domain/entities/person-change.entity"
-import { type CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
   CompanyResourceValidationError,
   CompanyForbiddenError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
+import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 type Result =
   | CompanyResourceWriteResult
@@ -24,9 +26,9 @@ type Props = Readonly<{
   commandId: string
   expectedRevision: number
   recordedAt: number
-  evidenceReferences?: CompanyChangeInput["evidenceReferences"]
-  corrections?: CompanyChangeInput["corrections"]
-  resources: CompanyChangeInput["resources"]
+  evidenceReferences?: ReadonlyArray<EvidenceReference>
+  corrections?: ReadonlyArray<CompanyResourceCorrection>
+  resources: ReadonlyArray<CompanyResourceDraft>
   actor: CompanyActorValue
 }>
 

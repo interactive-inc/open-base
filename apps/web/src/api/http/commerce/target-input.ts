@@ -1,11 +1,16 @@
 import { z } from "zod"
 
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
 const id = z.uuid().lowercase()
+
 const revision = z.number().int().min(1).max(2147483647)
+
 const expectedRevision = z.number().int().min(0).max(2147483646)
+
 /** 理由。省ける。書いたときは版に残す。 */
 const reason = z.string().trim().min(1).max(1000).optional()
+
 const unique = (values: readonly string[]) => new Set(values).size === values.length
 
 /** 一つの目標に指定できる閲覧者の上限。 */
@@ -52,39 +57,9 @@ const fieldsSchema = z.strictObject({
   action: z.enum(["register", "amend", "cancel"]),
   reason: reason,
 })
+
 const isWellFormed = (value: { starts_on: string; ends_on: string }) =>
   value.starts_on <= value.ends_on
 
 /** 営業目標の一つの版。登録、変更、取消を `action` で区別する。 */
 export const targetInputSchema = fieldsSchema.refine(isWellFormed, "invalid target")
-
-/** 段階ごとの確度。0から100の整数の百分率。 */
-const rate = z.number().int().min(0).max(100)
-const ratesSchema = z.strictObject({
-  lead: rate,
-  qualified: rate,
-  negotiating: rate,
-})
-
-/**
- * 期間の確度の一つの版。期間は一つの確度に一つで、登録した後は変えない。見通しは目標と同じ期間の確度の最新の版を使う。
- */
-export const targetProbabilityInputSchema = z
-  .strictObject({
-    id: id,
-    expected_revision: expectedRevision,
-    starts_on: date,
-    ends_on: date,
-    rates: ratesSchema,
-    action: z.enum(["define", "revise"]),
-    reason: reason,
-  })
-  .refine((value) => value.starts_on <= value.ends_on, "invalid period")
-
-/** 見込みの写しを取る指示。写す目標の最新の版を指定し、古い版を前提にした写しは競合として拒否する。 */
-export const targetSnapshotInputSchema = z.strictObject({
-  id: id,
-  target_id: id,
-  target_revision: revision,
-  reason: reason,
-})

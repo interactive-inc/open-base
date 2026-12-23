@@ -1,5 +1,8 @@
 import { z } from "zod"
-import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const text = (max: number) => z.string().trim().min(1).max(max)
 
 /**
  * 利益相反による除外の根拠。担当者が自分を外すと申し出た（`self_declared`）か、ほかの担当者が記録した（`recorded`）か。
@@ -13,13 +16,13 @@ const WHISTLEBLOWING_EXCLUSION_BASES = ["self_declared", "recorded"] as const
  * 取り消せず、取り消すのは外された本人でない担当者だけ。理由は担当者だけが読み、通報の監査には残さない。
  */
 const schema = z.strictObject({
-  id: whistleblowingFieldsRules.id,
-  expected_revision: whistleblowingFieldsRules.revision,
-  report_id: whistleblowingFieldsRules.id,
-  employee_id: whistleblowingFieldsRules.id,
+  id,
+  expected_revision: revision,
+  report_id: id,
+  employee_id: id,
   basis: z.enum(WHISTLEBLOWING_EXCLUSION_BASES),
   status: z.enum(["excluded", "lifted"]),
-  reason: whistleblowingFieldsRules.text(1000),
+  reason: text(1000),
 })
 
 type Props = Readonly<{

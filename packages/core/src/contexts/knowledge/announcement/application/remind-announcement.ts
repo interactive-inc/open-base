@@ -3,9 +3,6 @@ import type { AnnouncementRepository } from "@open-base/core/knowledge/announcem
 import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import type { AnnouncementReminderRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { AnnouncementAcknowledgmentService } from "@open-base/core/knowledge/announcement/domain/services/announcement-acknowledgment.service"
-
-const announcementAcknowledgmentService = new AnnouncementAcknowledgmentService()
 
 type Deps = Readonly<{
   announcementsRepository: AnnouncementRepository
@@ -56,7 +53,7 @@ export class RemindAnnouncement {
         .map((item) => item.employee_id),
     )
 
-    const recipients = announcementAcknowledgmentService.pendingRecipients(latest.snapshot, {
+    const recipients = latest.pendingRecipients({
       revision: props.revision,
       today: props.today,
       acknowledged,
@@ -77,7 +74,7 @@ export class RemindAnnouncement {
       {
         key: props.key,
         today: props.today,
-        title: latest.snapshot.title,
+        title: latest.version.title,
       },
     )
   }

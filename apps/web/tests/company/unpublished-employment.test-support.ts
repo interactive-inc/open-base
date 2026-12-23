@@ -1,6 +1,6 @@
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 
 type Props = Readonly<{
   employeeId: string
@@ -39,10 +39,7 @@ export async function prepareUnpublishedEmployment(
     throw summary
   }
   const fingerprint = await ProposalDigestValue.create(summary)
-  if (fingerprint instanceof Error) {
-    throw fingerprint
-  }
-  const actionId = companyId.generateCompanyId("initial-employment", fingerprint.toString())
+  const actionId = CompanyIdValue.derive("initial-employment", fingerprint.value)
   const recordedAt = Math.floor(props.occurredAt.getTime() / 1000)
 
   return [
@@ -58,7 +55,7 @@ export async function prepareUnpublishedEmployment(
         recordedAt,
         props.actorAccountId,
         props.operationId,
-        fingerprint.toString(),
+        fingerprint.value,
         summary.toString(),
       ),
     database
@@ -72,7 +69,7 @@ export async function prepareUnpublishedEmployment(
        recorded_by_action_id, recorded_at)
       VALUES (?1, 1, ?2, ?3, ?4, ?5, NULL, 0, ?6, ?7)`)
       .bind(
-        companyId.generateCompanyId("initial-status", fingerprint.toString()),
+        CompanyIdValue.derive("initial-status", fingerprint.value),
         props.employmentId,
         props.employeeId,
         props.status,

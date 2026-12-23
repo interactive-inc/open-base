@@ -1,5 +1,4 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { RegistrationOnService } from "@open-base/core/accounting/tax/domain/services/registration-on.service"
 import { TaxProfileRepository } from "@open-base/core/accounting/tax/infrastructure/repositories/tax-profile.repository"
 
 /**
@@ -13,11 +12,16 @@ export class TaxRegistrations {
     Object.freeze(this)
   }
 
-  /** 自社の登録情報。登録番号、課税事業者か、請求書の端数処理。 */
+  /** 自社の登録情報の版と、請求書の端数処理。 */
   async self() {
     const found = await this.repository.findCurrent("self")
 
-    return found ? { profile: { id: found.id, revision: found.revision }, ...found.snapshot } : null
+    return found
+      ? {
+          profile: { id: found.id, revision: found.revision },
+          invoice_rounding: found.version.invoice_rounding,
+        }
+      : null
   }
 
   /**
@@ -31,16 +35,11 @@ export class TaxRegistrations {
       return null
     }
 
-    const registration = new RegistrationOnService().registrationOn(
-      found.snapshot.registrations,
-      on,
-    )
-
     return {
       profile: { id: found.id, revision: found.revision },
-      name: found.snapshot.name,
-      registration_number: registration?.number ?? null,
-      invoice_rounding: found.snapshot.invoice_rounding,
+      name: found.version.name,
+      registration_number: found.version.registrationOn(on)?.number ?? null,
+      invoice_rounding: found.version.invoice_rounding,
     }
   }
 
@@ -51,14 +50,12 @@ export class TaxRegistrations {
   async supplierOn(counterpartyId: string, on: string) {
     const found = await this.repository.findCurrent(`counterparty:${counterpartyId}`)
 
-    const registration = found
-      ? new RegistrationOnService().registrationOn(found.snapshot.registrations, on)
-      : null
+    const registration = found?.version.registrationOn(on) ?? null
 
     return {
       supplier: registration ? ("registered" as const) : ("unregistered" as const),
       registration,
-      confirmation: found?.snapshot.confirmation ?? null,
+      confirmation: found?.version.confirmation ?? null,
       profile: found ? { id: found.id, revision: found.revision } : null,
     }
   }

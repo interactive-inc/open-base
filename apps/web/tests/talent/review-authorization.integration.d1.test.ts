@@ -14,7 +14,7 @@ import { SystemD1ProcedureDelegationAdapter } from "@open-base/core/system/workf
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { ReviewReadAuthorityAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-read-authority.adapter"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
 
 type Fixture = Awaited<ReturnType<typeof reviewHttpFixture>>
@@ -197,7 +197,7 @@ test("本人・評価者・無関係な利用者・全社閲覧者・管理者�
 /** 従業員番号を公開Company経由で訂正し、資格の変化を実データとして作る。 */
 async function employeeCode(fixture: Fixture, index: number, code: string) {
   const employees = await new RevisionFixture({ database: fixture.database }).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employee"],
     ids: [fixture.people[index]!.employeeId],
   })
@@ -368,10 +368,15 @@ test("期間作成が確定して応答だけ失敗しても、資格喪失後�
   const id = crypto.randomUUID()
   const input = { ...fixture.cycleInput, id }
   const cycle = ReviewCycleEntity.create({
-    ...fixture.cycle,
     id,
-    goals_procedure_key: `review_${id.replaceAll("-", "")}_goals`,
-    evaluation_procedure_key: `review_${id.replaceAll("-", "")}_evaluation`,
+    name: fixture.cycle.name,
+    startsOn: fixture.cycle.startsOn,
+    endsOn: fixture.cycle.endsOn,
+    evaluationPolicy: fixture.cycle.evaluationPolicy,
+    createdByAccountId: fixture.cycle.createdByAccountId,
+    createdAt: fixture.cycle.createdAt,
+    goalsProcedureKey: `review_${id.replaceAll("-", "")}_goals`,
+    evaluationProcedureKey: `review_${id.replaceAll("-", "")}_evaluation`,
   })
   if (cycle instanceof ApplicationError) {
     throw cycle

@@ -2,26 +2,29 @@ import { ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
 import { ShareholderLinkRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-link.repository"
-import { type ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
+import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
 import { expect, test } from "vitest"
 import { RecordShareholderLink } from "@open-base/core/governance/shareholder/application/record-shareholder-link"
+import { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
 import type { ShareholderLinkEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-link.entity"
 import {
   nextId,
   shareholderOf,
 } from "@open-base/core/governance/shareholder/test/shareholder.test-support"
 
-function fake(shareholder: Readonly<ShareholderChangeValue> | null) {
+function fake(shareholder: ReturnType<typeof shareholderOf> | null) {
   const saved: ShareholderLinkEntity[] = []
   const context = {
     shareholdersRepository: repositoryFake(ShareholderRepository, {
-      readLatest: async () => shareholder,
+      readLatest: async () =>
+        shareholder &&
+        new ShareholderEntity({ version: new ShareholderChangeValue(shareholder), recorded: null }),
     }),
     linksRepository: repositoryFake(ShareholderLinkRepository, {
       load: async () => ({ replay: null, latest: null }),
       save: async (link: ShareholderLinkEntity) => {
         saved.push(link)
-        return { id: link.shareholderId, revision: 1 }
+        return { id: link.id, revision: 1 }
       },
     }),
   }

@@ -10,9 +10,10 @@ import { incidentsOf } from "@open-base/core/compliance/incident/test/applicatio
 import type { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
 import {
   entryOf,
+  failureOf,
   incidentOf,
   now,
-  failureOf,
+  savedEntryOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const incident = incidentOf({ expected_revision: 1 })
@@ -20,22 +21,28 @@ const incident = incidentOf({ expected_revision: 1 })
 function fake(
   state: {
     incident?: IncidentChange | null
-    replay?: { snapshot: IncidentEntryChange; revision: number }
+    replay?: IncidentEntryChange
     existing?: IncidentEntryChange
     corrected?: IncidentEntryChange
   } = {},
 ) {
-  const saved: IncidentEntryEntity[] = []
+  const saved: { incidentId: string; incidentRevision: number }[] = []
   const context = {
     incidentsRepository: repositoryFake(
       IncidentRepository,
       incidentsOf(state.incident === undefined ? incident : state.incident),
     ),
     entriesRepository: repositoryFake(IncidentEntryRepository, {
-      load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
-      readCorrected: async () => ({ corrected: state.corrected, alreadyCorrected: false }),
-      save: async (entry: IncidentEntryEntity) => {
-        saved.push(entry)
+      load: async () => ({
+        replay: state.replay ? savedEntryOf(state.replay) : null,
+        existing: state.existing ? savedEntryOf(state.existing) : null,
+      }),
+      readCorrected: async () => ({
+        corrected: state.corrected && savedEntryOf(state.corrected),
+        alreadyCorrected: false,
+      }),
+      save: async (entry: IncidentEntryEntity, _key: string, incidentRevision: number) => {
+        saved.push({ incidentId: entry.incidentId, incidentRevision })
         return { id: entry.id, revision: 1 }
       },
     }),
@@ -97,7 +104,7 @@ test("訂正は元の記録を読んで同じ種類か確かめ、再送は記�
       }),
     ),
   ).toEqual([ConflictError, "incident_correction_kind_mismatch"])
-  const replayed = fake({ replay: { snapshot: original, revision: 1 } })
+  const replayed = fake({ replay: original })
   expect(
     await new AppendIncidentEntry(unitContext, replayed.context).execute({
       ...original,

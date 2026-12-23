@@ -1,19 +1,19 @@
+import { machineSessionFactory } from "@/api/http/system/machine-session-factory"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/login-rate-limit.adapter"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-machine-credential.repository"
-import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/system-access-token-issuer"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import {
   SystemAuthenticationRateLimitedError,
   SystemCredentialsInvalidError,
   SystemPrincipalUnavailableError,
 } from "@/api/http/system/errors"
 import { zValidator } from "@hono/zod-validator"
-import { machineSessionFactory } from "@/api/http/system/system-factory"
 import { z } from "zod"
 
 // @authorization public - bodyの機械credentialを検証して短命access tokenだけを発行する
@@ -44,8 +44,7 @@ export const POST = machineSessionFactory.createHandlers(
     if (gate.limited) {
       throw new SystemAuthenticationRateLimitedError()
     }
-    const systemPrincipalSecretService = new SystemPrincipalSecretService()
-    const secretHash = await systemPrincipalSecretService.hashRawSecret(body.secret)
+    const secretHash = await new SystemSecretValue({ value: body.secret }).hash()
     if (secretHash instanceof Error) {
       throw new SystemPrincipalUnavailableError(secretHash)
     }
@@ -62,9 +61,9 @@ export const POST = machineSessionFactory.createHandlers(
       secretHash,
       now,
       (accountId) => {
-        const event = createAuditEvent(systemContext.var.uuid(), {
+        const event = SystemAuditEventValue.create(systemContext.var.uuid(), {
           actorAccountId: accountId,
-          action: SYSTEM_AUDIT_ACTIONS.authMachineTokenIssued,
+          action: new SystemAuditActionValue({ name: "authMachineTokenIssued" }).value,
           targetType: "system:machine_credential",
           targetId: body.credential_id,
           outcome: "succeeded",
@@ -90,11 +89,11 @@ export const POST = machineSessionFactory.createHandlers(
     }
 
     await rateLimit.resetForIdentifier({ identifier: body.credential_id })
-    const systemAccessTokenIssuer = new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "")
-    const accessToken = await systemAccessTokenIssuer.issue({
+    const accessToken = await new SystemAccessTokenAdapter(systemContext).issue({
       accountId: authentication.accountId,
       tokenVersion: authentication.tokenVersion,
       machineCredentialId: authentication.credentialId,
+      secret: context.env.JWT_SECRET ?? "",
       now,
     })
     if (accessToken instanceof Error) {

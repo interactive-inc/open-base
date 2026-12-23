@@ -1,7 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { SystemConnectorRepository } from "@open-base/core/system/integration/infrastructure/repositories/system-connector.repository"
-import type { IntegrationAuditEffect } from "@open-base/core/system/integration/lib/integration-audit-effect"
 import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
 
 type Deps = Readonly<{ connectors: SystemConnectorRepository }>
@@ -16,8 +15,8 @@ type Props = Readonly<{
   revision: 1
   createdAt: Date
   updatedAt: Date
-  /** 記録と同じバッチで保存する監査。 */
-  auditStatements: ReadonlyArray<IntegrationAuditEffect>
+  /** 入口が作った監査の書き込み。記録と同じバッチで保存し、ここでは中身を読まない。 */
+  auditStatements: NonNullable<Parameters<SystemConnectorRepository["write"]>[1]>
 }>
 
 /** 検証済みConnector定義をidempotentに作成する。 */

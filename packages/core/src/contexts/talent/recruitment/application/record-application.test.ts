@@ -1,19 +1,13 @@
-import {
-  ApplicationError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "@open-base/core/lib/errors"
+import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ApplicationRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/application.repository"
 import { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
 import { expect, test } from "vitest"
 import { RecordApplication } from "@open-base/core/talent/recruitment/application/record-application"
-import {
-  ApplicationEntity,
-  type ApplicationSnapshot,
-} from "@open-base/core/talent/recruitment/domain/entities/application.entity"
-import type { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
+import { ApplicationEntity } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
+import { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
+import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
+import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import {
   applied,
   next,
@@ -29,11 +23,10 @@ const session = {
   isHandoverEmployeeKnown: true,
 }
 
-function fake(state: {
-  replay?: { snapshot: ApplicationSnapshot; revision: number }
-  latest?: ApplicationSnapshot
-}) {
-  const saved: ApplicationSnapshot[] = []
+const opened = new PostingEntity({ version: new PostingChangeValue(posting) })
+
+function fake(state: { replay?: ApplicationEntity; latest?: ApplicationEntity }) {
+  const saved: ApplicationEntity[] = []
   const context = {
     applicationsRepository: repositoryFake(ApplicationRepository, {
       load: async () => ({
@@ -42,34 +35,30 @@ function fake(state: {
         recordedAt: state.latest ? "2026-06-01T00:00:00Z" : null,
       }),
       save: async (application: ApplicationEntity) => {
-        saved.push(toApplicationRecord(application))
-        return { id: application.id, revision: application.baseRevision + 1 }
+        saved.push(application)
+        return { id: application.id, revision: application.revision }
       },
     }),
     postingsRepository: repositoryFake(PostingRepository, {
-      read: async (id: string) =>
-        id === posting.id ? { latest: { snapshot: posting, revision: 1 }, shown: posting } : null,
+      read: async (id: string) => (id === posting.id ? { latest: opened, shown: opened } : null),
     }),
   }
   return { context, saved }
 }
 
-function snapshotOf(
-  previous: ApplicationSnapshot | null,
-  command: Readonly<ApplicationChangeValue>,
-) {
-  const result = ApplicationEntity.change(previous, command, {
-    accountId: crypto.randomUUID(),
-    employeeId: selector,
-    posting: { snapshot: posting, revision: 1 },
-    shown: posting,
+/** 保存済みの応募の版。 */
+const entityOf = (
+  fields: ConstructorParameters<typeof ApplicationChangeValue>[0],
+  derived: Partial<ConstructorParameters<typeof ApplicationEntity>[0]> = {},
+) =>
+  new ApplicationEntity({
+    version: new ApplicationChangeValue(fields),
+    proposedBy: null,
     approval: null,
+    conditionDifferences: null,
+    eraseDueOn: null,
+    ...derived,
   })
-  if (result instanceof ApplicationError) {
-    throw result
-  }
-  return toApplicationRecord(result)
-}
 
 test("選考に関わる人は応募を受け付けられる", async () => {
   const { context, saved } = fake({})
@@ -109,8 +98,7 @@ test("選考に関わらない人と、無い求人の応募を保存しない",
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容の違いと古い版を拒否する", async () => {
-  const snapshot = snapshotOf(null, applied)
-  const { context, saved } = fake({ replay: { snapshot, revision: 1 } })
+  const { context, saved } = fake({ replay: entityOf(applied) })
   expect(
     await new RecordApplication(unitContext, context).execute({
       ...applied,
@@ -129,7 +117,9 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
       ...session,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
-  const stale = fake({ latest: { ...snapshot, expected_revision: 1 } })
+  const stale = fake({
+    latest: entityOf({ ...applied, expected_revision: 1, change: { type: "evaluated" } }),
+  })
   expect(
     await new RecordApplication(unitContext, stale.context).execute({
       ...next(applied, { type: "advanced" }, { stage: "Interview" }),
@@ -141,20 +131,25 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容の違�
 })
 
 test("引き渡しは従業員台帳にいる従業員だけを指せる", async () => {
-  const accepted: ApplicationSnapshot = {
-    ...snapshotOf(null, applied),
-    expected_revision: 4,
-    status: "accepted",
-    stage: "Final interview",
-    offer: { conditions: posting.conditions, starts_on: "2026-10-01", response_due_on: null },
-    response: { answer: "accepted", responded_on: "2026-07-10" },
-    change: { type: "responded" },
-    proposed_by: crypto.randomUUID(),
-    approval: { application_number: 1, offer_revision: 3 },
-    condition_differences: [],
-  }
+  const accepted = entityOf(
+    {
+      ...applied,
+      expected_revision: 4,
+      status: "accepted",
+      stage: "Final interview",
+      offer: { conditions: posting.conditions, starts_on: "2026-10-01", response_due_on: null },
+      response: { answer: "accepted", responded_on: "2026-07-10" },
+      change: { type: "responded" },
+    },
+    {
+      proposedBy: crypto.randomUUID(),
+      approval: { application_number: 1, offer_revision: 3 },
+      conditionDifferences: [],
+    },
+  )
+
   const handover = next(
-    accepted,
+    accepted.version,
     { type: "handed_over" },
     {
       status: "handed_over",
@@ -182,28 +177,3 @@ test("引き渡しは従業員台帳にいる従業員だけを指せる", async
     revision: 6,
   })
 })
-
-function toApplicationRecord(value: ApplicationEntity) {
-  return {
-    id: value.id,
-    expected_revision: value.baseRevision,
-    posting_id: value.postingId,
-    posting_revision: value.postingRevision,
-    candidate_id: value.candidateId,
-    candidate: value.candidate,
-    applied_on: value.appliedOn,
-    stage: value.stage,
-    status: value.status,
-    evaluations: value.evaluations,
-    offer: value.offer,
-    response: value.response,
-    closed_on: value.closedOn,
-    handover: value.handover,
-    change: value.change,
-    reason: value.reason,
-    proposed_by: value.proposedBy,
-    approval: value.approval,
-    condition_differences: value.conditionDifferences,
-    erase_due_on: value.eraseDueOn,
-  }
-}

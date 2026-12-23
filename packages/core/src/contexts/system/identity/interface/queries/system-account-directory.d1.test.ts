@@ -1,12 +1,14 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { describe, expect, vi, test } from "vitest"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const schema = `
   CREATE TABLE system_accounts (

@@ -6,8 +6,6 @@ import {
 } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
-import { type HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
-import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
 import { expect, test } from "vitest"
 import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
 import { testSealer } from "@open-base/core/safety/health/test/application.test-support"
@@ -16,23 +14,21 @@ import {
   checkupOf,
   interviewOf,
   resultOf,
+  savedRecordOf,
   today,
 } from "@open-base/core/safety/health/test/health.test-support"
 
 function fake(
   state: {
-    current?: HealthRecord
-    replay?: { snapshot: HealthRecord; revision: number }
+    current?: HealthRecordEntity
+    replay?: HealthRecordEntity
     round?: boolean
   } = {},
 ) {
   const saved: string[] = []
   const records = {
     load: async () => state.replay ?? null,
-    readState: async () =>
-      state.current
-        ? { record: state.current, revision: state.current.expected_revision + 1 }
-        : null,
+    readState: async () => state.current ?? null,
     hasOpenRound: async () => state.round ?? true,
     save: async (record: HealthRecordEntity) => {
       saved.push(record.id)
@@ -52,7 +48,7 @@ const requested = {
   key: "key",
   today,
   decidedByHuman: true,
-  scopes: new Set<HealthScope>(["checkup", "interview", "stress_check"]),
+  scopes: new Set<HealthRecordEntity["scope"]>(["checkup", "interview", "stress_check"]),
   isEmployeeRegistered: true,
   areWorkingTimeRecordsOwned: true,
 }
@@ -84,7 +80,7 @@ test("受け持たない範囲の記録と無い記録は同じく見つから�
     await new RecordHealthRecord(unitContext, fake().context).execute({
       ...checkupOf(),
       ...requested,
-      scopes: new Set<HealthScope>(["stress_check"]),
+      scopes: new Set<HealthRecordEntity["scope"]>(["stress_check"]),
     }),
   ).toMatchObject({ constructor: NotFoundError, code: "health_record_not_found" })
   expect(
@@ -142,7 +138,7 @@ test("同意を得た結果は取り消していない実施の記録を確か�
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、版の食い違いは競合", async () => {
-  const replay = { snapshot: checkupOf(), revision: 1 }
+  const replay = savedRecordOf(checkupOf())
   expect(
     await new RecordHealthRecord(unitContext, fake({ replay }).context).execute({
       ...checkupOf(),
@@ -164,7 +160,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
   expect(
     await new RecordHealthRecord(unitContext, {
-      ...fake({ current: checkupOf() }).context,
+      ...fake({ current: savedRecordOf(checkupOf()) }).context,
     }).execute({ ...checkupOf(), ...requested }),
   ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })

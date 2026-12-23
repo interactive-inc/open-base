@@ -3,8 +3,8 @@ import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/i
 import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import type { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { InventoryBookValue } from "@open-base/core/commerce/inventory/domain/values/inventory-book.value"
 import { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-stocktake.entity"
 import { InventoryStocktakeChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
 
@@ -43,45 +43,52 @@ export class RecordInventoryStocktake {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "today"])
+    const command = new InventoryStocktakeChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      location_id: props.location_id,
+      counted_on: props.counted_on,
+      status: props.status,
+      lines: props.lines,
+      adjustment_id: props.adjustment_id,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.inventoryStocktakeRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, change)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const filter = { location_id: props.location_id }
-
     const results = await Promise.all([
-      this.deps.inventoryItemRepository.readVersions(props.lines.map((line) => line.item_id)),
-      this.deps.inventoryLocationRepository.readVersions([props.location_id]),
-      this.deps.inventoryStocktakeRepository.readAtLocations([props.location_id]),
-      this.deps.inventoryEntryAdapter.readEntries(filter),
+      this.deps.inventoryItemRepository.readVersions(command.lines.map((line) => line.item_id)),
+      this.deps.inventoryLocationRepository.readVersions([command.location_id]),
+      this.deps.inventoryStocktakeRepository.readAtLocations([command.location_id]),
+      this.deps.inventoryEntryAdapter.readLedger({ location_id: command.location_id }),
     ])
 
-    const items = results[0]
-    const locations = results[1]
-    const stocktakes = results[2]
-    const entries = results[3]
+    const book = new InventoryBookValue({
+      today: props.today,
+      items: results[0],
+      locations: results[1],
+      stocktakes: results[2],
+      ledger: results[3],
+    })
 
-    const stocktake = InventoryStocktakeEntity.change(
-      loaded.latest,
-      new InventoryStocktakeChangeValue(change),
-      {
-        today: props.today,
-        items,
-        locations,
-        stocktakes,
-        entries,
-      },
-    )
+    const stocktake = loaded.latest
+      ? loaded.latest.change(command, book)
+      : InventoryStocktakeEntity.open(command, book)
 
     if (stocktake instanceof ApplicationError) {
       return stocktake
     }
 
-    return this.deps.inventoryStocktakeRepository.save(stocktake, props.key, entries.length)
+    return this.deps.inventoryStocktakeRepository.save(
+      stocktake,
+      props.key,
+      book.ledger.entries.length,
+    )
   }
 }

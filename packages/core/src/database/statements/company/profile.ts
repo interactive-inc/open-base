@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** 同一バッチに組み込む文を値ごと組み立てる。実行と監査は呼び出し元がまとめる。 */
 export const profileChanges = Object.freeze({
@@ -13,7 +13,7 @@ export const profileChanges = Object.freeze({
   ): SQL {
     return sql`INSERT INTO company_account_profiles
              (organization_id, account_id, display_name, created_at, updated_at)
-           VALUES (${COMPANY_DEFAULT_ORGANIZATION_ID}, ${input.accountId}, ${input.displayName}, ${input.recordedAt}, ${input.recordedAt})`
+           VALUES (${CompanyOrganizationIdValue.DEFAULT}, ${input.accountId}, ${input.displayName}, ${input.recordedAt}, ${input.recordedAt})`
   },
 
   linkEmployee(input: Readonly<{ accountId: string; employeeId: string }>): SQL {

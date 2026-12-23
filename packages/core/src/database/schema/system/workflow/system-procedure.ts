@@ -1,8 +1,8 @@
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { ProcedureKey } from "@open-base/core/system/workflow/lib/procedure-key"
-import type { ProposalId, ProposalSeriesId } from "@open-base/core/system/workflow/lib/proposal-id"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
-import type { SystemCaseId } from "@open-base/core/system/workflow/lib/system-case"
+import type { $brand } from "zod"
+import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import type { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
+import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { systemCases } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { sql } from "drizzle-orm"
@@ -18,6 +18,10 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
 
+/** 提案の版と、版をまたいで同じ提案を指す連番のID。ほかのIDと取り違えないよう区別する。 */
+type ProposalId = string & $brand<"ProposalId">
+type ProposalSeriesId = string & $brand<"ProposalSeriesId">
+
 /** 手続の安定した識別子と現在版だけを持つSystem正本。 */
 export const systemProcedureDefinitions = sqliteTable(
   "system_procedure_definitions",
@@ -26,7 +30,7 @@ export const systemProcedureDefinitions = sqliteTable(
       .primaryKey()
       .notNull()
       .$defaultFn(() => crypto.randomUUID()),
-    key: text("key").notNull().unique().$type<ProcedureKey>(),
+    key: text("key").notNull().unique().$type<ProcedureKeyValue["value"]>(),
     currentRevision: integer("current_revision").notNull(),
     status: text("status", { enum: ["active", "retired"] }).notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -53,7 +57,7 @@ export const systemProcedureNumbers = sqliteTable(
     number: integer("number").primaryKey({ autoIncrement: true }),
     procedureKey: text("procedure_key")
       .notNull()
-      .$type<ProcedureKey>()
+      .$type<ProcedureKeyValue["value"]>()
       .references(() => systemProcedureDefinitions.key, { onDelete: "restrict" }),
   },
   (table) => [uniqueIndex("system_procedure_numbers_key_uniq").on(table.procedureKey)],
@@ -69,7 +73,7 @@ export const systemProcedureDefinitionRevisions = sqliteTable(
       .$defaultFn(() => crypto.randomUUID()),
     procedureKey: text("procedure_key")
       .notNull()
-      .$type<ProcedureKey>()
+      .$type<ProcedureKeyValue["value"]>()
       .references(() => systemProcedureDefinitions.key, {
         onDelete: "restrict",
       }),
@@ -130,7 +134,7 @@ export const systemProposalSeries = sqliteTable(
     id: text("id").primaryKey().$type<ProposalSeriesId>(),
     procedureKey: text("procedure_key")
       .notNull()
-      .$type<ProcedureKey>()
+      .$type<ProcedureKeyValue["value"]>()
       .references(() => systemProcedureDefinitions.key, { onDelete: "restrict" }),
     createdByAccountId: text("created_by_account_id")
       .notNull()
@@ -155,10 +159,10 @@ export const systemProposals = sqliteTable(
       .$type<ProposalSeriesId>()
       .references(() => systemProposalSeries.id, { onDelete: "restrict" }),
     version: integer("version").notNull(),
-    procedureKey: text("procedure_key").notNull().$type<ProcedureKey>(),
+    procedureKey: text("procedure_key").notNull().$type<ProcedureKeyValue["value"]>(),
     procedureRevision: integer("procedure_revision").notNull(),
     bodyJson: text("body_json").notNull(),
-    digest: text("digest").notNull().$type<ProposalDigest>(),
+    digest: text("digest").notNull().$type<ProposalDigestValue["value"]>(),
     createdByAccountId: text("created_by_account_id")
       .notNull()
       .$type<AccountId>()

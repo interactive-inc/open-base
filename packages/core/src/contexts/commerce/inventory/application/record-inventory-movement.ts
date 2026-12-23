@@ -4,10 +4,10 @@ import type { InventoryStocktakeRepository } from "@open-base/core/commerce/inve
 import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
-import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import { InventoryBookValue } from "@open-base/core/commerce/inventory/domain/values/inventory-book.value"
 import { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 
 type Deps = Readonly<{
@@ -103,12 +103,15 @@ export class RecordInventoryMovement {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "today", "isPurchaseReceived", "isOrderConfirmed"])
+    const command = new InventoryMovementChangeValue(
+      omitKeys(props, ["key", "today", "isPurchaseReceived", "isOrderConfirmed"]),
+    )
+
     const loaded = await this.deps.inventoryMovementRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, change)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -124,12 +127,12 @@ export class RecordInventoryMovement {
       return new ConflictError("inventory_order_unavailable")
     }
 
-    const projected = inventoryLedgerRules.entriesOf(props, "")
+    const projected = command.entriesAt("")
 
     const pairs = [
       ...new Map(
         projected.map((entry) => [
-          `${entry.item_id}:${entry.location_id}`,
+          entry.balanceKey,
           { item_id: entry.item_id, location_id: entry.location_id },
         ]),
       ).values(),
@@ -141,26 +144,23 @@ export class RecordInventoryMovement {
       this.deps.inventoryItemRepository.readVersions(projected.map((entry) => entry.item_id)),
       this.deps.inventoryLocationRepository.readVersions(locationIds),
       this.deps.inventoryStocktakeRepository.readAtLocations(locationIds),
-      this.deps.inventoryEntryAdapter.readEntries({ pairs }),
+      this.deps.inventoryEntryAdapter.readLedger({ pairs }),
     ])
 
     const items = results[0]
     const locations = results[1]
     const stocktakes = results[2]
-    const entries = results[3]
+    const ledger = results[3]
 
-    const movement = InventoryMovementEntity.record(new InventoryMovementChangeValue(change), {
-      today: props.today,
-      items,
-      locations,
-      stocktakes,
-      entries,
-    })
+    const movement = InventoryMovementEntity.record(
+      command,
+      new InventoryBookValue({ today: props.today, items, locations, stocktakes, ledger }),
+    )
 
     if (movement instanceof ApplicationError) {
       return movement
     }
 
-    return this.deps.inventoryMovementRepository.save(movement, props.key, entries.length)
+    return this.deps.inventoryMovementRepository.save(movement, props.key, ledger.entries.length)
   }
 }

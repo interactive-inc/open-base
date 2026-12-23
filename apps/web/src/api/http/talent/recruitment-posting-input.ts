@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { postingRules } from "@open-base/core/talent/recruitment/lib/posting-rules"
-import { workingConditionsRules } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
+import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
+import { workingConditionsInputSchema } from "@/api/http/talent/working-conditions-input"
 
 const changeSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("opened") }),
@@ -16,7 +16,7 @@ export const recruitmentPostingInputSchema = z
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: z.string().trim().min(1).max(200),
-    conditions: workingConditionsRules.schema,
+    conditions: workingConditionsInputSchema,
     stages: z.array(z.string().trim().min(1).max(100)).min(1).max(10),
     selectors: z.array(z.uuid().lowercase()).min(1).max(50),
     retention_days: z.number().int().min(1).max(3650),
@@ -24,4 +24,4 @@ export const recruitmentPostingInputSchema = z
     change: changeSchema,
     reason: z.string().trim().min(1).max(1000),
   })
-  .refine(postingRules.isConsistentPosting, "inconsistent posting")
+  .refine(PostingChangeValue.isConsistent, "inconsistent posting")

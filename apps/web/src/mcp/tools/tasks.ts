@@ -1,8 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
-import { intentNote, outputPath, stepUpNote, stepUpToken } from "@/mcp/lib/tool-inputs"
+import { intentNote } from "@/mcp/lib/intent-note"
+import { outputPath } from "@/mcp/lib/output-path"
+import { stepUpNote } from "@/mcp/lib/step-up-note"
+import { stepUpToken } from "@/mcp/lib/step-up-token"
 
 const workItemId = z.uuid().describe("Work item ID")
 const content = z.string().trim().min(1).max(10000)
@@ -24,21 +28,21 @@ export function registerTaskTools(server: McpServer) {
   registerApiTool(server, {
     name: "tasks_list",
     description: "List work items I participate in or administer. Continue with after.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { after: z.uuid().optional(), limit: z.number().int().min(1).max(50).optional() },
     request: (query) => ({ path: "/work/tasks", query }),
   })
   registerApiTool(server, {
     name: "tasks_show",
     description: "Read the latest revision of a work item, including its result and handover.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { id: workItemId },
     request: ({ id }) => ({ path: `/work/tasks/${segment(id)}` }),
   })
   registerApiTool(server, {
     name: "tasks_history",
     description: "Read the immutable revision history of a work item. Continue with after.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       id: workItemId,
       after: z.number().int().nonnegative().optional(),
@@ -50,7 +54,7 @@ export function registerTaskTools(server: McpServer) {
     name: "tasks_evidence",
     description:
       "Download an evidence attachment of a work item to a local file. The content is not returned in the conversation.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       id: workItemId,
       attachment_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),
@@ -64,7 +68,7 @@ export function registerTaskTools(server: McpServer) {
   registerApiTool(server, {
     name: "tasks_create",
     description: `Request work from an assignee with instructions and acceptance criteria; you become accountable. ${intentNote} ${retryNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       id: workItemId,
       ...command,
@@ -81,7 +85,7 @@ export function registerTaskTools(server: McpServer) {
   registerApiTool(server, {
     name: "tasks_accept",
     description: `Accept a work item offered to me as the assignee. ${intentNote} ${retryNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: { id: workItemId, ...command },
     request: ({ id, ...body }) => ({
       path: `/work/tasks/${segment(id)}/accept`,
@@ -92,7 +96,7 @@ export function registerTaskTools(server: McpServer) {
   registerApiTool(server, {
     name: "tasks_submit_result",
     description: `Submit a result for review with a summary and evidence attachments (attachment_id and sha256). ${intentNote} ${retryNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       id: workItemId,
       ...command,
@@ -124,7 +128,7 @@ export function registerTaskTools(server: McpServer) {
     registerApiTool(server, {
       name,
       description: `${summary} ${intentNote} ${stepUpNote} ${retryNote}`,
-      annotations: write,
+      annotations: toolAnnotations.write,
       input: {
         id: workItemId,
         ...command,
@@ -143,7 +147,7 @@ export function registerTaskTools(server: McpServer) {
   registerApiTool(server, {
     name: "tasks_request_handover",
     description: `Ask another person to take over accountability for a work item; they must accept it. ${intentNote} ${stepUpNote} ${retryNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: { id: workItemId, ...command, toAccountId: z.uuid(), step_up_token: stepUpToken },
     request: ({ id, step_up_token, ...body }) => ({
       path: `/work/tasks/${segment(id)}/handovers`,
@@ -159,7 +163,7 @@ export function registerTaskTools(server: McpServer) {
     registerApiTool(server, {
       name,
       description: `${summary} ${intentNote} ${stepUpNote} ${retryNote}`,
-      annotations: write,
+      annotations: toolAnnotations.write,
       input: { id: workItemId, ...command, handoverId: z.uuid(), step_up_token: stepUpToken },
       request: ({ id, step_up_token, ...body }) => ({
         path: `/work/tasks/${segment(id)}/${path}`,
@@ -172,7 +176,7 @@ export function registerTaskTools(server: McpServer) {
   registerApiTool(server, {
     name: "tasks_cancel",
     description: `As the accountable person, cancel a work item. ${intentNote} ${stepUpNote} ${retryNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: { id: workItemId, ...command, step_up_token: stepUpToken },
     request: ({ id, step_up_token, ...body }) => ({
       path: `/work/tasks/${segment(id)}/cancel`,
@@ -184,7 +188,7 @@ export function registerTaskTools(server: McpServer) {
   registerApiTool(server, {
     name: "tasks_delete",
     description: `Delete a work item you take part in with all its revisions and evidence records, including a cancelled one. A work item whose result was approved is refused and stays as recorded, and so is one that a later work item names as its previous revision. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. ${intentNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: {
       id: workItemId,
       expected_revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),

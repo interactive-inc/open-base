@@ -3,12 +3,9 @@ import type { ReviewSheetRepository } from "@open-base/core/talent/review/infras
 import type { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  ReviewSheetEntity,
-  type ReviewGoal,
-} from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
-import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
+import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import type { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 
 type Deps = Readonly<{
   reviewSheetRepository: ReviewSheetRepository
@@ -19,8 +16,14 @@ type Deps = Readonly<{
 type Props = Readonly<{
   id: string
   cycle_id: string
-  goals: ReviewGoal[]
-  command: ReviewCommand
+  goals: {
+    id: string
+    title: string
+    success_criteria: string
+    weight: number
+    section_key?: string | undefined
+  }[]
+  command: ReviewCommandValue
   session: ReviewSession
 }>
 
@@ -49,11 +52,11 @@ export class CreateReviewSheet {
     const sheet = ReviewSheetEntity.create(
       {
         id: props.id,
-        cycle_id: props.cycle_id,
+        cycleId: props.cycle_id,
         goals: props.goals,
-        evaluation_policy: cycle.evaluationPolicy,
-        owner_account_id: props.session.actor.accountId,
-        employee_id: props.session.actor.employeeId,
+        evaluationPolicy: cycle.evaluationPolicy,
+        ownerAccountId: props.session.actor.accountId,
+        employeeId: props.session.actor.employeeId,
       },
       props.session.now().toISOString(),
     )

@@ -1,22 +1,18 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle-read.adapter"
-import type {
-  EmployeeLifecycleState,
-  LifecycleAssignmentState,
-} from "@open-base/core/company/workforce/domain/values/employee-lifecycle-state.value"
-import type { WorkforceStateProps } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 import { ReadEmployeeManagers } from "@open-base/core/company/organization/interface/queries/read-employee-managers"
 import { ReadEmployeeWorkforceState } from "@open-base/core/company/organization/interface/queries/read-employee-workforce-state"
-import { toEmployeeLifecycleState } from "@open-base/core/company/personnel/lib/to-employee-lifecycle-state"
 import {
   CompanyOperationError,
   CompanyUnavailableError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
+import type { EmployeeLifecycleStateValue } from "@open-base/core/company/personnel/domain/values/employee-lifecycle-state.value"
 
 type Props = Readonly<{
   employeeId: EmployeeId
@@ -24,14 +20,16 @@ type Props = Readonly<{
   asOf?: string
 }>
 
-type ManagedAssignment = LifecycleAssignmentState & {
+type AssignmentState = NonNullable<EmployeeLifecycleStateValue["primaryAssignment"]>
+
+type ManagedAssignment = AssignmentState & {
   managerEmployeeIds: ReadonlyArray<EmployeeId>
   managerEmployeeCodes: ReadonlyArray<string>
 }
 
 type ManagedLifecycleState = Omit<
-  EmployeeLifecycleState,
-  "primaryAssignment" | "concurrentAssignments"
+  EmployeeLifecycleStateValue,
+  "primaryAssignment" | "concurrentAssignments" | "reconciledWith"
 > & {
   primaryAssignment: ManagedAssignment | null
   concurrentAssignments: ReadonlyArray<ManagedAssignment>
@@ -103,7 +101,19 @@ export class ReadEmployeeLifecycleState {
       concurrentAssignments.push(managed)
     }
 
-    return { ...state, primaryAssignment, concurrentAssignments }
+    return {
+      employeeId: state.employeeId,
+      employeeCode: state.employeeCode,
+      asOf: state.asOf,
+      status: state.status,
+      employmentPeriodId: state.employmentPeriodId,
+      primaryAssignment,
+      concurrentAssignments,
+      responsibilities: state.responsibilities,
+      responsibilityDepartmentCodes: state.responsibilityDepartmentCodes,
+      employeeRevision: state.employeeRevision,
+      organizationRevision: state.organizationRevision,
+    }
   }
 
   private resolveDate(asOf: string | undefined): CalendarDate | CompanyOperationError {
@@ -127,10 +137,10 @@ export class ReadEmployeeLifecycleState {
 
   /** 表示用の投影を読み、共通の人事状態と一致することを確かめる。 */
   private async readState(
-    workforce: WorkforceStateProps,
+    workforce: WorkforceStateValue,
     employeeId: EmployeeId,
     asOf: CalendarDate,
-  ): Promise<EmployeeLifecycleState | CompanyOperationError> {
+  ): Promise<EmployeeLifecycleStateValue | CompanyOperationError> {
     const states = await new EmployeeLifecycleReadAdapter(this.c).findStatesAt([employeeId], asOf)
 
     if (states instanceof CompanyOperationError) {
@@ -146,7 +156,7 @@ export class ReadEmployeeLifecycleState {
       )
     }
 
-    const state = toEmployeeLifecycleState({ workforce, projection })
+    const state = projection.reconciledWith(workforce)
 
     return state instanceof Error
       ? new CompanyUnavailableError(
@@ -158,7 +168,7 @@ export class ReadEmployeeLifecycleState {
   }
 
   private attachManagers(
-    assignment: LifecycleAssignmentState,
+    assignment: AssignmentState,
     managers: UnitManagers,
   ): ManagedAssignment | CompanyOperationError {
     const unit = managers.get(assignment.organizationUnitId)

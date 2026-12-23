@@ -1,8 +1,4 @@
 import { z } from "zod"
-import {
-  inquiryFieldsRules,
-  type InquiryStatus,
-} from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
@@ -11,30 +7,42 @@ import {
   inquiryHarassmentRevisions as harassment,
   inquiryRevisions as inquiries,
 } from "@open-base/core/database/schema/support/inquiry"
-import type { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const channel = z.enum(["email", "phone", "form", "chat", "in_person", "other"])
+const status = z.enum([
+  "new",
+  "in_progress",
+  "waiting_on_customer",
+  "resolved",
+  "closed",
+  "reopened",
+])
 
 /**
  * 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。消去した問い合わせでは、件名、内容、台帳にいない相手の
  * 名前と住所、理由が null になる。
  */
 const recordSchema = z.strictObject({
-  id: inquiryFieldsRules.id,
-  expected_revision: inquiryFieldsRules.revision,
+  id,
+  expected_revision: revision,
   subject: z.string().nullable(),
   body: z.string().nullable(),
-  channel: z.enum(inquiryFieldsRules.INQUIRY_CHANNELS),
+  channel,
   received_at: z.iso.datetime({ offset: true }),
   requester: z.discriminatedUnion("type", [
     z.strictObject({
       type: z.literal("person"),
-      person_id: inquiryFieldsRules.id,
-      contact_id: inquiryFieldsRules.id.nullable(),
+      person_id: id,
+      contact_id: id.nullable(),
     }),
-    z.strictObject({ type: z.literal("organization"), organization_id: inquiryFieldsRules.id }),
-    z.strictObject({ type: z.literal("counterparty"), counterparty_id: inquiryFieldsRules.id }),
-    z.strictObject({ type: z.literal("employee"), employee_id: inquiryFieldsRules.id }),
+    z.strictObject({ type: z.literal("organization"), organization_id: id }),
+    z.strictObject({ type: z.literal("counterparty"), counterparty_id: id }),
+    z.strictObject({ type: z.literal("employee"), employee_id: id }),
     z.strictObject({
       type: z.literal("unknown"),
       name: z.string().nullable(),
@@ -42,23 +50,15 @@ const recordSchema = z.strictObject({
       corporate_number: z.string().nullable(),
     }),
   ]),
-  customer_type: z.enum(inquiryFieldsRules.CUSTOMER_TYPES).nullable(),
-  assignee_id: inquiryFieldsRules.id.nullable(),
-  status: z.enum(inquiryFieldsRules.INQUIRY_STATUSES),
+  customer_type: z.enum(["consumer", "business"]).nullable(),
+  assignee_id: id.nullable(),
+  status,
   reason: z.string().nullable(),
 })
 
-export type InquiryRecord = z.infer<typeof recordSchema>
+type InquiryRecord = z.infer<typeof recordSchema>
 
 const storage = { table: inquiries, target: "inquiry" }
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
-
-/** 問い合わせを引き上げた事案があるか。`record` は問い合わせの識別子の列か値。 */
-function escalatedInquiry(record: SQL) {
-  return sql`EXISTS (SELECT 1 FROM ${harassment} escalation
-    WHERE json_extract(escalation.snapshot_json, '$.inquiry_id') = ${record}
-      AND json_extract(escalation.snapshot_json, '$.action') = 'escalated')`
-}
 
 type InquiryQuery = CatalogQuery &
   Readonly<{
@@ -67,12 +67,12 @@ type InquiryQuery = CatalogQuery &
     counterparty_id?: string
     employee_id?: string
     assignee_id?: string
-    status?: InquiryStatus
+    status?: InquiryEntity["status"]
   }>
 
 /** 書き込みと閲覧の前に読む、問い合わせの最新の版と、引き上げと消去の有無。 */
 type InquiryState = Readonly<{
-  inquiry: InquiryRecord
+  inquiry: InquiryEntity
   revision: number
   recordedAt: string
   escalated: boolean
@@ -106,7 +106,7 @@ export class InquiryRepository {
       ...field("$.requester.employee_id", query.employee_id),
       ...field("$.assignee_id", query.assignee_id),
       ...field("$.status", query.status),
-      ...(canReadEscalated ? [] : [sql`NOT ${escalatedInquiry(sql`current.record_id`)}`]),
+      ...(canReadEscalated ? [] : [sql`NOT ${this.escalated}`]),
     ]
 
     return this.c.var.revisions.read<InquiryRecord>(
@@ -128,10 +128,8 @@ export class InquiryRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -149,7 +147,7 @@ export class InquiryRepository {
           this.c.env.DB,
           sql`SELECT current.revision AS revision, current.recorded_at AS recorded_at,
             current.snapshot_json AS snapshot_json,
-            ${escalatedInquiry(sql`current.record_id`)} AS escalated,
+            ${this.escalated} AS escalated,
             EXISTS (SELECT 1 FROM ${erasures} WHERE ${erasures.inquiryId} = current.record_id) AS erased
           FROM ${inquiries} current
           WHERE current.record_id = ${id}
@@ -166,7 +164,7 @@ export class InquiryRepository {
     }
 
     return {
-      inquiry: parse(row),
+      inquiry: this.restore(row),
       revision: row.revision,
       recordedAt: row.recorded_at,
       escalated: row.escalated === 1,
@@ -190,5 +188,28 @@ export class InquiryRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 問い合わせの行 `current` に、引き上げた事案があるか。 */
+  private readonly escalated = sql`EXISTS (SELECT 1 FROM ${harassment} escalation
+    WHERE json_extract(escalation.snapshot_json, '$.inquiry_id') = current.record_id
+      AND json_extract(escalation.snapshot_json, '$.action') = 'escalated')`
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = recordSchema.parse(JSON.parse(stored.snapshot_json))
+
+    return new InquiryEntity({
+      id: row.id,
+      baseRevision: row.expected_revision,
+      subject: row.subject,
+      body: row.body,
+      channel: row.channel,
+      receivedAt: row.received_at,
+      requester: row.requester,
+      customerType: row.customer_type,
+      assigneeId: row.assignee_id,
+      status: row.status,
+      reason: row.reason,
+    })
   }
 }

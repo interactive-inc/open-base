@@ -2,12 +2,11 @@ import { setCompanyExecution } from "@tests/company/company-execution.test-suppo
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/company-permission-key"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/permissions"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
@@ -16,8 +15,9 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { GET, POST } from "@/routes/company.officers"
 import { POST as POST_PEOPLE } from "@/routes/company.people"
 import { employedApiFixture } from "@tests/employed-api"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
+const organizationId = CompanyOrganizationIdValue.DEFAULT
 const accountId = "5b3d7ccc-33e7-4afb-935e-d89535c31674"
 type Json = Record<string, unknown>
 
@@ -34,7 +34,7 @@ function actorWith(
   })
 }
 
-function person(id: string): ResourceRevisionInput {
+function person(id: string): CompanyResourceDraft {
   return {
     organizationId,
     type: "person",

@@ -1,11 +1,29 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemEmailContext } from "@open-base/core/system/identity/lib/system-context"
 
 type BuildProps = Readonly<{ origin: string; token: string; senderName: string }>
 type SendProps = Readonly<{ origin: string; token: string; to: string }>
 
 type PasswordResetEmailContent = Readonly<{ subject: string; text: string; html: string }>
-type OperationOptions = SystemEmailContext
+
+/** 配備のメールの送信の設定。 */
+type OperationOptions = Readonly<{
+  env: Readonly<{
+    EMAIL?: Readonly<{
+      send(
+        message: Readonly<{
+          to: string
+          from: Readonly<{ name: string; email: string }>
+          subject: string
+          text: string
+          html: string
+        }>,
+      ): Promise<unknown>
+    }>
+    EMAIL_SENDER_NAME?: string
+    INVITE_EMAIL_FROM?: string
+    INVITE_EMAIL_SEND_ENABLED?: string
+  }>
+}>
 
 export class PasswordResetEmailAdapter {
   constructor(private readonly c: Context) {}

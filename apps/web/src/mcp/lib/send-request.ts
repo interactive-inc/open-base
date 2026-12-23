@@ -1,4 +1,5 @@
-import { type RequestOptions, currentClient } from "@/mcp/lib/api-client"
+import { type RequestOptions } from "@/mcp/lib/request-options"
+import { currentClient } from "@/mcp/lib/current-client"
 
 export async function sendRequest(path: string, options: RequestOptions) {
   const res = await currentClient().send(path, options)

@@ -1,14 +1,14 @@
+import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { consumeExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/consume-execution-authorization"
+import { ExecutionAuthorizationEntity } from "@open-base/core/system/workflow/domain/entities/execution-authorization.entity"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/execution-authorization-snapshot"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
+import type { ExecutionGrantValue } from "@open-base/core/system/workflow/domain/values/execution-grant.value"
 
 type Props = Readonly<{
-  authorization: ExecutionAuthorizationSnapshot
-  proposalDigest: ProposalDigest
+  authorization: ExecutionGrantValue
+  proposalDigest: ProposalDigestValue["value"]
   executedAt: Date
   operationStatements: ReadonlyArray<D1PreparedStatement>
   completionStatements?: ReadonlyArray<D1PreparedStatement>
@@ -19,8 +19,7 @@ export class ExecuteAuthorizedCase {
   constructor(private readonly c: Context) {}
 
   async execute(props: Props): Promise<true | Error> {
-    const used = consumeExecutionAuthorizationSnapshot(
-      props.authorization,
+    const used = ExecutionAuthorizationEntity.create(props.authorization).use(
       props.proposalDigest,
       props.executedAt,
     )
@@ -38,9 +37,9 @@ export class ExecuteAuthorizedCase {
           sql`INSERT INTO system_execution_authorizations
                (id, case_id, operation_key, proposal_digest, granted_to_account_id,
                 granted_at, expires_at, used_at)
-             SELECT ${used.id}, ${used.caseId}, ${used.operationKey}, ${used.proposalDigest}, ${used.grantedToAccountId}, ${used.grantedAt.getTime()}, ${used.expiresAt.getTime()}, NULL
+             SELECT ${used.grant.id}, ${used.grant.caseId}, ${used.grant.operationKey}, ${used.grant.proposalDigest}, ${used.grant.grantedToAccountId}, ${used.grant.grantedAt.getTime()}, ${used.grant.expiresAt.getTime()}, NULL
              WHERE EXISTS (
-               SELECT 1 FROM system_accounts WHERE id = ${used.grantedToAccountId} AND status = 'active'
+               SELECT 1 FROM system_accounts WHERE id = ${used.grant.grantedToAccountId} AND status = 'active'
              )`,
         ),
         abortWhenPreviousStatementChangedNoRows(database),
@@ -49,7 +48,7 @@ export class ExecuteAuthorizedCase {
           database,
           sql`UPDATE system_execution_authorizations
              SET used_at = ${used.usedAt?.getTime() ?? -1}
-             WHERE id = ${used.id} AND used_at IS NULL
+             WHERE id = ${used.grant.id} AND used_at IS NULL
                AND proposal_digest = ${props.proposalDigest}
                AND granted_at <= ${used.usedAt?.getTime() ?? -1} AND expires_at > ${used.usedAt?.getTime() ?? -1}`,
         ),
@@ -58,7 +57,7 @@ export class ExecuteAuthorizedCase {
           database,
           sql`UPDATE system_cases
              SET status = 'executed', updated_at = ${props.executedAt.getTime()}
-             WHERE id = ${used.caseId} AND status = 'approved' AND proposal_digest = ${props.proposalDigest}`,
+             WHERE id = ${used.grant.caseId} AND status = 'approved' AND proposal_digest = ${props.proposalDigest}`,
         ),
         abortWhenPreviousStatementChangedNoRows(database),
         ...(props.completionStatements ?? []),

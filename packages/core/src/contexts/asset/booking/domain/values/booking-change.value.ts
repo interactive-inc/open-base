@@ -1,4 +1,4 @@
-import { bookingChange } from "@open-base/core/asset/booking/lib/booking-constraints"
+import { z } from "zod"
 
 type Props = Readonly<{
   id: string
@@ -10,7 +10,23 @@ type Props = Readonly<{
   reason?: string | undefined
 }>
 
+/** 利用者が送る予約の一つの版。予約中か取消を `status` で区別する。 */
 export class BookingChangeValue {
+  private static readonly instant = z.iso
+    .datetime({ precision: 3 })
+    .refine((value) => new Date(value).toISOString() === value)
+
+  private static readonly schema = z.strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().nonnegative().max(2147483646),
+    facility_id: z.uuid().lowercase(),
+    starts_at: BookingChangeValue.instant,
+    ends_at: BookingChangeValue.instant,
+    status: z.enum(["reserved", "cancelled"]),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(300).optional(),
+  })
+
   readonly id
   readonly expected_revision
   readonly facility_id
@@ -20,7 +36,7 @@ export class BookingChangeValue {
   readonly reason?
 
   constructor(props: Props) {
-    const change = bookingChange.parse(props)
+    const change = BookingChangeValue.schema.parse(props)
 
     this.id = change.id
     this.expected_revision = change.expected_revision
@@ -30,5 +46,15 @@ export class BookingChangeValue {
     this.status = change.status
     this.reason = change.reason
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 終わりが始まりより後か。 */
+  get hasDuration() {
+    return this.ends_at > this.starts_at
   }
 }

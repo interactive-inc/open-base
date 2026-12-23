@@ -1,5 +1,5 @@
-import { grantFields, type GrantCommand } from "@open-base/core/app/collection/lib/grant-fields"
-import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
+import { AgentOperationsValue } from "@open-base/core/app/collection/domain/values/agent-operations.value"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-actor.value"
 
 type Props = Readonly<{
   actor: AppActor
@@ -16,11 +16,27 @@ type Props = Readonly<{
   version: number | null
   collectionId: string | null
   mode: "autonomous" | "delegated" | null
-  operations: ReadonlyArray<
-    "search" | "create" | "close" | "correct" | "void" | "draft" | "definition"
-  > | null
+  operations: AgentOperationsValue | null
 }>
 
+type Command =
+  | Readonly<{
+      action: "grant"
+      grantId: string
+      appId: string
+      reason: string
+      version: number
+      collectionId?: string | undefined
+      principalId: string
+      credentialId: string
+      mode: "delegated" | "autonomous"
+      operations: ConstructorParameters<typeof AgentOperationsValue>[0]["names"]
+      channel: "api" | "mcp"
+      expiresAt: number
+    }>
+  | Readonly<{ action: "revoke"; grantId: string; appId: string; reason: string }>
+
+/** エージェントの資格へ、公開中の版の操作を期限付きで許すか、取り消す指示。 */
 export class AgentGrantEntity {
   readonly action
   readonly grantId
@@ -58,7 +74,7 @@ export class AgentGrantEntity {
     Object.freeze(this)
   }
   static issue(
-    command: GrantCommand,
+    command: Command,
     actor: AppActor,
     tokenVersion: number,
     permissions: ReadonlySet<string>,
@@ -68,7 +84,10 @@ export class AgentGrantEntity {
       return null
     }
 
-    if (command.action === "grant") {
+    const operations =
+      command.action === "grant" ? new AgentOperationsValue({ names: command.operations }) : null
+
+    if (command.action === "grant" && operations) {
       if (command.expiresAt <= now || command.expiresAt - now > 86400000) {
         return null
       }
@@ -77,28 +96,15 @@ export class AgentGrantEntity {
         return null
       }
 
-      if (
-        command.operations.some((op) =>
-          grantFields.requiredPermissions(op).some((key) => !permissions.has(key)),
-        )
-      ) {
+      if (!operations.isCoveredBy(permissions)) {
         return null
       }
 
-      if (
-        command.operations.some((op) =>
-          op === "draft" || op === "definition"
-            ? command.collectionId !== undefined
-            : !command.collectionId,
-        )
-      ) {
+      if (!operations.fitsCollection(command.collectionId)) {
         return null
       }
 
-      if (
-        command.mode === "delegated" &&
-        command.operations.some((op) => op === "correct" || op === "void")
-      ) {
+      if (command.mode === "delegated" && operations.needsAutonomy) {
         return null
       }
     }
@@ -118,7 +124,7 @@ export class AgentGrantEntity {
       version: command.action === "grant" ? command.version : null,
       collectionId: command.action === "grant" ? (command.collectionId ?? null) : null,
       mode: command.action === "grant" ? command.mode : null,
-      operations: command.action === "grant" ? Object.freeze([...command.operations]) : null,
+      operations,
     })
   }
 }

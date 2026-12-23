@@ -1,6 +1,10 @@
 import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
-import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
-import { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
+import type { AlcoholDetectorEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-detector.entity"
+import type { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
+import { sameJson } from "@open-base/core/lib/utils"
+
+/** 版を記録する日と、確かめに使う記録。 */
+type RecordContext = Readonly<{ today: string; now: Date; detector: AlcoholDetectorEntity | null }>
 
 type AlcoholCheckObservation = {
   method: "other" | "in_person" | "video" | "voice"
@@ -61,18 +65,61 @@ export class AlcoholCheckEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: AlcoholCheckChangeValue | null,
-    input: AlcoholCheckChangeValue,
-    context: Readonly<{ today: string; now: Date; detector: AlcoholDetectorChangeValue | null }>,
-  ): AlcoholCheckEntity | ApplicationError {
-    const next = new AlcoholCheckChangeValue(input)
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: AlcoholCheckChangeValue): AlcoholCheckEntity {
+    return new AlcoholCheckEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      phase: command.phase,
+      driverEmployeeId: command.driver_employee_id,
+      checkerEmployeeId: command.checker_employee_id,
+      vehicleId: command.vehicle_id,
+      checkedAt: command.checked_at,
+      observation: command.observation,
+      detector: command.detector,
+      instruction: command.instruction,
+      recordedOn: command.recorded_on,
+      status: command.status,
+      reason: command.reason,
+    })
+  }
 
-    if (!previous && (next.status !== "recorded" || next.reason !== null)) {
+  /** 最初の版を記録する。 */
+  static open(
+    command: AlcoholCheckChangeValue,
+    context: RecordContext,
+  ): AlcoholCheckEntity | ApplicationError {
+    return AlcoholCheckEntity.advance(null, command, context)
+  }
+
+  /** この版の次の版を記録する。 */
+  change(
+    command: AlcoholCheckChangeValue,
+    context: RecordContext,
+  ): AlcoholCheckEntity | ApplicationError {
+    return AlcoholCheckEntity.advance(this, command, context)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: AlcoholCheckChangeValue) {
+    return sameJson(this, AlcoholCheckEntity.from(command))
+  }
+
+  private static advance(
+    previous: AlcoholCheckEntity | null,
+    command: AlcoholCheckChangeValue,
+    context: RecordContext,
+  ): AlcoholCheckEntity | ApplicationError {
+    if (!previous && (command.status !== "recorded" || command.reason !== null)) {
       return new ConflictError("alcohol_check_first_revision_invalid")
     }
 
-    if (previous && next.reason === null) {
+    if (previous && command.reason === null) {
       return new ConflictError("alcohol_check_reason_required")
     }
 
@@ -82,37 +129,23 @@ export class AlcoholCheckEntity {
 
     if (
       previous &&
-      (previous.phase !== next.phase || previous.driver_employee_id !== next.driver_employee_id)
+      (previous.phase !== command.phase || previous.driverEmployeeId !== command.driver_employee_id)
     ) {
       return new ConflictError("alcohol_check_fixed")
     }
 
-    if (next.recorded_on !== context.today) {
+    if (command.recorded_on !== context.today) {
       return new ConflictError("alcohol_check_date_invalid")
     }
 
-    if (Date.parse(next.checked_at) > context.now.getTime()) {
+    if (Date.parse(command.checked_at) > context.now.getTime()) {
       return new ConflictError("alcohol_check_in_future")
     }
 
-    if (next.detector && context.detector?.id !== next.detector.detector_id) {
+    if (command.detector && context.detector?.id !== command.detector.detector_id) {
       return new NotFoundError("alcohol_detector_not_found")
     }
 
-    return new AlcoholCheckEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      phase: next.phase,
-      driverEmployeeId: next.driver_employee_id,
-      checkerEmployeeId: next.checker_employee_id,
-      vehicleId: next.vehicle_id,
-      checkedAt: next.checked_at,
-      observation: next.observation,
-      detector: next.detector,
-      instruction: next.instruction,
-      recordedOn: next.recorded_on,
-      status: next.status,
-      reason: next.reason,
-    })
+    return AlcoholCheckEntity.from(command)
   }
 }

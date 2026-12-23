@@ -1,14 +1,11 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
-import { ValidatePersonnelPositionReferenceService } from "@open-base/core/company/personnel/domain/services/validate-personnel-position-reference.service"
 import type { PersonnelActionRequestWorkflowAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-workflow.adapter"
 import type { AuthorizePersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/authorize-personnel-action-request.adapter"
 import type { FindCompletedPersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-completed-personnel-action-request.adapter"
 import type { ReadPersonnelActionParticipantsAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/read-personnel-action-participants.adapter"
 import type { ValidatePersonnelActionRevisionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/validate-personnel-action-revision.adapter"
-import { createCompanySystemAuditEvent } from "@open-base/core/company/personnel/lib/create-company-system-audit-event"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
@@ -19,9 +16,11 @@ import {
   UnexpectedError,
   ValidationError,
 } from "@open-base/core/lib/errors"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+import { CreateCompanySystemAuditEventService } from "@open-base/core/company/personnel/domain/services/create-company-system-audit-event.service"
 
 type PositionReference = {
   organizationId: string
@@ -177,7 +176,7 @@ type CreatedPersonnelActionRequest = Readonly<{
   replayed: boolean
 }>
 
-type RequestableAction = Exclude<PersonnelActionInput, { kind: "initial_state" }>
+type RequestableAction = Exclude<PersonnelActionInputValue["action"], { kind: "initial_state" }>
 
 /** 会社の人事変更の申請と、それを判断するSystemの手続きを、同じD1 batchで開始する。 */
 export class CreatePersonnelActionRequest {
@@ -385,10 +384,9 @@ export class CreatePersonnelActionRequest {
       return new ValidationError("確認した会社版が不正です", "personnel_action_invalid")
     }
 
-    const positionReference = new ValidatePersonnelPositionReferenceService().validate({
-      input: props.action,
-      expectedCompanyRevision: props.baseCompanyRevision,
-    })
+    const positionReference = new PersonnelActionInputValue({
+      action: props.action,
+    }).positionReferenceError(props.baseCompanyRevision)
 
     if (positionReference !== null) {
       return new ValidationError(positionReference.message, "personnel_action_invalid")
@@ -437,7 +435,8 @@ export class CreatePersonnelActionRequest {
     requesterId: EmployeeId,
     targetId: EmployeeId | null,
   ) {
-    return createCompanySystemAuditEvent(this.c.var.uuid(), {
+    return new CreateCompanySystemAuditEventService().create({
+      eventId: this.c.var.uuid(),
       actorAccountId: String(accountId),
       actorEmployeeId: requesterId,
       action: "employee.lifecycle.requested",

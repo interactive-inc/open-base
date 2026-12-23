@@ -3,62 +3,31 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { accidentReportRevisions as reports } from "@open-base/core/database/schema/safety/accident"
-import type { AccidentReportEntity } from "@open-base/core/safety/accident/domain/entities/accident-report.entity"
+import { AccidentReportEntity } from "@open-base/core/safety/accident/domain/entities/accident-report.entity"
+import { AccidentReportChangeValue } from "@open-base/core/safety/accident/domain/values/accident-report-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: reports, target: "accident_report" }
 
-const id = z.uuid().lowercase()
-
-const revision = z.number().int().min(0).max(2147483646)
-
-const date = z.iso.date()
-
-const sha256 = z.string().regex(/^[0-9a-f]{64}$/u, "sha256")
-
-const text = (max: number) => z.string().trim().min(1).max(max)
-
-const document = z.strictObject({
-  attachment_id: id,
-  sha256,
+/** 保存した版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  kind: z.enum(["without_delay", "quarterly"]),
+  accident_ids: z.array(z.string()),
+  quarter: z
+    .strictObject({
+      year: z.number(),
+      quarter: z.number(),
+    })
+    .nullable(),
+  submitted_on: z.string(),
+  reference: z.string(),
+  document: z.strictObject({ attachment_id: z.string(), sha256: z.string() }).nullable(),
+  recorded_on: z.string(),
+  status: z.enum(["recorded", "voided"]),
+  reason: z.string().nullable(),
 })
-
-/** 保存した一つの版。 */
-const recordSchema = z
-  .strictObject({
-    id,
-    expected_revision: revision,
-    kind: z.enum(["without_delay", "quarterly"]),
-    accident_ids: z
-      .array(id)
-      .min(1)
-      .max(500)
-      .refine((values) => new Set(values).size === values.length, "duplicate"),
-    quarter: z
-      .strictObject({
-        year: z.number().int().min(1972).max(9999),
-        quarter: z.number().int().min(1).max(4),
-      })
-      .nullable(),
-    submitted_on: date,
-    reference: text(200),
-    document: document.nullable(),
-    recorded_on: date,
-    status: z.enum(["recorded", "voided"]),
-    reason: text(1000).nullable(),
-  })
-  .refine((value) => (value.kind === "quarterly") === (value.quarter !== null), {
-    message: "quarter only for quarterly",
-    path: ["quarter"],
-  })
-  .refine((value) => value.kind === "quarterly" || value.accident_ids.length === 1, {
-    message: "one accident",
-    path: ["accident_ids"],
-  })
-
-type AccidentReportRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 労働者死傷病報告を出した記録の版。読んだ識別子と版をSystemの監査に残す。 */
 export class AccidentReportRepository {
@@ -76,7 +45,7 @@ export class AccidentReportRepository {
   ) {
     const page = omitKeys(query, ["accidentId"])
 
-    return this.c.var.revisions.read<AccidentReportRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -94,17 +63,17 @@ export class AccidentReportRepository {
     const replay = (await this.c.var.revisions.load(reports, { id, key, compare: "latest" })).replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
 
   async readState(id: string) {
     const rows = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${reports}
+          sql`SELECT snapshot_json FROM ${reports}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -113,7 +82,7 @@ export class AccidentReportRepository {
 
     const row = rows?.results[0]
 
-    return row ? { report: parse(row), revision: row.revision } : null
+    return row ? this.restore(row.snapshot_json) : null
   }
 
   save(report: AccidentReportEntity, key: string) {
@@ -132,5 +101,12 @@ export class AccidentReportRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return AccidentReportEntity.from(
+      new AccidentReportChangeValue(rowSchema.parse(JSON.parse(snapshotJson))),
+    )
   }
 }

@@ -1,80 +1,48 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { z } from "zod"
+import type { AffiliationNoteChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-note-change.value"
 
-const id = z.uuid().lowercase()
-const revision = z.number().int().min(0).max(2147483646)
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(3000).optional()
-
-const schema = z.strictObject({
-  id,
-  expected_revision: revision,
-  affiliation_id: id,
-  body: z.string().trim().min(1).max(10000),
-  status: z.enum(["active", "retracted"]),
-  reason,
-})
-
-type Version = Readonly<{
-  id: string
-  expected_revision: number
-  affiliation_id: string
-  body: string
-  status: "active" | "retracted"
-  reason?: string | undefined
-}>
-
-type Props = Readonly<{
-  id: string
-  baseRevision: number
-  affiliationId: string
-  body: string
-  status: "active" | "retracted"
-  reason: string | undefined
-}>
+type Props = Readonly<{ version: AffiliationNoteChangeValue }>
 
 /** 所属へのメモの版。所属は最初の版から変えず、取り下げたメモには版を足さない。 */
 export class AffiliationNoteEntity {
-  readonly id
-  readonly baseRevision
-  readonly affiliationId
-  readonly body
-  readonly status
-  readonly reason
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.affiliationId = props.affiliationId
-    this.body = props.body
-    this.status = props.status
-    this.reason = props.reason
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
-  static change(previous: Version | null, input: Version): AffiliationNoteEntity | ConflictError {
-    const next = Object.freeze(schema.parse(input))
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版。 */
+  static open(command: AffiliationNoteChangeValue) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("affiliation_note_revision_conflict")
     }
 
-    if (previous?.status === "retracted") {
+    return new AffiliationNoteEntity({ version: command })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 次の版。 */
+  change(command: AffiliationNoteChangeValue) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("affiliation_note_revision_conflict")
+    }
+
+    if (this.version.status === "retracted") {
       return new ConflictError("affiliation_note_retracted")
     }
 
-    if (previous && (previous.id !== next.id || previous.affiliation_id !== next.affiliation_id)) {
+    if (command.id !== this.id || command.affiliation_id !== this.version.affiliation_id) {
       return new ConflictError("affiliation_note_subject_fixed")
     }
 
-    return new AffiliationNoteEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      affiliationId: next.affiliation_id,
-      body: next.body,
-      status: next.status,
-      reason: next.reason,
-    })
+    return new AffiliationNoteEntity({ version: command })
   }
 }

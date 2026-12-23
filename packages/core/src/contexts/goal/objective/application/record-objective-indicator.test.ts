@@ -2,32 +2,34 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
-import { type ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
+import type { ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { expect, test } from "vitest"
 import { RecordObjectiveIndicator } from "@open-base/core/goal/objective/application/record-objective-indicator"
 import type { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
-import type { ObjectiveSnapshot } from "@open-base/core/goal/objective/domain/entities/objective.entity"
+import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
+import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 
 const owner = crypto.randomUUID()
 const viewer = crypto.randomUUID()
-const objective: ObjectiveSnapshot = {
-  id: crypto.randomUUID(),
-  expected_revision: 0,
-  level: "company",
-  title: "Promote women into management",
-  description: "",
-  organization_id: crypto.randomUUID(),
-  owner_id: owner,
-  starts_on: "2027-04-01",
-  ends_on: "2030-03-31",
-  parent: null,
-  visibility: { organization: false, viewer_ids: [viewer] },
-  action: "register",
-  reason: "Action plan",
-  created_by: owner,
-  status: "active",
-}
-const command: Readonly<ObjectiveIndicatorValue> = {
+const objective = new ObjectiveEntity({
+  version: new ObjectiveChangeValue({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    level: "company",
+    title: "Promote women into management",
+    description: "",
+    organization_id: crypto.randomUUID(),
+    owner_id: owner,
+    starts_on: "2027-04-01",
+    ends_on: "2030-03-31",
+    parent: null,
+    visibility: { organization: false, viewer_ids: [viewer] },
+    action: "register",
+    reason: "Action plan",
+  }),
+  createdBy: owner,
+})
+const command: ConstructorParameters<typeof ObjectiveIndicatorValue>[0] = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   objective_id: objective.id,
@@ -41,7 +43,7 @@ const command: Readonly<ObjectiveIndicatorValue> = {
   reason: "Action plan",
 }
 
-function fake(found: ObjectiveSnapshot | null = objective) {
+function fake(found: ObjectiveEntity | null = objective) {
   const saved: Array<{ indicator: ObjectiveIndicatorEntity; viewer: unknown }> = []
   const context = {
     indicatorsRepository: repositoryFake(ObjectiveIndicatorRepository, {
@@ -52,7 +54,7 @@ function fake(found: ObjectiveSnapshot | null = objective) {
       },
     }),
     objectivesRepository: repositoryFake(ObjectiveRepository, {
-      latest: async () => (found ? { revision: 1, snapshot: found } : null),
+      latest: async () => found,
     }),
   }
   return { context, saved }
@@ -86,7 +88,12 @@ test("指標は目標を管理する人だけが足し、記録する人を保�
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_unavailable" })
-  const closed = fake({ ...objective, status: "closed" })
+  const closed = fake(
+    new ObjectiveEntity({
+      version: new ObjectiveChangeValue({ ...objective.version, action: "close" }),
+      createdBy: owner,
+    }),
+  )
   expect(
     await new RecordObjectiveIndicator(unitContext, closed.context).execute({
       ...as(owner),

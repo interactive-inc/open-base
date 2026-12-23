@@ -5,13 +5,14 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
 import { JournalBookAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-book.adapter"
+
+const code = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
 
 const querySchema = z
   .strictObject({
-    account_code: journalFieldRules.codeSchema,
-    sub_account_code: journalFieldRules.codeSchema.optional(),
+    account_code: code,
+    sub_account_code: code.optional(),
     counterparty_id: z.uuid().optional(),
     from: z.iso.date(),
     to: z.iso.date(),

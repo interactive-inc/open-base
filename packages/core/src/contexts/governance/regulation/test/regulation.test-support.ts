@@ -1,21 +1,17 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type {
-  RegulationChangeValue,
-  RegulationDocument,
-} from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
-import type { RegulationApprovalPayload } from "@open-base/core/governance/regulation/lib/regulation-approval-rules"
+import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
-import type { RegulationSnapshot } from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
+
+type Fields = ConstructorParameters<typeof RegulationChangeValue>[0]
+type ApprovalPayload = NonNullable<RegulationEntity["approvalPayload"]>
 
 export const drafter = crypto.randomUUID()
 export const approver = crypto.randomUUID()
 export const owner = crypto.randomUUID()
 
-export function draftOf(
-  extra: Partial<RegulationChangeValue> = {},
-): Readonly<RegulationChangeValue> {
+export function draftOf(extra: Partial<Fields> = {}): Fields {
   return {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -37,7 +33,7 @@ export function draftOf(
   }
 }
 
-export const documentOf = (): RegulationDocument => ({
+export const documentOf = (): Fields["documents"][number] => ({
   attachment_id: crypto.randomUUID(),
   sha256: "a".repeat(64),
   file_name: "agreement.pdf",
@@ -47,7 +43,7 @@ export const documentOf = (): RegulationDocument => ({
 
 /** 本文を作った人以外が最後に承認した申請。 */
 export function submissionFor(
-  body: RegulationApprovalPayload,
+  body: ApprovalPayload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const author = options.author ?? drafter
@@ -80,7 +76,7 @@ export function submissionFor(
 
 /** `submissionFor` の申請を、業務の版へ使える承認として確かめる。 */
 export function approvalFor(
-  body: RegulationApprovalPayload,
+  body: ApprovalPayload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const approval = ApprovedSubmission.verify({
@@ -97,53 +93,42 @@ export function approvalFor(
   return approval
 }
 
-/** 下書きから確定まで進めた版。 */
-export function establishedOf(
-  draft: Readonly<RegulationChangeValue> = draftOf(),
-  previous: RegulationSnapshot | null = null,
+/** 前の版に、送られた版を足す。前の版が無ければ最初の下書きになる。 */
+export function change(
+  previous: RegulationEntity | null,
+  next: Fields,
+  context: Parameters<RegulationEntity["change"]>[1] = { accountId: drafter, approval: null },
 ) {
-  const drafted = RegulationEntity.change(previous, draft, { accountId: drafter, approval: null })
-  if (drafted instanceof ApplicationError) {
-    throw drafted
+  const command = new RegulationChangeValue(next)
+  return previous ? previous.change(command, context) : RegulationEntity.open(command, context)
+}
+
+/** 足せた版。断られたら試験を失敗させる。 */
+export function saved(result: ReturnType<typeof change>) {
+  if (result instanceof ApplicationError) {
+    throw result
   }
-  const payload = RegulationEntity.approvalPayloadOf(toRegulationRecord(drafted))
+  return result
+}
+
+/** 下書きから確定まで進めた版。 */
+export function establishedOf(draft: Fields = draftOf(), previous: RegulationEntity | null = null) {
+  const drafted = saved(change(previous, draft))
+  const payload = drafted.approvalPayload
   if (!payload) {
     throw new Error("not a draft")
   }
-  const established = RegulationEntity.change(
-    toRegulationRecord(drafted),
-    {
-      ...draft,
-      expected_revision: draft.expected_revision + 1,
-      change: { type: "established", application_number: 7 },
-      reason: "Approved",
-    },
-    { accountId: drafter, approval: approvalFor(payload) },
+  const established = saved(
+    change(
+      drafted,
+      {
+        ...draft,
+        expected_revision: draft.expected_revision + 1,
+        change: { type: "established", application_number: 7 },
+        reason: "Approved",
+      },
+      { accountId: drafter, approval: approvalFor(payload) },
+    ),
   )
-  if (established instanceof ApplicationError) {
-    throw established
-  }
-  return { drafted: toRegulationRecord(drafted), established: toRegulationRecord(established) }
-}
-
-function toRegulationRecord(value: RegulationEntity) {
-  return {
-    id: value.id,
-    expected_revision: value.baseRevision,
-    kind: value.kind,
-    title: value.title,
-    body: value.body,
-    effective_from: value.effectiveFrom,
-    effective_until: value.effectiveUntil,
-    limits: value.limits,
-    documents: value.documents,
-    renewal: value.renewal,
-    amendment_summary: value.amendmentSummary,
-    change: value.change,
-    reason: value.reason,
-    status: value.status,
-    drafted_by: value.draftedBy,
-    version: value.version,
-    established: value.established,
-  }
+  return { drafted, established }
 }

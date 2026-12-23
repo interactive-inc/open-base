@@ -1,122 +1,71 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
+import type { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 
-type MarketingEvent = Readonly<{ on: string }>
-
-/** 前の版の同意か拒否を消すか、日を前に戻すか。 */
-const regresses = (previous: MarketingEvent | null, next: MarketingEvent | null) =>
-  previous !== null && (next === null || next.on < previous.on)
-
-type Props = Readonly<{
-  id: string
-  baseRevision: number
-  owner:
-    | { type: "person"; person_id: string }
-    | { type: "affiliation"; affiliation_id: string }
-    | { type: "organization"; organization_id: string }
-    | { type: "department"; organization_id: string; department_id: string }
-  channel:
-    | { type: "email"; address: string }
-    | { type: "phone"; number: string }
-    | { type: "address"; country: string | null; postal_code: string | null; lines: string[] }
-  purpose: "general" | "work" | "billing" | "shipping"
-  validFrom: string | null
-  validUntil: string | null
-  marketingEmail: {
-    consent: {
-      on: string
-      evidence: {
-        kind: "document" | "other" | "business_card" | "email" | "form" | "verbal"
-        reference: string | null
-      }
-    } | null
-    refusal: {
-      on: string
-      evidence: {
-        kind: "document" | "other" | "business_card" | "email" | "form" | "verbal"
-        reference: string | null
-      }
-    } | null
-  } | null
-  status: "active" | "voided"
-  reason: string | undefined
-}>
+type Props = Readonly<{ version: ContactChangeValue }>
 
 /**
  * 連絡先の版。持ち主と手段の種類は最初の版から変えず、取り消した連絡先には版を足さない。宣伝のメールの同意と拒否は
  * 法令の記録の置き場なので、一度記録したものを消さず、日を前に戻さない。
  */
 export class ContactEntity {
-  readonly id
-  readonly baseRevision
-  readonly owner
-  readonly channel
-  readonly purpose
-  readonly validFrom
-  readonly validUntil
-  readonly marketingEmail
-  readonly status
-  readonly reason
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.owner = props.owner
-    this.channel = props.channel
-    this.purpose = props.purpose
-    this.validFrom = props.validFrom
-    this.validUntil = props.validUntil
-    this.marketingEmail = props.marketingEmail
-    this.status = props.status
-    this.reason = props.reason
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
-  static change(
-    previous: ContactChangeValue | null,
-    input: ContactChangeValue,
-  ): ContactEntity | ConflictError {
-    const next = new ContactChangeValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版。 */
+  static open(command: ContactChangeValue) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("contact_revision_conflict")
     }
 
-    if (previous?.status === "voided") {
+    return new ContactEntity({ version: command })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 次の版。 */
+  change(command: ContactChangeValue) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("contact_revision_conflict")
+    }
+
+    if (this.version.status === "voided") {
       return new ConflictError("contact_voided")
     }
 
     if (
-      previous &&
-      (previous.id !== next.id ||
-        JSON.stringify(previous.owner) !== JSON.stringify(next.owner) ||
-        previous.channel.type !== next.channel.type)
+      command.id !== this.id ||
+      JSON.stringify(command.owner) !== JSON.stringify(this.version.owner) ||
+      command.channel.type !== this.version.channel.type
     ) {
       return new ConflictError("contact_subject_fixed")
     }
 
-    const before = previous?.marketing_email ?? null
-    const after = next.marketing_email
-
-    if (
-      before &&
-      (regresses(before.consent, after?.consent ?? null) ||
-        regresses(before.refusal, after?.refusal ?? null))
-    ) {
+    if (this.removesMarketingRecord(command)) {
       return new ConflictError("contact_marketing_record_removed")
     }
 
-    return new ContactEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      owner: next.owner,
-      channel: next.channel,
-      purpose: next.purpose,
-      validFrom: next.valid_from,
-      validUntil: next.valid_until,
-      marketingEmail: next.marketing_email,
-      status: next.status,
-      reason: next.reason,
-    })
+    return new ContactEntity({ version: command })
+  }
+
+  /** この版が持つ宣伝のメールの同意か拒否を、次の版が消すか、日を前に戻すか。 */
+  private removesMarketingRecord(next: ContactChangeValue) {
+    const consent = this.version.marketing_email?.consent
+    const refusal = this.version.marketing_email?.refusal
+
+    return (
+      (consent &&
+        !(next.marketing_email?.consent && next.marketing_email.consent.on >= consent.on)) ||
+      (refusal && !(next.marketing_email?.refusal && next.marketing_email.refusal.on >= refusal.on))
+    )
   }
 }

@@ -1,6 +1,6 @@
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
+import { PrivacyActionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-action.value"
 import { ReadShareholder } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder"
 import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
 
@@ -20,7 +20,7 @@ export class PrivacyShareholderExportAdapter {
       subject: { type: "person", person_id: props.personId },
     })
 
-    if (linked.length > privacyFieldsRules.MAX_PRIVACY_DISCLOSURE_RECORDS) {
+    if (linked.length > PrivacyActionValue.MAX_DISCLOSURE_RECORDS) {
       return new ConflictError("privacy_disclosure_too_large")
     }
 

@@ -1,22 +1,25 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import {
-  type ProposalDigest,
-  proposalDigestSchema,
-} from "@open-base/core/system/workflow/lib/system-case-reference"
-import {
-  type SystemCaseStatus,
-  systemCaseStatusSchema,
-} from "@open-base/core/system/workflow/lib/system-case"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { z } from "zod"
+
+const caseStatusSchema = z.enum([
+  "pending",
+  "approved",
+  "rejected",
+  "returned",
+  "cancelled",
+  "executed",
+])
 
 type SystemWorkflowReference = Readonly<{
   number: number
   seriesId: string
   caseId: string
-  proposalDigest: ProposalDigest
-  status: SystemCaseStatus
+  proposalDigest: ProposalDigestValue["value"]
+  status: z.output<typeof caseStatusSchema>
   currentTaskKey: string | null
 }>
 
@@ -141,10 +144,9 @@ export class ReadSystemWorkflowReferences {
         }>()
 
         for (const row of rows.results) {
-          const digest = proposalDigestSchema.safeParse(row.digest)
-          const status = systemCaseStatusSchema.safeParse(row.status)
+          const status = caseStatusSchema.safeParse(row.status)
 
-          if (!digest.success || !status.success) {
+          if (!ProposalDigestValue.isValid(row.digest) || !status.success) {
             return new Error("System workflow contains invalid persisted data")
           }
 
@@ -152,7 +154,7 @@ export class ReadSystemWorkflowReferences {
             number: row.number,
             seriesId: row.series_id,
             caseId: row.case_id,
-            proposalDigest: digest.data,
+            proposalDigest: row.digest,
             status: status.data,
             currentTaskKey: row.current_task_key,
           })

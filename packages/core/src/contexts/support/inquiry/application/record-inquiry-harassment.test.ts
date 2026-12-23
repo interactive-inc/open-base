@@ -11,6 +11,7 @@ import type { InquiryHarassmentEntity } from "@open-base/core/support/inquiry/do
 import {
   harassmentOf,
   inquiryOf,
+  savedHarassmentOf,
   today,
 } from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
@@ -20,7 +21,7 @@ const role = "custom:harassment-desk"
 function fake(
   state: {
     latest?: Readonly<InquiryHarassmentValue>
-    replay?: { snapshot: Readonly<InquiryHarassmentValue>; revision: number }
+    replay?: Readonly<InquiryHarassmentValue>
     otherCase?: boolean
     employeeMissing?: boolean
     roleValid?: boolean
@@ -39,7 +40,10 @@ function fake(
       readState: async () => stateOf(inquiry),
     }),
     harassmentRepository: repositoryFake(InquiryHarassmentRepository, {
-      load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
+      load: async () => ({
+        replay: state.replay ? savedHarassmentOf(state.replay) : null,
+        latest: state.latest ? savedHarassmentOf(state.latest) : null,
+      }),
       hasOtherCase: async () => state.otherCase ?? false,
       save: async (entity: InquiryHarassmentEntity) => {
         saved.push(entity)
@@ -119,7 +123,7 @@ test("引き上げは従業員を確かめ直さず、引き上げ先のロー�
 test("同じ冪等キーの再送は、従業員の確認より先に保存済みの版を返し、内容が違えば拒否する", async () => {
   const flag = harassmentOf(inquiry.id)
   const { context, values, saved } = fake({
-    replay: { snapshot: flag, revision: 1 },
+    replay: flag,
     employeeMissing: true,
   })
   const recordInquiryHarassment = new RecordInquiryHarassment(unitContext, context)

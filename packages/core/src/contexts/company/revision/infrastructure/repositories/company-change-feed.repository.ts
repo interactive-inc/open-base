@@ -1,4 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyOrganizations,
@@ -8,10 +9,24 @@ import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { CompanyChangeRecordEntity } from "@open-base/core/company/revision/domain/entities/company-change-record.entity"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
-import {
-  type CompanyResourceType,
-  companyResourceTypes,
-} from "@open-base/core/company/revision/lib/company-resource-type"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+
+/** 台帳の版の行。根拠はJSONの文字列で持つ。 */
+const rowSchema = z.object({
+  organization_revision: z.number(),
+  resource_type: z.enum(ResourceRevisionValue.types),
+  resource_id: z.string(),
+  revision: z.number(),
+  command_id: z.string(),
+  actor_account_id: z.string(),
+  reason: z.string(),
+  evidence_references_json: z.string(),
+  corrects_revision: z.number().nullable(),
+  state: z.enum(["active", "void"]),
+  effective_from: z.string(),
+  effective_to: z.string().nullable(),
+  recorded_at: z.number(),
+})
 
 type Props = Readonly<{
   organizationId: string
@@ -21,7 +36,7 @@ type Props = Readonly<{
   afterResourceRevision: number | null
   throughRevision: number | null
   limit: number
-  visibleTypes?: ReadonlyArray<CompanyResourceType>
+  visibleTypes?: ReadonlyArray<ResourceRevisionValue["type"]>
 }>
 
 /** 同じ会社版の複数変更も、資源の順序を含む再開位置から取得する。 */
@@ -43,8 +58,8 @@ export class CompanyChangeFeedRepository {
           FROM ${companyResourceRevisions}
           WHERE organization_id = ${props.organizationId}
             AND organization_revision <= coalesce(${props.throughRevision}, (SELECT revision FROM ${companyOrganizations} WHERE id = ${props.organizationId}))
-            AND (resource_type IN (SELECT value FROM json_each(${JSON.stringify(props.visibleTypes ?? companyResourceTypes)}))
-              OR resource_type NOT IN (SELECT value FROM json_each(${JSON.stringify(companyResourceTypes)})))
+            AND (resource_type IN (SELECT value FROM json_each(${JSON.stringify(props.visibleTypes ?? ResourceRevisionValue.types)}))
+              OR resource_type NOT IN (SELECT value FROM json_each(${JSON.stringify(ResourceRevisionValue.types)})))
             AND (organization_revision > ${props.afterRevision} OR (
               organization_revision = ${props.afterRevision} AND ${props.afterType} IS NOT NULL AND
               (resource_type > ${props.afterType} OR (resource_type = ${props.afterType} AND (resource_id > ${props.afterId} OR (resource_id = ${props.afterId} AND revision > ${props.afterResourceRevision}))))))
@@ -68,17 +83,10 @@ export class CompanyChangeFeedRepository {
         return new CompanySnapshotRevisionError()
       }
 
-      const changes: CompanyChangeRecordEntity[] = []
-
-      for (const row of z.array(z.unknown()).parse(pages[1]?.results)) {
-        const change = CompanyChangeRecordEntity.restore(row)
-
-        if (change instanceof Error) {
-          return change
-        }
-
-        changes.push(change)
-      }
+      const changes = z
+        .array(rowSchema)
+        .parse(pages[1]?.results)
+        .map((row) => this.restore(row))
 
       const hasMore = changes.length > props.limit
       const visible = changes.slice(0, props.limit)
@@ -99,5 +107,12 @@ export class CompanyChangeFeedRepository {
     } catch (cause) {
       return new Error("Company changes are unavailable", { cause })
     }
+  }
+
+  private restore(row: z.infer<typeof rowSchema>) {
+    return new CompanyChangeRecordEntity({
+      ...omitKeys(row, ["evidence_references_json"]),
+      evidence_references: JSON.parse(row.evidence_references_json),
+    })
   }
 }

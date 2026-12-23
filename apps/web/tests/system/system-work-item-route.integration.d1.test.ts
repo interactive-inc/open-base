@@ -1,11 +1,11 @@
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createSystemWorkTestFixture } from "@tests/system/create-system-work-test-fixture.test-support"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { SystemHTTPException } from "@/api/http/system/errors"
-import { AccessTokenService } from "@open-base/core/system/identity/lib/access-token-service"
-import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@open-base/core/system/identity/lib/system-access-token-profile"
+import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { POST as CREATE, GET as LIST } from "@/routes/work.tasks"
 import { GET as DETAIL, DELETE as REMOVE } from "@/routes/work.tasks.$task"
 import { GET as HISTORY } from "@/routes/work.tasks.$task.history"
@@ -19,13 +19,25 @@ import { POST as RECEIVE } from "@/routes/work.tasks.$task.handovers.accept"
 import { POST as DECLINE } from "@/routes/work.tasks.$task.handovers.decline"
 import { POST as CANCEL } from "@/routes/work.tasks.$task.cancel"
 import { POST as UPLOAD } from "@/routes/system.attachments"
-import {
-  systemWorkCommandResponseSchema,
-  systemWorkListResponseSchema,
-  systemWorkHistoryResponseSchema,
-} from "@/api/http/work/work-item-response-schemas"
+import { workCommandResponseSchema } from "@/api/http/work/work-command-response.schema"
+import { workItemSchema } from "@/api/http/work/work-item.schema"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
+import { z } from "zod"
+
+/** 作業の一覧の一頁。続きがあれば、最後の作業の番号を nextCursor で返す。 */
+const workListResponseSchema = z.strictObject({
+  workItems: z.array(workItemSchema).max(50),
+  nextCursor: z.uuid().nullable(),
+})
+
+/** 一つの作業の版の一頁。 */
+const workHistoryResponseSchema = z.strictObject({
+  revisions: z.array(workItemSchema).max(50),
+  nextRevision: z.number().int().positive().nullable(),
+})
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 async function fixture() {
   const f = await createSystemWorkTestFixture()
@@ -66,17 +78,15 @@ async function fixture() {
     "28689052-c77f-42e5-8f85-1b461d9f5514",
     "282b84eb-787d-4655-a88b-c072960fc970",
   ]) {
-    const token = await new AccessTokenService({ profile: SYSTEM_ACCESS_TOKEN_PROFILE }).create(
-      {
-        accountId: account,
-        tokenVersion: 0,
-        ...(account === "caf47224-b967-45fd-85b2-8d67e7bdd8c9"
-          ? { machineCredentialId: "087f472e-41a4-42b5-a66f-c625597754b0" }
-          : {}),
-      },
+    const token = await new SystemAccessTokenAdapter(createContext(f.db)).issue({
+      accountId: zAccountId.parse(account),
+      tokenVersion: 0,
+      ...(account === "caf47224-b967-45fd-85b2-8d67e7bdd8c9"
+        ? { machineCredentialId: "087f472e-41a4-42b5-a66f-c625597754b0" }
+        : {}),
       secret,
-      new Date(f.claims(account).issuedAtMs),
-    )
+      now: new Date(f.claims(account).issuedAtMs),
+    })
     if (token instanceof Error) {
       throw token
     }
@@ -122,7 +132,7 @@ async function fixture() {
   async function create() {
     const response = await post("/work/tasks", command)
     expect(response.status).toBe(201)
-    return systemWorkCommandResponseSchema.parse(await response.json()).workItem
+    return workCommandResponseSchema.parse(await response.json()).workItem
   }
   async function submit(evidence: ReadonlyArray<{ attachmentId: string; sha256: string }> = []) {
     await create()
@@ -141,7 +151,7 @@ async function fixture() {
       "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
     )
     expect(response.status).toBe(201)
-    return systemWorkCommandResponseSchema.parse(await response.json()).workItem
+    return workCommandResponseSchema.parse(await response.json()).workItem
   }
   return { ...f, bucket, headers, request, post, operation, create, submit, command }
 }
@@ -217,9 +227,7 @@ test("AI成果を独立した人が再認証して確認し、完了後は変更
   ).toBe(403)
   const response = await f.post(`/work/tasks/${f.command.id}/approve`, approval)
   expect(response.status).toBe(201)
-  expect(systemWorkCommandResponseSchema.parse(await response.json()).workItem.state).toBe(
-    "completed",
-  )
+  expect(workCommandResponseSchema.parse(await response.json()).workItem.state).toBe("completed")
   expect((await f.post(`/work/tasks/${f.command.id}/approve`, approval)).status).toBe(200)
   expect((await f.post(`/work/tasks/${f.command.id}/cancel`, f.operation(4))).status).toBe(409)
   expect(
@@ -232,11 +240,11 @@ test("AI成果を独立した人が再認証して確認し、完了後は変更
   const history = await f.request(`/work/tasks/${f.command.id}/history?limit=2`, {
     headers: f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"),
   })
-  expect(systemWorkHistoryResponseSchema.parse(await history.json()).nextRevision).toBe(2)
+  expect(workHistoryResponseSchema.parse(await history.json()).nextRevision).toBe(2)
   const listing = await f.request("/work/tasks", {
     headers: f.headers.get("28689052-c77f-42e5-8f85-1b461d9f5514"),
   })
-  expect(systemWorkListResponseSchema.parse(await listing.json()).workItems).toEqual([])
+  expect(workListResponseSchema.parse(await listing.json()).workItems).toEqual([])
 })
 
 test("差戻しは前の成果を保持し、新しい成果の確認に古いdigestを使えない", async () => {
@@ -252,7 +260,7 @@ test("差戻しは前の成果を保持し、新しい成果の確認に古いdi
     "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
   )
   expect(response.status).toBe(201)
-  const updated = systemWorkCommandResponseSchema.parse(await response.json()).workItem
+  const updated = workCommandResponseSchema.parse(await response.json()).workItem
   expect(
     (await f.post(`/work/tasks/${f.command.id}/approve`, f.operation(5, oldResult))).status,
   ).toBe(409)
@@ -274,7 +282,7 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
     f.operation(1, { toAccountId: "86bb9cb9-9f16-4b64-865d-2e7954cf484d" }),
   )
   expect(request.status).toBe(201)
-  const offered = systemWorkCommandResponseSchema.parse(await request.json()).workItem
+  const offered = workCommandResponseSchema.parse(await request.json()).workItem
   expect(
     (
       await f.post(
@@ -306,7 +314,7 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
     `/work/tasks/${f.command.id}/handovers`,
     f.operation(3, { toAccountId: "86bb9cb9-9f16-4b64-865d-2e7954cf484d" }),
   )
-  const next = systemWorkCommandResponseSchema.parse(await retry.json()).workItem
+  const next = workCommandResponseSchema.parse(await retry.json()).workItem
   expect(
     (
       await f.post(
@@ -343,7 +351,7 @@ test("両当事者が失権した引き継ぎを管理者が復旧し、新し�
     f.operation(1, { toAccountId: "86bb9cb9-9f16-4b64-865d-2e7954cf484d" }),
   )
   expect(first.status).toBe(201)
-  const original = systemWorkCommandResponseSchema.parse(await first.json()).workItem
+  const original = workCommandResponseSchema.parse(await first.json()).workItem
   expect(
     (await f.post(path, f.operation(2, { toAccountId: "28689052-c77f-42e5-8f85-1b461d9f5514" })))
       .status,
@@ -366,7 +374,7 @@ test("両当事者が失権した引き継ぎを管理者が復旧し、新し�
     "282b84eb-787d-4655-a88b-c072960fc970",
   )
   expect(replacement.status).toBe(201)
-  const pending = systemWorkCommandResponseSchema.parse(await replacement.json()).workItem
+  const pending = workCommandResponseSchema.parse(await replacement.json()).workItem
   expect(String(pending.accountable.accountId)).toBe("45712a13-6a79-4dff-b2b0-d518052d6101")
   expect(pending.recovery).toBe(true)
   expect(pending.handover?.id).not.toBe(original.handover?.id)
@@ -386,9 +394,7 @@ test("両当事者が失権した引き継ぎを管理者が復旧し、新し�
   )
   expect(received.status).toBe(201)
   expect(
-    String(
-      systemWorkCommandResponseSchema.parse(await received.json()).workItem.accountable.accountId,
-    ),
+    String(workCommandResponseSchema.parse(await received.json()).workItem.accountable.accountId),
   ).toBe("28689052-c77f-42e5-8f85-1b461d9f5514")
   const history = await (
     await f.authorized("282b84eb-787d-4655-a88b-c072960fc970")

@@ -1,21 +1,13 @@
-import type {
-  AttachmentContentScanInput,
-  SystemAttachmentScanContext,
-} from "@open-base/core/system/attachment/lib/attachment-content-scanner"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type {
-  AttachmentScan,
-  AttachmentScanState,
-} from "@open-base/core/system/attachment/lib/attachment-scan"
+import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
+import { AttachmentScanEntity } from "@open-base/core/system/attachment/domain/entities/attachment-scan.entity"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/services/attachment-scan.service"
+import { AttachmentScanStateValue } from "@open-base/core/system/attachment/domain/values/attachment-scan-state.value"
 import {
   type SystemAttachmentScanRow,
   systemAttachmentScans,
 } from "@open-base/core/database/schema/system/attachment"
 import { and, eq } from "drizzle-orm"
-
-const attachmentScanPolicy = new AttachmentScanPolicy()
 
 /** 添付ごとの内容の検査の状態。行は添付の予約の時に trigger が pending で作る。 */
 export class AttachmentScanAdapter {
@@ -23,8 +15,10 @@ export class AttachmentScanAdapter {
     Object.freeze(this)
   }
 
-  private static toScan(row: SystemAttachmentScanRow): AttachmentScan | SystemAttachmentError {
-    if (!attachmentScanPolicy.isState(row.state)) {
+  private static toScan(
+    row: SystemAttachmentScanRow,
+  ): AttachmentScanEntity | SystemAttachmentError {
+    if (!AttachmentScanStateValue.isValid(row.state)) {
       return new SystemAttachmentError(
         "unexpected",
         "attachment_scan_unreadable",
@@ -32,16 +26,16 @@ export class AttachmentScanAdapter {
       )
     }
 
-    return {
+    return new AttachmentScanEntity({
       attachmentId: row.attachmentId,
       state: row.state,
       revision: row.revision,
       reasonCode: row.reasonCode,
       updatedAt: row.updatedAt,
-    }
+    })
   }
 
-  async find(attachmentId: string): Promise<AttachmentScan | null | SystemAttachmentError> {
+  async find(attachmentId: string): Promise<AttachmentScanEntity | null | SystemAttachmentError> {
     try {
       const rows = await this.c.var.database
         .select()
@@ -64,29 +58,25 @@ export class AttachmentScanAdapter {
 
   /** 読んだ版から一つだけ進める。別の更新が先に進めていれば競合として返す。 */
   async transition(
-    from: AttachmentScan,
-    to: AttachmentScanState,
+    from: AttachmentScanEntity,
+    to: AttachmentScanEntity["state"],
     reasonCode: string | null,
     at: Date,
-  ): Promise<AttachmentScan | SystemAttachmentError> {
-    if (!attachmentScanPolicy.canTransition(from.state, to)) {
-      return new SystemAttachmentError(
-        "validation",
-        "attachment_scan_transition_invalid",
-        `添付の検査の状態を ${from.state} から ${to} へ変えられません`,
-      )
-    }
+  ): Promise<AttachmentScanEntity | SystemAttachmentError> {
+    const next = from.transition(to, reasonCode, at)
 
-    const updatedAt = at.getTime() < from.updatedAt.getTime() ? from.updatedAt : at
+    if (next instanceof Error) {
+      return next
+    }
 
     try {
       const rows = await this.c.var.database
         .update(systemAttachmentScans)
         .set({
-          state: to,
-          revision: from.revision + 1,
-          reasonCode: to === "pending" ? null : reasonCode,
-          updatedAt,
+          state: next.state,
+          revision: next.revision,
+          reasonCode: next.reasonCode,
+          updatedAt: next.updatedAt,
         })
         .where(
           and(
@@ -124,13 +114,13 @@ export class AttachmentScanAdapter {
    */
   async record(
     props: Readonly<{
-      scan: SystemAttachmentScanContext
-      pending: AttachmentScan
-      content: AttachmentContentScanInput
+      scanner: AttachmentContentScanner | undefined
+      pending: AttachmentScanEntity
+      content: Parameters<AttachmentContentScanner["scan"]>[0]
       notConfigured: boolean
       at: Date
     }>,
-  ): Promise<AttachmentScan | SystemAttachmentError> {
+  ): Promise<AttachmentScanEntity | SystemAttachmentError> {
     if (props.pending.state !== "pending") {
       return new SystemAttachmentError(
         "validation",
@@ -139,7 +129,7 @@ export class AttachmentScanAdapter {
       )
     }
 
-    const scanner = props.scan.var?.attachmentScanner
+    const scanner = props.scanner
 
     if (scanner === undefined) {
       return props.notConfigured
@@ -159,11 +149,6 @@ export class AttachmentScanAdapter {
       return this.transition(props.pending, "failed", "scanner_unavailable", props.at)
     }
 
-    return this.transition(
-      props.pending,
-      result.verdict,
-      attachmentScanPolicy.normalizeReasonCode(result.reasonCode),
-      props.at,
-    )
+    return this.transition(props.pending, result.verdict, result.reasonCode ?? null, props.at)
   }
 }

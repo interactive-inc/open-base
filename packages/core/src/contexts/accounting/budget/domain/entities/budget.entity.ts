@@ -16,7 +16,7 @@ type OrganizationUnit = Readonly<{
 
 type Props = Readonly<{
   /** 利用者が送った版。 */
-  command: BudgetChangeValue
+  version: BudgetChangeValue
   /** 最後の下書きの版を記録した人のアカウント。確定の承認は、この人以外の判断を求める。 */
   draftedBy: string
   /** 最後に確定した版。補正の下書きを足しても、承認を受けて確定するまでこの版が有効な予算になる。 */
@@ -34,12 +34,12 @@ type Props = Readonly<{
  * 足さない。年度と組織の単位は最初の版から変えず、同じ組織の単位で年度が重なる予算は一つだけ。
  */
 export class BudgetEntity {
-  readonly command
+  readonly version
   readonly draftedBy
   readonly confirmation
 
   constructor(props: Props) {
-    this.command = props.command
+    this.version = props.version
     this.draftedBy = props.draftedBy
     this.confirmation = props.confirmation
 
@@ -71,23 +71,23 @@ export class BudgetEntity {
       return new ConflictError("budget_amount_out_of_range")
     }
 
-    return new BudgetEntity({ command, draftedBy: context.accountId, confirmation: null })
+    return new BudgetEntity({ version: command, draftedBy: context.accountId, confirmation: null })
   }
 
   get id() {
-    return this.command.id
+    return this.version.id
   }
 
   get revision() {
-    return this.command.revision
+    return this.version.revision
   }
 
   get status() {
-    return this.command.change.type === "drafted" ? "draft" : this.command.change.type
+    return this.version.change.type === "drafted" ? "draft" : this.version.change.type
   }
 
   get totalYen() {
-    return Number(this.command.total)
+    return Number(this.version.total)
   }
 
   /** この版が、確定の版そのものか。補正の下書きは前の確定を持つが、確定の版ではない。 */
@@ -112,18 +112,18 @@ export class BudgetEntity {
       return null
     }
 
-    const year = this.command.fiscal_year
-    const scope = this.command.scope
+    const year = this.version.fiscal_year
+    const scope = this.version.scope
 
     return {
       budget_action: "confirm",
       budget_record_id: this.id,
       budget_record_revision: this.revision,
       budget_terms: JSON.stringify({
-        title: this.command.title,
+        title: this.version.title,
         fiscal_year: `${year.starts_month}..${year.ends_month}`,
         scope: scope.kind === "company" ? "company" : `organization:${scope.organization_id}`,
-        lines: this.command.lines.length,
+        lines: this.version.lines.length,
         total_yen: this.totalYen,
       }),
     }
@@ -150,8 +150,8 @@ export class BudgetEntity {
 
     if (
       command.id !== this.id ||
-      !command.hasSameScope(this.command) ||
-      !command.fiscal_year.equals(this.command.fiscal_year)
+      !command.hasSameScope(this.version) ||
+      !command.fiscal_year.equals(this.version.fiscal_year)
     ) {
       return new ConflictError("invalid_budget_transition")
     }
@@ -170,7 +170,7 @@ export class BudgetEntity {
 
     if (command.change.type !== "confirmed") {
       return new BudgetEntity({
-        command,
+        version: command,
         draftedBy: command.change.type === "drafted" ? context.accountId : this.draftedBy,
         confirmation: this.confirmation,
       })
@@ -189,7 +189,7 @@ export class BudgetEntity {
     }
 
     return new BudgetEntity({
-      command,
+      version: command,
       draftedBy: this.draftedBy,
       confirmation: {
         revision: command.revision,
@@ -204,8 +204,8 @@ export class BudgetEntity {
     return (
       this.id !== command.id &&
       this.status !== "cancelled" &&
-      this.command.hasSameScope(command) &&
-      this.command.fiscal_year.overlaps(command.fiscal_year)
+      this.version.hasSameScope(command) &&
+      this.version.fiscal_year.overlaps(command.fiscal_year)
     )
   }
 
@@ -221,7 +221,7 @@ export class BudgetEntity {
   private canSettle(command: BudgetChangeValue) {
     return (
       this.status === "draft" &&
-      this.command.hasSameContent(command) &&
+      this.version.hasSameContent(command) &&
       (command.change.type === "confirmed" || this.confirmation === null)
     )
   }
@@ -229,9 +229,9 @@ export class BudgetEntity {
   /** 確定の版が自分の承認を指し、組織の単位の予算だけが組織の単位の版を持つか。 */
   private get isConsistent() {
     if (
-      this.command.change.type === "confirmed" &&
+      this.version.change.type === "confirmed" &&
       (!this.isConfirmed ||
-        this.confirmation?.application_number !== this.command.change.application_number)
+        this.confirmation?.application_number !== this.version.change.application_number)
     ) {
       return false
     }
@@ -239,7 +239,7 @@ export class BudgetEntity {
     return (
       this.confirmation === null ||
       (this.confirmation.organization_unit !== null) ===
-        (this.command.scope.kind === "organization")
+        (this.version.scope.kind === "organization")
     )
   }
 }

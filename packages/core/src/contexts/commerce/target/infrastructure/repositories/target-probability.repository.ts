@@ -1,58 +1,29 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { targetProbabilityRevisions as probabilities } from "@open-base/core/database/schema/commerce/target"
-import type { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
+import { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
+import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { z } from "zod"
 
-const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
-
-const id = z.uuid().lowercase()
-
-const expectedRevision = z.number().int().min(0).max(2147483646)
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(1000).optional()
-
-/** 段階ごとの確度。0から100の整数の百分率。 */
-const rate = z.number().int().min(0).max(100)
-
 /** 保存した確度の版。 */
-const snapshotSchema = z
-  .strictObject({
-    id,
-    expected_revision: expectedRevision,
-    starts_on: date,
-    ends_on: date,
-    rates: z.strictObject({ lead: rate, qualified: rate, negotiating: rate }),
-    action: z.enum(["define", "revise"]),
-    reason,
-  })
-  .refine((value) => value.starts_on <= value.ends_on, "invalid period")
-
-type TargetProbabilitySnapshot = z.infer<typeof snapshotSchema>
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  starts_on: z.string(),
+  ends_on: z.string(),
+  rates: z.strictObject({ lead: z.number(), qualified: z.number(), negotiating: z.number() }),
+  action: z.enum(["define", "revise"]),
+  reason: z.string().optional(),
+})
 
 const storage = { table: probabilities, target: null }
-const parse = (row: { snapshot_json: string }) =>
-  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 type TargetProbabilityQuery = CatalogQuery & Readonly<{ active_on?: string }>
 
 export class TargetProbabilityRepository {
-  static revisionOf(entity: TargetProbabilityEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      starts_on: entity.startsOn,
-      ends_on: entity.endsOn,
-      rates: entity.rates,
-      action: entity.action,
-      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
-    }
-  }
-
   constructor(private readonly c: Context) {}
 
   /** 期間の確度を一覧する。`active_on` はその日を期間に含む確度に絞る。 */
@@ -63,7 +34,7 @@ export class TargetProbabilityRepository {
         : sql`json_extract(current.snapshot_json, '$.starts_on') <= ${query.active_on}
           AND json_extract(current.snapshot_json, '$.ends_on') >= ${query.active_on}`
 
-    return this.c.var.revisions.read<TargetProbabilitySnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -82,22 +53,18 @@ export class TargetProbabilityRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { record: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   /** 期間がちょうど一致する確度の最新の版。 */
-  async forPeriod(
-    period: Readonly<{ starts_on: string; ends_on: string }>,
-  ): Promise<Readonly<{ revision: number; record: TargetProbabilitySnapshot }> | null> {
+  async forPeriod(period: Readonly<{ starts_on: string; ends_on: string }>) {
     const result = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT current.revision, current.snapshot_json FROM ${probabilities} current
+          sql`SELECT current.snapshot_json FROM ${probabilities} current
           WHERE current.record_id = (
             SELECT first.record_id FROM ${probabilities} first
             WHERE first.revision = 1
@@ -112,12 +79,12 @@ export class TargetProbabilityRepository {
 
     const row = result?.results[0]
 
-    return row ? { revision: row.revision, record: parse(row) } : null
+    return row ? this.restore(row) : null
   }
 
   save(probability: TargetProbabilityEntity, key: string) {
     return this.c.var.revisions.save(storage, {
-      command: TargetProbabilityRepository.revisionOf(probability),
+      command: this.toRow(probability),
       key,
     })
   }
@@ -125,5 +92,23 @@ export class TargetProbabilityRepository {
   /** 確度を全ての版ごと消す。見込みの写しが指す確度は trigger が拒否する。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, command)
+  }
+
+  private toRow(probability: TargetProbabilityEntity): z.infer<typeof rowSchema> {
+    return {
+      id: probability.version.id,
+      expected_revision: probability.version.expected_revision,
+      starts_on: probability.version.starts_on,
+      ends_on: probability.version.ends_on,
+      rates: probability.version.rates,
+      action: probability.version.action,
+      reason: probability.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new TargetProbabilityEntity({
+      version: new TargetProbabilityChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
+    })
   }
 }

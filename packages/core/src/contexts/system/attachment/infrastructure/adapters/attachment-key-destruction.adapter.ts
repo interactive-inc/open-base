@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import type { AttachmentErasureScope } from "@open-base/core/system/attachment/lib/attachment-erasure-request-body"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import type { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 
 /** 破棄範囲を今の保存状態で解決した結果。保全中の添付は破棄対象へ入れない。 */
 type AttachmentErasureTargets = Readonly<{
@@ -32,7 +32,7 @@ export class AttachmentKeyDestructionAdapter {
   }
 
   async findTargets(
-    scope: AttachmentErasureScope,
+    scope: AttachmentErasureRequestValue["body"]["scope"],
     at: Date,
   ): Promise<AttachmentErasureTargets | Error> {
     if (!Number.isSafeInteger(at.getTime())) {
@@ -133,7 +133,7 @@ export class AttachmentKeyDestructionAdapter {
       return await toD1Statement(
         this.c.env.DB,
         sql`SELECT event_id FROM system_audit_events
-         WHERE action = ${SYSTEM_AUDIT_ACTIONS.systemAttachmentKeyDestroyed}
+         WHERE action = ${new SystemAuditActionValue({ name: "systemAttachmentKeyDestroyed" }).value}
            AND target_type = 'system:attachment-erasure' AND target_id = ${requestId}
            AND outcome = 'succeeded'
          LIMIT 1`,

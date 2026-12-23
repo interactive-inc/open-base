@@ -1,11 +1,12 @@
-import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { healthAccessEvents as events } from "@open-base/core/database/schema/safety/health"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
+
+/** 閲覧の記録の行の範囲。 */
+type HealthScope = "checkup" | "interview" | "stress_check"
 
 /** 閲覧の記録に残す記録の参照。識別子と版だけで、中身を持たない。 */
 type HealthRecordReference = Readonly<{
@@ -49,7 +50,7 @@ type HealthAccessEvent =
       requestId: string
       occurredAt: Date
       action: "resealed"
-      reseal: ResealSummary
+      reseal: Readonly<{ fromKeyId: number; toKeyId: number; rows: number }>
     }>
 
 type HealthAccessEventQuery = Readonly<{

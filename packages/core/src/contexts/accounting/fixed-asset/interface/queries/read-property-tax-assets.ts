@@ -26,26 +26,25 @@ export class ReadPropertyTaxAssets {
     const groups = new Map<string, { assets: unknown[]; total: number }>()
 
     for (const record of listed) {
-      const municipality = record.snapshot.location.municipality
+      const municipality = record.version.location.municipality
       const group = groups.get(municipality) ?? { assets: [], total: 0 }
 
       group.assets.push({
-        id: record.snapshot.id,
+        id: record.id,
         revision: record.revision,
-        name: record.snapshot.name,
-        category: record.snapshot.category,
-        property_tax_class: record.snapshot.property_tax_class,
-        acquired_on: record.snapshot.acquired_on,
-        acquisition_cost_yen: record.snapshot.acquisition_cost_yen,
-        useful_life_years: record.snapshot.useful_life_years,
-        method: record.snapshot.method,
-        location_detail: record.snapshot.location.detail,
-        status: record.snapshot.status,
-        disposed_on:
-          record.snapshot.status === "in_service" ? null : (record.snapshot.disposal?.on ?? null),
+        name: record.version.name,
+        category: record.version.category,
+        property_tax_class: record.version.property_tax_class,
+        acquired_on: record.version.acquired_on,
+        acquisition_cost_yen: record.version.acquisition_cost_yen,
+        useful_life_years: record.version.useful_life_years,
+        method: record.version.method,
+        location_detail: record.version.location.detail,
+        status: record.status,
+        disposed_on: record.status === "in_service" ? null : (record.version.disposal?.on ?? null),
       })
 
-      group.total += record.snapshot.acquisition_cost_yen
+      group.total += record.version.acquisition_cost_yen
       groups.set(municipality, group)
     }
 
@@ -62,7 +61,7 @@ export class ReadPropertyTaxAssets {
         lump_sum: held.excluded.lump_sum ?? 0,
       },
       truncated: held.assets.length > MAX_PROPERTY_TAX_ASSETS,
-      records: listed.map((record) => ({ id: record.snapshot.id, revision: record.revision })),
+      records: listed.map((record) => ({ id: record.id, revision: record.revision })),
     }
   }
 }

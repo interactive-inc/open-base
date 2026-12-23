@@ -1,23 +1,28 @@
 import { measure } from "@/lib/telemetry"
 import { gateway } from "./worker/gateway"
-import type { Environment } from "./worker/access"
+import type { Environment } from "./worker/environment"
 import { runScheduledAttachmentPurge } from "@/api/scheduled/run-attachment-purge"
 import { runScheduledAttachmentReconciliation } from "@/api/scheduled/run-attachment-reconciliation"
 import { runScheduledWhistleblowingIntakeNotice } from "@/api/scheduled/run-whistleblowing-intake-notice"
-import {
-  executeServiceBindingRequest,
-  type ServiceBindingRequestInput,
-  type ServiceBindingRequestResult,
-} from "@/api/http/auth/execute-service-binding-request"
+import { executeServiceBindingRequest } from "@/api/http/auth/execute-service-binding-request"
 import { createRuntimeApp } from "@/api/runtime-app"
 import type { Bindings } from "@/bindings"
-import {
-  resolveSystemServiceBindingWhoami,
-  type SystemServiceBindingWhoamiResult,
-} from "@/api/http/system/resolve-system-service-binding-whoami"
+import { resolveSystemServiceBindingWhoami } from "@/api/http/system/resolve-system-service-binding-whoami"
 import { sentryOptions } from "@/api/error-response/sentry-options"
 import { setTag, withSentry } from "@sentry/cloudflare"
 import { WorkerEntrypoint } from "cloudflare:workers"
+
+/** Service Binding RPCの `request` が受け取る要求。実行時にはすべての項目を検証し直す。 */
+type ServiceBindingRequestInput = Readonly<{
+  method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"
+  /** 先頭が `/` の絶対path。queryは含めず `query` で渡す。 */
+  path: string
+  query?: Readonly<Record<string, string>>
+  /** JSONとして送る本文。GET・HEADでは渡さない。 */
+  body?: unknown
+  /** 書き込みの再送を同一要求として扱うUUID。任意headerは受け取らない。 */
+  idempotencyKey?: string
+}>
 
 // route module は要求された経路の分だけ評価する。全route を静的に import する app.ts は
 // isolate のメモリ上限を超え、isolate が要求ごとに作り直されて毎回全評価の CPU を払う。
@@ -30,7 +35,7 @@ const app = createRuntimeApp()
  * resolveSystemServiceBindingWhoami に置き、ここでは時刻を決めて渡すだけにする。
  */
 class ServiceBindingHandler extends WorkerEntrypoint<Bindings> {
-  async whoami(accessToken: string): Promise<SystemServiceBindingWhoamiResult> {
+  async whoami(accessToken: string): ReturnType<typeof resolveSystemServiceBindingWhoami> {
     return await resolveSystemServiceBindingWhoami(
       { env: this.env },
       { accessToken, now: new Date(this.env.NOW ?? Date.now()) },
@@ -44,7 +49,7 @@ class ServiceBindingHandler extends WorkerEntrypoint<Bindings> {
   async request(
     accessToken: string,
     input: ServiceBindingRequestInput,
-  ): Promise<ServiceBindingRequestResult> {
+  ): ReturnType<typeof executeServiceBindingRequest> {
     return await executeServiceBindingRequest({
       app,
       env: this.env,

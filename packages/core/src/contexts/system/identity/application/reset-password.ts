@@ -1,16 +1,16 @@
 import type { CompleteSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/complete-system-password-reset-challenge.adapter"
 import type { FindSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/find-system-password-reset-challenge.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
 import {
   PasswordResetTokenInvalidApplicationError,
   PepperSecretMissingApplicationError,
   SystemAuthPersistenceApplicationError,
 } from "@open-base/core/system/identity/application/errors"
-import { hashPasswordResetToken } from "@open-base/core/system/identity/lib/hash-password-reset-token"
+import { PasswordResetTokenValue } from "@open-base/core/system/identity/domain/values/password-reset-token.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
 
 type Deps = Readonly<{
   challengeReader: FindSystemPasswordResetChallengeAdapter
@@ -44,7 +44,7 @@ export class ResetPassword {
       return new PepperSecretMissingApplicationError()
     }
 
-    const tokenHash = await hashPasswordResetToken(props.rawToken)
+    const tokenHash = await new PasswordResetTokenValue({ value: props.rawToken }).hash()
 
     if (tokenHash instanceof Error) {
       return new PasswordResetTokenInvalidApplicationError()
@@ -63,7 +63,7 @@ export class ResetPassword {
       return new PasswordResetTokenInvalidApplicationError()
     }
 
-    const passwordHash = await hashPassword(password.toString(), props.pepperSecret)
+    const passwordHash = await PasswordHashValue.derive(password.toString(), props.pepperSecret)
 
     const metadataJson = StableSystemAuditJsonValue.create({
       client_ip: props.auditContext.clientIp,
@@ -81,7 +81,7 @@ export class ResetPassword {
       accountId: challenge.accountId,
       identityId: challenge.identityId,
       accountTokenVersion: challenge.accountTokenVersion,
-      passwordHash,
+      passwordHash: passwordHash.value,
       completedAt: now,
       metadataJson: metadataJson?.toString() ?? null,
     })

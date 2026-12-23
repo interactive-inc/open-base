@@ -1,5 +1,5 @@
 /** 年度ごとの数えた件数。受け付けた年度の通報を、今の状態で数える。 */
-export type WhistleblowingSummaryCounts = Readonly<{
+type WhistleblowingSummaryCounts = Readonly<{
   received: number
   inProgress: number
   closed: number

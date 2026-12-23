@@ -1,7 +1,7 @@
 import { UpdateOrganizationProfile } from "@open-base/core/company/organization/application/update-organization-profile"
 import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/d1-organization-profile.adapter"
 import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-profile-change.repository"
-import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
+import { organizationProfileVersionSchema } from "@/api/http/company/organization-profile-version.schema"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { toHttpException } from "@/api/http/company/to-http-exception"
 import {

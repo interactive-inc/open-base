@@ -1,8 +1,18 @@
 import { omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { systemWorkFieldsRules } from "@open-base/core/work/task/lib/system-work-fields-rules"
-import { systemWorkResultRules } from "@open-base/core/work/task/lib/system-work-result-rules"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+
+const zAccountId = z.uuid().brand<"AccountId">()
+
+/** 改行の表し方をそろえてから残す本文。同じ内容の要約値を端末の違いで変えない。 */
+const content = z
+  .string()
+  .trim()
+  .min(1)
+  .max(10000)
+  .transform((value) => value.replaceAll("\r\n", "\n"))
+
+const digest = z.string().regex(/^[0-9a-f]{64}$/)
 
 type Props = Readonly<
   {
@@ -39,17 +49,20 @@ const command = z.strictObject({
   id: z.uuid().lowercase(),
   commandId: z.uuid(),
   expectedRevision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-  reason: systemWorkFieldsRules.reason,
+  reason: z.string().trim().min(1).max(1000),
 })
 
 const createSystemWorkItemSchema = command.extend({
   kind: z.literal("create"),
   expectedRevision: z.literal(0),
   title: z.string().trim().min(1).max(300),
-  instructions: systemWorkFieldsRules.content,
-  acceptanceCriteria: systemWorkFieldsRules.content,
+  instructions: content,
+  acceptanceCriteria: content,
   assigneeAccountId: zAccountId,
-  dueAt: systemWorkFieldsRules.instant.nullable(),
+  dueAt: z.iso
+    .datetime()
+    .transform((value) => new Date(value).toISOString())
+    .nullable(),
   previousRevisionId: z.uuid().nullable(),
 })
 
@@ -59,13 +72,36 @@ const acceptSystemWorkItemSchema = command.extend({
 
 const submitSystemWorkResultSchema = command.extend({
   kind: z.literal("submit"),
-  result: systemWorkResultRules.systemWorkResultContentSchema,
+  result: z.strictObject({
+    summary: content,
+    evidence: z
+      .array(
+        z
+          .strictObject({
+            attachmentId: z.string().min(1).max(64),
+            sha256: z.string().regex(/^[0-9a-f]{64}$/),
+          })
+          .readonly(),
+      )
+      .max(20)
+      .refine((items) => new Set(items.map((item) => item.attachmentId)).size === items.length)
+      .transform((items) =>
+        items.toSorted((left, right) =>
+          left.attachmentId < right.attachmentId
+            ? -1
+            : left.attachmentId > right.attachmentId
+              ? 1
+              : 0,
+        ),
+      )
+      .readonly(),
+  }),
 })
 
 const approveSystemWorkResultSchema = command.extend({
   kind: z.literal("approve"),
   resultId: z.uuid(),
-  resultDigest: systemWorkFieldsRules.digest,
+  resultDigest: digest,
 })
 
 const returnSystemWorkResultSchema = approveSystemWorkResultSchema.extend({

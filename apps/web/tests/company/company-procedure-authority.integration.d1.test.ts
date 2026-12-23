@@ -16,9 +16,11 @@ import { describe, expect, test } from "vitest"
 import { createExternalIdentityImportTestContext } from "@tests/company/external-identity-import.test-support"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
-import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/lib/company-procedure-workflow"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 describe("Company Taskの判断時点の資格", () => {
   test("旧Account対応を撤去しても公開対応先の従業員変更を保存時に検知する", async () => {
@@ -77,7 +79,7 @@ describe("Company Taskの判断時点の資格", () => {
       }
       const repository = new RevisionFixture({ database })
       const snapshot = await repository.findMany({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         types: ["employee"],
         effectiveOn: asOf,
       })
@@ -112,7 +114,7 @@ describe("Company Taskの判断時点の資格", () => {
       }
       expect((await repository.write(change)).kind).toBe("applied")
     }
-    const step: ApplicationWorkflowStep = {
+    const step: CompanyProcedureStep = {
       key: "review",
       name: "Review",
       approvers: [{ type: "employee", employee_code: "REVIEWER" }],
@@ -178,7 +180,7 @@ describe("Company Taskの判断時点の資格", () => {
 })
 
 /** 通常の経路で最初の段階を解決し、公開した手続として開始する。 */
-async function startNormalProcedure(step: ApplicationWorkflowStep) {
+async function startNormalProcedure(step: CompanyProcedureStep) {
   const c = await createProcedureCandidatesTestContext()
   const policy = CompanyProcedureDecisionValue.create({
     approverRoles: [],

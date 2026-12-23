@@ -1,5 +1,5 @@
 import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
@@ -405,7 +405,7 @@ test("SQLも不明・無期・有期を区別し、不正な期間と属性を�
     `INSERT INTO company_resource_revisions
        (organization_id, resource_type, resource_id, revision, organization_revision, state,
         effective_from, attributes_json, command_id, actor_account_id, reason, recorded_at)
-     VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employment', 'employment:1', ?, 1, 'active',
+     VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 'employment', 'employment:1', ?, 1, 'active',
        '2026-01-01', ?, 'command:1', 'c0975461-26d2-43a1-86d2-124bd000d9c9', 'create', 1)`,
   )
   let revision = 0

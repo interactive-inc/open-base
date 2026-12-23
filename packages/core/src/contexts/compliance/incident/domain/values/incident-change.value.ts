@@ -1,6 +1,9 @@
 import { z } from "zod"
-import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
-import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting-input-rules"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const instant = z.iso.datetime({ offset: true })
+const text = (max: number) => z.string().trim().min(1).max(max)
 
 /** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
 const asGiven = (max: number) =>
@@ -28,7 +31,7 @@ const INCIDENT_STATUSES = ["open", "closed"] as const
  * 主体に結び付けない。
  */
 const incidentDiscovererSchema = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("principal"), principal_id: incidentFields.id }),
+  z.strictObject({ type: z.literal("principal"), principal_id: id }),
   z.strictObject({ type: z.literal("text"), description: asGiven(500) }),
 ])
 
@@ -45,7 +48,7 @@ const incidentRecordReferenceSchema = z.strictObject({
 /** 影響を受けた人数の見込みと、その見込みの根拠。 */
 const incidentAffectedPeopleSchema = z.strictObject({
   estimate: z.number().int().min(0).max(1_000_000_000),
-  basis: incidentFields.text(1000),
+  basis: text(1000),
 })
 
 /**
@@ -53,20 +56,31 @@ const incidentAffectedPeopleSchema = z.strictObject({
  * 報告の期限はこの時点から数える。題名と概要には個人データを書かず、影響を受けた記録は参照で持つ。
  */
 const schema = z.strictObject({
-  id: incidentFields.id,
-  expected_revision: incidentFields.revision,
-  title: incidentFields.text(200),
-  summary: incidentFields.text(3000),
+  id,
+  expected_revision: revision,
+  title: text(200),
+  summary: text(3000),
   kind: z.enum(INCIDENT_KINDS),
-  discovered_at: incidentFields.instant,
+  discovered_at: instant,
   discoverer: incidentDiscovererSchema,
   /** 期限を知らせる担当者の従業員。未定なら null。 */
-  assignee_employee_id: incidentFields.id.nullable(),
-  affected_records: incidentFields.distinct(incidentRecordReferenceSchema, 200),
+  assignee_employee_id: id.nullable(),
+  affected_records: z
+    .array(incidentRecordReferenceSchema)
+    .max(200)
+    .refine(
+      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
+      "duplicate",
+    ),
   affected_people: incidentAffectedPeopleSchema.nullable(),
-  categories: reportingInputRules.incidentCategoriesSchema,
+  categories: z.strictObject({
+    special_care: z.boolean(),
+    financial_damage: z.boolean(),
+    unlawful_purpose: z.boolean(),
+    over_thousand: z.boolean(),
+  }),
   status: z.enum(INCIDENT_STATUSES),
-  reason: incidentFields.text(3000),
+  reason: text(3000),
 })
 
 type Props = Readonly<{

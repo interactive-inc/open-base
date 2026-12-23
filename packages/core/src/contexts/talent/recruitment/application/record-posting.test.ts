@@ -3,7 +3,8 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
 import { expect, test } from "vitest"
 import { RecordPosting } from "@open-base/core/talent/recruitment/application/record-posting"
-import type { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
+import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
+import { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
 import {
   posting,
   selector,
@@ -16,7 +17,7 @@ function fake(replay: typeof posting | null = null) {
     context: {
       postingRepository: repositoryFake(PostingRepository, {
         load: async () => ({
-          replay: replay ? { snapshot: replay, revision: 1 } : null,
+          replay: replay ? new PostingEntity({ version: new PostingChangeValue(replay) }) : null,
           latest: null,
         }),
         save: async (entity: PostingEntity) => {

@@ -1,9 +1,12 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import type { HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
-import { type HealthDesignation } from "@open-base/core/safety/health/lib/health-designation-rules"
+import { HealthRecordValue } from "@open-base/core/safety/health/domain/values/health-record.value"
+import { HealthDesignationValue } from "@open-base/core/safety/health/domain/values/health-designation.value"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { HealthDesignationState } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
+import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
+import { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
+
+type HealthRecord = ConstructorParameters<typeof HealthRecordValue>[0]
 
 type HealthCheckup = Extract<HealthRecord, { type: "checkup" }>
 type HealthInterview = Extract<HealthRecord, { type: "interview" }>
@@ -22,7 +25,9 @@ export const documentOf = (seed: string) => ({
   sha256: seed.repeat(64),
 })
 
-export function designationOf(patch: Partial<HealthDesignation> = {}): HealthDesignation {
+export function designationOf(
+  patch: Partial<HealthDesignationValue> = {},
+): Readonly<HealthDesignationValue> {
   return {
     id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     expected_revision: 0,
@@ -37,10 +42,20 @@ export function designationOf(patch: Partial<HealthDesignation> = {}): HealthDes
   }
 }
 
-export function designationStateOf(designation: HealthDesignation): HealthDesignationState {
+/** 保存して読み戻した指定の版。 */
+export const savedDesignationOf = (fields: HealthDesignationValue) =>
+  HealthDesignationEntity.from(new HealthDesignationValue(fields))
+
+/** 保存して読み戻した記録の版。 */
+export const savedRecordOf = (fields: HealthRecord) =>
+  HealthRecordEntity.from(new HealthRecordValue(fields))
+
+export function designationStateOf(fields: HealthDesignationValue) {
+  const designation = savedDesignationOf(fields)
+
   return {
     designation,
-    revision: designation.expected_revision + 1,
+    revision: designation.revision,
     recordedAt: "2027-04-01T00:00:00.000Z",
     actorAccountId: proposer,
   }

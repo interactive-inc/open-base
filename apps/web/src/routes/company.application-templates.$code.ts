@@ -17,14 +17,21 @@ import {
   NotFoundError as ApplicationNotFoundError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import {
-  zAppApplicationTemplate,
-  zAppApplicationTemplateDetail,
-} from "@/api/http/company/response-schemas"
+import { zAppApplicationTemplateDetail } from "@/api/http/application-templates/application-template-response.schema"
 import { validateCodeParam } from "@/lib/validate-code-param"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+/** 申請テンプレート詳細（GET /templates/:code）のレスポンス。 */
+const zAppApplicationTemplate = z.object({
+  code: z.string(),
+  name: z.string(),
+  category: z.string(),
+  description: z.string().nullable(),
+  schema_json: z.unknown(),
+  approver_roles: z.array(z.string()),
+})
 
 // @authorization authenticated - ログインしていれば誰でも読める共有データ
 export const GET = factory.createHandlers(verifyBearer, async (c) => {

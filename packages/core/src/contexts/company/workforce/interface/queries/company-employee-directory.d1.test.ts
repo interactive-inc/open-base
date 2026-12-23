@@ -1,13 +1,15 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { describe, expect, vi, test } from "vitest"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { createEmployeeEmploymentTestDatabase } from "@open-base/core/company/employment/test/create-employee-employment-test-database.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const legacyAccount = testAccountId("account:legacy")
 
@@ -27,9 +29,9 @@ const publicAccountLinkSchema = `
 function publicAccountLink(accountId: string, employeeId: string, resourceId = accountId) {
   return `
     INSERT INTO company_account_employee_resource_bindings VALUES
-      ('${resourceId}', '${COMPANY_DEFAULT_ORGANIZATION_ID}', '${accountId}', '${employeeId}');
+      ('${resourceId}', '${CompanyOrganizationIdValue.DEFAULT}', '${accountId}', '${employeeId}');
     INSERT INTO company_resource_revisions VALUES
-      ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'account-employee-link', '${resourceId}', 1, 'active',
+      ('${CompanyOrganizationIdValue.DEFAULT}', 'account-employee-link', '${resourceId}', 1, 'active',
        '2026-01-01', NULL, '{"accountId":"${accountId}","employeeId":"${employeeId}"}');
   `
 }
@@ -46,7 +48,7 @@ describe("Company directoryの在籍時点", () => {
   test("公開履歴に未接続の従業員が残る場合は一覧・単体・一括・Account参照を同じ読取の中で拒否する", async () => {
     const database = await createEmployeeEmploymentTestDatabase(publicAccountLinkSchema, false)
     const reader = directory(database, "2026-09-01T00:00:00Z")
-    const employeeId = restoreOpaqueWorkforceId("employee", "employee:1")
+    const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:1")
     const batch = vi.spyOn(database, "batch")
     const prepare = vi.spyOn(database, "prepare")
     for (const read of [
@@ -70,14 +72,14 @@ describe("Company directoryの在籍時点", () => {
     const database = await createEmployeeEmploymentTestDatabase(`
       INSERT INTO company_employees VALUES ('employee:200', 'Another Person', NULL, NULL, NULL);
       INSERT INTO company_workforce_resource_bindings VALUES
-        ('employee', 'employee:200', '${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee:200');
+        ('employee', 'employee:200', '${CompanyOrganizationIdValue.DEFAULT}', 'employee:200');
       INSERT INTO company_resource_revisions VALUES
-        ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:200', 1, 'active', '2026-01-01', NULL, '{"officialName":"Another Person"}'),
-        ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee', 'employee:200', 1, 'active', '2026-01-01', NULL, '{"personId":"person:200","employeeCode":null}');
+        ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:200', 1, 'active', '2026-01-01', NULL, '{"officialName":"Another Person"}'),
+        ('${CompanyOrganizationIdValue.DEFAULT}', 'employee', 'employee:200', 1, 'active', '2026-01-01', NULL, '{"personId":"person:200","employeeCode":null}');
     `)
-    const employeeId = restoreOpaqueWorkforceId("employee", "employee:1")
+    const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:1")
     const ids = Array.from({ length: 201 }, (_, index) =>
-      restoreOpaqueWorkforceId("employee", `employee:${index}`),
+      WorkforceIdValue.restoreOpaque("employee", `employee:${index}`),
     )
     const result = await new CompanyEmployeeDirectory(createContext(database)).findForEmployeeIds(
       [...ids, employeeId],
@@ -150,7 +152,7 @@ describe("Company directoryの在籍時点", () => {
       )
     try {
       const ids = Array.from({ length: 100 }, (_, index) =>
-        restoreOpaqueWorkforceId("employee", testDerivedId("employee", index)),
+        WorkforceIdValue.restoreOpaque("employee", testDerivedId("employee", index)),
       )
       expect(
         await directory(database, "2026-09-01T00:00:00Z").findForEmployeeIds(ids),
@@ -200,10 +202,10 @@ describe("Company directoryの在籍時点", () => {
       ${publicAccountLinkSchema}
       INSERT INTO company_employees VALUES ('employee:2', 'Another Person', 'E002', NULL, NULL);
       INSERT INTO company_workforce_resource_bindings VALUES
-        ('employee', 'employee:2', '${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee:2');
+        ('employee', 'employee:2', '${CompanyOrganizationIdValue.DEFAULT}', 'employee:2');
       INSERT INTO company_resource_revisions VALUES
-        ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:2', 1, 'active', '2026-01-01', NULL, '{"officialName":"Another Person"}'),
-        ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee', 'employee:2', 1, 'active', '2026-01-01', NULL, '{"personId":"person:2","employeeCode":"E002"}');
+        ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:2', 1, 'active', '2026-01-01', NULL, '{"officialName":"Another Person"}'),
+        ('${CompanyOrganizationIdValue.DEFAULT}', 'employee', 'employee:2', 1, 'active', '2026-01-01', NULL, '{"personId":"person:2","employeeCode":"E002"}');
       ${publicAccountLink("c0975461-26d2-43a1-86d2-124bd000d9c9", "employee:1", "link:1")}
       ${publicAccountLink("c0975461-26d2-43a1-86d2-124bd000d9c9", "employee:2", "link:2")}
     `)
@@ -335,7 +337,7 @@ describe("Company directoryの在籍時点", () => {
 const nameHistory = `
   UPDATE company_employees SET official_name = 'Stale Person';
   INSERT INTO company_resource_revisions VALUES
-    ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:1', 2, 'active', '2026-07-01', NULL, '{"officialName":"Future Person"}');
+    ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:1', 2, 'active', '2026-07-01', NULL, '{"officialName":"Future Person"}');
 `
 
 describe("Company directoryの氏名と状態の期間参照", () => {
@@ -343,9 +345,9 @@ describe("Company directoryの氏名と状態の期間参照", () => {
     const database = await createEmployeeEmploymentTestDatabase(`
       ${nameHistory}
       INSERT INTO company_resource_revisions VALUES
-        ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:1', 3, 'active', '2026-07-01', NULL, '{"officialName":"Corrected Person"}');
+        ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:1', 3, 'active', '2026-07-01', NULL, '{"officialName":"Corrected Person"}');
     `)
-    const employeeId = restoreOpaqueWorkforceId("employee", "employee:1")
+    const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:1")
     expect(await directory(database, "2026-06-30T14:59:59Z").findById(employeeId)).toMatchObject({
       officialName: "Example Person",
     })
@@ -355,7 +357,7 @@ describe("Company directoryの氏名と状態の期間参照", () => {
   })
 
   test("人物や従業員の終了・取消・欠落では旧氏名へ戻さない", async () => {
-    const employeeId = restoreOpaqueWorkforceId("employee", "employee:1")
+    const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:1")
     for (const mutation of [
       "UPDATE company_resource_revisions SET effective_to = '2026-07-01' WHERE resource_type = 'employee';",
       "UPDATE company_resource_revisions SET effective_to = '2026-07-01' WHERE resource_type = 'person';",
@@ -392,7 +394,7 @@ describe("Company directoryの氏名と状態の期間参照", () => {
   test("同じ従業員への重複した公開対応は一つを選ばず拒否する", async () => {
     const database = await createEmployeeEmploymentTestDatabase(`
       INSERT INTO company_workforce_resource_bindings VALUES
-        ('employee', 'employee:1', '${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee:1');
+        ('employee', 'employee:1', '${CompanyOrganizationIdValue.DEFAULT}', 'employee:1');
     `)
     expect(await directory(database, "2026-07-01T00:00:00Z").findByCode("E001")).toBeInstanceOf(
       Error,

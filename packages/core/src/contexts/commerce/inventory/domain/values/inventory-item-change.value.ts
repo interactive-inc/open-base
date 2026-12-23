@@ -1,5 +1,4 @@
-import { inventoryFieldsRules } from "@open-base/core/commerce/inventory/lib/inventory-fields-rules"
-import { InventoryValuationRules } from "@open-base/core/commerce/inventory/lib/inventory-valuation.rule"
+import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -16,6 +15,17 @@ type Props = Readonly<{
   reason?: string | undefined
 }>
 
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+/**
+ * 数量の単位。品目ごとに最小の単位を一つ決め、数量はその単位の整数で持つ。`piece`、`gram`、`millilitre` のように
+ * 小文字の英字で書き、品目の最初の版から変えない。
+ */
+const unit = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/u, "unit")
+
 /** 品目の状態。取扱中と取扱終了。取扱終了の日から後の入庫を受け付けず、残った在庫の出庫と調整は受け付ける。 */
 const STATUSES = ["active", "discontinued"] as const
 
@@ -30,23 +40,23 @@ const NEGATIVE_POLICIES = ["reject", "allow"] as const
  * 実在するかは合成側が商品の公開操作で確かめる。商品の識別子と単位は最初の版から変えず、有効日は前の版より前にしない。
  */
 const schema = z.strictObject({
-  id: inventoryFieldsRules.id,
-  expected_revision: inventoryFieldsRules.revision,
+  id,
+  expected_revision: revision,
   /** 指す商品・サービスの識別子と、この版を決めたときに確かめた商品の版。 */
   offering: z.strictObject({
-    id: inventoryFieldsRules.id,
+    id,
     revision: z.number().int().min(1).max(2147483647),
   }),
   /** 品目の名前。色や大きさなど、同じ商品の中で区別する名前を含めてよい。 */
-  name: inventoryFieldsRules.text(200),
-  code: inventoryFieldsRules.text(100).nullable(),
-  unit: inventoryFieldsRules.unitSchema,
+  name: text(200),
+  code: text(100).nullable(),
+  unit,
   negative_on_hand: z.enum(NEGATIVE_POLICIES).default("reject"),
-  valuation_method: z.enum(InventoryValuationRules.INVENTORY_VALUATION_METHODS).nullable(),
+  valuation_method: z.enum(["moving_average", "total_average"]).nullable(),
   status: z.enum(STATUSES),
-  effective_on: inventoryFieldsRules.date,
+  effective_on: date,
   /** 理由。省ける。書いたときは版に残す。 */
-  reason: inventoryFieldsRules.text(1000).optional(),
+  reason: text(1000).optional(),
 })
 
 export class InventoryItemChangeValue {
@@ -77,5 +87,15 @@ export class InventoryItemChangeValue {
     this.effective_on = value.effective_on
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: InventoryItemChangeValue) {
+    return sameJson(this, other)
   }
 }

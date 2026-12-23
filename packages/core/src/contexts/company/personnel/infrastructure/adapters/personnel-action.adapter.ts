@@ -1,44 +1,24 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
-import type {
-  EmployeeStatusPeriod,
-  EmploymentPeriod,
-  LifecycleVersionMutation,
-  OrgAssignmentPeriod,
-  OrgResponsibilityPeriod,
-} from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
-import {
-  type PersonnelActionSummary,
-  personnelActionSummarySchema,
-} from "@open-base/core/company/personnel/lib/personnel-action-summary"
-import type { PersonnelActionKind } from "@open-base/core/company/employment/lib/personnel-action-kind"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import type { LifecycleVersionMutation } from "@open-base/core/company/personnel/domain/values/lifecycle-version-mutation.value"
+import type { PersonnelActionKind } from "@open-base/core/company/employment/domain/values/personnel-action-kind.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { EmploymentId } from "@open-base/core/company/kernel/domain/values/employment-id.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { EmployeeId, EmploymentId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { z } from "zod"
+import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
+import { PersonnelActionSummaryValue } from "@open-base/core/company/personnel/domain/values/personnel-action-summary.value"
+import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
 
-export type PersonnelActionRecord = {
-  id: string
-  employeeId: EmployeeId
-  kind: PersonnelActionKind
-  eventOn: string
-  recordedAt: number
-  recordedByAccountId: AccountId | null
-  requestedByEmployeeId: EmployeeId | null
-  sourceType: "application" | "direct" | "system"
-  sourceApplicationId: number | null
-  correctsActionId: string | null
-  operationId: string
-  payloadFingerprint: string
-  summary: PersonnelActionSummary
-}
+const zAccountId = z.uuid().brand<"AccountId">()
 
-export type PersonnelActionListRecord = PersonnelActionRecord & {
+type ListedAction = PersonnelActionRecord & {
   rowId: number
   corrected: boolean
 }
@@ -115,7 +95,7 @@ function toAction(row: PersonnelActionRow): PersonnelActionRecord | CompanyOpera
       correctsActionId: row.corrects_action_id,
       operationId: row.operation_id,
       payloadFingerprint: row.payload_fingerprint,
-      summary: personnelActionSummarySchema.parse(JSON.parse(row.summary_json)),
+      summary: PersonnelActionSummaryValue.restore(JSON.parse(row.summary_json)).detail,
     }
   } catch (cause) {
     return repositoryError(cause)
@@ -134,27 +114,30 @@ function base(row: BaseVersionRow) {
   }
 }
 
-function employment(row: EmploymentVersionRow): EmploymentPeriod {
+function employment(row: EmploymentVersionRow): LifecycleSchedule["employments"][number] {
   return {
     ...base(row),
     employeeId: row.employee_id,
-    employmentId: restoreOpaqueWorkforceId("employment", row.period_id),
+    employmentId: WorkforceIdValue.restoreOpaque("employment", row.period_id),
   }
 }
 
-function status(row: StatusVersionRow): EmployeeStatusPeriod {
+function status(row: StatusVersionRow): LifecycleSchedule["statuses"][number] {
   return {
     ...employment(row),
-    employmentPeriodId: restoreOpaqueWorkforceId("employment", row.employment_period_id),
+    employmentPeriodId: WorkforceIdValue.restoreOpaque("employment", row.employment_period_id),
     status: row.status,
   }
 }
 
-function assignment(row: AssignmentVersionRow): OrgAssignmentPeriod {
+function assignment(row: AssignmentVersionRow): LifecycleSchedule["assignments"][number] {
   return {
     ...employment(row),
     employmentPeriodId: row.employment_id,
-    organizationUnitId: restoreOpaqueWorkforceId("organization_unit", row.organization_unit_id),
+    organizationUnitId: WorkforceIdValue.restoreOpaque(
+      "organization_unit",
+      row.organization_unit_id,
+    ),
     departmentCode: row.organization_unit_code,
     assignmentType: row.assignment_type === "PRIMARY" ? "primary" : "concurrent",
     positionTitle: row.position_title,
@@ -162,16 +145,21 @@ function assignment(row: AssignmentVersionRow): OrgAssignmentPeriod {
   }
 }
 
-function responsibility(row: ResponsibilityVersionRow): OrgResponsibilityPeriod {
+function responsibility(
+  row: ResponsibilityVersionRow,
+): LifecycleSchedule["responsibilities"][number] {
   return {
     ...base(row),
     employmentId: row.employment_id,
-    organizationUnitId: restoreOpaqueWorkforceId("organization_unit", row.organization_unit_id),
+    organizationUnitId: WorkforceIdValue.restoreOpaque(
+      "organization_unit",
+      row.organization_unit_id,
+    ),
     departmentCode: row.organization_unit_code,
     responsibilityType:
       row.responsibility_type === "MANAGER"
         ? "department_manager"
-        : workforceResponsibilityType.restoreWorkforceResponsibilityType(row.responsibility_type),
+        : new WorkforceResponsibilityTypeValue({ type: row.responsibility_type }).type,
     employeeId: row.employee_id,
   }
 }
@@ -252,7 +240,7 @@ export class PersonnelActionAdapter {
     anchorRowId: number
     position: { eventOn: string; recordedAt: number; id: string } | null
     limit: number
-  }): Promise<ReadonlyArray<PersonnelActionListRecord> | CompanyOperationError> {
+  }): Promise<ReadonlyArray<ListedAction> | CompanyOperationError> {
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
@@ -277,7 +265,7 @@ export class PersonnelActionAdapter {
            LIMIT ${props.limit}`,
       ).all<PersonnelActionListRow>()
 
-      const result: Array<PersonnelActionListRecord> = []
+      const result: Array<ListedAction> = []
 
       for (const row of rows.results) {
         const action = toAction(row)

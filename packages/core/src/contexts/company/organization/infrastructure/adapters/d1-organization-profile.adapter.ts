@@ -1,11 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { isValidCompanyLocale } from "@open-base/core/company/kernel/lib/company-locale"
+import { CompanyLocaleValue } from "@open-base/core/company/kernel/domain/values/company-locale.value"
 import { z } from "zod"
 import { OrganizationProfileValue } from "@open-base/core/company/organization/domain/values/organization-profile.value"
-import { lifecycleSha256 } from "@open-base/core/company/workforce/lib/lifecycle-digest"
-import { organizationProfileSnapshotSql } from "@open-base/core/company/organization/infrastructure/lib/organization-profile-snapshot-sql"
-import { sql } from "drizzle-orm"
+import { OrganizationProfileVersionValue } from "@open-base/core/company/organization/domain/values/organization-profile-version.value"
+import { type SQL, sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 
 const sourceSchema = z.object({
   organizationId: z.string(),
@@ -29,7 +29,10 @@ const attributesSchema = z
     fiscalYearStartMonth: z.number().int().min(1).max(12),
   })
   .strict()
-  .refine((profile) => isValidCompanyLocale(profile.locale, profile.timeZone))
+  .refine(
+    (profile) =>
+      new CompanyLocaleValue({ locale: profile.locale, timeZone: profile.timeZone }).isSupported,
+  )
 
 /** 接続後は公開履歴だけから会社情報を読み、接続前の情報を過去へ補わない。 */
 export class D1OrganizationProfileAdapter {
@@ -47,7 +50,7 @@ export class D1OrganizationProfileAdapter {
     try {
       const sourceJson = await toD1Statement(
         this.c.env.DB,
-        organizationProfileSnapshotSql(organizationId, effectiveOn),
+        this.snapshotSql(organizationId, effectiveOn),
       ).first<string>("source_json")
 
       if (sourceJson === null) {
@@ -60,14 +63,18 @@ export class D1OrganizationProfileAdapter {
         return new Error("company profile identity is ambiguous")
       }
 
-      const version = {
+      const version = OrganizationProfileVersionValue.create({
         organizationId,
         organizationRevision: source.organizationRevision,
         resourceId: source.resourceId,
         resourceRevision: source.resourceRevision ?? 0,
         effectiveOn,
         effectiveTo: source.effectiveTo,
-        sourceFingerprint: await lifecycleSha256(sourceJson),
+        sourceFingerprint: await toSha256Hex(sourceJson),
+      })
+
+      if (version instanceof Error) {
+        return version
       }
 
       if (source.profileCount === 0) {
@@ -110,14 +117,44 @@ export class D1OrganizationProfileAdapter {
     }
   }
   prepareGuard(profile: OrganizationProfileValue): D1PreparedStatement {
-    const snapshot = organizationProfileSnapshotSql(
-      profile.version.organizationId,
-      profile.version.effectiveOn,
-    )
+    const snapshot = this.snapshotSql(profile.version.organizationId, profile.version.effectiveOn)
 
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN (${snapshot}) = ${profile.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
     )
+  }
+
+  /** 会社版、公開profileの有効な訂正、移行前の会社情報を一つのsnapshotに固定する。 */
+  private snapshotSql(organizationId: string, effectiveOn: string): SQL {
+    return sql`SELECT json_object(
+    'organizationId', organization.id, 'organizationRevision', organization.revision,
+    'legacyName', organization.name, 'legacyRepresentativeName', organization.representative_name,
+    'legacyUpdatedAt', organization.updated_at,
+    'profileCount', (SELECT count(*) FROM company_resource_heads WHERE organization_id = organization.id AND resource_type = 'company-profile'),
+    'resourceId', head.resource_id, 'resourceRevision', head.revision,
+    'state', effective.state, 'effectiveTo', effective.effective_to, 'attributesJson', effective.attributes_json
+  ) AS source_json
+  FROM company_organizations organization
+  LEFT JOIN company_resource_heads head ON head.organization_id = organization.id AND head.resource_type = 'company-profile'
+  LEFT JOIN company_resource_revisions effective ON effective.organization_id = organization.id
+    AND effective.resource_type = 'company-profile' AND effective.resource_id = head.resource_id
+    AND effective.revision = (SELECT resource.revision FROM company_resource_revisions resource
+      WHERE resource.organization_id = organization.id AND resource.resource_type = 'company-profile'
+        AND resource.resource_id = head.resource_id AND resource.organization_revision <= organization.revision
+        AND resource.effective_from <= ${effectiveOn}
+        AND NOT EXISTS (SELECT 1 FROM company_resource_revisions newer
+          WHERE newer.organization_id = resource.organization_id
+            AND newer.resource_type = resource.resource_type AND newer.resource_id = resource.resource_id
+            AND newer.effective_from = resource.effective_from AND newer.revision > resource.revision
+            AND newer.organization_revision <= organization.revision)
+        AND NOT (resource.state = 'void' AND resource.corrects_revision IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM company_resource_revisions correction
+          WHERE correction.organization_id = resource.organization_id
+            AND correction.resource_type = resource.resource_type AND correction.resource_id = resource.resource_id
+            AND correction.corrects_revision = resource.revision
+            AND correction.organization_revision <= organization.revision)
+      ORDER BY resource.effective_from DESC, resource.revision DESC LIMIT 1)
+  WHERE organization.id = ${organizationId}`
   }
 }

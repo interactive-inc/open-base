@@ -1,8 +1,13 @@
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { UnauthorizedError } from "@/lib/errors"
-import { zAppFeatureAvailability } from "@/api/http/company/response-schemas"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
+import { z } from "zod"
+
+/** 機能ゲートの現在の状態。無効化されている機能キーの一覧を返す。 */
+const zAppFeatureAvailability = z.object({
+  disabled_features: z.array(z.string()),
+})
 
 // @authorization authenticated - ログインしていれば誰でも読める共有データ
 /**

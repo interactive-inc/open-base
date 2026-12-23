@@ -1,11 +1,12 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ExpenseTaxAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-tax.adapter"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { ExpenseJournal } from "@open-base/core/accounting/expense/domain/services/expense-journal.service"
+import { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
 import { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 
 type Deps = Readonly<{
@@ -88,35 +89,35 @@ export class RecordExpense {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "accountId",
-      "employeeId",
-      "today",
-      "settles",
-      "procedure",
-      "submission",
-      "taxPeriodStart",
-      "isSupplierActive",
-      "isSupplierCurrent",
-      "journal",
-    ])
+    const command = new ExpenseChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      spent_on: props.spent_on,
+      payee: props.payee,
+      purpose: props.purpose,
+      account_code: props.account_code,
+      lines: props.lines,
+      evidence: props.evidence,
+      corrects: props.corrects,
+      note: props.note,
+      status: props.status,
+      change: props.change,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.expenseRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(ExpenseEntity.commandOf(loaded.replay.snapshot), command)
+      return sameJson(loaded.replay.version, command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("expense_revision_conflict")
     }
 
-    const drafting = props.change.type === "drafted" || props.change.type === "revised"
-
-    const drafted = drafting
+    const drafted = command.isDraft
       ? await this.deps.expenseTaxAdapter.execute({
           expense: command,
           taxPeriodStart: props.taxPeriodStart,
@@ -128,7 +129,7 @@ export class RecordExpense {
     }
 
     const approving = props.change.type === "approved" || props.change.type === "voided"
-    const author = props.change.type === "approved" ? loaded.latest?.prepared_by : props.accountId
+    const author = props.change.type === "approved" ? loaded.latest?.preparedBy : props.accountId
 
     const approval =
       approving && loaded.latest && loaded.recordedAt && author
@@ -155,7 +156,7 @@ export class RecordExpense {
         ? await this.deps.expenseRepository.findCorrected(props.corrects.expense_id)
         : null
 
-    const expense = ExpenseEntity.change(loaded.latest, command, {
+    const references = {
       accountId: props.accountId,
       employeeId: props.employeeId,
       today: props.today,
@@ -163,13 +164,17 @@ export class RecordExpense {
       approval,
       drafting: drafted,
       corrected,
-    })
+    }
+
+    const expense = loaded.latest
+      ? loaded.latest.change(command, references)
+      : ExpenseEntity.open(command, references)
 
     if (expense instanceof ApplicationError) {
       return expense
     }
 
-    const checksSupplier = expense.checksPayee && expense.payee.counterparty !== null
+    const checksSupplier = expense.checksPayee && expense.version.payee.counterparty !== null
 
     if (checksSupplier && !props.isSupplierActive) {
       return new ConflictError("expense_supplier_inactive")
@@ -186,11 +191,11 @@ export class RecordExpense {
 
   /** 承認の版は経費の計上、払い戻しの版は未払金の支払の下書きを起こす。ほかの版では作らない。 */
   private journalOf(expense: ExpenseEntity, journal: NonNullable<Props["journal"]>) {
-    if (expense.status === "approved") {
+    if (expense.version.status === "approved") {
       return new ExpenseJournal().expense(expense, journal.accounts, journal.entryId)
     }
 
-    if (expense.status === "reimbursed") {
+    if (expense.version.status === "reimbursed") {
       return new ExpenseJournal().reimbursement(expense, journal.accounts, journal.entryId)
     }
 

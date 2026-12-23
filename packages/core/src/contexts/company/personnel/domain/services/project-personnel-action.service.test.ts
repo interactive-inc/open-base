@@ -4,16 +4,26 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
-import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/lib/organization-unit"
+import type { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { validateLifecycleSchedules } from "@open-base/core/company/organization/lib/lifecycle-schedules"
+import { OrganizationLifecycleValue } from "@open-base/core/company/organization/domain/values/organization-lifecycle.value"
 import { describe, expect, test } from "vitest"
 import { ProjectPersonnelActionService } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
-import { personnelActionInputSchema } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+
+function restoredAction(input: unknown) {
+  const restored = PersonnelActionInputValue.create(input)
+
+  if (restored instanceof Error) {
+    throw restored
+  }
+
+  return restored.action
+}
 
 function project(initialStatus: "active" | "retired", employmentType: "PART_TIME" | null) {
-  const employeeId = restoreOpaqueWorkforceId("employee", "employee:initial")
+  const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:initial")
   return new ProjectPersonnelActionService().project({
     schedule: { employments: [], statuses: [], assignments: [], responsibilities: [] },
     organizationSchedules: [],
@@ -23,7 +33,7 @@ function project(initialStatus: "active" | "retired", employmentType: "PART_TIME
       actionId: crypto.randomUUID(),
       employeeId,
       recordedAt: 100,
-      input: personnelActionInputSchema.parse({
+      input: restoredAction({
         kind: "initial_state",
         employeeCode: "INITIAL",
         eventOn: "2026-01-01",
@@ -58,14 +68,14 @@ describe("初期状態の雇用区分", () => {
 })
 
 function fixture() {
-  const managerId = restoreOpaqueWorkforceId("employee", "employee:manager")
-  const workerId = restoreOpaqueWorkforceId("employee", "employee:worker")
-  const organizationUnitId = restoreOpaqueWorkforceId(
+  const managerId = WorkforceIdValue.restoreOpaque("employee", "employee:manager")
+  const workerId = WorkforceIdValue.restoreOpaque("employee", "employee:worker")
+  const organizationUnitId = WorkforceIdValue.restoreOpaque(
     "organization_unit",
     "0190005f-0000-7000-8000-42298cf34a48",
   )
   const schedules = [managerId, workerId].map((employeeId): LifecycleSchedule => {
-    const employmentId = restoreOpaqueWorkforceId(
+    const employmentId = WorkforceIdValue.restoreOpaque(
       "employment",
       testDerivedId("employment", employeeId),
     )
@@ -111,14 +121,14 @@ function fixture() {
   if (manager === undefined || worker === undefined) {
     throw new Error("schedule missing")
   }
-  const departments: OrganizationUnitPeriod[] = [
+  const departments: OrganizationUnitPeriodValue[] = [
     {
-      periodId: restoreOpaqueWorkforceId("period", "period:company"),
+      periodId: WorkforceIdValue.restoreOpaque("period", "period:company"),
       revision: 1,
       startsOn: CalendarDateValue.restore("2030-01-01"),
       endsOn: null,
       isVoid: false,
-      recordedByActionId: restoreOpaqueWorkforceId("personnel_action", "initial"),
+      recordedByActionId: WorkforceIdValue.restoreOpaque("personnel_action", "initial"),
       recordedAt: 100,
       organizationUnitId,
       code: "COMPANY",
@@ -159,11 +169,11 @@ describe("未接続の所属に記録した上長の退職", () => {
   test("部下の所属を保ち、退職翌日から上長だけを外す", () => {
     const context = fixture()
     expect(
-      validateLifecycleSchedules({
+      new OrganizationLifecycleValue({
         schedules: context.props.organizationSchedules,
         departments: context.props.departments,
-      }),
-    ).toBeUndefined()
+      }).error,
+    ).toBeNull()
     const projected = new ProjectPersonnelActionService().project(context.props)
     expect(projected).not.toBeInstanceOf(Error)
     if (projected instanceof Error) {
@@ -197,7 +207,10 @@ describe("未接続の所属に記録した上長の退職", () => {
     const context = fixture()
     const originalEmployment = context.manager.employments[0]!
     const originalStatus = context.manager.statuses[0]!
-    const futureEmploymentId = restoreOpaqueWorkforceId("employment", "employment:confirmed-rehire")
+    const futureEmploymentId = WorkforceIdValue.restoreOpaque(
+      "employment",
+      "employment:confirmed-rehire",
+    )
     const manager: LifecycleSchedule = {
       ...context.manager,
       employments: [
@@ -221,8 +234,11 @@ describe("未接続の所属に記録した上長の退職", () => {
     }
     const schedules = [manager, context.worker]
     expect(
-      validateLifecycleSchedules({ schedules, departments: context.props.departments }),
-    ).toBeUndefined()
+      new OrganizationLifecycleValue({
+        schedules,
+        departments: context.props.departments,
+      }).error,
+    ).toBeNull()
     const projected = new ProjectPersonnelActionService().project({
       ...context.props,
       schedule: manager,
@@ -304,8 +320,8 @@ describe("未接続の所属に記録した上長の退職", () => {
 
   test("別上長への将来の交代を保全する", () => {
     const context = fixture()
-    const managerId = restoreOpaqueWorkforceId("employee", "employee:future-manager")
-    const employmentId = restoreOpaqueWorkforceId("employment", "employment:future-manager")
+    const managerId = WorkforceIdValue.restoreOpaque("employee", "employee:future-manager")
+    const employmentId = WorkforceIdValue.restoreOpaque("employment", "employment:future-manager")
     const manager: LifecycleSchedule = {
       ...context.manager,
       employments: context.manager.employments.map((period) => ({
@@ -368,10 +384,13 @@ test("同じ従業員の期間の表が二つある食い違いは利用不可�
   const overlapping = {
     ...employment,
     periodId: "employment:overlapping",
-    employmentId: restoreOpaqueWorkforceId("employment", "employment:overlapping"),
+    employmentId: WorkforceIdValue.restoreOpaque("employment", "employment:overlapping"),
   }
   const validate = (schedules: ReadonlyArray<LifecycleSchedule>) =>
-    validateLifecycleSchedules({ schedules, departments: context.props.departments })
+    new OrganizationLifecycleValue({
+      schedules,
+      departments: context.props.departments,
+    }).error
   expect(validate([manager, manager])).toMatchObject({
     constructor: CompanyUnavailableError,
     code: "lifecycle_projection_mismatch",

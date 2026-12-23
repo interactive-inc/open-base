@@ -7,7 +7,8 @@ import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infr
 import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import { expect, test } from "vitest"
 import { RecordInventoryMovement } from "@open-base/core/commerce/inventory/application/record-inventory-movement"
-import type { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
+import { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
+import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 import {
   issueOf,
   itemOf,
@@ -43,11 +44,8 @@ const facts = { today, isPurchaseReceived: true, isOrderConfirmed: true }
 function fake(
   ledger: ReturnType<typeof ledgerOf>,
   state: {
-    replay?: {
-      snapshot: ReturnType<typeof InventoryMovementRepository.revisionOf>
-      revision: number
-    }
-    existing?: ReturnType<typeof InventoryMovementRepository.revisionOf>
+    replay?: InventoryMovementEntity
+    existing?: InventoryMovementEntity
   } = {},
 ) {
   const saved: Array<{ movement: InventoryMovementEntity; entryCount: number }> = []
@@ -70,9 +68,9 @@ function fake(
       readAtLocations: async () => ledger.stocktakes,
     }),
     inventoryEntryAdapter: repositoryFake(InventoryEntryAdapter, {
-      readEntries: async (filter: InventoryEntryFilter) => {
+      readLedger: async (filter: InventoryEntryFilter) => {
         reads.push(filter)
-        return ledger.entries
+        return ledger.ledger
       },
     }),
   }
@@ -103,7 +101,11 @@ test("同じ冪等キーの再送は記録済みの入出庫を返し、内容�
   const main = locationOf()
   const ledger = ledgerOf({ items: [item], locations: [main] })
   const receipt = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }])
-  const replayed = fake(ledger, { replay: { snapshot: receipt, revision: 1 } })
+  const recorded = new InventoryMovementEntity({
+    version: new InventoryMovementChangeValue(receipt),
+  })
+
+  const replayed = fake(ledger, { replay: recorded })
   expect(
     await new RecordInventoryMovement(unitContext, replayed.context).execute({
       ...facts,
@@ -124,7 +126,7 @@ test("同じ冪等キーの再送は記録済みの入出庫を返し、内容�
     ConflictError,
     "idempotency_key_reused",
   )
-  const existing = fake(ledger, { existing: receipt })
+  const existing = fake(ledger, { existing: recorded })
   expectFailure(
     await new RecordInventoryMovement(unitContext, existing.context).execute({
       ...facts,

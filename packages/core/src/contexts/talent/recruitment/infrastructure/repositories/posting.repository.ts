@@ -3,13 +3,47 @@ import { desc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { z } from "zod"
 import { recruitmentPostingRevisions as postings } from "@open-base/core/database/schema/talent/recruitment"
-import type { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
-import { postingRules } from "@open-base/core/talent/recruitment/lib/posting-rules"
-import { workingConditionsRules } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
+import { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: postings, target: "recruitment_posting" }
+
+const conditionsSchema = z.strictObject({
+  employer: z.string(),
+  duties: z.string(),
+  duties_scope: z.string(),
+  work_place: z.string(),
+  work_place_scope: z.string(),
+  contract: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("indefinite") }),
+    z.strictObject({
+      type: z.literal("fixed"),
+      term: z.string(),
+      renewal: z.string(),
+      renewal_limit: z.string().nullable(),
+      conversion: z.string().nullable(),
+    }),
+  ]),
+  part_time: z.boolean(),
+  dispatch: z.boolean(),
+  trial_period: z.string().nullable(),
+  hours: z.string(),
+  holidays: z.string(),
+  wages: z.string(),
+  insurance: z.string(),
+  smoking: z.string(),
+  non_regular: z
+    .strictObject({
+      pay_raise: z.boolean(),
+      retirement_allowance: z.boolean(),
+      bonus: z.boolean(),
+      consultation_contact: z.string(),
+      treatment_explanation: z.string(),
+    })
+    .nullable(),
+})
 
 const changeSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("opened") }),
@@ -20,31 +54,25 @@ const changeSchema = z.discriminatedUnion("type", [
 ])
 
 /** 保存した一つの版。 */
-const recordSchema = z
-  .strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: z.number().int().min(0).max(2147483646),
-    name: z.string().trim().min(1).max(200),
-    conditions: workingConditionsRules.schema,
-    stages: z.array(z.string().trim().min(1).max(100)).min(1).max(10),
-    selectors: z.array(z.uuid().lowercase()).min(1).max(50),
-    retention_days: z.number().int().min(1).max(3650),
-    status: z.enum(["open", "closed"]),
-    change: changeSchema,
-    reason: z.string().trim().min(1).max(1000),
-  })
-  .refine(postingRules.isConsistentPosting, "inconsistent posting")
-
-type PostingRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  name: z.string(),
+  conditions: conditionsSchema,
+  stages: z.array(z.string()),
+  selectors: z.array(z.string()),
+  retention_days: z.number(),
+  status: z.enum(["open", "closed"]),
+  change: changeSchema,
+  reason: z.string(),
+})
 
 /** 求人の版の保存先。求人は候補者の個人情報を持たないため、採用の参照権限があれば一覧できる。 */
 export class PostingRepository {
   constructor(private readonly c: Context) {}
 
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<PostingRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(current.snapshot_json,'$.status')=${search}`,
@@ -61,21 +89,19 @@ export class PostingRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   /** 最新の版と、指定した版を読む。応募の保存で選考に関わる人と示した条件を確かめる。 */
   async read(id: string, revision: number) {
     const result = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
           new QueryBuilder()
-            .select({ revision: postings.revision, snapshot_json: postings.snapshotJson })
+            .select({ snapshot_json: postings.snapshotJson })
             .from(postings)
             .where(eq(postings.recordId, id))
             .orderBy(desc(postings.revision))
@@ -92,26 +118,36 @@ export class PostingRepository {
     }
 
     const shown = await this.c.var.revisions.snapshot(postings, { id, revision }, (value) =>
-      recordSchema.parse(value),
+      this.toEntity(value),
     )
 
-    return shown ? { latest: { snapshot: parse(row), revision: row.revision }, shown } : null
+    return shown ? { latest: this.restore(row), shown } : null
   }
 
   save(posting: PostingEntity, key: string) {
-    const command = {
-      id: posting.id,
-      expected_revision: posting.baseRevision,
-      name: posting.name,
-      conditions: posting.conditions,
-      stages: posting.stages,
-      selectors: posting.selectors,
-      retention_days: posting.retentionDays,
-      status: posting.status,
-      change: posting.change,
-      reason: posting.reason,
-    }
+    return this.c.var.revisions.save(storage, { command: this.toRow(posting), key })
+  }
 
-    return this.c.var.revisions.save(storage, { command, key })
+  private toRow(posting: PostingEntity): z.infer<typeof rowSchema> {
+    return {
+      id: posting.version.id,
+      expected_revision: posting.version.expected_revision,
+      name: posting.version.name,
+      conditions: posting.version.conditions,
+      stages: posting.version.stages,
+      selectors: posting.version.selectors,
+      retention_days: posting.version.retention_days,
+      status: posting.version.status,
+      change: posting.version.change,
+      reason: posting.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return this.toEntity(JSON.parse(row.snapshot_json))
+  }
+
+  private toEntity(stored: unknown) {
+    return new PostingEntity({ version: new PostingChangeValue(rowSchema.parse(stored)) })
   }
 }

@@ -1,9 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import {
-  shareholderInspectionInputSchema,
-  shareholderInspectionStatusSchema,
-} from "@/api/http/governance/shareholder-input"
+import { shareholderInspectionInputSchema } from "@/api/http/governance/shareholder-inspection-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -12,6 +9,9 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { RecordShareholderInspection } from "@open-base/core/governance/shareholder/application/record-shareholder-inspection"
 import { ShareholderInspectionRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-inspection.repository"
+
+/** 閲覧と謄写の請求の状態。 */
+const shareholderInspectionStatusSchema = z.enum(["received", "complied", "refused"])
 
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),

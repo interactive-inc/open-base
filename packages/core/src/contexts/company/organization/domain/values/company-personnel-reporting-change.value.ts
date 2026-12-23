@@ -1,8 +1,8 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 type Period = Readonly<{ startsOn: CalendarDate; endsOn: CalendarDate | null }>
 type CreateProps = Readonly<{
@@ -36,7 +36,7 @@ export class CompanyPersonnelReportingChangeValue {
           resource.revision !== index + 1 ||
           resource.type !== "reporting-relation" ||
           resource.id !== props.resourceId ||
-          resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID ||
+          !new CompanyOrganizationIdValue({ id: resource.organizationId }).isDefault ||
           resource.readText("employeeId") !== props.employeeId ||
           resource.readText("organizationUnitId") !== props.organizationUnitId,
       ) ||
@@ -132,7 +132,7 @@ export class CompanyPersonnelReportingChangeValue {
       }
 
       const resource = ResourceRevisionValue.create({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "reporting-relation",
         id: props.resourceId,
         revision: history.length + resources.length + 1,

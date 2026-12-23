@@ -3,8 +3,8 @@ import { expect, test } from "vitest"
 import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("千人を超える会社のAccountを問い合わせ上限内で読み、停止中の対応を除外する", async () => {
   let reading = false
@@ -17,9 +17,9 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
     },
   })
   const people = Array.from({ length: 1001 }, (_, index) => ({
-    accountId: companyId.generateCompanyId("test-account", `workforce-${index}`),
-    employeeId: companyId.generateCompanyId("test-employee", `workforce-${index}`),
-    linkId: companyId.generateCompanyId("account-link", `workforce-${index}`),
+    accountId: CompanyIdValue.derive("test-account", `workforce-${index}`),
+    employeeId: CompanyIdValue.derive("test-employee", `workforce-${index}`),
+    linkId: CompanyIdValue.derive("account-link", `workforce-${index}`),
     status: index === 0 ? "locked" : index === 1 ? "suspended" : "active",
   }))
   const input = JSON.stringify(people)
@@ -38,12 +38,12 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
       .bind(input),
     database.prepare(`INSERT OR IGNORE INTO company_organizations
       (id, revision, name, representative_name, created_at, updated_at)
-      VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 1, 'Example', '', 0, 0)`),
+      VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 1, 'Example', '', 0, 0)`),
     database
       .prepare(`INSERT INTO company_resource_revisions
         (organization_id, resource_type, resource_id, revision, organization_revision,
          state, effective_from, attributes_json, command_id, actor_account_id, reason, recorded_at)
-      SELECT '${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:' || json_extract(value, '$.employeeId'),
+      SELECT '${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:' || json_extract(value, '$.employeeId'),
         1, 1, 'active', '2020-01-01', json_object('officialName', 'Member'),
         'test:workforce-people', 'system:test', 'Confirmed test person', 0
       FROM json_each(?1)`)
@@ -58,7 +58,7 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
       .prepare(`INSERT INTO company_resource_revisions
         (organization_id, resource_type, resource_id, revision, organization_revision,
          state, effective_from, attributes_json, command_id, actor_account_id, reason, recorded_at)
-      SELECT '${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee', json_extract(value, '$.employeeId'),
+      SELECT '${CompanyOrganizationIdValue.DEFAULT}', 'employee', json_extract(value, '$.employeeId'),
         1, 1, 'active', '2020-01-01',
         json_object('personId', 'person:' || json_extract(value, '$.employeeId')),
         'test:workforce-employees', 'system:test', 'Confirmed test employee', 0
@@ -73,14 +73,14 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
     database
       .prepare(`INSERT INTO company_workforce_resource_bindings
         (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision)
-      SELECT 'employee', json_extract(value, '$.employeeId'), '${COMPANY_DEFAULT_ORGANIZATION_ID}',
+      SELECT 'employee', json_extract(value, '$.employeeId'), '${CompanyOrganizationIdValue.DEFAULT}',
         json_extract(value, '$.employeeId'), 1, 0 FROM json_each(?1)`)
       .bind(input),
     database
       .prepare(`INSERT INTO company_resource_revisions
         (organization_id, resource_type, resource_id, revision, organization_revision,
          state, effective_from, attributes_json, command_id, actor_account_id, reason, recorded_at)
-      SELECT '${COMPANY_DEFAULT_ORGANIZATION_ID}', 'account-employee-link', json_extract(value, '$.linkId'),
+      SELECT '${CompanyOrganizationIdValue.DEFAULT}', 'account-employee-link', json_extract(value, '$.linkId'),
         1, 1, 'active', '2020-01-01',
         json_object('accountId', json_extract(value, '$.accountId'),
           'employeeId', json_extract(value, '$.employeeId')),
@@ -116,12 +116,12 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
   if (!result.ok) {
     throw result.cause
   }
-  expect(result.schedules).toHaveLength(1001)
-  expect(result.schedules.filter((schedule) => schedule.accountLink !== null)).toHaveLength(999)
+  expect(result.members).toHaveLength(1001)
+  expect(result.members.filter((member) => member.accountLink !== null)).toHaveLength(999)
   expect(
-    result.schedules
-      .filter((schedule) => schedule.accountLink === null)
-      .map((schedule) => String(schedule.employee.id))
+    result.members
+      .filter((member) => member.accountLink === null)
+      .map((member) => String(member.employee.id))
       .sort((left, right) => left.localeCompare(right)),
   ).toEqual(
     [people[0]!.employeeId, people[1]!.employeeId].sort((left, right) => left.localeCompare(right)),

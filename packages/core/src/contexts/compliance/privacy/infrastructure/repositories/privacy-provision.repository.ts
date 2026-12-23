@@ -1,60 +1,57 @@
 import { z } from "zod"
-import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
 import { privacyProvisionRevisions as provisions } from "@open-base/core/database/schema/compliance/privacy"
-import type { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
+import { PrivacyActionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-action.value"
+import { PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: provisions, target: "privacy_provision" }
 
 /** 保存する提供か受領の記録の版。計算した保存の期限を持つ。 */
 const privacyProvisionRecordSchema = z.strictObject({
-  id: privacyFieldsRules.id,
-  expected_revision: privacyFieldsRules.revision,
+  id: z.string(),
+  expected_revision: z.number(),
   direction: z.enum(["provided", "received"]),
   counterparty: z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal("organization"), organization_id: privacyFieldsRules.id }),
-    z.strictObject({ type: z.literal("person"), person_id: privacyFieldsRules.id }),
+    z.strictObject({ type: z.literal("organization"), organization_id: z.string() }),
+    z.strictObject({ type: z.literal("person"), person_id: z.string() }),
     z.strictObject({
       type: z.literal("text"),
-      name: privacyFieldsRules.asGiven(200),
-      address: privacyFieldsRules.asGiven(500).nullable(),
+      name: z.string(),
+      address: z.string().nullable(),
     }),
   ]),
-  counterparty_representative: privacyFieldsRules.asGiven(200).nullable(),
-  country: z.string().regex(/^[A-Z]{2}$/u),
-  subjects: privacyFieldsRules.distinct(
+  counterparty_representative: z.string().nullable(),
+  country: z.string(),
+  subjects: z.array(
     z.discriminatedUnion("type", [
-      z.strictObject({ type: z.literal("person"), person_id: privacyFieldsRules.id }),
-      z.strictObject({ type: z.literal("employee"), employee_id: privacyFieldsRules.id }),
-      z.strictObject({ type: z.literal("text"), description: privacyFieldsRules.asGiven(500) }),
+      z.strictObject({ type: z.literal("person"), person_id: z.string() }),
+      z.strictObject({ type: z.literal("employee"), employee_id: z.string() }),
+      z.strictObject({ type: z.literal("text"), description: z.string() }),
     ]),
-    100,
   ),
-  data_items: privacyFieldsRules.distinct(privacyFieldsRules.text(200), 50),
+  data_items: z.array(z.string()),
   legal_basis: z.enum(["consent", "opt_out", "statutory_exception", "other"]),
   recording_method: z.enum(["each", "bulk", "contract"]),
-  contract_reference: privacyFieldsRules.text(500).nullable(),
-  first_provided_on: privacyFieldsRules.date,
-  last_provided_on: privacyFieldsRules.date,
+  contract_reference: z.string().nullable(),
+  first_provided_on: z.string(),
+  last_provided_on: z.string(),
   acquisition: z
     .strictObject({
       method: z.enum(["declaration", "document", "other"]),
-      description: privacyFieldsRules.text(3000),
+      description: z.string(),
     })
     .nullable(),
   opt_out_published: z.boolean().nullable(),
-  reason: privacyFieldsRules.reason,
-  retain_until: privacyFieldsRules.date,
+  reason: z.string(),
+  retain_until: z.string(),
 })
 
 type PrivacyProvisionRecord = z.infer<typeof privacyProvisionRecordSchema>
-
-const parse = (row: { snapshot_json: string }) =>
-  privacyProvisionRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 記録の本人。社外の人物か従業員。 */
 type PrivacyProvisionSubject =
@@ -69,19 +66,6 @@ type PrivacyProvisionQuery = Omit<CatalogQuery, "search"> &
     direction?: PrivacyProvisionRecord["direction"]
   }>
 
-/** 本人を含む記録か。`snapshot` は表の別名の記録の列。 */
-function ofSubject(snapshot: SQL, subject: PrivacyProvisionSubject) {
-  const fields =
-    subject.type === "person"
-      ? ["$.person_id", subject.person_id]
-      : ["$.employee_id", subject.employee_id]
-  const path = fields[0]
-  const value = fields[1]
-  return sql`EXISTS (SELECT 1 FROM json_each(${snapshot}, '$.subjects') subject
-    WHERE json_extract(subject.value, '$.type') = ${subject.type}
-      AND json_extract(subject.value, ${path}) = ${value})`
-}
-
 export class PrivacyProvisionRepository {
   constructor(private readonly c: Context) {}
 
@@ -93,10 +77,10 @@ export class PrivacyProvisionRepository {
     const filters: SQL[] = [
       ...(query.person_id === undefined
         ? []
-        : [ofSubject(snapshot, { type: "person", person_id: query.person_id })]),
+        : [this.ofSubject(snapshot, { type: "person", person_id: query.person_id })]),
       ...(query.employee_id === undefined
         ? []
-        : [ofSubject(snapshot, { type: "employee", employee_id: query.employee_id })]),
+        : [this.ofSubject(snapshot, { type: "employee", employee_id: query.employee_id })]),
       ...(query.organization_id === undefined
         ? []
         : [
@@ -125,10 +109,8 @@ export class PrivacyProvisionRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -142,8 +124,8 @@ export class PrivacyProvisionRepository {
           this.c.env.DB,
           sql`SELECT current.record_id AS id, current.revision AS revision FROM ${provisions} current
           WHERE current.revision = (SELECT max(v.revision) FROM ${provisions} v WHERE v.record_id = current.record_id)
-            AND ${ofSubject(sql`current.snapshot_json`, subject)}
-          ORDER BY current.record_id LIMIT ${privacyFieldsRules.MAX_PRIVACY_DISCLOSURE_RECORDS + 1}`,
+            AND ${this.ofSubject(sql`current.snapshot_json`, subject)}
+          ORDER BY current.record_id LIMIT ${PrivacyActionValue.MAX_DISCLOSURE_RECORDS + 1}`,
         ),
         ...this.c.var.revisions.access.guards,
       ])
@@ -176,7 +158,7 @@ export class PrivacyProvisionRepository {
     await this.c.var.revisions.access.disclose("privacy_provision_disclosure", references)
 
     return (rows?.results ?? []).map((row) => {
-      const record = omitKeys(parse(row), ["expected_revision"])
+      const record = omitKeys(this.parse(row).record, ["expected_revision"])
 
       return { ...record, revision: row.revision }
     })
@@ -204,5 +186,27 @@ export class PrivacyProvisionRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 本人を含む記録か。`snapshot` は表の別名の記録の列。 */
+  private ofSubject(snapshot: SQL, subject: PrivacyProvisionSubject) {
+    const path = subject.type === "person" ? "$.person_id" : "$.employee_id"
+    const id = subject.type === "person" ? subject.person_id : subject.employee_id
+
+    return sql`EXISTS (SELECT 1 FROM json_each(${snapshot}, '$.subjects') subject
+      WHERE json_extract(subject.value, '$.type') = ${subject.type}
+        AND json_extract(subject.value, ${path}) = ${id})`
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    return this.parse(stored).provision
+  }
+
+  /** 保存した行を読み、制約に合う版であることを確かめる。 */
+  private parse(stored: Readonly<{ snapshot_json: string }>) {
+    const record = privacyProvisionRecordSchema.parse(JSON.parse(stored.snapshot_json))
+    const command = new PrivacyProvisionValue(omitKeys(record, ["retain_until"]))
+
+    return { record, provision: PrivacyProvisionEntity.from(command, record.retain_until) }
   }
 }

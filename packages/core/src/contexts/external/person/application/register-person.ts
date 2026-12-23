@@ -3,14 +3,9 @@ import { PersonAmbiguousError } from "@open-base/core/external/person/domain/err
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import type { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
-import { receiptOf } from "@open-base/core/external/person/lib/utils"
-import {
-  type PersonChangeValue,
-  type PersonRegistration,
-} from "@open-base/core/external/person/domain/values/person-change.value"
+import { PersonRegistrationValue } from "@open-base/core/external/person/domain/values/person-registration.value"
 import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
-import { type PersonRegistrationOutcome } from "@open-base/core/external/person/domain/entities/person-registration.entity"
-import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
+import { PersonRegistrationEntity } from "@open-base/core/external/person/domain/entities/person-registration.entity"
 
 type Deps = Readonly<{
   peopleRepository: PersonRepository
@@ -18,7 +13,7 @@ type Deps = Readonly<{
 }>
 
 type Request = Readonly<{
-  registration: PersonRegistration
+  registration: PersonRegistrationValue
   internalEmails: readonly string[]
   key: string
   digest: string
@@ -54,22 +49,19 @@ export class RegisterPerson {
   }
 
   async execute(props: Props) {
-    const registration = {
-      name: props.name.trim(),
-      kana: props.kana?.trim() ?? null,
-      aliases: (props.aliases ?? []).map((alias) => alias.trim()),
-      links: props.links.map((link) => ({
-        kind: link.kind,
-        id: link.kind === "email" ? link.id.trim().toLowerCase() : link.id.trim(),
-      })),
-      reason: props.reason?.trim(),
-    }
+    const registration = new PersonRegistrationValue({
+      name: props.name,
+      kana: props.kana,
+      aliases: props.aliases,
+      links: props.links,
+      reason: props.reason,
+    })
 
     const request = {
       registration,
       internalEmails: props.internalEmails,
       key: props.key,
-      digest: await toSha256Hex(JSON.stringify(registration)),
+      digest: await registration.digest(),
     }
 
     let failure: ApplicationError = new ConflictError("catalog_write_conflict")
@@ -98,7 +90,7 @@ export class RegisterPerson {
 
     if (matches.length > 1) {
       await this.deps.peopleRepository.disclose(
-        matches.map((match) => ({ id: match.id, revision: match.expected_revision + 1 })),
+        matches.map((match) => ({ id: match.id, revision: match.revision })),
       )
 
       return new PersonAmbiguousError(matches.map((match) => match.id))
@@ -116,7 +108,7 @@ export class RegisterPerson {
       return this.save(request, PersonEntity.register(id, request.registration), null, "created")
     }
 
-    const absorbed = PersonEntity.absorb(existing, request.registration)
+    const absorbed = existing.absorb(request.registration)
 
     if (absorbed instanceof ApplicationError) {
       return absorbed
@@ -126,30 +118,22 @@ export class RegisterPerson {
       return this.save(request, absorbed, existing, "updated")
     }
 
-    const revision = existing.expected_revision + 1
+    await this.deps.peopleRepository.disclose([{ id, revision: existing.revision }])
 
-    await this.deps.peopleRepository.disclose([{ id, revision }])
-
-    return this.deps.registrationsRepository.save(receiptOf(request, id, revision, "unchanged"))
+    return this.deps.registrationsRepository.save(this.receiptOf(request, existing, "unchanged"))
   }
 
   private async save(
     request: Request,
-    candidate: PersonEntity,
-    previous: PersonChangeValue | null,
-    outcome: PersonRegistrationOutcome,
+    person: PersonEntity,
+    previous: PersonEntity | null,
+    outcome: PersonRegistrationEntity["outcome"],
   ) {
-    const person = candidate.refuseInternalEmail(
-      candidate.claimedEmails(previous).some((email) => request.internalEmails.includes(email)),
-    )
-
-    if (person instanceof ApplicationError) {
-      return person
+    if (person.claimedEmails(previous).some((email) => request.internalEmails.includes(email))) {
+      return new ConflictError("person_internal_email")
     }
 
-    const expected_revision = person.baseRevision
-    const receipt = receiptOf(request, person.id, expected_revision + 1, outcome)
-
+    const receipt = this.receiptOf(request, person, outcome)
     const saved = await this.deps.peopleRepository.save(person, request.key, receipt)
 
     if (saved instanceof ApplicationError && saved.code === "idempotency_key_reused") {
@@ -159,5 +143,20 @@ export class RegisterPerson {
     }
 
     return saved instanceof ApplicationError ? saved : receipt.result
+  }
+
+  /** 足した版か照合した版を指す受付。 */
+  private receiptOf(
+    request: Request,
+    person: PersonEntity,
+    outcome: PersonRegistrationEntity["outcome"],
+  ) {
+    return new PersonRegistrationEntity({
+      idempotencyKey: request.key,
+      requestDigest: request.digest,
+      personId: person.id,
+      revision: person.revision,
+      outcome,
+    })
   }
 }

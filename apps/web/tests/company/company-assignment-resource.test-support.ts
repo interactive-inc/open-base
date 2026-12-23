@@ -15,13 +15,16 @@ import * as executions from "@/routes/company.personnel-action-executions"
 import * as employments from "@/routes/company.employments"
 import * as employees from "@/routes/company.employees"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+
+type PersonnelActionInput = PersonnelActionInputValue["action"]
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 export async function createCompanyAssignmentResourceTestContext(databaseOverride?: D1Database) {
   const base = await createGovernanceTaskTestContext(databaseOverride)
@@ -34,7 +37,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     .run()
   let actor: CompanyActorValue | undefined = CompanyActorValue.restore({
     ...base.creator,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:admin"],
   })
   const app = new Hono<CompanyHttpEnvironment>()
@@ -85,7 +88,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   }
   const revision = await base.database
     .prepare(
-      `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+      `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
     )
     .first<number>("revision")
   if (revision === null) {
@@ -94,7 +97,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   type Change = Parameters<typeof client.changes.$post>[0]["json"]
   type Resource = Change["resources"][number]
   const assignment: Extract<Resource, { type: "assignment" }> = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "assignment",
     id: "0a8c2e5f-3b7d-4e19-8c6a-5d2f9b1e7a40",
     revision: 1,
@@ -119,7 +122,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
       header: {
         "idempotency-key": key,
         "if-match": String(expectedRevision),
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
       },
       json: { reason: "Confirm assignment", ...correction, resources },
     })
@@ -131,7 +134,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   const persisted = () =>
     base.database
       .prepare(`SELECT
-    (SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}') AS company_revision,
+    (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS company_revision,
     (SELECT revision FROM company_organization_lifecycle_states WHERE id = 1) AS organization_revision,
     (SELECT count(*) FROM company_resource_revisions) AS resources,
     (SELECT count(*) FROM company_organization_assignment_period_versions) AS periods,
@@ -168,7 +171,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   const assignEmployeeCode = async (targetId = employeeId, code = "EMPLOYEE-001") => {
     const head = await base.database
       .prepare(`SELECT revision, attributes_json, effective_from FROM company_resource_heads
-      WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'employee' AND resource_id = ?1`)
+      WHERE organization_id = '${CompanyOrganizationIdValue.DEFAULT}' AND resource_type = 'employee' AND resource_id = ?1`)
       .bind(targetId)
       .first<{ revision: number; attributes_json: string; effective_from: string }>()
     if (head === null) {
@@ -177,7 +180,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     const attributes = z.object({ personId: z.string() }).parse(JSON.parse(head.attributes_json))
     const revision = await base.database
       .prepare(
-        `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
       )
       .first<number>("revision")
     expect(
@@ -187,13 +190,13 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
             header: {
               "idempotency-key": `employee-code:${code}`,
               "if-match": String(revision),
-              "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+              "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
             },
             json: {
               reason: "Confirm employee code",
               resources: [
                 {
-                  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+                  organizationId: CompanyOrganizationIdValue.DEFAULT,
                   type: "employee",
                   id: targetId,
                   revision: head.revision + 1,
@@ -212,7 +215,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   const companyRevision = async () => {
     const revision = await base.database
       .prepare(
-        `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        `SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
       )
       .first<number>("revision")
     if (revision === null) {
@@ -222,7 +225,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   }
   const publicAssignments = async (date: string) => {
     const snapshot = await new RevisionFixture({ database: base.database }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["assignment"],
       effectiveOn: CalendarDateValue.restore(date),
     })
@@ -244,9 +247,9 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
       throw snapshot.cause
     }
     const periods =
-      snapshot.schedules
-        .find((schedule) => schedule.employee.id === employeeId)
-        ?.assignments.filter(
+      snapshot.members
+        .find((member) => member.employee.id === employeeId)
+        ?.schedule.assignments.filter(
           (period) => !period.isVoid && new HalfOpenPeriod(period).containsDate(date),
         ) ?? []
     return {
@@ -262,7 +265,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   }
   const publicReporting = async (date: string) => {
     const snapshot = await new RevisionFixture({ database: base.database }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["reporting-relation"],
       effectiveOn: CalendarDateValue.restore(date),
     })
@@ -277,7 +280,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
         (
           await write([
             {
-              organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+              organizationId: CompanyOrganizationIdValue.DEFAULT,
               type: "organization-unit",
               id: "0190005f-0000-7000-8000-0e0100000008",
               revision: 1,

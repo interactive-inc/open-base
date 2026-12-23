@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { OrganizationProfileVersion } from "@open-base/core/company/organization/lib/organization-profile-version"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { OrganizationProfileVersionValue } from "@open-base/core/company/organization/domain/values/organization-profile-version.value"
 import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/d1-organization-profile.adapter"
 
 type Props = Readonly<{
@@ -14,7 +14,7 @@ type OrganizationProfile = Readonly<{
   locale: string | null
   timeZone: string | null
   fiscalYearStartMonth: number | null
-  version: OrganizationProfileVersion
+  version: OrganizationProfileVersionValue
 }>
 
 /** 確定した法人プロフィールを有効日で読む。照合用の原文は返さない。 */

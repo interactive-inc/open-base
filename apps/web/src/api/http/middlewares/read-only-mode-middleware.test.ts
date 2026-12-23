@@ -1,10 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import type { HonoEnv } from "@/bindings"
-import {
-  isReadOnlyMode,
-  readOnlyModeMiddleware,
-} from "@/api/http/middlewares/read-only-mode-middleware"
+import { readOnlyModeMiddleware } from "@/api/http/middlewares/read-only-mode-middleware"
 
 function createApp() {
   return new Hono<HonoEnv>()
@@ -19,13 +16,13 @@ async function status(method: string, path: string, readOnlyMode: string | undef
   return response.status
 }
 
-describe("isReadOnlyMode", () => {
-  test("未設定・空・false は無効、それ以外は有効にする", () => {
-    expect(isReadOnlyMode(undefined)).toBe(false)
-    expect(isReadOnlyMode("")).toBe(false)
-    expect(isReadOnlyMode("false")).toBe(false)
-    expect(isReadOnlyMode("true")).toBe(true)
-    expect(isReadOnlyMode("yes")).toBe(true)
+describe("READ_ONLY_MODE", () => {
+  test("未設定・空・false は無効、それ以外は有効にする", async () => {
+    expect(await status("POST", "/company/application-requests", undefined)).toBe(200)
+    expect(await status("POST", "/company/application-requests", "")).toBe(200)
+    expect(await status("POST", "/company/application-requests", "false")).toBe(200)
+    expect(await status("POST", "/company/application-requests", "true")).toBe(403)
+    expect(await status("POST", "/company/application-requests", "yes")).toBe(403)
   })
 })
 

@@ -1,14 +1,15 @@
+import { externalIdentityFactory } from "@/api/http/company/external-identity-factory"
 import { ApplyExternalIdentities } from "@open-base/core/company/profile/application/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { identitySubjectSchema } from "@open-base/core/system/identity/lib/identity-subject"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/iam-role"
 import { authenticateSystemMachineAccessToken } from "@/api/http/system/authenticate-system-machine-access-token"
-import { externalIdentityFactory } from "@/api/http/company/factory"
 import { CompanyExternalIdentityImportError } from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const iamRoleIdSchema = z.uuid().brand<"IamRoleId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const responseSchema = z
   .object({
@@ -38,7 +39,11 @@ export const POST = externalIdentityFactory.createHandlers(
           .array(
             z
               .object({
-                subject: identitySubjectSchema,
+                subject: z
+                  .string()
+                  .min(1)
+                  .max(255)
+                  .regex(/^[\x20-\x7e]+$/),
                 source_revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
                 email: z.email().max(254),
                 name: z.string().trim().min(1).max(200),

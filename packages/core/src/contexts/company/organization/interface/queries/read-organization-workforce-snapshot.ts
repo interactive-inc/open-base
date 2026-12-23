@@ -5,28 +5,24 @@ import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type {
-  WorkforceSnapshotReadPort,
-  WorkforceSnapshotReadResult,
-} from "@open-base/core/company/organization/domain/values/organization-change.value"
-import { workforceSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { WorkforceMemberValue } from "@open-base/core/company/organization/domain/values/workforce-member.value"
 import { AttachOrganizationPeriods } from "@open-base/core/company/organization/interface/queries/attach-organization-periods"
-import type {
-  OrgAssignmentProjectionRow,
-  OrgResponsibilityProjectionRow,
-} from "@open-base/core/company/organization/interface/queries/utils"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { sql } from "drizzle-orm"
 import {
   organizationAssignmentPeriodVersions,
   organizationResponsibilityPeriodVersions,
 } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { z } from "zod"
+import { WorkforceScheduleValue } from "@open-base/core/company/workforce/domain/values/workforce-schedule.value"
+import { LatestLifecycleScheduleValue } from "@open-base/core/company/workforce/domain/values/latest-lifecycle-schedule.value"
+import { EmployeeSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-snapshot.value"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type EmployeeRow = Readonly<{
   id: EmployeeId
@@ -36,12 +32,10 @@ type EmployeeRow = Readonly<{
   phone: string | null
 }>
 
-type AssignmentRow = Omit<OrgAssignmentProjectionRow, "isVoid"> & Readonly<{ isVoid: number }>
-type ResponsibilityRow = Omit<OrgResponsibilityProjectionRow, "isVoid"> &
-  Readonly<{ isVoid: number }>
+type PeriodRows = Parameters<AttachOrganizationPeriods["execute"]>[0]
 
-/** 既存Employee・lifecycle保存を共通の全社Workforce snapshotへ接続する。 */
-export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadPort {
+/** 全従業員の氏名、履歴、アカウントの対応を、それぞれの正本から読んで一つにまとめる。 */
+export class ReadOrganizationWorkforceSnapshot {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
@@ -68,7 +62,12 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
     ).all<EmployeeRow>()
   }
 
-  async readAllSnapshot(asOf?: CalendarDate): Promise<WorkforceSnapshotReadResult> {
+  async readAllSnapshot(
+    asOf?: CalendarDate,
+  ): Promise<
+    | Readonly<{ ok: true; members: ReadonlyArray<WorkforceMemberValue> }>
+    | Readonly<{ ok: false; cause: unknown }>
+  > {
     try {
       const loaded = await Promise.all([
         new ReadEmployeeLifecycle(this.c).loadOrganizationSchedules(),
@@ -84,7 +83,7 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
                   recorded_by_action_id AS recordedByActionId, recorded_at AS recordedAt
              FROM ${organizationAssignmentPeriodVersions}
              ORDER BY period_id, revision`,
-        ).all<AssignmentRow>(),
+        ).all<PeriodRows["assignmentRows"][number]>(),
         toD1Statement(
           this.c.env.DB,
           sql`SELECT period_id AS periodId, revision, employment_id AS employmentId,
@@ -94,7 +93,7 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
                   recorded_by_action_id AS recordedByActionId, recorded_at AS recordedAt
              FROM ${organizationResponsibilityPeriodVersions}
              ORDER BY period_id, revision`,
-        ).all<ResponsibilityRow>(),
+        ).all<PeriodRows["responsibilityRows"][number]>(),
         new ReadWorkforceBaselineStates(this.c).execute(),
       ])
 
@@ -114,12 +113,11 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
       }
 
       const canonicalSchedules = new AttachOrganizationPeriods().execute({
-        schedules: workforceSchedule.workforceScheduleFromLifecycle(sourceSchedules),
-        assignmentRows: assignments.results.map((row) => ({ ...row, isVoid: row.isVoid === 1 })),
-        responsibilityRows: responsibilities.results.map((row) => ({
-          ...row,
-          isVoid: row.isVoid === 1,
-        })),
+        schedules: sourceSchedules.flatMap((schedule) =>
+          new LatestLifecycleScheduleValue(schedule).toWorkforceSchedules(),
+        ),
+        assignmentRows: assignments.results,
+        responsibilityRows: responsibilities.results,
       })
 
       const schedules = new Map(
@@ -152,44 +150,39 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
 
       return {
         ok: true,
-        schedules: employees.results.map((employee) => {
-          const employeeId = employee.id
-
-          const schedule =
-            schedules.get(employeeId) ?? ReadOrganizationWorkforceSnapshot.emptySchedule(employeeId)
-
+        members: employees.results.map((employee) => {
+          const schedule = schedules.get(employee.id)
           const link = linksByEmployee.get(employee.id)
 
-          return {
-            employee: {
-              id: employeeId,
+          return new WorkforceMemberValue({
+            employee: new EmployeeSnapshotValue({
+              id: employee.id,
               // 接続済みで有効な公開 resource の無い従業員は空の氏名で返し、正規の形式の検証で拒否させる。
               officialName: employee.officialName ?? "",
               employeeCode: employee.employeeCode,
               email: employee.email,
               phone: employee.phone,
-            },
-            baselineState: baselineStates.get(employeeId),
-            employments: schedule.employments,
-            statuses: schedule.statuses,
-            assignments: schedule.assignments,
-            responsibilities: schedule.responsibilities,
+            }),
+            schedule: new WorkforceScheduleValue({
+              employeeId: employee.id,
+              baselineState: baselineStates.get(employee.id),
+              employments: schedule?.employments ?? [],
+              statuses: schedule?.statuses ?? [],
+              assignments: schedule?.assignments ?? [],
+              responsibilities: schedule?.responsibilities ?? [],
+            }),
             accountLink:
               link === undefined
                 ? null
                 : {
-                    accountId: restoreOpaqueWorkforceId("system_account", link.accountId),
-                    employeeId,
+                    accountId: WorkforceIdValue.restoreOpaque("system_account", link.accountId),
+                    employeeId: employee.id,
                   },
-          }
+          })
         }),
       }
     } catch (cause) {
       return { ok: false, cause }
     }
-  }
-
-  private static emptySchedule(employeeId: EmployeeId): WorkforceLifecycleSchedule {
-    return { employeeId, employments: [], statuses: [], assignments: [], responsibilities: [] }
   }
 }

@@ -1,29 +1,42 @@
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import {
-  type CompanyResourceType,
-  companyResourceTypes,
-} from "@open-base/core/company/revision/lib/company-resource-type"
-import { isCanonicalCompanyResourceAttributes } from "@open-base/core/company/revision/lib/company-resource-attributes"
+import { CompanyResourceAttributesValue } from "@open-base/core/company/revision/domain/values/company-resource-attributes.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-type CompanyResourceState = "active" | "void"
-type CompanyJson = null | boolean | number | string | ReadonlyArray<CompanyJson> | CompanyJsonObject
-export type CompanyJsonObject = { readonly [key: string]: CompanyJson }
+type Props = Omit<CompanyResourceDraft, "attributes"> &
+  Readonly<{ attributes: CompanyResourceAttributesValue }>
 
-export type ResourceRevisionInput = Readonly<{
-  organizationId: string
-  type: CompanyResourceType
-  id: string
-  revision: number
-  state: CompanyResourceState
-  effectiveFrom: CalendarDate
-  effectiveTo: CalendarDate | null
-  attributes: CompanyJsonObject
-}>
-type Props = ResourceRevisionInput
-
+/** 会社の資源の、番号の付いた一つの版。種別と有効期間と、種別ごとに決めた属性を持つ。 */
 export class ResourceRevisionValue {
+  /** 台帳に記録できる資源の種別。 */
+  static readonly types = [
+    "legal-entity",
+    "company-profile",
+    "site",
+    "workplace",
+    "person",
+    "employee",
+    "employment",
+    "organization-unit",
+    "assignment",
+    "reporting-relation",
+    "job",
+    "position",
+    "grade",
+    "grade-assignment",
+    "organizational-office",
+    "office-assignment",
+    "responsibility",
+    "authority-scope",
+    "responsibility-assignment",
+    "collective-body",
+    "collective-body-membership",
+    "organizational-authority",
+    "account-employee-link",
+    "personnel-action",
+    "officer",
+  ] as const
+
   static isIdentifier(value: string): boolean {
     return (
       typeof value === "string" &&
@@ -34,78 +47,14 @@ export class ResourceRevisionValue {
     )
   }
 
-  private static isCompanyJson(value: unknown, depth = 0): value is CompanyJson {
-    if (depth > 20) {
-      return false
-    }
-
-    if (value === null || typeof value === "boolean" || typeof value === "string") {
-      return true
-    }
-
-    if (typeof value === "number") {
-      return Number.isFinite(value)
-    }
-
-    if (Array.isArray(value)) {
-      return (
-        value.length <= 1_000 &&
-        value.every((item) => ResourceRevisionValue.isCompanyJson(item, depth + 1))
-      )
-    }
-
-    if (typeof value !== "object") {
-      return false
-    }
-
-    const entries = Object.entries(value)
-
-    return (
-      entries.length <= 1_000 &&
-      entries.every(
-        (entry) =>
-          entry[0].length >= 1 &&
-          entry[0].length <= 255 &&
-          ResourceRevisionValue.isCompanyJson(entry[1], depth + 1),
-      )
-    )
-  }
-
-  private static freezeCompanyJson(this: void, value: CompanyJson): CompanyJson {
-    if (ResourceRevisionValue.isCompanyJsonArray(value)) {
-      return Object.freeze(value.map(ResourceRevisionValue.freezeCompanyJson))
-    }
-
-    if (value !== null && typeof value === "object") {
-      return ResourceRevisionValue.freezeCompanyJsonObject(value)
-    }
-
-    return value
-  }
-
-  private static isCompanyJsonArray(value: CompanyJson): value is ReadonlyArray<CompanyJson> {
-    return Array.isArray(value)
-  }
-
-  private static freezeCompanyJsonObject(value: CompanyJsonObject): CompanyJsonObject {
-    return Object.freeze(
-      Object.fromEntries(
-        Object.entries(value).map((entry) => [
-          entry[0],
-          ResourceRevisionValue.freezeCompanyJson(entry[1]),
-        ]),
-      ),
-    )
-  }
-
-  readonly organizationId: string
-  readonly type: CompanyResourceType
-  readonly id: string
-  readonly revision: number
-  readonly state: CompanyResourceState
-  readonly effectiveFrom: CalendarDate
-  readonly effectiveTo: CalendarDate | null
-  readonly attributes: CompanyJsonObject
+  readonly organizationId
+  readonly type: (typeof ResourceRevisionValue.types)[number]
+  readonly id
+  readonly revision
+  readonly state
+  readonly effectiveFrom
+  readonly effectiveTo
+  readonly attributes: CompanyResourceDraft["attributes"]
 
   private constructor(props: Props) {
     this.organizationId = props.organizationId
@@ -115,12 +64,12 @@ export class ResourceRevisionValue {
     this.state = props.state
     this.effectiveFrom = props.effectiveFrom
     this.effectiveTo = props.effectiveTo
-    this.attributes = ResourceRevisionValue.freezeCompanyJsonObject(props.attributes)
+    this.attributes = props.attributes.fields
     Object.freeze(this)
   }
 
   static create(
-    props: ResourceRevisionInput,
+    props: CompanyResourceDraft,
   ): ResourceRevisionValue | CompanyResourceValidationError {
     if (
       !ResourceRevisionValue.isType(props.type) ||
@@ -155,27 +104,23 @@ export class ResourceRevisionValue {
       return new CompanyResourceValidationError("invalid_period")
     }
 
-    if (
-      !props.attributes ||
-      Array.isArray(props.attributes) ||
-      typeof props.attributes !== "object" ||
-      !ResourceRevisionValue.isCompanyJson(props.attributes)
-    ) {
-      return new CompanyResourceValidationError("invalid_attributes")
+    const attributes = CompanyResourceAttributesValue.create({
+      type: props.type,
+      fields: props.attributes,
+    })
+
+    if (attributes instanceof CompanyResourceValidationError) {
+      return attributes
     }
 
-    if (!isCanonicalCompanyResourceAttributes(props.type, props.attributes)) {
-      return new CompanyResourceValidationError("invalid_resource")
-    }
-
-    return new ResourceRevisionValue(props)
+    return new ResourceRevisionValue({ ...props, attributes })
   }
 
-  static isType(value: string): value is CompanyResourceType {
-    return companyResourceTypes.some((type) => type === value)
+  static isType(value: string): value is ResourceRevisionValue["type"] {
+    return ResourceRevisionValue.types.some((type) => type === value)
   }
 
-  toProps(): ResourceRevisionInput {
+  toProps() {
     return Object.freeze({
       organizationId: this.organizationId,
       type: this.type,
@@ -188,7 +133,7 @@ export class ResourceRevisionValue {
     })
   }
 
-  contains(date: CalendarDate): boolean {
+  contains(date: ResourceRevisionValue["effectiveFrom"]): boolean {
     return this.effectiveFrom <= date && (this.effectiveTo === null || date < this.effectiveTo)
   }
 

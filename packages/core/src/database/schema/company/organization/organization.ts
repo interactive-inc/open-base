@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
-import { organizationUnitKinds } from "@open-base/core/company/organization/lib/organization-unit"
-import { orgAssignmentTypes } from "@open-base/core/company/workforce/lib/org-assignment-type"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 
 /** 一つの原子的な組織変更。expected revision競合と部分適用をDB境界で拒否する。 */
@@ -91,7 +89,7 @@ export const organizationUnitPeriodVersions = sqliteTable(
       .references(() => organizationUnits.id, { onDelete: "restrict" }),
     code: text("code").notNull(),
     officialName: text("official_name").notNull(),
-    kind: text("kind", { enum: organizationUnitKinds }).notNull(),
+    kind: text("kind", { enum: ["COMPANY", "DIVISION", "DEPARTMENT", "TEAM", "OTHER"] }).notNull(),
     parentOrganizationUnitId: text("parent_organization_unit_id").references(
       (): typeof organizationUnits.id => organizationUnits.id,
       { onDelete: "restrict" },
@@ -175,7 +173,7 @@ export const organizationAssignmentPeriodVersions = sqliteTable(
       .notNull()
       .references(() => organizationUnits.id, { onDelete: "restrict" }),
     assignmentType: text("assignment_type", {
-      enum: orgAssignmentTypes,
+      enum: ["PRIMARY", "CONCURRENT"],
     }).notNull(),
     positionTitle: text("position_title"),
     managerEmployeeId: text("manager_employee_id"),

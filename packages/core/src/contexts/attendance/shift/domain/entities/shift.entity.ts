@@ -1,314 +1,287 @@
-import { ShiftChangeValue } from "@open-base/core/attendance/shift/domain/values/shift-change.value"
-import { shiftChange, timelineSchema } from "@open-base/core/attendance/shift/lib/shift-constraints"
+import type { ShiftChangeValue } from "@open-base/core/attendance/shift/domain/values/shift-change.value"
+import { ShiftTimelineValue } from "@open-base/core/attendance/shift/domain/values/shift-timeline.value"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import { z } from "zod"
 import { calendarDate } from "@open-base/core/lib/utils"
 
-const instant = z.iso.datetime({ precision: 3 })
-export const shiftSnapshotSchema = z.strictObject({
-  id: z.uuid().lowercase(),
-  expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
-  business_date: z.iso.date(),
-  time_zone: z.string(),
-  approval_payload: z.strictObject({ attendance_record: z.string() }).nullable(),
-  command: shiftChange,
-  starts_at: instant.nullable(),
-  ends_at: instant.nullable(),
-  status: z.enum(["working", "break", "recorded", "closed", "void", "missing"]),
-  breaks: z.array(z.strictObject({ start: instant, end: instant.nullable() })),
-  worked_ms: z.number().int().nonnegative().nullable(),
-  pending: z
-    .strictObject({
-      action: z.enum(["correct", "close", "void"]),
-      timeline: timelineSchema.nullable(),
-    })
-    .nullable(),
-})
-export type ShiftSnapshot = z.infer<typeof shiftSnapshotSchema>
-
-function duration(start: string, end: string, breaks: ShiftSnapshot["breaks"]) {
-  if (start >= end) {
-    return null
-  }
-  let cursor = start
-  let total = Date.parse(end) - Date.parse(start)
-  for (const pause of breaks) {
-    if (!pause.end || pause.start < cursor || pause.end <= pause.start || pause.end > end) {
-      return null
-    }
-    total -= Date.parse(pause.end) - Date.parse(pause.start)
-    cursor = pause.end
-  }
-  return total > 0 ? total : null
-}
-
 type Props = Readonly<{
-  id: string
-  expectedRevision: number
+  /** 利用者が送った版。 */
+  version: ShiftChangeValue
   employeeId: string
-  businessDate: string
+  /** 最初の版で使った時間帯。後の版でも変えない。 */
   timeZone: string
-  approvalPayload: { attendance_record: string } | null
+  /** 出勤した日。打刻が無い勤務では、訂正で申請した始まりの日。 */
+  businessDate: string
+  status: "void" | "closed" | "recorded" | "working" | "break" | "missing"
   startsAt: string | null
   endsAt: string | null
-  status: "void" | "closed" | "recorded" | "working" | "break" | "missing"
   breaks: { start: string; end: string | null }[]
-  workedMs: number | null
-  pending: {
+  /** 承認を待っている申請。承認を反映するまで、勤務の時間と状態は変えない。 */
+  pending: Readonly<{
     action: "void" | "correct" | "close"
-    timeline: {
-      starts_at: string
-      ends_at: string
-      breaks: { start: string; end: string }[]
-    } | null
-  } | null
-  reason: string
-  action:
-    | "void"
-    | "correct"
-    | "close"
-    | "apply"
-    | "clock_in"
-    | "break_start"
-    | "break_end"
-    | "clock_out"
-    | "withdraw"
-  applicationNumber: number | undefined
-  correction:
-    | { starts_at: string; ends_at: string; breaks: { start: string; end: string }[] }
-    | undefined
+    timeline: ShiftTimelineValue | null
+  }> | null
 }>
 
+/** 勤務の版。打刻で始まりと休憩と終わりを足し、訂正、締め、無効は本人以外の承認を受けてから反映する。 */
 export class ShiftEntity {
-  readonly id
-  readonly expectedRevision
+  /** 一回の勤務で打刻できる休憩の数。 */
+  private static readonly MAX_PUNCHED_BREAKS = 48
+
+  /** 承認に回す本文の長さの上限。申請の本文に入らない訂正は、承認を受けられないので断る。 */
+  private static readonly MAX_PAYLOAD_LENGTH = 10000
+
+  readonly version
   readonly employeeId
-  readonly businessDate
   readonly timeZone
-  readonly approvalPayload
+  readonly businessDate
+  readonly status
   readonly startsAt
   readonly endsAt
-  readonly status
   readonly breaks
-  readonly workedMs
   readonly pending
-  readonly reason
-  readonly action
-  readonly applicationNumber
-  readonly correction
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
+  constructor(props: Props) {
+    this.version = props.version
     this.employeeId = props.employeeId
-    this.businessDate = props.businessDate
     this.timeZone = props.timeZone
-    this.approvalPayload = props.approvalPayload
+    this.businessDate = props.businessDate
+    this.status = props.status
     this.startsAt = props.startsAt
     this.endsAt = props.endsAt
-    this.status = props.status
     this.breaks = props.breaks
-    this.workedMs = props.workedMs
     this.pending = props.pending
-    this.reason = props.reason
-    this.action = props.action
-    this.applicationNumber = props.applicationNumber
-    this.correction = props.correction
     Object.freeze(this)
   }
-  static change(
-    previous: ShiftSnapshot | null,
-    input: ShiftChangeValue,
-    employeeId: string,
-    now: Date,
-    zone: string,
-    approval: ApprovedSubmission | null = null,
+
+  /** 最初の版。出勤の打刻か、打刻漏れの訂正の申請だけから始められる。 */
+  static open(
+    command: ShiftChangeValue,
+    context: Readonly<{ employeeId: string; now: Date; zone: string }>,
   ) {
-    const command = new ShiftChangeValue(input)
-
-    if (
-      command.action === "apply" &&
-      (!previous?.approval_payload ||
-        !approval?.matches(command.application_number, previous.approval_payload))
-    ) {
+    if (command.expected_revision !== 0) {
       return null
     }
 
-    const time = now.toISOString()
+    const time = context.now.toISOString()
 
-    if (
-      previous
-        ? previous.id !== command.id ||
-          previous.employee_id !== employeeId ||
-          previous.expected_revision + 1 !== command.expected_revision ||
-          previous.status === "void"
-        : command.expected_revision !== 0
-    ) {
-      return null
-    }
-
-    const state: ShiftSnapshot = {
-      ...(previous ?? {
-        employee_id: employeeId,
-        status: "missing",
-        starts_at: null,
-        ends_at: null,
-        worked_ms: null,
-        breaks: [],
-        pending: null,
-        approval_payload: null,
-        business_date: calendarDate(command.correction?.starts_at ?? time, zone),
-        time_zone: zone,
-      }),
-      id: command.id,
-      command,
-      expected_revision: command.expected_revision,
-    }
-
-    if (state.pending) {
-      if (command.action === "withdraw") {
-        if (state.status === "missing") {
-          state.status = "void"
-        }
-      } else if (command.action === "apply") {
-        if (state.pending.action === "void") {
-          state.status = "void"
-          state.worked_ms = null
-        } else {
-          const t = state.pending.timeline
-
-          if (!t) {
-            return null
-          }
-
-          const worked = duration(t.starts_at, t.ends_at, t.breaks)
-
-          if (worked === null) {
-            return null
-          }
-
-          Object.assign(state, t, {
-            status: "closed",
-            worked_ms: worked,
-            business_date: calendarDate(t.starts_at, state.time_zone),
-          })
-        }
-      } else {
-        return null
-      }
-
-      state.pending = null
-      state.approval_payload = null
-    } else if (
-      command.action === "correct" ||
-      command.action === "close" ||
-      command.action === "void"
-    ) {
-      if (command.action === "void" && !previous) {
-        return null
-      }
-
-      if (
-        command.action === "close" &&
-        (state.status !== "recorded" || !state.starts_at || !state.ends_at)
-      ) {
-        return null
-      }
-
-      const timeline =
-        command.action === "void"
-          ? null
-          : (command.correction ??
-            timelineSchema.parse({
-              starts_at: state.starts_at,
-              ends_at: state.ends_at,
-              breaks: state.breaks,
-            }))
-
-      if (
-        timeline &&
-        (timeline.ends_at > time ||
-          duration(timeline.starts_at, timeline.ends_at, timeline.breaks) === null)
-      ) {
-        return null
-      }
-
-      state.pending = { action: command.action, timeline }
-
-      const record = JSON.stringify({
-        type: "shift",
-        id: command.id,
-        revision: command.expected_revision + 1,
-        employee_id: employeeId,
-        time_zone: state.time_zone,
-        prior: {
-          starts_at: state.starts_at,
-          ends_at: state.ends_at,
-          breaks: state.breaks,
-          status: state.status,
-        },
-        request: state.pending,
-        reason: command.reason,
-      })
-
-      if (JSON.stringify({ attendance_record: record }).length > 10000) {
-        return null
-      }
-
-      state.approval_payload = { attendance_record: record }
-    } else if (command.action === "clock_in" && !previous) {
-      state.starts_at = time
-      state.status = "working"
-    } else if (command.action === "break_start" && state.status === "working" && state.starts_at) {
-      if (time <= (state.breaks.at(-1)?.end ?? state.starts_at) || state.breaks.length >= 48) {
-        return null
-      }
-
-      state.breaks = [...state.breaks, { start: time, end: null }]
-      state.status = "break"
-    } else if (command.action === "break_end" && state.status === "break") {
-      const last = state.breaks.at(-1)
-
-      if (!last || last.end || time <= last.start) {
-        return null
-      }
-
-      state.breaks = [...state.breaks.slice(0, -1), { start: last.start, end: time }]
-      state.status = "working"
-    } else if (command.action === "clock_out" && state.status === "working" && state.starts_at) {
-      const worked = duration(state.starts_at, time, state.breaks)
-
-      if (worked === null) {
-        return null
-      }
-
-      state.ends_at = time
-      state.worked_ms = worked
-      state.status = "recorded"
-    } else {
-      return null
-    }
-
-    const fields: Readonly<ShiftSnapshot> = shiftSnapshotSchema.parse(state)
-
-    return new ShiftEntity({
-      id: fields.id,
-      expectedRevision: fields.expected_revision,
-      employeeId: fields.employee_id,
-      businessDate: fields.business_date,
-      timeZone: fields.time_zone,
-      approvalPayload: fields.approval_payload,
-      startsAt: fields.starts_at,
-      endsAt: fields.ends_at,
-      status: fields.status,
-      breaks: fields.breaks,
-      workedMs: fields.worked_ms,
-      pending: fields.pending,
-      reason: fields.command.reason,
-      action: fields.command.action,
-      applicationNumber: fields.command.application_number,
-      correction: fields.command.correction,
+    const missing = new ShiftEntity({
+      version: command,
+      employeeId: context.employeeId,
+      timeZone: context.zone,
+      businessDate: calendarDate(command.correction?.starts_at ?? time, context.zone),
+      status: "missing",
+      startsAt: null,
+      endsAt: null,
+      breaks: [],
+      pending: null,
     })
+
+    if (command.action === "clock_in") {
+      return missing.next(command, { startsAt: time, status: "working" })
+    }
+
+    return command.action === "correct" ? missing.request(command, time) : null
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 確定した実働のミリ秒。勤務中、打刻漏れ、無効の勤務には無い。 */
+  get workedMs() {
+    return this.status === "recorded" || this.status === "closed"
+      ? (this.timeline?.workedMs ?? null)
+      : null
+  }
+
+  /** 承認に回す本文。申請を待っていなければ無い。申請の前の時間と状態も載せ、判断する人が差を確かめられるようにする。 */
+  get approvalPayload() {
+    if (!this.pending) {
+      return null
+    }
+
+    return {
+      attendance_record: JSON.stringify({
+        type: "shift",
+        id: this.id,
+        revision: this.revision,
+        employee_id: this.employeeId,
+        time_zone: this.timeZone,
+        prior: {
+          starts_at: this.startsAt,
+          ends_at: this.endsAt,
+          breaks: this.breaks,
+          status: this.status,
+        },
+        request: this.pending,
+        reason: this.version.reason,
+      }),
+    }
+  }
+
+  /** 次の版。承認の反映では、この申請の版に結び付いた承認を確かめる。認められない遷移なら null。 */
+  change(
+    command: ShiftChangeValue,
+    context: Readonly<{ employeeId: string; now: Date; approval: ApprovedSubmission | null }>,
+  ) {
+    if (
+      command.id !== this.id ||
+      context.employeeId !== this.employeeId ||
+      command.expected_revision !== this.revision ||
+      this.status === "void"
+    ) {
+      return null
+    }
+
+    if (this.pending) {
+      return this.settle(command, context.approval)
+    }
+
+    const time = context.now.toISOString()
+
+    if (command.action === "correct" || command.action === "close" || command.action === "void") {
+      return this.request(command, time)
+    }
+
+    return this.punch(command, time)
+  }
+
+  /** 待っている申請を、承認の反映か取り下げで終える。 */
+  private settle(command: ShiftChangeValue, approval: ApprovedSubmission | null) {
+    if (command.action === "withdraw") {
+      return this.next(command, {
+        status: this.status === "missing" ? "void" : this.status,
+        pending: null,
+      })
+    }
+
+    const payload = this.approvalPayload
+
+    if (
+      command.action !== "apply" ||
+      !payload ||
+      !approval?.matches(command.application_number, payload)
+    ) {
+      return null
+    }
+
+    if (this.pending?.action === "void") {
+      return this.next(command, { status: "void", pending: null })
+    }
+
+    const timeline = this.pending?.timeline
+
+    if (!timeline || timeline.workedMs === null) {
+      return null
+    }
+
+    return this.next(command, {
+      startsAt: timeline.starts_at,
+      endsAt: timeline.ends_at,
+      breaks: [...timeline.breaks],
+      status: "closed",
+      businessDate: calendarDate(timeline.starts_at, this.timeZone),
+      pending: null,
+    })
+  }
+
+  /** 訂正、締め、無効を申請する。 */
+  private request(command: ShiftChangeValue, time: string) {
+    if (command.action === "void") {
+      return this.pend(command, { action: "void", timeline: null })
+    }
+
+    if (command.action !== "correct" && command.action !== "close") {
+      return null
+    }
+
+    if (command.action === "close" && this.status !== "recorded") {
+      return null
+    }
+
+    const timeline = command.correction ?? this.timeline
+
+    if (!timeline || timeline.ends_at > time || timeline.workedMs === null) {
+      return null
+    }
+
+    return this.pend(command, { action: command.action, timeline })
+  }
+
+  private pend(command: ShiftChangeValue, pending: NonNullable<Props["pending"]>) {
+    const next = this.next(command, { pending })
+
+    return JSON.stringify(next.approvalPayload).length > ShiftEntity.MAX_PAYLOAD_LENGTH
+      ? null
+      : next
+  }
+
+  /** 休憩と退勤の打刻。前の打刻より後の時刻だけを足す。 */
+  private punch(command: ShiftChangeValue, time: string) {
+    const last = this.breaks.at(-1)
+
+    if (command.action === "break_start" && this.status === "working" && this.startsAt) {
+      return time <= (last?.end ?? this.startsAt) ||
+        this.breaks.length >= ShiftEntity.MAX_PUNCHED_BREAKS
+        ? null
+        : this.next(command, {
+            breaks: [...this.breaks, { start: time, end: null }],
+            status: "break",
+          })
+    }
+
+    if (command.action === "break_end" && this.status === "break") {
+      return !last || last.end || time <= last.start
+        ? null
+        : this.next(command, {
+            breaks: [...this.breaks.slice(0, -1), { start: last.start, end: time }],
+            status: "working",
+          })
+    }
+
+    if (command.action === "clock_out" && this.status === "working") {
+      const next = this.next(command, { endsAt: time, status: "recorded" })
+
+      return next.workedMs === null ? null : next
+    }
+
+    return null
+  }
+
+  private next(
+    command: ShiftChangeValue,
+    changed: Partial<Omit<Props, "command" | "employeeId" | "timeZone">>,
+  ) {
+    return new ShiftEntity({
+      employeeId: this.employeeId,
+      timeZone: this.timeZone,
+      businessDate: this.businessDate,
+      status: this.status,
+      startsAt: this.startsAt,
+      endsAt: this.endsAt,
+      breaks: this.breaks,
+      pending: this.pending,
+      ...changed,
+      version: command,
+    })
+  }
+
+  /** 終わった勤務の時間。始まり、終わり、休憩の終わりのどれかが無ければ無い。 */
+  private get timeline() {
+    if (!this.startsAt || !this.endsAt) {
+      return null
+    }
+
+    const breaks = this.breaks.flatMap((pause) =>
+      pause.end === null ? [] : [{ start: pause.start, end: pause.end }],
+    )
+
+    return breaks.length === this.breaks.length
+      ? new ShiftTimelineValue({ starts_at: this.startsAt, ends_at: this.endsAt, breaks })
+      : null
   }
 }

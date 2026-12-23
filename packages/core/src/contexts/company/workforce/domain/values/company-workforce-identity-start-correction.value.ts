@@ -1,18 +1,18 @@
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 
-type HistoricalIdentity = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
+type HistoricalIdentity = CompanyResourceDraft & Readonly<{ correctsRevision?: number | null }>
 type Props = Readonly<{
-  resources: ReadonlyArray<ResourceRevisionInput>
+  resources: ReadonlyArray<CompanyResourceDraft>
   corrections: ReadonlyArray<CompanyResourceCorrection>
 }>
 
 /** 確認済みの入社日より後に始まる Person / Employee の初期期間を、追記で拡張する。 */
 export class CompanyWorkforceIdentityStartCorrectionValue {
-  readonly resources: ReadonlyArray<ResourceRevisionInput>
+  readonly resources: ReadonlyArray<CompanyResourceDraft>
   readonly corrections: ReadonlyArray<CompanyResourceCorrection>
 
   private constructor(props: Props) {

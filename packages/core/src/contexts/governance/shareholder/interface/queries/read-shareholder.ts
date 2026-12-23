@@ -3,7 +3,7 @@ import { ShareholderLinkRepository } from "@open-base/core/governance/shareholde
 import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { shareholderRegisterRules } from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
+import { ShareholderHoldingsValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-holdings.value"
 
 type Props = Readonly<{ id: string; personal: boolean }>
 
@@ -37,10 +37,13 @@ export class ReadShareholder {
 
     const links = latest.withheld ? null : await this.linksRepository.history(props.id)
 
-    const holdings = shareholderRegisterRules
-      .listHoldings(
-        shareholderRegisterRules.holdingsOn(await this.movementsRepository.readAll(), null),
-      )
+    const movements = await this.movementsRepository.readAll()
+
+    const holdings = new ShareholderHoldingsValue({
+      movements: movements.map((movement) => movement.version),
+      until: null,
+    })
+      .list()
       .filter((holding) => holding.shareholder_id === props.id)
       .map((holding) => omitKeys(holding, ["shareholder_id"]))
 

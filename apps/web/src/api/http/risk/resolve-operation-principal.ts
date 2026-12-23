@@ -1,6 +1,5 @@
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
-import type { OperationPrincipalKind } from "@open-base/core/system/authorization/lib/operation-risk"
 import { requestChannel } from "@/lib/request-channel"
 
 /**
@@ -11,7 +10,7 @@ import { requestChannel } from "@/lib/request-channel"
  * - 人のセッションでも、リモートMCPか自動接続が受け付けた要求は人の代理のAIとして扱う。
  *   CLIの保存済みのセッションを使う手元のMCPは人の要求と区別できない。
  */
-export function resolveOperationPrincipal(c: Context<HonoEnv>): OperationPrincipalKind {
+export function resolveOperationPrincipal(c: Context<HonoEnv>) {
   const authentication = c.get("bearerReadAuthentication")
   const machineCredentialId =
     authentication?.machineCredentialId ?? c.get("systemAccessToken")?.machineCredentialId ?? null

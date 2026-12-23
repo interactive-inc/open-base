@@ -1,11 +1,21 @@
 import { z } from "zod"
-import { taxLineRules } from "@open-base/core/accounting/tax/lib/tax-line-rules"
-import { taxRatioRules } from "@open-base/core/accounting/tax/lib/tax-ratio-rules"
 import { TaxProfileChangeValue } from "@open-base/core/accounting/tax/domain/values/tax-profile-change.value"
 
 const text = z.string().trim().min(1).max(200)
 
 const note = z.string().trim().min(1).max(1000)
+
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
+const registration = z
+  .strictObject({
+    number: z.string().regex(/^T\d{13}$/),
+    effective_on: date,
+    expires_on: date.nullable(),
+  })
+  .refine((value) => value.expires_on === null || value.effective_on < value.expires_on, {
+    message: "registration expires before it takes effect",
+  })
 
 const subject = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("self") }),
@@ -18,7 +28,7 @@ const subject = z.discriminatedUnion("type", [
 ])
 
 const confirmation = z.strictObject({
-  checked_on: taxLineRules.taxDateSchema,
+  checked_on: date,
   source: z.enum(["public_registry", "invoice", "declaration"]),
   note: note.nullable(),
 })
@@ -37,9 +47,9 @@ export const taxProfileInputSchema = z
     name: text,
     subject,
     taxable: z.enum(["taxable", "exempt", "unknown"]),
-    registrations: z.array(TaxProfileChangeValue.registrationSchema).max(20),
+    registrations: z.array(registration).max(20),
     confirmation: confirmation.nullable(),
-    invoice_rounding: z.enum(taxRatioRules.TAX_ROUNDINGS).nullable(),
+    invoice_rounding: z.enum(["floor", "ceil", "half_up"]).nullable(),
     status: z.enum(["active", "voided"]),
     change,
     reason: note,

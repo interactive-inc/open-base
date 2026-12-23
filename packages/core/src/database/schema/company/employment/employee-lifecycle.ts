@@ -1,10 +1,8 @@
-import type { PersonnelActionKind } from "@open-base/core/company/employment/lib/personnel-action-kind"
-import type {
-  EmployeeId,
-  EmploymentId,
-  PersonnelActionId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { PersonnelActionKind } from "@open-base/core/company/employment/domain/values/personnel-action-kind.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { EmploymentId } from "@open-base/core/company/kernel/domain/values/employment-id.value"
+import type { PersonnelActionId } from "@open-base/core/company/kernel/domain/values/personnel-action-id.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text, uniqueIndex, unique } from "drizzle-orm/sqlite-core"
 

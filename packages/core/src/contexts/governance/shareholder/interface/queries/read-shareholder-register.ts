@@ -3,8 +3,7 @@ import { ShareholderRepository } from "@open-base/core/governance/shareholder/in
 import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { shareholderRegisterRules } from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
-import { shareholderViewRules } from "@open-base/core/governance/shareholder/lib/shareholder-view-rules"
+import { ShareholderRegisterEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-register.entity"
 
 type Props = Readonly<{ asOf: string; personal: boolean }>
 
@@ -35,16 +34,11 @@ export class ReadShareholderRegister {
       this.sources.movementsRepository.readAll(),
     ])
 
-    const classes = results[0]
-    const shareholders = results[1]
-    const movements = results[2]
-
-    const register = shareholderRegisterRules.composeShareholderRegister({
-      asOf: props.asOf,
-      classes,
-      shareholders,
-      movements,
-    })
+    const register = new ShareholderRegisterEntity({
+      classes: results[0],
+      shareholders: results[1],
+      movements: results[2],
+    }).on(props.asOf)
 
     await this.sources.shareholdersRepository.disclose(
       register.entries.map((entry) => ({
@@ -58,7 +52,7 @@ export class ReadShareholderRegister {
       as_of: register.as_of,
       classes: register.classes,
       shareholders: register.entries.map((entry) => ({
-        ...shareholderViewRules.viewShareholder(entry.shareholder, props.personal),
+        ...entry.shareholder.disclosedTo({ personal: props.personal }),
         holdings: entry.holdings.map((holding) => omitKeys(holding, ["shareholder_id"])),
       })),
     }

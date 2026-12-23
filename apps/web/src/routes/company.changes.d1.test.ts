@@ -18,7 +18,7 @@ import { CompanyChangeValue } from "@open-base/core/company/revision/domain/valu
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeFeedRepository } from "@open-base/core/company/revision/infrastructure/repositories/company-change-feed.repository"
 import { createCompanyPlaceTestContext } from "@tests/company/company-place.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const pageSchema = z.object({
   data: z.array(
@@ -186,7 +186,7 @@ test("原資料参照は正式revisionに残り、変更取得と再送判定に
   expect(await repository.write(correction)).toMatchObject({ kind: "applied", replayed: false })
   expect(await repository.write(correction)).toMatchObject({ kind: "applied", replayed: true })
   const page = await new CompanyChangeFeedRepository(createContext(f.database)).list({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     afterRevision: 0,
     afterType: null,
     afterId: null,
@@ -337,7 +337,7 @@ test("実際の人事発令と公開履歴の全改訂を再構築し、旧台�
   }
   const actor = CompanyActorValue.restore({
     ...f.creator,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:read"],
     permissions: ["employee:read", "employee:attributes:read"],
   })
@@ -354,7 +354,7 @@ test("実際の人事発令と公開履歴の全改訂を再構築し、旧台�
       `/changes?${query.toString()}`,
       {
         headers: {
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         },
       },
       f.context.env,
@@ -398,7 +398,7 @@ test("実際の人事発令と公開履歴の全改訂を再構築し、旧台�
   }
   const expected = await f.database
     .prepare(
-      `SELECT organization_revision, resource_type, resource_id, revision FROM company_resource_revisions WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' ORDER BY organization_revision, resource_type, resource_id, revision`,
+      `SELECT organization_revision, resource_type, resource_id, revision FROM company_resource_revisions WHERE organization_id = '${CompanyOrganizationIdValue.DEFAULT}' ORDER BY organization_revision, resource_type, resource_id, revision`,
     )
     .all<{
       organization_revision: number
@@ -421,7 +421,7 @@ test("独立consumerは変更feedで発見したIDだけから同じ会社版の
   const pinnedRevision = await f.companyRevision()
   const actor = CompanyActorValue.restore({
     ...f.creator,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:read"],
     permissions: ["employee:read", "employee:attributes:read"],
   })
@@ -436,7 +436,7 @@ test("独立consumerは変更feedで発見したIDだけから同じ会社版の
     .get("/employments", ...employmentsGET)
     .get("/organization-snapshots", ...organizationSnapshotsGET)
   const headers = {
-    "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+    "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
   }
   const env = f.context.env
   const fetchPage = async (query: URLSearchParams) => {

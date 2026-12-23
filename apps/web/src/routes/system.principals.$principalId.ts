@@ -1,6 +1,5 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-principal.repository"
@@ -19,6 +18,8 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { systemPrincipalResponse } from "@/api/http/system/system-principal-response"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const params = z.object({ principalId: z.string().regex(/^\S{1,255}$/) }).strict()
 
@@ -92,9 +93,9 @@ export const PATCH = systemFactory.createHandlers(
         before === null || before instanceof Error ? before : after,
       )
     }
-    const event = createAuditEvent(context.var.uuid(), {
+    const event = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: context.var.userId,
-      action: SYSTEM_AUDIT_ACTIONS.systemPrincipalRenamed,
+      action: new SystemAuditActionValue({ name: "systemPrincipalRenamed" }).value,
       targetType: "system:principal",
       targetId: changed.id,
       outcome: "succeeded",

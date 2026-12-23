@@ -1,10 +1,9 @@
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-machine-credential.repository"
-import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/system-access-token-issuer"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { POST } from "@/routes/system.machine-sessions"
 import { GET } from "@/routes/system.principals"
@@ -12,6 +11,8 @@ import { SystemSessionTestContext } from "@tests/system/system-session-test-cont
 import { describe, expect, test } from "vitest"
 import { decodeJwt } from "jose"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const secret = "machine-session-test-signing-secret"
 const rawCredential = "1".repeat(64)
@@ -22,7 +23,7 @@ async function createFixture(kind: "agent" | "service" | "connector" = "service"
   const clock = { at: new Date() }
   const createdAt = clock.at.getTime() - 1_000
   const expiresAt = clock.at.getTime() + 60_000
-  const hash = await new SystemPrincipalSecretService().hashRawSecret(rawCredential)
+  const hash = await new SystemSecretValue({ value: rawCredential }).hash()
   if (hash instanceof Error) {
     throw hash
   }
@@ -108,7 +109,7 @@ describe("System machine access token", () => {
     const context = await createFixture()
     const firstToken = await issuedToken(await context.issue())
     const secondSecret = "2".repeat(64)
-    const secondHash = await new SystemPrincipalSecretService().hashRawSecret(secondSecret)
+    const secondHash = await new SystemSecretValue({ value: secondSecret }).hash()
     if (secondHash instanceof Error) {
       throw secondHash
     }
@@ -202,10 +203,13 @@ describe("System machine access token", () => {
     const context = await createFixture()
     await issuedToken(await context.issue())
     for (const machineCredentialId of [undefined, "unknown-credential"]) {
-      const token = await new SystemAccessTokenIssuer(secret).issue({
+      const token = await new SystemAccessTokenAdapter(
+        createContext(context.fixture.database),
+      ).issue({
         accountId: zAccountId.parse("13943a8c-a101-4ba6-82d3-560dfa60c19b"),
         tokenVersion: 0,
         machineCredentialId,
+        secret,
         now: context.clock.at,
       })
       expect(token).not.toBeInstanceOf(Error)

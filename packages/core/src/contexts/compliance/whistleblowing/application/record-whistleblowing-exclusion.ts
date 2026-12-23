@@ -2,10 +2,11 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import type { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import type { WhistleblowingExclusionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-exclusion.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
+import { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 
 type Deps = Readonly<{
   contents: JsonSealer
@@ -45,7 +46,10 @@ export class RecordWhistleblowingExclusion {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "handler", "decidedByHuman"])
+    const command = new WhistleblowingExclusionValue(
+      omitKeys(props, ["key", "handler", "decidedByHuman"]),
+    )
+
     const access = { ...props.handler, contents: this.deps.contents }
 
     const loaded = await this.deps.exclusionsRepository.load(props.id, props.key, access)
@@ -55,7 +59,7 @@ export class RecordWhistleblowingExclusion {
     }
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -71,7 +75,7 @@ export class RecordWhistleblowingExclusion {
     }
 
     // 記録の通報は、要求の通報（合成側が外されていないことを確かめた通報）と同じでなければならない。
-    if (loaded.current && loaded.current.snapshot.report_id !== props.report_id) {
+    if (loaded.current && loaded.current.reportId !== props.report_id) {
       return new ConflictError("whistleblowing_exclusion_content_fixed")
     }
 
@@ -79,28 +83,25 @@ export class RecordWhistleblowingExclusion {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const fresh = loaded.current === null
+    const recorder = {
+      actorEmployeeId: props.handler.employeeId,
+      decidedByHuman: props.decidedByHuman,
+    }
 
-    const exclusion = WhistleblowingExclusionEntity.change(
-      loaded.current?.snapshot ?? null,
-      command,
-      {
-        actorEmployeeId: props.handler.employeeId,
-        decidedByHuman: props.decidedByHuman,
-        targetDesignated:
-          fresh && props.employee_id !== props.handler.employeeId
-            ? (await this.deps.designationReadAdapter.latestFor(props.employee_id)).some(
-                (item) =>
-                  item.status === "proposed" ||
-                  item.status === "designated" ||
-                  item.status === "release_proposed",
-              )
-            : false,
-        openExists: fresh
-          ? await this.deps.exclusionsRepository.hasOpen(props.report_id, props.employee_id)
-          : false,
-      },
-    )
+    const exclusion = loaded.current
+      ? loaded.current.change(command, recorder)
+      : WhistleblowingExclusionEntity.open(command, {
+          ...recorder,
+          targetDesignated:
+            props.employee_id !== props.handler.employeeId &&
+            (await this.deps.designationReadAdapter.latestFor(props.employee_id)).some(
+              (designation) => designation.isOpen,
+            ),
+          openExists: await this.deps.exclusionsRepository.hasOpen(
+            props.report_id,
+            props.employee_id,
+          ),
+        })
 
     if (exclusion instanceof ApplicationError) {
       return exclusion

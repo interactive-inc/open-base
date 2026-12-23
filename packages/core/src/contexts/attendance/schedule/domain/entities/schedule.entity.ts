@@ -1,172 +1,139 @@
-import { ScheduleChangeValue } from "@open-base/core/attendance/schedule/domain/values/schedule-change.value"
-import { scheduleChange } from "@open-base/core/attendance/schedule/lib/schedule-constraints"
+import type { ScheduleChangeValue } from "@open-base/core/attendance/schedule/domain/values/schedule-change.value"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import { z } from "zod"
 import { calendarDate } from "@open-base/core/lib/utils"
 
-export const scheduleSnapshotSchema = z.strictObject({
-  id: z.uuid().lowercase(),
-  expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
-  business_date: z.iso.date(),
-  time_zone: z.string(),
-  approval_payload: z.strictObject({ attendance_record: z.string() }).nullable(),
-  command: scheduleChange,
-  starts_at: z.iso.datetime(),
-  ends_at: z.iso.datetime(),
-  status: z.enum(["planned", "requested", "approved", "cancelled"]),
-})
-export type ScheduleSnapshot = z.infer<typeof scheduleSnapshotSchema>
-
 type Props = Readonly<{
-  id: string
-  expectedRevision: number
+  /** 利用者が送った版。 */
+  version: ScheduleChangeValue
   employeeId: string
-  businessDate: string
+  /** 最初の版で使った時間帯。業務日はこの時間帯で決め、後の版でも変えない。 */
   timeZone: string
-  approvalPayload: { attendance_record: string } | null
-  startsAt: string
-  endsAt: string
-  status: "cancelled" | "requested" | "approved" | "planned"
-  reason: string
-  action: "cancel" | "plan" | "overtime" | "apply"
-  applicationNumber: number | undefined
 }>
 
+/** 勤務予定の版。時間外の申請は承認を受けてから反映し、取り消した予定と承認された予定には版を足さない。 */
 export class ScheduleEntity {
-  readonly id
-  readonly expectedRevision
+  readonly version
   readonly employeeId
-  readonly businessDate
   readonly timeZone
-  readonly approvalPayload
-  readonly startsAt
-  readonly endsAt
-  readonly status
-  readonly reason
-  readonly action
-  readonly applicationNumber
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
+  constructor(props: Props) {
+    this.version = props.version
     this.employeeId = props.employeeId
-    this.businessDate = props.businessDate
     this.timeZone = props.timeZone
-    this.approvalPayload = props.approvalPayload
-    this.startsAt = props.startsAt
-    this.endsAt = props.endsAt
-    this.status = props.status
-    this.reason = props.reason
-    this.action = props.action
-    this.applicationNumber = props.applicationNumber
     Object.freeze(this)
   }
-  static change(
-    previous: ScheduleSnapshot | null,
-    input: ScheduleChangeValue,
-    employeeId: string,
-    now: Date,
-    zone: string,
-    approval: ApprovedSubmission | null = null,
+
+  /** 最初の版。先の予定か時間外の申請だけから始められる。 */
+  static open(
+    command: ScheduleChangeValue,
+    context: Readonly<{ employeeId: string; now: Date; zone: string }>,
   ) {
-    const command = new ScheduleChangeValue(input)
-
     if (
-      command.action === "apply" &&
-      (!previous?.approval_payload ||
-        !approval?.matches(command.application_number, previous.approval_payload))
+      command.expected_revision !== 0 ||
+      command.action === "apply" ||
+      command.action === "cancel" ||
+      (command.action === "plan" && command.starts_at <= context.now.toISOString())
     ) {
       return null
-    }
-
-    if (
-      previous
-        ? previous.id !== command.id ||
-          previous.employee_id !== employeeId ||
-          previous.expected_revision + 1 !== command.expected_revision ||
-          previous.status === "cancelled" ||
-          previous.status === "approved"
-        : command.expected_revision !== 0
-    ) {
-      return null
-    }
-
-    const same =
-      previous && command.starts_at === previous.starts_at && command.ends_at === previous.ends_at
-
-    if (command.action === "apply" && (!same || previous?.status !== "requested")) {
-      return null
-    }
-
-    if (command.action === "cancel" && !same) {
-      return null
-    }
-
-    if (
-      command.action === "plan" &&
-      (command.starts_at <= now.toISOString() || (previous && previous.status !== "planned"))
-    ) {
-      return null
-    }
-
-    if (command.action === "overtime" && previous && previous.status !== "requested") {
-      return null
-    }
-
-    const status =
-      command.action === "plan"
-        ? "planned"
-        : command.action === "overtime"
-          ? "requested"
-          : command.action === "apply"
-            ? "approved"
-            : "cancelled"
-
-    const time_zone = previous?.time_zone ?? zone
-
-    const approval_payload =
-      command.action === "overtime"
-        ? {
-            attendance_record: JSON.stringify({
-              type: "overtime",
-              id: command.id,
-              revision: command.expected_revision + 1,
-              employee_id: employeeId,
-              starts_at: command.starts_at,
-              ends_at: command.ends_at,
-              time_zone,
-              reason: command.reason,
-            }),
-          }
-        : null
-
-    const fields: Readonly<ScheduleSnapshot> = {
-      id: command.id,
-      expected_revision: command.expected_revision,
-      employee_id: employeeId,
-      command,
-      starts_at: command.starts_at,
-      ends_at: command.ends_at,
-      status,
-      business_date: calendarDate(command.starts_at, time_zone),
-      time_zone,
-      approval_payload,
     }
 
     return new ScheduleEntity({
-      id: fields.id,
-      expectedRevision: fields.expected_revision,
-      employeeId: fields.employee_id,
-      businessDate: fields.business_date,
-      timeZone: fields.time_zone,
-      approvalPayload: fields.approval_payload,
-      startsAt: fields.starts_at,
-      endsAt: fields.ends_at,
-      status: fields.status,
-      reason: fields.command.reason,
-      action: fields.command.action,
-      applicationNumber: fields.command.application_number,
+      version: command,
+      employeeId: context.employeeId,
+      timeZone: context.zone,
     })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  get status() {
+    if (this.version.action === "plan") {
+      return "planned"
+    }
+
+    if (this.version.action === "overtime") {
+      return "requested"
+    }
+
+    return this.version.action === "apply" ? "approved" : "cancelled"
+  }
+
+  get businessDate() {
+    return calendarDate(this.version.starts_at, this.timeZone)
+  }
+
+  /** 時間外の申請を承認に回す本文。申請の版でなければ無い。 */
+  get approvalPayload() {
+    if (this.version.action !== "overtime") {
+      return null
+    }
+
+    return {
+      attendance_record: JSON.stringify({
+        type: "overtime",
+        id: this.id,
+        revision: this.revision,
+        employee_id: this.employeeId,
+        starts_at: this.version.starts_at,
+        ends_at: this.version.ends_at,
+        time_zone: this.timeZone,
+        reason: this.version.reason,
+      }),
+    }
+  }
+
+  /** 次の版。承認の反映では、この申請の版に結び付いた承認を確かめる。認められない遷移なら null。 */
+  change(
+    command: ScheduleChangeValue,
+    context: Readonly<{ employeeId: string; now: Date; approval: ApprovedSubmission | null }>,
+  ) {
+    if (
+      command.id !== this.id ||
+      context.employeeId !== this.employeeId ||
+      command.expected_revision !== this.revision ||
+      !this.accepts(command, context)
+    ) {
+      return null
+    }
+
+    return new ScheduleEntity({
+      version: command,
+      employeeId: this.employeeId,
+      timeZone: this.timeZone,
+    })
+  }
+
+  private accepts(
+    command: ScheduleChangeValue,
+    context: Readonly<{ now: Date; approval: ApprovedSubmission | null }>,
+  ) {
+    if (this.status === "cancelled" || this.status === "approved") {
+      return false
+    }
+
+    if (command.action === "plan") {
+      return this.status === "planned" && command.starts_at > context.now.toISOString()
+    }
+
+    if (command.action === "overtime") {
+      return this.status === "requested"
+    }
+
+    if (!command.hasSamePeriod(this.version)) {
+      return false
+    }
+
+    const payload = this.approvalPayload
+
+    return (
+      command.action === "cancel" ||
+      (payload !== null && !!context.approval?.matches(command.application_number, payload))
+    )
   }
 }

@@ -1,6 +1,6 @@
 /** /system/accounts/:accountId/password-credentials */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
   SystemInvalidSessionError,
@@ -8,17 +8,18 @@ import {
   SystemPasswordInvalidError,
   SystemPasswordUnavailableError,
 } from "@/api/http/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import { SystemPasswordResetAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-password-reset.adapter"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization permission iam:write - credential変更・token失効・監査を同じtransactionで確定する
 export const PATCH = systemFactory.createHandlers(
@@ -53,8 +54,9 @@ export const PATCH = systemFactory.createHandlers(
     if (identityIds.length === 0) {
       throw new SystemPasswordCredentialNotFoundError()
     }
-    const passwordHash = await hashPassword(body.password, pepper).catch((caught: unknown) =>
-      caught instanceof Error ? caught : new Error("failed to hash System password"),
+    const passwordHash = await PasswordHashValue.derive(body.password, pepper).catch(
+      (caught: unknown) =>
+        caught instanceof Error ? caught : new Error("failed to hash System password"),
     )
     if (passwordHash instanceof Error) {
       console.error(
@@ -70,9 +72,9 @@ export const PATCH = systemFactory.createHandlers(
     if (afterJson instanceof Error) {
       throw new SystemPasswordUnavailableError()
     }
-    const auditEvent = createAuditEvent(context.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
-      action: SYSTEM_AUDIT_ACTIONS.systemPasswordCredentialReset,
+      action: new SystemAuditActionValue({ name: "systemPasswordCredentialReset" }).value,
       targetType: "system:account",
       targetId: targetAccountId.data,
       outcome: "succeeded",
@@ -91,7 +93,7 @@ export const PATCH = systemFactory.createHandlers(
     const reset = await repository.reset({
       actorAccountId: actorAccountId.data,
       targetAccountId: targetAccountId.data,
-      passwordHash,
+      passwordHash: passwordHash.value,
       now,
       auditStatements,
       additionalStatements:

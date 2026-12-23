@@ -4,15 +4,10 @@ import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { zValidator } from "@hono/zod-validator"
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
-import { zAppApplicationAdminList } from "@/api/http/company/response-schemas"
-import {
-  DEFAULT_LIST_LIMIT,
-  MAX_LIST_LIMIT,
-  MAX_LIST_OFFSET,
-  toBoundedInt,
-} from "@/lib/to-bounded-int"
+import { zAppApplicationAdminList } from "@/api/http/application-requests/application-admin-list-response.schema"
+import { toListPage } from "@/lib/to-list-page"
 import { z } from "zod"
-import { zEmployeeId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
+import { zEmployeeId } from "@/api/http/company/employee-id.schema"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
 import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
@@ -43,18 +38,7 @@ export const GET = factory.createHandlers(
       throw new ForbiddenError()
     }
     const query = c.req.valid("query")
-    const limit = toBoundedInt({
-      raw: query.limit,
-      fallback: DEFAULT_LIST_LIMIT,
-      min: 1,
-      max: MAX_LIST_LIMIT,
-    })
-    const offset = toBoundedInt({
-      raw: query.offset,
-      fallback: 0,
-      min: 0,
-      max: MAX_LIST_OFFSET,
-    })
+    const { limit, offset } = toListPage({ limit: query.limit, offset: query.offset })
     let creatorAccountIds = null
     if (query.applicant_id !== undefined) {
       const resolved = await resolveSystemAccountIdsForEmployees(c, [query.applicant_id])

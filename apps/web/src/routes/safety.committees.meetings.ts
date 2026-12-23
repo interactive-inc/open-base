@@ -6,21 +6,22 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
-import { CommitteeRetentionRule } from "@open-base/core/safety/committee/lib/committee-retention.rule"
 import { CommitteeRepository } from "@open-base/core/safety/committee/infrastructure/repositories/committee.repository"
-import { committeeMeetingInputSchema } from "@/api/http/safety/committee-input"
+import { committeeMeetingInputSchema } from "@/api/http/safety/committee-meeting-input"
 import { RecordCommitteeMeeting } from "@open-base/core/safety/committee/application/record-committee-meeting"
 import { CommitteeMeetingRepository } from "@open-base/core/safety/committee/infrastructure/repositories/committee-meeting.repository"
 
 /** 記録の識別子と委員会で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: catalogQueryShape.id,
+    id: z.uuid().optional(),
     committee_id: z.uuid().lowercase().optional(),
-    history: catalogQueryShape.history,
-    offset: catalogQueryShape.offset,
-    limit: catalogQueryShape.limit,
+    history: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || query.id !== undefined)
 
@@ -33,18 +34,13 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const committeeMeetingRepository = new CommitteeMeetingRepository(context)
     const query = c.req.valid("query")
-    const rows = await committeeMeetingRepository.list({
+    const data = await committeeMeetingRepository.list({
       id: query.id,
       committeeId: query.committee_id,
       history: query.history,
       offset: query.offset,
       limit: query.limit,
     })
-    const data = rows.map((row) => ({
-      ...row,
-      /** 議事の記録を保存する最後の日。 */
-      retain_until: CommitteeRetentionRule.committeeMeetingRetainUntil(row.recorded_on),
-    }))
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

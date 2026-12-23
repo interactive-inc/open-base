@@ -1,10 +1,7 @@
 import type { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  ExternalIdentityImportEntity,
-  type ExternalIdentityImportInput,
-} from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
+import { ExternalIdentityImportEntity } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
 import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/domain/values/system-machine-operation-actor.value"
 
 type Failure =
@@ -39,11 +36,22 @@ type Deps = Readonly<{
   externalIdentityImportRepository: ExternalIdentityImportRepository
 }>
 
+/** 外部の台帳が持つ一人分の事実。形と値の確認はEntityが行う。 */
+type ExternalIdentity = Readonly<{
+  subject: string
+  sourceRevision: number
+  email: string
+  name: string
+  accountId: string | null
+  initialRoleId: string | null
+  newEmployee: Readonly<{ hireDate: string; employmentType: "FULL_TIME" | "PART_TIME" }> | null
+}>
+
 type Props = Readonly<{
   commandId: string
   expectedRevision: number
   reason: string
-  identities: ExternalIdentityImportInput["identities"]
+  identities: ReadonlyArray<ExternalIdentity>
   actor: SystemMachineOperationActor
   now: Date
 }>

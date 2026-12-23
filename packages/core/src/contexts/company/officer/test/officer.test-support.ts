@@ -1,36 +1,17 @@
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type {
-  CompanyOfficerEndReason,
-  CompanyOfficerKind,
-} from "@open-base/core/company/kernel/lib/company-officer-attributes"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CompanyOfficerAttributesValue } from "@open-base/core/company/kernel/domain/values/company-officer-attributes.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/company-permission-key"
-
-type OfficerAttributes = {
-  kind: CompanyOfficerKind
-  holderType: "person" | "corporation"
-  personId: string | null
-  employeeId: string | null
-  corporateName: string | null
-  corporateNumber: string | null
-  outside: boolean
-  appointedOn: string
-  appointmentResolutionId: string | null
-  scheduledEndOn: string | null
-  endedOn: string | null
-  endReason: CompanyOfficerEndReason | null
-  endResolutionId: string | null
-}
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/permissions"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 export const officerOrganizationId = "01900060-0000-7000-8000-e53d7d4223a9"
 
 /** 社外取締役として就任した人物の、退任していない任期の版。 */
 export function officerResource(
-  overrides: Partial<Omit<ResourceRevisionInput, "attributes">> & {
-    attributes?: Partial<OfficerAttributes>
+  overrides: Partial<Omit<CompanyResourceDraft, "attributes">> & {
+    attributes?: Partial<CompanyOfficerAttributesValue>
   } = {},
-): ResourceRevisionInput {
+): CompanyResourceDraft {
   const { attributes, ...resource } = overrides
   return {
     organizationId: officerOrganizationId,

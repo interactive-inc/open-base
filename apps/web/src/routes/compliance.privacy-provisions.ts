@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { privacyProvisionInputSchema } from "@/api/http/compliance/privacy-input"
+import { privacyProvisionInputSchema } from "@/api/http/compliance/privacy-provision-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"

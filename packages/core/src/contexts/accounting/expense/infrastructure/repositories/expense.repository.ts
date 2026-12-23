@@ -5,20 +5,140 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { expenseRevisions as expenses } from "@open-base/core/database/schema/accounting/expense"
-import {
-  expenseSnapshotSchema,
-  type ExpenseCorrectedTarget,
-  type ExpenseSnapshot,
-  ExpenseEntity,
-} from "@open-base/core/accounting/expense/domain/entities/expense.entity"
+import { z } from "zod"
+import { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
+import { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
+import { ExpenseTaxingValue } from "@open-base/core/accounting/expense/domain/values/expense-taxing.value"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import type { ExpenseJournal } from "@open-base/core/accounting/expense/domain/services/expense-journal.service"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: expenses, target: "expense" }
-const parse = (row: { snapshot_json: string }) =>
-  expenseSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+const ratioSchema = z.strictObject({ numerator: z.number(), denominator: z.number() })
+
+const approvalSchema = z
+  .strictObject({
+    application_number: z.number().int().positive().max(2147483647),
+    expense_revision: z.number().int().min(1),
+  })
+  .nullable()
+
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  spent_on: z.string(),
+  payee: z.strictObject({
+    name: z.string(),
+    registration_number: z.string().nullable(),
+    counterparty: z
+      .strictObject({ id: z.string(), revision: z.number(), name: z.string() })
+      .nullable(),
+  }),
+  purpose: z.string(),
+  account_code: z.string().nullable(),
+  lines: z.array(
+    z.strictObject({
+      category: z.string(),
+      amount_minor: z.number(),
+      stated_tax_minor: z.number().nullable(),
+      transitional: z.record(z.string(), z.string()).nullable(),
+    }),
+  ),
+  evidence: z.array(
+    z.strictObject({
+      attachment_id: z.string(),
+      sha256: z.string(),
+      file_name: z.string(),
+      content_type: z.string(),
+      byte_size: z.number(),
+      form: z.enum(["electronic", "scan"]),
+      received_on: z.string(),
+    }),
+  ),
+  corrects: z.strictObject({ expense_id: z.string() }).nullable(),
+  note: z.string().nullable(),
+  status: z.enum(["draft", "approved", "reimbursed", "voided", "discarded"]),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("drafted") }),
+    z.strictObject({ type: z.literal("revised") }),
+    z.strictObject({ type: z.literal("approved"), application_number: z.number() }),
+    z.strictObject({
+      type: z.literal("reimbursed"),
+      reimbursed_on: z.string(),
+      method: z.enum(["bank_transfer", "cash", "other"]),
+      reference: z.string().nullable(),
+    }),
+    z.strictObject({ type: z.literal("voided"), application_number: z.number() }),
+    z.strictObject({ type: z.literal("discarded") }),
+  ]),
+  reason: z.string(),
+  claimant: z.strictObject({
+    account_id: z.string().min(1).max(100),
+    employee_id: z.string().min(1).max(100),
+  }),
+  inputs: z.array(
+    z.strictObject({ attached_on: z.iso.date(), input_days: z.number().int().min(0) }),
+  ),
+  supplier: z.strictObject({
+    status: z.enum(["registered", "unregistered"]),
+    registration_number: z.string().nullable(),
+    basis: z.enum(["profile", "receipt"]),
+    profile: z.strictObject({ id: z.string(), revision: z.number() }).nullable(),
+  }),
+  tax_result: z.strictObject({
+    currency: z.literal("JPY"),
+    price_basis: z.literal("inclusive"),
+    rounding: z.enum(["floor", "ceil", "half_up"]),
+    groups: z.array(
+      z.strictObject({
+        kind: z.string(),
+        reduced: z.boolean(),
+        rate: ratioSchema.nullable(),
+        rate_percent: z.number().nullable(),
+        national_rate: ratioSchema.nullable(),
+        consideration_minor: z.number(),
+        tax_minor: z.number(),
+        total_minor: z.number(),
+        lines: z.array(z.number()),
+      }),
+    ),
+    consideration_minor: z.number(),
+    tax_minor: z.number(),
+    total_minor: z.number(),
+    lines: z.array(
+      z.strictObject({
+        index: z.number(),
+        category: z.string(),
+        taxed_on: z.string(),
+        date_basis: z.string(),
+        transitional: z.record(z.string(), z.string()).nullable(),
+        rule_version: z.string(),
+        rate: ratioSchema.nullable(),
+        reduced: z.boolean(),
+      }),
+    ),
+    rule_versions: z.array(z.string()),
+  }),
+  deductions: z.array(
+    z.strictObject({
+      group: z.number(),
+      rule_version: z.string(),
+      cap_version: z.string().nullable(),
+      reason: z.enum(["registered", "unregistered", "records_missing", "not_taxable"]),
+      portions: z.array(z.strictObject({ inclusive_minor: z.number(), ratio: ratioSchema })),
+    }),
+  ),
+  tax_period: z
+    .strictObject({ starts_on: z.string(), prior_inclusive_minor: z.number() })
+    .nullable(),
+  total_minor: z.number(),
+  prepared_by: z.string().min(1).max(100),
+  approval: approvalSchema,
+  voiding: approvalSchema,
+})
 
 /** データベースのtriggerが拒否した理由。保存の時の競合で、事前の確認をすり抜けたものを返す。 */
 const TRIGGER_FAILURES = [
@@ -47,7 +167,7 @@ type ExpenseQuery = CatalogQuery &
     max_minor?: number
     counterparty_id?: string
     employee_id?: string
-    status?: ExpenseSnapshot["status"]
+    status?: "draft" | "approved" | "reimbursed" | "voided" | "discarded"
     scan_input_over?: number
   }>
 
@@ -89,7 +209,7 @@ export class ExpenseRepository {
           ]),
     ]
 
-    const rows = await this.c.var.revisions.read<ExpenseSnapshot>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -108,12 +228,9 @@ export class ExpenseRepository {
         "request_id",
       ])
 
-      const parsed = expenseSnapshotSchema.parse({
-        ...snapshot,
-        expected_revision: row.revision - 1,
-      })
+      const expense = this.restore({ ...snapshot, expected_revision: row.revision - 1 })
 
-      return { ...row, approval_payload: ExpenseEntity.approvalPayloadOf(parsed) }
+      return { ...row, approval_payload: expense.approvalPayload }
     })
   }
 
@@ -125,16 +242,14 @@ export class ExpenseRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      latest: loaded.current ? this.parse(loaded.current) : null,
       recordedAt: loaded.current?.recorded_at ?? null,
     }
   }
 
   /** 取り消した経費を直して申請し直すときの、元の経費の最新の版。照合に使い、利用者には返さない。 */
-  async findCorrected(id: string): Promise<ExpenseCorrectedTarget | null> {
+  async findCorrected(id: string) {
     const statement = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -152,17 +267,7 @@ export class ExpenseRepository {
 
     const row = found?.results[0]
 
-    if (!row) {
-      return null
-    }
-
-    const snapshot = parse(row)
-
-    return {
-      status: snapshot.status,
-      claimant_account_id: snapshot.claimant.account_id,
-      attachment_ids: snapshot.evidence.map((item) => item.attachment_id),
-    }
+    return row ? this.parse(row) : null
   }
 
   /**
@@ -197,9 +302,6 @@ export class ExpenseRepository {
    * 二重の申請、承認した内容の変更、証憑の取り外し、本人の払い戻しの記録をデータベースでも拒否する。
    */
   private statements(entity: ExpenseEntity, key: string, evidence: readonly D1PreparedStatement[]) {
-    const snapshot = entity.toSnapshot()
-    const revision = snapshot.expected_revision + 1
-
     const columns = [
       expenses.recordId,
       expenses.revision,
@@ -211,13 +313,13 @@ export class ExpenseRepository {
     ].map((column) => sql.identifier(column.name))
 
     const values = [
-      snapshot.id,
-      revision,
+      entity.id,
+      entity.revision,
       this.c.var.revisions.access.accountId,
       this.c.var.revisions.access.requestId,
       key,
       this.c.var.revisions.access.now.toISOString(),
-      JSON.stringify(snapshot),
+      JSON.stringify(this.toRow(entity)),
     ]
 
     const insert = toD1Statement(
@@ -232,7 +334,7 @@ export class ExpenseRepository {
       ...this.c.var.revisions.access.guards,
       ...evidence,
       insert,
-      ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
+      ...this.c.var.revisions.access.audit(storage.target, entity.id, entity.revision),
     ]
   }
 
@@ -246,9 +348,6 @@ export class ExpenseRepository {
     key: string,
     journal: ReturnType<ExpenseJournal["expense" | "reimbursement"]> | null,
   ) {
-    const snapshot = entity.toSnapshot()
-    const revision = snapshot.expected_revision + 1
-
     const evidence = await new ExpenseEvidenceAdapter(this.c).prepare(entity, journal !== null)
 
     if (evidence instanceof ApplicationError) {
@@ -267,7 +366,7 @@ export class ExpenseRepository {
         ...(prepared?.statements ?? []),
       ])
 
-      return { id: snapshot.id, revision }
+      return { id: entity.id, revision: entity.revision }
     } catch (error) {
       const replay = toD1Statement(
         this.c.env.DB,
@@ -297,7 +396,7 @@ export class ExpenseRepository {
       const prior = result?.results[0]
 
       if (prior) {
-        return prior.snapshot_json === JSON.stringify(snapshot)
+        return prior.snapshot_json === JSON.stringify(this.toRow(entity))
           ? { id: prior.record_id, revision: prior.revision }
           : new ConflictError("idempotency_key_reused")
       }
@@ -319,5 +418,83 @@ export class ExpenseRepository {
 
       throw error
     }
+  }
+
+  private toRow(entity: ExpenseEntity) {
+    return {
+      id: entity.version.id,
+      expected_revision: entity.version.expected_revision,
+      spent_on: entity.version.spent_on,
+      payee: entity.version.payee,
+      purpose: entity.version.purpose,
+      account_code: entity.version.account_code,
+      lines: entity.version.lines,
+      evidence: entity.version.evidence,
+      corrects: entity.version.corrects,
+      note: entity.version.note,
+      status: entity.version.status,
+      change: entity.version.change,
+      reason: entity.version.reason,
+      claimant: entity.claimant,
+      inputs: entity.inputs,
+      supplier: entity.taxing.supplier,
+      tax_result: entity.taxing.tax,
+      deductions: entity.taxing.deductions,
+      tax_period: entity.taxing.tax_period,
+      total_minor: entity.version.totalMinor,
+      prepared_by: entity.preparedBy,
+      approval: entity.approval,
+      voiding: entity.voiding,
+    }
+  }
+
+  private parse(row: Readonly<{ snapshot_json: string }>) {
+    return this.restore(JSON.parse(row.snapshot_json))
+  }
+
+  /** 保存したJSONから版を組み立てる。合計と入力の記録の件数は版から決まるので、食い違う行は壊れた記録として断る。 */
+  private restore(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    const command = new ExpenseChangeValue({
+      id: row.id,
+      expected_revision: row.expected_revision,
+      spent_on: row.spent_on,
+      payee: row.payee,
+      purpose: row.purpose,
+      account_code: row.account_code,
+      lines: row.lines,
+      evidence: row.evidence,
+      corrects: row.corrects,
+      note: row.note,
+      status: row.status,
+      change: row.change,
+      reason: row.reason,
+    })
+
+    if (
+      row.total_minor !== command.totalMinor ||
+      row.total_minor !== row.tax_result.total_minor ||
+      row.inputs.length !== command.evidence.length
+    ) {
+      throw new Error("inconsistent expense")
+    }
+
+    return new ExpenseEntity({
+      version: command,
+      claimant: row.claimant,
+      inputs: row.inputs,
+      taxing: new ExpenseTaxingValue({
+        supplier: row.supplier,
+        tax: row.tax_result,
+        deductions: row.deductions,
+        tax_period: row.tax_period,
+      }),
+      preparedBy: row.prepared_by,
+      approval: row.approval,
+      voiding: row.voiding,
+      addedEvidence: [],
+      reusedAttachmentIds: new Set(),
+    })
   }
 }

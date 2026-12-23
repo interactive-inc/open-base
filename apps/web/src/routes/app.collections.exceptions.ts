@@ -7,7 +7,7 @@ import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-sy
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { collectionAuthorization } from "@/api/http/app/collection-authorization"
 import { AuditNoticeAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-notice.adapter"
-import { historyFields } from "@open-base/core/app/collection/lib/history-fields"
+import { historyExceptionInputSchema } from "@/api/http/app/history-exception-input"
 import { RecordHistoryExceptionAction } from "@open-base/core/app/collection/application/record-history-exception-action"
 import { HistoryExceptionRepository } from "@open-base/core/app/collection/infrastructure/repositories/history-exception.repository"
 
@@ -16,7 +16,7 @@ export const POST = factory.createHandlers(
   authenticateSystemAccessToken,
   auditAppFailure,
   requireSystemStepUp,
-  zValidator("json", historyFields.historyException),
+  zValidator("json", historyExceptionInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const access = await collectionAuthorization(c, {

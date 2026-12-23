@@ -16,10 +16,7 @@ import {
   today,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
 
-function fake(
-  ledger: ReturnType<typeof ledgerOf>,
-  latest: ReturnType<typeof InventoryStocktakeRepository.revisionOf> | null,
-) {
+function fake(ledger: ReturnType<typeof ledgerOf>, latest: InventoryStocktakeEntity | null) {
   const saved: Array<{ stocktake: InventoryStocktakeEntity; entryCount: number }> = []
   const context = {
     inventoryStocktakeRepository: repositoryFake(InventoryStocktakeRepository, {
@@ -27,7 +24,7 @@ function fake(
       readAtLocations: async () => ledger.stocktakes,
       save: async (stocktake: InventoryStocktakeEntity, _key: string, entryCount: number) => {
         saved.push({ stocktake, entryCount })
-        return { id: stocktake.id, revision: stocktake.expectedRevision + 1 }
+        return { id: stocktake.id, revision: stocktake.revision }
       },
     }),
     inventoryItemRepository: repositoryFake(InventoryItemRepository, {
@@ -37,7 +34,7 @@ function fake(
       readVersions: async () => ledger.locations,
     }),
     inventoryEntryAdapter: repositoryFake(InventoryEntryAdapter, {
-      readEntries: async () => ledger.entries,
+      readLedger: async () => ledger.ledger,
     }),
   }
   return { context, saved }
@@ -55,7 +52,7 @@ test("確定の版は差異の調整を作り、読んだ増減の数と一緒�
     movements: [receipt],
   })
   const adjustment = nextId()
-  const { context, saved } = fake(ledger, draft)
+  const { context, saved } = fake(ledger, ledger.stocktakes[0] ?? null)
   expect(
     await new RecordInventoryStocktake(unitContext, context).execute({
       today,

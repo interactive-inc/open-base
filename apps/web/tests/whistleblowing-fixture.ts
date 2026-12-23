@@ -1,7 +1,7 @@
 import { expect } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 
 export const procedure = "whistleblowing_review@1"
 export const exclusions = "compliance/whistleblowing-exclusions"
@@ -67,7 +67,7 @@ export async function setup(settings: Parameters<typeof employedApiFixture>[4] =
     const raw = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("")
-    const hash = await new SystemPrincipalSecretService().hashRawSecret(raw)
+    const hash = await new SystemSecretValue({ value: raw }).hash()
     if (hash instanceof Error) {
       throw hash
     }

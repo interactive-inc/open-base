@@ -1,10 +1,10 @@
 import { EmployeeSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-snapshot.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { expect, test } from "vitest"
 
 test("組織へ渡す従業員の値に、更新操作や台帳内部の項目を含めない", () => {
   const fields = {
-    id: restoreOpaqueWorkforceId("employee", "employee-1"),
+    id: WorkforceIdValue.restoreOpaque("employee", "employee-1"),
     officialName: "Employee",
     employeeCode: "A1",
     phone: null,

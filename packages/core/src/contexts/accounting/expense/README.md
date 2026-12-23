@@ -12,7 +12,7 @@
 
 ## 承認
 
-承認と取消は、ドメインが申請の本文（`lib/expense-approval-rules.ts`）を作り、`application/record-expense` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは本文と版が一致し、申請した人以外が承認したことを確かめる。承認の申請者は下書きの版を記録した人、取消の申請者は取り消す人。
+承認と取消は、ドメインが申請の本文（`domain/entities/expense.entity.ts` の `approvalPayload`）を作り、`application/record-expense` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは本文と版が一致し、申請した人以外が承認したことを確かめる。承認の申請者は下書きの版を記録した人、取消の申請者は取り消す人。
 
 ## 他のcontextとの連携
 

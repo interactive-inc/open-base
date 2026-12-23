@@ -1,13 +1,13 @@
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** 従業員codeは投影tableではなく公開Company変更として準備する。 */
 export async function createProcedureCandidatesTestContext() {
   const fixture = await createGovernanceTaskTestContext()
   const snapshot = await new RevisionFixture({ database: fixture.database }).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employee"],
   })
   if (!snapshot.ok) {

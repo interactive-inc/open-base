@@ -6,12 +6,13 @@ import { appInputSchema } from "@/api/http/app/app-input"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { remindReviews } from "@/api/http/app/remind-reviews"
+import { AuditCheckpointValue } from "@open-base/core/app/collection/domain/values/audit-checkpoint.value"
 import { AuditArchiveAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-archive.adapter"
-import { receiveAudit } from "./audit-archive"
+import { receiveAudit } from "./receive-audit"
 import { archivePort } from "@/api/http/app/archive-port"
 import { flushArchive } from "@/api/http/app/flush-archive"
 import { monitorArchive } from "@/api/http/app/monitor-archive"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { z } from "zod"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { expect, test, vi } from "vitest"
@@ -20,7 +21,7 @@ import { createSystemIdentityTestKey } from "@tests/system/create-system-identit
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { gateway } from "./gateway"
 import { withOrganizationSubject } from "@tests/external-subject"
-import type { Environment } from "./access"
+import type { Environment } from "./environment"
 
 const origin = "https://base.localhost"
 const issuer = "https://identity.example.com"
@@ -456,11 +457,10 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
 
 test("機械資格の対象・代理元・取消を要求ごとに再検証し、自律実行に人の権限を移さない", async () => {
   const { DB, env, admin, role, invoke, invokeToken, resources, definition, change } = await setup()
-  const service = new SystemPrincipalSecretService()
   const secret = () =>
     crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "")
   const step = secret()
-  const hash = await service.hashRawSecret(step)
+  const hash = await new SystemSecretValue({ value: step }).hash()
   if (hash instanceof Error) {
     throw hash
   }
@@ -475,7 +475,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
       credentialId = crypto.randomUUID(),
       grantId = crypto.randomUUID()
     const raw = secret()
-    const digest = await service.hashRawSecret(raw)
+    const digest = await new SystemSecretValue({ value: raw }).hash()
     if (digest instanceof Error) {
       throw digest
     }
@@ -695,10 +695,14 @@ test("監査記録の保管は受領証の消失後も再送でき、改変と�
     adapter.deliver(
       {
         ...port,
-        append: async (...args) => ({
-          ...(await port.append(...args)),
-          signature: "0".repeat(128),
-        }),
+        append: async (...args) => {
+          const receipt = await port.append(...args)
+          return new AuditCheckpointValue({
+            sequence: receipt.sequence,
+            digest: receipt.digest,
+            signature: "0".repeat(128),
+          })
+        },
       },
       pair.publicKey,
     ),
@@ -782,7 +786,7 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
   env.APP_AUDIT_PUBLIC_KEY = JSON.stringify(await crypto.subtle.exportKey("jwk", pair.publicKey))
   const caller = async (account: string) => {
     const step = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "")
-    const hash = await new SystemPrincipalSecretService().hashRawSecret(step)
+    const hash = await new SystemSecretValue({ value: step }).hash()
     if (hash instanceof Error) {
       throw hash
     }

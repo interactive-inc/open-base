@@ -1,17 +1,7 @@
+import type { CompanyAccountParticipant } from "@/api/http/accounts/company-account-participant"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { EmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
-
-export type CompanyAccountParticipant = Readonly<{
-  accountId: AccountId
-  employeeId: EmployeeId
-  employeeCode: string | null
-  employeeName: string
-  departmentName: string | null
-  status: EmploymentStatus | null
-}>
 
 /** Accountに対応する会社上の主体を、Companyと同じ期間snapshotで解決する。 */
 export async function resolveCompanyAccountParticipants(

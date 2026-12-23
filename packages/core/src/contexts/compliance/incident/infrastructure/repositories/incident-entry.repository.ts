@@ -1,30 +1,29 @@
-import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
 import { z } from "zod"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { incidentEntries as entries } from "@open-base/core/database/schema/compliance/incident"
-import type { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
+import { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
+import { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: entries, target: "incident_entry" }
 
 /** 保存する経過の一件。 */
 const incidentEntryRecordSchema = z.strictObject({
-  id: incidentFields.id,
+  id: z.string(),
   expected_revision: z.literal(0),
-  incident_id: incidentFields.id,
+  incident_id: z.string(),
   kind: z.enum(["investigation", "containment", "recovery", "prevention"]),
-  occurred_at: incidentFields.instant,
-  body: incidentFields.text(5000),
-  evidence: incidentFields.evidence,
-  corrects_id: incidentFields.id.nullable(),
+  occurred_at: z.string(),
+  body: z.string(),
+  evidence: z.array(
+    z.strictObject({ type: z.enum(["audit_event", "observability"]), id: z.string() }),
+  ),
+  corrects_id: z.string().nullable(),
 })
 
 type IncidentEntryRecord = z.infer<typeof incidentEntryRecordSchema>
-
-const parse = (row: { snapshot_json: string }) =>
-  incidentEntryRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class IncidentEntryRepository {
   constructor(private readonly c: Context) {}
@@ -53,10 +52,8 @@ export class IncidentEntryRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      existing: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      existing: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -80,13 +77,13 @@ export class IncidentEntryRepository {
     const row = target?.results[0]
 
     return {
-      corrected: row ? parse(row) : undefined,
+      corrected: row ? this.restore(row) : undefined,
       alreadyCorrected: (corrections?.results.length ?? 0) > 0,
     }
   }
 
-  /** 読んだ事故の版が最新のままであることを、保存と同じバッチで確かめる。 */
-  save(entry: IncidentEntryEntity, key: string) {
+  /** `incidentRevision` は記録の前に読んだ事故の版。その版が最新のままであることを、保存と同じバッチで確かめる。 */
+  save(entry: IncidentEntryEntity, key: string, incidentRevision: number) {
     const command = {
       id: entry.id,
       expected_revision: 0 as const,
@@ -102,8 +99,14 @@ export class IncidentEntryRepository {
       command,
       key,
       references: [
-        new IncidentRepository(this.c).requireRevision(entry.incidentId, entry.incidentRevision),
+        new IncidentRepository(this.c).requireRevision(entry.incidentId, incidentRevision),
       ],
     })
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = incidentEntryRecordSchema.parse(JSON.parse(stored.snapshot_json))
+
+    return IncidentEntryEntity.from(new IncidentEntryChange(row))
   }
 }

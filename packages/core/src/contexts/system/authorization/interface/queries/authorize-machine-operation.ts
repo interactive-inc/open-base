@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { ReadAccessTokenState } from "@open-base/core/system/identity/interface/queries/read-access-token-state"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
-import { roleBindingResourceSchema } from "@open-base/core/system/authorization/lib/role-binding"
+import { RoleBindingResourceValue } from "@open-base/core/system/authorization/domain/values/role-binding-resource.value"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 
 /** 機械主体と対象scopeの現在の許可を確認し、変更のtransactionで同じ条件を再検査する。 */
@@ -22,7 +22,8 @@ export class AuthorizeMachineOperation {
     }>,
   ): Promise<ReadonlyArray<D1PreparedStatement> | "forbidden" | Error> {
     if (
-      (input.resource !== null && !roleBindingResourceSchema.safeParse(input.resource).success) ||
+      (input.resource !== null &&
+        RoleBindingResourceValue.create(input.resource) instanceof Error) ||
       input.permissions.length === 0 ||
       input.permissions.length > 100 ||
       input.permissions.some((permission) => !permissionKeySchema.safeParse(permission).success)

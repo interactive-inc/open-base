@@ -7,7 +7,6 @@ import {
   composed,
   httpOwner,
   httpTopics,
-  sharedCompanyLibraries,
 } from "./ownership"
 import { isCorePackageSpecifier, toCoreSourceSpecifier } from "./core-specifier"
 import { readModuleReferences } from "./module-references"
@@ -62,7 +61,7 @@ function isTestFile(file: string): boolean {
 
 /** 業務の中で許すフォルダ。種類はフォルダで、話題はファイル名で表す。話題ごとのフォルダは作らない。 */
 const CONTEXT_FILE =
-  /^(?:permissions\.ts|(?:domain|application|infrastructure)\/errors(?:\.test)?\.ts|(?:application|lib|test|domain\/(?:entities|values|services)|infrastructure\/(?:repositories|adapters|lib)|interface\/(?:queries|operations|ports))\/[^/]+)$/
+  /^(?:permissions\.ts|(?:domain|application|infrastructure)\/errors(?:\.test)?\.ts|(?:application|test|domain\/(?:entities|values|services)|infrastructure\/(?:repositories|adapters)|interface\/(?:queries|operations|ports))\/[^/]+)$/
 
 /** Coreの業務のファイルが、決めたフォルダの直下にあることを調べる。 */
 export function inspectContextFolder(file: string, local: string): ContextBoundaryViolation[] {
@@ -72,7 +71,7 @@ export function inspectContextFolder(file: string, local: string): ContextBounda
         {
           file,
           reason:
-            "業務のフォルダは domain、application、infrastructure、interface、lib、test の決めた階層までです。話題ごとのフォルダを作らず、ファイル名で表してください",
+            "業務のフォルダは domain、application、infrastructure、interface、test の決めた階層までです。話題ごとのフォルダを作らず、ファイル名で表してください",
         },
       ]
 }
@@ -259,7 +258,7 @@ export function inspectImports(file: string, text: string, owner: string | null)
       !owner?.startsWith("company") &&
       (layer === "infrastructure" ||
         layer === "application" ||
-        (layer === "lib" && !sharedCompanyLibraries.has(module)) ||
+        layer === "lib" ||
         (layer === "domain" && part === "entities"))
     ) {
       deny("会社の内部実装への依存: " + ref)

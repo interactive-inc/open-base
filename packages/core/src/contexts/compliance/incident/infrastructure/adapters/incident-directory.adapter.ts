@@ -1,6 +1,6 @@
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import { ReadSystemPrincipal } from "@open-base/core/system/identity/interface/queries/read-system-principal"
@@ -20,7 +20,7 @@ export class IncidentDirectoryAdapter {
     const directory = new CompanyEmployeeDirectory(this.c)
 
     const employees = await directory.findForEmployeeIds(
-      [restoreWorkforceId("employee", employeeId)],
+      [WorkforceIdValue.restore("employee", employeeId)],
       CalendarDateValue.restore(today),
     )
 

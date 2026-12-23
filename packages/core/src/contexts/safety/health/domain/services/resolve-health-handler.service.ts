@@ -1,9 +1,5 @@
 import { ForbiddenError } from "@open-base/core/lib/errors"
-import {
-  type HealthDesignation,
-  type HealthScope,
-} from "@open-base/core/safety/health/lib/health-designation-rules"
-import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
+import type { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
 
 /** 要求の主体について、合成側が認証の結果とCompanyの名簿から確かめた事実。 */
 type HealthRequester = Readonly<{
@@ -14,14 +10,12 @@ type HealthRequester = Readonly<{
   /** 今日在籍し、セッションのアカウントがその従業員に結び付いているか。 */
   activeEmployee: boolean
   /** その従業員を指す指定の最新の版。 */
-  designations: ReadonlyArray<
-    Pick<HealthDesignation, "id" | "scopes" | "status" | "acknowledged_on">
-  >
+  designations: ReadonlyArray<Pick<HealthDesignationEntity, "id" | "scopes" | "isEffective">>
 }>
 
 /** 担当者として健康の記録を読み書きできる範囲。 */
 type HealthHandlerGrant = Readonly<{
-  scopes: ReadonlySet<HealthScope>
+  scopes: ReadonlySet<HealthDesignationEntity["scopes"][number]>
   designationIds: ReadonlyArray<string>
 }>
 
@@ -36,9 +30,7 @@ export class ResolveHealthHandlerService {
       return new ForbiddenError("health_handler_required")
     }
 
-    const effective = requester.designations.filter((designation) =>
-      HealthDesignationEntity.isEffective(designation),
-    )
+    const effective = requester.designations.filter((designation) => designation.isEffective)
 
     if (effective.length === 0) {
       return new ForbiddenError("health_handler_required")

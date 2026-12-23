@@ -1,7 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
-import type { JournalTaxResult } from "@open-base/core/accounting/journal/lib/journal-tax-rules"
 import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/tax-calculator"
 import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/tax-registrations"
 
@@ -16,7 +15,7 @@ export class JournalTaxAdapter {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<JournalTaxResult | null | ConflictError> {
+  async execute(props: Props) {
     if (props.entry.tax === null) {
       return null
     }
@@ -56,12 +55,10 @@ export class JournalTaxAdapter {
   private calculate(
     entry: EntryChangeValue,
     side: "debit" | "credit",
-    priceBasis: JournalTaxResult["price_basis"],
-    rounding: JournalTaxResult["rounding"],
+    priceBasis: "exclusive" | "inclusive",
+    rounding: "floor" | "ceil" | "half_up",
   ) {
-    const taxed = entry.lines.flatMap((line, index) =>
-      line.side === side && line.tax !== null ? [{ line, index }] : [],
-    )
+    const taxed = entry.taxedLines(side)
 
     if (taxed.length === 0) {
       return null
@@ -71,7 +68,7 @@ export class JournalTaxAdapter {
       currency: "JPY",
       price_basis: priceBasis,
       rounding,
-      lines: taxed.map((item) => ({ amount_minor: item.line.amount_minor, ...item.line.tax })),
+      lines: taxed.map((item) => ({ amount_minor: item.amount_minor, ...item.tax })),
     })
 
     if (result instanceof ApplicationError) {

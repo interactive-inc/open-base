@@ -50,7 +50,7 @@ if (props.isAllocated) {
 ## 公開する
 
 - ほかの業務や入口に見せる本体は `interface/queries` と `interface/operations` に置く。相手の Repository、Entity、表は使わない。必要な操作が無ければ、相手の `interface` にクラスを足す。
-- 自分の業務の中だけで使う部品は `interface` に置かない。計算と規則は `lib` か `domain/services`、DBや外部を使うものは `infrastructure` に置く。
+- 自分の業務の中だけで使う部品は `interface` に置かない。計算と規則は `domain/values` か `domain/services`、DBや外部を使うものは `infrastructure` に置く。
 - 別の層のクラスに名前を付け直すだけのファイルは作らない。Repositoryの一部だけを見せるときは、`ReadSystemProcedure` のように用途を名前にしたクラスを書く。SystemとCompanyも同じにする。
 - 使う側に `interface` や `ports` を作らない。一つしか実装の無い型を挟むと、読む人が実装を探すことになる。
 

@@ -3,7 +3,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { expect, test } from "vitest"
 import { ReadWorkforceBaselineStates } from "@open-base/core/company/workforce/interface/operations/read-workforce-baseline-states"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 
 async function fixture(status: string) {
   const database = await createLocalD1Database({
@@ -35,11 +35,11 @@ test.each(["retired", "terminated"])(
     ).results
     const states = await new ReadWorkforceBaselineStates(context.execution).execute()
     expect(states.size).toBe(1)
-    expect(states.get(restoreOpaqueWorkforceId("employee", "employee:closed"))).toEqual({
+    expect(states.get(WorkforceIdValue.restoreOpaque("employee", "employee:closed"))).toEqual({
       asOf: CalendarDateValue.restore("2026-01-01"),
       status: "TERMINATED",
     })
-    expect(states.has(restoreOpaqueWorkforceId("employee", "employee:active"))).toBe(false)
+    expect(states.has(WorkforceIdValue.restoreOpaque("employee", "employee:active"))).toBe(false)
     expect(
       (await context.database.prepare("SELECT * FROM company_personnel_actions ORDER BY id").all())
         .results,

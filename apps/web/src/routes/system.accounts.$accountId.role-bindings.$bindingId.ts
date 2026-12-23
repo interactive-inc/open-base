@@ -1,6 +1,6 @@
 /** /system/accounts/:accountId/role-bindings/:bindingId */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
@@ -8,15 +8,18 @@ import {
   SystemLastRootBindingError,
   SystemRoleBindingNotFoundError,
 } from "@/api/http/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/role-binding"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-binding.repository"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
+import { z } from "zod"
+
+const roleBindingIdSchema = z.uuid().brand<"RoleBindingId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization permission iam:write - live権限・token失効・last-rootを同じ更新境界で検査する
 export const DELETE = systemFactory.createHandlers(
@@ -68,9 +71,9 @@ export const DELETE = systemFactory.createHandlers(
     if (beforeJson instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditEvent = createAuditEvent(context.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
-      action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingRevoked,
+      action: new SystemAuditActionValue({ name: "systemIamRoleBindingRevoked" }).value,
       targetType: "system:role-binding",
       targetId: binding.id,
       outcome: "succeeded",

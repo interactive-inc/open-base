@@ -1,10 +1,5 @@
+import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
 import { z } from "zod"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
-import {
-  externalLinkIdSchema,
-  externalLinkKindSchema,
-  externalLinkSchema,
-} from "@open-base/core/lib/validation/external-link.schema"
 
 /**
  * 外部リンクで引ける台帳の一覧の問い合わせ。`link_kind` と `link_id` は組で渡し、最新の版がその外部リンクを持つ記録
@@ -12,9 +7,20 @@ import {
  */
 export const linkedCatalogQuerySchema = z
   .strictObject({
-    ...catalogQueryShape,
-    link_kind: externalLinkKindSchema.optional(),
-    link_id: externalLinkIdSchema.optional(),
+    id: z.uuid().optional(),
+    search: z.string().trim().min(1).max(200).optional(),
+    history: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    link_kind: z
+      .string()
+      .max(64)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "invalid link kind")
+      .optional(),
+    link_id: z.string().trim().min(1).max(500).optional(),
   })
   .refine((query) => !query.history || query.id !== undefined)
   .refine((query) => (query.link_kind === undefined) === (query.link_id === undefined))
@@ -24,5 +30,5 @@ export const linkedCatalogQuerySchema = z
     link:
       link_kind === undefined || link_id === undefined
         ? undefined
-        : externalLinkSchema.parse({ kind: link_kind, id: link_id }),
+        : new ExternalLinkValue({ kind: link_kind, id: link_id }),
   }))

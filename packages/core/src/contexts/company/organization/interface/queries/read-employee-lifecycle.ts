@@ -1,28 +1,16 @@
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
-import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type {
-  EmployeeStatusPeriod,
-  EmploymentPeriod,
-  LifecycleSchedule,
-  OrgAssignmentPeriod,
-  OrgResponsibilityPeriod,
-} from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
-import type {
-  LifecycleDepartmentReference,
-  LifecycleEmployeeReference,
-} from "@open-base/core/company/organization/domain/values/lifecycle-references.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { EmploymentId } from "@open-base/core/company/kernel/domain/values/employment-id.value"
+import type { PersonnelActionId } from "@open-base/core/company/kernel/domain/values/personnel-action-id.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import type { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import type {
-  EmployeeId,
-  EmploymentId,
-  PersonnelActionId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { sql } from "drizzle-orm"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
@@ -31,6 +19,7 @@ import {
   organizationUnitPeriodVersions,
 } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
 
 type EmploymentRow = {
   period_id: string
@@ -268,8 +257,8 @@ export class ReadEmployeeLifecycle {
 
   async loadReferences(asOf: CalendarDate): Promise<
     | {
-        departments: ReadonlyArray<LifecycleDepartmentReference>
-        employees: ReadonlyArray<LifecycleEmployeeReference>
+        departments: ReadonlyArray<OrganizationUnitPeriodValue>
+        employees: ReadonlyArray<Readonly<{ id: EmployeeId; code: string }>>
       }
     | CompanyOperationError
   > {
@@ -308,12 +297,15 @@ export class ReadEmployeeLifecycle {
     }
   }
 
-  private static toEmployment(this: void, row: EmploymentRow): EmploymentPeriod {
+  private static toEmployment(
+    this: void,
+    row: EmploymentRow,
+  ): LifecycleSchedule["employments"][number] {
     return {
       periodId: row.period_id,
       revision: row.revision,
       employeeId: row.employee_id,
-      employmentId: restoreOpaqueWorkforceId("employment", row.period_id),
+      employmentId: WorkforceIdValue.restoreOpaque("employment", row.period_id),
       startsOn: row.starts_on,
       endsOn: row.ends_on,
       isVoid: row.is_void === 1,
@@ -322,19 +314,25 @@ export class ReadEmployeeLifecycle {
     }
   }
 
-  private static toStatus(this: void, row: StatusRow): EmployeeStatusPeriod {
+  private static toStatus(this: void, row: StatusRow): LifecycleSchedule["statuses"][number] {
     return {
       ...ReadEmployeeLifecycle.toEmployment(row),
-      employmentPeriodId: restoreOpaqueWorkforceId("employment", row.employment_period_id),
+      employmentPeriodId: WorkforceIdValue.restoreOpaque("employment", row.employment_period_id),
       status: row.status,
     }
   }
 
-  private static toAssignment(this: void, row: AssignmentRow): OrgAssignmentPeriod {
+  private static toAssignment(
+    this: void,
+    row: AssignmentRow,
+  ): LifecycleSchedule["assignments"][number] {
     return {
       ...ReadEmployeeLifecycle.toEmployment(row),
       employmentPeriodId: row.employment_id,
-      organizationUnitId: restoreOpaqueWorkforceId("organization_unit", row.organization_unit_id),
+      organizationUnitId: WorkforceIdValue.restoreOpaque(
+        "organization_unit",
+        row.organization_unit_id,
+      ),
       departmentCode: row.organization_unit_code,
       assignmentType: row.assignment_type === "PRIMARY" ? "primary" : "concurrent",
       positionTitle: row.position_title,
@@ -342,17 +340,23 @@ export class ReadEmployeeLifecycle {
     }
   }
 
-  private static toResponsibility(this: void, row: ResponsibilityRow): OrgResponsibilityPeriod {
+  private static toResponsibility(
+    this: void,
+    row: ResponsibilityRow,
+  ): LifecycleSchedule["responsibilities"][number] {
     return {
       periodId: row.period_id,
       revision: row.revision,
       employmentId: row.employment_id,
-      organizationUnitId: restoreOpaqueWorkforceId("organization_unit", row.organization_unit_id),
+      organizationUnitId: WorkforceIdValue.restoreOpaque(
+        "organization_unit",
+        row.organization_unit_id,
+      ),
       departmentCode: row.organization_unit_code,
       responsibilityType:
         row.responsibility_type === "MANAGER"
           ? "department_manager"
-          : workforceResponsibilityType.restoreWorkforceResponsibilityType(row.responsibility_type),
+          : new WorkforceResponsibilityTypeValue({ type: row.responsibility_type }).type,
       employeeId: row.employee_id,
       startsOn: row.starts_on,
       endsOn: row.ends_on,

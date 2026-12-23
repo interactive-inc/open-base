@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 export class EmployedActorAuditAdapter {
   constructor(private readonly c: Context) {}
@@ -22,7 +22,7 @@ export class EmployedActorAuditAdapter {
         target: string,
         records: ReadonlyArray<{ id: string; revision: number }>,
       ) => {
-        const event = createAuditEvent(this.c.var.uuid(), {
+        const event = SystemAuditEventValue.create(this.c.var.uuid(), {
           actorAccountId: props.accountId,
           action: `${target}.records.read`,
           targetType: target,
@@ -47,7 +47,7 @@ export class EmployedActorAuditAdapter {
         }
       },
       audit: (target: string, id: string, revision: number, action = `${target}.record.saved`) => {
-        const event = createAuditEvent(this.c.var.uuid(), {
+        const event = SystemAuditEventValue.create(this.c.var.uuid(), {
           actorAccountId: props.accountId,
           action,
           targetType: target,

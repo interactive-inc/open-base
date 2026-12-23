@@ -1,12 +1,9 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 
-/** 登録の結果。新しく作った（created）、版を足した（updated）、足すものが無く版を足さなかった（unchanged）。 */
-export type OrganizationRegistrationOutcome = "created" | "updated" | "unchanged"
-
 type OrganizationRegistrationResult = Readonly<{
   id: string
   revision: number
-  outcome: OrganizationRegistrationOutcome
+  outcome: Props["outcome"]
 }>
 
 type Props = Readonly<{
@@ -14,7 +11,8 @@ type Props = Readonly<{
   requestDigest: string
   organizationId: string
   revision: number
-  outcome: OrganizationRegistrationOutcome
+  /** 新しく作った（created）、版を足した（updated）、足すものが無く版を足さなかった（unchanged）。 */
+  outcome: "created" | "updated" | "unchanged"
 }>
 
 /**

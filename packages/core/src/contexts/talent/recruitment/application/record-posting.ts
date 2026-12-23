@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
 import { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
 
 type Deps = Readonly<{
@@ -73,16 +73,30 @@ export class RecordPosting {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "employeeId", "areSelectorsActive"])
+    const command = new PostingChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      conditions: props.conditions,
+      stages: props.stages,
+      selectors: props.selectors,
+      retention_days: props.retention_days,
+      status: props.status,
+      change: props.change,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.postingRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, change)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const posting = PostingEntity.change(loaded.latest, change, props.employeeId)
+    const posting = loaded.latest
+      ? loaded.latest.change(command, props.employeeId)
+      : PostingEntity.open(command, props.employeeId)
 
     if (posting instanceof ApplicationError) {
       return posting

@@ -1,9 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  type Checkpoint,
-  auditCheckpoint,
-} from "@open-base/core/app/collection/lib/audit-checkpoint"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
+import { AuditCheckpointValue } from "@open-base/core/app/collection/domain/values/audit-checkpoint.value"
+import type { ArchivePort } from "@open-base/core/app/collection/infrastructure/adapters/archive-port"
+import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import {
   collectionAuditQueue,
@@ -13,10 +11,6 @@ import {
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm"
 
-export type ArchivePort = {
-  read: (sequence: number) => Promise<Checkpoint | null>
-  append: (sequence: number, previous: string, envelope: string) => Promise<Checkpoint>
-}
 type Stored = {
   sequence: number
   envelope: string
@@ -30,7 +24,7 @@ const checkpoint = {
 }
 export class AuditArchiveAdapter {
   constructor(private readonly c: Context) {}
-  prepare(event: SystemAuditEventProps) {
+  prepare(event: SystemAuditEventValue) {
     return [
       ...new SystemAuditWriter(this.c).prepareAppend(event),
       toD1Statement(
@@ -40,7 +34,7 @@ export class AuditArchiveAdapter {
     ]
   }
   async confirmIntent(
-    event: SystemAuditEventProps,
+    event: SystemAuditEventValue,
     guards: readonly D1PreparedStatement[],
     flushArchive: () => Promise<void>,
   ) {
@@ -79,25 +73,27 @@ export class AuditArchiveAdapter {
       throw new Error("Missing archive checkpoint")
     }
 
-    await auditCheckpoint.verifyCheckpoint(key, remote)
+    await remote.verify(key)
   }
 
   private async verifyRange(archive: ArchivePort, key: CryptoKey, start: number, end: number) {
     let sequence = start,
-      previous = auditCheckpoint.genesis
+      previous = AuditCheckpointValue.digestBefore(null)
 
     if (start) {
-      const anchor = await this.c.var.database
+      const stored = await this.c.var.database
         .select(checkpoint)
         .from(collectionAuditReceipts)
         .where(eq(collectionAuditReceipts.sequence, start))
         .get()
 
-      if (!anchor) {
+      if (!stored) {
         throw new Error("Missing local checkpoint")
       }
 
-      await auditCheckpoint.verifyCheckpoint(key, anchor)
+      const anchor = new AuditCheckpointValue(stored)
+
+      await anchor.verify(key)
       previous = anchor.digest
     }
 
@@ -117,16 +113,16 @@ export class AuditArchiveAdapter {
           row.sequence !== ++sequence ||
           !row.digest ||
           !row.signature ||
-          row.digest !== (await auditCheckpoint.envelopeDigest(sequence, previous, row.envelope))
+          row.digest !== (await AuditCheckpointValue.digestOf(sequence, previous, row.envelope))
         ) {
           throw new Error("Audit chain mismatch")
         }
 
-        await auditCheckpoint.verifyCheckpoint(key, {
+        await new AuditCheckpointValue({
           sequence,
           digest: row.digest,
           signature: row.signature,
-        })
+        }).verify(key)
 
         previous = row.digest
         await this.compare(archive, key, sequence, previous)
@@ -137,17 +133,17 @@ export class AuditArchiveAdapter {
     const last = await this.latest()
 
     if (last) {
-      await auditCheckpoint.verifyCheckpoint(key, last)
+      await last.verify(key)
       await this.compare(archive, key, last.sequence, last.digest)
     }
 
     const sequence = last?.sequence ?? 0,
-      previous = last?.digest ?? auditCheckpoint.genesis
+      previous = AuditCheckpointValue.digestBefore(last)
 
     const next = await archive.read(sequence + 1)
 
     if (next) {
-      await auditCheckpoint.verifyCheckpoint(key, next)
+      await next.verify(key)
 
       const pending = await this.c.var.database
         .select({ envelope: collectionAuditQueue.envelope })
@@ -159,7 +155,7 @@ export class AuditArchiveAdapter {
       if (
         !pending ||
         next.sequence !== sequence + 1 ||
-        next.digest !== (await auditCheckpoint.envelopeDigest(sequence + 1, previous, pending))
+        next.digest !== (await AuditCheckpointValue.digestOf(sequence + 1, previous, pending))
       ) {
         throw new Error("Local audit tail missing")
       }
@@ -168,13 +164,15 @@ export class AuditArchiveAdapter {
     return sequence
   }
 
-  private latest() {
-    return this.c.var.database
+  private async latest() {
+    const stored = await this.c.var.database
       .select(checkpoint)
       .from(collectionAuditReceipts)
       .orderBy(desc(collectionAuditReceipts.sequence))
       .limit(1)
       .get()
+
+    return stored ? new AuditCheckpointValue(stored) : null
   }
 
   // 一巡開始時の末尾を固定し、書き込みが続いても先頭から再検査できるようにする。
@@ -237,11 +235,11 @@ export class AuditArchiveAdapter {
     const last = await this.latest()
 
     if (last) {
-      await auditCheckpoint.verifyCheckpoint(key, last)
+      await last.verify(key)
     }
 
     let sequence = last?.sequence ?? 0,
-      previous = last?.digest ?? auditCheckpoint.genesis
+      previous = AuditCheckpointValue.digestBefore(last)
 
     const pending = await this.c.var.database
       .select({ sequence: collectionAuditQueue.sequence, envelope: collectionAuditQueue.envelope })
@@ -255,10 +253,10 @@ export class AuditArchiveAdapter {
         throw new Error("Audit sequence gap")
       }
 
-      const expected = await auditCheckpoint.envelopeDigest(sequence, previous, row.envelope)
+      const expected = await AuditCheckpointValue.digestOf(sequence, previous, row.envelope)
       const receipt = await archive.append(sequence, previous, row.envelope)
 
-      await auditCheckpoint.verifyCheckpoint(key, receipt)
+      await receipt.verify(key)
 
       if (receipt.sequence !== sequence || receipt.digest !== expected) {
         throw new Error("Archive receipt mismatch")

@@ -1,11 +1,11 @@
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyWorkforceIdentityStartCorrectionValue } from "@open-base/core/company/workforce/domain/values/company-workforce-identity-start-correction.value"
 import { describe, expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-const initial: ResourceRevisionInput = {
-  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+const initial: CompanyResourceDraft = {
+  organizationId: CompanyOrganizationIdValue.DEFAULT,
   type: "employee",
   id: "employee:one",
   revision: 1,
@@ -34,7 +34,7 @@ describe("Person / Employee の開始期間の訂正", () => {
   })
 
   test("後続の属性変更と現在のheadを保つ", () => {
-    const later: ResourceRevisionInput = {
+    const later: CompanyResourceDraft = {
       ...initial,
       revision: 2,
       effectiveFrom: CalendarDateValue.restore("2024-01-01"),

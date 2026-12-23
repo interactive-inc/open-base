@@ -1,7 +1,8 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
 import { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
 
 type Deps = Readonly<{
@@ -32,15 +33,27 @@ export class RecordShareholder {
   }
 
   async execute(props: Props) {
+    const command = new ShareholderChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      kind: props.kind,
+      name: props.name,
+      address: props.address,
+      effective_on: props.effective_on,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.shareholdersRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const shareholder = ShareholderEntity.change(loaded.latest, omitKeys(props, ["key"]))
+    const shareholder = loaded.latest
+      ? loaded.latest.change(command)
+      : ShareholderEntity.open(command)
 
     if (shareholder instanceof ApplicationError) {
       return shareholder

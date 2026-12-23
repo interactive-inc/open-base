@@ -1,5 +1,4 @@
-import { ConflictError } from "@open-base/core/lib/errors"
-import { omitKeys } from "@open-base/core/lib/utils"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
@@ -37,32 +36,39 @@ export class RecordOpportunity {
   }
 
   async execute(props: Props) {
-    const change = new OpportunityChangeValue({
-      ...omitKeys(props, ["key", "isCustomerActive"]),
+    const command = new OpportunityChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      customer_id: props.customer_id,
+      stage: props.stage,
+      expected_close_on: props.expected_close_on,
       amount_yen: props.amount_yen ?? null,
+      loss_reason: props.loss_reason,
+      reason: props.reason,
     })
 
     const loaded = await this.deps.opportunityRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return OpportunityEntity.isSame(new OpportunityChangeValue(loaded.replay), change)
-        ? { id: loaded.replay.id, revision: loaded.replay.expected_revision + 1 }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const latestRevision = loaded.latest ? loaded.latest.expected_revision + 1 : 0
-
-    if (latestRevision !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("opportunity_revision_conflict")
     }
 
-    const opportunity = OpportunityEntity.change(loaded.latest, change)
+    const opportunity = loaded.latest
+      ? loaded.latest.change(command)
+      : OpportunityEntity.open(command)
 
-    if (!opportunity) {
-      return new ConflictError("invalid_opportunity_transition")
+    if (opportunity instanceof ApplicationError) {
+      return opportunity
     }
 
-    if (opportunity.checkCustomer && !props.isCustomerActive) {
+    if (command.needsActiveCustomer(loaded.latest?.version ?? null) && !props.isCustomerActive) {
       return new ConflictError("opportunity_customer_unavailable")
     }
 

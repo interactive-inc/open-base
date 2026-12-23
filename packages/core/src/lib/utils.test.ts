@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest"
-import { calendarDate, omitKeys, parentMapHasCycle, sameJson } from "@open-base/core/lib/utils"
+import {
+  bytesToBase64Url,
+  calendarDate,
+  omitKeys,
+  parentMapHasCycle,
+  sameJson,
+} from "@open-base/core/lib/utils"
 
 test("指定のキーだけを除いて、残したキーの順序と値を保つ", () => {
   const retained = Symbol("retained")
@@ -77,4 +83,9 @@ describe("parentMapHasCycle", () => {
 test("同じ時刻でも時間帯ごとの暦日を返す", () => {
   expect(calendarDate("2026-01-31T15:00:00.000Z", "Asia/Tokyo")).toBe("2026-02-01")
   expect(calendarDate("2026-01-31T15:00:00.000Z", "UTC")).toBe("2026-01-31")
+})
+
+test("URLで意味を持つ文字と埋め草を含まない文字列にする", () => {
+  expect(bytesToBase64Url(new Uint8Array([251, 255, 254, 0]))).toBe("-__-AA")
+  expect(bytesToBase64Url(new Uint8Array())).toBe("")
 })

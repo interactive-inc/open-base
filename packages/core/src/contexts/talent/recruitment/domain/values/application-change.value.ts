@@ -1,7 +1,6 @@
+import { WorkingConditionsValue } from "@open-base/core/talent/recruitment/domain/values/working-conditions.value"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
-import { applicationRules } from "@open-base/core/talent/recruitment/lib/application-rules"
-import { freeTextRules } from "@open-base/core/talent/recruitment/lib/free-text-rules"
-import { workingConditionsRules } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
 
 type Props = Readonly<{
   id: string
@@ -82,9 +81,54 @@ type Props = Readonly<{
   reason: string
 }>
 
+type Status = Props["status"]
+
+/** 選考を終えた状態。消去の期限はこの状態になった日から数える。 */
+const CLOSED_STATUSES: readonly Status[] = ["rejected", "declined", "withdrawn", "cancelled"]
+
+const OFFER_STATUSES: readonly Status[] = ["offer_proposed", "offered", "accepted", "handed_over"]
+
+const STATUS_BY_CHANGE: Readonly<Record<string, readonly Status[]>> = {
+  applied: ["screening"],
+  evaluated: ["screening"],
+  advanced: ["screening"],
+  rejected: ["rejected"],
+  withdrawn: ["withdrawn"],
+  offer_proposed: ["offer_proposed"],
+  offered: ["offered"],
+  responded: ["accepted", "declined"],
+  handed_over: ["handed_over"],
+  corrected: [
+    "screening",
+    "offer_proposed",
+    "offered",
+    "accepted",
+    "rejected",
+    "declined",
+    "withdrawn",
+    "cancelled",
+  ],
+  cancelled: ["cancelled"],
+}
+
+/** 12桁の数字の並び。区切りに空白とハイフンを許す。個人番号の紛れ込みを見つける。 */
+const INDIVIDUAL_NUMBER = /(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/u
+
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 
 const employeeId = z.uuid().lowercase()
+
+/** 候補者について書く自由記述。個人番号に見える数字の並びを拒否する。 */
+const freeText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine(
+      (value) => !ApplicationChangeValue.containsIndividualNumber(value),
+      "individual number is not collected",
+    )
 
 /**
  * 候補者の情報。氏名と連絡先と選考の覚え書きだけを持ち、法令が収集を禁じる項目の欄を持たない。
@@ -97,7 +141,7 @@ const candidateSchema = z.strictObject({
     .trim()
     .regex(/^\+?[0-9() -]{6,30}$/u)
     .nullable(),
-  note: freeTextRules.freeText(2000).nullable(),
+  note: freeText(2000).nullable(),
 })
 
 /** 面接の評価。評価した人が自分の名前で記録し、合否は別の版で人が決める。 */
@@ -105,13 +149,12 @@ const evaluationSchema = z.strictObject({
   stage: z.string().trim().min(1).max(100),
   evaluator_id: employeeId,
   recommendation: z.enum(["advance", "undecided", "not_advance"]),
-  comment: freeTextRules.freeText(2000).nullable(),
+  comment: freeText(2000).nullable(),
   evaluated_on: date,
 })
 
-/** 内定で示す条件。募集の時の条件と違えば、版にその項目を残す。 */
+/** 内定で示す日付。条件は `WorkingConditionsValue` が確かめる。募集の時の条件と違えば、版にその項目を残す。 */
 const offerSchema = z.strictObject({
-  conditions: workingConditionsRules.schema,
   starts_on: date,
   response_due_on: date.nullable(),
 })
@@ -143,7 +186,17 @@ const schema = z
     candidate: candidateSchema,
     applied_on: date,
     stage: z.string().trim().min(1).max(100),
-    status: z.enum(applicationRules.APPLICATION_STATUSES),
+    status: z.enum([
+      "screening",
+      "offer_proposed",
+      "offered",
+      "accepted",
+      "handed_over",
+      "rejected",
+      "declined",
+      "withdrawn",
+      "cancelled",
+    ]),
     evaluations: z.array(evaluationSchema).max(50),
     offer: offerSchema.nullable(),
     response: z
@@ -162,7 +215,7 @@ const schema = z
     change: changeSchema,
     reason: z.string().trim().min(1).max(1000),
   })
-  .refine(applicationRules.isConsistentApplication, "inconsistent application")
+  .refine((value) => ApplicationChangeValue.isConsistent(value), "inconsistent application")
 
 /**
  * 候補者と一件の応募の版。同じ人が別の求人に応募したら別の応募にし、`candidate_id` で結び付ける。
@@ -187,7 +240,10 @@ export class ApplicationChangeValue {
   readonly reason
 
   constructor(props: Props) {
-    const value = schema.parse(props)
+    const value = schema.parse({
+      ...props,
+      offer: props.offer === null ? null : omitKeys(props.offer, ["conditions"]),
+    })
 
     this.id = value.id
     this.expected_revision = value.expected_revision
@@ -199,12 +255,77 @@ export class ApplicationChangeValue {
     this.stage = value.stage
     this.status = value.status
     this.evaluations = value.evaluations
-    this.offer = value.offer
+
+    this.offer =
+      props.offer === null || value.offer === null
+        ? null
+        : { conditions: new WorkingConditionsValue(props.offer.conditions), ...value.offer }
+
     this.response = value.response
     this.closed_on = value.closed_on
     this.handover = value.handover
     this.change = value.change
     this.reason = value.reason
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: ApplicationChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** 選考を終えた版か。消去の期限はこの状態になった日から数える。 */
+  get isClosed() {
+    return ApplicationChangeValue.isClosedStatus(this.status)
+  }
+
+  static isClosedStatus(this: void, status: Status) {
+    return CLOSED_STATUSES.includes(status)
+  }
+
+  /** 個人番号に見える数字の並びを含むか。選考の段階では個人番号を集めない（番号法15条、20条）。 */
+  static containsIndividualNumber(this: void, value: string) {
+    return INDIVIDUAL_NUMBER.test(value)
+  }
+
+  /** 一つの版の中で成り立つ規則。版をまたぐ規則は `ApplicationEntity` が持つ。 */
+  static isConsistent(
+    this: void,
+    application: Readonly<{
+      applied_on: string
+      status: Status
+      evaluations: readonly Readonly<{ evaluated_on: string }>[]
+      offer: object | null
+      response: Readonly<{ answer: "accepted" | "declined"; responded_on: string }> | null
+      closed_on: string | null
+      handover: object | null
+      change: Readonly<{ type: string }>
+    }>,
+  ) {
+    const responded =
+      application.status === "accepted" ||
+      application.status === "handed_over" ||
+      application.status === "declined"
+
+    return (
+      (STATUS_BY_CHANGE[application.change.type] ?? []).includes(application.status) &&
+      CLOSED_STATUSES.includes(application.status) === (application.closed_on !== null) &&
+      (application.closed_on === null || application.closed_on >= application.applied_on) &&
+      (!OFFER_STATUSES.includes(application.status) || application.offer !== null) &&
+      responded === (application.response !== null) &&
+      (application.response === null ||
+        (application.response.answer === "declined") === (application.status === "declined")) &&
+      (application.status !== "declined" ||
+        application.closed_on === application.response?.responded_on) &&
+      (application.status === "handed_over") === (application.handover !== null) &&
+      application.evaluations.every(
+        (evaluation) => evaluation.evaluated_on >= application.applied_on,
+      )
+    )
   }
 }

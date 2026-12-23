@@ -1,8 +1,4 @@
-import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
-import {
-  type EmployeeProfileVersion,
-  employeeProfileVersionSchema,
-} from "@open-base/core/company/change/lib/employee-profile-version"
+import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
@@ -10,25 +6,27 @@ import {
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { EmployeeProfileVersionValue } from "@open-base/core/company/change/domain/values/employee-profile-version.value"
 
+/** 保存する時点の人物。閲覧した版から変わっていないかを確かめる。 */
 type EmployeeProfileSnapshot = Readonly<{
-  version: EmployeeProfileVersion
+  version: Parameters<EmployeeProfileVersionValue["isSameVersion"]>[0]
   employeeCode: string | null
   person: ResourceRevisionValue
 }>
-export type EmployeeProfileUpdateInput = Readonly<{
+
+type Draft = Readonly<{
   commandId: string
-  profile: EmployeeProfileVersion
+  profile: Parameters<typeof EmployeeProfileVersionValue.create>[0]
   reason: string
+  actorAccountId: string
+  recordedAt: number
+  field: "officialName" | "phone"
+  value: string | null
+  employeeCode: string | null
 }>
-type Props = EmployeeProfileUpdateInput &
-  Readonly<{
-    actorAccountId: string
-    recordedAt: number
-    field: "officialName" | "phone"
-    value: string | null
-    employeeCode: string | null
-  }>
+
+type Props = Omit<Draft, "profile"> & Readonly<{ profile: EmployeeProfileVersionValue }>
 
 /** 閲覧した人物の版へ、氏名または本人の電話番号の変更を記録する。 */
 export class EmployeeProfileChangeEntity {
@@ -53,12 +51,11 @@ export class EmployeeProfileChangeEntity {
     Object.freeze(this)
   }
 
-  static create(props: Props): EmployeeProfileChangeEntity | CompanyValidationError {
-    const version = employeeProfileVersionSchema.safeParse(props.profile)
-    const maximumLength = props.field === "officialName" ? 200 : 64
+  static create(props: Draft): EmployeeProfileChangeEntity | CompanyValidationError {
+    const profile = EmployeeProfileVersionValue.create(props.profile)
 
     if (
-      !version.success ||
+      profile instanceof CompanyValidationError ||
       !/^\S{1,200}$/.test(props.commandId) ||
       !/^\S{1,255}$/.test(props.actorAccountId) ||
       !Number.isSafeInteger(props.recordedAt) ||
@@ -67,22 +64,18 @@ export class EmployeeProfileChangeEntity {
       props.reason.length > 1500 ||
       props.reason.trim() !== props.reason ||
       (props.field === "officialName" && props.value === null) ||
-      !isCanonicalEmployeeText(props.value, maximumLength) ||
-      !isCanonicalEmployeeText(props.employeeCode, 64)
+      !new EmployeeTextValue({ field: props.field, value: props.value }).isCanonical ||
+      !new EmployeeTextValue({ field: "employeeCode", value: props.employeeCode }).isCanonical
     ) {
       return new CompanyValidationError("人物情報の変更内容が不正です", "invalid_employee_profile")
     }
 
-    return new EmployeeProfileChangeEntity(
-      Object.freeze({ ...props, profile: Object.freeze(version.data) }),
-    )
+    return new EmployeeProfileChangeEntity({ ...props, profile })
   }
 
   toResourceChange(snapshot: EmployeeProfileSnapshot) {
     if (
-      snapshot.version.employeeId !== this.profile.employeeId ||
-      snapshot.version.organizationRevision !== this.profile.organizationRevision ||
-      snapshot.version.personRevision !== this.profile.personRevision ||
+      !this.profile.isSameVersion(snapshot.version) ||
       (this.employeeCode !== null && snapshot.employeeCode !== this.employeeCode)
     ) {
       return new CompanyConflictError(

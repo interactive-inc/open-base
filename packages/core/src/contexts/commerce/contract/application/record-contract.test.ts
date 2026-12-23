@@ -4,9 +4,13 @@ import { ContractRepository } from "@open-base/core/commerce/contract/infrastruc
 import { expect, test } from "vitest"
 import { RecordContract } from "@open-base/core/commerce/contract/application/record-contract"
 import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
-import type { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+import { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
 
-type ContractSnapshot = ReturnType<typeof ContractRepository.revisionOf>
+type Fields = ConstructorParameters<typeof ContractChangeValue>[0]
+
+/** 保存済みの版。 */
+const storedOf = (fields: Fields) =>
+  new ContractEntity({ version: new ContractChangeValue(fields), addedDocuments: [] })
 
 function expectFailure(
   result: unknown,
@@ -17,7 +21,7 @@ function expectFailure(
   expect(result).toMatchObject({ code })
 }
 
-const command: ContractChangeValue = {
+const command: Fields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "License",
@@ -50,8 +54,8 @@ const facts = { isCounterpartyActive: true, isCounterpartyCurrent: true }
 
 function fake(
   state: {
-    replay?: { snapshot: ContractSnapshot; revision: number }
-    latest?: ContractSnapshot
+    replay?: ContractEntity
+    latest?: ContractEntity
   } = {},
 ) {
   const saved: { contract: ContractEntity }[] = []
@@ -60,7 +64,7 @@ function fake(
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
       save: async (contract: ContractEntity) => {
         saved.push({ contract })
-        return { id: contract.id, revision: contract.expectedRevision + 1 }
+        return { id: contract.id, revision: contract.revision }
       },
     }),
   }
@@ -75,7 +79,7 @@ test("有効で最新の取引先との契約を保存する", async () => {
     ...facts,
   })
   expect(result).toEqual({ id: command.id, revision: 1 })
-  expect(saved[0]?.contract.deadlineOn).toBeNull()
+  expect(saved[0]?.contract.version.deadlineOn).toBeNull()
 })
 
 test("利用中でない取引先、古い取引先の版を理由ごとに断って保存しない", async () => {
@@ -96,10 +100,7 @@ test("利用中でない取引先、古い取引先の版を理由ごとに断�
 })
 
 test("同じ冪等キーの再送は、取引先が使えなくなった後も保存済みの版を返し、内容の違いを拒否する", async () => {
-  const snapshot = { ...command, deadline_on: null }
-  const { deps, saved } = fake({
-    replay: { snapshot, revision: 1 },
-  })
+  const { deps, saved } = fake({ replay: storedOf(command) })
   const unavailable = { isCounterpartyActive: false, isCounterpartyCurrent: false }
   expect(
     await new RecordContract(unitContext, deps).execute({ ...command, key: "key", ...unavailable }),
@@ -118,13 +119,12 @@ test("同じ冪等キーの再送は、取引先が使えなくなった後も�
 })
 
 test("古い版を前提にした変更は取引先の状態より先に競合として返す", async () => {
-  const latest = {
+  const latest = storedOf({
     ...command,
     expected_revision: 1,
-    change: { type: "corrected" as const },
+    change: { type: "corrected" },
     terms: "Fixed",
-    deadline_on: null,
-  }
+  })
   const { deps } = fake({ latest })
   const result = await new RecordContract(unitContext, deps).execute({
     ...command,
@@ -139,7 +139,7 @@ test("古い版を前提にした変更は取引先の状態より先に競合�
 })
 
 test("訂正は取引先の版だけを、解約はどちらも確かめない", async () => {
-  const latest = { ...command, deadline_on: null }
+  const latest = storedOf(command)
   const corrected = {
     ...command,
     expected_revision: 1,
@@ -157,7 +157,7 @@ test("訂正は取引先の版だけを、解約はどちらも確かめない",
     },
     change: { type: "terminated" as const },
   }
-  const execute = (change: ContractChangeValue, isCounterpartyCurrent: boolean) =>
+  const execute = (change: Fields, isCounterpartyCurrent: boolean) =>
     new RecordContract(unitContext, fake({ latest }).deps).execute({
       ...change,
       key: crypto.randomUUID(),

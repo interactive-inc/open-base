@@ -4,11 +4,11 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { decodeJwt } from "jose"
 import { createToolServer } from "@/mcp/server"
 import { buildRequest } from "@/mcp/lib/build-request"
-import { clients } from "@/mcp/lib/api-client"
+import { clients } from "@/mcp/lib/tool-clients"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { ResolveBearerPrincipal } from "@open-base/core/system/authorization/interface/queries/resolve-bearer-principal"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
-import type { Environment } from "./access"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
+import type { Environment } from "./environment"
 import { withSession } from "./session"
 
 export async function remote(

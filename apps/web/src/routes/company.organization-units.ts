@@ -15,7 +15,7 @@ import { toHttpException } from "@/api/http/company/to-http-exception"
 import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 // @authorization permission - Company Actor の company:read capabilityで組織単位を読む
 export const GET = companyFactory.createHandlers(async (context) => {
@@ -24,7 +24,7 @@ export const GET = companyFactory.createHandlers(async (context) => {
     throw new CompanyAuthenticationRequiredError()
   }
   if (
-    !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+    !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
     !actor.hasCapability("company:read")
   ) {
     throw new CompanyReadForbiddenError()

@@ -1,11 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { EmployeeReferencesService } from "@open-base/core/app/collection/domain/services/employee-references.service"
-import type { AppDefinition } from "@open-base/core/app/collection/lib/collection-fields"
-import type { AppMigration } from "@open-base/core/app/collection/domain/values/app-change.value"
-import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
-import type { AppRow } from "@open-base/core/app/collection/domain/entities/app-change.entity"
-import { MigrateRecordsService } from "@open-base/core/app/collection/domain/services/migrate-records.service"
-import { projectFields } from "@open-base/core/app/collection/infrastructure/repositories/project-fields"
+import type { AppDefinitionValue } from "@open-base/core/app/collection/domain/values/app-definition.value"
+import type { AppMigrationValue } from "@open-base/core/app/collection/domain/values/app-migration.value"
+import { RecordValuesValue } from "@open-base/core/app/collection/domain/values/record-values.value"
+import { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
 import {
   collectionEmployeeLinks,
   collectionMigrationRows,
@@ -16,23 +13,20 @@ import {
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
-const migrateRecordsService = new MigrateRecordsService()
-const employeeReferencesService = new EmployeeReferencesService()
-
 type Props = {
   scope: string[]
   sequence: number
   version: number
-  previous: AppDefinition
-  definition: AppDefinition
-  plan: AppMigration
+  previous: AppDefinitionValue
+  definition: AppDefinitionValue
+  plan: AppMigrationValue
   canReferenceEmployees: (ids: readonly string[]) => Promise<boolean>
 }
 type Stored = {
   collection_id: string
   record_id: string
   revision: number
-  state: AppRow["state"]
+  state: RecordEntity["state"]
   owner_id: string | null
   values_json: string
 }
@@ -52,18 +46,20 @@ export class CollectionMigrationRepository {
       sql`SELECT collection_id,record_id,revision,state,owner_id,values_json FROM ${collectionRecords} WHERE ${predicate}`,
     ).all<Stored>()
 
-    const converted = migrateRecordsService.migrate(
+    const converted = props.plan.convert(
       props.previous,
       props.definition,
-      props.plan,
-      rows.results.map((r) => ({
-        collectionId: r.collection_id,
-        recordId: r.record_id,
-        revision: r.revision,
-        state: r.state,
-        owner: r.owner_id,
-        values: collectionRules.recordValues.parse(JSON.parse(r.values_json)),
-      })),
+      rows.results.map(
+        (r) =>
+          new RecordEntity({
+            collectionId: r.collection_id,
+            recordId: r.record_id,
+            revision: r.revision,
+            state: r.state,
+            owner: r.owner_id,
+            values: RecordValuesValue.restore(r.values_json),
+          }),
+      ),
     )
 
     if (!converted) {
@@ -84,22 +80,22 @@ export class CollectionMigrationRepository {
 
     const employees = new Set<string>()
 
-    for (const row of converted) {
-      const collection = props.definition.collections.find((c) => c.id === row.collectionId)
+    for (const record of converted) {
+      const collection = props.definition.findCollection(record.collectionId)
 
       if (!collection) {
         return null
       }
 
-      if (row.state === "active") {
-        for (const id of employeeReferencesService.collect(collection, row)) {
+      if (record.state === "active") {
+        for (const id of record.employeeIdsIn(collection)) {
           employees.add(id)
         }
       }
 
       const item = JSON.stringify({
-        snapshot: { version: props.version, row },
-        ...projectFields(collection, row),
+        snapshot: { version: props.version, row: this.toRow(record) },
+        ...record.indexIn(collection),
       })
 
       if (size + item.length > 250000 && chunk.length) {
@@ -164,5 +160,17 @@ export class CollectionMigrationRepository {
     )
 
     return statements
+  }
+
+  /** 移した記録の履歴の形。項目の順番も保存した履歴に合わせる。 */
+  private toRow(record: RecordEntity) {
+    return {
+      collectionId: record.collectionId,
+      recordId: record.recordId,
+      revision: record.revision,
+      state: record.state,
+      owner: record.owner,
+      values: record.values.fields,
+    }
   }
 }

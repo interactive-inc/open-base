@@ -1,11 +1,15 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { type WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
-import { type WhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
-import { type WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
+import { WhistleblowingDesignationValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-designation.value"
+import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
+import { WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
+import { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
+import { WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
+import { WhistleblowingNoticeEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-notice.entity"
+import { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
+import { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
 import { type WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { WhistleblowingDesignationState } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 
 export const today = "2027-04-10"
 export const designee = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
@@ -61,8 +65,8 @@ export function noticeOf(
 }
 
 export function designationOf(
-  patch: Partial<WhistleblowingDesignation> = {},
-): WhistleblowingDesignation {
+  patch: Partial<WhistleblowingDesignationValue> = {},
+): Readonly<WhistleblowingDesignationValue> {
   return {
     id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     expected_revision: 0,
@@ -76,10 +80,38 @@ export function designationOf(
   }
 }
 
-/** 指定の最新の版。案を書いた人と時刻は承認の照合に使う。 */
-export function stateOf(designation: WhistleblowingDesignation): WhistleblowingDesignationState {
+export function exclusionOf(
+  patch: Partial<WhistleblowingExclusionValue> = {},
+): Readonly<WhistleblowingExclusionValue> {
   return {
-    designation,
+    id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    expected_revision: 0,
+    report_id: reportId,
+    employee_id: designee,
+    basis: "recorded",
+    status: "excluded",
+    reason: "Close relation to the matter.",
+    ...patch,
+  }
+}
+
+/** 保存した版を読み戻した形。 */
+export const savedDesignationOf = (fields: Readonly<WhistleblowingDesignationValue>) =>
+  WhistleblowingDesignationEntity.from(new WhistleblowingDesignationValue(fields))
+
+export const savedEntryOf = (fields: Readonly<WhistleblowingEntryValue>) =>
+  WhistleblowingEntryEntity.from(new WhistleblowingEntryValue(fields))
+
+export const savedNoticeOf = (fields: Readonly<WhistleblowingNoticeValue>) =>
+  WhistleblowingNoticeEntity.from(new WhistleblowingNoticeValue(fields))
+
+export const savedExclusionOf = (fields: Readonly<WhistleblowingExclusionValue>) =>
+  WhistleblowingExclusionEntity.from(new WhistleblowingExclusionValue(fields))
+
+/** 指定の最新の版。案を書いた人と時刻は承認の照合に使う。 */
+export function stateOf(designation: Readonly<WhistleblowingDesignationValue>) {
+  return {
+    designation: savedDesignationOf(designation),
     revision: designation.expected_revision + 1,
     recordedAt: "2027-04-01T00:00:00.000Z",
     actorAccountId: proposer,

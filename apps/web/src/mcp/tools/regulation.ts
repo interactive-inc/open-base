@@ -1,12 +1,15 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { jsonResult } from "@/mcp/lib/json-result"
-import { readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
 import { regulationAcknowledgmentCommandSchema } from "@/api/http/governance/regulation-acknowledgment.schema"
-import { regulationInputSchema, regulationKindSchema } from "@/api/http/governance/regulation-input"
+import { regulationInputSchema } from "@/api/http/governance/regulation-input"
 import { regulationEventCommandSchema } from "@/api/http/governance/regulation-event.schema"
+
+/** 規程と協定の種類。 */
+const regulationKindSchema = z.enum(["work_rules", "rule", "overtime_agreement", "agreement"])
 
 const path = (id: string, resource: string) => `/governance/regulations/${segment(id)}/${resource}`
 
@@ -28,14 +31,14 @@ export function registerRegulationTools(server: McpServer) {
       kind: regulationKindSchema.optional(),
       expires_by: z.iso.date().optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/governance/regulations", { query })),
   )
   server.tool(
     "regulation_save",
     "Draft, establish or cancel a version of a rule or agreement only with explicit user intent. Expected revision 0 drafts it; the kind never changes. Limits and a renewal owner belong to agreements only, and an overtime agreement needs an end date. Original documents are uploaded attachments fixed by hash and name. Establish only a draft revision another person approved, with its application number; this tool cannot approve. An established version never changes: amend by adding a draft with an amendment summary and an effective date after the last established version, then establish it. Only a rule never established can be cancelled. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: regulationInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/governance/regulations", {
@@ -49,21 +52,21 @@ export function registerRegulationTools(server: McpServer) {
     "regulation_effective",
     "List the established version of each rule and agreement in effect on a date (today if omitted) that has a notice recorded by that date, with its body, limits, version number and whether you acknowledged it. A version in effect without a notice is withheld and never passed as in effect; readers of every version also see the withheld ones. Use the returned regulation ID, revision and version when another record relies on a limit.",
     { on: z.iso.date().optional(), kind: regulationKindSchema.optional() },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/governance/regulations/effective", { query })),
   )
   server.tool(
     "regulation_events",
     "List the procedure records of a rule or agreement: notices with their method and date, filings, consultations such as the majority representative's opinion, renewal reminders and retractions of mistaken records.",
     { id: z.uuid() },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ id }) => jsonResult(await apiRequest(path(id, "events"))),
   )
   server.tool(
     "regulation_event_record",
     "Record a procedure fact for a rule or agreement only with explicit user intent. Notices (posting, delivery or electronic) and filings name an established revision and a date not after today; consultations may name a draft. A reminder notifies the renewal owner of the last established agreement, from notice_days before its end date until the end date. Retract a mistaken notice, filing or consultation with a reason; records are never edited. The base records facts and dates only and does not judge whether a procedure is sufficient. Retry with the same body and key.",
     { idempotency_key: z.uuid(), id: z.uuid(), record: regulationEventCommandSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, id, record }) =>
       jsonResult(
         await apiRequest(path(id, "events"), {
@@ -77,7 +80,7 @@ export function registerRegulationTools(server: McpServer) {
     "regulation_acknowledgments",
     "Show, for readers of every version, which employees acknowledged which established version of a rule or agreement and when.",
     { id: z.uuid() },
-    readOnly,
+    toolAnnotations.readOnly,
     async ({ id }) => jsonResult(await apiRequest(path(id, "acknowledgments"))),
   )
   server.tool(
@@ -88,7 +91,7 @@ export function registerRegulationTools(server: McpServer) {
       id: z.uuid(),
       record: regulationAcknowledgmentCommandSchema,
     },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, id, record }) =>
       jsonResult(
         await apiRequest(path(id, "acknowledgments"), {

@@ -1,5 +1,6 @@
+import { publicFactory } from "@/api/http/public-factory"
+
 /** /company/capabilities */
-import { publicFactory } from "@/api/http/factory"
 
 const companyCoreCapabilities = [
   "account-employee-link",

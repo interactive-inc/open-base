@@ -1,8 +1,8 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ResponseRepository } from "@open-base/core/talent/survey/infrastructure/repositories/response.repository"
 import type { SurveyRepository } from "@open-base/core/talent/survey/infrastructure/repositories/survey.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
 import { ResponseEntity } from "@open-base/core/talent/survey/domain/entities/response.entity"
 
 type Deps = Readonly<{
@@ -32,51 +32,59 @@ export class RecordResponse {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "employeeId", "now"])
+    const command = new ResponseChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      survey_id: props.survey_id,
+      survey_revision: props.survey_revision,
+      action: props.action,
+      answers: props.answers,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.responseRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot.command, change)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.previous ? loaded.previous.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("stale_response_revision")
     }
 
-    const entity = ResponseEntity.change(loaded.previous, change, props.employeeId)
+    const response = loaded.latest
+      ? loaded.latest.change(command, props.employeeId)
+      : ResponseEntity.open(command, props.employeeId)
 
-    if (!entity) {
-      return new ConflictError("invalid_response_transition")
+    if (response instanceof ApplicationError) {
+      return response
     }
 
-    if (entity.action === "withdraw") {
-      return this.deps.responseRepository.save(entity, props.key)
+    if (props.action === "withdraw") {
+      return this.deps.responseRepository.save(response, props.key)
     }
 
-    const survey = await this.deps.surveyRepository.latest(entity.surveyId)
+    const survey = await this.deps.surveyRepository.latest(props.survey_id)
 
     // 招待されていない人には、調査の有無を答えない。
-    if (!survey?.snapshot.command.participants.includes(props.employeeId)) {
+    if (!survey?.isInvited(props.employeeId)) {
       return new ConflictError("survey_unavailable")
     }
 
-    if (
-      survey.snapshot.status !== "open" ||
-      survey.snapshot.command.deadline <= props.now.toISOString()
-    ) {
+    if (!survey.acceptsResponsesAt(props.now)) {
       return new ConflictError("survey_closed")
     }
 
-    if (survey.revision !== entity.surveyRevision) {
+    if (survey.revision !== props.survey_revision) {
       return new ConflictError("stale_survey_revision")
     }
 
-    if (survey.snapshot.command.questions.length !== entity.answers.length) {
+    if (survey.version.questions.length !== props.answers.length) {
       return new ConflictError("survey_answers_incomplete")
     }
 
-    return this.deps.responseRepository.save(entity, props.key)
+    return this.deps.responseRepository.save(response, props.key)
   }
 }

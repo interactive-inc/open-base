@@ -1,5 +1,4 @@
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import { whistleblowingFollowUpRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-follow-up-rules"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -18,9 +17,30 @@ type WhistleblowingReporterMessageContent = Readonly<{
   personnel_action_ids: ReadonlyArray<string>
 }>
 
-const contentSchema = whistleblowingFollowUpRules.schema.pick({
-  message: true,
-  personnel_action_ids: true,
+const id = z.uuid().lowercase()
+
+/** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
+const asGiven = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim().length > 0, "blank")
+
+/** 重なりの無い一覧。 */
+const distinct = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(item)
+    .max(max)
+    .refine(
+      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
+      "duplicate",
+    )
+
+/** 保存した情報を開いた後の形。 */
+const contentSchema = z.strictObject({
+  message: asGiven(5000).nullable(),
+  personnel_action_ids: distinct(id, 10),
 })
 
 /** 足した情報の暗号文を結び付ける行。版は情報の番号。 */

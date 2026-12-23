@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { customerRules } from "@open-base/core/external/counterparty/lib/customer-rules"
+import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 
 const name = z.string().trim().min(1).max(200)
 
@@ -10,7 +10,7 @@ const relationship = z
     starts_on: z.iso.date().nullable(),
     ends_on: z.iso.date().nullable(),
   })
-  .refine(customerRules.isOrderedRelationship, "invalid relationship dates")
+  .refine(CustomerChangeValue.hasOrderedDates, "invalid relationship dates")
 
 /** 取引先の一つの版。`subject` は取引の相手そのもので、社外の組織か社外の人物を指す。 */
 export const counterpartyInputSchema = z
@@ -28,10 +28,10 @@ export const counterpartyInputSchema = z
       .array(relationship)
       .min(1)
       .max(100)
-      .refine(customerRules.hasSeparateRelationships, "overlapping relationship periods")
+      .refine(CustomerChangeValue.hasSeparateRelationships, "overlapping relationship periods")
       .optional(),
     status: z.enum(["active", "inactive"]),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(3000).optional(),
   })
-  .refine(customerRules.isSubjectOfPartyType, "subject does not match party type")
+  .refine(CustomerChangeValue.isSubjectOfPartyType, "subject does not match party type")

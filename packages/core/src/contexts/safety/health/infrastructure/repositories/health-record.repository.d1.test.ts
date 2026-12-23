@@ -1,6 +1,6 @@
 import { ConflictError, NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
-import { type HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
-import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
+import type { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
+import type { HealthRecordValue } from "@open-base/core/safety/health/domain/values/health-record.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
@@ -18,8 +18,9 @@ import { HealthAccessEventRepository } from "@open-base/core/safety/health/infra
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
 import { HealthErasure } from "@open-base/core/safety/health/interface/operations/health-erasure"
 import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
-import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
+
+type HealthRecord = ConstructorParameters<typeof HealthRecordValue>[0]
 
 /** 試験のたびに作る鍵の一覧。実際の鍵をリポジトリに置かない。 */
 const keysOf = (...ids: number[]) =>
@@ -55,7 +56,7 @@ async function setup(keys = keysOf(1)) {
       return []
     },
   })
-  const handler = (scopes: HealthScope[], sealer = contents) => ({
+  const handler = (scopes: HealthRecordEntity["scope"][], sealer = contents) => ({
     scopes: new Set(scopes),
     contents: sealer,
   })
@@ -88,8 +89,7 @@ async function setup(keys = keysOf(1)) {
   /** 保存の期限の確認のために、domainを通さず版を書く。理由、所見、意見、措置は同じ鍵で暗号化する。 */
   const insert = async (input: HealthRecord, revision: number) => {
     const snapshot = { ...input, expected_revision: revision - 1 }
-    const stored = await sealRecord(
-      contents,
+    const stored = await contents.sealRecord(
       snapshot,
       Object.keys(snapshot).filter((name) => !SEALED.includes(name)),
       { table: "health_record_revisions", id: input.id, revision },

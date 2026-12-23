@@ -1,5 +1,6 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
-import { PrivacyNoticeValue } from "@open-base/core/compliance/privacy/domain/values/privacy-notice.value"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { PrivacyNoticeValue } from "@open-base/core/compliance/privacy/domain/values/privacy-notice.value"
 
 type Props = Readonly<{
   id: string
@@ -31,28 +32,51 @@ export class PrivacyNoticeEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: PrivacyNoticeValue | null,
-    input: PrivacyNoticeValue,
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 最初の版を作る。 */
+  static open(command: PrivacyNoticeValue, today: string): PrivacyNoticeEntity | ApplicationError {
+    return PrivacyNoticeEntity.next(0, command, today)
+  }
+
+  /** この版に続く版を作る。 */
+  change(command: PrivacyNoticeValue, today: string): PrivacyNoticeEntity | ApplicationError {
+    return PrivacyNoticeEntity.next(this.revision, command, today)
+  }
+
+  /** 送られた内容のとおりの版。保存した版を読み戻すときにも使う。 */
+  static from(command: PrivacyNoticeValue) {
+    return new PrivacyNoticeEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      title: command.title,
+      body: command.body,
+      publishedOn: command.published_on,
+      reason: command.reason,
+    })
+  }
+
+  private static next(
+    baseRevision: number,
+    command: PrivacyNoticeValue,
     today: string,
   ): PrivacyNoticeEntity | ApplicationError {
-    const next = new PrivacyNoticeValue(input)
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+    if (baseRevision !== command.expected_revision) {
       return new ConflictError("privacy_notice_revision_conflict")
     }
 
-    if (next.published_on !== null && next.published_on > today) {
+    if (command.published_on !== null && command.published_on > today) {
       return new ConflictError("privacy_notice_published_in_future")
     }
 
-    return new PrivacyNoticeEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      title: next.title,
-      body: next.body,
-      publishedOn: next.published_on,
-      reason: next.reason,
-    })
+    return PrivacyNoticeEntity.from(command)
+  }
+
+  /** 同じ冪等キーで送られた内容が、この版と同じか。 */
+  isSameAs(command: PrivacyNoticeValue) {
+    return sameJson(this, PrivacyNoticeEntity.from(command))
   }
 }

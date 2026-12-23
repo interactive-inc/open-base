@@ -15,11 +15,11 @@ export class ExpenseEvidenceAdapter {
       return this.verify(expense, expense.addedEvidence, expense.reusedAttachmentIds)
     }
 
-    if (isJournaled && expense.status === "approved") {
+    if (isJournaled && expense.version.status === "approved") {
       return this.verify(
         expense,
-        expense.evidence,
-        new Set(expense.evidence.map((item) => item.attachment_id)),
+        expense.version.evidence,
+        new Set(expense.version.evidence.map((item) => item.attachment_id)),
       )
     }
 

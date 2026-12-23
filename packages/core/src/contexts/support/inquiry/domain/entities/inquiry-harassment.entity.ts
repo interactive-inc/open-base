@@ -1,16 +1,7 @@
 import { ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
-import { InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
-import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
-
-/** 前の版のうち、次の版を決めるのに使う項目。 */
-type PreviousVersion = Readonly<{
-  id: string
-  expected_revision: number
-  inquiry_id: string
-  raised_on: string
-  raised_by_employee_id: string
-  action: "flagged" | "escalated"
-}>
+import { sameJson } from "@open-base/core/lib/utils"
+import type { InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
+import { IndividualNumberValue } from "@open-base/core/support/inquiry/domain/values/individual-number.value"
 
 type Props = Readonly<{
   id: string
@@ -20,7 +11,8 @@ type Props = Readonly<{
   raisedByEmployeeId: string
   action: "flagged" | "escalated"
   escalatedTo: string | null
-  reason: string
+  /** 消去した問い合わせでは null。 */
+  reason: string | null
 }>
 
 /**
@@ -38,7 +30,7 @@ export class InquiryHarassmentEntity {
   readonly escalatedTo
   readonly reason
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
     this.id = props.id
     this.baseRevision = props.baseRevision
     this.inquiryId = props.inquiryId
@@ -55,63 +47,92 @@ export class InquiryHarassmentEntity {
     return this.action === "escalated"
   }
 
-  static change(
-    previous: PreviousVersion | null,
-    input: InquiryHarassmentValue,
-    today: string,
-    escalationRole: string | null,
-  ): InquiryHarassmentEntity | ConflictError | UnprocessableError {
-    const next = new InquiryHarassmentValue(input)
+  get revision() {
+    return this.baseRevision + 1
+  }
 
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版の申し出。 */
+  static open(
+    command: InquiryHarassmentValue,
+    context: Readonly<{ today: string }>,
+  ): InquiryHarassmentEntity | ConflictError | UnprocessableError {
+    if (command.expected_revision !== 0) {
       return new ConflictError("inquiry_harassment_revision_conflict")
     }
 
-    if (individualNumberRules.containsIndividualNumber(next.reason)) {
+    if (IndividualNumberValue.findIn(command.reason)) {
       return new UnprocessableError("inquiry_individual_number_detected")
     }
 
+    if (command.action !== "flagged") {
+      return new ConflictError("inquiry_harassment_transition_invalid")
+    }
+
+    if (command.raised_on > context.today) {
+      return new ConflictError("inquiry_harassment_raised_in_future")
+    }
+
+    return InquiryHarassmentEntity.from(command)
+  }
+
+  /** 申し出に続く引き上げの版。 */
+  change(
+    command: InquiryHarassmentValue,
+    context: Readonly<{ today: string; escalationRole: string | null }>,
+  ): InquiryHarassmentEntity | ConflictError | UnprocessableError {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("inquiry_harassment_revision_conflict")
+    }
+
+    if (IndividualNumberValue.findIn(command.reason)) {
+      return new UnprocessableError("inquiry_individual_number_detected")
+    }
+
+    const next = InquiryHarassmentEntity.from(command)
+
     if (
-      previous &&
-      (previous.id !== next.id ||
-        previous.inquiry_id !== next.inquiry_id ||
-        previous.raised_on !== next.raised_on ||
-        previous.raised_by_employee_id !== next.raised_by_employee_id)
+      next.id !== this.id ||
+      next.inquiryId !== this.inquiryId ||
+      next.raisedOn !== this.raisedOn ||
+      next.raisedByEmployeeId !== this.raisedByEmployeeId
     ) {
       return new ConflictError("inquiry_harassment_subject_fixed")
     }
 
-    if (
-      previous
-        ? previous.action !== "flagged" || next.action !== "escalated"
-        : next.action !== "flagged"
-    ) {
+    if (this.escalates || !next.escalates) {
       return new ConflictError("inquiry_harassment_transition_invalid")
     }
 
-    if (next.raised_on > today) {
+    if (next.raisedOn > context.today) {
       return new ConflictError("inquiry_harassment_raised_in_future")
     }
 
-    if (next.action === "escalated") {
-      if (escalationRole === null) {
-        return new ConflictError("inquiry_escalation_role_unset")
-      }
-
-      if (next.escalated_to !== escalationRole) {
-        return new ConflictError("inquiry_escalation_role_mismatch")
-      }
+    if (context.escalationRole === null) {
+      return new ConflictError("inquiry_escalation_role_unset")
     }
 
+    if (next.escalatedTo !== context.escalationRole) {
+      return new ConflictError("inquiry_escalation_role_mismatch")
+    }
+
+    return next
+  }
+
+  /** 同じ冪等キーで送られた内容が、この版と同じか。 */
+  isSameAs(command: InquiryHarassmentValue) {
+    return sameJson(this, InquiryHarassmentEntity.from(command))
+  }
+
+  private static from(command: InquiryHarassmentValue) {
     return new InquiryHarassmentEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      inquiryId: next.inquiry_id,
-      raisedOn: next.raised_on,
-      raisedByEmployeeId: next.raised_by_employee_id,
-      action: next.action,
-      escalatedTo: next.escalated_to,
-      reason: next.reason,
+      id: command.id,
+      baseRevision: command.expected_revision,
+      inquiryId: command.inquiry_id,
+      raisedOn: command.raised_on,
+      raisedByEmployeeId: command.raised_by_employee_id,
+      action: command.action,
+      escalatedTo: command.escalated_to,
+      reason: command.reason,
     })
   }
 }

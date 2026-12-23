@@ -2,8 +2,11 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { InvalidateSystemPasswordResetChallengesAdapter } from "@open-base/core/system/identity/infrastructure/adapters/invalidate-system-password-reset-challenges.adapter"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { z } from "zod"
+
+const zIdentityId = z.uuid().brand<"IdentityId">()
 
 type ResetProps = Readonly<{
   actorAccountId: AccountId

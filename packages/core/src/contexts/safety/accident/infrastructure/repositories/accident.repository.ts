@@ -3,57 +3,34 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { accidentRevisions as accidents } from "@open-base/core/database/schema/safety/accident"
-import type { AccidentEntity } from "@open-base/core/safety/accident/domain/entities/accident.entity"
+import { AccidentEntity } from "@open-base/core/safety/accident/domain/entities/accident.entity"
+import { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: accidents, target: "accident" }
 
-const id = z.uuid().lowercase()
-
-const revision = z.number().int().min(0).max(2147483646)
-
-const date = z.iso.date()
-
-const sha256 = z.string().regex(/^[0-9a-f]{64}$/u, "sha256")
-
-const text = (max: number) => z.string().trim().min(1).max(max)
-
-const document = z.strictObject({
-  attachment_id: id,
-  sha256,
+/** 保存した版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  employee_id: z.string(),
+  occurred_at: z.string(),
+  place: z.string(),
+  circumstances: z.string(),
+  outcome: z.enum(["death", "absence", "no_absence"]),
+  absence_days: z.number().nullable(),
+  document: z.strictObject({ attachment_id: z.string(), sha256: z.string() }).nullable(),
+  recorded_on: z.string(),
+  status: z.enum(["recorded", "voided"]),
+  reason: z.string().nullable(),
 })
-
-/** 保存した一つの版。 */
-const recordSchema = z
-  .strictObject({
-    id,
-    expected_revision: revision,
-    employee_id: id,
-    occurred_at: z.iso.datetime({ offset: true }),
-    place: text(500),
-    circumstances: text(5000),
-    outcome: z.enum(["death", "absence", "no_absence"]),
-    absence_days: z.number().int().min(1).max(36500).nullable(),
-    document: document.nullable(),
-    recorded_on: date,
-    status: z.enum(["recorded", "voided"]),
-    reason: text(1000).nullable(),
-  })
-  .refine((value) => value.outcome === "absence" || value.absence_days === null, {
-    message: "absence days only for absence",
-    path: ["absence_days"],
-  })
-
-type AccidentRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 労働災害の記録の版。読んだ識別子と版をSystemの監査に残す。 */
 export class AccidentRepository {
   constructor(private readonly c: Context) {}
 
   /** 最新の版か、一つの記録のすべての版を一覧する。従業員で絞れる。状況の文では検索しない。 */
-  list(
+  async list(
     query: Readonly<{
       id?: string
       employeeId?: string
@@ -64,7 +41,7 @@ export class AccidentRepository {
   ) {
     const page = omitKeys(query, ["employeeId"])
 
-    return this.c.var.revisions.read<AccidentRecord>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -75,6 +52,31 @@ export class AccidentRepository {
       },
       page,
     )
+
+    return rows.map((row) => {
+      const accident = AccidentEntity.from(
+        new AccidentChangeValue({
+          id: row.id,
+          expected_revision: row.revision - 1,
+          employee_id: row.employee_id,
+          occurred_at: row.occurred_at,
+          place: row.place,
+          circumstances: row.circumstances,
+          outcome: row.outcome,
+          absence_days: row.absence_days,
+          document: row.document,
+          recorded_on: row.recorded_on,
+          status: row.status,
+          reason: row.reason,
+        }),
+      )
+
+      return {
+        ...row,
+        /** 記録した結果と日数から示す、報告の出し方の目安。出すかは事業者が決める。 */
+        report_due: accident.reportDue,
+      }
+    })
   }
 
   async load(id: string, key: string) {
@@ -82,7 +84,7 @@ export class AccidentRepository {
       .replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
@@ -96,10 +98,10 @@ export class AccidentRepository {
   /** 指した記録の最新の版。無い記録は返さない。 */
   async readStates(ids: readonly string[]) {
     const rows = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT current.revision AS revision, current.snapshot_json AS snapshot_json
+          sql`SELECT current.snapshot_json AS snapshot_json
           FROM ${accidents} current
           WHERE current.record_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
             AND current.revision = (SELECT max(latest.revision) FROM ${accidents} latest
@@ -109,7 +111,7 @@ export class AccidentRepository {
       ])
     )[0]
 
-    return (rows?.results ?? []).map((row) => ({ accident: parse(row), revision: row.revision }))
+    return (rows?.results ?? []).map((row) => this.restore(row.snapshot_json))
   }
 
   save(accident: AccidentEntity, key: string) {
@@ -129,5 +131,10 @@ export class AccidentRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return AccidentEntity.from(new AccidentChangeValue(rowSchema.parse(JSON.parse(snapshotJson))))
   }
 }

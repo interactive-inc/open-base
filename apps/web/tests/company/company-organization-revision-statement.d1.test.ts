@@ -4,7 +4,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { ReadOrganizationLifecycleRevision } from "@open-base/core/company/organization/interface/queries/read-organization-lifecycle-revision"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 async function createDatabase(): Promise<D1Database> {
   const database = await createLocalD1Database({ schema: "" })
@@ -14,7 +14,7 @@ async function createDatabase(): Promise<D1Database> {
   )
   await execSql(
     database,
-    `INSERT INTO company_organizations VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 7)`,
+    `INSERT INTO company_organizations VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 7)`,
   )
   await execSql(
     database,
@@ -40,7 +40,7 @@ test("会社版が一致すれば同じbatchの書込みを確定する", async 
   const database = await createDatabase()
 
   await database.batch([
-    guard(database, COMPANY_DEFAULT_ORGANIZATION_ID, 7),
+    guard(database, CompanyOrganizationIdValue.DEFAULT, 7),
     database.prepare("INSERT INTO effects VALUES (1)"),
   ])
 
@@ -51,7 +51,7 @@ test("会社版の不一致と組織の不在では、同じbatchの書込みを
   const database = await createDatabase()
 
   for (const [organizationId, revision] of [
-    [COMPANY_DEFAULT_ORGANIZATION_ID, 6],
+    [CompanyOrganizationIdValue.DEFAULT, 6],
     ["01900060-0000-7000-8000-12268fccf2cc", 7],
   ] as const) {
     await expect(
@@ -71,7 +71,7 @@ test("不正な組織IDと版を拒否する", async () => {
   const revisions = new CompanyRevisionGuard(createContext(database))
   expect(
     revisions.statement({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       expectedRevision: -1,
     }),
   ).toBeInstanceOf(Error)

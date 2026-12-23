@@ -1,36 +1,32 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  whistleblowingDesignationRules,
-  type WhistleblowingDesignation,
-  type WhistleblowingDesignationChange,
-  type WhistleblowingDesignationStatus,
-} from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { WhistleblowingDesignationValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-designation.value"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import { whistleblowingApprovalRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-approval-rules"
-
-/** 書き込みの前に読む、指定の最新の版。 */
-export type WhistleblowingDesignationState = Readonly<{
-  designation: WhistleblowingDesignation
-  revision: number
-  recordedAt: string
-  actorAccountId: string
-}>
 
 type Transition = Readonly<{
-  from: ReadonlyArray<WhistleblowingDesignationStatus | null>
-  to: WhistleblowingDesignationStatus | "unchanged"
+  from: ReadonlyArray<WhistleblowingDesignationValue["status"] | null>
+  to: WhistleblowingDesignationValue["status"] | "unchanged"
 }>
 
 /** 変更の種類ごとの、前の状態と後の状態。受諾は状態を変えず、受諾した日だけを決める。 */
-const TRANSITIONS: Readonly<Record<WhistleblowingDesignationChange["type"], Transition>> = {
-  proposed: { from: [null], to: "proposed" },
-  withdrawn: { from: ["proposed"], to: "withdrawn" },
-  designated: { from: ["proposed"], to: "designated" },
-  acknowledged: { from: ["designated"], to: "unchanged" },
-  release_proposed: { from: ["designated"], to: "release_proposed" },
-  release_withdrawn: { from: ["release_proposed"], to: "designated" },
-  released: { from: ["release_proposed"], to: "released" },
-}
+const TRANSITIONS: Readonly<Record<WhistleblowingDesignationValue["change"]["type"], Transition>> =
+  {
+    proposed: { from: [null], to: "proposed" },
+    withdrawn: { from: ["proposed"], to: "withdrawn" },
+    designated: { from: ["proposed"], to: "designated" },
+    acknowledged: { from: ["designated"], to: "unchanged" },
+    release_proposed: { from: ["designated"], to: "release_proposed" },
+    release_withdrawn: { from: ["release_proposed"], to: "designated" },
+    released: { from: ["release_proposed"], to: "released" },
+  }
+
+/** 版を記録する日、人、確かめた承認。 */
+type RecordContext = Readonly<{
+  today: string
+  actorEmployeeId: string
+  decidedByHuman: boolean
+  approval: ApprovedSubmission | null
+}>
 
 type WhistleblowingDesignationKinds = (
   | "public_interest"
@@ -48,7 +44,7 @@ type Props = Readonly<{
   kinds: WhistleblowingDesignationKinds
   status: "proposed" | "withdrawn" | "designated" | "release_proposed" | "released"
   acknowledgedOn: string | null
-  change: WhistleblowingDesignationChange
+  change: WhistleblowingDesignationValue["change"]
   reason: string
 }>
 
@@ -79,34 +75,88 @@ export class WhistleblowingDesignationEntity {
     Object.freeze(this)
   }
 
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: WhistleblowingDesignationValue): WhistleblowingDesignationEntity {
+    return new WhistleblowingDesignationEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      employeeId: command.employee_id,
+      kinds: command.kinds,
+      status: command.status,
+      acknowledgedOn: command.acknowledged_on,
+      change: command.change,
+      reason: command.reason,
+    })
+  }
+
+  /** 最初の版を記録する。最初の版は案に限る。 */
+  static open(
+    command: WhistleblowingDesignationValue,
+    context: RecordContext,
+  ): WhistleblowingDesignationEntity | ApplicationError {
+    return WhistleblowingDesignationEntity.advance(null, command, context)
+  }
+
+  /** この版の次の版を記録する。 */
+  revise(
+    command: WhistleblowingDesignationValue,
+    context: RecordContext,
+  ): WhistleblowingDesignationEntity | ApplicationError {
+    return WhistleblowingDesignationEntity.advance(this, command, context)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
   /** 担当者として通報の中身を読める指定か。指定を受けて本人が受諾し、まだ解除していない指定に限る。 */
-  static isEffective(designation: Pick<WhistleblowingDesignation, "status" | "acknowledged_on">) {
+  get isEffective() {
     return (
-      (designation.status === "designated" || designation.status === "release_proposed") &&
-      designation.acknowledged_on !== null
+      (this.status === "designated" || this.status === "release_proposed") &&
+      this.acknowledgedOn !== null
     )
   }
 
-  static change(
-    current: WhistleblowingDesignationState | null,
-    input: WhistleblowingDesignation,
-    context: Readonly<{
-      today: string
-      actorEmployeeId: string
-      decidedByHuman: boolean
-      approval: ApprovedSubmission | null
-    }>,
-  ): WhistleblowingDesignationEntity | ApplicationError {
-    const next = Object.freeze(
-      whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(input),
-    )
+  /** 取り下げも解除もしていない指定か。案も含む。 */
+  get isOpen() {
+    return this.status !== "withdrawn" && this.status !== "released"
+  }
 
+  /**
+   * 担当者の指定と解除を判断する申請の本文。指定の案と解除の案のときだけ返し、それ以外は null。案を書いた版を指すので、
+   * 判断する内容が一つに決まる。`whistleblowing_terms` は判断の画面に出す要約で、指定する従業員と受け持つ種類だけを
+   * 載せ、通報の中身は載せない。
+   */
+  get approvalPayload() {
+    if (this.status !== "proposed" && this.status !== "release_proposed") {
+      return null
+    }
+
+    return {
+      whistleblowing_action:
+        this.status === "proposed" ? ("designate" as const) : ("release" as const),
+      whistleblowing_designation_id: this.id,
+      whistleblowing_designation_revision: this.revision,
+      whistleblowing_terms: JSON.stringify({ employee_id: this.employeeId, kinds: this.kinds }),
+    }
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: WhistleblowingDesignationValue) {
+    return sameJson(this, WhistleblowingDesignationEntity.from(command))
+  }
+
+  private static advance(
+    previous: WhistleblowingDesignationEntity | null,
+    command: WhistleblowingDesignationValue,
+    context: RecordContext,
+  ): WhistleblowingDesignationEntity | ApplicationError {
     if (!context.decidedByHuman) {
       return new ForbiddenError("whistleblowing_designation_human_required")
     }
 
-    const previous = current?.designation ?? null
-    const transition = TRANSITIONS[next.change.type]
+    const transition = TRANSITIONS[command.change.type]
 
     if (!transition.from.includes(previous?.status ?? null)) {
       return new ConflictError("whistleblowing_designation_transition_invalid")
@@ -114,56 +164,44 @@ export class WhistleblowingDesignationEntity {
 
     const expected = transition.to === "unchanged" ? previous?.status : transition.to
 
-    if (next.status !== expected) {
+    if (command.status !== expected) {
       return new ConflictError("whistleblowing_designation_transition_invalid")
     }
 
     if (
       previous &&
-      (previous.employee_id !== next.employee_id ||
-        JSON.stringify(previous.kinds) !== JSON.stringify(next.kinds))
+      (previous.employeeId !== command.employee_id ||
+        JSON.stringify(previous.kinds) !== JSON.stringify(command.kinds))
     ) {
       return new ConflictError("whistleblowing_designation_content_fixed")
     }
 
-    const acknowledging = next.change.type === "acknowledged"
-    const acknowledgedOn = acknowledging ? context.today : (previous?.acknowledged_on ?? null)
+    const acknowledging = command.change.type === "acknowledged"
+    const acknowledgedOn = acknowledging ? context.today : (previous?.acknowledgedOn ?? null)
 
     if (
-      next.acknowledged_on !== acknowledgedOn ||
-      (acknowledging && previous?.acknowledged_on !== null)
+      command.acknowledged_on !== acknowledgedOn ||
+      (acknowledging && previous?.acknowledgedOn !== null)
     ) {
       return new ConflictError("whistleblowing_designation_acknowledgment_invalid")
     }
 
-    if (next.change.type === "acknowledged" && context.actorEmployeeId !== next.employee_id) {
+    if (acknowledging && context.actorEmployeeId !== command.employee_id) {
       return new ForbiddenError("whistleblowing_designation_acknowledger_mismatch")
     }
 
-    if (next.change.type === "designated" || next.change.type === "released") {
-      const payload =
-        previous && current
-          ? whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(previous, current.revision)
-          : null
+    if (command.change.type === "designated" || command.change.type === "released") {
+      const payload = previous?.approvalPayload ?? null
 
       if (!context.approval || !payload) {
         return new ConflictError("whistleblowing_designation_approval_required")
       }
 
-      if (!context.approval.matches(next.change.application_number, payload)) {
+      if (!context.approval.matches(command.change.application_number, payload)) {
         return new ConflictError("whistleblowing_designation_approval_mismatch")
       }
     }
 
-    return new WhistleblowingDesignationEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      employeeId: next.employee_id,
-      kinds: next.kinds,
-      status: next.status,
-      acknowledgedOn: next.acknowledged_on,
-      change: next.change,
-      reason: next.reason,
-    })
+    return WhistleblowingDesignationEntity.from(command)
   }
 }

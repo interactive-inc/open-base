@@ -2,8 +2,9 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import { LicenseEntity } from "@open-base/core/asset/license/domain/entities/license.entity"
+import { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
 
 type Deps = Readonly<{
   licenseRepository: LicenseRepository
@@ -41,14 +42,24 @@ export class RecordLicense {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "isOwnerActive", "isContractActive"])
+    const command = new LicenseChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      unit: props.unit,
+      seats: props.seats,
+      renews_on: props.renews_on,
+      owner_id: props.owner_id,
+      contract: props.contract,
+      action: props.action,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.licenseRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["status"])
-
-      return sameJson(stored, change)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -56,19 +67,21 @@ export class RecordLicense {
       ? await this.deps.licenseAssignmentRepository.countActive([loaded.latest.id])
       : null
 
-    const license = LicenseEntity.change(loaded.latest, change, {
-      assigned: counts?.get(props.id) ?? 0,
-    })
+    const license = loaded.latest
+      ? loaded.latest.change(command, { assigned: counts?.get(props.id) ?? 0 })
+      : LicenseEntity.open(command)
 
     if (license instanceof ApplicationError) {
       return license
     }
 
-    if (license.checksOwner && !props.isOwnerActive) {
+    const previous = loaded.latest?.version ?? null
+
+    if (command.changesOwner(previous) && !props.isOwnerActive) {
       return new ConflictError("license_owner_unavailable")
     }
 
-    if (license.checksContract && !props.isContractActive) {
+    if (command.changesContract(previous) && !props.isContractActive) {
       return new ConflictError("license_contract_unavailable")
     }
 

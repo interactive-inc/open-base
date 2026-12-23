@@ -1,10 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { destructive } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
-import { projectInputSchema, projectRecordKindSchema } from "@/api/http/work/project-input"
+import { projectInputSchema } from "@/api/http/work/project-input"
+
+/** 記録の種類。案件か工数。 */
+const projectRecordKindSchema = z.enum(["project", "effort"])
 
 export function registerProjectTools(server: McpServer) {
   server.tool(
@@ -59,7 +62,7 @@ export function registerProjectTools(server: McpServer) {
       id: z.uuid(),
       expected_revision: z.number().int().positive().max(2147483647),
     },
-    destructive,
+    toolAnnotations.destructive,
     async ({ kind, id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/work/projects/${segment(id)}`, {

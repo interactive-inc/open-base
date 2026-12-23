@@ -7,10 +7,12 @@ import { ReadAccountTokenVersion } from "@open-base/core/system/identity/interfa
 import { ReadPasskeyEnrollment } from "@open-base/core/system/identity/interface/queries/read-passkey-enrollment"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { POST as RECOVER } from "@/routes/system.passkey-recoveries"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const accountId = zAccountId.parse("3f1c2b8e-7a4d-4e5f-9a6b-1c2d3e4f5a6b")
 const identityId = "8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d"

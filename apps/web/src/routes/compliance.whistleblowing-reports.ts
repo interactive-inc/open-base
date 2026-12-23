@@ -1,5 +1,3 @@
-import { WhistleblowingReportRevisionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
-import { WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -11,8 +9,17 @@ import { WhistleblowingReportRevisionRepository } from "@open-base/core/complian
 const querySchema = z.strictObject({
   offset: z.coerce.number().int().min(0).max(100000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  status: z.enum(WhistleblowingReportRevisionValue.WHISTLEBLOWING_STATUSES).optional(),
-  kind: z.enum(WhistleblowingSubmissionValue.WHISTLEBLOWING_KINDS).optional(),
+  status: z.enum(["received", "investigating", "closed"]).optional(),
+  kind: z
+    .enum([
+      "public_interest",
+      "power_harassment",
+      "sexual_harassment",
+      "maternity_harassment",
+      "customer_harassment",
+      "other",
+    ])
+    .optional(),
 })
 
 // @authorization owner - 権限ではなく受諾した担当者の指定を持つ在籍の人の本人だけに、受け持つ種類の通報の種類、名乗りの有無、受け付けた日、状態だけを返し、通報者、名前、本文、部署、期間では絞らせず、読んだことを通報の監査に残す

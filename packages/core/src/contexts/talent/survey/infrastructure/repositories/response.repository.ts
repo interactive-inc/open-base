@@ -3,41 +3,37 @@ import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { surveyCatalogRevisions } from "@open-base/core/database/schema/talent/survey/surveys"
 import { surveyResponseCatalogRevisions } from "@open-base/core/database/schema/talent/survey/responses"
-import type { ResponseEntity } from "@open-base/core/talent/survey/domain/entities/response.entity"
+import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
+import { ResponseEntity } from "@open-base/core/talent/survey/domain/entities/response.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
 const storage = { table: surveyResponseCatalogRevisions, target: null }
 
-/** 版に残した依頼。 */
-const commandSchema = z
-  .strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: z.number().int().nonnegative().max(2147483646),
-    reason: z.string().trim().min(1).max(500).optional(),
-    survey_id: z.uuid().lowercase(),
-    survey_revision: z.number().int().positive(),
+/** 保存した版のJSONの形。`command` は受け取った変更で、ほかの項目は検索のために並べて置く。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  employee_id: z.string(),
+  command: z.strictObject({
+    id: z.string(),
+    expected_revision: z.number(),
+    reason: z.string().optional(),
+    survey_id: z.string(),
+    survey_revision: z.number(),
     action: z.enum(["submit", "amend", "withdraw"]),
-    answers: z.array(z.string().trim().min(1).max(1200)).max(20),
-  })
-  .refine((c) => (c.action === "withdraw") === (c.answers.length === 0))
-
-/** 保存した一つの版。 */
-const recordSchema = z.strictObject({
-  id: z.uuid(),
-  expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
-  command: commandSchema,
-  survey_id: z.uuid(),
+    answers: z.array(z.string()),
+  }),
+  survey_id: z.string(),
   status: z.enum(["submitted", "withdrawn"]),
 })
 
-type ResponseRecord = z.infer<typeof recordSchema>
-
+/** 調査への回答の版を保存する。 */
 export class ResponseRepository {
   constructor(private readonly c: Context) {}
+
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<ResponseRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -47,39 +43,30 @@ export class ResponseRepository {
       query,
     )
   }
-  load(id: string, key: string) {
-    return this.c.var.revisions.loadEmployee(
-      storage.table,
-      this.c.var.revisions.employeeId,
+
+  /** 同じ冪等キーで記録した版と、最新の版を読む。他の人の記録は無いものとして扱う。 */
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.load(storage.table, {
       id,
       key,
-      (value) => recordSchema.parse(value),
-    )
+      compare: "latest",
+      owner: sql`json_extract(${storage.table.snapshotJson}, '$.employee_id') = ${this.c.var.revisions.employeeId}`,
+    })
+
+    return {
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
+    }
   }
+
   save(entity: ResponseEntity, key: string) {
     if (entity.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
 
-    const command = {
-      id: entity.id,
-      expected_revision: entity.baseRevision,
-      employee_id: entity.employeeId,
-      command: {
-        id: entity.id,
-        expected_revision: entity.baseRevision,
-        survey_id: entity.surveyId,
-        survey_revision: entity.surveyRevision,
-        action: entity.action,
-        answers: entity.answers,
-        reason: entity.reason,
-      },
-      survey_id: entity.surveyId,
-      status: entity.status,
-    }
-
-    return this.c.var.revisions.save(storage, { command, key })
+    return this.c.var.revisions.save(storage, { command: this.toRow(entity), key })
   }
+
   /** 回答した本人の回答を全ての版ごと消す。他の人の回答は無いものとして扱う。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
@@ -87,5 +74,44 @@ export class ResponseRepository {
       expected_revision: command.expected_revision,
       owner: sql`json_extract(${surveyResponseCatalogRevisions.snapshotJson},'$.employee_id')=${this.c.var.revisions.employeeId}`,
     })
+  }
+
+  private toRow(entity: ResponseEntity): z.infer<typeof rowSchema> {
+    return {
+      id: entity.id,
+      expected_revision: entity.version.expected_revision,
+      employee_id: entity.employeeId,
+      command: {
+        id: entity.id,
+        expected_revision: entity.version.expected_revision,
+        survey_id: entity.version.survey_id,
+        survey_revision: entity.version.survey_revision,
+        action: entity.version.action,
+        answers: entity.version.answers,
+        reason: entity.version.reason,
+      },
+      survey_id: entity.version.survey_id,
+      status: entity.status,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    const stored = rowSchema.parse(JSON.parse(row.snapshot_json))
+
+    const entity = new ResponseEntity({
+      version: new ResponseChangeValue(stored.command),
+      employeeId: stored.employee_id,
+    })
+
+    if (
+      stored.id !== entity.id ||
+      stored.expected_revision !== entity.version.expected_revision ||
+      stored.survey_id !== entity.version.survey_id ||
+      stored.status !== entity.status
+    ) {
+      throw new Error("inconsistent response")
+    }
+
+    return entity
   }
 }

@@ -1,61 +1,41 @@
 import { z } from "zod"
-import { customerRules } from "@open-base/core/external/counterparty/lib/customer-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { counterpartyCatalogRevisions as counterparties } from "@open-base/core/database/schema/external/counterparty"
-import type { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
+import { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const name = z.string().trim().min(1).max(200)
-
-/** 自社から見た取引の役割と、その期間。 */
-const relationship = z
-  .strictObject({
-    role: z.enum(["customer", "supplier", "partner"]),
-    starts_on: z.iso.date().nullable(),
-    ends_on: z.iso.date().nullable(),
-  })
-  .refine(customerRules.isOrderedRelationship, "invalid relationship dates")
-
-/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z
-  .strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: z.number().int().min(0).max(2147483646),
-    name,
-    aliases: z.array(name).max(20).default([]),
-    party_type: z.enum(["organization", "individual"]).optional(),
-    subject: z.strictObject({
-      type: z.enum(["organization", "person"]),
-      id: z.uuid().lowercase(),
-    }),
-    relationships: z
-      .array(relationship)
-      .min(1)
-      .max(100)
-      .refine(customerRules.hasSeparateRelationships, "overlapping relationship periods")
-      .optional(),
-    status: z.enum(["active", "inactive"]),
-    /** 理由。省ける。書いたときは版に残す。 */
-    reason: z.string().trim().min(1).max(3000).optional(),
-  })
-  .refine(customerRules.isSubjectOfPartyType, "subject does not match party type")
-
-type CustomerRecord = z.infer<typeof recordSchema>
+/** 保存した版のJSONの形。`expected_revision` は一つ前の版の番号を表す。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  name: z.string(),
+  aliases: z.array(z.string()).default([]),
+  subject: z.strictObject({ type: z.enum(["organization", "person"]), id: z.string() }),
+  status: z.enum(["active", "inactive"]),
+  party_type: z.enum(["organization", "individual"]).optional(),
+  relationships: z
+    .array(
+      z.strictObject({
+        role: z.enum(["customer", "supplier", "partner"]),
+        starts_on: z.string().nullable(),
+        ends_on: z.string().nullable(),
+      }),
+    )
+    .optional(),
+  reason: z.string().optional(),
+})
 
 const storage = { table: counterparties, target: "customer" }
-
-/** 別の取引先が同じ組織か人物を指しているか。主体は最初の版から変えないので、どの版でも照合できる。 */
-const subjectTaken = (id: string, subjectId: string) =>
-  sql`EXISTS (SELECT 1 FROM ${counterparties} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.subject.id') = ${subjectId})`
 
 export class CustomerRepository {
   constructor(private readonly c: Context) {}
 
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<CustomerRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -82,11 +62,14 @@ export class CustomerRepository {
     }
   }
 
-  /** 別の取引先が同じ組織か人物を指しているか。 */
+  /** 別の取引先が同じ組織か人物を指しているか。主体は最初の版から変えないので、どの版でも照合できる。 */
   async isSubjectTaken(id: string, subjectId: string) {
     const result = (
       await this.c.env.DB.batch<{ taken: number }>([
-        toD1Statement(this.c.env.DB, sql`SELECT ${subjectTaken(id, subjectId)} AS taken`),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT EXISTS (SELECT 1 FROM ${counterparties} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.subject.id') = ${subjectId}) AS taken`,
+        ),
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
@@ -95,22 +78,7 @@ export class CustomerRepository {
   }
 
   save(entity: CustomerEntity, key: string) {
-    const command = {
-      id: entity.id,
-      expected_revision: entity.baseRevision,
-      name: entity.name,
-      aliases: entity.aliases,
-      subject: entity.subject,
-      status: entity.status,
-      party_type: entity.partyType,
-      relationships: entity.relationships,
-      reason: entity.reason,
-    }
-
-    return this.c.var.revisions.save(storage, {
-      command,
-      key,
-    })
+    return this.c.var.revisions.save(storage, { command: this.toRow(entity), key })
   }
 
   /** 取引先を全ての版ごと消し、消したことを同じバッチで監査に残す。他の業務からの参照はユースケースが先に確かめる。 */
@@ -121,9 +89,23 @@ export class CustomerRepository {
     })
   }
 
-  private restore(json: string) {
-    const parsed = recordSchema.safeParse(JSON.parse(json))
+  private toRow(entity: CustomerEntity): z.infer<typeof rowSchema> {
+    return {
+      id: entity.id,
+      expected_revision: entity.version.expected_revision,
+      name: entity.version.name,
+      aliases: entity.version.aliases,
+      subject: entity.version.subject,
+      status: entity.version.status,
+      party_type: entity.version.party_type,
+      relationships: entity.version.relationships,
+      reason: entity.version.reason,
+    }
+  }
 
-    return parsed.success ? parsed.data : null
+  private restore(json: string) {
+    const row = rowSchema.safeParse(JSON.parse(json))
+
+    return row.success ? new CustomerEntity({ version: new CustomerChangeValue(row.data) }) : null
   }
 }

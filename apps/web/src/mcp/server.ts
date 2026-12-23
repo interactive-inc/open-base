@@ -47,7 +47,8 @@ import { registerPlanTools } from "@/mcp/tools/plan"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-request.ts"
-import { organizationId, stepUpToken } from "@/mcp/lib/tool-inputs.ts"
+import { organizationId } from "@/mcp/lib/organization-id"
+import { stepUpToken } from "@/mcp/lib/step-up-token"
 
 export function createToolServer(
   uploadAttachment?: (path: string) => Promise<string>,

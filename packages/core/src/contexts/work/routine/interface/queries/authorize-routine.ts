@@ -1,8 +1,8 @@
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type ApplicationError, ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
-import type { RoutineAccess } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
+import type { RoutineAccess } from "@open-base/core/work/routine/infrastructure/repositories/routine-access"
 
 type Props = Readonly<{
   permission: "routine:manage" | "routine:read" | "routine:record"

@@ -1,11 +1,9 @@
-import {
-  objectiveInputSchema,
-  objectiveIndicatorInputSchema,
-  objectiveMeasurementInputSchema,
-} from "@/api/http/goal/objective-input"
+import { objectiveInputSchema } from "@/api/http/goal/objective-input"
+import { objectiveIndicatorInputSchema } from "@/api/http/goal/objective-indicator-input"
+import { objectiveMeasurementInputSchema } from "@/api/http/goal/objective-measurement-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
@@ -29,14 +27,14 @@ export function registerObjectiveTools(server: McpServer) {
       parent_id: z.uuid().optional(),
       active_on: z.iso.date().optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/goal/objectives", { query })),
   )
   server.tool(
     "objective_save",
     "Register, amend, close or cancel a company or organization objective only with explicit user intent. Expected revision 0 registers it and the caller becomes its registrant. Only the registrant or the current owner can change it. The responsible organization must exist today and the owner and newly named viewers must be active employees. Visibility defaults to the registrant and owner only; unpublished management targets should stay narrow. A parent must be an active objective the caller can see, at its latest revision, and only organization objectives can have one. Closing and cancelling keep the content and are final; to remove an objective entirely use objective_delete. The reason is optional. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: objectiveInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/goal/objectives", {
@@ -50,14 +48,14 @@ export function registerObjectiveTools(server: McpServer) {
     "objective_indicator_records",
     "List indicators of objectives the caller may see, with their definition, unit, measurement method, decimal scale and target. Values are decimal strings with exactly scale digits after the point. Set objective_id to narrow, and history with an ID to read every version of a definition.",
     { ...page, objective_id: z.uuid().optional() },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/goal/objectives/indicators", { query })),
   )
   server.tool(
     "objective_indicator_save",
     "Define, revise or retire an indicator of an active objective only with explicit user intent. Only the objective's registrant or current owner can do this. Write the target as a decimal string with exactly scale digits after the point, never as a floating-point number. A revision keeps earlier measurements tied to the definition they were recorded with. Retiring keeps the content and is final; to remove an indicator entirely use objective_indicator_delete. The reason is optional. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: objectiveIndicatorInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/goal/objectives/indicators", {
@@ -77,7 +75,7 @@ export function registerObjectiveTools(server: McpServer) {
       from: z.iso.date().optional(),
       to: z.iso.date().optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/goal/objectives/measurements", { query })),
   )
   server.tool(
@@ -87,7 +85,7 @@ export function registerObjectiveTools(server: McpServer) {
       idempotency_key: z.uuid(),
       record: objectiveMeasurementInputSchema,
     },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/goal/objectives/measurements", {
@@ -101,7 +99,7 @@ export function registerObjectiveTools(server: McpServer) {
     "objective_delete",
     "Delete a company or organization objective with all its versions only with explicit user intent, including a closed or cancelled one. Anyone who can view the objective and change objectives can delete it. An objective that is still the parent of another objective, has indicators or measurements, or is referenced by a client project or a sales target is refused: delete or re-point those first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/goal/objectives/${segment(id)}`, {
@@ -114,7 +112,7 @@ export function registerObjectiveTools(server: McpServer) {
     "objective_indicator_delete",
     "Delete an indicator with all its versions only with explicit user intent, including a retired one. Anyone who can view the objective and change objectives can delete it. An indicator that still has measured values is refused: delete those first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/goal/objectives/indicators/${segment(id)}`, {
@@ -127,7 +125,7 @@ export function registerObjectiveTools(server: McpServer) {
     "objective_measurement_delete",
     "Delete a measured value with all its versions only with explicit user intent, including a voided one. Anyone who can view the objective and record measurements can delete it. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/goal/objectives/measurements/${segment(id)}`, {

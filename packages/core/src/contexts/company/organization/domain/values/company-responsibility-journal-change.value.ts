@@ -1,12 +1,10 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import {
-  type CompanyResponsibilitySource,
-  CompanyResponsibilityResourceTimelineValue,
-} from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
+import { CompanyResponsibilityResourceTimelineValue } from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
+import type { CompanyResponsibilitySource } from "@open-base/core/company/organization/domain/values/company-responsibility-source.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
 
 type CreateProps = Readonly<{
   resourceId: string
@@ -97,7 +95,7 @@ export class CompanyResponsibilityJournalChangeValue {
       }
 
       const resource = ResourceRevisionValue.create({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "responsibility-assignment",
         id: props.resourceId,
         revision: history.length + resources.length + 1,

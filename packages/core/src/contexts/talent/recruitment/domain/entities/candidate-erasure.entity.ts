@@ -1,21 +1,11 @@
-import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import {
-  applicationRules,
-  type ApplicationStatus,
-} from "@open-base/core/talent/recruitment/lib/application-rules"
-import { ErasureChangeValue } from "@open-base/core/talent/recruitment/domain/values/erasure-change.value"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import type { ApplicationRetentionValue } from "@open-base/core/talent/recruitment/domain/values/application-retention.value"
+import type { ErasureChangeValue } from "@open-base/core/talent/recruitment/domain/values/erasure-change.value"
 
-/** 消去を判断するときに読む、候補者の各応募の最新の版。 */
-export type ErasureTarget = Readonly<{
-  id: string
-  revision: number
-  status: ApplicationStatus
-  erase_due_on: string | null
-}>
 type Props = Readonly<{
-  candidateId: string
-  basis: "retention_expired" | "candidate_request"
-  applications: readonly ErasureTarget[]
+  version: ErasureChangeValue
+  /** 候補者の全ての応募の最新の版。 */
+  applications: readonly ApplicationRetentionValue[]
 }>
 
 /**
@@ -23,15 +13,33 @@ type Props = Readonly<{
  * 期限による消去は、全ての応募の期限が今日までに来ていることを求める。引き渡した候補者は消さない。
  */
 export class CandidateErasureEntity {
-  readonly candidateId
-  readonly basis
+  readonly version
   readonly applications
 
-  private constructor(props: Props) {
-    this.candidateId = props.candidateId
-    this.basis = props.basis
+  constructor(props: Props) {
+    this.version = props.version
     this.applications = props.applications
     Object.freeze(this)
+  }
+
+  static plan(
+    command: ErasureChangeValue,
+    applications: readonly ApplicationRetentionValue[],
+    today: string,
+  ) {
+    if (!applications.length) {
+      return new NotFoundError("recruitment_candidate_not_found")
+    }
+
+    const erasure = new CandidateErasureEntity({ version: command, applications })
+
+    if (erasure.dueOn === null) {
+      return new ConflictError("recruitment_candidate_in_selection")
+    }
+
+    return command.basis === "retention_expired" && erasure.dueOn > today
+      ? new ConflictError("recruitment_erasure_not_due")
+      : erasure
   }
 
   get applicationIds() {
@@ -39,47 +47,16 @@ export class CandidateErasureEntity {
   }
 
   /** 候補者の消去の期限。全ての応募が選考を終えていなければ null。最も遅い応募の期限を使う。 */
-  static dueOn(targets: readonly ErasureTarget[]) {
-    if (
-      !targets.length ||
-      targets.some((target) => !applicationRules.CLOSED_STATUSES.includes(target.status))
-    ) {
+  get dueOn() {
+    if (this.applications.some((application) => !application.isClosed)) {
       return null
     }
 
     return (
-      targets
-        .map((target) => target.erase_due_on ?? "9999-12-31")
+      this.applications
+        .map((application) => application.erase_due_on ?? "9999-12-31")
         .sort()
         .at(-1) ?? null
     )
-  }
-
-  static plan(
-    input: ErasureChangeValue,
-    targets: readonly ErasureTarget[],
-    today: string,
-  ): CandidateErasureEntity | ApplicationError {
-    const command = new ErasureChangeValue(input)
-
-    if (!targets.length) {
-      return new NotFoundError("recruitment_candidate_not_found")
-    }
-
-    const due = CandidateErasureEntity.dueOn(targets)
-
-    if (due === null) {
-      return new ConflictError("recruitment_candidate_in_selection")
-    }
-
-    if (command.basis === "retention_expired" && due > today) {
-      return new ConflictError("recruitment_erasure_not_due")
-    }
-
-    return new CandidateErasureEntity({
-      candidateId: command.candidate_id,
-      basis: command.basis,
-      applications: targets,
-    })
   }
 }

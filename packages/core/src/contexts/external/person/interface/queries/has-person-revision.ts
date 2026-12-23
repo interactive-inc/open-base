@@ -1,5 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { personRevision } from "@open-base/core/external/person/interface/queries/utils"
+import { personRevisions as people } from "@open-base/core/database/schema/external/person"
+import { and, eq, sql } from "drizzle-orm"
+import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Props = Readonly<{
@@ -17,7 +19,14 @@ export class HasPersonRevision {
   async execute(props: Props) {
     const result = (
       await this.c.env.DB.batch([
-        toD1Statement(this.c.env.DB, personRevision(props.id, props.revision).limit(1)),
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select({ one: sql<number>`1` })
+            .from(people)
+            .where(and(eq(people.recordId, props.id), eq(people.revision, props.revision)))
+            .limit(1),
+        ),
         ...this.c.var.revisions.access.guards,
       ])
     )[0]

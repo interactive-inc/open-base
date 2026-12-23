@@ -1,7 +1,5 @@
 import { ForbiddenError } from "@open-base/core/lib/errors"
-import { type WhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
-import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
-import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
+import type { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 
 /** 要求の主体について、合成側が認証の結果とCompanyの名簿から確かめた事実。 */
 type WhistleblowingRequester = Readonly<{
@@ -12,14 +10,12 @@ type WhistleblowingRequester = Readonly<{
   /** 今日在籍し、セッションのアカウントがその従業員に結び付いているか。 */
   activeEmployee: boolean
   /** その従業員を指す指定の最新の版。 */
-  designations: ReadonlyArray<
-    Pick<WhistleblowingDesignation, "id" | "kinds" | "status" | "acknowledged_on">
-  >
+  designations: ReadonlyArray<Pick<WhistleblowingDesignationEntity, "id" | "kinds" | "isEffective">>
 }>
 
 /** 担当者として通報の中身を読み書きできる範囲。 */
 type WhistleblowingHandlerGrant = Readonly<{
-  kinds: ReadonlySet<WhistleblowingKind>
+  kinds: ReadonlySet<WhistleblowingDesignationEntity["kinds"][number]>
   designationIds: ReadonlyArray<string>
 }>
 
@@ -36,9 +32,7 @@ export class ResolveWhistleblowingHandlerService {
       return new ForbiddenError("whistleblowing_handler_required")
     }
 
-    const effective = requester.designations.filter((designation) =>
-      WhistleblowingDesignationEntity.isEffective(designation),
-    )
+    const effective = requester.designations.filter((designation) => designation.isEffective)
 
     if (effective.length === 0) {
       return new ForbiddenError("whistleblowing_handler_required")

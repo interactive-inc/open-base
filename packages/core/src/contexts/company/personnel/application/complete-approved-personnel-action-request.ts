@@ -1,11 +1,13 @@
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import { ExecutionGrantValue } from "@open-base/core/system/workflow/domain/values/execution-grant.value"
+import { z } from "zod"
 import type { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import type { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/revalidate-personnel-action-execution.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/execution-authorization-snapshot"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import {
   CompanyOperationError,
@@ -13,8 +15,6 @@ import {
   CompanyNotFoundError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
 
 type Deps = Readonly<{
   actions: PersonnelActionAdapter
@@ -85,22 +85,21 @@ export class CompleteApprovedPersonnelActionRequest {
       return prepared
     }
 
-    const caseId = systemCaseIdSchema.safeParse(props.request.systemCaseId)
-    const digest = proposalDigestSchema.safeParse(props.request.proposalDigest)
-
-    if (!caseId.success || !digest.success) {
+    if (
+      !z.uuid().safeParse(props.request.systemCaseId).success ||
+      !ProposalDigestValue.isValid(props.request.proposalDigest)
+    ) {
       return new CompanyUnexpectedError("人事変更申請のSystem証跡が不正です")
     }
 
-    const authorization = restoreExecutionAuthorizationSnapshot({
+    const authorization = ExecutionGrantValue.create({
       id: this.c.var.uuid(),
-      caseId: caseId.data,
+      caseId: props.request.systemCaseId,
       operationKey: CompleteApprovedPersonnelActionRequest.operationKey,
-      proposalDigest: digest.data,
+      proposalDigest: props.request.proposalDigest,
       grantedToAccountId: props.accountId,
       grantedAt: props.completedAt,
       expiresAt: new Date(props.completedAt.getTime() + 5 * 60 * 1_000),
-      usedAt: null,
     })
 
     if (authorization instanceof Error) {
@@ -109,7 +108,7 @@ export class CompleteApprovedPersonnelActionRequest {
 
     const executed = await this.deps.persistence.executeAuthorized({
       authorization,
-      proposalDigest: digest.data,
+      proposalDigest: props.request.proposalDigest,
       executedAt: props.completedAt,
       executionGuards,
       persistence: prepared.persistence,

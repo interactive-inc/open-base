@@ -1,15 +1,16 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import {
-  SystemPasswordCredentialAdapter,
-  type SystemPasswordMaterialService,
-} from "@open-base/core/system/identity/infrastructure/adapters/system-password-credential.adapter"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
+import { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-password-credential.adapter"
 import { FindPasswordSignInAccount } from "@open-base/core/system/identity/interface/queries/find-password-sign-in-account"
-import { describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
+import { z } from "zod"
+
+const zIdentityId = z.uuid().brand<"IdentityId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const identityOne = testLiteralId("identity-1")
 
@@ -120,21 +121,28 @@ function hashOf(password: string) {
   return `hash-of:${password}`
 }
 
+const pepper = "test-pepper-fixed-value"
+
+/** 照合したhashの順番と回数を調べるため、PBKDF2の計算だけを置き換える。 */
 function createAccountService(database: D1Database, verifiedHashes: string[]) {
-  const material: SystemPasswordMaterialService = {
-    dummyHash: "dummy-password-hash-for-constant-work",
-    needsRehash: () => false,
-    verify: async (password, passwordHash) => {
-      verifiedHashes.push(passwordHash)
-      return passwordHash === hashOf(password)
-    },
-  }
+  vi.spyOn(PasswordHashValue.prototype, "needsRehash", "get").mockReturnValue(false)
+  vi.spyOn(PasswordHashValue.prototype, "verify").mockImplementation(async function (
+    this: PasswordHashValue,
+    password: string,
+  ) {
+    verifiedHashes.push(this.value)
+    return this.value === hashOf(password)
+  })
   const repository = new SystemPasswordCredentialAdapter(createContext(database))
   return {
-    execute: (command: Parameters<typeof repository.authenticateAccount>[0]) =>
-      repository.authenticateAccount(command, material),
+    execute: (command: Omit<Parameters<typeof repository.authenticateAccount>[0], "pepper">) =>
+      repository.authenticateAccount({ ...command, pepper }),
   }
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 async function insertAccount(database: D1Database, accountId: string) {
   await database

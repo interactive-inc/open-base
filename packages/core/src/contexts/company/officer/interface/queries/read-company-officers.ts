@@ -1,20 +1,16 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { CompanyOfficerKind } from "@open-base/core/company/kernel/lib/company-officer-attributes"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import {
-  type OfficerTerm,
-  OfficerTermValue,
-} from "@open-base/core/company/officer/domain/values/officer-term.value"
+import { OfficerTermValue } from "@open-base/core/company/officer/domain/values/officer-term.value"
 
 /** ある日に在任する役員等の任期の版と、読んだ会社版。 */
-export type CompanyOfficer = OfficerTerm & Readonly<{ organization_revision: number }>
+type CompanyOfficer = OfficerTermValue & Readonly<{ organization_revision: number }>
 
 type Props = Readonly<{
   organizationId: string
   officerIds?: ReadonlyArray<string>
-  kinds?: ReadonlyArray<CompanyOfficerKind>
+  kinds?: ReadonlyArray<OfficerTermValue["kind"]>
   effectiveOn: CalendarDate
 }>
 

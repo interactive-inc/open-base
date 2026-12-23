@@ -1,18 +1,13 @@
-import {
-  type CompanyOfficerEndReason,
-  type CompanyOfficerKind,
-  companyOfficerAttributesSchema,
-} from "@open-base/core/company/kernel/lib/company-officer-attributes"
+import { CompanyOfficerAttributesValue } from "@open-base/core/company/kernel/domain/values/company-officer-attributes.value"
 import { type ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 
-/** 公開の読み取りで返す、役員等の任期の版。会社版は読んだ側が添える。 */
-export type OfficerTerm = Readonly<{
+type Props = Readonly<{
   officer_id: string
   officer_revision: number
-  kind: CompanyOfficerKind
+  kind: CompanyOfficerAttributesValue["kind"]
   holder_type: "person" | "corporation"
   person_id: string | null
   employee_id: string | null
@@ -24,11 +19,10 @@ export type OfficerTerm = Readonly<{
   starts_on: string
   scheduled_end_on: string | null
   ended_on: string | null
-  end_reason: CompanyOfficerEndReason | null
+  end_reason: CompanyOfficerAttributesValue["endReason"]
 }>
 
-type Props = OfficerTerm
-
+/** ある日に有効な、役員等の任期の一つの版。会社版は読んだ側が添える。 */
 export class OfficerTermValue {
   readonly officer_id: Props["officer_id"]
   readonly officer_revision: Props["officer_revision"]
@@ -66,18 +60,16 @@ export class OfficerTermValue {
   }
 
   /** 有効な任期の版を読み取りの形にする。取り消した版と属性が読めない版は返さない。 */
-  static fromRecord(resource: ResourceRevisionValue): OfficerTerm | null {
+  static fromRecord(resource: ResourceRevisionValue): OfficerTermValue | null {
     if (resource.type !== "officer" || resource.state !== "active") {
       return null
     }
 
-    const parsed = companyOfficerAttributesSchema.safeParse(resource.attributes)
+    const attributes = CompanyOfficerAttributesValue.read(resource.attributes)
 
-    if (!parsed.success) {
+    if (attributes === null) {
       return null
     }
-
-    const attributes = parsed.data
 
     return new OfficerTermValue({
       officer_id: resource.id,
@@ -108,9 +100,9 @@ export class OfficerTermValue {
       return new CompanyResourceValidationError("invalid_change")
     }
 
-    const attributes = companyOfficerAttributesSchema.safeParse(resource.attributes)
+    const attributes = CompanyOfficerAttributesValue.read(resource.attributes)
 
-    if (!attributes.success) {
+    if (attributes === null) {
       return new CompanyResourceValidationError("invalid_officer_term")
     }
 
@@ -119,31 +111,28 @@ export class OfficerTermValue {
     }
 
     const term = { startsOn: resource.effectiveFrom, endsOn: resource.effectiveTo }
-    const appointedOn = attributes.data.appointedOn
-    const scheduledEndOn = attributes.data.scheduledEndOn
-    const endedOn = attributes.data.endedOn
 
-    if (appointedOn > term.startsOn) {
+    if (attributes.appointedOn > term.startsOn) {
       return new CompanyResourceValidationError("invalid_officer_term")
     }
 
-    if (scheduledEndOn !== null && scheduledEndOn < term.startsOn) {
+    if (attributes.scheduledEndOn !== null && attributes.scheduledEndOn < term.startsOn) {
       return new CompanyResourceValidationError("invalid_officer_term")
     }
 
-    if (endedOn === null) {
+    if (attributes.endedOn === null) {
       return term.endsOn === null
         ? null
         : new CompanyResourceValidationError("invalid_officer_term")
     }
 
-    const endDate = CalendarDateValue.create(endedOn)
+    const endDate = CalendarDateValue.create(attributes.endedOn)
     const endsOn = endDate instanceof Error ? endDate : endDate.next()
 
     if (
       endsOn instanceof Error ||
       term.endsOn !== endsOn ||
-      !new HalfOpenPeriod(term).containsDate(endedOn)
+      !new HalfOpenPeriod(term).containsDate(attributes.endedOn)
     ) {
       return new CompanyResourceValidationError("invalid_officer_term")
     }

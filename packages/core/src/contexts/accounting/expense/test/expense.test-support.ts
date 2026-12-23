@@ -1,18 +1,14 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { ExpenseApprovalPayload } from "@open-base/core/accounting/expense/lib/expense-approval-rules"
-import type {
-  ExpenseEvidence,
-  ExpenseChangeValue,
-} from "@open-base/core/accounting/expense/domain/values/expense-change.value"
-import {
-  ExpenseEntity,
-  type ExpenseContext,
-  type ExpenseSnapshot,
-} from "@open-base/core/accounting/expense/domain/entities/expense.entity"
-import type { ExpenseTaxing } from "@open-base/core/accounting/expense/domain/services/reconcile-expense-tax.service"
+import { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
+import type { ExpenseTaxingValue } from "@open-base/core/accounting/expense/domain/values/expense-taxing.value"
+import { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 
+type Fields = ConstructorParameters<typeof ExpenseChangeValue>[0]
+type References = Parameters<ExpenseEntity["change"]>[1]
+type Payload = NonNullable<ExpenseEntity["approvalPayload"]>
+type Evidence = ExpenseChangeValue["evidence"][number]
 type ExpenseLine = ExpenseChangeValue["lines"][number]
 
 export const claimant = crypto.randomUUID()
@@ -31,7 +27,7 @@ export function lineOf(amount: number, extra: Partial<ExpenseLine> = {}): Expens
   }
 }
 
-export function evidenceOf(extra: Partial<ExpenseEvidence> = {}): ExpenseEvidence {
+export function evidenceOf(extra: Partial<Evidence> = {}): Evidence {
   const id = crypto.randomUUID()
   return {
     attachment_id: id,
@@ -55,9 +51,9 @@ const RATES: Record<string, { numerator: number; denominator: number; reduced: b
  * 実際の税率と規則の版は消費税の公開操作が決め、ここでは経費の照合だけを試す。
  */
 export function taxingOf(
-  command: Pick<ExpenseChangeValue, "lines" | "spent_on" | "payee">,
+  command: Pick<Fields, "lines" | "spent_on" | "payee">,
   rounding: "floor" | "ceil" | "half_up" = "floor",
-): ExpenseTaxing {
+): ConstructorParameters<typeof ExpenseTaxingValue>[0] {
   const categories = [...new Set(command.lines.map((line) => line.category))]
   const groups = categories.map((category) => {
     const rate = RATES[category] ?? RATES.standard!
@@ -140,7 +136,7 @@ export function taxingOf(
   }
 }
 
-export function draftOf(extra: Partial<ExpenseChangeValue> = {}): Readonly<ExpenseChangeValue> {
+export function draftOf(extra: Partial<Fields> = {}): Fields {
   return {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -159,10 +155,7 @@ export function draftOf(extra: Partial<ExpenseChangeValue> = {}): Readonly<Expen
   }
 }
 
-export function contextOf(
-  command: Readonly<ExpenseChangeValue>,
-  extra: Partial<ExpenseContext> = {},
-): ExpenseContext {
+export function contextOf(command: Fields, extra: Partial<References> = {}): References {
   return {
     accountId: claimant,
     employeeId: employee,
@@ -175,18 +168,45 @@ export function contextOf(
   }
 }
 
+/** 前の版があれば次の版を、無ければ最初の下書きを足す。 */
+export function changed(previous: ExpenseEntity | null, fields: Fields, context: References) {
+  const command = new ExpenseChangeValue(fields)
+  return previous ? previous.change(command, context) : ExpenseEntity.open(command, context)
+}
+
 /** 下書きの版を作る。作れなければ例外にする。 */
-export function draftSnapshot(command: Readonly<ExpenseChangeValue> = draftOf()): ExpenseSnapshot {
-  const entity = ExpenseEntity.change(null, command, contextOf(command))
+export function draftEntity(fields: Fields = draftOf()) {
+  const entity = changed(null, fields, contextOf(fields))
   if (entity instanceof ApplicationError) {
     throw entity
   }
-  return entity.toSnapshot()
+  return entity
+}
+
+/** 承認の後に取り消した経費。 */
+export function voidedEntity() {
+  const draft = draftEntity()
+  return new ExpenseEntity({
+    version: new ExpenseChangeValue({
+      ...draft.version,
+      expected_revision: 2,
+      status: "voided",
+      change: { type: "voided", application_number: 9 },
+    }),
+    claimant: draft.claimant,
+    inputs: draft.inputs,
+    taxing: draft.taxing,
+    preparedBy: draft.preparedBy,
+    approval: { application_number: 7, expense_revision: 1 },
+    voiding: { application_number: 9, expense_revision: 2 },
+    addedEvidence: [],
+    reusedAttachmentIds: new Set(),
+  })
 }
 
 /** 本文を申請した人以外が最後に承認した申請。 */
 export function submissionFor(
-  body: ExpenseApprovalPayload,
+  body: Payload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const author = options.author ?? claimant
@@ -219,7 +239,7 @@ export function submissionFor(
 
 /** `submissionFor` の申請を、業務の版へ使える承認として確かめる。 */
 export function approvalFor(
-  body: ExpenseApprovalPayload,
+  body: Payload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
   const approval = ApprovedSubmission.verify({

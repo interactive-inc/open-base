@@ -1,8 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
-import { idempotencyKey, intentNote } from "@/mcp/lib/tool-inputs"
-import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
+import { idempotencyKey } from "@/mcp/lib/idempotency-key"
+import { intentNote } from "@/mcp/lib/intent-note"
+import { organizationProfileVersionSchema } from "@/api/http/company/organization-profile-version.schema"
 
 /** 会社の基本情報と人事発令の読み取りを扱う。 */
 export function registerCompanyAdminTools(server: McpServer) {
@@ -10,14 +12,14 @@ export function registerCompanyAdminTools(server: McpServer) {
     name: "organization_profile_show",
     description:
       "Read the company name, representative, locale, time zone and fiscal year start with the version organization_profile_update must send back. Requires company:read in exactly one organization.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/company/organization-profile" }),
   })
   registerApiTool(server, {
     name: "organization_profile_update",
     description: `Update the company profile at the version read with organization_profile_show. Requires Company administration. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       idempotency_key: idempotencyKey,
       name: z.string().trim().min(1).max(2000),
@@ -39,7 +41,7 @@ export function registerCompanyAdminTools(server: McpServer) {
     name: "personnel_action_events_list",
     description:
       "List personnel action events in append order. Continue with after_sequence. Requires employee:attributes:read or employee:write.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       after_sequence: z.number().int().nonnegative().optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -51,7 +53,7 @@ export function registerCompanyAdminTools(server: McpServer) {
     name: "personnel_action_requests_list",
     description:
       "List personnel action requests I may see as a workflow participant or Company administrator.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       target_employee_code: z.string().trim().min(1).max(64).optional(),
       status: z.enum(["pending", "approved", "rejected", "withdrawn"]).optional(),

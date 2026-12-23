@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { eq, sql } from "drizzle-orm"

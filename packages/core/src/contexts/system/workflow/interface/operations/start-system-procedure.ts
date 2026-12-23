@@ -1,19 +1,14 @@
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/services/system-workflow-writer.service"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
-import {
-  type StartSystemProcedureTask,
-  DecisionTaskService,
-} from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 import {
   InvalidSystemProposalError,
   InvalidSystemWorkflowError,
 } from "@open-base/core/system/workflow/domain/errors"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
-import { createProposalId } from "@open-base/core/system/workflow/lib/proposal-id"
-import type { SystemCaseReference } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
-import { createSystemCaseId } from "@open-base/core/system/workflow/lib/system-case"
-import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/lib/system-workflow-writer"
 
 const decisionTaskService = new DecisionTaskService()
 
@@ -28,8 +23,8 @@ type Props = Readonly<{
   createdByAccountId: AccountId
   supersedesProposalId: string | null
   createdAt: Date
-  firstTask: StartSystemProcedureTask
-  subject?: SystemCaseReference
+  firstTask: ResolvedDecisionTask
+  subject?: SystemCaseEntity["subject"]
 }>
 
 type StartedSystemProcedure = Readonly<{
@@ -52,8 +47,8 @@ export class StartSystemProcedure {
   ): Promise<
     StartedSystemProcedure | InvalidSystemProposalError | InvalidSystemWorkflowError | Error
   > {
-    const proposalId = createProposalId(this.c.var.uuid())
-    const workflowCaseId = createSystemCaseId(this.c.var.uuid())
+    const proposalId = this.c.var.uuid()
+    const workflowCaseId = this.c.var.uuid()
 
     const proposal = await ProposalEntity.create({
       id: proposalId,

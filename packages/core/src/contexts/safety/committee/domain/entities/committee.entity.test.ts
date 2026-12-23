@@ -2,15 +2,25 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { CommitteeEntity } from "@open-base/core/safety/committee/domain/entities/committee.entity"
 import { chair, committeeOf } from "@open-base/core/safety/committee/test/committee.test-support"
+import { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
+
+/** 前の版があれば次の版を、無ければ最初の版を記録する。 */
+function changeCommittee(previous: CommitteeChangeValue | null, input: CommitteeChangeValue) {
+  const command = new CommitteeChangeValue(input)
+
+  return previous
+    ? CommitteeEntity.from(new CommitteeChangeValue(previous)).change(command)
+    : CommitteeEntity.open(command)
+}
 
 test("設置の版は理由を持たず、議長は一人", () => {
-  expect(CommitteeEntity.change(null, committeeOf())).toBeInstanceOf(CommitteeEntity)
-  expect(CommitteeEntity.change(null, committeeOf({ reason: "x" }))).toMatchObject({
+  expect(changeCommittee(null, committeeOf())).toBeInstanceOf(CommitteeEntity)
+  expect(changeCommittee(null, committeeOf({ reason: "x" }))).toMatchObject({
     constructor: ConflictError,
     code: "committee_first_revision_invalid",
   })
   expect(
-    CommitteeEntity.change(
+    changeCommittee(
       null,
       committeeOf({
         members: [
@@ -21,7 +31,7 @@ test("設置の版は理由を持たず、議長は一人", () => {
     ),
   ).toMatchObject({ constructor: ConflictError, code: "committee_chair_invalid" })
   expect(() =>
-    CommitteeEntity.change(
+    changeCommittee(
       null,
       committeeOf({
         members: [
@@ -35,19 +45,16 @@ test("設置の版は理由を持たず、議長は一人", () => {
 
 test("種類は変えず、解散した委員会には版を足さず、二つ目からの版は理由を持つ", () => {
   const first = committeeOf()
-  expect(CommitteeEntity.change(first, committeeOf({ expected_revision: 1 }))).toMatchObject({
+  expect(changeCommittee(first, committeeOf({ expected_revision: 1 }))).toMatchObject({
     constructor: ConflictError,
     code: "committee_reason_required",
   })
   expect(
-    CommitteeEntity.change(
-      first,
-      committeeOf({ expected_revision: 1, kind: "safety", reason: "x" }),
-    ),
+    changeCommittee(first, committeeOf({ expected_revision: 1, kind: "safety", reason: "x" })),
   ).toMatchObject({ constructor: ConflictError, code: "committee_kind_fixed" })
   const dissolved = committeeOf({ expected_revision: 1, status: "dissolved", reason: "Merged." })
-  expect(CommitteeEntity.change(first, dissolved)).toBeInstanceOf(CommitteeEntity)
+  expect(changeCommittee(first, dissolved)).toBeInstanceOf(CommitteeEntity)
   expect(
-    CommitteeEntity.change(dissolved, committeeOf({ expected_revision: 2, reason: "Again." })),
+    changeCommittee(dissolved, committeeOf({ expected_revision: 2, reason: "Again." })),
   ).toMatchObject({ constructor: ConflictError, code: "committee_dissolved" })
 })

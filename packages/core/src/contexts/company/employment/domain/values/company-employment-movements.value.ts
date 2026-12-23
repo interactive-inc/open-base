@@ -1,11 +1,11 @@
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 type Period = Readonly<{ startsOn: string; endsOn: string | null }>
 type CreateProps = Readonly<{
-  histories: ReadonlyArray<ReadonlyArray<ResourceRevisionInput>>
+  histories: ReadonlyArray<ReadonlyArray<CompanyResourceDraft>>
   from: string
   through: string
 }>

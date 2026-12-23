@@ -9,6 +9,17 @@ import {
   selector,
 } from "@open-base/core/talent/recruitment/test/recruitment-command.test-support"
 
+/** 前の版があれば次の版を、無ければ最初の版を足す。 */
+function changePosting(
+  previous: PostingEntity | null,
+  fields: ConstructorParameters<typeof PostingChangeValue>[0],
+  employeeId: string,
+) {
+  const command = new PostingChangeValue(fields)
+
+  return previous ? previous.change(command, employeeId) : PostingEntity.open(command, employeeId)
+}
+
 const revised = {
   ...posting,
   expected_revision: 1,
@@ -18,37 +29,36 @@ const revised = {
 } as const
 
 test("求人は選考に関わる人が開き、変える人は前後の版で選考に関わる人でなければならない", () => {
-  const opened = PostingEntity.change(null, posting, selector)
+  const opened = changePosting(null, posting, selector)
   if (opened instanceof ApplicationError) {
     throw opened
   }
-  expect(PostingEntity.change(null, posting, crypto.randomUUID())).toMatchObject({
+  expect(changePosting(null, posting, crypto.randomUUID())).toMatchObject({
     constructor: ForbiddenError,
     code: "recruitment_selector_required",
   })
-  expect(
-    PostingEntity.change(
-      toPostingRecord(opened),
-      { ...revised, selectors: [interviewer] },
-      selector,
-    ),
-  ).toMatchObject({ constructor: ForbiddenError, code: "recruitment_selector_required" })
-  expect(typeof PostingEntity.change(toPostingRecord(opened), revised, selector)).not.toBe("string")
-  expect(
-    PostingEntity.change(toPostingRecord(opened), { ...revised, retention_days: 180 }, selector),
-  ).toMatchObject({ constructor: ConflictError, code: "invalid_recruitment_posting_transition" })
-  expect(
-    PostingEntity.change(toPostingRecord(opened), { ...revised, expected_revision: 2 }, selector),
-  ).toMatchObject({ constructor: ConflictError, code: "recruitment_posting_revision_conflict" })
+  expect(changePosting(opened, { ...revised, selectors: [interviewer] }, selector)).toMatchObject({
+    constructor: ForbiddenError,
+    code: "recruitment_selector_required",
+  })
+  expect(changePosting(opened, revised, selector)).toBeInstanceOf(PostingEntity)
+  expect(changePosting(opened, { ...revised, retention_days: 180 }, selector)).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_recruitment_posting_transition",
+  })
+  expect(changePosting(opened, { ...revised, expected_revision: 2 }, selector)).toMatchObject({
+    constructor: ConflictError,
+    code: "recruitment_posting_revision_conflict",
+  })
 })
 
 test("締切と再開は内容を変えず、締め切った求人は訂正だけを受け付ける", () => {
-  const opened = PostingEntity.change(null, posting, selector)
+  const opened = changePosting(null, posting, selector)
   if (opened instanceof ApplicationError) {
     throw opened
   }
-  const closed = PostingEntity.change(
-    toPostingRecord(opened),
+  const closed = changePosting(
+    opened,
     {
       ...posting,
       expected_revision: 1,
@@ -61,19 +71,20 @@ test("締切と再開は内容を変えず、締め切った求人は訂正だ�
   if (closed instanceof ApplicationError) {
     throw closed
   }
+  expect(changePosting(closed, { ...revised, expected_revision: 2 }, selector)).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_recruitment_posting_transition",
+  })
   expect(
-    PostingEntity.change(toPostingRecord(closed), { ...revised, expected_revision: 2 }, selector),
-  ).toMatchObject({ constructor: ConflictError, code: "invalid_recruitment_posting_transition" })
-  expect(
-    typeof PostingEntity.change(
-      toPostingRecord(closed),
+    changePosting(
+      closed,
       { ...revised, expected_revision: 2, status: "closed", change: { type: "corrected" } },
       selector,
     ),
-  ).not.toBe("string")
+  ).toBeInstanceOf(PostingEntity)
   expect(
-    PostingEntity.change(
-      toPostingRecord(closed),
+    changePosting(
+      closed,
       { ...revised, expected_revision: 2, change: { type: "reopened" } },
       selector,
     ),
@@ -123,18 +134,3 @@ test("短時間か有期の求人だけが追加の明示事項を持ち、段�
     expect(() => new PostingChangeValue({ ...posting, ...invalid })).toThrow()
   }
 })
-
-function toPostingRecord(value: PostingEntity) {
-  return {
-    id: value.id,
-    expected_revision: value.baseRevision,
-    name: value.name,
-    conditions: value.conditions,
-    stages: value.stages,
-    selectors: value.selectors,
-    retention_days: value.retentionDays,
-    status: value.status,
-    change: value.change,
-    reason: value.reason,
-  }
-}

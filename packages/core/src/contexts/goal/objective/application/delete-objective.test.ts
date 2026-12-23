@@ -3,26 +3,28 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { expect, test } from "vitest"
 import { DeleteObjective } from "@open-base/core/goal/objective/application/delete-objective"
-import type { ObjectiveSnapshot } from "@open-base/core/goal/objective/domain/entities/objective.entity"
+import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
+import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 
 const owner = crypto.randomUUID()
 const viewer = crypto.randomUUID()
-const objective: ObjectiveSnapshot = {
-  id: crypto.randomUUID(),
-  expected_revision: 1,
-  level: "company",
-  title: "Promote women into management",
-  description: "",
-  organization_id: crypto.randomUUID(),
-  owner_id: owner,
-  starts_on: "2027-04-01",
-  ends_on: "2030-03-31",
-  parent: null,
-  visibility: { organization: false, viewer_ids: [viewer] },
-  action: "close",
-  created_by: owner,
-  status: "closed",
-}
+const objective = new ObjectiveEntity({
+  version: new ObjectiveChangeValue({
+    id: crypto.randomUUID(),
+    expected_revision: 1,
+    level: "company",
+    title: "Promote women into management",
+    description: "",
+    organization_id: crypto.randomUUID(),
+    owner_id: owner,
+    starts_on: "2027-04-01",
+    ends_on: "2030-03-31",
+    parent: null,
+    visibility: { organization: false, viewer_ids: [viewer] },
+    action: "close",
+  }),
+  createdBy: owner,
+})
 
 function fake(
   result: { id: string; deleted_revisions: number } | ConflictError = {
@@ -33,8 +35,7 @@ function fake(
   const deleted: unknown[] = []
   const context = {
     objectivesRepository: repositoryFake(ObjectiveRepository, {
-      latest: async (id: string) =>
-        id === objective.id ? { revision: 2, snapshot: objective } : null,
+      latest: async (id: string) => (id === objective.id ? objective : null),
       delete: async (command: unknown, reader: unknown) => {
         deleted.push({ command, reader })
         return result

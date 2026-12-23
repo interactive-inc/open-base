@@ -8,16 +8,17 @@ import { OrganizationRepository } from "@open-base/core/external/organization/in
 import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import { expect, test } from "vitest"
 import { RegisterOrganization } from "@open-base/core/external/organization/application/register-organization"
-import type { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
+import { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 import { OrganizationRegistrationEntity } from "@open-base/core/external/organization/domain/entities/organization-registration.entity"
-import type {
-  OrganizationChangeValue,
-  OrganizationRegistration,
-} from "@open-base/core/external/organization/domain/values/organization-change.value"
+import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
+import type { OrganizationRegistrationValue } from "@open-base/core/external/organization/domain/values/organization-registration.value"
 import {
   organizationOf,
   otherOrganizationId,
 } from "@open-base/core/external/organization/test/organization.test-support"
+
+type Fields = ConstructorParameters<typeof OrganizationChangeValue>[0]
+type Registration = ConstructorParameters<typeof OrganizationRegistrationValue>[0]
 
 const newId = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 const crm = { kind: "crm-account", id: "A-1" }
@@ -27,9 +28,7 @@ const unitContext = createUnitContext(
   () => newId,
 )
 
-const registrationOf = (
-  extra: Partial<OrganizationRegistration> = {},
-): OrganizationRegistration => ({
+const registrationOf = (extra: Partial<Registration> = {}): Registration => ({
   name: "Example Holdings",
   aliases: [],
   links: [crm],
@@ -39,7 +38,7 @@ const registrationOf = (
 
 function fake(
   state: {
-    matches?: OrganizationChangeValue[]
+    matches?: Fields[]
     replay?: boolean
     receipt?: OrganizationRegistrationEntity
     conflicts?: number
@@ -52,9 +51,14 @@ function fake(
   let conflicts = state.conflicts ?? 0
   const context = {
     organizationsRepository: repositoryFake(OrganizationRepository, {
-      findByLinks: async () => state.matches ?? [],
+      findByLinks: async () =>
+        (state.matches ?? []).map(
+          (match) => new OrganizationEntity({ version: new OrganizationChangeValue(match) }),
+        ),
       load: async () => ({
-        replay: state.replay ? { snapshot: organizationOf(), revision: 1 } : null,
+        replay: state.replay
+          ? new OrganizationEntity({ version: new OrganizationChangeValue(organizationOf()) })
+          : null,
         latest: null,
       }),
       disclose: async (records: ReadonlyArray<{ id: string; revision: number }>) => {
@@ -75,7 +79,7 @@ function fake(
         }
         return {
           id: organization.id,
-          revision: organization.baseRevision + 1,
+          revision: organization.revision,
         }
       },
     }),
@@ -97,13 +101,13 @@ test("外部リンクを持つ組織が無ければ最初の版を作り、受�
     key: "key",
   })
   expect(result).toEqual({ id: newId, revision: 1, outcome: "created" })
-  expect(saved[0]?.organization).toMatchObject({
+  expect(saved[0]?.organization.version).toMatchObject({
     id: newId,
-    baseRevision: 0,
+    expected_revision: 0,
     name: "Example Holdings",
     aliases: ["Example"],
     links: [crm],
-    corporateNumber: null,
+    corporate_number: null,
     status: "active",
   })
   expect(prepared[0]).toMatchObject({ organizationId: newId, outcome: "created" })
@@ -117,12 +121,12 @@ test("外部リンクで見つけた組織に、足りない外部リンクと�
     key: "key",
   })
   expect(result).toEqual({ id: current.id, revision: 2, outcome: "updated" })
-  expect(saved[0]?.organization).toMatchObject({
-    baseRevision: 1,
+  expect(saved[0]?.organization.version).toMatchObject({
+    expected_revision: 1,
     name: "Example Holdings",
     aliases: ["Example", "Example Holdings Co."],
     links: [crm, page],
-    corporateNumber: current.corporate_number,
+    corporate_number: current.corporate_number,
     reason: "Imported from the CRM",
   })
 })

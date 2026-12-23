@@ -8,9 +8,12 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { regulationInputSchema, regulationKindSchema } from "@/api/http/governance/regulation-input"
+import { regulationInputSchema } from "@/api/http/governance/regulation-input"
 import { RecordRegulation } from "@open-base/core/governance/regulation/application/record-regulation"
 import { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
+
+/** 規程と協定の種類。 */
+const regulationKindSchema = z.enum(["work_rules", "rule", "overtime_agreement", "agreement"])
 
 const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["draft", "established", "cancelled"]).optional(),

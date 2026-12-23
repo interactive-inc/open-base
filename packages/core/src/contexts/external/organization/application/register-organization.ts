@@ -3,18 +3,20 @@ import { OrganizationAmbiguousError } from "@open-base/core/external/organizatio
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { receiptOf } from "@open-base/core/external/organization/lib/utils"
-import { type OrganizationRegistration } from "@open-base/core/external/organization/domain/values/organization-change.value"
+import { OrganizationRegistrationValue } from "@open-base/core/external/organization/domain/values/organization-registration.value"
 import { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
-import { type OrganizationRegistrationOutcome } from "@open-base/core/external/organization/domain/entities/organization-registration.entity"
-import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
+import { OrganizationRegistrationEntity } from "@open-base/core/external/organization/domain/entities/organization-registration.entity"
 
 type Deps = Readonly<{
   organizationsRepository: OrganizationRepository
   registrationsRepository: OrganizationRegistrationRepository
 }>
 
-type Request = Readonly<{ registration: OrganizationRegistration; key: string; digest: string }>
+type Request = Readonly<{
+  registration: OrganizationRegistrationValue
+  key: string
+  digest: string
+}>
 
 /** 読んでから書くまでに別の要求が書いたときに、読み直す回数。 */
 const ATTEMPTS = 3
@@ -41,20 +43,17 @@ export class RegisterOrganization {
   }
 
   async execute(props: Props) {
-    const registration = {
-      name: props.name.trim(),
-      aliases: (props.aliases ?? []).map((alias) => alias.trim()),
-      links: props.links.map((link) => ({
-        kind: link.kind,
-        id: link.kind === "email" ? link.id.trim().toLowerCase() : link.id.trim(),
-      })),
-      reason: props.reason?.trim(),
-    }
+    const registration = new OrganizationRegistrationValue({
+      name: props.name,
+      aliases: props.aliases,
+      links: props.links,
+      reason: props.reason,
+    })
 
     const request = {
       registration,
       key: props.key,
-      digest: await toSha256Hex(JSON.stringify(registration)),
+      digest: await registration.digest(),
     }
 
     let failure: ApplicationError = new ConflictError("catalog_write_conflict")
@@ -83,7 +82,7 @@ export class RegisterOrganization {
 
     if (matches.length > 1) {
       await this.deps.organizationsRepository.disclose(
-        matches.map((match) => ({ id: match.id, revision: match.expected_revision + 1 })),
+        matches.map((match) => ({ id: match.id, revision: match.revision })),
       )
 
       return new OrganizationAmbiguousError(matches.map((match) => match.id))
@@ -101,7 +100,7 @@ export class RegisterOrganization {
       return this.save(request, OrganizationEntity.register(id, request.registration), "created")
     }
 
-    const absorbed = OrganizationEntity.absorb(existing, request.registration)
+    const absorbed = existing.absorb(request.registration)
 
     if (absorbed instanceof ApplicationError) {
       return absorbed
@@ -111,20 +110,17 @@ export class RegisterOrganization {
       return this.save(request, absorbed, "updated")
     }
 
-    const revision = existing.expected_revision + 1
+    await this.deps.organizationsRepository.disclose([{ id, revision: existing.revision }])
 
-    await this.deps.organizationsRepository.disclose([{ id, revision }])
-
-    return this.deps.registrationsRepository.save(receiptOf(request, id, revision, "unchanged"))
+    return this.deps.registrationsRepository.save(this.receiptOf(request, existing, "unchanged"))
   }
 
   private async save(
     request: Request,
     organization: OrganizationEntity,
-    outcome: OrganizationRegistrationOutcome,
+    outcome: OrganizationRegistrationEntity["outcome"],
   ) {
-    const expected_revision = organization.baseRevision
-    const receipt = receiptOf(request, organization.id, expected_revision + 1, outcome)
+    const receipt = this.receiptOf(request, organization, outcome)
 
     const saved = await this.deps.organizationsRepository.save(organization, request.key, receipt)
 
@@ -135,5 +131,20 @@ export class RegisterOrganization {
     }
 
     return saved instanceof ApplicationError ? saved : receipt.result
+  }
+
+  /** 足した版か照合した版を指す受付。 */
+  private receiptOf(
+    request: Request,
+    organization: OrganizationEntity,
+    outcome: OrganizationRegistrationEntity["outcome"],
+  ) {
+    return new OrganizationRegistrationEntity({
+      idempotencyKey: request.key,
+      requestDigest: request.digest,
+      organizationId: organization.id,
+      revision: organization.revision,
+      outcome,
+    })
   }
 }

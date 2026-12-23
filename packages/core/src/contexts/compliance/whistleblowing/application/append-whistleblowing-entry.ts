@@ -6,10 +6,11 @@ import {
 } from "@open-base/core/lib/errors"
 import type { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import type { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
+import { WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
 
 type Deps = Readonly<{
   contents: JsonSealer
@@ -46,7 +47,10 @@ export class AppendWhistleblowingEntry {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "handler", "decidedByHuman"])
+    const command = new WhistleblowingEntryValue(
+      omitKeys(props, ["key", "handler", "decidedByHuman"]),
+    )
+
     const access = { ...props.handler, contents: this.deps.contents }
 
     if (!props.decidedByHuman) {
@@ -60,8 +64,8 @@ export class AppendWhistleblowingEntry {
     }
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.isSameAs(command)
+        ? { id: props.id, revision: 1 }
         : new ConflictError("idempotency_key_reused")
     }
 

@@ -1,3 +1,4 @@
+import { wirePersonnelActionInputSchema } from "@/api/http/company/personnel-action-input"
 import { openPersonnelActionRequestCreation } from "@/api/http/company/open-personnel-action-request-creation"
 import { ReadPersonnelActionRequests } from "@open-base/core/company/personnel/interface/queries/read-personnel-action-requests"
 import { factory } from "@/api/http/factory"
@@ -6,10 +7,7 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { BadRequestError, UnauthorizedError } from "@/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import {
-  resolvePersonnelActionInput,
-  wirePersonnelActionInputSchema,
-} from "@/api/http/company/resolve-personnel-action-input"
+import { resolvePersonnelActionInput } from "@/api/http/company/resolve-personnel-action-input"
 import { toHttpException as toCompanyHttpException } from "@/api/http/company/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"

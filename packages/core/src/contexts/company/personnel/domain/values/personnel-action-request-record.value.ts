@@ -1,7 +1,5 @@
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-
-export type PersonnelActionRequestStatus = "pending" | "approved" | "rejected" | "withdrawn"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
 export type PersonnelActionRequestRecord = Readonly<{
   id: string
@@ -14,7 +12,7 @@ export type PersonnelActionRequestRecord = Readonly<{
   targetEmployeeName: string
   targetDepartmentCode: string | null
   kind: string
-  action: PersonnelActionInput
+  action: PersonnelActionInputValue["action"]
   payloadFingerprint: string
   requestedByEmployeeId: EmployeeId
   requestedByEmployeeCode: string
@@ -22,7 +20,7 @@ export type PersonnelActionRequestRecord = Readonly<{
   baseEmployeeRevision: number
   baseOrganizationRevision: number | null
   baseCompanyRevision: number | null
-  status: PersonnelActionRequestStatus
+  status: "pending" | "approved" | "rejected" | "withdrawn"
   currentStep: string | null
   createdAt: number
   appliedActionId: string | null

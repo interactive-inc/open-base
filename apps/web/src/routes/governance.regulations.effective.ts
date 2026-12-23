@@ -5,9 +5,11 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { regulationKindSchema } from "@/api/http/governance/regulation-input"
 import { ReadEffectiveRegulations } from "@open-base/core/governance/regulation/interface/queries/read-effective-regulations"
 import { RegulationAcknowledgmentRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-acknowledgment.repository"
+
+/** 規程と協定の種類。 */
+const regulationKindSchema = z.enum(["work_rules", "rule", "overtime_agreement", "agreement"])
 
 const querySchema = z.strictObject({
   on: z.iso.date().optional(),

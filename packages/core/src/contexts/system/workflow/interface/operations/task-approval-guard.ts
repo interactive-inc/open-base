@@ -2,10 +2,10 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-/** 承認の票を集計する段階。 */
-export type SystemTaskApprovalTarget = Readonly<{ caseId: string; taskKey: string; round: number }>
-
-type OperationOptions = Readonly<{ approvalTask?: SystemTaskApprovalTarget }>
+type OperationOptions = Readonly<{
+  /** 承認の票を集計する段階。 */
+  approvalTask?: Readonly<{ caseId: string; taskKey: string; round: number }>
+}>
 
 /** 保存した票の集計で承認された段階だけ、同じ一括書き込みで検査する。 */
 export class TaskApprovalGuard {

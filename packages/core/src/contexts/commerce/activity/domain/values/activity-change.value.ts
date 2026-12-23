@@ -1,16 +1,15 @@
-import { activityFields } from "@open-base/core/commerce/activity/lib/activity-fields"
 import { z } from "zod"
 
 const schema = z.strictObject({
-  id: activityFields.id,
-  expectedRevision: activityFields.expected_revision,
-  opportunityId: activityFields.opportunity_id,
-  name: activityFields.name,
-  channel: activityFields.channel,
-  occurredAt: activityFields.occurred_at,
-  notes: activityFields.notes,
-  status: activityFields.status,
-  reason: activityFields.reason,
+  id: z.uuid().lowercase(),
+  expectedRevision: z.number().int().min(0).max(2147483646),
+  opportunityId: z.uuid(),
+  name: z.string().trim().min(1).max(200),
+  channel: z.enum(["call", "meeting", "visit", "email", "other"]),
+  occurredAt: z.iso.datetime({ offset: true }),
+  notes: z.string().trim().min(1).max(3000),
+  status: z.enum(["recorded", "void"]),
+  reason: z.string().trim().min(1).max(3000).optional(),
 })
 
 type Props = Readonly<{

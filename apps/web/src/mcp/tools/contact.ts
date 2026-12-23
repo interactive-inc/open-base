@@ -1,7 +1,7 @@
 import { contactInputSchema } from "@/api/http/external/contact-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
@@ -24,14 +24,14 @@ export function registerContactTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest(root, { query })),
   )
   server.tool(
     "external_contact_save",
     "Record or correct a contact point only with explicit user intent. Expected revision 0 records it. The owner and the channel type never change. Marketing email consent and refusal are kept for email only: record the date and evidence, never remove a recorded consent or refusal or move its date back, and record a new consent after a refusal with a later date. A refusal on or after the latest consent forbids marketing email. Never merge people because addresses match. Void a mistaken contact instead of deleting it. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: contactInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
@@ -41,7 +41,7 @@ export function registerContactTools(server: McpServer) {
     "external_contact_delete",
     "Delete a contact with all its versions, including a voided one. A contact that ever recorded a marketing email consent or refusal is refused to keep proof of consent; void it instead. A contact referenced by an invoice or inquiry is refused too. Addresses and numbers are not kept in the audit. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-    destructive,
+    toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`${root}/${segment(id)}`, {

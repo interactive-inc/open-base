@@ -1,10 +1,10 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
+import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 
 type Deps = Readonly<{
@@ -139,25 +139,40 @@ export class RecordPurchase {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "accountId",
-      "submission",
-      "procedure",
-      "isSupplierActive",
-      "isSupplierCurrent",
-      "isContractActive",
-    ])
+    const command = new PurchaseChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      purpose: props.purpose,
+      counterparty_id: props.counterparty_id,
+      counterparty_revision: props.counterparty_revision,
+      counterparty_name: props.counterparty_name,
+      contract: props.contract,
+      kind: props.kind,
+      currency: props.currency,
+      lines: props.lines,
+      total_minor: props.total_minor,
+      scale: props.scale,
+      notice: props.notice,
+      receipts: props.receipts,
+      inspections: props.inspections,
+      nonconformities: props.nonconformities,
+      negotiations: props.negotiations,
+      payment: props.payment,
+      status: props.status,
+      change: props.change,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.purchaseRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(PurchaseEntity.commandOf(loaded.replay.snapshot), change)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest ? loaded.latest.expected_revision + 1 : 0) !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("purchase_revision_conflict")
     }
 
@@ -166,7 +181,7 @@ export class RecordPurchase {
     if (props.change.type === "ordered" && loaded.latest && loaded.recordedAt) {
       approval = ApprovedSubmission.verify({
         submission: props.submission,
-        author: loaded.latest.requested_by,
+        author: loaded.latest.requestedBy,
         submittedAt: loaded.recordedAt,
         procedure: props.procedure,
       })
@@ -182,13 +197,16 @@ export class RecordPurchase {
       }
     }
 
-    const document = PurchaseEntity.noticeDocument(props)
-
-    const purchase = PurchaseEntity.change(loaded.latest, change, {
+    const entry = {
       accountId: props.accountId,
       approval,
-      noticeDigest: document === null ? null : await toSha256Hex(document),
-    })
+      noticeDigest:
+        command.noticeDocument === null ? null : await toSha256Hex(command.noticeDocument),
+    }
+
+    const purchase = loaded.latest
+      ? loaded.latest.change(command, entry)
+      : PurchaseEntity.open(command, entry)
 
     if (purchase instanceof ApplicationError) {
       return purchase
@@ -206,7 +224,7 @@ export class RecordPurchase {
       return new ConflictError("purchase_supplier_outdated")
     }
 
-    if (purchase.contract && !props.isContractActive) {
+    if (props.contract && !props.isContractActive) {
       return new ConflictError("purchase_contract_unavailable")
     }
 

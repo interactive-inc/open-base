@@ -1,11 +1,7 @@
-import type { z } from "zod"
 import { sql, type SQL } from "drizzle-orm"
-import type { appSearch } from "@open-base/core/app/collection/interface/queries/app-search"
-import type {
-  AppDefinition,
-  CollectionDefinition,
-} from "@open-base/core/app/collection/lib/collection-fields"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { AppDefinitionValue } from "@open-base/core/app/collection/domain/values/app-definition.value"
+import type { CollectionDefinitionValue } from "@open-base/core/app/collection/domain/values/collection-definition.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { ActiveEmployeeNames } from "@open-base/core/company/workforce/interface/queries/active-employee-names"
 import {
   collectionEmployeeLinks,
@@ -15,9 +11,19 @@ import {
 } from "@open-base/core/database/schema/app/collection"
 
 type Props = {
-  definition: AppDefinition
-  collection: CollectionDefinition
-  query: z.infer<typeof appSearch>
+  definition: AppDefinitionValue
+  collection: CollectionDefinitionValue
+  query: Readonly<{
+    references?:
+      | readonly Readonly<{
+          field: string
+          display: string
+          contains?: string | undefined
+          order?: "asc" | "desc" | undefined
+        }>[]
+      | undefined
+    sort?: Readonly<{ field: string }> | undefined
+  }>
   employeeDate?: CalendarDate | null
   manager: boolean
 }
@@ -38,7 +44,7 @@ export class ReferenceQuery {
     const seen = new Set<string>()
 
     for (const item of props.query.references ?? []) {
-      const spec = props.collection.fields.find((f) => f.id === item.field)
+      const spec = props.collection.findField(item.field)
 
       if (!spec || (!props.manager && spec.visibility === "managers")) {
         return null
@@ -62,7 +68,7 @@ export class ReferenceQuery {
         from = sql` FROM ${collectionEmployeeLinks} l JOIN app_directory d ON d.organization_id=l.organization_id AND d.id=l.employee_id WHERE ${this.link(item.field)}`
       } else {
         const target = props.definition.collections.find((c) => c.id === spec.target)
-        const label = target?.fields.find((f) => f.id === item.display)
+        const label = target?.findField(item.display)
 
         if (
           !target ||

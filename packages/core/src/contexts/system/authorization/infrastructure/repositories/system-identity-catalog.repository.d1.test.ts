@@ -1,9 +1,11 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-identity-catalog.repository"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { expect, test } from "vitest"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // 認証方式の名前と並ぶ行は ID を変数で渡す。
 const secondIdentity = "874fda28-9acd-46ea-b25a-a8d278d4c5b6"

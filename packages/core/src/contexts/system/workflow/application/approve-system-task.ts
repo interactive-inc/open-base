@@ -1,14 +1,11 @@
+import type { SystemCaseId } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type {
-  SystemWorkflowDecisionResult,
-  SystemWorkflowWriter,
-} from "@open-base/core/system/workflow/lib/system-workflow-writer"
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/services/system-workflow-writer.service"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
-import type { SystemCaseId } from "@open-base/core/system/workflow/lib/system-case"
 
 type Deps = Readonly<{ writer: SystemWorkflowWriter }>
 
@@ -19,7 +16,7 @@ type Props = Readonly<{
   actorAccountId: AccountId
   representedAccountId: AccountId
   delegationId: string | null
-  proposalDigest: ProposalDigest
+  proposalDigest: ProposalDigestValue["value"]
   comment: string | null
   decidedAt: Date
   nextTask: SystemDecisionTaskBundle | null
@@ -34,9 +31,7 @@ export class ApproveSystemTask {
     Object.freeze(this)
   }
 
-  async execute(
-    props: Props,
-  ): Promise<SystemWorkflowDecisionResult | InvalidSystemWorkflowError | Error> {
+  async execute(props: Props): ReturnType<SystemWorkflowWriter["decide"]> {
     const attestation = HumanAttestationEntity.create({
       id: this.c.var.uuid(),
       caseId: props.caseId,

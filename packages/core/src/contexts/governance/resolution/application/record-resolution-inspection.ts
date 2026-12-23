@@ -1,6 +1,7 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ResolutionInspectionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-inspection.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
+import { ResolutionInspectionValue } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResolutionInspectionEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-inspection.entity"
 
@@ -45,19 +46,34 @@ export class RecordResolutionInspection {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "today", "decidedByHuman"])
+    const command = new ResolutionInspectionValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      target: props.target,
+      requester: props.requester,
+      kinds: props.kinds,
+      stated_reason: props.stated_reason,
+      received_on: props.received_on,
+      court_permission: props.court_permission,
+      status: props.status,
+      responded_on: props.responded_on,
+      refusal_reason: props.refusal_reason,
+      note: props.note,
+    })
+
     const loaded = await this.deps.inspectionsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const inspection = ResolutionInspectionEntity.change(loaded.latest, command, {
-      today: props.today,
-      decidedByHuman: props.decidedByHuman,
-    })
+    const context = { today: props.today, decidedByHuman: props.decidedByHuman }
+
+    const inspection = loaded.latest
+      ? loaded.latest.change(command, context)
+      : ResolutionInspectionEntity.open(command, context)
 
     if (inspection instanceof ApplicationError) {
       return inspection

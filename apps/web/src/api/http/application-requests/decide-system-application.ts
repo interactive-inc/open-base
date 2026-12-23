@@ -1,9 +1,10 @@
+import { z } from "zod"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { FindPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-personnel-action-request"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
@@ -34,7 +35,6 @@ import { ApproveSystemTask } from "@open-base/core/system/workflow/application/a
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/reject-system-task"
 import { ReturnSystemTask } from "@open-base/core/system/workflow/application/return-system-task"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/system-decision-target.value"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
@@ -44,7 +44,7 @@ import { parseSystemProcedurePolicy } from "@/api/http/application-templates/par
 import { toProcedureApplicant } from "@/api/http/application-requests/to-procedure-applicant"
 import { executeSystemApplicationErasure } from "@/api/http/application-requests/execute-system-application-erasure"
 
-export const decisionTaskService = new DecisionTaskService()
+const decisionTaskService = new DecisionTaskService()
 
 export async function decideSystemApplication(
   c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication" | "session"> },
@@ -307,7 +307,7 @@ export async function decideSystemApplication(
     }
     if (next !== null) {
       nextTaskGuards = next.guards
-      const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
+      const caseId = z.uuid().brand<"SystemCaseId">().safeParse(proposal.caseId)
       if (!caseId.success) {
         return new UnexpectedError("invalid System Case ID")
       }
@@ -323,7 +323,7 @@ export async function decideSystemApplication(
       nextTask = persistence
     }
   }
-  const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
+  const caseId = z.uuid().brand<"SystemCaseId">().safeParse(proposal.caseId)
   if (!caseId.success) {
     return new UnexpectedError("invalid System Case ID")
   }

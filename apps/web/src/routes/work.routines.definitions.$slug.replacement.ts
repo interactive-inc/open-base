@@ -5,9 +5,13 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
-import { workSlug } from "@/api/http/work/routine-input"
 import { requireRoutinePermission } from "@/api/http/work/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
+
+const workSlug = z
+  .string()
+  .max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 
 const revision = z.number().int().positive().max(2147483647)
 

@@ -6,24 +6,26 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsVehicleRegistered } from "@open-base/core/asset/vehicle/interface/queries/is-vehicle-registered"
-import { DrivingRetentionRule } from "@open-base/core/safety/driving/lib/driving-retention.rule"
+import { DrivingRetentionValue } from "@open-base/core/safety/driving/domain/values/driving-retention.value"
 import { IsDrivingManager } from "@open-base/core/safety/driving/interface/queries/is-driving-manager"
 import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
-import { alcoholCheckInputSchema } from "@/api/http/safety/driving-input"
+import { alcoholCheckInputSchema } from "@/api/http/safety/alcohol-check-input"
 import { RecordAlcoholCheck } from "@open-base/core/safety/driving/application/record-alcohol-check"
 import { AlcoholCheckRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-check.repository"
 
 /** 記録の識別子と運転者で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: catalogQueryShape.id,
+    id: z.uuid().optional(),
     driver_employee_id: z.uuid().lowercase().optional(),
-    history: catalogQueryShape.history,
-    offset: catalogQueryShape.offset,
-    limit: catalogQueryShape.limit,
+    history: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || query.id !== undefined)
 
@@ -58,7 +60,10 @@ export const GET = factory.createHandlers(
     const data = rows.map((row) => ({
       ...row,
       /** 記録を保存する最後の日。 */
-      retain_until: DrivingRetentionRule.drivingRecordRetainUntil("alcohol_check", row.recorded_on),
+      retain_until: new DrivingRetentionValue({
+        target: "alcohol_check",
+        last_recorded_on: row.recorded_on,
+      }).retainUntil,
     }))
     return c.json({
       data,

@@ -1,36 +1,28 @@
-import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
-import type { IncidentReportChange } from "@open-base/core/compliance/incident/domain/values/incident-report-change.value"
-
-type IncidentState = Readonly<{
-  incident: IncidentChange
-  revision: number
-  recordedAt: string
-}>
+import {
+  incidentOf,
+  reportOf,
+  savedIncidentOf,
+  savedReportOf,
+} from "@open-base/core/compliance/incident/test/incident.test-support"
 
 /** 事故の最新の状態。 */
-export function stateOf(incident: IncidentChange): IncidentState {
+export function stateOf(command: ReturnType<typeof incidentOf>) {
+  const incident = savedIncidentOf(command)
   return {
     incident,
-    revision: incident.expected_revision + 1,
+    revision: incident.revision,
     recordedAt: "2027-04-10T01:00:00.000Z",
   }
 }
 
 /** 事故の状態を読む偽物。 */
-export function incidentsOf(incident: IncidentChange | null) {
+export function incidentsOf(incident: ReturnType<typeof incidentOf> | null) {
   return {
     readState: async () => (incident ? stateOf(incident) : null),
   }
 }
 
-/** 保存済みの報告と通知の記録。読み出しと同じ形にする。 */
-export function storedReportOf(report: IncidentReportChange) {
-  const { expected_revision: _, ...rest } = report
-  return {
-    ...rest,
-    record_id: report.id,
-    revision: 1,
-    recorded_at: report.sent_at,
-    actor_account_id: "abababab-abab-4bab-8bab-abababababab",
-  }
+/** 保存済みの報告と通知の記録。期限の計算に使う方だけを持つ。 */
+export function storedReportsOf(reports: ReturnType<typeof reportOf>[]) {
+  return { records: [], reports: reports.map(savedReportOf) }
 }

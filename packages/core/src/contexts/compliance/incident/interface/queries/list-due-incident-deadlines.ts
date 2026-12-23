@@ -1,7 +1,7 @@
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/incident-deadlines"
+import { IncidentDeadlinesValue } from "@open-base/core/compliance/incident/domain/values/incident-deadlines.value"
 
 type Props = Readonly<{
   gdprApplies: boolean
@@ -31,12 +31,12 @@ export class ListDueIncidentDeadlines {
       limit: props.limit,
     })
 
-    const reports = await this.reportsRepository.listFor(incidents.map((incident) => incident.id))
+    const found = await this.reportsRepository.listFor(incidents.map((incident) => incident.id))
 
     const data = incidents.flatMap((incident) => {
-      const computed = new IncidentDeadlines({
+      const computed = new IncidentDeadlinesValue({
         incident,
-        reports: reports.filter((report) => report.incident_id === incident.id),
+        reports: found.reports.filter((report) => report.incidentId === incident.id),
         gdprApplies: props.gdprApplies,
         dateOf: props.dateOf,
       })
@@ -53,8 +53,8 @@ export class ListDueIncidentDeadlines {
           revision: incident.revision,
           title: incident.title,
           kind: incident.kind,
-          discovered_at: incident.discovered_at,
-          assignee_employee_id: incident.assignee_employee_id,
+          discovered_at: incident.discoveredAt,
+          assignee_employee_id: incident.assigneeEmployeeId,
           due,
           deadlines: computed,
         },

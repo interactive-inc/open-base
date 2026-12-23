@@ -1,8 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  ResealHealthRecords,
-  type HealthResealActor,
-} from "@open-base/core/safety/health/application/reseal-health-records"
+import { ResealHealthRecords } from "@open-base/core/safety/health/application/reseal-health-records"
 import { HealthRecordResealAdapter } from "@open-base/core/safety/health/infrastructure/adapters/health-record-reseal.adapter"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 
@@ -30,7 +27,10 @@ export class HealthRecordReseal {
     return this.records.count(keyId)
   }
 
-  reseal(input: Readonly<{ fromKeyId: number; limit: number }>, actor: HealthResealActor) {
+  reseal(
+    input: Readonly<{ fromKeyId: number; limit: number }>,
+    actor: Parameters<ResealHealthRecords["execute"]>[0]["actor"],
+  ) {
     return this.operation.execute({ ...input, actor })
   }
 }

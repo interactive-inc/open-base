@@ -1,6 +1,6 @@
 import type { Bindings } from "@/bindings"
 import { app } from "@/api/app"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { withOrganizationSubject } from "@tests/external-subject"

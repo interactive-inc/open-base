@@ -3,19 +3,37 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { invoicePaymentRevisions as payments } from "@open-base/core/database/schema/accounting/invoice"
-import {
-  invoicePaymentSnapshotSchema,
-  type InvoicePaymentEntity,
-  type InvoicePaymentSnapshot,
-} from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
+import { z } from "zod"
+import { omitKeys } from "@open-base/core/lib/utils"
+import { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
+import { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import type { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: payments, target: "invoice_payment" }
-const parse = (row: { snapshot_json: string }) =>
-  invoicePaymentSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  counterparty: z.strictObject({ id: z.string(), revision: z.number(), name: z.string() }),
+  received_on: z.string(),
+  amount_minor: z.number(),
+  method: z.enum(["bank_transfer", "cash", "other"]),
+  reference: z.string().nullable(),
+  allocations: z.array(z.strictObject({ invoice_id: z.string(), amount_minor: z.number() })),
+  status: z.enum(["active", "voided"]),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("recorded") }),
+    z.strictObject({ type: z.literal("reallocated") }),
+    z.strictObject({ type: z.literal("voided") }),
+  ]),
+  reason: z.string(),
+  allocated_minor: z.number(),
+  unapplied_minor: z.number(),
+})
 
 /** データベースのtriggerが拒否した理由。同時の消し込みの競合で、事前の確認をすり抜けたもの。 */
 const TRIGGER_FAILURES = [
@@ -55,7 +73,7 @@ export class InvoicePaymentRepository {
           ]),
     ]
 
-    return this.c.var.revisions.read<InvoicePaymentSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -74,10 +92,8 @@ export class InvoicePaymentRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      latest: loaded.current ? this.parse(loaded.current) : null,
     }
   }
 
@@ -86,9 +102,6 @@ export class InvoicePaymentRepository {
    * 請求書の残りを超える消し込みと、交付していない請求書への消し込みをデータベースでも拒否する。
    */
   private statements(entity: InvoicePaymentEntity, key: string) {
-    const snapshot = entity.toSnapshot()
-    const revision = snapshot.expected_revision + 1
-
     const columns = [
       payments.recordId,
       payments.revision,
@@ -100,13 +113,13 @@ export class InvoicePaymentRepository {
     ].map((column) => sql.identifier(column.name))
 
     const values = [
-      snapshot.id,
-      revision,
+      entity.id,
+      entity.revision,
       this.c.var.revisions.access.accountId,
       this.c.var.revisions.access.requestId,
       key,
       this.c.var.revisions.access.now.toISOString(),
-      JSON.stringify(snapshot),
+      JSON.stringify(this.toRow(entity)),
     ]
 
     const insert = toD1Statement(
@@ -120,7 +133,7 @@ export class InvoicePaymentRepository {
     return [
       ...this.c.var.revisions.access.guards,
       insert,
-      ...this.c.var.revisions.access.audit(storage.target, snapshot.id, revision),
+      ...this.c.var.revisions.access.audit(storage.target, entity.id, entity.revision),
     ]
   }
 
@@ -130,9 +143,6 @@ export class InvoicePaymentRepository {
     key: string,
     journal: ReturnType<InvoiceJournal["payment"]> | null,
   ) {
-    const snapshot = entity.toSnapshot()
-    const revision = snapshot.expected_revision + 1
-
     const prepared = journal ? await new JournalDrafts(this.c).prepare(journal, key) : null
 
     if (prepared instanceof ApplicationError) {
@@ -142,7 +152,7 @@ export class InvoicePaymentRepository {
     try {
       await this.c.env.DB.batch([...this.statements(entity, key), ...(prepared?.statements ?? [])])
 
-      return { id: snapshot.id, revision }
+      return { id: entity.id, revision: entity.revision }
     } catch (error) {
       const replay = toD1Statement(
         this.c.env.DB,
@@ -172,7 +182,7 @@ export class InvoicePaymentRepository {
       const prior = result?.results[0]
 
       if (prior) {
-        return prior.snapshot_json === JSON.stringify(snapshot)
+        return prior.snapshot_json === JSON.stringify(this.toRow(entity))
           ? { id: prior.record_id, revision: prior.revision }
           : new ConflictError("idempotency_key_reused")
       }
@@ -190,5 +200,38 @@ export class InvoicePaymentRepository {
 
       throw error
     }
+  }
+
+  private toRow(entity: InvoicePaymentEntity) {
+    return {
+      id: entity.version.id,
+      expected_revision: entity.version.expected_revision,
+      counterparty: entity.version.counterparty,
+      received_on: entity.version.received_on,
+      amount_minor: entity.version.amount_minor,
+      method: entity.version.method,
+      reference: entity.version.reference,
+      allocations: entity.version.allocations,
+      status: entity.version.status,
+      change: entity.version.change,
+      reason: entity.version.reason,
+      allocated_minor: entity.version.allocatedMinor,
+      unapplied_minor: entity.version.unappliedMinor,
+    }
+  }
+
+  /** 保存したJSONから版を組み立てる。消し込みの合計は版から決まるので、食い違う行は壊れた記録として断る。 */
+  private parse(stored: Readonly<{ snapshot_json: string }>) {
+    const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
+    const command = new PaymentChangeValue(omitKeys(row, ["allocated_minor", "unapplied_minor"]))
+
+    if (
+      row.allocated_minor !== command.allocatedMinor ||
+      row.unapplied_minor !== command.unappliedMinor
+    ) {
+      throw new Error("inconsistent invoice payment")
+    }
+
+    return new InvoicePaymentEntity({ version: command })
   }
 }

@@ -1,5 +1,4 @@
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { requireIssuedSystemSession } from "@tests/system/require-issued-system-session.test-support"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
@@ -14,6 +13,9 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
 const accountId = zAccountId.parse("bef4604e-c494-4c4b-a921-b479186557c2")

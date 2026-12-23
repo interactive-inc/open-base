@@ -1,12 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { CompanyGovernanceAuthorityCandidate } from "@open-base/core/company/organization/domain/services/company-governance-authority.service"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 
 type Props = Readonly<{
-  candidates: ReadonlyArray<CompanyGovernanceAuthorityCandidate>
+  candidates: ReadonlyArray<Readonly<{ employeeId: string; accountId: string }>>
   asOf: CalendarDate
   resolvedAt: Date
 }>
@@ -36,7 +35,7 @@ export class CompanyDecisionParticipantsAdapter {
       var: { ...this.c.var, now: () => input.resolvedAt },
     }).resolveMany(
       input.candidates.map((candidate) =>
-        restoreOpaqueWorkforceId("employee", candidate.employeeId),
+        WorkforceIdValue.restoreOpaque("employee", candidate.employeeId),
       ),
       input.asOf,
     )
@@ -50,7 +49,7 @@ export class CompanyDecisionParticipantsAdapter {
         return new Error("public Company authority does not match the canonical Account link")
       }
 
-      const access = accesses.get(restoreOpaqueWorkforceId("employee", candidate.employeeId))
+      const access = accesses.get(WorkforceIdValue.restoreOpaque("employee", candidate.employeeId))
 
       if (access === undefined || access === null || access.status !== "ACTIVE") {
         return new Error("Company decision participant is inactive")

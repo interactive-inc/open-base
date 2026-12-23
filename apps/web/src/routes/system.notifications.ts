@@ -7,9 +7,9 @@ import {
   SystemNotificationUnavailableError,
 } from "@/api/http/system/errors"
 import { PublishSystemNotification } from "@open-base/core/system/notification/application/publish-system-notification"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { notificationSourceReferenceSchema } from "@open-base/core/system/notification/lib/notification-reference"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
+import { notificationKindInputSchema } from "@/api/http/notifications/notification-kind-input"
+import { notificationReferenceInputSchema } from "@/api/http/notifications/notification-reference-input"
 import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notification-delivery-batch.value"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
@@ -19,6 +19,8 @@ import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-sy
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization authenticated - 自分のAccount Deliveryだけを読む
 export const GET = systemFactory.createHandlers(
@@ -83,27 +85,12 @@ export const POST = systemFactory.createHandlers(
         .array(z.string().min(1).max(255).brand<"AccountId">())
         .min(1)
         .max(100),
-      kind: z
-        .string()
-        .min(3)
-        .max(100)
-        .regex(/^[a-z][a-z0-9_-]{0,62}:[a-z][a-z0-9_-]*(?:[.:][a-z][a-z0-9_-]*)*$/u),
+      kind: notificationKindInputSchema,
       title: z.string().min(1).max(200),
       body: z.string().min(1).max(10_000).nullable().default(null),
-      source: z
-        .object({
-          type: z
-            .string()
-            .min(3)
-            .max(100)
-            .regex(/^[a-z][a-z0-9_-]{0,62}:[a-z][a-z0-9_-]*(?:[.:][a-z][a-z0-9_-]*)*$/u),
-          id: z.string().min(1).max(512),
-        })
-        .strict()
-        .nullable()
-        .default(null),
-      action: notificationSourceReferenceSchema.nullable().default(null),
-      resource_scope: notificationSourceReferenceSchema.nullable().default(null),
+      source: notificationReferenceInputSchema.nullable().default(null),
+      action: notificationReferenceInputSchema.nullable().default(null),
+      resource_scope: notificationReferenceInputSchema.nullable().default(null),
       priority: z.enum(["low", "normal", "high", "critical"]).default("normal"),
     }),
   ),

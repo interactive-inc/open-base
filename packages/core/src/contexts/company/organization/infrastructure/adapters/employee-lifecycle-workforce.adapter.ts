@@ -1,18 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadWorkforceBaselineStates } from "@open-base/core/company/workforce/interface/operations/read-workforce-baseline-states"
-import type {
-  WorkforceLifecycleReadPort,
-  WorkforceLifecycleReadPortResult,
-} from "@open-base/core/company/workforce/interface/ports/lifecycle-read"
-import { workforceSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { AttachOrganizationPeriods } from "@open-base/core/company/organization/interface/queries/attach-organization-periods"
-import type {
-  OrgAssignmentProjectionRow,
-  OrgResponsibilityProjectionRow,
-} from "@open-base/core/company/organization/interface/queries/utils"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { sql } from "drizzle-orm"
 import {
@@ -20,28 +10,23 @@ import {
   organizationResponsibilityPeriodVersions,
 } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { WorkforceScheduleValue } from "@open-base/core/company/workforce/domain/values/workforce-schedule.value"
+import { LatestLifecycleScheduleValue } from "@open-base/core/company/workforce/domain/values/latest-lifecycle-schedule.value"
 
-type AssignmentRow = Omit<OrgAssignmentProjectionRow, "isVoid"> & Readonly<{ isVoid: number }>
-type ResponsibilityRow = Omit<OrgResponsibilityProjectionRow, "isVoid"> &
-  Readonly<{ isVoid: number }>
+type PeriodRows = Parameters<AttachOrganizationPeriods["execute"]>[0]
 
-function emptySchedule(employeeId: EmployeeId): WorkforceLifecycleSchedule {
-  return {
-    employeeId,
-    employments: [],
-    statuses: [],
-    assignments: [],
-    responsibilities: [],
-  }
-}
-
-/** open-baseのD1 lifecycle tablesを共通Workforce Application portへ接続する。 */
-export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleReadPort {
+/** 一人の従業員の雇用、状態、所属、責任を、保存した台帳から一つの履歴に組み立てる。 */
+export class EmployeeLifecycleWorkforceAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async findByEmployeeId(employeeId: EmployeeId): Promise<WorkforceLifecycleReadPortResult> {
+  async findByEmployeeId(
+    employeeId: EmployeeId,
+  ): Promise<
+    | Readonly<{ ok: true; schedule: WorkforceScheduleValue | null }>
+    | Readonly<{ ok: false; cause: unknown }>
+  > {
     try {
       const exists = await toD1Statement(
         this.c.env.DB,
@@ -70,7 +55,7 @@ export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleRead
              FROM ${organizationAssignmentPeriodVersions}
              WHERE employee_id = ${employeeId}
              ORDER BY period_id, revision`,
-        ).all<AssignmentRow>(),
+        ).all<PeriodRows["assignmentRows"][number]>(),
         toD1Statement(
           this.c.env.DB,
           sql`SELECT period_id AS periodId, revision, employment_id AS employmentId,
@@ -81,7 +66,7 @@ export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleRead
              FROM ${organizationResponsibilityPeriodVersions}
              WHERE employee_id = ${employeeId}
              ORDER BY period_id, revision`,
-        ).all<ResponsibilityRow>(),
+        ).all<PeriodRows["responsibilityRows"][number]>(),
         new ReadWorkforceBaselineStates(this.c).execute(),
       ])
 
@@ -89,27 +74,24 @@ export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleRead
       const responsibilities = results2[1]
       const baselineStates = results2[2]
 
-      const baseSchedule =
-        workforceSchedule.workforceScheduleFromLifecycle([source])[0] ?? emptySchedule(employeeId)
+      const base = new LatestLifecycleScheduleValue(source).toWorkforceSchedules()[0]
 
-      const schedule = new AttachOrganizationPeriods().execute({
-        schedules: [
-          {
-            ...baseSchedule,
-            baselineState: baselineStates.get(employeeId),
-          },
-        ],
-        assignmentRows: assignments.results.map((row) => ({ ...row, isVoid: row.isVoid === 1 })),
-        responsibilityRows: responsibilities.results.map((row) => ({
-          ...row,
-          isVoid: row.isVoid === 1,
-        })),
-      })[0]
+      const schedule = new WorkforceScheduleValue({
+        employeeId: base?.employeeId ?? employeeId,
+        baselineState: baselineStates.get(employeeId),
+        employments: base?.employments ?? [],
+        statuses: base?.statuses ?? [],
+        assignments: [],
+        responsibilities: [],
+      })
 
-      return {
-        ok: true,
-        schedule: schedule ?? emptySchedule(employeeId),
-      }
+      const attached = new AttachOrganizationPeriods().execute({
+        schedules: [schedule],
+        assignmentRows: assignments.results,
+        responsibilityRows: responsibilities.results,
+      })
+
+      return { ok: true, schedule: attached[0] ?? schedule }
     } catch (cause) {
       return { ok: false, cause }
     }

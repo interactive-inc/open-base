@@ -4,7 +4,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { ResolveBearerPrincipal } from "@open-base/core/system/authorization/interface/queries/resolve-bearer-principal"
 import { readBearerAuthorization } from "@/api/http/system/bearer-authorization"
 import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-service-binding-account-channel"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import type { Context } from "hono"
 
 const INVALID_TOKEN_MESSAGE = "invalid token"

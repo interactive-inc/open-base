@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TaxProfileRepository } from "@open-base/core/accounting/tax/infrastructure/repositories/tax-profile.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import { TaxProfileEntity } from "@open-base/core/accounting/tax/domain/entities/tax-profile.entity"
+import { TaxProfileChangeValue } from "@open-base/core/accounting/tax/domain/values/tax-profile-change.value"
 
 type Deps = Readonly<{
   taxProfileRepository: TaxProfileRepository
@@ -49,18 +50,29 @@ export class RecordTaxProfile {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "isCounterpartyCurrent"])
+    const command = new TaxProfileChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      subject: props.subject,
+      taxable: props.taxable,
+      registrations: props.registrations,
+      confirmation: props.confirmation,
+      invoice_rounding: props.invoice_rounding,
+      status: props.status,
+      change: props.change,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.taxProfileRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["subject_key"])
-
-      return sameJson(stored, command)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const profile = TaxProfileEntity.change(loaded.latest, command)
+    const profile = loaded.latest ? loaded.latest.change(command) : TaxProfileEntity.open(command)
 
     if (profile instanceof ApplicationError) {
       return profile

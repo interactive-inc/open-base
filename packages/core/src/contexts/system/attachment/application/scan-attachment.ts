@@ -1,11 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/attachment-kek-registry"
-import { decryptAttachment } from "@open-base/core/system/attachment/lib/decrypt-attachment"
-import { toSha256Hex } from "@open-base/core/system/attachment/lib/to-sha256-hex"
-import type { AttachmentScan } from "@open-base/core/system/attachment/lib/attachment-scan"
+import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
+import type { AttachmentScanEntity } from "@open-base/core/system/attachment/domain/entities/attachment-scan.entity"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/lib/attachment-content-scanner"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
+import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
 import type { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import type { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-scan.adapter"
@@ -16,9 +13,15 @@ type Deps = Readonly<{
   objects: AttachmentObjectAdapter
 }>
 
+/** 配備の添付の保存先、鍵を包む鍵、検査器。保存先と鍵が未設定なら添付を扱わない。 */
+type AttachmentStorage = Readonly<{
+  var?: Readonly<{ attachmentScanner?: AttachmentContentScanner }>
+  env: Readonly<{ ATTACHMENTS?: R2Bucket; ATTACHMENT_KEKS?: string }>
+}>
+
 type Props = Readonly<{
   /** 配備の保存先、鍵、検査器。 */
-  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
+  storage: AttachmentStorage
   attachmentId: string
   now: Date
 }>
@@ -36,7 +39,7 @@ export class ScanAttachment {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<AttachmentScan | SystemAttachmentError> {
+  async execute(props: Props): Promise<AttachmentScanEntity | SystemAttachmentError> {
     if (props.storage.var?.attachmentScanner === undefined) {
       return new SystemAttachmentError(
         "unavailable",
@@ -98,7 +101,7 @@ export class ScanAttachment {
       return pending
     }
 
-    const registry = AttachmentKekRegistry.fromEnv(props.storage.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistryValue.fromEnv(props.storage.env.ATTACHMENT_KEKS)
 
     if (registry instanceof Error) {
       return ScanAttachment.unavailable(registry)
@@ -116,34 +119,20 @@ export class ScanAttachment {
       return ScanAttachment.unavailable(ciphertext)
     }
 
-    const content = await decryptAttachment(
-      ciphertext,
-      {
-        wrappedDek: row.wrappedDek,
-        wrappedDekIv: row.wrappedDekIv,
-        contentIv: row.contentIv,
-        kekVersion: row.kekVersion,
-      },
-      kek,
-    )
+    const content = await kek.decrypt(ciphertext, {
+      wrappedDek: row.wrappedDek,
+      wrappedDekIv: row.wrappedDekIv,
+      contentIv: row.contentIv,
+      plaintextSha256: row.plaintextSha256,
+      byteSize: row.byteSize,
+    })
 
     if (content instanceof Error) {
-      return ScanAttachment.unavailable(content)
-    }
-
-    if (
-      content.byteLength !== row.byteSize ||
-      (await toSha256Hex(content)) !== row.plaintextSha256
-    ) {
-      return new SystemAttachmentError(
-        "unprocessable",
-        "attachment_integrity_mismatch",
-        "添付の内容がメタデータと一致しません",
-      )
+      return content
     }
 
     return scans.record({
-      scan: props.storage,
+      scanner: props.storage.var.attachmentScanner,
       pending,
       content: {
         attachmentId: row.id,

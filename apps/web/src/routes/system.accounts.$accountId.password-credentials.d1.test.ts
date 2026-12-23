@@ -1,10 +1,8 @@
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemHTTPException } from "@/api/http/system/errors"
 import { PATCH } from "@/routes/system.accounts.$accountId.password-credentials"
 import { systemFactory } from "@/api/http/system/system-factory"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
-import { verifyPassword } from "@open-base/core/system/identity/lib/verify-password"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { requireIssuedSystemSession } from "@tests/system/require-issued-system-session.test-support"
@@ -12,6 +10,9 @@ import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.t
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { expect, test } from "vitest"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const actorAccountId = zAccountId.parse(testAccountId("password-reset-actor"))
 const targetAccountId = zAccountId.parse(testAccountId("password-reset-target"))
@@ -148,7 +149,7 @@ for (const failsDeletion of [false, true]) {
 }
 
 async function seedIdentities(database: D1Database) {
-  const oldHash = await hashPassword(oldPassword, pepper)
+  const oldHash = (await PasswordHashValue.derive(oldPassword, pepper)).value
   for (const state of ["first", "second", "pending", "revoked"]) {
     const identityId = testLiteralId(`password-reset-${state}`)
     await database
@@ -215,8 +216,12 @@ test("管理者の再設定は有効なpassword Identity全件の旧パスワー
       expect(credential).toEqual({ password_hash: oldHash, changed_at: 0 })
       continue
     }
-    expect(await verifyPassword(newPassword, credential.password_hash, pepper)).toBe(true)
-    expect(await verifyPassword(oldPassword, credential.password_hash, pepper)).toBe(false)
+    expect(
+      await new PasswordHashValue({ value: credential.password_hash }).verify(newPassword, pepper),
+    ).toBe(true)
+    expect(
+      await new PasswordHashValue({ value: credential.password_hash }).verify(oldPassword, pepper),
+    ).toBe(false)
     expect(credential.changed_at).toBe(now.getTime())
   }
   expect(

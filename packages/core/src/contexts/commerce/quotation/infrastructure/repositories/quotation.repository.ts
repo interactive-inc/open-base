@@ -3,84 +3,43 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation"
 import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { z } from "zod"
 
-const text = z.string().trim().min(1).max(200)
-
-const revision = z.number().int().min(1).max(2147483647)
-
-const money = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-
-const line = z
-  .strictObject({
-    offering_id: z.uuid(),
-    offering_revision: revision,
-    offering_name: text,
-    quantity: z.number().int().positive().max(1000000),
-    unit_minor: money,
-    discount_minor: money,
-  })
-  .refine(
-    (item) =>
-      Number.isSafeInteger(item.quantity * item.unit_minor) &&
-      item.quantity * item.unit_minor >= item.discount_minor,
-    "invalid line amount",
-  )
-
-/** 保存した見積の版。 */
-const snapshotSchema = z
-  .strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: z.number().int().min(0).max(2147483646),
-    name: text,
-    opportunity_id: z.uuid(),
-    customer_id: z.uuid(),
-    customer_revision: revision,
-    customer_name: text,
-    currency: z.string().regex(/^[A-Z]{3}$/),
-    valid_through: z.iso.date(),
-    lines: z.array(line).min(1).max(50),
-    total_minor: money,
-    terms: z.string().trim().min(1).max(2000),
-    status: z.enum(["draft", "submitted", "withdrawn"]),
-    reason: z.string().trim().min(1).max(1000),
-  })
-  .refine(
-    (quote) =>
-      quote.lines.reduce(
-        (sum, item) => sum + (item.quantity * item.unit_minor - item.discount_minor),
-        0,
-      ) === quote.total_minor,
-    "quotation total mismatch",
-  )
-
-type QuotationSnapshot = z.infer<typeof snapshotSchema>
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  name: z.string(),
+  opportunity_id: z.string(),
+  customer_id: z.string(),
+  customer_revision: z.number(),
+  customer_name: z.string(),
+  currency: z.string(),
+  valid_through: z.string(),
+  lines: z.array(
+    z.strictObject({
+      offering_id: z.string(),
+      offering_revision: z.number(),
+      offering_name: z.string(),
+      quantity: z.number(),
+      unit_minor: z.number(),
+      discount_minor: z.number(),
+    }),
+  ),
+  total_minor: z.number(),
+  terms: z.string(),
+  status: z.enum(["draft", "submitted", "withdrawn"]),
+  reason: z.string(),
+})
 
 const storage = { table: quotationCatalogRevisions, target: "quotation" }
-export class QuotationRepository {
-  static revisionOf(entity: QuotationEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      name: entity.name,
-      opportunity_id: entity.opportunityId,
-      customer_id: entity.customerId,
-      customer_revision: entity.customerRevision,
-      customer_name: entity.customerName,
-      currency: entity.currency,
-      valid_through: entity.validThrough,
-      lines: entity.lines,
-      total_minor: entity.totalMinor,
-      terms: entity.terms,
-      status: entity.status,
-      reason: entity.reason,
-    }
-  }
 
+export class QuotationRepository {
   constructor(private readonly c: Context) {}
   async list(query: CatalogQuery) {
-    const rows = await this.c.var.revisions.read<QuotationSnapshot>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(snapshot_json,'$.opportunity_id')=${search}`,
@@ -97,12 +56,9 @@ export class QuotationRepository {
         "request_id",
       ])
 
-      const command = snapshotSchema.parse({
-        ...snapshot,
-        expected_revision: row.revision - 1,
-      })
+      const quotation = this.restore({ ...snapshot, expected_revision: row.revision - 1 })
 
-      return { ...row, approval_payload: QuotationEntity.approvalPayload(command) }
+      return { ...row, approval_payload: quotation.approvalPayload }
     })
   }
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */
@@ -114,19 +70,38 @@ export class QuotationRepository {
     })
 
     return {
-      replay: loaded.replay ? this.restore(loaded.replay.snapshot_json) : null,
-      latest: loaded.current ? this.restore(loaded.current.snapshot_json) : null,
+      replay: loaded.replay ? this.restore(JSON.parse(loaded.replay.snapshot_json)) : null,
+      latest: loaded.current ? this.restore(JSON.parse(loaded.current.snapshot_json)) : null,
     }
   }
 
   save(quotation: QuotationEntity, key: string) {
     return this.c.var.revisions.save(storage, {
-      command: QuotationRepository.revisionOf(quotation),
+      command: this.toRow(quotation),
       key,
     })
   }
 
-  private restore(json: string): QuotationSnapshot {
-    return snapshotSchema.parse(JSON.parse(json))
+  private toRow(quotation: QuotationEntity): z.infer<typeof rowSchema> {
+    return {
+      id: quotation.id,
+      expected_revision: quotation.version.expected_revision,
+      name: quotation.version.name,
+      opportunity_id: quotation.version.opportunity_id,
+      customer_id: quotation.version.customer_id,
+      customer_revision: quotation.version.customer_revision,
+      customer_name: quotation.version.customer_name,
+      currency: quotation.version.currency,
+      valid_through: quotation.version.valid_through,
+      lines: quotation.version.lines,
+      total_minor: quotation.version.total_minor,
+      terms: quotation.version.terms,
+      status: quotation.version.status,
+      reason: quotation.version.reason,
+    }
+  }
+
+  private restore(stored: unknown) {
+    return new QuotationEntity({ version: new QuotationChangeValue(rowSchema.parse(stored)) })
   }
 }

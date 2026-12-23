@@ -1,3 +1,4 @@
+import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { factory } from "@/api/http/factory"
@@ -5,11 +6,13 @@ import { zValidator } from "@hono/zod-validator"
 import { HTTPException } from "hono/http-exception"
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { reviewCycleResponse } from "@/api/http/talent/review-cycle-response"
 import { reviewContext } from "@/api/http/talent/review-context"
-import { cycleParams } from "@/api/http/talent/review-input.schema"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
-import { procedureKeySchema } from "@open-base/core/system/workflow/lib/procedure-key"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { z } from "zod"
+
+const cycleParams = z.strictObject({ cycle: z.uuid() })
 
 // @authorization permission - 現在の閲覧権限と在籍を確認し、固定した承認規程を開示する
 export const GET = factory.createHandlers(zValidator("param", cycleParams), async (c) => {
@@ -31,7 +34,7 @@ export const GET = factory.createHandlers(zValidator("param", cycleParams), asyn
   const readProcedure = new ReadSystemProcedure(c)
   const definitions = await Promise.all(
     [cycle.goalsProcedureKey, cycle.evaluationProcedureKey].map((key) =>
-      readProcedure.execute({ key: procedureKeySchema.parse(key) }),
+      readProcedure.execute({ key: new ProcedureKeyValue({ value: key }).value }),
     ),
   )
   const workflows = definitions.map((definition) => {
@@ -46,15 +49,7 @@ export const GET = factory.createHandlers(zValidator("param", cycleParams), asyn
   })
   await context.env.DB.batch(access.guards)
   const result = {
-    id: cycle.id,
-    name: cycle.name,
-    starts_on: cycle.startsOn,
-    ends_on: cycle.endsOn,
-    evaluation_policy: cycle.evaluationPolicy,
-    goals_procedure_key: cycle.goalsProcedureKey,
-    evaluation_procedure_key: cycle.evaluationProcedureKey,
-    created_by_account_id: cycle.createdByAccountId,
-    created_at: cycle.createdAt,
+    ...reviewCycleResponse(cycle),
     goal_approval: workflows[0],
     evaluation_approval: workflows[1],
   }

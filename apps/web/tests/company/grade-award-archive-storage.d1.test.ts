@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("保全記録の所属・参照先と不変性をDBで強制し、元台帳がなくても原記録を保持する", async () => {
   const db = await createLocalD1Database()
@@ -22,7 +22,7 @@ test("保全記録の所属・参照先と不変性をDBで強制し、元台帳
       .prepare(`INSERT INTO company_grade_award_archives
     (organization_id, command_id, employee_id, fingerprint, actor_account_id, reason, observed_on,
      observed_company_revision, snapshot_digest, source_json, recorded_at) VALUES
-    ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'archive:one', '9e174baf-3240-4253-9cba-16bc3e431cca', ?1, 'a63d1b89-54f5-4001-8ed7-f2077c91340d', 'Preserve original records',
+    ('${CompanyOrganizationIdValue.DEFAULT}', 'archive:one', '9e174baf-3240-4253-9cba-16bc3e431cca', ?1, 'a63d1b89-54f5-4001-8ed7-f2077c91340d', 'Preserve original records',
     '2030-01-01', 8, ?1, ?2, 1)`)
       .bind("a".repeat(64), sourceJson)
   await insert().run()

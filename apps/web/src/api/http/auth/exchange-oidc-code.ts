@@ -1,6 +1,8 @@
 import { z } from "zod"
-import type { OidcConfiguration } from "./read-oidc-configuration.ts"
-import type { OidcProviderMetadata, ProviderFetch } from "./oidc-provider.ts"
+import type { OidcConfiguration } from "./oidc-configuration.ts"
+import type { OidcProviderMetadata } from "./oidc-provider-metadata.ts"
+
+type ProviderFetch = (url: string, init: RequestInit) => Promise<Response>
 
 /** 認可codeをPKCEのverifierと一緒にID tokenへ交換する。 */
 export async function exchangeOidcCode(

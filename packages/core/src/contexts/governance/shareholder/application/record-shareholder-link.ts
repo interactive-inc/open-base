@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
 import type { ShareholderLinkRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-link.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ShareholderLinkValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-link.value"
 import { ShareholderLinkEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-link.entity"
 
 type Deps = Readonly<{
@@ -40,12 +41,20 @@ export class RecordShareholderLink {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "decidedByHuman", "isSubjectKnown"])
+    const command = new ShareholderLinkValue({
+      shareholder_id: props.shareholder_id,
+      expected_revision: props.expected_revision,
+      subject: props.subject,
+      evidence: props.evidence,
+      evidence_note: props.evidence_note,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.linksRepository.load(props.shareholder_id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: props.shareholder_id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -53,19 +62,21 @@ export class RecordShareholderLink {
       return new NotFoundError("shareholder_not_found")
     }
 
-    const link = ShareholderLinkEntity.change(loaded.latest, command, {
-      decidedByHuman: props.decidedByHuman,
-    })
+    const context = { decidedByHuman: props.decidedByHuman }
+
+    const link = loaded.latest
+      ? loaded.latest.change(command, context)
+      : ShareholderLinkEntity.open(command, context)
 
     if (link instanceof ApplicationError) {
       return link
     }
 
-    if (link.subject?.type === "person" && !props.isSubjectKnown) {
+    if (command.subject?.type === "person" && !props.isSubjectKnown) {
       return new NotFoundError("person_not_found")
     }
 
-    if (link.subject?.type === "organization" && !props.isSubjectKnown) {
+    if (command.subject?.type === "organization" && !props.isSubjectKnown) {
       return new NotFoundError("organization_not_found")
     }
 

@@ -1,14 +1,13 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { attachmentPreservationFields } from "@open-base/core/system/attachment/lib/attachment-preservation"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
+import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 
 /** 入口が確かめた権限と再認証の証明。参照と保存のたびに、同じバッチで先に検査し直す。 */
-export type AttachmentPreservationAuthorization = Readonly<{
+type Authorization = Readonly<{
   assertions: ReadonlyArray<D1PreparedStatement>
 }>
 
@@ -29,7 +28,7 @@ export class AttachmentPreservationRepository {
   }
 
   async find(
-    authorization: AttachmentPreservationAuthorization,
+    authorization: Authorization,
     id: string,
   ): Promise<AttachmentPreservationEntity | null | Error> {
     const rows = await this.read(
@@ -44,7 +43,7 @@ export class AttachmentPreservationRepository {
   }
 
   async findMany(
-    authorization: AttachmentPreservationAuthorization,
+    authorization: Authorization,
     attachmentId: string,
     afterId: string,
     limit: number,
@@ -60,7 +59,7 @@ export class AttachmentPreservationRepository {
   }
 
   private async read(
-    authorization: AttachmentPreservationAuthorization,
+    authorization: Authorization,
     statement: D1PreparedStatement,
   ): Promise<ReadonlyArray<AttachmentPreservationEntity> | Error> {
     try {
@@ -95,25 +94,23 @@ export class AttachmentPreservationRepository {
   }
 
   prepareWrite(
-    authorization: AttachmentPreservationAuthorization,
+    authorization: Authorization,
     entity: Omit<AttachmentPreservationEntity, "audit" | "matchesCreation" | "lift">,
-    audit: SystemAuditEventProps,
+    audit: SystemAuditEventValue,
   ): ReadonlyArray<D1PreparedStatement> {
-    const value = attachmentPreservationFields(entity)
-
     const statement =
-      value.release === null
+      entity.release === null
         ? toD1Statement(
             this.c.env.DB,
             sql`INSERT INTO system_attachment_preservations
         (id, attachment_id, plaintext_sha256, kind, retain_until, reason, created_by_account_id, created_at, created_audit_event_id, revision)
-        VALUES (${value.id}, ${value.attachmentId}, ${value.sha256}, ${value.kind}, ${value.retainUntil === null ? null : Date.parse(value.retainUntil)}, ${value.reason}, ${value.actorAccountId}, ${Date.parse(value.createdAt)}, ${value.auditEventId}, 1)`,
+        VALUES (${entity.id}, ${entity.attachmentId}, ${entity.sha256}, ${entity.kind}, ${entity.retainUntil === null ? null : Date.parse(entity.retainUntil)}, ${entity.reason}, ${entity.actorAccountId}, ${Date.parse(entity.createdAt)}, ${entity.auditEventId}, 1)`,
           )
         : toD1Statement(
             this.c.env.DB,
             sql`UPDATE system_attachment_preservations SET revision = 2,
-        release_operation_id = ${value.release.operationId}, released_by_account_id = ${value.release.actorAccountId}, released_at = ${Date.parse(value.release.at)}, release_reason = ${value.release.reason},
-        release_audit_event_id = ${value.release.auditEventId} WHERE id = ${value.id} AND revision = 1 AND kind = 'hold'`,
+        release_operation_id = ${entity.release.operationId}, released_by_account_id = ${entity.release.actorAccountId}, released_at = ${Date.parse(entity.release.at)}, release_reason = ${entity.release.reason},
+        release_audit_event_id = ${entity.release.auditEventId} WHERE id = ${entity.id} AND revision = 1 AND kind = 'hold'`,
           )
 
     return [
@@ -129,9 +126,9 @@ export class AttachmentPreservationRepository {
   }
 
   async write(
-    authorization: AttachmentPreservationAuthorization,
+    authorization: Authorization,
     entity: AttachmentPreservationEntity,
-    audit: SystemAuditEventProps,
+    audit: SystemAuditEventValue,
   ): Promise<"written" | Error> {
     try {
       const statements = [...this.prepareWrite(authorization, entity, audit)]

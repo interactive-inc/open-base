@@ -5,7 +5,7 @@ import { toCompanyActorGrants } from "@/api/http/company/to-company-actor-grants
 import { ApplyOrganizationChange } from "@open-base/core/company/change/application/apply-organization-change"
 import { CreateAccountEmployeeLinks } from "@open-base/core/company/change/application/create-account-employee-links"
 import { CreateEmployees } from "@open-base/core/company/change/application/create-employees"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { toCompanyPersonnelSession } from "@/api/http/company/to-company-personnel-session"
@@ -24,7 +24,7 @@ function toActor(granted: ReadonlyArray<string>): CompanyActorValue {
   return CompanyActorValue.restore({
     accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
     employeeId: "b4b9edaa-1e08-46d5-b0bc-1798cc369fd1",
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: grants.capabilities,
     permissions: grants.permissions,
   })
@@ -52,7 +52,7 @@ const organizationUnitChange = {
   recordedAt: 1,
   resources: [
     {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "organization-unit" as const,
       id: "organization-unit-period:root",
       revision: 1,
@@ -77,7 +77,7 @@ const accountLinkChange = {
   recordedAt: 1,
   resources: [
     {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "account-employee-link" as const,
       id: "account-link:one",
       revision: 1,

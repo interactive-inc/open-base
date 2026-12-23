@@ -5,8 +5,7 @@ import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { expect, vi, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { GET as READ_POLICY, POST as PUBLISH } from "@/routes/system.audit-disclosure-policies"
 import { GET as LIST } from "@/routes/system.audit-events"
@@ -14,10 +13,19 @@ import { GET as DETAIL } from "@/routes/system.audit-events.$eventId"
 import { SystemAuditEventQuery } from "@open-base/core/system/audit/interface/queries/system-audit-event-query"
 import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/system-audit-disclosure-policy.repository"
 import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
-import {
-  auditDisclosurePolicyResponseSchema,
-  auditDisclosureCurrentPolicyResponseSchema,
-} from "@/api/http/system/audit-disclosure-response-schemas"
+import { auditDisclosurePolicySchema } from "@/api/http/system/audit-disclosure-policy.schema"
+import { z } from "zod"
+
+const auditDisclosurePolicyResponseSchema = z.strictObject({
+  policy: auditDisclosurePolicySchema,
+  replayed: z.boolean(),
+})
+
+const auditDisclosureCurrentPolicyResponseSchema = z.strictObject({
+  policy: auditDisclosurePolicySchema.nullable(),
+})
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const at = new Date("2026-08-21T09:00:00.000Z")
 const eventId = "00000000-0000-4000-8000-000000000010"
@@ -106,7 +114,7 @@ async function fixture() {
     }
     rawTokens.set(id, session.rawToken)
     const raw = `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll("-", "")
-    const hash = await new SystemPrincipalSecretService().hashRawSecret(raw)
+    const hash = await new SystemSecretValue({ value: raw }).hash()
     if (hash instanceof Error) {
       throw hash
     }

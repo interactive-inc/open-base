@@ -1,12 +1,17 @@
 import { toHttpException } from "@/lib/to-http-exception"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
 import { HTTPException } from "hono/http-exception"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { reviewSheetResponse } from "@/api/http/talent/review-sheet-response"
 import { reviewContext } from "@/api/http/talent/review-context"
-import { sheetParams, reviewPaginationSchema } from "@/api/http/talent/review-input.schema"
+import { reviewPaginationSchema } from "@/api/http/talent/review-page-query"
+import { z } from "zod"
+
+const sheetParams = z.strictObject({ sheet: z.uuid() })
 
 // @authorization service - 評価を現在閲覧できる主体だけに変更不能な履歴を開示する
 export const GET = factory.createHandlers(
@@ -29,7 +34,10 @@ export const GET = factory.createHandlers(
     if (access instanceof ApplicationError) {
       throw toHttpException(access)
     }
-    const data = await repository.history(id, query.limit, query.offset)
+    const revisions = await repository.history(id, query.limit, query.offset)
+    if (revisions instanceof ApplicationError) {
+      throw toHttpException(revisions)
+    }
     const changed = await repository.verify([
       ...access.guards,
       repository.guard(id, sheet.revision),
@@ -38,10 +46,13 @@ export const GET = factory.createHandlers(
       throw toHttpException(changed)
     }
     const result = {
-      data,
+      data: revisions.map((revision) => ({
+        ...omitKeys(revision, ["sheet"]),
+        snapshot: reviewSheetResponse(revision.sheet),
+      })),
       limit: query.limit,
       offset: query.offset,
-      next_offset: data.length === query.limit ? query.offset + query.limit : null,
+      next_offset: revisions.length === query.limit ? query.offset + query.limit : null,
     }
     return c.json(result)
   },

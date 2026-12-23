@@ -1,31 +1,28 @@
 import { z } from "zod"
-import { resolutionFieldsRules } from "@open-base/core/governance/resolution/lib/resolution-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { resolutionWrittenConsents as consents } from "@open-base/core/database/schema/governance/resolution"
-import type { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
-import type { StoredWrittenConsent } from "@open-base/core/governance/resolution/lib/written-resolution-state-rules"
+import { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
+import { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: consents, target: "resolution_consent" }
 
-/** 決議の省略への意思表示の行に保存する記録の形。保存済みの行を読むための約束。 */
-const recordSchema = z.strictObject({
-  id: resolutionFieldsRules.id,
+/** 保存した意思表示の記録のJSONの形。内容の規則は `WrittenConsentValue` が確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
   expected_revision: z.literal(0),
-  written_resolution_id: resolutionFieldsRules.id,
-  proposal_revision: z.number().int().min(1).max(2147483647),
-  target_id: resolutionFieldsRules.id,
+  written_resolution_id: z.string(),
+  proposal_revision: z.number(),
+  target_id: z.string(),
   kind: z.enum(["consent", "objection"]),
-  declared_at: resolutionFieldsRules.instant,
+  declared_at: z.string(),
   form: z.enum(["paper", "electronic"]),
-  document: resolutionFieldsRules.resolutionAttachmentSchema.nullable(),
-  note: resolutionFieldsRules.text(1000).nullable(),
+  document: z.strictObject({ attachment_id: z.string(), sha256: z.string() }).nullable(),
+  note: z.string().nullable(),
 })
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一つの提案の意思表示の上限。対象者と監査役の数を超えない。 */
 const LIMIT = 1200
@@ -33,10 +30,37 @@ const LIMIT = 1200
 export class WrittenConsentRepository {
   constructor(private readonly c: Context) {}
 
+  /** 一つの提案の意思表示を、記録した順に返す。書込みの前に確かめるための読み取りで、監査には残さない。 */
+  async readFor(writtenResolutionId: string) {
+    return (await this.readRows(writtenResolutionId)).map((row) => this.parse(row))
+  }
+
   /**
-   * 一つの提案の意思表示を、記録した順に、記録した人と時刻とともに返す。`disclose` が真なら、読んだ識別子を監査に残す。
+   * 一つの提案の意思表示を記録した順に、記録した人と時刻を付けて利用者に返す記録と、意思表示の組で返す。読んだ識別子を監査に残す。
    */
-  async readFor(writtenResolutionId: string, disclose = false) {
+  async history(writtenResolutionId: string) {
+    const rows = await this.readRows(writtenResolutionId)
+
+    await this.c.var.revisions.access.disclose(
+      storage.target,
+      rows.map((row) => ({ id: row.record_id, revision: 1 })),
+    )
+
+    return rows.map((row) => {
+      const consent = this.parse(row)
+
+      return {
+        record: {
+          ...omitKeys(this.toRow(consent), ["expected_revision"]),
+          actor_account_id: row.actor_account_id,
+          recorded_at: row.recorded_at,
+        },
+        consent,
+      }
+    })
+  }
+
+  private async readRows(writtenResolutionId: string) {
     const result = (
       await this.c.env.DB.batch<{
         record_id: string
@@ -64,22 +88,7 @@ export class WrittenConsentRepository {
       ])
     )[0]
 
-    const rows = result?.results ?? []
-
-    if (disclose) {
-      await this.c.var.revisions.access.disclose(
-        storage.target,
-        rows.map((row) => ({ id: row.record_id, revision: 1 })),
-      )
-    }
-
-    return rows.map(
-      (row): StoredWrittenConsent & { actor_account_id: string; recorded_at: string } => {
-        const consent = omitKeys(parse(row), ["expected_revision"])
-
-        return { ...consent, actor_account_id: row.actor_account_id, recorded_at: row.recorded_at }
-      },
-    )
+    return result?.results ?? []
   }
 
   async load(id: string, key: string) {
@@ -90,27 +99,35 @@ export class WrittenConsentRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      existing: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      existing: loaded.current ? this.parse(loaded.current) : null,
     }
   }
 
   save(consent: WrittenConsentEntity, key: string) {
-    const command = {
-      id: consent.id,
-      expected_revision: 0 as const,
-      written_resolution_id: consent.writtenResolutionId,
-      proposal_revision: consent.proposalRevision,
-      target_id: consent.targetId,
-      kind: consent.kind,
-      declared_at: consent.declaredAt,
-      form: consent.form,
-      document: consent.document,
-      note: consent.note,
-    }
+    return this.c.var.revisions.save(storage, { command: this.toRow(consent), key })
+  }
 
-    return this.c.var.revisions.save(storage, { command, key })
+  private toRow(consent: WrittenConsentEntity): z.infer<typeof rowSchema> {
+    return {
+      id: consent.version.id,
+      expected_revision: consent.version.expected_revision,
+      written_resolution_id: consent.version.written_resolution_id,
+      proposal_revision: consent.version.proposal_revision,
+      target_id: consent.version.target_id,
+      kind: consent.version.kind,
+      declared_at: consent.version.declared_at,
+      form: consent.version.form,
+      document: consent.version.document,
+      note: consent.version.note,
+    }
+  }
+
+  private parse(row: Readonly<{ snapshot_json: string }>) {
+    return this.restore(JSON.parse(row.snapshot_json))
+  }
+
+  private restore(stored: unknown) {
+    return new WrittenConsentEntity({ version: new WrittenConsentValue(rowSchema.parse(stored)) })
   }
 }

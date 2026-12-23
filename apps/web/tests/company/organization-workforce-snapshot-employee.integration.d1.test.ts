@@ -14,11 +14,11 @@ test("労働力 snapshot の従業員の値は公開した Person と従業員�
   if (!snapshot.ok) {
     throw snapshot.cause
   }
-  const schedule = snapshot.schedules.find(
+  const member = snapshot.members.find(
     (candidate) => candidate.employee.id === f.creator.employeeId,
   )
-  if (schedule === undefined) {
-    throw new Error("creator schedule is missing")
+  if (member === undefined) {
+    throw new Error("creator member is missing")
   }
 
   const published = await f.database
@@ -55,15 +55,15 @@ test("労働力 snapshot の従業員の値は公開した Person と従業員�
     throw new Error("published employee is missing")
   }
 
-  expect(schedule.employee).toEqual({
+  expect(member.employee).toEqual({
     id: f.creator.employeeId,
     officialName: published.official_name,
     employeeCode: published.employee_code,
     email: published.email,
     phone: published.phone,
   })
-  expect(schedule.employee.employeeCode).toBe("EMPLOYEE-001")
-  expect(snapshot.schedules.length).toBeGreaterThan(0)
+  expect(member.employee.employeeCode).toBe("EMPLOYEE-001")
+  expect(snapshot.members.length).toBeGreaterThan(0)
 })
 
 test("公開履歴へ接続済みの従業員は、表の列が食い違っても公開 resource の値を読む", async () => {
@@ -78,7 +78,7 @@ test("公開履歴へ接続済みの従業員は、表の列が食い違って�
   }
 
   expect(
-    snapshot.schedules.find((candidate) => candidate.employee.id === f.creator.employeeId)?.employee
+    snapshot.members.find((candidate) => candidate.employee.id === f.creator.employeeId)?.employee
       .officialName,
   ).not.toBe("Stale Table Name")
 })
@@ -97,7 +97,7 @@ test("公開履歴へ未接続の従業員は、接続までの原記録とし�
   }
 
   expect(
-    snapshot.schedules.find(
+    snapshot.members.find(
       (candidate) => String(candidate.employee.id) === "31cf526f-0921-48a3-be38-c1458aaf2671",
     )?.employee,
   ).toMatchObject({

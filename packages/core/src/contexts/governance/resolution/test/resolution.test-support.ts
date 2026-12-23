@@ -1,17 +1,31 @@
-import { writtenResolutionContentRules } from "@open-base/core/governance/resolution/lib/written-resolution-content-rules"
-import { type ResolutionInspectionValue } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
-import { type WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
-import { type WrittenResolutionValue } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
-import { type MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
-import { type MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
-import { type MeetingResolutionValue } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
-import { type StoredMeetingCommand } from "@open-base/core/governance/resolution/lib/stored-meeting-rules"
-import {
-  type FrozenOfficer,
-  type FrozenReferences,
-} from "@open-base/core/governance/resolution/lib/frozen-references-rules"
-import { type MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
-import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
+import { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
+import { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
+import { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
+import { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
+import { WrittenResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
+import { FrozenReferencesValue } from "@open-base/core/governance/resolution/domain/values/frozen-references.value"
+import { MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
+import type { MeetingResolutionValue } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
+import { MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
+import { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
+import { WrittenResolutionValue } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
+import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
+import { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
+import type { ResolutionInspectionValue } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
+
+type MeetingFields = ConstructorParameters<typeof MeetingChangeValue>[0]
+type ResultFields = ConstructorParameters<typeof MeetingResolutionValue>[0]
+type MinutesFields = ConstructorParameters<typeof MinutesChangeValue>[0]
+type SignatureFields = ConstructorParameters<typeof MinutesSignatureValue>[0]
+type WrittenFields = ConstructorParameters<typeof WrittenResolutionValue>[0]
+type ConsentFields = ConstructorParameters<typeof WrittenConsentValue>[0]
+type InspectionFields = ConstructorParameters<typeof ResolutionInspectionValue>[0]
+type FrozenFields = ConstructorParameters<typeof FrozenReferencesValue>[0]
+
+/** 固定した版の中で、提案した人を指す識別子。 */
+export const proposerReferenceId = "00000000-0000-4000-8000-000000000000"
 
 export const today = "2027-06-30"
 export const now = new Date("2027-06-30T12:00:00+09:00")
@@ -36,7 +50,7 @@ export function boardAttendees() {
     { id: nextId(), kind: "director", officer_id: "officer-1", method: "in_person" },
     { id: nextId(), kind: "director", officer_id: "officer-2", method: "online" },
     { id: nextId(), kind: "auditor", officer_id: "officer-3", method: "in_person" },
-  ] satisfies MeetingChangeValue["attendees"]
+  ] satisfies MeetingFields["attendees"]
 }
 
 /** 監査役会の出席者。監査役三人と、報告のために出席した台帳の外の取締役一人。 */
@@ -52,13 +66,11 @@ export function auditBoardAttendees() {
       capacity: "Director reporting to the audit board",
       method: "in_person",
     },
-  ] satisfies MeetingChangeValue["attendees"]
+  ] satisfies MeetingFields["attendees"]
 }
 
 /** 開催した監査役会の最初の版。議題は監査の方針の決定と報告の二つ。 */
-export function auditBoardMeetingOf(
-  extra: Partial<MeetingChangeValue> = {},
-): Readonly<MeetingChangeValue> {
+export function auditBoardMeetingOf(extra: Partial<MeetingFields> = {}): MeetingFields {
   return meetingOf({
     body: "audit_board",
     title: "Regular audit board meeting",
@@ -68,10 +80,10 @@ export function auditBoardMeetingOf(
 }
 
 /** 任期の識別子ごとの人物。指定が無ければ任期ごとに別の人物とし、従業員を兼ねない。 */
-export type FrozenHolders = Readonly<Record<string, string>>
+type FrozenHolders = Readonly<Record<string, string>>
 
 /** 開催した取締役会の最初の版。議題は決議を求める議案と報告の二つ。 */
-export function meetingOf(extra: Partial<MeetingChangeValue> = {}): Readonly<MeetingChangeValue> {
+export function meetingOf(extra: Partial<MeetingFields> = {}): MeetingFields {
   const attendees = extra.attendees ?? boardAttendees()
   return {
     id: nextId(),
@@ -99,9 +111,9 @@ export function meetingOf(extra: Partial<MeetingChangeValue> = {}): Readonly<Mee
 export function frozenOfficerOf(
   attendeeId: string,
   officerId: string,
-  kind: FrozenOfficer["kind"],
+  kind: FrozenFields["officers"][number]["kind"],
   holders: FrozenHolders = {},
-): FrozenOfficer {
+): FrozenFields["officers"][number] {
   return {
     attendee_id: attendeeId,
     officer_id: officerId,
@@ -120,12 +132,12 @@ export function frozenOfficerOf(
 
 /** 出席者に合わせて固定した版。 */
 export function frozenOf(
-  command: Pick<MeetingChangeValue, "attendees">,
+  command: Pick<MeetingFields, "attendees">,
   shareholderRevision = 1,
   holders: FrozenHolders = {},
-): FrozenReferences {
+): FrozenFields {
   return {
-    officers: command.attendees.flatMap((attendee): FrozenOfficer[] =>
+    officers: command.attendees.flatMap((attendee): FrozenFields["officers"] =>
       "officer_id" in attendee
         ? [frozenOfficerOf(attendee.id, attendee.officer_id, attendee.kind, holders)]
         : [],
@@ -145,24 +157,19 @@ export function frozenOf(
 }
 
 /** 保存した会議の版。 */
-export function meetingVersionOf(
-  command: Readonly<MeetingChangeValue>,
-  revision = 1,
-): MeetingVersion {
-  const snapshot: StoredMeetingCommand = {
-    ...command,
-    expected_revision: revision - 1,
-    frozen: frozenOf(command),
-  }
-  return { revision, snapshot }
+export function meetingVersionOf(command: MeetingFields, revision = 1) {
+  return new MeetingEntity({
+    version: new MeetingChangeValue({ ...command, expected_revision: revision - 1 }),
+    frozen: new FrozenReferencesValue(frozenOf(command)),
+  })
 }
 
 /** 議題の結果。決議を求める議案は可決、報告は報告。 */
 export function resolutionOf(
-  meeting: Readonly<MeetingChangeValue>,
+  meeting: MeetingFields,
   index: number,
-  extra: Partial<MeetingResolutionValue> = {},
-): Readonly<MeetingResolutionValue> {
+  extra: Partial<ResultFields> = {},
+): ResultFields {
   const item = meeting.agenda[index]!
   return {
     agenda_item_id: item.id,
@@ -179,9 +186,9 @@ export function resolutionOf(
 
 /** 議事録の下書きの最初の版。作成者は最初の取締役で、取締役がいなければ持たない。 */
 export function minutesOf(
-  meeting: Readonly<MeetingChangeValue>,
-  extra: Partial<MinutesChangeValue> = {},
-): Readonly<MinutesChangeValue> {
+  meeting: MeetingFields,
+  extra: Partial<MinutesFields> = {},
+): MinutesFields {
   return {
     meeting_id: meeting.id,
     expected_revision: 0,
@@ -200,11 +207,11 @@ export function minutesOf(
 
 /** 議事録の版への署名の記録。 */
 export function signatureOf(
-  meeting: Readonly<MeetingChangeValue>,
+  meeting: MeetingFields,
   attendeeId: string,
   minutesRevision: number,
-  extra: Partial<MinutesSignatureValue> = {},
-): Readonly<MinutesSignatureValue> {
+  extra: Partial<SignatureFields> = {},
+): SignatureFields {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -225,9 +232,7 @@ export function signatureOf(
 }
 
 /** 取締役会の決議の省略の提案。対象者は取締役二人、監査役一人。 */
-export function writtenOf(
-  extra: Partial<WrittenResolutionValue> = {},
-): Readonly<WrittenResolutionValue> {
+export function writtenOf(extra: Partial<WrittenFields> = {}): WrittenFields {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -248,10 +253,7 @@ export function writtenOf(
 }
 
 /** 提案に合わせて固定した版。 */
-export function writtenFrozenOf(
-  command: WrittenResolutionValue,
-  holders: FrozenHolders = {},
-): FrozenReferences {
+export function writtenFrozenOf(command: WrittenFields, holders: FrozenHolders = {}): FrozenFields {
   const officers = [
     ...command.targets.flatMap((target) =>
       target.kind === "director"
@@ -262,14 +264,7 @@ export function writtenFrozenOf(
       frozenOfficerOf(auditor.id, auditor.officer_id, "auditor", holders),
     ),
     ...(command.proposer.kind === "director"
-      ? [
-          frozenOfficerOf(
-            writtenResolutionContentRules.PROPOSER_REFERENCE_ID,
-            command.proposer.officer_id,
-            "director",
-            holders,
-          ),
-        ]
+      ? [frozenOfficerOf(proposerReferenceId, command.proposer.officer_id, "director", holders)]
       : []),
   ]
   const shareholders = [
@@ -287,7 +282,7 @@ export function writtenFrozenOf(
     ...(command.proposer.kind === "shareholder"
       ? [
           {
-            attendee_id: writtenResolutionContentRules.PROPOSER_REFERENCE_ID,
+            attendee_id: proposerReferenceId,
             shareholder_id: command.proposer.shareholder_id,
             shareholder_revision: 1,
           },
@@ -301,8 +296,8 @@ export function writtenFrozenOf(
 export function consentOf(
   proposalId: string,
   targetId: string,
-  extra: Partial<WrittenConsentValue> = {},
-): Readonly<WrittenConsentValue> {
+  extra: Partial<ConsentFields> = {},
+): ConsentFields {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -321,8 +316,8 @@ export function consentOf(
 /** 議事録の閲覧の請求を受け付けた最初の版。 */
 export function inspectionOf(
   meetingId: string,
-  extra: Partial<ResolutionInspectionValue> = {},
-): Readonly<ResolutionInspectionValue> {
+  extra: Partial<InspectionFields> = {},
+): InspectionFields {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -338,4 +333,77 @@ export function inspectionOf(
     note: null,
     ...extra,
   }
+}
+
+/** 足せた記録。断られたら試験を失敗させる。 */
+export function saved<T>(result: T | ApplicationError): T {
+  if (result instanceof ApplicationError) {
+    throw result
+  }
+  return result
+}
+
+/** 前の版に、送られた会議の版を足す。前の版が無ければ最初の版になる。 */
+export function changeMeeting(
+  previous: MeetingEntity | null,
+  next: MeetingFields,
+  context: Readonly<{ today: string; frozen: FrozenFields }>,
+) {
+  const command = new MeetingChangeValue(next)
+  const facts = { today: context.today, frozen: new FrozenReferencesValue(context.frozen) }
+  return previous ? previous.change(command, facts) : MeetingEntity.open(command, facts)
+}
+
+/** 前の版に、送られた議事録の版を足す。 */
+export function changeMinutes(
+  previous: MinutesEntity | null,
+  next: MinutesFields,
+  context: Omit<Parameters<typeof MinutesEntity.open>[1], "signatures"> &
+    Readonly<{ signatures: readonly SignatureFields[] }>,
+) {
+  const command = new MinutesChangeValue(next)
+  const facts = { ...context, signatures: context.signatures.map(signedOf) }
+  return previous ? previous.change(command, facts) : MinutesEntity.open(command, facts)
+}
+
+/** 前の版に、送られた提案の版を足す。 */
+export function changeWritten(
+  previous: WrittenResolutionEntity | null,
+  next: WrittenFields,
+  context: Omit<Parameters<WrittenResolutionEntity["change"]>[1], "frozen" | "consents"> &
+    Readonly<{ frozen: FrozenFields; consents: readonly ConsentFields[] }>,
+) {
+  const command = new WrittenResolutionValue(next)
+  const facts = {
+    ...context,
+    frozen: new FrozenReferencesValue(context.frozen),
+    consents: context.consents.map(consentedOf),
+  }
+  return previous ? previous.change(command, facts) : WrittenResolutionEntity.open(command, facts)
+}
+
+/** 記録した署名。 */
+export const signedOf = (fields: SignatureFields) =>
+  new MinutesSignatureEntity({ version: new MinutesSignatureValue(fields) })
+
+/** 記録した意思表示。 */
+export const consentedOf = (fields: ConsentFields) =>
+  new WrittenConsentEntity({ version: new WrittenConsentValue(fields) })
+
+/** 記録した定款の定めの版。取締役会の決議の省略を定めたもの。 */
+export function articlesOf(
+  revision: number,
+  extra: Partial<ConstructorParameters<typeof ResolutionArticlesValue>[0]> = {},
+) {
+  return new ResolutionArticlesEntity({
+    version: new ResolutionArticlesValue({
+      expected_revision: revision - 1,
+      board_written_resolution: true,
+      effective_on: "2027-04-01",
+      article_reference: "Article 25",
+      document: null,
+      reason: "Amended",
+      ...extra,
+    }),
+  })
 }

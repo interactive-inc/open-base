@@ -1,6 +1,10 @@
 import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
-import { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
-import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
+import type { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
+import type { AlcoholDetectorEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-detector.entity"
+import { sameJson } from "@open-base/core/lib/utils"
+
+/** 版を記録する日と、確かめに使う記録。 */
+type RecordContext = Readonly<{ today: string; detector: AlcoholDetectorEntity | null }>
 
 type Props = Readonly<{
   id: string
@@ -48,18 +52,59 @@ export class DetectorMaintenanceEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: DetectorMaintenanceChangeValue | null,
-    input: DetectorMaintenanceChangeValue,
-    context: Readonly<{ today: string; detector: AlcoholDetectorChangeValue | null }>,
-  ): DetectorMaintenanceEntity | ApplicationError {
-    const next = new DetectorMaintenanceChangeValue(input)
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: DetectorMaintenanceChangeValue): DetectorMaintenanceEntity {
+    return new DetectorMaintenanceEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      detectorId: command.detector_id,
+      performedOn: command.performed_on,
+      performerEmployeeId: command.performer_employee_id,
+      kind: command.kind,
+      result: command.result,
+      note: command.note,
+      recordedOn: command.recorded_on,
+      status: command.status,
+      reason: command.reason,
+    })
+  }
 
-    if (!previous && (next.status !== "recorded" || next.reason !== null)) {
+  /** 最初の版を記録する。 */
+  static open(
+    command: DetectorMaintenanceChangeValue,
+    context: RecordContext,
+  ): DetectorMaintenanceEntity | ApplicationError {
+    return DetectorMaintenanceEntity.advance(null, command, context)
+  }
+
+  /** この版の次の版を記録する。 */
+  change(
+    command: DetectorMaintenanceChangeValue,
+    context: RecordContext,
+  ): DetectorMaintenanceEntity | ApplicationError {
+    return DetectorMaintenanceEntity.advance(this, command, context)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: DetectorMaintenanceChangeValue) {
+    return sameJson(this, DetectorMaintenanceEntity.from(command))
+  }
+
+  private static advance(
+    previous: DetectorMaintenanceEntity | null,
+    command: DetectorMaintenanceChangeValue,
+    context: RecordContext,
+  ): DetectorMaintenanceEntity | ApplicationError {
+    if (!previous && (command.status !== "recorded" || command.reason !== null)) {
       return new ConflictError("detector_maintenance_first_revision_invalid")
     }
 
-    if (previous && next.reason === null) {
+    if (previous && command.reason === null) {
       return new ConflictError("detector_maintenance_reason_required")
     }
 
@@ -67,34 +112,22 @@ export class DetectorMaintenanceEntity {
       return new ConflictError("detector_maintenance_voided")
     }
 
-    if (previous && previous.detector_id !== next.detector_id) {
+    if (previous && previous.detectorId !== command.detector_id) {
       return new ConflictError("detector_maintenance_detector_fixed")
     }
 
-    if (context.detector?.id !== next.detector_id) {
+    if (context.detector?.id !== command.detector_id) {
       return new NotFoundError("alcohol_detector_not_found")
     }
 
-    if (next.recorded_on !== context.today) {
+    if (command.recorded_on !== context.today) {
       return new ConflictError("detector_maintenance_date_invalid")
     }
 
-    if (next.performed_on > context.today) {
+    if (command.performed_on > context.today) {
       return new ConflictError("detector_maintenance_in_future")
     }
 
-    return new DetectorMaintenanceEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      detectorId: next.detector_id,
-      performedOn: next.performed_on,
-      performerEmployeeId: next.performer_employee_id,
-      kind: next.kind,
-      result: next.result,
-      note: next.note,
-      recordedOn: next.recorded_on,
-      status: next.status,
-      reason: next.reason,
-    })
+    return DetectorMaintenanceEntity.from(command)
   }
 }

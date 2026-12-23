@@ -1,10 +1,7 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import type { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { AnnouncementAcknowledgmentService } from "@open-base/core/knowledge/announcement/domain/services/announcement-acknowledgment.service"
-
-const announcementAcknowledgmentService = new AnnouncementAcknowledgmentService()
 
 type Deps = Readonly<{
   announcementsRepository: AnnouncementRepository
@@ -48,13 +45,11 @@ export class AcknowledgeAnnouncement {
 
     const latest = await this.deps.announcementsRepository.latest(props.id)
 
-    const failure = announcementAcknowledgmentService.acknowledgmentFailure(
-      latest?.snapshot ?? null,
-      {
-        ...target,
-        today: props.viewer.today,
-      },
-    )
+    if (!latest) {
+      return new NotFoundError("announcement_not_found")
+    }
+
+    const failure = latest.acknowledgmentFailure({ ...target, today: props.viewer.today })
 
     if (failure) {
       return failure

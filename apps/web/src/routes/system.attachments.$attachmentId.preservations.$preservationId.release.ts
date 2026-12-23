@@ -3,12 +3,17 @@ import { SystemAttachmentPreservationHttpError } from "@/api/http/system/errors"
 import { ReleaseAttachmentPreservation } from "@open-base/core/system/attachment/application/release-attachment-preservation"
 import { AttachmentPreservationAuthorizationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-preservation-authorization.adapter"
 import { toAttachmentPreservationHttpFailure } from "@/api/http/system/to-attachment-preservation-http-failure"
-import { attachmentPreservationResponseSchema } from "@/api/http/system/attachment-preservation-response-schemas"
+import { attachmentPreservationSchema } from "@/api/http/system/attachment-preservation.schema"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const attachmentPreservationResponseSchema = z.strictObject({
+  preservation: attachmentPreservationSchema,
+  replayed: z.boolean(),
+})
 
 // @authorization permission system:admin - 指定した削除停止だけを再認証した人が解除する
 export const POST = systemFactory.createHandlers(

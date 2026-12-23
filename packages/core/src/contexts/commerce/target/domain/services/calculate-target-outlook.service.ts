@@ -1,12 +1,13 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import type { TargetOutlook } from "@open-base/core/commerce/target/lib/target-outlook-rules"
-import type { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
+import type { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import type { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
+import { TargetOutlookValue } from "@open-base/core/commerce/target/domain/values/target-outlook.value"
 
 /** 見込みに数える商談の最新の版。商談の公開の照会で読む。 */
 type OutlookOpportunity = Readonly<{
   id: string
   revision: number
-  stage: (typeof TargetChangeValue.FORECAST_STAGES)[number]
+  stage: keyof TargetProbabilityEntity["version"]["rates"]
   expected_close_on: string
   amount_yen: number | null
 }>
@@ -20,29 +21,9 @@ type OutlookOrder = Readonly<{
   confirmed_on: string
 }>
 
-/** 見通しを計算する目標の内容。 */
-type OutlookTarget = Readonly<{
-  id: string
-  scope:
-    | { kind: "company" }
-    | { kind: "organization"; organization_id: string }
-    | { kind: "employee"; employee_id: string }
-  starts_on: string
-  ends_on: string
-  amount_yen: number
-}>
-
-/** 見通しの計算に使う確度の内容。 */
-type OutlookProbability = Readonly<{
-  id: string
-  starts_on: string
-  ends_on: string
-  rates: { lead: number; qualified: number; negotiating: number }
-}>
-
 type TargetOutlookInput = Readonly<{
-  target: Readonly<{ revision: number; record: OutlookTarget }>
-  probability: Readonly<{ revision: number; record: OutlookProbability }>
+  target: TargetEntity
+  probability: TargetProbabilityEntity
   asOf: string
   asOfDate: string
   opportunities: readonly OutlookOpportunity[]
@@ -60,9 +41,9 @@ export class CalculateTargetOutlookService {
    * 掛けて1円未満を切り捨てた額の合計。実績は、期間の日に確定した円の受注の合意した総額の合計。商談と受注に担当が無いため、
    * 会社全体の目標だけを計算し、組織と担当者の目標は計算しない。
    */
-  calculateTargetOutlook(input: TargetOutlookInput): TargetOutlook | ConflictError {
-    const target = input.target.record
-    const probability = input.probability.record
+  calculateTargetOutlook(input: TargetOutlookInput): TargetOutlookValue | ConflictError {
+    const target = input.target.version
+    const probability = input.probability.version
 
     if (target.scope.kind !== "company") {
       return new ConflictError("target_outlook_unattributed")
@@ -117,7 +98,7 @@ export class CalculateTargetOutlookService {
       return new ConflictError("target_outlook_overflow")
     }
 
-    return {
+    return new TargetOutlookValue({
       target: {
         id: target.id,
         revision: input.target.revision,
@@ -151,6 +132,6 @@ export class CalculateTargetOutlookService {
       },
       projected_yen: Number(projected),
       gap_yen: Number(gap),
-    }
+    })
   }
 }

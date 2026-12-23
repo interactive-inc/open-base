@@ -1,10 +1,10 @@
 import { CompanyAuditEvents } from "@open-base/core/company/audit/interface/operations/company-audit-events"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
-import type { AuditEventInput } from "@open-base/core/company/audit/domain/values/company-audit-event.value"
 import { CompanyAuditEventValue } from "@open-base/core/company/audit/domain/values/company-audit-event.value"
+import type { SystemJsonValue } from "@open-base/core/system/audit/domain/values/system-json-value.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
-import type { AuditEventFilters } from "@open-base/core/company/audit/interface/operations/company-audit-events"
+import type { AuditEventFiltersValue } from "@open-base/core/company/audit/domain/values/audit-event-filters.value"
 import { toHttpException } from "@/lib/to-http-exception"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 import { hashAuditFilters } from "@/api/http/audit/hash-audit-filters"
@@ -12,7 +12,15 @@ import { resolveAuditNow } from "@/api/http/audit/resolve-audit-now"
 import { throwAuditRouteError } from "@/api/http/audit/throw-audit-route-error"
 import { ForbiddenError } from "@open-base/core/lib/errors"
 
-type ManagedAuditInput = Omit<AuditEventInput, "actorAccountId" | "actorEmployeeId" | "now">
+/** この画面が記録する操作。主体と日時は記録するときに補う。 */
+type ManagedAuditInput = Readonly<{
+  action: "audit.event.searched" | "audit.event.read" | "audit.event.exported"
+  target: Readonly<{ type: "audit_event" | "audit_export"; id: string | null }>
+  outcome: "succeeded" | "denied" | "failed"
+  reasonCode: string | null
+  authorization: SystemJsonValue
+  metadata: SystemJsonValue
+}>
 
 /**
  * 監査ログルート自身の操作記録と権限ゲート。session の本人情報と注入クロックを補って
@@ -76,7 +84,7 @@ export class AuditTrail {
   }
 
   async appendSearchSucceeded(
-    filters: AuditEventFilters,
+    filters: AuditEventFiltersValue,
     requestedLimit: number,
     resultCount: number,
   ): Promise<void> {
@@ -108,7 +116,7 @@ export class AuditTrail {
     })
   }
 
-  async appendExportSucceeded(filters: AuditEventFilters, resultCount: number): Promise<void> {
+  async appendExportSucceeded(filters: AuditEventFiltersValue, resultCount: number): Promise<void> {
     const filterHash = await hashAuditFilters(filters)
 
     await this.append({
@@ -121,7 +129,7 @@ export class AuditTrail {
     })
   }
 
-  async appendExportTooLarge(filters: AuditEventFilters): Promise<void> {
+  async appendExportTooLarge(filters: AuditEventFiltersValue): Promise<void> {
     const filterHash = await hashAuditFilters(filters)
 
     await this.append({

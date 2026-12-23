@@ -1,5 +1,4 @@
 import { z } from "zod"
-import { externalLinksSchema } from "@open-base/core/lib/validation/external-link.schema"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -8,41 +7,27 @@ import {
   personLinks as links,
   personRevisions as people,
 } from "@open-base/core/database/schema/external/person"
-import type { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
+import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
+import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 import type { PersonRegistrationEntity } from "@open-base/core/external/person/domain/entities/person-registration.entity"
 import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const id = z.uuid().lowercase()
-const revision = z.number().int().min(0).max(2147483646)
-const name = z.string().trim().min(1).max(200)
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(3000).optional()
-
-/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: revision,
-  name,
-  kana: name.nullable(),
-  aliases: z
-    .array(name)
-    .max(20)
-    .refine((items) => new Set(items).size === items.length, "duplicate aliases")
-    .optional(),
-  links: externalLinksSchema.optional(),
+/** 保存した版のJSONの形。`expected_revision` は一つ前の版の番号を表す。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  name: z.string(),
+  kana: z.string().nullable(),
   status: z.enum(["active", "inactive"]),
-  reason,
+  aliases: z.array(z.string()).optional(),
+  links: z.array(z.strictObject({ kind: z.string(), id: z.string() })).optional(),
+  reason: z.string().optional(),
 })
 
-type PersonRecord = z.infer<typeof recordSchema>
-
 const storage = { table: people, target: "person", head: heads }
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class PersonRepository {
   constructor(private readonly c: Context) {}
@@ -51,8 +36,8 @@ export class PersonRepository {
    * 検索語は氏名、読み、別名に一致させる。外部リンクを渡すと、最新の版がその外部リンクを持つ人物だけを返す。読んだ識別子
    * と版だけを監査に残し、氏名、検索語、外部リンクは残さない。
    */
-  list(query: CatalogQuery & { link?: ExternalLink }) {
-    return this.c.var.revisions.read<PersonRecord>(
+  list(query: CatalogQuery & { link?: Readonly<{ kind: string; id: string }> }) {
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         scope: query.link
@@ -77,15 +62,13 @@ export class PersonRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   /** 渡した外部リンクのどれかを最新の版に持つ人物の最新の版。一つの外部リンクは一人の人物にだけ属する。 */
-  async findByLinks(wanted: readonly ExternalLink[]) {
+  async findByLinks(wanted: ReadonlyArray<Readonly<{ kind: string; id: string }>>) {
     if (wanted.length === 0) {
       return []
     }
@@ -112,7 +95,7 @@ export class PersonRepository {
       ])
     )[0]
 
-    return (result?.results ?? []).map(parse)
+    return (result?.results ?? []).map((row) => this.restore(row))
   }
 
   /** 保存せずに返す人物の識別子と版を監査に残す。氏名と外部リンクは残さない。 */
@@ -143,19 +126,8 @@ export class PersonRepository {
 
   /** 版を一つ足す。登録で足す版は、足した版を指す受付を同じバッチで記録する。 */
   save(person: PersonEntity, key: string, receipt?: PersonRegistrationEntity) {
-    const command = {
-      id: person.id,
-      expected_revision: person.baseRevision,
-      name: person.name,
-      kana: person.kana,
-      status: person.status,
-      aliases: person.aliases,
-      links: person.links,
-      reason: person.reason,
-    }
-
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(person),
       key,
       after: receipt ? [new PersonRegistrationRepository(this.c).prepareSave(receipt)] : [],
     })
@@ -169,6 +141,25 @@ export class PersonRepository {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
+    })
+  }
+
+  private toRow(person: PersonEntity): z.infer<typeof rowSchema> {
+    return {
+      id: person.id,
+      expected_revision: person.version.expected_revision,
+      name: person.version.name,
+      kana: person.version.kana,
+      status: person.version.status,
+      aliases: person.version.aliases,
+      links: person.version.links,
+      reason: person.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new PersonEntity({
+      version: new PersonChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
     })
   }
 }

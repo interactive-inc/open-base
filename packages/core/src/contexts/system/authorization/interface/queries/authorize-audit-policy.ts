@@ -1,4 +1,4 @@
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -33,7 +33,7 @@ export class AuthorizeAuditPolicy {
       return proof.assertions
     }
 
-    const hash = await new SystemPrincipalSecretService().hashRawSecret(props.stepUpToken)
+    const hash = await new SystemSecretValue({ value: props.stepUpToken }).hash()
 
     if (hash instanceof Error) {
       return hash

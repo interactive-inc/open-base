@@ -57,10 +57,11 @@ async function setup() {
     disclose: async () => {},
     audit: () => [],
   })
-  const register = async (change: Partial<TargetChangeValue> = {}) => {
+  const register = async (
+    change: Partial<ConstructorParameters<typeof TargetChangeValue>[0]> = {},
+  ) => {
     const entity = saved(
-      TargetEntity.change(
-        null,
+      TargetEntity.open(
         new TargetChangeValue({
           id: crypto.randomUUID(),
           expected_revision: 0,
@@ -75,7 +76,7 @@ async function setup() {
           action: "register",
           ...change,
         }),
-        { employeeId: creator },
+        creator,
       ),
     )
     saved(await new TargetRepository(context).save(entity, crypto.randomUUID()))
@@ -83,8 +84,7 @@ async function setup() {
   }
   const target = await register()
   const probability = saved(
-    TargetProbabilityEntity.change(
-      null,
+    TargetProbabilityEntity.open(
       new TargetProbabilityChangeValue({
         id: crypto.randomUUID(),
         expected_revision: 0,

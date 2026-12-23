@@ -1,5 +1,4 @@
 import { z } from "zod"
-import { articleRules } from "@open-base/core/knowledge/document/lib/article-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
@@ -7,15 +6,20 @@ import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { documentCatalogRevisions } from "@open-base/core/database/schema/knowledge/document"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
-import type { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
+import { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
+import { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
+import { ArticleContentValue } from "@open-base/core/knowledge/document/domain/values/article-content.value"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
-const text = z.string().trim().min(1).max(200)
-
-const contentSchema = z
-  .strictObject({
+/** 保存した版のJSONの形。`expected_revision` は一つ前の版の番号を表す。 */
+const rowSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.number().int().nonnegative(),
+  owner_id: z.uuid(),
+  action: z.enum(["draft", "publish", "verify", "dispute", "withdraw"]),
+  editor_id: z.uuid(),
+  content: z.strictObject({
     kind: z.enum([
       "document",
       "minutes",
@@ -27,43 +31,29 @@ const contentSchema = z
       "proposal",
       "summary",
     ]),
-    name: text,
-    body: z.string().trim().min(1).max(12000),
+    name: z.string(),
+    body: z.string(),
     origin: z.enum(["authored", "observation", "statement", "inference"]),
-    attribution: text,
-    subject: text,
-    effective_from: z.iso.date(),
-    effective_until: z.iso.date().nullable(),
-    readers: z.array(z.uuid().lowercase()).max(50),
-    sources: z
-      .array(
-        z.strictObject({
-          id: z.uuid().lowercase(),
-          revision: z.number().int().positive(),
-          locator: text,
-          relation: z.enum(["supports", "disputes", "answers", "replaces"]),
-        }),
-      )
-      .max(12),
-  })
-  .refine(articleRules.isWellFormedContent)
-
-/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z.strictObject({
-  id: z.uuid().lowercase(),
-  expected_revision: z.number().int().nonnegative(),
-  owner_id: z.uuid(),
-  action: z.enum(["draft", "publish", "verify", "dispute", "withdraw"]),
-  reason: z.string().optional(),
-  editor_id: z.uuid(),
-  content: contentSchema,
+    attribution: z.string(),
+    subject: z.string(),
+    effective_from: z.string(),
+    effective_until: z.string().nullable(),
+    readers: z.array(z.string()),
+    sources: z.array(
+      z.strictObject({
+        id: z.string(),
+        revision: z.number(),
+        locator: z.string(),
+        relation: z.enum(["supports", "disputes", "answers", "replaces"]),
+      }),
+    ),
+  }),
   content_revision: z.number().int().positive(),
   status: z.enum(["draft", "published", "withdrawn"]),
   verification: z.enum(["unchecked", "verified", "disputed"]),
   reviewer_id: z.uuid().nullable(),
+  reason: z.string().optional(),
 })
-
-type ArticleRecord = z.infer<typeof recordSchema>
 
 const storage = { table: documentCatalogRevisions, target: "article" }
 function audience(row: string, who: string) {
@@ -90,12 +80,13 @@ function sourcesVisible(sources: SQL, who: string, day: string) {
 }
 export class ArticleRepository {
   constructor(private readonly c: Context) {}
+
   async list(query: CatalogQuery & { as_of?: string; subject?: string }) {
     const day = query.as_of ?? this.c.var.revisions.today
     const who = this.c.var.revisions.employeeId
     const subject = query.subject ?? ""
 
-    const rows = await this.c.var.revisions.read<ArticleRecord>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -124,13 +115,14 @@ export class ArticleRepository {
       return { ...row, content }
     })
   }
-  async load(command: ArticleChangeValue, key: string) {
+
+  async load(id: string, key: string) {
     const db = this.c.env.DB
     const guards = this.c.var.revisions.access.guards
     const accountId = this.c.var.revisions.access.accountId
     const table = documentCatalogRevisions
 
-    const batch2 = await db.batch<{ snapshot_json: string; revision: number }>([
+    const batch = await db.batch<{ snapshot_json: string; revision: number }>([
       toD1Statement(
         db,
         new QueryBuilder()
@@ -146,27 +138,25 @@ export class ArticleRepository {
       ),
       toD1Statement(
         db,
-        sql`SELECT revision,snapshot_json FROM ${table} current WHERE record_id=${command.id}
- AND revision=(SELECT max(revision) FROM ${table} WHERE record_id=${command.id})
+        sql`SELECT revision,snapshot_json FROM ${table} current WHERE record_id=${id}
+ AND revision=(SELECT max(revision) FROM ${table} WHERE record_id=${id})
  AND ${audience("current", this.c.var.revisions.employeeId)}`,
       ),
       ...guards,
     ])
 
-    const replay = batch2[0]
-    const latest = batch2[1]
+    const replay = batch[0]
+    const latest = batch[1]
 
-    const saved = replay?.results[0],
-      current = latest?.results[0]
-
-    const parse = (row: { snapshot_json: string }) =>
-      recordSchema.parse(JSON.parse(row.snapshot_json))
+    const saved = replay?.results[0]
+    const current = latest?.results[0]
 
     return {
-      replay: saved ? { snapshot: parse(saved), revision: saved.revision } : null,
-      previous: current ? parse(current) : null,
+      replay: saved ? this.restore(saved) : null,
+      latest: current ? this.restore(current) : null,
     }
   }
+
   /** 出典がどれも最新の公開の版で、編集する人が今日読めるか。 */
   areSourcesVisible(sources: ArticleEntity["content"]["sources"]) {
     return checkCondition(
@@ -178,27 +168,15 @@ export class ArticleRepository {
       ),
     )
   }
-  save(article: ArticleEntity, key: string) {
-    const snapshot = {
-      id: article.id,
-      expected_revision: article.baseRevision,
-      owner_id: article.ownerId,
-      action: article.action,
-      editor_id: article.editorId,
-      content: article.content,
-      content_revision: article.contentRevision,
-      status: article.status,
-      verification: article.verification,
-      reviewer_id: article.reviewerId,
-      ...(article.reason === undefined ? {} : { reason: article.reason }),
-    }
 
-    if (snapshot.editor_id !== this.c.var.revisions.employeeId) {
+  save(article: ArticleEntity, key: string) {
+    if (article.editorId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_editor")
     }
 
-    return this.c.var.revisions.save(storage, { command: snapshot, key })
+    return this.c.var.revisions.save(storage, { command: this.toRow(article), key })
   }
+
   /** 作成した人に見える最新の版。消す前に、決定の記録かと読んだ版を確かめる。 */
   async latest(id: string) {
     const db = this.c.env.DB
@@ -219,13 +197,9 @@ export class ArticleRepository {
 
     const row = result?.results[0]
 
-    return row
-      ? {
-          revision: row.revision,
-          snapshot: recordSchema.parse(JSON.parse(row.snapshot_json)),
-        }
-      : null
+    return row ? this.restore(row) : null
   }
+
   /**
    * 作成した人の資料を全ての版ごと消し、消したことを同じバッチで監査に残す。他の人の資料は無いものとして扱う。決定の記録と、
    * 他の資料が出典に挙げる資料は、triggerが削除を拒否する。
@@ -235,6 +209,44 @@ export class ArticleRepository {
       id: command.id,
       expected_revision: command.expected_revision,
       owner: sql`json_extract(${documentCatalogRevisions.snapshotJson},'$.owner_id')=${this.c.var.revisions.employeeId}`,
+    })
+  }
+
+  private toRow(article: ArticleEntity): z.infer<typeof rowSchema> {
+    return {
+      id: article.id,
+      expected_revision: article.version.expected_revision,
+      owner_id: article.ownerId,
+      action: article.version.action,
+      editor_id: article.editorId,
+      content: article.content,
+      content_revision: article.contentRevision,
+      status: article.status,
+      verification: article.verification,
+      reviewer_id: article.reviewerId,
+      reason: article.version.reason,
+    }
+  }
+
+  /** 保存したJSONから資料の版を組み立てる。行はどの版にも今の内容を持つが、利用者が送ったのは下書きの版だけになる。 */
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
+
+    return new ArticleEntity({
+      version: new ArticleChangeValue({
+        id: row.id,
+        expected_revision: row.expected_revision,
+        action: row.action,
+        content: row.action === "draft" ? row.content : undefined,
+        reason: row.reason,
+      }),
+      ownerId: row.owner_id,
+      editorId: row.editor_id,
+      content: new ArticleContentValue(row.content),
+      contentRevision: row.content_revision,
+      status: row.status,
+      verification: row.verification,
+      reviewerId: row.reviewer_id,
     })
   }
 }

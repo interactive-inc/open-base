@@ -5,7 +5,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
-import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/incident-deadlines"
+import { IncidentDeadlinesValue } from "@open-base/core/compliance/incident/domain/values/incident-deadlines.value"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import { IncidentJudgmentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-judgment.repository"
 import { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
@@ -27,13 +27,17 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   const incidentJudgmentRepository = new IncidentJudgmentRepository(context)
   const judgments = await incidentJudgmentRepository.history(id)
   const incidentReportRepository = new IncidentReportRepository(context)
-  const reports = await incidentReportRepository.listFor([id])
-  const deadlines = new IncidentDeadlines({ incident: state.incident, reports, ...calendar })
+  const found = await incidentReportRepository.listFor([id])
+  const deadlines = new IncidentDeadlinesValue({
+    incident: state.incident,
+    reports: found.reports,
+    ...calendar,
+  })
   return c.json({
     incident: revisions[0] ?? null,
     revisions,
     judgments,
-    reports,
+    reports: found.records,
     deadlines,
   })
 })

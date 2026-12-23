@@ -1,70 +1,50 @@
-import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError } from "@open-base/core/lib/errors"
 import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
 
-type Props = Readonly<{
-  baseRevision: number
-  boardWrittenResolution: boolean
-  effectiveOn: string
-  articleReference: string
-  document: { attachment_id: string; sha256: string } | null
-  reason: string
-  id: string
-}>
+type Props = Readonly<{ version: ResolutionArticlesValue }>
 
 /**
  * 決議の省略に関する定款の定めの版。会社に一つの記録へ版を足し、有効日は前の版より前にしない。ある日に有効な版は、その日
  * までに有効になった最後の版。定款を変える手続きの適否と、定款の解釈はしない。
  */
 export class ResolutionArticlesEntity {
-  readonly baseRevision
-  readonly boardWrittenResolution
-  readonly effectiveOn
-  readonly articleReference
-  readonly document
-  readonly reason
-  readonly id
+  readonly version
 
-  private constructor(props: Props) {
-    this.baseRevision = props.baseRevision
-    this.boardWrittenResolution = props.boardWrittenResolution
-    this.effectiveOn = props.effectiveOn
-    this.articleReference = props.articleReference
-    this.document = props.document
-    this.reason = props.reason
-    this.id = props.id
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
-  /** ある日に有効な版。版の昇順に並んだ版から、その日までに有効になった最後の版を選ぶ。無ければ null。 */
-  static selectEffective<T extends Pick<ResolutionArticlesValue, "effective_on">>(
-    versions: ReadonlyArray<T>,
-    on: string,
-  ) {
-    return versions.filter((version) => version.effective_on <= on).at(-1) ?? null
+  /** 最初の版。 */
+  static open(command: ResolutionArticlesValue) {
+    return command.expected_revision === 0
+      ? new ResolutionArticlesEntity({ version: command })
+      : new ConflictError("resolution_articles_revision_conflict")
   }
 
-  static change(
-    previous: ResolutionArticlesValue | null,
-    input: ResolutionArticlesValue,
-  ): ResolutionArticlesEntity | ApplicationError {
-    const command = new ResolutionArticlesValue(input)
+  /** ある日に有効な版。版の昇順に並んだ版から、その日までに有効になった最後の版を選ぶ。無ければ null。 */
+  static selectEffective(versions: readonly ResolutionArticlesEntity[], on: string) {
+    return versions.filter((version) => version.version.effective_on <= on).at(-1) ?? null
+  }
 
-    if ((previous?.expected_revision ?? -1) + 1 !== command.expected_revision) {
+  get id() {
+    return ResolutionArticlesValue.RESOLUTION_ARTICLES_ID
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 次の版。 */
+  change(command: ResolutionArticlesValue) {
+    if (command.expected_revision !== this.revision) {
       return new ConflictError("resolution_articles_revision_conflict")
     }
 
-    if (previous && command.effective_on < previous.effective_on) {
+    if (command.effective_on < this.version.effective_on) {
       return new ConflictError("resolution_articles_effective_backward")
     }
 
-    return new ResolutionArticlesEntity({
-      baseRevision: command.expected_revision,
-      boardWrittenResolution: command.board_written_resolution,
-      effectiveOn: command.effective_on,
-      articleReference: command.article_reference,
-      document: command.document,
-      reason: command.reason,
-      id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID,
-    })
+    return new ResolutionArticlesEntity({ version: command })
   }
 }

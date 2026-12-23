@@ -453,5 +453,3 @@ export const routeOperations = {
   "POST /work/tasks/:task/results": "service",
   "POST /work/tasks/:task/return": "service",
 } as const
-
-export type RouteOperation = keyof typeof routeOperations

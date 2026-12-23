@@ -1,7 +1,7 @@
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { lifecycleSha256 } from "@open-base/core/company/workforce/lib/lifecycle-digest"
-import { stableLifecycleJson } from "@open-base/core/company/personnel/lib/lifecycle-json"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+import { PersonnelRecordJsonValue } from "@open-base/core/company/personnel/domain/values/personnel-record-json.value"
 
 export class FingerprintPersonnelActionService {
   /**
@@ -9,15 +9,17 @@ export class FingerprintPersonnelActionService {
    */
   fingerprint(
     employeeId: EmployeeId | `prospective:${string}`,
-    input: PersonnelActionInput,
+    input: PersonnelActionInputValue["action"],
     expectedCompanyRevision?: number,
   ): Promise<string> {
-    return lifecycleSha256(
-      stableLifecycleJson({
-        employeeId,
-        input,
-        ...(expectedCompanyRevision === undefined ? {} : { expectedCompanyRevision }),
-      }),
+    return toSha256Hex(
+      new PersonnelRecordJsonValue({
+        record: {
+          employeeId,
+          input,
+          ...(expectedCompanyRevision === undefined ? {} : { expectedCompanyRevision }),
+        },
+      }).text,
     )
   }
 }

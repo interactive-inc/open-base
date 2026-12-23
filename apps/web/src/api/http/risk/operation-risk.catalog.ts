@@ -1,110 +1,9 @@
-import type { RiskLevel } from "@open-base/core/system/authorization/lib/operation-risk"
-import type { RouteOperation } from "@/api/route-operations"
-
-/** `.docs/features` の各機能文書の `slug`。危険度の宣言はこの名前で機能に結び付ける。 */
-export const FEATURE_SLUGS = [
-  "ai-authority",
-  "announcements",
-  "approvals",
-  "assets",
-  "attendance-schedules",
-  "attendance-shifts",
-  "audit",
-  "budgets",
-  "client-project",
-  "company-goals",
-  "connected-apps",
-  "connection-profiles",
-  "consumption-tax",
-  "contacts",
-  "contracts",
-  "corporate-meetings",
-  "customers",
-  "expenses",
-  "external-affiliations",
-  "external-organizations",
-  "external-people",
-  "facility-bookings",
-  "fixed-assets",
-  "identity",
-  "incidents",
-  "inquiries",
-  "inventory",
-  "invoicing",
-  "journals",
-  "knowledge",
-  "leave",
-  "licenses",
-  "meetings",
-  "notifications-and-integrations",
-  "observability",
-  "occupational-health",
-  "offerings",
-  "officers",
-  "orders",
-  "organization",
-  "performance-review",
-  "personnel",
-  "privacy-requests",
-  "project-plans",
-  "purchasing",
-  "quotations",
-  "recognition",
-  "recruitment",
-  "regulations",
-  "risk-levels",
-  "roles-and-permissions",
-  "safe-driving",
-  "sales-pipeline",
-  "sales-targets",
-  "shareholder-register",
-  "skills-and-training",
-  "surveys",
-  "tasks",
-  "vehicles",
-  "whistleblowing",
-  "work-execution",
-  "workforce",
-] as const
-
-type FeatureSlug = (typeof FEATURE_SLUGS)[number]
-
-/** 検証済みの本文の値で段階を上げる条件。キーは `.` で区切った項目の経路、値は一致を許す値の一覧。 */
-export type OperationRiskVariant = Readonly<{
-  match: Readonly<Record<string, ReadonlyArray<string>>>
-  level: RiskLevel
-  /** Systemの申請と判断の承認を、業務が同じ保存の単位で確かめる。 */
-  approval?: true
-  /** 人の判断。route が専用の画面からの要求だけを受け付け、それ以外には画面のURLを返す。 */
-  decision?: true
-}>
-
-/**
- * 一つの操作の危険度の宣言。段階が統制を決め、明示の項目は段階が求めるより強い統制だけを足す。
- *
- * - `feature` は機能文書の `slug`。機能に属さない基盤の読み取りだけ `null` にできる。
- * - `read` は POST でも状態を変えない操作（検索、計算、書き出し）。GET は常に読み取り。
- * - `stepUp` は段階が重大でなくても直前の再認証を求める。
- * - `selfAuthenticating` は操作そのものが資格情報を検証する（サインイン、再認証、復旧）。
- * - `humanOnly` は読み取りも含めて人の本人のセッションだけに許し、AIと他のサービスを拒否する。
- * - `variants` は本文の値で段階を上げる。一致した中で最も高い段階を当て、本文を評価できなければ
- *   宣言した中で最も高い段階を当てる。
- */
-export type OperationRiskEntry = Readonly<{
-  feature: FeatureSlug | null
-  level: RiskLevel
-  read?: true
-  stepUp?: true
-  approval?: true
-  decision?: true
-  selfAuthenticating?: true
-  humanOnly?: true
-  variants?: ReadonlyArray<OperationRiskVariant>
-}>
+import type { OperationRiskEntry } from "@/api/http/risk/operation-risk-entry"
+import type { routeOperations } from "@/api/route-operations"
 
 /**
  * 公開するすべての操作の危険度の正本。`.docs/features/system/risk-levels.md` の基準で段階を決める。
- * キーは `pnpm run gen:app` が生成する `RouteOperation` と型で一致させ、宣言の欠けと余りを型検査で
+ * キーは `pnpm run gen:app` が生成する操作の一覧と型で一致させ、宣言の欠けと余りを型検査で
  * 失敗にする。統制は各業務に書かず、`api/http/risk/control-operation.ts` が入口で強制する。
  */
 export const operationRiskCatalog = {
@@ -923,4 +822,4 @@ export const operationRiskCatalog = {
   "GET /work/tasks/:task/history": { feature: "tasks", level: "low" },
   "POST /work/tasks/:task/results": { feature: "tasks", level: "low" },
   "POST /work/tasks/:task/return": { feature: "tasks", level: "low", stepUp: true },
-} as const satisfies Record<RouteOperation, OperationRiskEntry>
+} as const satisfies Record<keyof typeof routeOperations, OperationRiskEntry>

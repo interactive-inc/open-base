@@ -1,7 +1,7 @@
 /** /system/accounts/:accountId/identities */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -11,11 +11,10 @@ import {
   SystemInvalidSessionError,
   SystemPasswordInvalidError,
 } from "@/api/http/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
+import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-account-catalog.repository"
 import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-identity-catalog.repository"
@@ -24,6 +23,8 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization permission iam:read - AccountのIdentity bindingと公開profileだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
@@ -166,7 +167,7 @@ export const POST = systemFactory.createHandlers(
     }
     const passwordHash =
       body.provider === "password" && pepper !== undefined
-        ? await hashPassword(body.password, pepper).catch((caught: unknown) =>
+        ? await PasswordHashValue.derive(body.password, pepper).catch((caught: unknown) =>
             caught instanceof Error ? caught : new Error("failed to hash System password"),
           )
         : null
@@ -186,9 +187,9 @@ export const POST = systemFactory.createHandlers(
     if (afterJson instanceof Error) {
       throw new SystemIdentityUnavailableError()
     }
-    const auditEvent = createAuditEvent(context.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
-      action: SYSTEM_AUDIT_ACTIONS.systemIdentityCreated,
+      action: new SystemAuditActionValue({ name: "systemIdentityCreated" }).value,
       targetType: "system:identity",
       targetId: binding.id,
       outcome: "succeeded",
@@ -224,7 +225,7 @@ export const POST = systemFactory.createHandlers(
       binding,
       email: body.email,
       isEmailVerified,
-      passwordHash,
+      passwordHash: passwordHash?.value ?? null,
       auditStatements: [...auditStatements, ...(enrollment?.statements ?? [])],
     })
     if (creation instanceof Error) {

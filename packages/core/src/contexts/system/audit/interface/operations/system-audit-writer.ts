@@ -1,13 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditAppendInvariantAdapter } from "@open-base/core/system/audit/infrastructure/adapters/system-audit-append-invariant.adapter"
-import {
-  DENIED_AUDIT_WINDOW_MILLISECONDS,
-  DENIED_AUDIT_LIMIT_PER_WINDOW,
-} from "@open-base/core/system/audit/lib/denied-audit-limit"
 
 /** 上位コンテキストを持たないSystem監査イベントのappend専用repository。 */
 export class SystemAuditWriter {
@@ -15,8 +10,8 @@ export class SystemAuditWriter {
     Object.freeze(this)
   }
 
-  prepareAppend(input: SystemAuditEventProps): readonly [D1PreparedStatement, D1PreparedStatement] {
-    const record = SystemAuditEventEntity.restore(input)
+  prepareAppend(input: SystemAuditEventValue): readonly [D1PreparedStatement, D1PreparedStatement] {
+    const record = SystemAuditEventValue.restore(input)
 
     if (record instanceof Error) {
       throw record
@@ -36,7 +31,7 @@ export class SystemAuditWriter {
   }
 
   async append(
-    record: SystemAuditEventProps,
+    record: SystemAuditEventValue,
     assertions: ReadonlyArray<D1PreparedStatement> = [],
     completionAssertions: ReadonlyArray<D1PreparedStatement> = [],
   ): Promise<void | Error> {
@@ -59,8 +54,8 @@ export class SystemAuditWriter {
   }
 
   /** 反復可能な拒否だけを原子的に制限し、正常な省略と保存障害を区別する。 */
-  async writeDenied(input: SystemAuditEventProps): Promise<"appended" | "limited" | Error> {
-    const record = SystemAuditEventEntity.restore(input)
+  async writeDenied(input: SystemAuditEventValue): Promise<"appended" | "limited" | Error> {
+    const record = SystemAuditEventValue.restore(input)
 
     if (record instanceof Error) {
       return record
@@ -76,6 +71,7 @@ export class SystemAuditWriter {
 
     try {
       const database = this.c.env.DB
+      const invariant = new SystemAuditAppendInvariantAdapter(this.c)
 
       const insert = toD1Statement(
         database,
@@ -83,17 +79,10 @@ export class SystemAuditWriter {
         (event_id, actor_account_id, action, target_type, target_id, outcome, reason_code,
          authorization_json, before_json, after_json, metadata_json, occurred_at)
         SELECT ${record.eventId}, ${record.actorAccountId}, ${record.action}, ${record.targetType}, ${record.targetId}, ${record.outcome}, ${record.reasonCode}, ${record.authorizationJson}, ${record.beforeJson}, ${record.afterJson}, ${record.metadataJson}, ${record.occurredAtEpochMilliseconds}
-        WHERE (
-          SELECT count(*) FROM system_audit_events
-          WHERE actor_account_id = ${record.actorAccountId} AND outcome = 'denied' AND target_type <> 'auth'
-            AND occurred_at >= ${record.occurredAtEpochMilliseconds - DENIED_AUDIT_WINDOW_MILLISECONDS}
-        ) < ${DENIED_AUDIT_LIMIT_PER_WINDOW}`,
+        WHERE ${invariant.withinDeniedLimit(record)}`,
       )
 
-      const results = await database.batch([
-        insert,
-        new SystemAuditAppendInvariantAdapter(this.c).build(record, true),
-      ])
+      const results = await database.batch([insert, invariant.build(record, true)])
 
       if (results.length !== 2 || results.some((result) => !result.success)) {
         return new Error("audit append did not succeed")

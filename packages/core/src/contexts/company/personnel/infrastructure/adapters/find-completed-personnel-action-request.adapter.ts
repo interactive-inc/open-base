@@ -1,20 +1,20 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type ApplicationError, ConflictError, UnexpectedError } from "@open-base/core/lib/errors"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import {
   CompanyConflictError,
   CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
-import type { PersonnelActionRequestStatus } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import { FindPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-personnel-action-request"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 
 type Props = Readonly<{
   session: CompanySessionValue
   idempotencyKey: string
-  action: PersonnelActionInput
+  action: PersonnelActionInputValue["action"]
   requesterId: EmployeeId
   employeeCode: string
   baseCompanyRevision?: number
@@ -28,7 +28,7 @@ type CompletedPersonnelActionRequest = Readonly<{
   targetEmployeeId: EmployeeId | null
   targetEmployeeCode: string
   kind: string
-  status: PersonnelActionRequestStatus
+  status: PersonnelActionRequestRecord["status"]
   currentStep: string | null
   createdAt: string
 }>

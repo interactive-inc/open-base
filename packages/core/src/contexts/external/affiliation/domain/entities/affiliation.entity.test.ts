@@ -1,3 +1,6 @@
+import { AffiliationNoteChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-note-change.value"
+import { AffiliationRoleChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-role-change.value"
+import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
@@ -11,16 +14,52 @@ import {
   roleOf,
 } from "@open-base/core/external/affiliation/test/affiliation.test-support"
 
+const changeAffiliation = (
+  previous: ReturnType<typeof affiliationOf> | null,
+  next: ReturnType<typeof affiliationOf>,
+) => {
+  const command = new AffiliationChangeValue(next)
+
+  return previous
+    ? new AffiliationEntity({ version: new AffiliationChangeValue(previous) }).change(command)
+    : AffiliationEntity.open(command)
+}
+
+const changeRole = (
+  previous: ReturnType<typeof roleOf> | null,
+  next: ReturnType<typeof roleOf>,
+  today: string,
+) => {
+  const command = new AffiliationRoleChangeValue(next)
+
+  return previous
+    ? new AffiliationRoleEntity({ version: new AffiliationRoleChangeValue(previous) }).change(
+        command,
+        today,
+      )
+    : AffiliationRoleEntity.open(command, today)
+}
+
+const changeNote = (
+  previous: ReturnType<typeof noteOf> | null,
+  next: ReturnType<typeof noteOf>,
+) => {
+  const command = new AffiliationNoteChangeValue(next)
+
+  return previous
+    ? new AffiliationNoteEntity({ version: new AffiliationNoteChangeValue(previous) }).change(
+        command,
+      )
+    : AffiliationNoteEntity.open(command)
+}
+
 test("所属は版を一つずつ足し、人物、組織、部署を変えず、取り消した所属に版を足さない", () => {
   const affiliation = affiliationOf()
-  const first = AffiliationEntity.change(null, affiliation)
+  const first = changeAffiliation(null, affiliation)
   if (first instanceof ApplicationError) {
     throw new Error(first.code)
   }
-  const affiliationRevisionConflict = AffiliationEntity.change(
-    toAffiliationRecord(first),
-    affiliation,
-  )
+  const affiliationRevisionConflict = changeAffiliation(first.version, affiliation)
   expect(affiliationRevisionConflict).toBeInstanceOf(ConflictError)
   expect(affiliationRevisionConflict).toMatchObject({ code: "affiliation_revision_conflict" })
   const next = { ...affiliation, expected_revision: 1 }
@@ -29,21 +68,21 @@ test("所属は版を一つずつ足し、人物、組織、部署を変えず�
     { organization_id: nextId() },
     { department_id: departmentId },
   ]) {
-    const affiliationSubjectFixed = AffiliationEntity.change(toAffiliationRecord(first), {
+    const affiliationSubjectFixed = changeAffiliation(first.version, {
       ...next,
       ...moved,
     })
     expect(affiliationSubjectFixed).toBeInstanceOf(ConflictError)
     expect(affiliationSubjectFixed).toMatchObject({ code: "affiliation_subject_fixed" })
   }
-  const ended = AffiliationEntity.change(toAffiliationRecord(first), {
+  const ended = changeAffiliation(first.version, {
     ...next,
     ends_on: "2027-10-01",
     ending: { type: "left" },
   })
   expect(ended).toBeInstanceOf(AffiliationEntity)
   const voided = { ...next, status: "voided" as const }
-  const affiliationVoided = AffiliationEntity.change(voided, {
+  const affiliationVoided = changeAffiliation(voided, {
     ...affiliation,
     expected_revision: 2,
   })
@@ -54,7 +93,7 @@ test("所属は版を一つずつ足し、人物、組織、部署を変えず�
 test("決裁の役割は所属と役割を変えず、確かめた日を未来に置かず、取り下げた役割に版を足さない", () => {
   const role = roleOf(nextId())
   const today = "2027-04-10"
-  const affiliationRoleCheckedInFuture = AffiliationRoleEntity.change(
+  const affiliationRoleCheckedInFuture = changeRole(
     null,
     { ...role, checked_on: "2027-04-11" },
     today,
@@ -63,45 +102,37 @@ test("決裁の役割は所属と役割を変えず、確かめた日を未来�
   expect(affiliationRoleCheckedInFuture).toMatchObject({
     code: "affiliation_role_checked_in_future",
   })
-  const first = AffiliationRoleEntity.change(null, role, today)
+  const first = changeRole(null, role, today)
   if (first instanceof ApplicationError) {
     throw new Error(first.code)
   }
   const next = { ...role, expected_revision: 1 }
-  const affiliationRoleSubjectFixed = AffiliationRoleEntity.change(
-    role,
-    { ...next, role: "drafter" },
-    today,
-  )
+  const affiliationRoleSubjectFixed = changeRole(role, { ...next, role: "drafter" }, today)
   expect(affiliationRoleSubjectFixed).toBeInstanceOf(ConflictError)
   expect(affiliationRoleSubjectFixed).toMatchObject({ code: "affiliation_role_subject_fixed" })
-  const affiliationRoleSubjectFixed2 = AffiliationRoleEntity.change(
+  const affiliationRoleSubjectFixed2 = changeRole(
     role,
     { ...next, affiliation_id: nextId() },
     today,
   )
   expect(affiliationRoleSubjectFixed2).toBeInstanceOf(ConflictError)
   expect(affiliationRoleSubjectFixed2).toMatchObject({ code: "affiliation_role_subject_fixed" })
-  expect(
-    AffiliationRoleEntity.change(role, { ...next, evidence: "self_reported" }, today),
-  ).toBeInstanceOf(AffiliationRoleEntity)
-  const retracted = { ...next, status: "retracted" as const }
-  const affiliationRoleRetracted = AffiliationRoleEntity.change(
-    retracted,
-    { ...role, expected_revision: 2 },
-    today,
+  expect(changeRole(role, { ...next, evidence: "self_reported" }, today)).toBeInstanceOf(
+    AffiliationRoleEntity,
   )
+  const retracted = { ...next, status: "retracted" as const }
+  const affiliationRoleRetracted = changeRole(retracted, { ...role, expected_revision: 2 }, today)
   expect(affiliationRoleRetracted).toBeInstanceOf(ConflictError)
   expect(affiliationRoleRetracted).toMatchObject({ code: "affiliation_role_retracted" })
 })
 
 test("所属のメモは所属を変えず、取り下げたメモに版を足さない", () => {
   const note = noteOf(nextId())
-  const first = AffiliationNoteEntity.change(null, note)
+  const first = changeNote(null, note)
   if (first instanceof ApplicationError) {
     throw new Error(first.code)
   }
-  const affiliationNoteSubjectFixed = AffiliationNoteEntity.change(note, {
+  const affiliationNoteSubjectFixed = changeNote(note, {
     ...note,
     expected_revision: 1,
     affiliation_id: nextId(),
@@ -109,26 +140,10 @@ test("所属のメモは所属を変えず、取り下げたメモに版を足�
   expect(affiliationNoteSubjectFixed).toBeInstanceOf(ConflictError)
   expect(affiliationNoteSubjectFixed).toMatchObject({ code: "affiliation_note_subject_fixed" })
   const retracted = { ...note, expected_revision: 1, status: "retracted" as const }
-  const affiliationNoteRetracted = AffiliationNoteEntity.change(retracted, {
+  const affiliationNoteRetracted = changeNote(retracted, {
     ...note,
     expected_revision: 2,
   })
   expect(affiliationNoteRetracted).toBeInstanceOf(ConflictError)
   expect(affiliationNoteRetracted).toMatchObject({ code: "affiliation_note_retracted" })
 })
-
-function toAffiliationRecord(value: AffiliationEntity) {
-  return {
-    id: value.id,
-    expected_revision: value.baseRevision,
-    person_id: value.personId,
-    organization_id: value.organizationId,
-    department_id: value.departmentId,
-    title: value.title,
-    starts_on: value.startsOn,
-    ends_on: value.endsOn,
-    ending: value.ending,
-    status: value.status,
-    reason: value.reason,
-  }
-}

@@ -51,7 +51,7 @@ export class CompareBudgetActualsService {
    * 読んだ範囲と時刻、最後に計上した仕訳の番号を残す。
    */
   compareBudgetActuals(input: BudgetVarianceInput) {
-    const command = input.budget.command
+    const command = input.budget.version
     const confirmation = input.budget.confirmation
 
     if (!confirmation || !input.budget.isConfirmed) {

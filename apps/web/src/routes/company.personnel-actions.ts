@@ -1,5 +1,6 @@
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyPersonnelHistoryRepository } from "@open-base/core/company/personnel/infrastructure/repositories/company-personnel-history.repository"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import {
@@ -12,7 +13,6 @@ import {
 import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization permission - 既定organizationのemployee:attributes:readまたはemployee:writeで確定した人事発令を読む
 export const GET = companyFactory.createHandlers(
@@ -49,7 +49,7 @@ export const GET = companyFactory.createHandlers(
       throw new CompanyAuthenticationRequiredError()
     }
     if (
-      !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
       !(actor.hasPermission("employee:attributes:read") || actor.hasPermission("employee:write"))
     ) {
       throw new CompanyReadForbiddenError()
@@ -86,7 +86,7 @@ export const GET = companyFactory.createHandlers(
       },
     })
     const employees = await companyEmployeeDirectoryReadAdapter.findForEmployeeIds(
-      result.data.map((event) => restoreOpaqueWorkforceId("employee", event.employeeId)),
+      result.data.map((event) => WorkforceIdValue.restoreOpaque("employee", event.employeeId)),
     )
     if (employees instanceof Error) {
       throw new CompanyReadUnavailableError(employees)

@@ -9,10 +9,7 @@ import {
   journalPostings as postings,
 } from "@open-base/core/database/schema/accounting/journal"
 import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
-import {
-  toYen,
-  toJournalAccountHead,
-} from "@open-base/core/accounting/journal/interface/queries/utils"
+import { JournalSumValue } from "@open-base/core/accounting/journal/domain/values/journal-sum.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const monthSchema = z.string().regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)
@@ -41,8 +38,10 @@ export class ReadPostedAccountTotals {
       AND a.revision = (SELECT max(head.revision) FROM ${accounts} head WHERE head.record_id = a.record_id)
       AND json_extract(a.snapshot_json, '$.status') = 'active'`
 
+    const readJournalAccounts = new ReadJournalAccounts(this.c)
+
     const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
-      new ReadJournalAccounts(this.c).statement(ids),
+      readJournalAccounts.statement(ids),
       toD1Statement(
         this.c.env.DB,
         sql`SELECT account.record_id AS account_id, substr(l.entry_date, 1, 7) AS month,
@@ -74,8 +73,8 @@ export class ReadPostedAccountTotals {
     const totals = []
 
     for (const row of sums?.results ?? []) {
-      const debit = toYen(row.debit)
-      const credit = toYen(row.credit)
+      const debit = new JournalSumValue({ text: z.string().parse(row.debit) }).minor
+      const credit = new JournalSumValue({ text: z.string().parse(row.credit) }).minor
 
       if (debit === null || credit === null) {
         return new UnprocessableError("journal_amount_out_of_range")
@@ -89,13 +88,7 @@ export class ReadPostedAccountTotals {
       })
     }
 
-    const found = (heads?.results ?? []).map((row) =>
-      toJournalAccountHead(
-        z
-          .object({ id: z.string(), revision: z.number().int(), snapshot_json: z.string() })
-          .parse(row),
-      ),
-    )
+    const found = (heads?.results ?? []).map((row) => readJournalAccounts.toHead(row))
 
     await this.c.var.revisions.access.disclose(
       "journal_account",

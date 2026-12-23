@@ -1,13 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
+import { registerApiTool } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
-import { intentNote } from "@/mcp/lib/tool-inputs"
+import { intentNote } from "@/mcp/lib/intent-note"
 import { companyNotificationKindSchema } from "@/api/http/notifications/notification-kind.definition"
-import {
-  notificationKindSchema,
-  notificationSourceReferenceSchema,
-} from "@open-base/core/system/notification/lib/notification-reference"
+import { notificationKindInputSchema } from "@/api/http/notifications/notification-kind-input"
+import { notificationReferenceInputSchema } from "@/api/http/notifications/notification-reference-input"
 
 const notificationId = z
   .string()
@@ -19,7 +18,7 @@ export function registerNotificationTools(server: McpServer) {
   registerApiTool(server, {
     name: "notifications_list",
     description: "List notifications delivered to my Account, newest first.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {
       read: z.boolean().optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -30,21 +29,21 @@ export function registerNotificationTools(server: McpServer) {
   registerApiTool(server, {
     name: "notifications_unread_count",
     description: "Count my unread notifications.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: {},
     request: () => ({ path: "/system/notifications/unread-count" }),
   })
   registerApiTool(server, {
     name: "notifications_show",
     description: "Read one notification delivered to me.",
-    annotations: readOnly,
+    annotations: toolAnnotations.readOnly,
     input: { id: notificationId },
     request: ({ id }) => ({ path: `/system/notifications/${segment(id)}` }),
   })
   registerApiTool(server, {
     name: "notifications_mark_read",
     description: `Mark one of my notifications as read. ${intentNote}`,
-    annotations: { ...write, idempotentHint: true },
+    annotations: { ...toolAnnotations.write, idempotentHint: true },
     input: { id: notificationId },
     request: ({ id }) => ({
       path: `/system/notifications/${segment(id)}`,
@@ -55,21 +54,21 @@ export function registerNotificationTools(server: McpServer) {
   registerApiTool(server, {
     name: "notifications_mark_all_read",
     description: `Mark all of my unread notifications as read. ${intentNote}`,
-    annotations: { ...write, idempotentHint: true },
+    annotations: { ...toolAnnotations.write, idempotentHint: true },
     input: {},
     request: () => ({ path: "/system/notifications", method: "PATCH", json: { read: true } }),
   })
   registerApiTool(server, {
     name: "notifications_delete",
     description: `Hide one of my notifications. ${intentNote}`,
-    annotations: destructive,
+    annotations: toolAnnotations.destructive,
     input: { id: notificationId },
     request: ({ id }) => ({ path: `/system/notifications/${segment(id)}`, method: "DELETE" }),
   })
   registerApiTool(server, {
     name: "company_notifications_send",
     description: `Send a notification to one Company employee by employee code. ${intentNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       recipient_employee_code: z.string().min(1).max(200),
       kind: companyNotificationKindSchema.optional(),
@@ -83,15 +82,15 @@ export function registerNotificationTools(server: McpServer) {
   registerApiTool(server, {
     name: "system_notifications_send",
     description: `Deliver a notification to up to 100 active System Accounts. Kinds and source types are namespaced (for example example:reminder). Requires notification:send. ${intentNote}`,
-    annotations: write,
+    annotations: toolAnnotations.write,
     input: {
       recipient_account_ids: z.array(z.uuid()).min(1).max(100),
-      kind: notificationKindSchema,
+      kind: notificationKindInputSchema,
       title: z.string().min(1).max(200),
       body: z.string().min(1).max(10_000).nullable().optional(),
-      source: notificationSourceReferenceSchema.nullable().optional(),
-      action: notificationSourceReferenceSchema.nullable().optional(),
-      resource_scope: notificationSourceReferenceSchema.nullable().optional(),
+      source: notificationReferenceInputSchema.nullable().optional(),
+      action: notificationReferenceInputSchema.nullable().optional(),
+      resource_scope: notificationReferenceInputSchema.nullable().optional(),
       priority: z.enum(["low", "normal", "high", "critical"]).optional(),
     },
     request: (body) => ({ path: "/system/notifications", method: "POST", json: body }),

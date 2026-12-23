@@ -1,13 +1,13 @@
-import type { AccountStatus } from "@open-base/core/system/identity/lib/account-status"
+import type { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 
-export type AccountSessionRejection =
+type AccountSessionRejection =
   | "account_inactive"
   | "invalid_account_token_version"
   | "invalid_session_token_version"
   | "token_version_mismatch"
 
 type Props = Readonly<{
-  accountStatus: AccountStatus
+  accountStatus: AccountEntity["status"]
   accountTokenVersion: number
   sessionTokenVersion: number
 }>

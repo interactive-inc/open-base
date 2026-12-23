@@ -5,24 +5,24 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
 import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 test("Company 版の競合と組織不在で他 context の batch 書込を戻す", async () => {
   const database = await createUnregisteredCompanyDatabase()
   await database
     .prepare(`INSERT INTO company_organizations
       (id, revision, name, representative_name, created_at, updated_at)
-      VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 1, 'Before', '', 1, 1)`)
+      VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 1, 'Before', '', 1, 1)`)
     .run()
   const orm = drizzle(database)
   const write = orm
     .update(companyOrganizations)
     .set({ name: "After" })
-    .where(eq(companyOrganizations.id, COMPANY_DEFAULT_ORGANIZATION_ID))
+    .where(eq(companyOrganizations.id, CompanyOrganizationIdValue.DEFAULT))
   const revisions = new CompanyRevisionGuard(createContext(database))
   const guard = (
     expectedRevision: number,
-    organizationId: string = COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: string = CompanyOrganizationIdValue.DEFAULT,
   ) => {
     const statement = revisions.prepare({
       organizationId,
@@ -36,7 +36,7 @@ test("Company 版の競合と組織不在で他 context の batch 書込を戻�
   const name = () =>
     database
       .prepare(
-        `SELECT name FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        `SELECT name FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
       )
       .first<string>("name")
 

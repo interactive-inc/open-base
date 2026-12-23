@@ -27,7 +27,21 @@ export class SystemBootstrapTokenValue {
     return new SystemBootstrapTokenValue({ value: token })
   }
 
-  toString(): string {
-    return this.#value
+  /** SHA-256で固定長化し、入力長や先頭不一致で早期終了せず、受け取った値と比べる。 */
+  async matches(given: string): Promise<boolean> {
+    const encoder = new TextEncoder()
+
+    const expected = new Uint8Array(
+      await crypto.subtle.digest("SHA-256", encoder.encode(this.#value)),
+    )
+
+    const actual = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(given)))
+
+    const difference = expected.reduce(
+      (current, byte, index) => current | (byte ^ (actual[index] ?? 0)),
+      expected.length ^ actual.length,
+    )
+
+    return difference === 0
   }
 }

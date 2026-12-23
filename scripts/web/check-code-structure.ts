@@ -11,7 +11,8 @@ const cliRoot = resolve(repositoryRoot, "apps/cli")
 /**
  * ファイルの役割と、ユースケースの失敗の返し方を検査する。
  *
- * - 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。
+ * - 一つのファイルが公開するのは、そのファイルの目的の一つだけにする。型、定数、スキーマを添えない。
+ * - 業務の中で公開できるのはクラスか、一つの型だけのファイル。計算はクラスのメソッドにし、保存や入力の形は使う側が書く。
  * - ユースケースは失敗を `lib/errors` の `ApplicationError` か所有者の Error で返し、文字列では返さない。
  * - クラスの引数の型と `schema` をほかのファイルから借りない。入力、引数、クラスの項目は、それぞれが自分で書く。
  * - 失敗の符号は一つの型だけで返す。
@@ -19,45 +20,120 @@ const cliRoot = resolve(repositoryRoot, "apps/cli")
  */
 type StructureViolation = Readonly<{ file: string; reason: string }>
 
-/** 小さなデータ変換を並べるファイル。関数ごとの直接のテストは context-structure.test.ts が求める。 */
-const isCollection = (file: string) => /^(?:errors|utils)\.ts$/.test(basename(file))
-
-/** ファイルが公開する処理（関数とクラス）の名前。型、定数、スキーマは数えない。多重定義は一つに数える。 */
-export function exportedOperations(source: ts.SourceFile): string[] {
-  const names = new Set<string>()
+/** ファイルが公開する名前と種類。多重定義は一つに数える。 */
+function exportsOf(source: ts.SourceFile) {
+  const found = new Map<string, "class" | "type" | "value">()
   for (const statement of source.statements) {
+    if (ts.isExportDeclaration(statement) || ts.isExportAssignment(statement)) {
+      found.set(statement.getText(source), "value")
+      continue
+    }
     if (
       !ts.canHaveModifiers(statement) ||
       !ts.getModifiers(statement)?.some((it) => it.kind === ts.SyntaxKind.ExportKeyword)
     ) {
       continue
     }
-    if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
-      names.add(statement.name?.text ?? "default")
-    }
-    if (!ts.isVariableStatement(statement)) {
-      continue
-    }
-    for (const declaration of statement.declarationList.declarations) {
-      const value = declaration.initializer
-      if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
-        names.add(declaration.name.getText(source))
+    if (ts.isClassDeclaration(statement)) {
+      found.set(statement.name?.text ?? "default", "class")
+    } else if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) {
+      found.set(statement.name.text, "type")
+    } else if (ts.isFunctionDeclaration(statement)) {
+      found.set(statement.name?.text ?? "default", "value")
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        found.set(declaration.name.getText(source), "value")
       }
     }
   }
-  return [...names]
+  return found
 }
 
-export function inspectSingleRole(file: string, text: string): StructureViolation[] {
-  if (isCollection(file)) {
+/**
+ * 公開する名前を並べるファイル。符号のError、権限の宣言、`lib` の汎用の小さな関数だけがそれ自体を目的にする。
+ * 業務の中の `utils.ts` は、対象の決まらない計算の置き場になるので認めない。
+ */
+const isListing = (file: string) =>
+  /^(?:errors|permissions)\.ts$/.test(basename(file)) || file.endsWith("/src/lib/utils.ts")
+
+/**
+ * ファイルの目的ではない公開を探す。型、定数、スキーマ、関数を添えると、意味の違う場所から形や計算だけを借りる
+ * 入口になる。業務の中ではクラスか、一つの型だけを公開できる。
+ */
+export function inspectExports(file: string, text: string): StructureViolation[] {
+  if (isListing(file)) {
+    return []
+  }
+  const found = exportsOf(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true))
+  const names = [...found.keys()]
+  if (names.length > 1) {
+    return [{ file, reason: `目的の一つだけを公開してください: ${names.join(", ")}` }]
+  }
+  if (/\/contexts\//.test(file.replaceAll("\\", "/")) && [...found.values()].includes("value")) {
+    return [
+      {
+        file,
+        reason: `${names.join(", ")} を公開しています。計算は対象のクラスのメソッドに、保存や入力の形は使う側のファイルに書いてください`,
+      },
+    ]
+  }
+  return []
+}
+
+/** クラスが静的な項目としてスキーマを公開していないか。検証はコンストラクタとメソッドで行い、形は貸さない。 */
+export function inspectPublicSchemas(file: string, text: string): StructureViolation[] {
+  if (!/\/contexts\//.test(file.replaceAll("\\", "/"))) {
     return []
   }
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
-  const names = exportedOperations(source)
-  if (names.length <= 1) {
+  const violations: StructureViolation[] = []
+  for (const statement of source.statements) {
+    if (!ts.isClassDeclaration(statement)) {
+      continue
+    }
+    for (const member of statement.members) {
+      const isHidden = ts.canHaveModifiers(member)
+        ? ts.getModifiers(member)?.some((it) => it.kind === ts.SyntaxKind.PrivateKeyword)
+        : true
+      if (!ts.isPropertyDeclaration(member) || isHidden || !member.initializer) {
+        continue
+      }
+      const value = member.initializer.getText(source)
+      if (/schema$/i.test(member.name.getText(source)) || /^z\s*\./.test(value)) {
+        violations.push({
+          file,
+          reason: `${statement.name?.text}.${member.name.getText(source)} はスキーマの公開です。private にして、検証をメソッドで行ってください`,
+        })
+      }
+    }
+  }
+  return violations
+}
+
+/** 静的なメンバーだけのクラスを断る。関数の置き場をクラスの形にしただけで、計算の対象になる値が無い。 */
+export function inspectStaticBags(file: string, text: string): StructureViolation[] {
+  if (!/\/contexts\//.test(file.replaceAll("\\", "/"))) {
     return []
   }
-  return [{ file, reason: `一つのファイルが複数の処理を公開しています: ${names.join(", ")}` }]
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  return source.statements.filter(ts.isClassDeclaration).flatMap((statement) => {
+    const isBag =
+      statement.members.length > 0 &&
+      !statement.heritageClauses &&
+      statement.members.every(
+        (member) =>
+          ts.canHaveModifiers(member) &&
+          ts.getModifiers(member)?.some((it) => it.kind === ts.SyntaxKind.StaticKeyword),
+      )
+    return isBag
+      ? [
+          {
+            file,
+            reason: `${statement.name?.text} は静的なメンバーだけです。計算の対象になる値を持つクラスのメソッドにしてください`,
+          },
+        ]
+      : []
+  })
 }
 
 /** `execute` の引数が、同じファイルに書いた `props: Props` 一つになっているか。引数の無いものはそのままでよい。 */
@@ -439,6 +515,7 @@ const HTTP_ROOT_FILES = new Set([
   "factory.ts",
   "lazy-route-handlers.ts",
   "linked-catalog-query.schema.ts",
+  "public-factory.ts",
   "require-extension-access.ts",
   "read-request-submission.ts",
 ])
@@ -561,7 +638,9 @@ function main(): void {
     ...inspectBusinessPorts(files),
     ...inspectHttpRoot(globSync("*.ts", { cwd: httpRoot }).map((file) => resolve(httpRoot, file))),
     ...files.flatMap((file) => inspectRelays(file, readFileSync(file, "utf8"))),
-    ...files.flatMap((file) => inspectSingleRole(file, readFileSync(file, "utf8"))),
+    ...files.flatMap((file) => inspectExports(file, readFileSync(file, "utf8"))),
+    ...files.flatMap((file) => inspectPublicSchemas(file, readFileSync(file, "utf8"))),
+    ...files.flatMap((file) => inspectStaticBags(file, readFileSync(file, "utf8"))),
     ...files.flatMap((file) => inspectExecuteProps(file, readFileSync(file, "utf8"))),
     ...useCases.flatMap((file) => inspectDeps(file, readFileSync(file, "utf8"))),
     ...useCases.flatMap((file) => inspectUseCaseFailures(program, file)),

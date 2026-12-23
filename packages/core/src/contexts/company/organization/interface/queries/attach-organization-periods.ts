@@ -1,72 +1,133 @@
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { OrgResponsibilityTypeValue } from "@open-base/core/company/kernel/domain/values/org-responsibility-type.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { InvalidOrganizationPeriodProjectionError } from "@open-base/core/company/organization/domain/errors"
-import type {
-  OrgAssignmentPeriod,
-  OrgResponsibilityPeriod,
-  WorkforceScheduleProps,
-} from "@open-base/core/company/organization/lib/workforce-schedule-periods"
-import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import {
-  OrganizationPeriodProjection,
-  type OrgAssignmentProjectionRow,
-  type OrgResponsibilityProjectionRow,
-} from "@open-base/core/company/organization/interface/queries/utils"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import { WorkforceScheduleValue } from "@open-base/core/company/workforce/domain/values/workforce-schedule.value"
 
-type Props<TSchedule> = Readonly<{
-  schedules: ReadonlyArray<TSchedule>
-  assignmentRows: ReadonlyArray<OrgAssignmentProjectionRow>
-  responsibilityRows: ReadonlyArray<OrgResponsibilityProjectionRow>
+type PeriodRow = Readonly<{
+  periodId: string
+  revision: number
+  employmentId: string
+  employeeId: string
+  organizationUnitId: string
+  startsOn: string
+  endsOn: string | null
+  /** D1は真偽値を 0 か 1 で返す。 */
+  isVoid: number
+  recordedByActionId: string
+  recordedAt: number | Date
+}>
+
+type AssignmentRow = PeriodRow &
+  Readonly<{
+    assignmentType: string
+    positionTitle: string | null
+    managerEmployeeId: string | null
+  }>
+
+type ResponsibilityRow = PeriodRow & Readonly<{ responsibilityType: string }>
+
+type Props = Readonly<{
+  schedules: ReadonlyArray<WorkforceScheduleValue>
+  assignmentRows: ReadonlyArray<AssignmentRow>
+  responsibilityRows: ReadonlyArray<ResponsibilityRow>
 }>
 
 /** 組織の期間ごとの最新の版を、従業員ごとの履歴に合成する。 */
 export class AttachOrganizationPeriods {
-  execute<TSchedule extends WorkforceScheduleProps | WorkforceLifecycleSchedule>(
-    props: Props<TSchedule>,
-  ): ReadonlyArray<TSchedule> {
-    const assignmentsByEmployee = new Map<
-      OrgAssignmentPeriod["employeeId"],
-      OrgAssignmentPeriod[]
-    >()
+  execute(props: Props): ReadonlyArray<WorkforceScheduleValue> {
+    const assignments = this.latestOf(props.assignmentRows).map((row) => this.toAssignment(row))
 
-    for (const period of OrganizationPeriodProjection.assignments(props.assignmentRows)) {
-      const values = assignmentsByEmployee.get(period.employeeId) ?? []
+    const responsibilities = this.latestOf(props.responsibilityRows).map((row) =>
+      this.toResponsibility(row),
+    )
 
-      values.push(period)
-      assignmentsByEmployee.set(period.employeeId, values)
-    }
-
-    const responsibilitiesByEmployee = new Map<
-      OrgResponsibilityPeriod["employeeId"],
-      OrgResponsibilityPeriod[]
-    >()
-
-    for (const period of OrganizationPeriodProjection.responsibilities(props.responsibilityRows)) {
-      const values = responsibilitiesByEmployee.get(period.employeeId) ?? []
-
-      values.push(period)
-      responsibilitiesByEmployee.set(period.employeeId, values)
-    }
-
-    const scheduleEmployeeId = (schedule: TSchedule) =>
-      "employee" in schedule ? schedule.employee.id : schedule.employeeId
-
-    const knownEmployees = new Set(props.schedules.map(scheduleEmployeeId))
+    const knownEmployees = new Set(props.schedules.map((schedule) => schedule.employeeId))
 
     if (
-      [...assignmentsByEmployee.keys(), ...responsibilitiesByEmployee.keys()].some(
-        (employeeId) => !knownEmployees.has(employeeId),
-      )
+      [...assignments, ...responsibilities].some((period) => !knownEmployees.has(period.employeeId))
     ) {
       throw new InvalidOrganizationPeriodProjectionError()
     }
 
-    return props.schedules.map((schedule) => {
-      const employeeId = scheduleEmployeeId(schedule)
+    const assignmentsByEmployee = Map.groupBy(assignments, (period) => period.employeeId)
+    const responsibilitiesByEmployee = Map.groupBy(responsibilities, (period) => period.employeeId)
 
-      return {
-        ...schedule,
-        assignments: assignmentsByEmployee.get(employeeId) ?? [],
-        responsibilities: responsibilitiesByEmployee.get(employeeId) ?? [],
+    return props.schedules.map(
+      (schedule) =>
+        new WorkforceScheduleValue({
+          employeeId: schedule.employeeId,
+          baselineState: schedule.baselineState,
+          employments: schedule.employments,
+          statuses: schedule.statuses,
+          assignments: assignmentsByEmployee.get(schedule.employeeId) ?? [],
+          responsibilities: responsibilitiesByEmployee.get(schedule.employeeId) ?? [],
+        }),
+    )
+  }
+
+  /** 期間ごとに最新の版だけを残し、開始日と期間の識別子の順に並べる。取り消した版も残す。 */
+  private latestOf<TRow extends PeriodRow>(rows: ReadonlyArray<TRow>): ReadonlyArray<TRow> {
+    const latest = new Map<string, TRow>()
+
+    for (const row of rows) {
+      const current = latest.get(row.periodId)
+
+      if (current === undefined || current.revision < row.revision) {
+        latest.set(row.periodId, row)
       }
-    })
+    }
+
+    return [...latest.values()].sort(
+      (left, right) =>
+        left.startsOn.localeCompare(right.startsOn) || left.periodId.localeCompare(right.periodId),
+    )
+  }
+
+  private toAssignment(row: AssignmentRow): OrgAssignmentPeriod {
+    if (row.assignmentType !== "PRIMARY" && row.assignmentType !== "CONCURRENT") {
+      throw new InvalidOrganizationPeriodProjectionError()
+    }
+
+    return {
+      ...this.toPeriod(row),
+      assignmentType: row.assignmentType,
+      positionTitle: row.positionTitle,
+      managerEmployeeId:
+        row.managerEmployeeId === null
+          ? null
+          : WorkforceIdValue.restoreOpaque("employee", row.managerEmployeeId),
+    }
+  }
+
+  private toResponsibility(row: ResponsibilityRow): OrgResponsibilityPeriod {
+    if (!OrgResponsibilityTypeValue.isValid(row.responsibilityType)) {
+      throw new InvalidOrganizationPeriodProjectionError()
+    }
+
+    return { ...this.toPeriod(row), responsibilityType: row.responsibilityType }
+  }
+
+  private toPeriod(row: PeriodRow) {
+    return {
+      periodId: WorkforceIdValue.restoreOpaque("period", row.periodId),
+      revision: row.revision,
+      employmentId: WorkforceIdValue.restoreOpaque("employment", row.employmentId),
+      employeeId: WorkforceIdValue.restoreOpaque("employee", row.employeeId),
+      organizationUnitId: WorkforceIdValue.restoreOpaque(
+        "organization_unit",
+        row.organizationUnitId,
+      ),
+      startsOn: CalendarDateValue.restore(row.startsOn),
+      endsOn: row.endsOn === null ? null : CalendarDateValue.restore(row.endsOn),
+      isVoid: row.isVoid === 1,
+      recordedByActionId: WorkforceIdValue.restoreOpaque(
+        "personnel_action",
+        row.recordedByActionId,
+      ),
+      recordedAt: row.recordedAt instanceof Date ? row.recordedAt.getTime() : row.recordedAt,
+    }
   }
 }

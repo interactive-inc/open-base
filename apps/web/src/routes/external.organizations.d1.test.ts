@@ -5,6 +5,7 @@ import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
+import { DepartmentChangeValue } from "@open-base/core/external/organization/domain/values/department-change.value"
 import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 
@@ -263,13 +264,15 @@ test("読んだ部署の木が保存までに変われば、保存のバッチ�
     throw stale
   }
   expect(await status(departments(id), departmentOf(id, [period("2027-04-01", null)]))).toBe(200)
-  const department = DepartmentEntity.change(null, {
-    id: crypto.randomUUID(),
-    expected_revision: 0,
-    organization_id: id,
-    periods: [{ starts_on: "2027-04-01", ends_on: null, name: "Support", parent_id: null }],
-    ending: null,
-  })
+  const department = DepartmentEntity.open(
+    new DepartmentChangeValue({
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      organization_id: id,
+      periods: [{ starts_on: "2027-04-01", ends_on: null, name: "Support", parent_id: null }],
+      ending: null,
+    }),
+  )
   if (department instanceof ApplicationError) {
     throw department
   }

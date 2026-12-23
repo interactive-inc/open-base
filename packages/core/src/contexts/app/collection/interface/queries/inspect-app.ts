@@ -1,10 +1,8 @@
 import { UnavailableError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { DefinitionImpactService } from "@open-base/core/app/collection/domain/services/definition-impact.service"
-import type { z } from "zod"
-import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
-import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
-import type { inspectApp } from "@open-base/core/app/collection/interface/queries/app-inspect"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-actor.value"
+import { AppDefinitionValue } from "@open-base/core/app/collection/domain/values/app-definition.value"
 import {
   collectionEvents,
   collectionMigrationRows,
@@ -17,7 +15,17 @@ import { sql } from "drizzle-orm"
 const definitionImpactService = new DefinitionImpactService()
 
 type Props = Readonly<{
-  query: z.infer<typeof inspectApp>
+  query:
+    | Readonly<{ view: "catalog"; after?: string | undefined; limit: number }>
+    | Readonly<{ view: "definition"; appId: string; version?: number | undefined }>
+    | Readonly<{
+        view: "history"
+        appId: string
+        collectionId: string
+        recordId: string
+        before?: number | undefined
+        limit: number
+      }>
   actor: AppActor
   guards: readonly D1PreparedStatement[]
   auditInspection: () => readonly D1PreparedStatement[]
@@ -118,11 +126,9 @@ export class InspectApplication {
         return new NotFoundError("app_not_found")
       }
 
-      const definition = collectionRules.appDefinition.parse(JSON.parse(row.definition_json))
+      const definition = AppDefinitionValue.restore(row.definition_json)
 
-      const published = row.published_json
-        ? collectionRules.appDefinition.parse(JSON.parse(row.published_json))
-        : null
+      const published = row.published_json ? AppDefinitionValue.restore(row.published_json) : null
 
       if (row.published && !published) {
         return new NotFoundError("app_not_found")
@@ -138,7 +144,7 @@ export class InspectApplication {
     }
 
     const apps = rows.slice(0, props.query.limit).flatMap((row) => {
-      const app = collectionRules.appDefinition.parse(JSON.parse(row.definition_json))
+      const app = AppDefinitionValue.restore(row.definition_json)
 
       const collections = app.collections
         .filter(
@@ -146,13 +152,18 @@ export class InspectApplication {
             props.actor.canManage || (props.actor.employeeId && collection.access !== "managers"),
         )
         .map((collection) => ({
-          ...collection,
+          id: collection.id,
+          label: collection.label,
           fields: collection.fields.filter(
             (f) => props.actor.canManage || f.visibility !== "managers",
           ),
+          access: collection.access,
+          ownerField: collection.ownerField,
         }))
 
-      return collections.length ? [{ ...app, version: row.version, collections }] : []
+      return collections.length
+        ? [{ id: app.id, label: app.label, collections, version: row.version }]
+        : []
     })
 
     return {

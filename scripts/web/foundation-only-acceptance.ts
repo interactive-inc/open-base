@@ -4,16 +4,15 @@ import { z } from "zod"
 import { app as productApp } from "@/api/app"
 import { Hono } from "hono"
 import type { HonoEnv } from "@/bindings"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { CompletePasskeyEnrollment } from "@open-base/core/system/identity/application/complete-passkey-enrollment"
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { ReadAccountTokenVersion } from "@open-base/core/system/identity/interface/queries/read-account-token-version"
-import {
-  SystemSignedInSessionChannel,
-  type SystemSignedInSession,
-} from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import { startLocalD1, stopLocalD1 } from "@tests/system/start-local-d1.test-support"
+
+type SystemSignedInSession = NonNullable<ReturnType<SystemSignedInSessionChannel<object>["read"]>>
 
 // 業務routeを除いた実際の基盤だけのrouterでも同じ認証middlewareを通す。
 const app = new Hono<HonoEnv>()
@@ -43,7 +42,7 @@ for (const route of productApp.routes) {
 type Env = Readonly<Record<string, unknown>>
 type Json = Record<string, unknown>
 
-const ORGANIZATION = COMPANY_DEFAULT_ORGANIZATION_ID
+const ORGANIZATION = CompanyOrganizationIdValue.DEFAULT
 
 /** サインイン済みセッションを指すtoken。callはこれをBearerでなくcompositionの経路で渡す。 */
 const signedInSessions = new Map<string, SystemSignedInSession>()

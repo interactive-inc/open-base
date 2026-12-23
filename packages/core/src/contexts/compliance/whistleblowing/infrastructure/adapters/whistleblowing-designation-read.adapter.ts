@@ -1,12 +1,46 @@
-import {
-  whistleblowingDesignationRules,
-  type WhistleblowingDesignation,
-} from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
+import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
+import { WhistleblowingDesignationValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-designation.value"
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { whistleblowingDesignationRevisions as designations } from "@open-base/core/database/schema/compliance/whistleblowing"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+/** 保存した指定の版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  employee_id: z.string(),
+  kinds: z.array(
+    z.enum([
+      "public_interest",
+      "power_harassment",
+      "sexual_harassment",
+      "maternity_harassment",
+      "customer_harassment",
+      "other",
+    ]),
+  ),
+  status: z.enum(["proposed", "withdrawn", "designated", "release_proposed", "released"]),
+  acknowledged_on: z.string().nullable(),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("proposed") }),
+    z.strictObject({ type: z.literal("withdrawn") }),
+    z.strictObject({
+      type: z.literal("designated"),
+      application_number: z.number(),
+    }),
+    z.strictObject({ type: z.literal("acknowledged") }),
+    z.strictObject({ type: z.literal("release_proposed") }),
+    z.strictObject({ type: z.literal("release_withdrawn") }),
+    z.strictObject({
+      type: z.literal("released"),
+      application_number: z.number(),
+    }),
+  ]),
+  reason: z.string(),
+})
 
 /** 指定の最新の版だけを読む問い合わせ。 */
 const latest = sql`SELECT current.record_id AS record_id, current.revision AS revision,
@@ -23,7 +57,7 @@ export class WhistleblowingDesignationReadAdapter {
   constructor(private readonly c: Context) {}
 
   /** 従業員を指す指定の最新の版。 */
-  async latestFor(employeeId: string): Promise<WhistleblowingDesignation[]> {
+  async latestFor(employeeId: string): Promise<WhistleblowingDesignationEntity[]> {
     const results = (
       await toD1Statement(
         this.c.env.DB,
@@ -32,15 +66,11 @@ export class WhistleblowingDesignationReadAdapter {
       ).all<{ snapshot_json: string }>()
     ).results
 
-    return results.map((row) =>
-      whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(
-        JSON.parse(row.snapshot_json),
-      ),
-    )
+    return results.map((row) => this.restore(row.snapshot_json))
   }
 
   /** 今有効な指定。受諾して解除していない指定だけで、受け持つ種類と従業員を返す。 */
-  async effective(): Promise<WhistleblowingDesignation[]> {
+  async effective(): Promise<WhistleblowingDesignationEntity[]> {
     const results = (
       await toD1Statement(
         this.c.env.DB,
@@ -51,11 +81,7 @@ export class WhistleblowingDesignationReadAdapter {
       ).all<{ snapshot_json: string }>()
     ).results
 
-    return results.map((row) =>
-      whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(
-        JSON.parse(row.snapshot_json),
-      ),
-    )
+    return results.map((row) => this.restore(row.snapshot_json))
   }
 
   /**
@@ -69,6 +95,13 @@ export class WhistleblowingDesignationReadAdapter {
         WHERE record_id IN (SELECT value FROM json_each(${JSON.stringify(designationIds)}))
           AND json_extract(snapshot_json, '$.status') IN ('designated', 'release_proposed')
           AND json_type(snapshot_json, '$.acknowledged_on') = 'text') = ${designationIds.length}`,
+    )
+  }
+
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return WhistleblowingDesignationEntity.from(
+      new WhistleblowingDesignationValue(rowSchema.parse(JSON.parse(snapshotJson))),
     )
   }
 }

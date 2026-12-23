@@ -1,3 +1,4 @@
+import { sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -39,7 +40,7 @@ export class SurveyChangeValue {
   readonly questions
   readonly participants
   readonly deadline
-  declare readonly reason?: Props["reason"]
+  readonly reason
 
   constructor(props: Props) {
     const value = schema.parse(props)
@@ -51,11 +52,37 @@ export class SurveyChangeValue {
     this.questions = value.questions
     this.participants = value.participants
     this.deadline = value.deadline
-
-    if (value.reason !== undefined) {
-      this.reason = value.reason
-    }
+    this.reason = value.reason
 
     Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: SurveyChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** この変更で調査がどの状態になるか。 */
+  get status() {
+    if (this.action === "close") {
+      return "closed"
+    }
+
+    return this.action === "cancel" ? "cancelled" : this.action
+  }
+
+  /** 題名、締切、設問、招待する人のどれも前の版から変えていないか。設問と人は並びも比べる。 */
+  hasSameContent(other: SurveyChangeValue) {
+    return (
+      this.name === other.name &&
+      this.deadline === other.deadline &&
+      sameJson(this.questions, other.questions) &&
+      sameJson(this.participants, other.participants)
+    )
   }
 }

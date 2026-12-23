@@ -1,8 +1,13 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
+import { z } from "zod"
+
+const zIdentityId = z.uuid().brand<"IdentityId">()
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type SystemIdentityByEmail = Readonly<{
   accountId: AccountId

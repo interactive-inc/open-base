@@ -1,4 +1,3 @@
-import { AccidentReportDue } from "@open-base/core/safety/accident/lib/accident-report-due"
 import { z } from "zod"
 
 type Props = Readonly<{
@@ -31,6 +30,9 @@ const document = z.strictObject({
   sha256,
 })
 
+/** 労働災害の結果。死亡、休業、休業なし。事業者が記録した結果で、労働災害に当たるかは判定しない。 */
+const ACCIDENT_OUTCOMES = ["death", "absence", "no_absence"] as const
+
 const schema = z
   .strictObject({
     id,
@@ -39,7 +41,7 @@ const schema = z
     occurred_at: z.iso.datetime({ offset: true }),
     place: text(500),
     circumstances: text(5000),
-    outcome: z.enum(AccidentReportDue.ACCIDENT_OUTCOMES),
+    outcome: z.enum(ACCIDENT_OUTCOMES),
     absence_days: z.number().int().min(1).max(36500).nullable(),
     document: document.nullable(),
     recorded_on: date,

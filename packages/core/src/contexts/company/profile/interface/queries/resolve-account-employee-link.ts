@@ -1,9 +1,10 @@
-import type { AccountEmployeeLink } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import type { EmployeeId, SystemAccountId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import type { SystemAccountId } from "@open-base/core/company/kernel/domain/values/system-account-id.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { AccountEmployeeLinkResolutionError } from "@open-base/core/company/profile/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/values/account-employee-link.value"
 
-export type AccountEmployeeLinkQuery =
+type LinkQuery =
   | Readonly<{ kind: "by_account"; accountId: SystemAccountId; asOf?: CalendarDate }>
   | Readonly<{ kind: "by_employee"; employeeId: EmployeeId; asOf?: CalendarDate }>
 
@@ -11,21 +12,21 @@ type AccountEmployeeLinkRecord = Readonly<{
   link: AccountEmployeeLink
 }>
 
-export type AccountEmployeeLinkReadPortResult =
+type ReadLinkResult =
   | Readonly<{ ok: true; records: ReadonlyArray<AccountEmployeeLinkRecord> }>
   | Readonly<{ ok: false; cause: unknown }>
 
-export type AccountEmployeeLinkReadPort = {
-  find(query: AccountEmployeeLinkQuery): Promise<AccountEmployeeLinkReadPortResult>
+type LinkPort = {
+  find(query: LinkQuery): Promise<ReadLinkResult>
 }
 
-export type AccountEligibilityPortResult =
+type EligibilityResult =
   | Readonly<{ ok: true; eligible: boolean }>
   | Readonly<{ ok: false; cause: unknown }>
 
 /** System Account の利用可否を Company へ渡すための抽象境界。 */
-export type AccountEligibilityPort = {
-  evaluate(accountId: SystemAccountId): Promise<AccountEligibilityPortResult>
+type EligibilityPort = {
+  evaluate(accountId: SystemAccountId): Promise<EligibilityResult>
 }
 
 type ResolveAccountEmployeeLinkResult =
@@ -36,7 +37,7 @@ type ResolveAccountEmployeeLinkResult =
   | Readonly<{ kind: "unavailable"; cause: unknown }>
 
 type Props = Readonly<{
-  query: AccountEmployeeLinkQuery
+  query: LinkQuery
 }>
 
 /**
@@ -45,14 +46,14 @@ type Props = Readonly<{
  */
 export class ResolveAccountEmployeeLink {
   constructor(
-    private readonly linkPort: AccountEmployeeLinkReadPort,
-    private readonly accountEligibilityPort: AccountEligibilityPort,
+    private readonly linkPort: LinkPort,
+    private readonly eligibilityPort: EligibilityPort,
   ) {
     Object.freeze(this)
   }
 
   async execute(props: Props): Promise<ResolveAccountEmployeeLinkResult> {
-    let loaded: AccountEmployeeLinkReadPortResult
+    let loaded: ReadLinkResult
 
     try {
       loaded = await this.linkPort.find(props.query)
@@ -91,10 +92,10 @@ export class ResolveAccountEmployeeLink {
       }
     }
 
-    let eligibility: AccountEligibilityPortResult
+    let eligibility: EligibilityResult
 
     try {
-      eligibility = await this.accountEligibilityPort.evaluate(record.link.accountId)
+      eligibility = await this.eligibilityPort.evaluate(record.link.accountId)
     } catch (cause) {
       return { kind: "unavailable", cause }
     }

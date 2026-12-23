@@ -21,27 +21,24 @@ import { AuthorizeIdentityAttachment } from "@open-base/core/system/attachment/i
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/company-workforce-resource-projection"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
-import type {
-  ExternalIdentityImportEntity,
-  ExternalIdentityImportItem,
-} from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
+import type { ExternalIdentityImportEntity } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
 import { CompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/company-account-resource-projection"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { type SystemMachineOperationActor } from "@open-base/core/system/authorization/domain/values/system-machine-operation-actor.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import type { IdentityId } from "@open-base/core/system/identity/lib/identity-id"
+import type { IdentityId } from "@open-base/core/system/identity/domain/values/identity-id.value"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
+const organizationId = CompanyOrganizationIdValue.DEFAULT
 const summarySchema = z
   .object({
     created: z.number().int().nonnegative(),
@@ -67,12 +64,12 @@ type PreparedItem = Readonly<{
   kind: "prepared"
   outcome: "created" | "updated" | "skipped"
   newAccountEmail?: string
-  resources: ReadonlyArray<ResourceRevisionInput>
+  resources: ReadonlyArray<CompanyResourceDraft>
   before: ReadonlyArray<D1PreparedStatement>
   after: ReadonlyArray<D1PreparedStatement>
 }>
 type ItemInput = Readonly<{
-  input: ExternalIdentityImportItem
+  input: ExternalIdentityImportEntity["identities"][number]
   command: ExternalIdentityImportEntity
   actor: SystemMachineOperationActor
   now: Date
@@ -328,10 +325,6 @@ export class ExternalIdentityImportRepository {
 
     const digest = await ProposalDigestValue.create(canonical)
 
-    if (digest instanceof Error) {
-      return { kind: "unavailable", cause: digest }
-    }
-
     const source =
       current === null
         ? null
@@ -347,7 +340,7 @@ export class ExternalIdentityImportRepository {
     if (source !== null && context.input.sourceRevision <= source.source_revision) {
       if (
         context.input.sourceRevision === source.source_revision &&
-        digest.toString() === source.source_digest
+        digest.value === source.source_digest
       ) {
         return { kind: "prepared", outcome: "skipped", resources: [], before: [], after: [] }
       }
@@ -356,7 +349,7 @@ export class ExternalIdentityImportRepository {
     }
 
     if (current === null && context.input.accountId === null) {
-      return this.prepareNew(context, digest.toString())
+      return this.prepareNew(context, digest.value)
     }
 
     const accountId = current?.accountId ?? context.input.accountId
@@ -530,7 +523,7 @@ export class ExternalIdentityImportRepository {
       )
     }
 
-    const resources: ResourceRevisionInput[] = []
+    const resources: CompanyResourceDraft[] = []
 
     if (
       person.readText("officialName") !== context.input.name ||
@@ -567,7 +560,7 @@ export class ExternalIdentityImportRepository {
         ...this.sourceStatements(
           identityId,
           context.input.sourceRevision,
-          digest.toString(),
+          digest.value,
           source?.source_revision ?? null,
           context.now,
         ),
@@ -641,10 +634,10 @@ export class ExternalIdentityImportRepository {
 
     const employeeId = this.c.var.uuid()
     const employmentId = this.c.var.uuid()
-    const personId = companyId.generateCompanyId("person", employeeId)
+    const personId = CompanyIdValue.derive("person", employeeId)
     const effectiveFrom = CalendarDateValue.restore(context.input.newEmployee.hireDate)
 
-    const resources: ResourceRevisionInput[] = [
+    const resources: CompanyResourceDraft[] = [
       {
         organizationId,
         type: "person",
@@ -682,7 +675,7 @@ export class ExternalIdentityImportRepository {
       {
         organizationId,
         type: "account-employee-link",
-        id: companyId.generateCompanyId("account-link", employeeId),
+        id: CompanyIdValue.derive("account-link", employeeId),
         revision: 1,
         state: "active",
         effectiveFrom: context.effectiveOn < effectiveFrom ? effectiveFrom : context.effectiveOn,
@@ -749,7 +742,7 @@ export class ExternalIdentityImportRepository {
     identityId: IdentityId,
     previousEmail: string | null,
   ): ReadonlyArray<D1PreparedStatement> | Error {
-    const event = createAuditEvent(this.c.var.uuid(), {
+    const event = SystemAuditEventValue.create(this.c.var.uuid(), {
       actorAccountId: context.actor.accountId,
       action: "company.external_identity.imported",
       targetType: "system:identity",

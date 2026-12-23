@@ -1,8 +1,8 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { InventoryLedgerValue } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
 import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
 import { InventoryLocationChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
 
@@ -35,30 +35,37 @@ export class RecordInventoryLocation {
   }
 
   async execute(props: Props) {
+    const command = new InventoryLocationChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      code: props.code,
+      status: props.status,
+      effective_on: props.effective_on,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.inventoryLocationRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const closing = props.status === "closed"
+    const ledger =
+      props.status === "closed"
+        ? await this.deps.inventoryEntryAdapter.readLedger({ location_id: command.id })
+        : new InventoryLedgerValue({ entries: [] })
 
-    const entries = closing
-      ? await this.deps.inventoryEntryAdapter.readEntries({ location_id: props.id })
-      : []
-
-    const location = InventoryLocationEntity.change(
-      loaded.latest,
-      new InventoryLocationChangeValue(omitKeys(props, ["key"])),
-      { entries },
-    )
+    const location = loaded.latest
+      ? loaded.latest.change(command, ledger)
+      : InventoryLocationEntity.open(command, ledger)
 
     if (location instanceof ApplicationError) {
       return location
     }
 
-    return this.deps.inventoryLocationRepository.save(location, props.key, entries.length)
+    return this.deps.inventoryLocationRepository.save(location, props.key, ledger.entries.length)
   }
 }

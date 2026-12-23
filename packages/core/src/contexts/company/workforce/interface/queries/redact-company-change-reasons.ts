@@ -1,11 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import { ReadCommandsBeyondEmployee } from "@open-base/core/company/revision/interface/queries/read-commands-beyond-employee"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 type ResourceChange = Readonly<{
   organization_revision: number
-  resource_type: CompanyResourceType
+  resource_type: ResourceRevisionValue["type"]
   resource_id: string
   revision: number
   command_id: string

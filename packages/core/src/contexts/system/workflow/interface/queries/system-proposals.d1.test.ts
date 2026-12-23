@@ -2,8 +2,10 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { expect, test } from "vitest"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const caseId = "4f1c2d3e-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
 const delegationId = "5a2b3c4d-6e7f-4a8b-9c0d-1e2f3a4b5c6d"

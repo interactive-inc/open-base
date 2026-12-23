@@ -1,14 +1,14 @@
-import type { AppDefinition } from "@open-base/core/app/collection/lib/collection-fields"
+import type { AppDefinitionValue } from "@open-base/core/app/collection/domain/values/app-definition.value"
 
 export class DefinitionImpactService {
-  assess(previous: AppDefinition | null, next: AppDefinition) {
+  assess(previous: AppDefinitionValue | null, next: AppDefinitionValue) {
     const collections = []
     let accessChanged = false
     const ids = new Set([...(previous?.collections ?? []), ...next.collections].map((c) => c.id))
 
     for (const collectionId of ids) {
-      const before = previous?.collections.find((c) => c.id === collectionId)
-      const after = next.collections.find((c) => c.id === collectionId)
+      const before = previous?.findCollection(collectionId)
+      const after = next.findCollection(collectionId)
 
       if (!after || !before) {
         collections.push({
@@ -24,8 +24,8 @@ export class DefinitionImpactService {
       const fields = new Set([...before.fields, ...after.fields].map((f) => f.id))
 
       for (const fieldId of fields) {
-        const a = before.fields.find((f) => f.id === fieldId)
-        const b = after.fields.find((f) => f.id === fieldId)
+        const a = before.findField(fieldId)
+        const b = after.findField(fieldId)
 
         if (a && b && a.visibility !== b.visibility) {
           accessChanged = true
@@ -79,9 +79,9 @@ export class DefinitionImpactService {
     }
   }
 
-  isCompatible(previous: AppDefinition, next: AppDefinition) {
+  isCompatible(previous: AppDefinitionValue, next: AppDefinitionValue) {
     return previous.collections.every((before) => {
-      const after = next.collections.find((c) => c.id === before.id)
+      const after = next.findCollection(before.id)
 
       if (!after || before.access !== after.access || before.ownerField !== after.ownerField) {
         return false
@@ -89,7 +89,7 @@ export class DefinitionImpactService {
 
       return (
         before.fields.every((old) => {
-          const field = after.fields.find((f) => f.id === old.id)
+          const field = after.findField(old.id)
 
           return (
             field &&

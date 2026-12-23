@@ -13,7 +13,7 @@
 
 ## 承認
 
-交付と取消は、ドメインが申請の本文（`lib/invoice-approval-rules.ts`）を作り、`application/record-invoice` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは本文と版が一致し、申請した人以外が承認したことを確かめる。交付の申請者は下書きの版を記録した人、取消の申請者は取り消す人。
+交付と取消は、ドメインが申請の本文（`domain/entities/invoice.entity.ts` の `approvalPayload`）を作り、`application/record-invoice` がSystemの `workflow/interface/operations/verify-approved-submission` で承認を読む。ドメインは本文と版が一致し、申請した人以外が承認したことを確かめる。交付の申請者は下書きの版を記録した人、取消の申請者は取り消す人。
 
 ## 他のcontextとの連携
 

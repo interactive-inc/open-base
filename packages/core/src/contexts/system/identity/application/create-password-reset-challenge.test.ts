@@ -1,6 +1,6 @@
 import { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/password-reset-email.adapter"
 import { CreateSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/create-system-password-reset-challenge.adapter"
-import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/password-reset-token-hash"
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/values/password-reset-token-hash.value"
 import {
   createUnitContext,
   repositoryFake,

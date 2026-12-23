@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type ApplicationError, ForbiddenError, UnexpectedError } from "@open-base/core/lib/errors"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { HasEmployeeManagementAuthority } from "@open-base/core/company/organization/interface/queries/has-employee-management-authority"
 import { IsOrganizationUnitManager } from "@open-base/core/company/organization/interface/queries/is-organization-unit-manager"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"

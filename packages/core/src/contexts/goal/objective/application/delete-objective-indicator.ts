@@ -3,12 +3,7 @@ import type { ObjectiveIndicatorRepository } from "@open-base/core/goal/objectiv
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import {
-  ObjectiveVisibilityService,
-  type ObjectiveViewer,
-} from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-
-const objectiveVisibilityService = new ObjectiveVisibilityService()
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/values/objective-viewer.value"
 
 type Deps = Readonly<{
   indicatorsRepository: ObjectiveIndicatorRepository
@@ -42,13 +37,9 @@ export class DeleteObjectiveIndicator {
     const indicator = await this.deps.indicatorsRepository.latest(command.id)
 
     const objective =
-      indicator && (await this.deps.objectivesRepository.latest(indicator.snapshot.objective_id))
+      indicator && (await this.deps.objectivesRepository.latest(indicator.version.objective_id))
 
-    if (
-      !indicator ||
-      !objective ||
-      !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
-    ) {
+    if (!indicator || !objective || !objective.isVisibleTo(props.viewer)) {
       return new NotFoundError("objective_indicator_not_found")
     }
 

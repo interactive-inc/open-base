@@ -1,11 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { apiRequest } from "@/mcp/lib/api-request"
 import { recruitmentApplicationInputSchema } from "@/api/http/talent/recruitment-application-input"
 import { recruitmentErasureInputSchema } from "@/api/http/talent/recruitment-erasure-input"
-import { freeTextRules } from "@open-base/core/talent/recruitment/lib/free-text-rules"
+import { RECRUITMENT_FREE_TEXT_GUIDANCE } from "@/api/http/talent/recruitment-free-text-guidance"
 import { recruitmentPostingInputSchema } from "@/api/http/talent/recruitment-posting-input"
 
 const listQuery = {
@@ -22,14 +22,14 @@ export function registerRecruitmentTools(server: McpServer) {
     "recruitment_posting_records",
     "List job postings with the working conditions shown to applicants, selection stages, the employees involved in selection and the retention days before candidate data is erased. Set history with an ID to inspect revisions.",
     listQuery,
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/talent/recruitments/postings", { query })),
   )
   server.tool(
     "recruitment_posting_save",
     "Open, revise, correct, close or reopen a job posting only with explicit user intent. You must stay one of the selectors. Expected revision 0 opens a posting. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: recruitmentPostingInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/talent/recruitments/postings", {
@@ -43,14 +43,14 @@ export function registerRecruitmentTools(server: McpServer) {
     "recruitment_application_records",
     "List candidates and their applications for postings where you are a selector. Every read is audited. Search by candidate ID, posting ID, status or name. Set history with an ID to inspect revisions.",
     listQuery,
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/talent/recruitments/applications", { query })),
   )
   server.tool(
     "recruitment_application_save",
-    `Record an application step only with explicit user intent that states the decision. You may organize documents and schedules, but never decide to advance, reject or offer on your own. Make an offer only with an application number approved on the decision page for the listed approval_payload. Hand over only to an employee already registered in the company ledger. ${freeTextRules.FREE_TEXT_GUIDANCE} Retry with the same body and key.`,
+    `Record an application step only with explicit user intent that states the decision. You may organize documents and schedules, but never decide to advance, reject or offer on your own. Make an offer only with an application number approved on the decision page for the listed approval_payload. Hand over only to an employee already registered in the company ledger. ${RECRUITMENT_FREE_TEXT_GUIDANCE} Retry with the same body and key.`,
     { idempotency_key: z.uuid(), record: recruitmentApplicationInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/talent/recruitments/applications", {
@@ -71,14 +71,14 @@ export function registerRecruitmentTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/talent/recruitments/erasures", { query })),
   )
   server.tool(
     "recruitment_erasure_execute",
     "Permanently erase a candidate and all of their applications only with explicit user intent. Use retention_expired after the due date, or candidate_request when the candidate asked. Only the fact and identifiers remain. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: recruitmentErasureInputSchema },
-    { ...destructive, idempotentHint: true },
+    { ...toolAnnotations.destructive, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/talent/recruitments/erasures", {

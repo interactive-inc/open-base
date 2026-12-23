@@ -1,137 +1,86 @@
-import { omitKeys } from "@open-base/core/lib/utils"
-import { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
+import { ConflictError } from "@open-base/core/lib/errors"
+import type { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
 
-function terms(quote: QuotationChangeValue) {
-  const snapshot = omitKeys(quote, ["id", "expected_revision", "status", "reason"])
-  return JSON.stringify(snapshot)
-}
+type Props = Readonly<{ version: QuotationChangeValue }>
 
-type Props = Readonly<{
-  id: string
-  expectedRevision: number
-  name: string
-  opportunityId: string
-  customerId: string
-  customerRevision: number
-  customerName: string
-  currency: string
-  validThrough: string
-  lines: {
-    offering_id: string
-    offering_revision: number
-    offering_name: string
-    quantity: number
-    unit_minor: number
-    discount_minor: number
-  }[]
-  totalMinor: number
-  terms: string
-  status: "draft" | "withdrawn" | "submitted"
-  reason: string
-}>
-
+/**
+ * 見積の版。下書きから始め、提出と取り下げでは条件を変えない。商談と取引先は最初の版から変えず、取り下げた見積には
+ * 版を足さない。
+ */
 export class QuotationEntity {
-  readonly id
-  readonly expectedRevision
-  readonly name
-  readonly opportunityId
-  readonly customerId
-  readonly customerRevision
-  readonly customerName
-  readonly currency
-  readonly validThrough
-  readonly lines
-  readonly totalMinor
-  readonly terms
-  readonly status
-  readonly reason
+  /** 承認に回す本文の長さの上限。 */
+  private static readonly MAX_PAYLOAD_LENGTH = 10000
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
-    this.name = props.name
-    this.opportunityId = props.opportunityId
-    this.customerId = props.customerId
-    this.customerRevision = props.customerRevision
-    this.customerName = props.customerName
-    this.currency = props.currency
-    this.validThrough = props.validThrough
-    this.lines = props.lines
-    this.totalMinor = props.totalMinor
-    this.terms = props.terms
-    this.status = props.status
-    this.reason = props.reason
+  readonly version
+
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
-  static approvalPayload(quote: QuotationChangeValue) {
-    if (quote.status !== "submitted") {
+
+  /** 最初の下書き。 */
+  static open(command: QuotationChangeValue) {
+    if (command.expected_revision !== 0 || command.status !== "draft") {
+      return new ConflictError("invalid_quotation_transition")
+    }
+
+    return new QuotationEntity({ version: command })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 提出した版を承認に回す本文。提出した版でなければ無い。 */
+  get approvalPayload() {
+    if (this.version.status !== "submitted") {
       return null
     }
 
     return {
-      quotation_id: quote.id,
-      quotation_revision: quote.expected_revision + 1,
-      quotation_terms: terms(quote),
-      currency: quote.currency,
-      total_minor: quote.total_minor,
+      quotation_id: this.id,
+      quotation_revision: this.revision,
+      quotation_terms: this.version.termsJson,
+      currency: this.version.currency,
+      total_minor: this.version.total_minor,
     }
   }
-  /** 記録した版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
-  static isSame(recorded: QuotationChangeValue, change: QuotationChangeValue): boolean {
-    return (
-      JSON.stringify(new QuotationChangeValue(recorded)) ===
-      JSON.stringify(new QuotationChangeValue(change))
-    )
+
+  /** 次の版。 */
+  change(command: QuotationChangeValue) {
+    if (
+      command.id !== this.id ||
+      command.expected_revision !== this.revision ||
+      command.opportunity_id !== this.version.opportunity_id ||
+      command.customer_id !== this.version.customer_id ||
+      !this.accepts(command)
+    ) {
+      return new ConflictError("invalid_quotation_transition")
+    }
+
+    const next = new QuotationEntity({ version: command })
+
+    if (JSON.stringify(next.approvalPayload).length > QuotationEntity.MAX_PAYLOAD_LENGTH) {
+      return new ConflictError("invalid_quotation_transition")
+    }
+
+    return next
   }
 
-  static change(previous: QuotationChangeValue | null, input: QuotationChangeValue) {
-    const next = new QuotationChangeValue(input)
-
-    if (!previous) {
-      if (next.expected_revision !== 0 || next.status !== "draft") {
-        return null
-      }
-    } else {
-      if (
-        previous.id !== next.id ||
-        previous.expected_revision + 1 !== next.expected_revision ||
-        previous.opportunity_id !== next.opportunity_id ||
-        previous.customer_id !== next.customer_id ||
-        previous.status === "withdrawn"
-      ) {
-        return null
-      }
-
-      if (next.status === "submitted" && previous.status !== "draft") {
-        return null
-      }
-
-      if (next.status !== "draft" && terms(previous) !== terms(next)) {
-        return null
-      }
+  /** 状態を進められる版か。提出は下書きからだけで、提出と取り下げは直前の版と同じ条件に限る。 */
+  private accepts(command: QuotationChangeValue) {
+    if (this.version.status === "withdrawn") {
+      return false
     }
 
-    const payload = QuotationEntity.approvalPayload(next)
-
-    if (payload && JSON.stringify(payload).length > 10000) {
-      return null
+    if (command.status === "submitted" && this.version.status !== "draft") {
+      return false
     }
 
-    return new QuotationEntity({
-      id: next.id,
-      expectedRevision: next.expected_revision,
-      name: next.name,
-      opportunityId: next.opportunity_id,
-      customerId: next.customer_id,
-      customerRevision: next.customer_revision,
-      customerName: next.customer_name,
-      currency: next.currency,
-      validThrough: next.valid_through,
-      lines: next.lines,
-      totalMinor: next.total_minor,
-      terms: next.terms,
-      status: next.status,
-      reason: next.reason,
-    })
+    return command.status === "draft" || command.termsJson === this.version.termsJson
   }
 }

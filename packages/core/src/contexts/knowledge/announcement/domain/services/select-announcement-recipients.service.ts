@@ -1,11 +1,9 @@
 import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  AnnouncementChangeValue,
-  type AnnouncementAudience,
-} from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
+import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+import type { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 
 /** 掲載した日に在籍する従業員と主務の組織。Company の公開操作から合成側が渡す。 */
-export type AnnouncementCandidate = Readonly<{
+type Candidate = Readonly<{
   employeeId: string
   organizationUnitId: string | null
 }>
@@ -16,8 +14,8 @@ export class SelectAnnouncementRecipientsService {
    * 誰も当たらないときと上限を超えるときも拒否する。
    */
   selectAnnouncementRecipients(
-    audience: AnnouncementAudience,
-    candidates: ReadonlyArray<AnnouncementCandidate>,
+    audience: AnnouncementChangeValue["audience"],
+    candidates: ReadonlyArray<Candidate>,
   ): string[] | ApplicationError {
     const selected = (() => {
       switch (audience.type) {
@@ -53,7 +51,7 @@ export class SelectAnnouncementRecipientsService {
       return new ConflictError("announcement_audience_empty")
     }
 
-    if (selected.length > AnnouncementChangeValue.MAX_ANNOUNCEMENT_RECIPIENTS) {
+    if (selected.length > AnnouncementEntity.MAX_RECIPIENTS) {
       return new ConflictError("announcement_audience_too_large")
     }
 

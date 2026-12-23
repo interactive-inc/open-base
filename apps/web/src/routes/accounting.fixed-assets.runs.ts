@@ -11,13 +11,16 @@ import { readFixedAssetJournal } from "@/api/http/accounting/read-fixed-asset-jo
 import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { fixedAssetRunInputSchema } from "@/api/http/accounting/fixed-asset-run-input"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
+import { FixedAssetMonthValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-month.value"
 import { RecordFixedAssetRun } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset-run"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({
-  through_month: z.string().regex(fixedAssetMonthRules.FIXED_ASSET_MONTH_PATTERN).optional(),
+  through_month: z
+    .string()
+    .regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/)
+    .optional(),
   fiscal_year_starts_on: z.iso.date().optional(),
 })
 
@@ -55,7 +58,7 @@ export const POST = factory.createHandlers(
     })
     const context = withRevisionAccess(c, actor)
     const closure = await new ReadJournalDateClosure(context).execute({
-      date: fixedAssetMonthRules.lastDayOf(command.through_month),
+      date: new FixedAssetMonthValue({ value: command.through_month }).lastDay,
     })
     const fixedAssetRunRepository = new FixedAssetRunRepository(context)
     const fixedAssetRepository = new FixedAssetRepository(context)

@@ -42,6 +42,15 @@ describe("AccountEntity", () => {
     expect("displayName" in account).toBe(false)
   })
 
+  test("idの大文字小文字を正規化しない", () => {
+    for (const id of [
+      "0190006A-0000-7000-8000-00000000000A",
+      "0190006a-0000-7000-8000-00000000000a",
+    ]) {
+      expect(String(requireAccount(accountProps({ id })).id)).toBe(id)
+    }
+  })
+
   test("状態変更とSession失効を単一のimmutable transitionにする", () => {
     const active = requireAccount(accountProps())
     const suspended = active.suspend(CHANGED_AT)
@@ -116,7 +125,16 @@ describe("AccountEntity", () => {
   test.each([
     [accountProps({ extra: true }), "invalid_shape"],
     [accountProps({ id: "" }), "invalid_shape"],
+    [accountProps({ id: "001" }), "invalid_shape"],
+    [accountProps({ id: "account-a" }), "invalid_shape"],
+    [accountProps({ id: "a".repeat(256) }), "invalid_shape"],
+    [accountProps({ id: 1 }), "invalid_shape"],
+    [accountProps({ status: "inactive" }), "invalid_shape"],
     [accountProps({ status: "disabled" }), "invalid_shape"],
+    [accountProps({ status: "pending" }), "invalid_shape"],
+    [accountProps({ status: "" }), "invalid_shape"],
+    [accountProps({ status: true }), "invalid_shape"],
+    [accountProps({ status: false }), "invalid_shape"],
     [accountProps({ tokenVersion: -1 }), "invalid_shape"],
     [accountProps({ tokenVersion: 1.5 }), "invalid_shape"],
     [accountProps({ tokenVersion: Number.MAX_SAFE_INTEGER + 1 }), "invalid_shape"],

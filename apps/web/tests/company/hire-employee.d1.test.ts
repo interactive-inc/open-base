@@ -8,12 +8,16 @@ import { HireEmployee } from "@open-base/core/company/personnel/application/hire
 import { EmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-registration.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { z } from "zod"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+
+type PersonnelActionInput = PersonnelActionInputValue["action"]
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const ACTOR_ACCOUNT_ID = "6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f"
 const EMPLOYEE_ACCOUNT_ID = "d5858208-e680-4db8-a05d-8bf4f900c24e"
@@ -65,9 +69,9 @@ async function createRegisteredContext() {
      INSERT INTO system_identity_profiles VALUES
        ('a5a88835-2a43-4022-bc5c-370a679ccb3c', 'you@example.com');
      INSERT INTO company_resource_revisions VALUES
-       ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'employee', 'employee-1', 1, 'initial-workforce:action-1',
+       ('${CompanyOrganizationIdValue.DEFAULT}', 'employee', 'employee-1', 1, 'initial-workforce:action-1',
         '{"personId":"person:employee-1","employeeCode":"E900"}'),
-       ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'person', 'person:employee-1', 1, 'initial-workforce:action-1',
+       ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:employee-1', 1, 'initial-workforce:action-1',
         '{"officialName":"Example Person","email":"you@example.com","phone":null}');
      INSERT INTO company_account_employee_resource_bindings VALUES ('employee-1', '${EMPLOYEE_ACCOUNT_ID}');`,
   )
@@ -79,7 +83,7 @@ async function createRegisteredContext() {
     .run()
   const session = new CompanySessionValue({
     accountId: zAccountId.parse(ACTOR_ACCOUNT_ID),
-    employeeId: restoreOpaqueWorkforceId("employee", "employee-actor"),
+    employeeId: WorkforceIdValue.restoreOpaque("employee", "employee-actor"),
     employmentStatus: "ACTIVE",
     permissions: new Set([
       "employee:create",

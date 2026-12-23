@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { jsonResult } from "@/mcp/lib/json-result"
-import { readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { stepUpToken } from "@/mcp/lib/tool-inputs"
+import { stepUpToken } from "@/mcp/lib/step-up-token"
 import { journalAccountInputSchema } from "@/api/http/accounting/journal-account-input"
 import { journalEntryInputSchema } from "@/api/http/accounting/journal-entry-input"
 import { journalPeriodInputSchema } from "@/api/http/accounting/journal-period-input"
@@ -23,14 +23,14 @@ export function registerJournalTools(server: McpServer) {
     "journal_account_records",
     "List the chart of accounts your company defined: code, name, category, validity and sub-accounts. Search by code. Set history with an ID to inspect revisions.",
     catalogQuery,
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/journals/accounts", { query })),
   )
   server.tool(
     "journal_account_save",
     "Register, update or void an account in the chart of accounts only with explicit user intent. Code and category never change; sub-accounts can be added but not removed. Accounts used by posted lines cannot be voided. Expected revision 0 registers an account. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: journalAccountInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/accounting/journals/accounts", {
@@ -52,7 +52,7 @@ export function registerJournalTools(server: McpServer) {
       counterparty_id: z.uuid().optional(),
       status: z.enum(["draft", "posted", "discarded"]).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/journals/entries", { query })),
   )
   server.tool(
@@ -63,7 +63,7 @@ export function registerJournalTools(server: McpServer) {
       record: journalEntryInputSchema,
       step_up_token: stepUpToken.optional(),
     },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record, step_up_token }) =>
       jsonResult(
         await apiRequest("/accounting/journals/entries", {
@@ -86,21 +86,21 @@ export function registerJournalTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/journals/ledgers", { query })),
   )
   server.tool(
     "journal_trial_balance",
     "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Financial statements are not produced.",
     { from: z.iso.date(), to: z.iso.date() },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/journals/trial-balances", { query })),
   )
   server.tool(
     "journal_period_records",
     "List month and fiscal-year closing periods with their status and the approval_payload of a pending close or reopen request.",
     catalogQuery,
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/journals/periods", { query })),
   )
   server.tool(
@@ -111,7 +111,7 @@ export function registerJournalTools(server: McpServer) {
       record: journalPeriodInputSchema,
       step_up_token: stepUpToken.optional(),
     },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record, step_up_token }) =>
       jsonResult(
         await apiRequest("/accounting/journals/periods", {

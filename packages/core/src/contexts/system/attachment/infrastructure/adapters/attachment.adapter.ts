@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AttachmentStatus } from "@open-base/core/system/attachment/lib/attachment-status"
+import type { AttachmentStatus } from "@open-base/core/system/attachment/domain/values/attachment-status.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
   type SystemAttachmentRow,

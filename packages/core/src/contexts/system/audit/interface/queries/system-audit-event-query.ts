@@ -1,18 +1,45 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemAuditOutcome } from "@open-base/core/system/audit/lib/audit-event"
-import {
-  type SystemAuditDisclosedEvent,
-  systemAuditDisclosedEventSchema,
-} from "@open-base/core/system/audit/lib/system-audit-disclosed-event"
+import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
 import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/system-audit-page-boundary.value"
 import { SystemAuditDisclosureSqlAdapter } from "@open-base/core/system/audit/infrastructure/adapters/system-audit-disclosure-sql.adapter"
-import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { and, sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { z } from "zod"
+
+/** 開示条件を適用した読取結果。変更不能な監査事実そのものとは区別する。 */
+const disclosedEventSchema = z
+  .strictObject({
+    eventId: z.string().min(1).max(256),
+    actorAccountId: z.string().nullable(),
+    action: z.string().min(1).max(200),
+    targetType: z.string().min(1).max(100),
+    targetId: z.string().nullable(),
+    outcome: z.enum(["succeeded", "denied", "failed"]),
+    reasonCode: z.string().nullable(),
+    authorizationJson: z.string().nullable(),
+    beforeJson: z.string().nullable(),
+    afterJson: z.string().nullable(),
+    metadataJson: z.string().nullable(),
+    occurredAtEpochMilliseconds: z
+      .number()
+      .int()
+      .refine((value) => Number.isFinite(new Date(value).getTime())),
+    redactedFields: z.array(z.enum(SystemAuditDisclosureValue.unrestricted().fields)).readonly(),
+  })
+  .readonly()
+
+type DisclosedEvent = z.output<typeof disclosedEventSchema>
+
+/** 読む資格を確かめた結果。文は一覧と同じバッチで先に検査し直す。 */
+type Disclosure = Readonly<{
+  value: SystemAuditDisclosureValue
+  assertions: ReadonlyArray<D1PreparedStatement>
+}>
 
 type SystemAuditEventPage = Readonly<{
-  events: ReadonlyArray<SystemAuditDisclosedEvent>
+  events: ReadonlyArray<DisclosedEvent>
   total: number
   /** 続きのページに渡す境界。条件に合う行が無ければ null。 */
   boundary: SystemAuditPageBoundaryValue | null
@@ -20,7 +47,7 @@ type SystemAuditEventPage = Readonly<{
 type ListQuery = Readonly<{
   action: string | null
   actorAccountId: string | null
-  outcome: SystemAuditOutcome | null
+  outcome: SystemAuditEventValue["outcome"] | null
   targetType: string | null
   targetId: string | null
   occurredFrom: Date | null
@@ -42,7 +69,7 @@ export class SystemAuditEventQuery {
 
   async list(
     query: ListQuery,
-    disclosure: PreparedSystemAuditDisclosure,
+    disclosure: Disclosure,
     additionalCondition?: SQL,
   ): Promise<SystemAuditEventPage | Error> {
     if (
@@ -95,10 +122,7 @@ export class SystemAuditEventQuery {
     return this.read(and(...conditions), query.limit, query.offset, disclosure, query.boundary)
   }
 
-  async findById(
-    eventId: string,
-    disclosure: PreparedSystemAuditDisclosure,
-  ): Promise<SystemAuditDisclosedEvent | null | Error> {
+  async findById(eventId: string, disclosure: Disclosure): Promise<DisclosedEvent | null | Error> {
     const fields = new SystemAuditDisclosureSqlAdapter(this.c).forDisclosure(disclosure)
 
     const page = await this.read(
@@ -116,7 +140,7 @@ export class SystemAuditEventQuery {
     condition: SQL | undefined,
     limit: number,
     offset: number,
-    disclosure: PreparedSystemAuditDisclosure,
+    disclosure: Disclosure,
     boundary: SystemAuditPageBoundaryValue | null,
   ): Promise<SystemAuditEventPage | Error> {
     try {
@@ -169,14 +193,14 @@ export class SystemAuditEventQuery {
         return new Error("System audit query did not succeed")
       }
 
-      const events: SystemAuditDisclosedEvent[] = []
+      const events: DisclosedEvent[] = []
 
       for (const row of results.at(base)?.results ?? []) {
         if (typeof row.snapshot_json !== "string") {
           return new Error("System audit row is invalid")
         }
 
-        const parsed = systemAuditDisclosedEventSchema.safeParse(JSON.parse(row.snapshot_json))
+        const parsed = disclosedEventSchema.safeParse(JSON.parse(row.snapshot_json))
 
         if (!parsed.success) {
           return new Error("System audit row is invalid", { cause: parsed.error })
@@ -206,10 +230,7 @@ export class SystemAuditEventQuery {
   }
 
   private toBoundary(
-    row:
-      | Readonly<{ occurred_at?: number; event_id?: string }>
-      | SystemAuditDisclosedEvent
-      | undefined,
+    row: Readonly<{ occurred_at?: number; event_id?: string }> | DisclosedEvent | undefined,
   ): SystemAuditPageBoundaryValue | null | Error {
     if (row === undefined) {
       return null

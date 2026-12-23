@@ -1,17 +1,13 @@
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
-import type { CompanyNotificationKind } from "@/api/http/notifications/notification-kind.definition"
-import type { PublishedEmployeeNotification } from "@/api/http/notifications/employee-notification.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { EmployeeNotificationAdapter } from "@/api/http/notifications/employee-notification.adapter"
 import { ForbiddenError, NotFoundError, UnexpectedError } from "@open-base/core/lib/errors"
-import type { ApplicationError } from "@open-base/core/lib/errors"
 
 type Command = {
   session: CompanySessionValue
   recipientEmployeeCode: string
-  kind: CompanyNotificationKind
+  kind: Parameters<EmployeeNotificationAdapter["create"]>[0]["kind"]
   title: string
   body: string | null
   sourceDomain: string
@@ -19,18 +15,13 @@ type Command = {
   createdAt: string
 }
 
-type SentNotification = Readonly<{
-  notification: PublishedEmployeeNotification
-  recipientEmployeeId: EmployeeId
-}>
-
 /**
  * 権限を持つ役割が、相手の社員コードを解決して通知を作成する。
  */
 export class PublishEmployeeNotification {
   constructor(private readonly c: Context) {}
 
-  async run(command: Command): Promise<SentNotification | ApplicationError> {
+  async run(command: Command) {
     const employeeRepository = new CompanyEmployeeDirectory(this.c)
 
     if (command.session.hasPermission("notification:send") === false) {

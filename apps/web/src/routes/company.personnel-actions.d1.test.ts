@@ -11,13 +11,13 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { GET } from "@/routes/company.personnel-actions"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 async function fixture() {
   const f = await createCompanyAssignmentResourceTestContext()
   let actor: CompanyActorValue | undefined = CompanyActorValue.restore({
     ...f.creator,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:read"],
     permissions: ["employee:read", "employee:attributes:read"],
   })
@@ -161,7 +161,7 @@ test("会社台帳の読取権限だけ・別organization・未認証では発�
   const actors: Array<Parameters<typeof CompanyActorValue.restore>[0]> = [
     {
       ...f.creator,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: ["company:read"],
       permissions: [],
     },
@@ -185,7 +185,7 @@ test("会社台帳の読取権限だけ・別organization・未認証では発�
         {
           method: "POST",
           headers: {
-            "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+            "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
           },
         },
         f.context.env,
@@ -213,7 +213,7 @@ test("旧記録は保全して発令の一覧に混ぜず、APIとDBの新規書
     recordedAt: f.at.getTime(),
     resources: [
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "personnel-action",
         id: "legacy:1",
         revision: 1,
@@ -237,14 +237,14 @@ test("旧記録は保全して発令の一覧に混ぜず、APIとDBの新規書
     {
       method: "POST",
       headers: {
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
       },
     },
     f.context.env,
   )
   expect(retired.status).toBe(404)
   const preserved = await new RevisionFixture({ database: f.database }).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["personnel-action"],
   })
   expect(preserved).toMatchObject({

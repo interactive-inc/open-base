@@ -7,9 +7,13 @@ import { ChangeReviewSheet } from "@open-base/core/talent/review/application/cha
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
+import { reviewSheetResponse } from "@/api/http/talent/review-sheet-response"
 import { reviewContext } from "@/api/http/talent/review-context"
 import { reviewCommand } from "@/api/http/talent/review-command"
-import { reviewCommandSchema, sheetParams } from "@/api/http/talent/review-input.schema"
+import { reviewCommandSchema } from "@/api/http/talent/review-command-input"
+import { z } from "zod"
+
+const sheetParams = z.strictObject({ sheet: z.uuid() })
 
 // @authorization service - 本人の変更と会社上の判断資格をapplicationで合成する。判断はブラウザーのサインインに限る
 export const POST = factory.createHandlers(
@@ -36,6 +40,6 @@ export const POST = factory.createHandlers(
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }
-    return c.json(result)
+    return c.json(reviewSheetResponse(result))
   },
 )

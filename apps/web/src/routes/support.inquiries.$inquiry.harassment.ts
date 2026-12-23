@@ -1,4 +1,4 @@
-import { inquiryHarassmentInputSchema } from "@/api/http/support/inquiry-input"
+import { inquiryHarassmentInputSchema } from "@/api/http/support/inquiry-harassment-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"

@@ -1,4 +1,4 @@
-import { readOnly, destructive } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -18,7 +18,7 @@ import { orderInputSchema } from "@/api/http/commerce/order-input"
 import { contractInputSchema } from "@/api/http/commerce/contract-input"
 import { purchaseInputSchema } from "@/api/http/commerce/purchase-input"
 import { quotationInputSchema } from "@/api/http/commerce/quotation-input"
-import { activityFields } from "@open-base/core/commerce/activity/lib/activity-fields"
+import { activityInputSchema } from "@/api/http/commerce/activity-input"
 import { opportunityInputSchema } from "@/api/http/commerce/opportunity-input"
 import { counterpartyInputSchema } from "@/api/http/external/counterparty-input"
 import { offeringInputSchema } from "@/api/http/catalog/offering-input"
@@ -59,7 +59,7 @@ export function registerCatalogTools(server: McpServer) {
     ],
     [
       "activity",
-      z.strictObject(activityFields),
+      activityInputSchema,
       "sales activities tied to an open lead or opportunity. Void an activity to keep it, or delete a mistaken one",
     ],
     [
@@ -205,7 +205,7 @@ export function registerCatalogTools(server: McpServer) {
         offset: z.number().int().min(0).optional(),
         limit: z.number().int().min(1).max(100).optional(),
       },
-      readOnly,
+      toolAnnotations.readOnly,
       async (query) => ({
         content: [
           { type: "text" as const, text: JSON.stringify(await apiRequest(path, { query })) },
@@ -219,7 +219,7 @@ export function registerCatalogTools(server: McpServer) {
         idempotency_key: z.uuid(),
         record: schema,
       },
-      { ...destructive, idempotentHint: true },
+      { ...toolAnnotations.destructive, idempotentHint: true },
       async ({ idempotency_key, record }) => ({
         content: [
           {
@@ -241,7 +241,7 @@ export function registerCatalogTools(server: McpServer) {
         `${catalog}_delete`,
         `${deletion} Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.`,
         { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
-        destructive,
+        toolAnnotations.destructive,
         async ({ id, expected_revision }) => ({
           content: [
             {

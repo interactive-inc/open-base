@@ -5,12 +5,10 @@ import { ReadCompanyResources } from "@open-base/core/company/revision/interface
 import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/company-employment-resource-projection"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import type { OrgResponsibilityPeriod as LifecycleResponsibilityPeriod } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
-import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/lib/personnel-action-persistence-props"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyEmploymentDependentChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-dependent-change.value"
@@ -24,8 +22,10 @@ import {
   CompanyUnexpectedError,
   CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
-import type { PersonnelActionSummary } from "@open-base/core/company/personnel/lib/personnel-action-summary"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
+import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
+import type { PersonnelActionSummaryValue } from "@open-base/core/company/personnel/domain/values/personnel-action-summary.value"
 
 /** 同じ発令の雇用と所属を、参照先と版の順序を保って公開履歴へ確定する。 */
 export class CompanyPersonnelResourceJournalAdapter {
@@ -33,7 +33,7 @@ export class CompanyPersonnelResourceJournalAdapter {
     Object.freeze(this)
   }
 
-  async prepare(props: PersonnelActionPersistenceProps): Promise<
+  async prepare(props: ConfirmedPersonnelAction): Promise<
     | Readonly<{
         statements: ReadonlyArray<D1PreparedStatement>
         assignmentPeriodIds: ReadonlySet<string>
@@ -43,7 +43,7 @@ export class CompanyPersonnelResourceJournalAdapter {
         openingEmploymentStatements: ReadonlyArray<D1PreparedStatement>
         /** 新しい従業員の公開 resource と、人と従業員の投影。発令の行より前に置く。 */
         identityStatements: ReadonlyArray<D1PreparedStatement>
-        summary: PersonnelActionSummary
+        summary: PersonnelActionSummaryValue["detail"]
       }>
     | CompanyOperationError
   > {
@@ -236,7 +236,7 @@ export class CompanyPersonnelResourceJournalAdapter {
   }
 
   private async prepareAuthority(
-    props: PersonnelActionPersistenceProps,
+    props: ConfirmedPersonnelAction,
     organizationRevision: number | null,
     connectedResponsibilities: ReadonlySet<string>,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | CompanyOperationError> {
@@ -250,7 +250,7 @@ export class CompanyPersonnelResourceJournalAdapter {
     }
 
     const history = await new ReadCompanyResources(this.c).findEmploymentDependentHistory(
-      COMPANY_DEFAULT_ORGANIZATION_ID,
+      CompanyOrganizationIdValue.DEFAULT,
       organizationRevision,
     )
 
@@ -296,7 +296,7 @@ export class CompanyPersonnelResourceJournalAdapter {
               this.c.env.DB,
               sql`
         SELECT min(revision) AS first_revision, max(revision) AS last_revision FROM company_resource_revisions
-        WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = ${first.type} AND resource_id = ${first.id}
+        WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = ${first.type} AND resource_id = ${first.id}
           AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
             ).first<{ first_revision: number | null; last_revision: number | null }>()
 
@@ -335,20 +335,25 @@ export class CompanyPersonnelResourceJournalAdapter {
 
     return resources
   }
-  private responsibilityPeriod(period: LifecycleResponsibilityPeriod): OrgResponsibilityPeriod {
+  private responsibilityPeriod(
+    period: LifecycleSchedule["responsibilities"][number],
+  ): OrgResponsibilityPeriod {
     return {
-      periodId: restoreOpaqueWorkforceId("period", period.periodId),
+      periodId: WorkforceIdValue.restoreOpaque("period", period.periodId),
       revision: period.revision,
       employeeId: period.employeeId,
       employmentId: period.employmentId,
       organizationUnitId: period.organizationUnitId,
-      responsibilityType: workforceResponsibilityType.parseWorkforceResponsibilityType(
+      responsibilityType: WorkforceResponsibilityTypeValue.fromPersonnelAction(
         period.responsibilityType,
-      ),
+      ).type,
       startsOn: CalendarDateValue.restore(period.startsOn),
       endsOn: period.endsOn === null ? null : CalendarDateValue.restore(period.endsOn),
       isVoid: period.isVoid,
-      recordedByActionId: restoreOpaqueWorkforceId("personnel_action", period.recordedByActionId),
+      recordedByActionId: WorkforceIdValue.restoreOpaque(
+        "personnel_action",
+        period.recordedByActionId,
+      ),
       recordedAt: period.recordedAt * 1000,
     }
   }

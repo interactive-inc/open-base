@@ -5,7 +5,7 @@ import { HTTPException } from "hono/http-exception"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { collectionAuthorization } from "@/api/http/app/collection-authorization"
-import { grantFields } from "@open-base/core/app/collection/lib/grant-fields"
+import { grantInputSchema } from "@/api/http/app/grant-input"
 import { AgentGrantEntity } from "@open-base/core/app/collection/domain/entities/agent-grant.entity"
 import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
 
@@ -14,7 +14,7 @@ export const POST = factory.createHandlers(
   authenticateSystemAccessToken,
   auditAppFailure,
   requireSystemStepUp,
-  zValidator("json", grantFields.grantCommand),
+  zValidator("json", grantInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const access = await collectionAuthorization(c, {

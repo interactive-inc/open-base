@@ -1,13 +1,14 @@
 import { ConflictError, NotFoundError, UnprocessableError } from "@open-base/core/lib/errors"
-import { InquiryEntryValue } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
-import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
-import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { InquiryEntryValue } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
+import type { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
+import { IndividualNumberValue } from "@open-base/core/support/inquiry/domain/values/individual-number.value"
 
 /** 追記するときに読む、問い合わせと訂正する記録の状態。 */
 type InquiryEntryContext = Readonly<{
-  status: InquiryStatus
+  status: InquiryEntity["status"]
   /** 訂正する記録。訂正でなければ null、同じ問い合わせに無ければ undefined。 */
-  corrected: Readonly<{ inquiry_id: string; kind: "response" | "note" }> | null | undefined
+  corrected: InquiryEntryEntity | null | undefined
   /** 訂正する記録を、すでに別の記録が訂正しているか。 */
   alreadyCorrected: boolean
 }>
@@ -18,7 +19,8 @@ type Props = Readonly<{
   kind: "response" | "note"
   channel: "other" | "email" | "in_person" | "phone" | "form" | "chat" | null
   correctsId: string | null
-  body: string
+  /** 消去した問い合わせでは null。 */
+  body: string | null
 }>
 
 /**
@@ -33,7 +35,7 @@ export class InquiryEntryEntity {
   readonly correctsId
   readonly body
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
     this.id = props.id
     this.inquiryId = props.inquiryId
     this.kind = props.kind
@@ -44,12 +46,10 @@ export class InquiryEntryEntity {
   }
 
   static append(
-    input: InquiryEntryValue,
+    next: InquiryEntryValue,
     context: InquiryEntryContext,
   ): InquiryEntryEntity | ConflictError | NotFoundError | UnprocessableError {
-    const next = new InquiryEntryValue(input)
-
-    if (individualNumberRules.containsIndividualNumber(next.body)) {
+    if (IndividualNumberValue.findIn(next.body)) {
       return new UnprocessableError("inquiry_individual_number_detected")
     }
 
@@ -58,7 +58,7 @@ export class InquiryEntryEntity {
     }
 
     if (next.corrects_id !== null) {
-      if (!context.corrected || context.corrected.inquiry_id !== next.inquiry_id) {
+      if (!context.corrected || context.corrected.inquiryId !== next.inquiry_id) {
         return new NotFoundError("inquiry_entry_correction_not_found")
       }
 
@@ -71,6 +71,15 @@ export class InquiryEntryEntity {
       }
     }
 
+    return InquiryEntryEntity.from(next)
+  }
+
+  /** 同じ冪等キーで送られた内容が、この経過と同じか。 */
+  isSameAs(command: InquiryEntryValue) {
+    return sameJson(this, InquiryEntryEntity.from(command))
+  }
+
+  private static from(next: InquiryEntryValue) {
     return new InquiryEntryEntity({
       id: next.id,
       inquiryId: next.inquiry_id,

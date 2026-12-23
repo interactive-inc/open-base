@@ -1,15 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { readOnly, write } from "@/mcp/lib/api-tool"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { apiRequest } from "@/mcp/lib/api-request"
-import {
-  alcoholCheckInputSchema,
-  alcoholDetectorInputSchema,
-  detectorMaintenanceInputSchema,
-  drivingLogInputSchema,
-  drivingManagerInputSchema,
-} from "@/api/http/safety/driving-input"
+import { alcoholCheckInputSchema } from "@/api/http/safety/alcohol-check-input"
+import { alcoholDetectorInputSchema } from "@/api/http/safety/alcohol-detector-input"
+import { detectorMaintenanceInputSchema } from "@/api/http/safety/detector-maintenance-input"
+import { drivingLogInputSchema } from "@/api/http/safety/driving-log-input"
+import { drivingManagerInputSchema } from "@/api/http/safety/driving-manager-input"
 
 /** 安全運転管理者の選任、アルコール検知器と点検、酒気帯びの有無の確認、運転の日誌。運転してよいかを判定しない。 */
 export function registerDrivingTools(server: McpServer) {
@@ -23,14 +21,14 @@ export function registerDrivingTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/safety/driving/managers", { query })),
   )
   server.tool(
     "driving_manager_save",
     "Record the appointment or dismissal of a safe driving manager or deputy only with explicit user intent. This only records the fact; it files no notice with the authority. An appointed manager in term can read the alcohol checks of every driver. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: drivingManagerInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/safety/driving/managers", {
@@ -50,14 +48,14 @@ export function registerDrivingTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/safety/driving/detectors", { query })),
   )
   server.tool(
     "driving_detector_save",
     "Register, amend or retire an alcohol detector only with explicit user intent. Expected revision 0 registers it with a null reason; later versions need a reason. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: alcoholDetectorInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/safety/driving/detectors", {
@@ -77,14 +75,14 @@ export function registerDrivingTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/safety/driving/maintenances", { query })),
   )
   server.tool(
     "driving_detector_maintenance_save",
     "Record an inspection or maintenance of an alcohol detector only with explicit user intent. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: detectorMaintenanceInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/safety/driving/maintenances", {
@@ -104,14 +102,14 @@ export function registerDrivingTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/safety/driving/alcohol-checks", { query })),
   )
   server.tool(
     "driving_alcohol_check_save",
     "Record an alcohol check that a person actually performed, only with explicit user intent. Never invent or infer a result; use a null detector when none was used. This tool does not decide whether the driver may drive. The vehicle must be registered. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: alcoholCheckInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/safety/driving/alcohol-checks", {
@@ -131,14 +129,14 @@ export function registerDrivingTools(server: McpServer) {
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
-    readOnly,
+    toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/safety/driving/logs", { query })),
   )
   server.tool(
     "driving_log_save",
     "Record a driving log only with explicit user intent. The vehicle must be registered and the times must not be in the future. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: drivingLogInputSchema },
-    { ...write, idempotentHint: true },
+    { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest("/safety/driving/logs", {

@@ -1,12 +1,43 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
+import { z } from "zod"
 import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
-import {
-  type OrderRecord,
-  orderRecordSchema,
-} from "@open-base/core/commerce/order/lib/order-record"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { OrderAgreementValue } from "@open-base/core/commerce/order/domain/values/order-agreement.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
+
+/** 保存した版のJSONの形。`expected_revision` は一つ前の版の番号を表す。 */
+const rowSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.union([z.literal(0), z.literal(1)]),
+  quotation_id: z.uuid(),
+  quotation_revision: z.number().int().min(2).max(2147483647),
+  application_number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  confirmation_reference: z.string().trim().min(1).max(300),
+  status: z.enum(["confirmed", "cancelled"]),
+  reason: z.string().trim().min(1).max(1000),
+  agreement: z.strictObject({
+    name: z.string(),
+    opportunity_id: z.string(),
+    customer_id: z.string(),
+    customer_revision: z.number(),
+    customer_name: z.string(),
+    currency: z.string(),
+    valid_through: z.string(),
+    lines: z.array(
+      z.strictObject({
+        offering_id: z.string(),
+        offering_revision: z.number(),
+        offering_name: z.string(),
+        quantity: z.number(),
+        unit_minor: z.number(),
+        discount_minor: z.number(),
+      }),
+    ),
+    total_minor: z.number(),
+    terms: z.string(),
+  }),
+})
 
 const storage = { table: orderCatalogRevisions, target: "order" }
 
@@ -14,7 +45,7 @@ export class OrderRepository {
   constructor(private readonly c: Context) {}
 
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<OrderRecord>(
+    return this.c.var.revisions.read<Readonly<z.infer<typeof rowSchema>>>(
       {
         ...storage,
         predicate: (search) =>
@@ -40,28 +71,28 @@ export class OrderRepository {
 
   save(order: OrderEntity, key: string) {
     return this.c.var.revisions.save(storage, {
-      command: this.toRecord(order),
+      command: this.toRow(order),
       key,
     })
   }
 
   private restore(json: string): OrderEntity {
-    const record = orderRecordSchema.parse(JSON.parse(json))
+    const row = rowSchema.parse(JSON.parse(json))
 
     return new OrderEntity({
-      id: record.id,
-      revision: record.expected_revision === 0 ? 1 : 2,
-      quotationId: record.quotation_id,
-      quotationRevision: record.quotation_revision,
-      applicationNumber: record.application_number,
-      confirmationReference: record.confirmation_reference,
-      status: record.status,
-      reason: record.reason,
-      agreement: record.agreement,
+      id: row.id,
+      revision: row.expected_revision === 0 ? 1 : 2,
+      quotationId: row.quotation_id,
+      quotationRevision: row.quotation_revision,
+      applicationNumber: row.application_number,
+      confirmationReference: row.confirmation_reference,
+      status: row.status,
+      reason: row.reason,
+      agreement: new OrderAgreementValue(row.agreement),
     })
   }
 
-  private toRecord(order: OrderEntity): OrderRecord {
+  private toRow(order: OrderEntity): z.infer<typeof rowSchema> {
     return {
       id: order.id,
       expected_revision: order.revision === 1 ? 0 : 1,

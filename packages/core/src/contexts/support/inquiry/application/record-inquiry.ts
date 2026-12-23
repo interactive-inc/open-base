@@ -6,9 +6,10 @@ import {
 } from "@open-base/core/lib/errors"
 import type { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
+import { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 
 const isInquiryVisibleService = new IsInquiryVisibleService()
@@ -61,19 +62,21 @@ export class RecordInquiry {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "now",
-      "canReadEscalated",
-      "isKnownEmployee",
-      "isKnownRequester",
-      "isRequesterContact",
-    ])
+    const command = new InquiryChangeValue(
+      omitKeys(props, [
+        "key",
+        "now",
+        "canReadEscalated",
+        "isKnownEmployee",
+        "isKnownRequester",
+        "isRequesterContact",
+      ]),
+    )
 
     const loaded = await this.deps.inquiriesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -90,7 +93,9 @@ export class RecordInquiry {
       }
     }
 
-    const inquiry = InquiryEntity.change(loaded.latest, command, props.now)
+    const inquiry = loaded.latest
+      ? loaded.latest.change(command)
+      : InquiryEntity.open(command, { now: props.now })
 
     if (inquiry instanceof ApplicationError) {
       return inquiry
@@ -102,7 +107,7 @@ export class RecordInquiry {
       return failure
     }
 
-    if (inquiry.assigneeChanged && props.assignee_id !== null) {
+    if (props.assignee_id !== null && inquiry.assignsAfter(loaded.latest)) {
       const directory = this.deps.directory
       const principal = await directory.findPrincipal(props.assignee_id)
 

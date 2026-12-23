@@ -1,5 +1,4 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { expect, test } from "vitest"
 import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 import { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
@@ -14,7 +13,7 @@ function expectFailure(
   expect(result).toMatchObject({ code })
 }
 
-const define: TargetProbabilityChangeValue = {
+const define: ConstructorParameters<typeof TargetProbabilityChangeValue>[0] = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   starts_on: "2027-04-01",
@@ -25,7 +24,7 @@ const define: TargetProbabilityChangeValue = {
 }
 
 test("確度は期間を変えずに改定の版で足す", () => {
-  const first = TargetProbabilityEntity.change(null, new TargetProbabilityChangeValue(define))
+  const first = TargetProbabilityEntity.open(new TargetProbabilityChangeValue(define))
   if (first instanceof ApplicationError) {
     throw first
   }
@@ -35,15 +34,11 @@ test("確度は期間を変えずに改定の版で足す", () => {
     action: "revise" as const,
     rates: { lead: 5, qualified: 30, negotiating: 80 },
   }
-  expect(
-    TargetProbabilityEntity.change(
-      TargetProbabilityRepository.revisionOf(first),
-      new TargetProbabilityChangeValue(revise),
-    ),
-  ).toBeInstanceOf(TargetProbabilityEntity)
+  expect(first.change(new TargetProbabilityChangeValue(revise))).toBeInstanceOf(
+    TargetProbabilityEntity,
+  )
   expectFailure(
-    TargetProbabilityEntity.change(
-      TargetProbabilityRepository.revisionOf(first),
+    first.change(
       new TargetProbabilityChangeValue({
         ...revise,
         ends_on: "2027-12-31",
@@ -53,8 +48,7 @@ test("確度は期間を変えずに改定の版で足す", () => {
     "invalid_target_probability_transition",
   )
   expectFailure(
-    TargetProbabilityEntity.change(
-      TargetProbabilityRepository.revisionOf(first),
+    first.change(
       new TargetProbabilityChangeValue({
         ...revise,
         action: "define",
@@ -64,16 +58,12 @@ test("確度は期間を変えずに改定の版で足す", () => {
     "invalid_target_probability_transition",
   )
   expectFailure(
-    TargetProbabilityEntity.change(
-      null,
-      new TargetProbabilityChangeValue({ ...define, action: "revise" }),
-    ),
+    TargetProbabilityEntity.open(new TargetProbabilityChangeValue({ ...define, action: "revise" })),
     ConflictError,
     "invalid_target_probability_transition",
   )
   expectFailure(
-    TargetProbabilityEntity.change(
-      TargetProbabilityRepository.revisionOf(first),
+    first.change(
       new TargetProbabilityChangeValue({
         ...revise,
         expected_revision: 2,

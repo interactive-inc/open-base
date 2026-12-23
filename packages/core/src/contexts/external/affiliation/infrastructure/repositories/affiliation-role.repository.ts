@@ -2,34 +2,25 @@ import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { affiliationRoleRevisions as roles } from "@open-base/core/database/schema/external/affiliation"
-import type { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { AffiliationRoleChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-role-change.value"
+import { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const id = z.uuid().lowercase()
-const revision = z.number().int().min(0).max(2147483646)
-const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(3000).optional()
-
 /** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: revision,
-  affiliation_id: id,
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  affiliation_id: z.string(),
   role: z.enum(["drafter", "approver", "influencer", "user"]),
   evidence: z.enum(["business_card", "self_reported", "inferred", "meeting", "document", "other"]),
-  checked_on: date,
+  checked_on: z.string(),
   status: z.enum(["active", "retracted"]),
-  reason,
+  reason: z.string().optional(),
 })
 
-export type AffiliationRoleRecord = z.infer<typeof recordSchema>
-
 const storage = { table: roles, target: "affiliation_role" }
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type AffiliationRoleQuery = Omit<CatalogQuery, "search">
 
@@ -38,7 +29,7 @@ export class AffiliationRoleRepository {
 
   /** 所属の役割の版を一覧する。記録した人は各版の `actor_account_id` で返す。 */
   list(affiliationId: string, query: AffiliationRoleQuery) {
-    return this.c.var.revisions.read<AffiliationRoleRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -56,10 +47,8 @@ export class AffiliationRoleRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -86,19 +75,8 @@ export class AffiliationRoleRepository {
   }
 
   save(role: AffiliationRoleEntity, key: string) {
-    const command = {
-      id: role.id,
-      expected_revision: role.baseRevision,
-      affiliation_id: role.affiliationId,
-      role: role.role,
-      evidence: role.evidence,
-      checked_on: role.checkedOn,
-      status: role.status,
-      reason: role.reason,
-    }
-
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(role),
       key,
     })
   }
@@ -109,6 +87,25 @@ export class AffiliationRoleRepository {
       id: command.id,
       expected_revision: command.expected_revision,
       owner: sql`json_extract(${roles.snapshotJson}, '$.affiliation_id') = ${affiliationId}`,
+    })
+  }
+
+  private toRow(role: AffiliationRoleEntity): z.infer<typeof rowSchema> {
+    return {
+      id: role.id,
+      expected_revision: role.version.expected_revision,
+      affiliation_id: role.version.affiliation_id,
+      role: role.version.role,
+      evidence: role.version.evidence,
+      checked_on: role.version.checked_on,
+      status: role.version.status,
+      reason: role.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new AffiliationRoleEntity({
+      version: new AffiliationRoleChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
     })
   }
 }

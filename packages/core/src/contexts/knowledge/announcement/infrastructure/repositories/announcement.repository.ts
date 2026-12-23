@@ -11,60 +11,41 @@ import {
   announcementReminders,
   announcementRevisions,
 } from "@open-base/core/database/schema/knowledge/announcement"
-import type { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+import { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const id = z.uuid().lowercase()
-const unique = (ids: readonly string[]) => new Set(ids).size === ids.length
+const storage = { table: announcementRevisions, target: null }
 
-/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: z.number().int().min(0).max(2147483646),
-  /** 通知の題名にもなるため、改行などの制御文字を含めない。 */
-  title: z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
-    .regex(/^\P{Cc}+$/u, "control characters are not allowed"),
-  body: z.string().trim().min(1).max(10000),
+/** 保存した版のJSONの形。`expected_revision` は一つ前の版の番号を表す。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  title: z.string(),
+  body: z.string(),
   audience: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("all") }),
     z.strictObject({
       type: z.literal("organization_units"),
-      organization_unit_ids: z.array(id).min(1).max(20).refine(unique, "duplicate unit"),
+      organization_unit_ids: z.array(z.string()),
     }),
-    z.strictObject({
-      type: z.literal("employees"),
-      employee_ids: z.array(id).min(1).max(200).refine(unique, "duplicate employee"),
-    }),
+    z.strictObject({ type: z.literal("employees"), employee_ids: z.array(z.string()) }),
   ]),
-  ends_on: z.iso.date().refine((value) => value >= "1900-01-01", "date out of range"),
+  ends_on: z.string(),
   requires_acknowledgment: z.boolean(),
   change: z.strictObject({
     type: z.enum(["drafted", "revised", "published", "amended", "withdrawn"]),
   }),
-  /** 変えた理由。告知は危険度が低いので省ける。書いたときは版に残す。 */
-  reason: z.string().trim().min(1).max(1000).optional(),
   status: z.enum(["draft", "published", "withdrawn"]),
-  /** 掲載した日（会社の暦日）。掲載の開始日で、後から変えない。 */
   published_on: z.iso.date().nullable(),
-  /** 確認の対象になる本文の版。掲載と、題名か本文を変えた訂正の版。 */
   content_revision: z.number().int().positive().nullable(),
   recipients: z
     .array(z.strictObject({ employee_id: z.uuid(), account_id: z.uuid().nullable() }))
-    .min(1)
-    .max(1000)
     .nullable(),
+  reason: z.string().optional(),
 })
-
-type AnnouncementRecord = z.infer<typeof recordSchema>
-
-const storage = { table: announcementRevisions, target: null }
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一覧を読む人。告知を管理する人はすべての版を読み、それ以外は自分が対象者の掲載中の告知だけを読む。 */
 type AnnouncementViewer = Readonly<{ employeeId: string; manages: boolean; today: string }>
@@ -94,7 +75,7 @@ export class AnnouncementRepository {
         AND ${ack.contentRevision} = json_extract(${current.snapshotJson}, '$.content_revision')
         AND ${ack.employeeId} = ${viewer.employeeId}))`
 
-    const rows = await this.c.var.revisions.read<AnnouncementRecord>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -195,10 +176,8 @@ export class AnnouncementRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -207,11 +186,11 @@ export class AnnouncementRepository {
     const table = announcementRevisions
 
     const result = (
-      await this.c.env.DB.batch<{ snapshot_json: string; revision: number }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
           new QueryBuilder()
-            .select({ revision: table.revision, snapshot_json: table.snapshotJson })
+            .select({ snapshot_json: table.snapshotJson })
             .from(table)
             .where(eq(table.recordId, id))
             .orderBy(desc(table.revision))
@@ -223,7 +202,7 @@ export class AnnouncementRepository {
 
     const row = result?.results[0]
 
-    return row ? { snapshot: parse(row), revision: row.revision } : null
+    return row ? this.restore(row) : null
   }
 
   /** 版を足す。掲載と本文の訂正では、対象者への通知を同じバッチで送る。 */
@@ -247,23 +226,11 @@ export class AnnouncementRepository {
       return notifications
     }
 
-    const command = {
-      id: announcement.id,
-      expected_revision: announcement.baseRevision,
-      title: announcement.title,
-      body: announcement.body,
-      audience: announcement.audience,
-      ends_on: announcement.endsOn,
-      requires_acknowledgment: announcement.requiresAcknowledgment,
-      change: announcement.change,
-      status: announcement.status,
-      published_on: announcement.publishedOn,
-      content_revision: announcement.contentRevision,
-      recipients: announcement.recipients,
-      ...(announcement.reason === undefined ? {} : { reason: announcement.reason }),
-    }
-
-    return this.c.var.revisions.save(storage, { command, key, references: notifications })
+    return this.c.var.revisions.save(storage, {
+      command: this.toRow(announcement),
+      key,
+      references: notifications,
+    })
   }
 
   /** 告知を全ての版ごと消す。確認と、未確認の人に知らせた記録も同じバッチで先に消す。 */
@@ -278,5 +245,43 @@ export class AnnouncementRepository {
         ),
       ),
     })
+  }
+
+  private toRow(announcement: AnnouncementEntity): z.infer<typeof rowSchema> {
+    return {
+      id: announcement.id,
+      expected_revision: announcement.version.expected_revision,
+      title: announcement.version.title,
+      body: announcement.version.body,
+      audience: announcement.version.audience,
+      ends_on: announcement.version.ends_on,
+      requires_acknowledgment: announcement.version.requires_acknowledgment,
+      change: announcement.version.change,
+      status: announcement.status,
+      published_on: announcement.publishedOn,
+      content_revision: announcement.contentRevision,
+      recipients: announcement.recipients,
+      reason: announcement.version.reason,
+    }
+  }
+
+  /** 保存したJSONから告知の版を組み立てる。状態は版から決まるので、食い違う行は壊れた記録として断る。 */
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
+
+    const announcement = new AnnouncementEntity({
+      version: new AnnouncementChangeValue(
+        omitKeys(row, ["status", "published_on", "content_revision", "recipients"]),
+      ),
+      publishedOn: row.published_on,
+      contentRevision: row.content_revision,
+      recipients: row.recipients,
+    })
+
+    if (announcement.status !== row.status) {
+      throw new Error("inconsistent announcement")
+    }
+
+    return announcement
   }
 }

@@ -3,11 +3,12 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { DismissSystemNotification } from "@open-base/core/system/notification/application/dismiss-system-notification"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { notificationDeliveryIdSchema } from "@open-base/core/system/notification/lib/notification-delivery-id"
 import { describe, expect, test } from "vitest"
+import { z } from "zod"
 
-const deliveryId = notificationDeliveryIdSchema.parse(testLiteralId("delivery-1"))
+const zAccountId = z.uuid().brand<"AccountId">()
+
+const deliveryId = z.uuid().brand<"NotificationDeliveryId">().parse(testLiteralId("delivery-1"))
 const recipientAccountId = zAccountId.parse(testAccountId("account-1"))
 
 function createDelivery(dismissedAt: Date | null = null): NotificationDeliveryEntity {

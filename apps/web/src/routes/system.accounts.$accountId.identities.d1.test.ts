@@ -1,6 +1,5 @@
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { requireIssuedSystemSession } from "@tests/system/require-issued-system-session.test-support"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
@@ -11,6 +10,9 @@ import { GET as GET_MANY, POST } from "@/routes/system.accounts.$accountId.ident
 import { PATCH as RESET_PASSWORD } from "@/routes/system.accounts.$accountId.password-credentials"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const now = new Date("2026-01-01T00:00:00.000Z")
 const rootAccountId = zAccountId.parse(testAccountId("system-identity-root"))

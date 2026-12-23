@@ -3,11 +3,10 @@
 // Worker の入口（src/index.ts）が使う。型と全route の静的検証は app.ts が担う。
 
 import { createAppBase } from "@/api/app-base"
-import {
-  lazyRouteHandlers,
-  type RouteMethod,
-  type RouteModuleLoader,
-} from "@/api/http/lazy-route-handlers"
+import { lazyRouteHandlers } from "@/api/http/lazy-route-handlers"
+
+type RouteModuleLoader = Parameters<typeof lazyRouteHandlers>[0]
+type RouteMethod = Parameters<typeof lazyRouteHandlers>[1]
 
 const route2: RouteModuleLoader = () => import("@/routes/accounting.budgets")
 const route0: RouteModuleLoader = () => import("@/routes/accounting.budgets.$budget")

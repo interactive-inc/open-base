@@ -5,23 +5,23 @@ import { AccidentReportRepository } from "@open-base/core/safety/accident/infras
 import { expect, test } from "vitest"
 import { RecordAccident } from "@open-base/core/safety/accident/application/record-accident"
 import { RecordAccidentReport } from "@open-base/core/safety/accident/application/record-accident-report"
-import type { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
 import type { AccidentEntity } from "@open-base/core/safety/accident/domain/entities/accident.entity"
 import type { AccidentReportEntity } from "@open-base/core/safety/accident/domain/entities/accident-report.entity"
 import {
   accidentId,
   accidentOf,
+  savedAccidentOf,
   reportOf,
   today,
 } from "@open-base/core/safety/accident/test/accident.test-support"
 
-function fake(accidents: AccidentChangeValue[] = []) {
+function fake(accidents: AccidentEntity[] = []) {
   const saved: string[] = []
   return {
     saved,
     accidentsRepository: repositoryFake(AccidentRepository, {
       load: async () => ({ replay: null, state: null }),
-      readStates: async () => accidents.map((accident) => ({ accident, revision: 1 })),
+      readStates: async () => accidents,
       save: async (entity: AccidentEntity) => {
         saved.push(entity.id)
         return { id: entity.id, revision: 1 }
@@ -59,7 +59,7 @@ test("災害は最初の版で従業員を名簿で確かめる", async () => {
 })
 
 test("報告を出した記録は指す災害があることを確かめる", async () => {
-  const context = fake([accidentOf()])
+  const context = fake([savedAccidentOf()])
   expect(
     await new RecordAccidentReport(unitContext, context).execute({
       ...reportOf(),

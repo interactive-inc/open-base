@@ -9,8 +9,8 @@ import type { ReviewSheetRepository } from "@open-base/core/talent/review/infras
 import type { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
+import type { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 
 type Deps = Readonly<{
   reviewSheetRepository: ReviewSheetRepository
@@ -57,7 +57,7 @@ type Props = Readonly<
       }
   ) & {
     id: string
-    command: ReviewCommand
+    command: ReviewCommandValue
     session: ReviewSession
   }
 >

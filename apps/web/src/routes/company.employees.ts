@@ -1,7 +1,7 @@
 /** /company/employees */
 import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
+import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
 import { CreateEmployees } from "@open-base/core/company/change/application/create-employees"
 import { DeleteEmployees } from "@open-base/core/company/change/application/delete-employees"
@@ -10,7 +10,6 @@ import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
 } from "@open-base/core/company/kernel/domain/errors"
-import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import {
@@ -186,7 +185,9 @@ export const POST = companyFactory.createHandlers(
                   .trim()
                   .min(1)
                   .max(64)
-                  .refine((value) => isCanonicalEmployeeText(value, 64))
+                  .refine(
+                    (value) => new EmployeeTextValue({ field: "employeeCode", value }).isCanonical,
+                  )
                   .nullable()
                   .optional(),
               })
@@ -231,7 +232,7 @@ export const POST = companyFactory.createHandlers(
         effectiveFrom: CalendarDateValue.restore(resource.effectiveFrom),
         effectiveTo:
           resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
-        attributes: resource.attributes as CompanyJsonObject,
+        attributes: resource.attributes,
       })),
     }
     const companyChangeRepository = new CompanyChangeRepository(c)

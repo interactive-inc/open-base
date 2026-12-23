@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { CommitteeRepository } from "@open-base/core/safety/committee/infrastructure/repositories/committee.repository"
 import type { CommitteeMeetingRepository } from "@open-base/core/safety/committee/infrastructure/repositories/committee-meeting.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CommitteeMeetingEntity } from "@open-base/core/safety/committee/domain/entities/committee-meeting.entity"
+import { CommitteeMeetingChangeValue } from "@open-base/core/safety/committee/domain/values/committee-meeting-change.value"
 
 type Deps = Readonly<{
   committeesRepository: CommitteeRepository
@@ -40,10 +41,12 @@ export class RecordCommitteeMeeting {
   }
 
   async execute(props: Props) {
+    const command = new CommitteeMeetingChangeValue(omitKeys(props, ["key", "context"]))
+
     const loaded = await this.deps.meetingsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "context"]))
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -54,14 +57,14 @@ export class RecordCommitteeMeeting {
 
     const committee = await this.deps.committeesRepository.readState(props.committee_id)
 
-    const meeting = CommitteeMeetingEntity.change(
-      loaded.state?.meeting ?? null,
-      omitKeys(props, ["key", "context"]),
-      {
-        today: props.context.today,
-        committee: committee?.committee ?? null,
-      },
-    )
+    const context = {
+      today: props.context.today,
+      committee,
+    }
+
+    const meeting = loaded.state
+      ? loaded.state.change(command, context)
+      : CommitteeMeetingEntity.open(command, context)
 
     if (meeting instanceof ApplicationError) {
       return meeting

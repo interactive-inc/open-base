@@ -1,6 +1,5 @@
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@tests/company/company-grade-assignment.test-support"
@@ -8,7 +7,10 @@ import { CompanyChangeValue } from "@open-base/core/company/revision/domain/valu
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { resolvePersonnelActionInput } from "@/api/http/company/resolve-personnel-action-input"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 test("旧役職台帳の撤去後も確認した会社版と発効日の役職を解決し、改名後の再送で変えない", async () => {
   const f = await createCompanyGradeAssignmentTestContext()
@@ -25,7 +27,7 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
       recordedAt: index + 1,
       resources: [
         {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "position",
           id: "position:coordinator",
           revision: index + 1,
@@ -89,7 +91,7 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
     recordedAt: 3,
     resources: [
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "position",
         id: "position:distinct",
         revision: 1,

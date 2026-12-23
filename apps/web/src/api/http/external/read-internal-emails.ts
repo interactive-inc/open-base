@@ -1,12 +1,13 @@
 import { EmployeeHoldsEmailSql } from "@open-base/core/company/workforce/interface/queries/employee-holds-email-sql"
-import type { EmployedActor } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
+import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
 import { AccountHoldsEmailSql } from "@open-base/core/system/identity/interface/queries/account-holds-email-sql"
 import { sql } from "drizzle-orm"
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
+
+type Actor = Pick<Awaited<ReturnType<EmployedActorAuthorization["execute"]>>, "guards" | "now">
 
 /**
  * 外部リンクのメールアドレスのうち、社内の人（在籍する従業員か閉じていないアカウント）が持つものを小文字で返す。
@@ -14,8 +15,8 @@ import type { HonoEnv } from "@/bindings"
  */
 export async function readInternalEmails(
   c: Context<HonoEnv>,
-  actor: EmployedActor,
-  links: readonly ExternalLink[],
+  actor: Actor,
+  links: readonly { kind: string; id: string }[],
 ): Promise<string[]> {
   const emails = links
     .filter((link) => link.kind === "email")

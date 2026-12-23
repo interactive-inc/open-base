@@ -3,9 +3,10 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { expect, test } from "vitest"
 import { RecordTargetProbability } from "@open-base/core/commerce/target/application/record-target-probability"
-import type { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
+import { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
+import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 
-type TargetProbabilitySnapshot = ReturnType<typeof TargetProbabilityRepository.revisionOf>
+type Fields = ConstructorParameters<typeof TargetProbabilityChangeValue>[0]
 
 function expectFailure(
   result: unknown,
@@ -16,7 +17,7 @@ function expectFailure(
   expect(result).toMatchObject({ code })
 }
 
-const command: TargetProbabilitySnapshot = {
+const command: Fields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   starts_on: "2027-04-01",
@@ -26,19 +27,23 @@ const command: TargetProbabilitySnapshot = {
   reason: "Sales plan",
 }
 
-function fake(state: { replay?: TargetProbabilitySnapshot; latest?: TargetProbabilitySnapshot }) {
+/** 保存済みの版。 */
+const entityOf = (fields?: Fields) =>
+  fields ? new TargetProbabilityEntity({ version: new TargetProbabilityChangeValue(fields) }) : null
+
+function fake(state: { replay?: Fields; latest?: Fields }) {
   const saved: TargetProbabilityEntity[] = []
   return {
     saved,
     context: {
       targetProbabilityRepository: repositoryFake(TargetProbabilityRepository, {
         load: async () => ({
-          replay: state.replay ? { record: state.replay, revision: 1 } : null,
-          latest: state.latest ?? null,
+          replay: entityOf(state.replay),
+          latest: entityOf(state.latest),
         }),
         save: async (probability: TargetProbabilityEntity) => {
           saved.push(probability)
-          return { id: probability.id, revision: probability.expectedRevision + 1 }
+          return { id: probability.id, revision: probability.revision }
         },
       }),
     },

@@ -1,63 +1,43 @@
 import { z } from "zod"
-import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { objectiveRevisions as objectives } from "@open-base/core/database/schema/goal/objective"
-import type { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
-import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/visible-objective-sql"
+import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
+import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/values/objective-viewer.value"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
-/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
-const recordSchema = z
-  .strictObject({
-    id: objectiveFieldsRules.id,
-    expected_revision: objectiveFieldsRules.expectedRevision,
-    /** 会社の目標か組織の目標か。登録した後は変えない。 */
-    level: z.enum(["company", "organization"]),
-    title: z.string().trim().min(1).max(200),
-    description: z.string().trim().max(3000),
-    /** 担当の組織。 */
-    organization_id: objectiveFieldsRules.id,
-    /** 責任者の従業員。 */
-    owner_id: objectiveFieldsRules.id,
-    starts_on: objectiveFieldsRules.date,
-    ends_on: objectiveFieldsRules.date,
-    /** 上位の目標とその版。組織の目標だけが持てる。 */
-    parent: z
-      .strictObject({ id: objectiveFieldsRules.id, revision: objectiveFieldsRules.revision })
-      .nullable(),
-    /** 閲覧の範囲。省くと作成者と責任者だけが閲覧できる。 */
-    visibility: z
-      .strictObject({
-        organization: z.boolean(),
-        viewer_ids: z
-          .array(objectiveFieldsRules.id)
-          .max(objectiveFieldsRules.MAX_OBJECTIVE_VIEWERS)
-          .refine(objectiveFieldsRules.unique, "duplicate viewer"),
-      })
-      .default({ organization: false, viewer_ids: [] }),
-    action: z.enum(["register", "amend", "close", "cancel"]),
-    reason: objectiveFieldsRules.reason,
-    /** 登録した人の従業員。版を足しても変えない。 */
-    created_by: z.uuid(),
-    status: z.enum(["active", "closed", "cancelled"]),
-  })
-  .refine(objectiveFieldsRules.isWellFormedObjective, "invalid objective")
-
-type ObjectiveRecord = z.infer<typeof recordSchema>
+/** 保存した版のJSONの形。`expected_revision` は一つ前の版の番号を表す。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  level: z.enum(["company", "organization"]),
+  title: z.string(),
+  description: z.string(),
+  organization_id: z.string(),
+  owner_id: z.string(),
+  starts_on: z.string(),
+  ends_on: z.string(),
+  parent: z.strictObject({ id: z.string(), revision: z.number() }).nullable(),
+  /** 範囲を書いていない版は、登録した人と責任者だけが閲覧できる。 */
+  visibility: z
+    .strictObject({ organization: z.boolean(), viewer_ids: z.array(z.string()) })
+    .default({ organization: false, viewer_ids: [] }),
+  action: z.enum(["register", "amend", "close", "cancel"]),
+  created_by: z.uuid(),
+  status: z.enum(["active", "closed", "cancelled"]),
+  reason: z.string().optional(),
+})
 
 const storage = { table: objectives, target: null }
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type ObjectiveQuery = CatalogQuery &
   Readonly<{ organization_id?: string; parent_id?: string; active_on?: string }>
-
-/** 上位の目標をたどった一段。`revision` はたどった時点の最新の版。 */
-type ObjectiveAncestor = Readonly<{ revision: number; snapshot: ObjectiveRecord }>
 
 export class ObjectiveRepository {
   constructor(private readonly c: Context) {}
@@ -67,7 +47,7 @@ export class ObjectiveRepository {
    * `active_on` はその日を期間に含む目標、`parent_id` はその目標を上位に持つ目標に絞る。
    */
   list(query: ObjectiveQuery, viewer: ObjectiveViewer) {
-    const conditions: SQL[] = [visibleObjectiveSql(sql`current.record_id`, viewer)]
+    const conditions: SQL[] = [this.visibleTo(sql`current.record_id`, viewer)]
 
     if (query.organization_id !== undefined) {
       conditions.push(
@@ -84,7 +64,7 @@ export class ObjectiveRepository {
         AND json_extract(current.snapshot_json, '$.ends_on') >= ${query.active_on}`)
     }
 
-    return this.c.var.revisions.read<ObjectiveRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -103,15 +83,13 @@ export class ObjectiveRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
   /** 目標の最新の版。 */
-  async latest(id: string): Promise<ObjectiveAncestor | null> {
+  async latest(id: string) {
     const result = (
       await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
         toD1Statement(
@@ -125,13 +103,13 @@ export class ObjectiveRepository {
 
     const row = result?.results[0]
 
-    return row ? { revision: row.revision, snapshot: parse(row) } : null
+    return row ? this.restore(row) : null
   }
 
   /**
    * 指定の目標から上位の目標を、最新の版で順にたどる。上限の段数より一段多く読み、深すぎる階層と循環を呼ぶ側が判定できるようにする。
    */
-  async ancestors(id: string): Promise<readonly ObjectiveAncestor[]> {
+  async ancestors(id: string): Promise<readonly ObjectiveEntity[]> {
     const latest = (alias: string) =>
       sql`(SELECT max(head.revision) FROM ${objectives} head WHERE head.record_id = ${sql.identifier(alias)}.record_id)`
 
@@ -144,7 +122,7 @@ export class ObjectiveRepository {
             UNION ALL
             SELECT json_extract(step.snapshot_json, '$.parent.id'), chain.depth + 1
             FROM chain JOIN ${objectives} step ON step.record_id = chain.id AND step.revision = ${latest("step")}
-            WHERE chain.depth <= ${objectiveFieldsRules.MAX_OBJECTIVE_DEPTH} AND json_extract(step.snapshot_json, '$.parent.id') IS NOT NULL
+            WHERE chain.depth <= ${ObjectiveEntity.MAX_DEPTH} AND json_extract(step.snapshot_json, '$.parent.id') IS NOT NULL
           )
           SELECT found.revision, found.snapshot_json FROM chain
           JOIN ${objectives} found ON found.record_id = chain.id AND found.revision = ${latest("found")}
@@ -154,43 +132,23 @@ export class ObjectiveRepository {
       ])
     )[0]
 
-    return (result?.results ?? []).map((row) => ({ revision: row.revision, snapshot: parse(row) }))
+    return (result?.results ?? []).map((row) => this.restore(row))
   }
 
   /**
    * 版を一つ足す。`ancestors` は確かめた上位の目標と、たどったときの最新の版。二人が同時に付け替えると循環しうるので、
    * 保存までにどれかの版が変わっていれば同じバッチで取り消す。閲覧の範囲と状態も版で決まるので、これで守られる。
    */
-  save(
-    objective: ObjectiveEntity,
-    key: string,
-    ancestors: ReadonlyArray<{ id: string; revision: number }>,
-  ) {
-    const command = {
-      id: objective.id,
-      expected_revision: objective.baseRevision,
-      level: objective.level,
-      title: objective.title,
-      description: objective.description,
-      organization_id: objective.organizationId,
-      owner_id: objective.ownerId,
-      starts_on: objective.startsOn,
-      ends_on: objective.endsOn,
-      parent: objective.parent,
-      visibility: objective.visibility,
-      action: objective.action,
-      created_by: objective.createdBy,
-      status: objective.status,
-      reason: objective.reason,
-    }
+  save(objective: ObjectiveEntity, key: string, ancestors: readonly ObjectiveEntity[]) {
+    const read = ancestors.map((step) => ({ id: step.id, revision: step.revision }))
 
     return this.c.var.revisions.save(storage, {
-      command,
+      command: this.toRow(objective),
       key,
       references: [
         batchGuard(
           this.c.env.DB,
-          sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(ancestors)}) item
+          sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(read)}) item
             WHERE (SELECT max(revision) FROM ${objectives} WHERE record_id = json_extract(item.value, '$.id'))
               IS NOT json_extract(item.value, '$.revision'))`,
         ),
@@ -206,7 +164,98 @@ export class ObjectiveRepository {
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,
-      owner: visibleObjectiveSql(sql`${objectives.recordId}`, viewer),
+      owner: this.visibleTo(sql`${objectives.recordId}`, viewer),
     })
+  }
+
+  /** 参照する目標の版があり、最新の版が有効で、参照する人が閲覧の範囲に入るか。閲覧できない目標は、無い目標と区別しない。 */
+  isReferable(reference: Readonly<{ id: string; revision: number }>, viewer: ObjectiveViewer) {
+    const id = sql`${reference.id}`
+
+    return checkCondition(
+      this.c.env.DB,
+      sql`EXISTS (SELECT 1 FROM ${objectives} WHERE record_id = ${reference.id} AND revision = ${reference.revision})
+    AND ${this.active(id)}
+    AND ${this.visibleTo(id, viewer)}`,
+    )
+  }
+
+  /** 目標の最新の版が有効か。指標と実績値の保存も、この条件を同じバッチで確かめる。 */
+  active(objectiveId: SQL) {
+    return this.latestMatches(
+      objectiveId,
+      sql`json_extract(scope.snapshot_json, '$.status') = 'active'`,
+    )
+  }
+
+  /** 目標が有効で、登録した人か今の責任者か。`ObjectiveEntity.isManagedBy` と同じ条件。 */
+  managedBy(objectiveId: SQL, employeeId: string) {
+    return this.latestMatches(
+      objectiveId,
+      sql`json_extract(scope.snapshot_json, '$.status') = 'active' AND ${this.manager(employeeId)}`,
+    )
+  }
+
+  /**
+   * 目標の最新の版の閲覧の範囲に、読む人が入るか。`ObjectiveEntity.isVisibleTo` と同じ条件で、範囲は最新の版で決める。
+   * 主務の組織が無い人は、組織の範囲には入らない。
+   */
+  visibleTo(objectiveId: SQL, viewer: ObjectiveViewer) {
+    return this.latestMatches(
+      objectiveId,
+      sql`(${this.manager(viewer.employeeId)}
+      OR EXISTS (SELECT 1 FROM json_each(scope.snapshot_json, '$.visibility.viewer_ids') named
+        WHERE named.value = ${viewer.employeeId})
+      OR (json_extract(scope.snapshot_json, '$.visibility.organization') = 1
+        AND json_extract(scope.snapshot_json, '$.organization_id') = ${viewer.organizationUnitId}))`,
+    )
+  }
+
+  private manager(employeeId: string) {
+    return sql`(json_extract(scope.snapshot_json, '$.created_by') = ${employeeId}
+    OR json_extract(scope.snapshot_json, '$.owner_id') = ${employeeId})`
+  }
+
+  /** 目標の最新の版が条件を満たすか。条件は最新の版を別名 `scope` で参照する。 */
+  private latestMatches(objectiveId: SQL, condition: SQL) {
+    return sql`EXISTS (SELECT 1 FROM ${objectives} scope WHERE scope.record_id = ${objectiveId}
+    AND scope.revision = (SELECT max(head.revision) FROM ${objectives} head WHERE head.record_id = scope.record_id)
+    AND ${condition})`
+  }
+
+  private toRow(objective: ObjectiveEntity): z.infer<typeof rowSchema> {
+    return {
+      id: objective.id,
+      expected_revision: objective.version.expected_revision,
+      level: objective.version.level,
+      title: objective.version.title,
+      description: objective.version.description,
+      organization_id: objective.version.organization_id,
+      owner_id: objective.version.owner_id,
+      starts_on: objective.version.starts_on,
+      ends_on: objective.version.ends_on,
+      parent: objective.version.parent,
+      visibility: objective.version.visibility,
+      action: objective.version.action,
+      created_by: objective.createdBy,
+      status: objective.status,
+      reason: objective.version.reason,
+    }
+  }
+
+  /** 保存したJSONから目標の版を組み立てる。状態は版から決まるので、食い違う行は壊れた記録として断る。 */
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
+
+    const objective = new ObjectiveEntity({
+      version: new ObjectiveChangeValue(omitKeys(row, ["created_by", "status"])),
+      createdBy: row.created_by,
+    })
+
+    if (objective.status !== row.status) {
+      throw new Error("inconsistent objective")
+    }
+
+    return objective
   }
 }

@@ -1,12 +1,13 @@
+import { InventoryLedgerValue } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
 import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 import {
+  bookOf,
   issueOf,
   itemOf,
-  ledgerOf,
   locationOf,
   receiptOf,
   transferOf,
@@ -15,30 +16,24 @@ import { setupInventory } from "@open-base/core/commerce/inventory/test/inventor
 import { InventoryItemChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
 import { InventoryLocationChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
 import { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
-import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 
 const key = () => crypto.randomUUID()
 
 /** 検査を通した入出庫をRepositoryで保存する。 */
-function saver(c: Awaited<ReturnType<typeof setupInventory>>, ledger: ReturnType<typeof ledgerOf>) {
-  return async (movement: ReturnType<typeof InventoryMovementRepository.revisionOf>) => {
-    const entity = InventoryMovementEntity.record(new InventoryMovementChangeValue(movement), {
-      ...ledger,
-      entries: [],
-    })
+function saver(c: Awaited<ReturnType<typeof setupInventory>>, book: ReturnType<typeof bookOf>) {
+  return async (movement: ConstructorParameters<typeof InventoryMovementChangeValue>[0]) => {
+    const entity = InventoryMovementEntity.record(new InventoryMovementChangeValue(movement), book)
     if (entity instanceof ApplicationError) {
       throw entity
     }
-    const pairs = entity.entries.map((entry) => ({
-      item_id: entry.item_id,
-      location_id: entry.location_id,
-    }))
-    const recorded = await c.inventoryEntryAdapter.readEntries({ pairs })
+    const recorded = await c.inventoryEntryAdapter.readLedger({ pairs: entity.pairs })
     // 確かめた後に増減が足されていれば、保存しない。
     expect(
-      await c.inventoryMovementRepository.save(entity, key(), recorded.length + 1),
+      await c.inventoryMovementRepository.save(entity, key(), recorded.entries.length + 1),
     ).toBeInstanceOf(ConflictError)
-    expect(await c.inventoryMovementRepository.save(entity, key(), recorded.length)).toEqual({
+    expect(
+      await c.inventoryMovementRepository.save(entity, key(), recorded.entries.length),
+    ).toEqual({
       id: movement.id,
       revision: 1,
     })
@@ -52,24 +47,23 @@ test("増減を範囲で読み、ある日の在庫を返す", async () => {
   const main = locationOf()
   const shop = locationOf()
   for (const value of [item, other]) {
-    const entity = InventoryItemEntity.change(null, new InventoryItemChangeValue(value), {
-      entries: [],
-    })
+    const entity = InventoryItemEntity.open(new InventoryItemChangeValue(value))
     if (entity instanceof ApplicationError) {
       throw entity
     }
     await c.inventoryItemRepository.save(entity, key(), 0)
   }
   for (const value of [main, shop]) {
-    const entity = InventoryLocationEntity.change(null, new InventoryLocationChangeValue(value), {
-      entries: [],
-    })
+    const entity = InventoryLocationEntity.open(
+      new InventoryLocationChangeValue(value),
+      new InventoryLedgerValue({ entries: [] }),
+    )
     if (entity instanceof ApplicationError) {
       throw entity
     }
     await c.inventoryLocationRepository.save(entity, key(), 0)
   }
-  const save = saver(c, ledgerOf({ items: [item, other], locations: [main, shop] }))
+  const save = saver(c, bookOf({ items: [item, other], locations: [main, shop] }))
   await save(
     receiptOf(main.id, "2027-01-10", [
       { item_id: item.id, quantity: 6 },
@@ -79,17 +73,21 @@ test("増減を範囲で読み、ある日の在庫を返す", async () => {
   await save(transferOf(main.id, shop.id, "2027-01-11", [{ item_id: item.id, quantity: 2 }]))
   await save(issueOf(shop.id, "2027-01-12", [{ item_id: other.id, quantity: 1 }]))
 
-  const pair = await c.inventoryEntryAdapter.readEntries({
+  const pair = await c.inventoryEntryAdapter.readLedger({
     pairs: [{ item_id: item.id, location_id: main.id }],
   })
-  expect(pair.map((entry) => [entry.kind, entry.quantity])).toEqual([
+  expect(pair.entries.map((entry) => [entry.kind, entry.quantity])).toEqual([
     ["receipt", 6],
     ["transfer", -2],
   ])
-  expect(await c.inventoryEntryAdapter.readEntries({ pairs: [] })).toEqual([])
-  expect(await c.inventoryEntryAdapter.readEntries({})).toEqual([])
+  expect(await c.inventoryEntryAdapter.readLedger({ pairs: [] })).toEqual(
+    new InventoryLedgerValue({ entries: [] }),
+  )
+  expect(await c.inventoryEntryAdapter.readLedger({})).toEqual(
+    new InventoryLedgerValue({ entries: [] }),
+  )
   expect(
-    (await c.inventoryEntryAdapter.readEntries({ location_id: shop.id })).map(
+    (await c.inventoryEntryAdapter.readLedger({ location_id: shop.id })).entries.map(
       (entry) => entry.quantity,
     ),
   ).toEqual([2, -1])

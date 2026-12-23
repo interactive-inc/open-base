@@ -9,11 +9,12 @@ import { stateOf } from "@open-base/core/compliance/incident/test/application.te
 import type { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
 import {
   employeeId,
+  failureOf,
   incidentOf,
-  principalId,
   nextOf,
   now,
-  failureOf,
+  principalId,
+  savedIncidentOf,
 } from "@open-base/core/compliance/incident/test/incident.test-support"
 
 const execution = { now, today: "2026-01-01" }
@@ -21,7 +22,7 @@ const execution = { now, today: "2026-01-01" }
 function fake(
   state: {
     latest?: IncidentChange
-    replay?: { snapshot: IncidentChange; revision: number }
+    replay?: IncidentChange
   } = {},
 ) {
   const saved: IncidentEntity[] = []
@@ -29,7 +30,7 @@ function fake(
   const context = {
     incidentsRepository: repositoryFake(IncidentRepository, {
       load: async () => ({
-        replay: state.replay ?? null,
+        replay: state.replay ? savedIncidentOf(state.replay) : null,
         state: state.latest ? stateOf(state.latest) : null,
       }),
       save: async (incident: IncidentEntity) => {
@@ -96,7 +97,7 @@ test("最初の版で発見者を、担当者を替える版で担当者を確�
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
   const first = incidentOf()
-  const { context, dependencies, saved } = fake({ replay: { snapshot: first, revision: 1 } })
+  const { context, dependencies, saved } = fake({ replay: first })
   expect(
     await new RecordIncident(unitContext, { ...context, ...dependencies }).execute({
       ...execution,

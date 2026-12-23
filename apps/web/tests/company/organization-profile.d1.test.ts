@@ -6,11 +6,11 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/d1-organization-profile.adapter"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 async function readDisplayNames(database: D1Database, organizationRevision: number) {
   const snapshot = await new ReadCompanyResources(createContext(database)).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["company-profile"],
     effectiveOn: CalendarDateValue.restore("2026-09-07"),
     organizationRevision,
@@ -57,7 +57,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
     }
     const headers = {
       "content-type": "application/json",
-      "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+      "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
       "if-match": "1",
       "idempotency-key": "profile:retroactive-correction",
     }
@@ -168,7 +168,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
     expect(await f.baseline()).toEqual(baseline)
     const overwrite = await execSql(
       f.database,
-      `UPDATE company_organizations SET name = 'Bypass' WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+      `UPDATE company_organizations SET name = 'Bypass' WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
     ).catch((cause: unknown) => cause)
     expect(overwrite).toBeInstanceOf(Error)
     expect(await f.state()).toEqual({ revision: 2, profiles: 2, receipts: 1 })
@@ -177,7 +177,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
   test("未知の代表者は旧情報で補わず、公開profileを読んだ内容をそのまま更新できる", async () => {
     const f = await createOrganizationProfileFixture()
     const resource = {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       type: "company-profile",
       id: "profile:public-first",
       revision: 1,
@@ -195,7 +195,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         "if-match": "0",
         "idempotency-key": "profile:first",
       },
@@ -374,7 +374,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
         vi.spyOn(f.database, "batch").mockImplementationOnce(async (statements) => {
           await execSql(
             f.database,
-            `UPDATE company_organizations SET representative_name = 'Changed Representative' WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+            `UPDATE company_organizations SET representative_name = 'Changed Representative' WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
           )
           return batch(statements)
         })
@@ -403,7 +403,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
     f.actor.current = CompanyActorValue.restore({
       accountId: f.actor.current.accountId,
       employeeId: f.actor.current.employeeId,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: ["company:read"],
     })
     expect(Number((await f.write(input)).status)).toBe(403)

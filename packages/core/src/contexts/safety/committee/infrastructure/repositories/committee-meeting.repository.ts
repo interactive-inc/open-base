@@ -3,56 +3,39 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { committeeMeetingRevisions as meetings } from "@open-base/core/database/schema/safety/committee"
-import type { CommitteeMeetingEntity } from "@open-base/core/safety/committee/domain/entities/committee-meeting.entity"
+import { CommitteeMeetingEntity } from "@open-base/core/safety/committee/domain/entities/committee-meeting.entity"
+import { CommitteeMeetingChangeValue } from "@open-base/core/safety/committee/domain/values/committee-meeting-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: meetings, target: "committee_meeting" }
 
-const id = z.uuid().lowercase()
-
-const revision = z.number().int().min(0).max(2147483646)
-
-const date = z.iso.date()
-
-const sha256 = z.string().regex(/^[0-9a-f]{64}$/u, "sha256")
-
-const text = (max: number) => z.string().trim().min(1).max(max)
-
-/** 保存した一つの版。 */
-const recordSchema = z.strictObject({
-  id,
-  expected_revision: revision,
-  committee_id: id,
-  held_on: date,
-  recorded_on: date,
-  attendee_employee_ids: z
-    .array(id)
-    .min(1)
-    .max(100)
-    .refine((values) => new Set(values).size === values.length, "duplicate"),
-  opinions_and_measures: text(10000),
-  important_matters: text(10000).nullable(),
-  minutes: z.strictObject({ attachment_id: id, sha256 }).nullable(),
+/** 保存した版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  committee_id: z.string(),
+  held_on: z.string(),
+  recorded_on: z.string(),
+  attendee_employee_ids: z.array(z.string()),
+  opinions_and_measures: z.string(),
+  important_matters: z.string().nullable(),
+  minutes: z.strictObject({ attachment_id: z.string(), sha256: z.string() }).nullable(),
   notice: z
     .strictObject({
-      informed_on: date,
+      informed_on: z.string(),
       method: z.enum(["posting", "document", "electronic"]),
     })
     .nullable(),
   status: z.enum(["recorded", "voided"]),
-  reason: text(1000).nullable(),
+  reason: z.string().nullable(),
 })
-
-type CommitteeMeetingRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 委員会の開催と議事の記録の版。読んだ識別子と版をSystemの監査に残す。 */
 export class CommitteeMeetingRepository {
   constructor(private readonly c: Context) {}
 
   /** 開催の記録の最新の版か、一つの記録のすべての版を一覧する。委員会で絞れる。本文では検索しない。 */
-  list(
+  async list(
     query: Readonly<{
       id?: string
       committeeId?: string
@@ -63,7 +46,7 @@ export class CommitteeMeetingRepository {
   ) {
     const page = omitKeys(query, ["committeeId"])
 
-    return this.c.var.revisions.read<CommitteeMeetingRecord>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -74,6 +57,31 @@ export class CommitteeMeetingRepository {
       },
       page,
     )
+
+    return rows.map((row) => {
+      const meeting = CommitteeMeetingEntity.from(
+        new CommitteeMeetingChangeValue({
+          id: row.id,
+          expected_revision: row.revision - 1,
+          committee_id: row.committee_id,
+          held_on: row.held_on,
+          recorded_on: row.recorded_on,
+          attendee_employee_ids: row.attendee_employee_ids,
+          opinions_and_measures: row.opinions_and_measures,
+          important_matters: row.important_matters,
+          minutes: row.minutes,
+          notice: row.notice,
+          status: row.status,
+          reason: row.reason,
+        }),
+      )
+
+      return {
+        ...row,
+        /** 議事の記録を保存する最後の日。 */
+        retain_until: meeting.retainUntil,
+      }
+    })
   }
 
   async load(id: string, key: string) {
@@ -81,17 +89,17 @@ export class CommitteeMeetingRepository {
       .replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
 
   async readState(id: string) {
     const rows = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${meetings}
+          sql`SELECT snapshot_json FROM ${meetings}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -100,7 +108,7 @@ export class CommitteeMeetingRepository {
 
     const row = rows?.results[0]
 
-    return row ? { meeting: parse(row), revision: row.revision } : null
+    return row ? this.restore(row.snapshot_json) : null
   }
 
   save(meeting: CommitteeMeetingEntity, key: string) {
@@ -120,5 +128,12 @@ export class CommitteeMeetingRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return CommitteeMeetingEntity.from(
+      new CommitteeMeetingChangeValue(rowSchema.parse(JSON.parse(snapshotJson))),
+    )
   }
 }

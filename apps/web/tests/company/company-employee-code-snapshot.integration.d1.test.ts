@@ -1,5 +1,6 @@
 import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle-read.adapter"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { expect, vi, test } from "vitest"
 import { GET as events } from "@/routes/company.employee-lifecycle.$code.events"
 import { Hono } from "hono"
@@ -11,13 +12,12 @@ import { createGovernanceTaskTestContext } from "@tests/company/governance-task.
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee.repository"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("将来コード・遡及訂正・予約の訂正で人事状態の対象と応答コードを同じ有効日に揃える", async () => {
   const f = await createGovernanceTaskTestContext()
   const repository = new RevisionFixture({ database: f.database })
   const head = await repository.findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employee"],
     ids: [f.creator.employeeId],
   })
@@ -40,7 +40,7 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
         CompanyActorValue.restore({
           accountId: f.creator.accountId,
           employeeId: f.creator.employeeId,
-          organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+          organizationIds: [CompanyOrganizationIdValue.DEFAULT],
           capabilities: [],
           permissions: ["employee:read", "employee:attributes:read"],
         }),
@@ -77,7 +77,7 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
     },
   ])
   const publicCurrent = await repository.findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employee"],
     ids: [f.creator.employeeId],
     effectiveOn: today,
@@ -175,7 +175,7 @@ test("基準日を追加しても100件の従業員IDがD1のbind上限を超え
   const ids = [
     f.creator.employeeId,
     ...Array.from({ length: 99 }, (_, index) =>
-      restoreOpaqueWorkforceId("employee", `employee:missing:${index}`),
+      WorkforceIdValue.restoreOpaque("employee", `employee:missing:${index}`),
     ),
   ]
   const prepare = f.database.prepare.bind(f.database)

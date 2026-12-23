@@ -4,6 +4,7 @@ import type { WhistleblowingReportRepository } from "@open-base/core/compliance/
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
+import { WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import { FollowUpCodeValue } from "@open-base/core/compliance/whistleblowing/domain/values/follow-up-code.value"
 
 type Deps = Readonly<{
@@ -60,7 +61,7 @@ export class SubmitWhistleblowingReport {
 
   async execute(props: Props): Promise<WhistleblowingReceipt | ApplicationError> {
     const command = omitKeys(props, ["key", "today"])
-    const report = WhistleblowingReportEntity.receive(command)
+    const report = WhistleblowingReportEntity.receive(new WhistleblowingSubmissionValue(command))
     const keySha256 = await FollowUpCodeValue.sha256Hex(`submission:${props.key}`)
 
     // 中身のハッシュに冪等キーを混ぜ、表を読めても中身を推し当てて確かめられないようにする。

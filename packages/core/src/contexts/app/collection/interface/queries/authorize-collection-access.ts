@@ -1,19 +1,18 @@
-import { grantFields } from "@open-base/core/app/collection/lib/grant-fields"
-import { auditCheckpoint } from "@open-base/core/app/collection/lib/audit-checkpoint"
+import type { SQL } from "drizzle-orm"
 import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { AuditArchiveAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-archive.adapter"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-actor.value"
 import type { AppChangeEntity } from "@open-base/core/app/collection/domain/entities/app-change.entity"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 
@@ -31,7 +30,7 @@ type Props = Readonly<{
     machine: boolean,
     permission: string,
     target: Props["target"],
-  ) => { source: string; guard: WriteEffect | null } | void
+  ) => { source: SQL; guard: WriteEffect | null } | void
 }>
 
 export class AuthorizeCollectionAccess {
@@ -67,7 +66,7 @@ export class AuthorizeCollectionAccess {
       props.authentication.machineCredentialId && proof.principalId
         ? await grantsRepository.resolve({
             ...props.target,
-            organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+            organizationId: CompanyOrganizationIdValue.DEFAULT,
             credentialId: props.authentication.machineCredentialId,
             principalId: proof.principalId,
             channel: props.channel,
@@ -106,9 +105,7 @@ export class AuthorizeCollectionAccess {
     const extra: WriteEffect[] = []
 
     if (grant) {
-      const required = grantFields.requiredPermissions(props.target.action)
-
-      if (!required.every((key) => keys.has(key))) {
+      if (!grant.requiredPermissions.every((key) => keys.has(key))) {
         throw new ForbiddenError("", "collection_forbidden")
       }
 
@@ -118,7 +115,7 @@ export class AuthorizeCollectionAccess {
         accountId: humanId,
         tokenVersion: grant.tokenVersion,
         sessionFamilyId: null,
-        permissions: grant.mode === "delegated" ? required : ["collection:manage"],
+        permissions: grant.mode === "delegated" ? grant.requiredPermissions : ["collection:manage"],
         now,
         requireExplicitPermissions: true,
       })
@@ -149,7 +146,7 @@ export class AuthorizeCollectionAccess {
           }
         : {}),
       employeeId: grant?.mode === "autonomous" ? null : employee.id,
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       principalId: proof.principalId,
       credentialId: props.authentication.machineCredentialId,
       canDesign: keys.has("collection:design"),
@@ -194,7 +191,7 @@ export class AuthorizeCollectionAccess {
           throw new UnavailableError("", "collection_unavailable")
         }
 
-        const event = createAuditEvent(this.c.var.uuid(), {
+        const event = SystemAuditEventValue.create(this.c.var.uuid(), {
           actorAccountId: props.authentication.accountId,
           action: "apps.intent",
           targetType: "app",
@@ -208,12 +205,7 @@ export class AuthorizeCollectionAccess {
             request_id: props.requestId,
             operation: props.target.action,
             ...details,
-            command_digest: auditCheckpoint.hex(
-              await crypto.subtle.digest(
-                "SHA-256",
-                new TextEncoder().encode(JSON.stringify(props.target)),
-              ),
-            ),
+            command_digest: await this.digestOf(props.target),
           }),
           occurredAt: now,
         })
@@ -245,7 +237,7 @@ export class AuthorizeCollectionAccess {
         }
 
         const entries = await directory.findForEmployeeIds(
-          others.map((id) => restoreOpaqueWorkforceId("employee", id)),
+          others.map((id) => WorkforceIdValue.restoreOpaque("employee", id)),
         )
 
         if (entries instanceof Error) {
@@ -258,7 +250,7 @@ export class AuthorizeCollectionAccess {
         )
       },
       auditRead: (targetId: string, view: string, metadata: Record<string, unknown>) => {
-        const event = createAuditEvent(this.c.var.uuid(), {
+        const event = SystemAuditEventValue.create(this.c.var.uuid(), {
           actorAccountId: props.authentication.accountId,
           action: "apps." + view,
           targetType: "app",
@@ -283,7 +275,7 @@ export class AuthorizeCollectionAccess {
         return archive.prepare(event)
       },
       audit: (change: AppChangeEntity) => {
-        const event = createAuditEvent(this.c.var.uuid(), {
+        const event = SystemAuditEventValue.create(this.c.var.uuid(), {
           actorAccountId: props.authentication.accountId,
           action: "apps." + change.action,
           targetType: "app",
@@ -309,5 +301,15 @@ export class AuthorizeCollectionAccess {
         return archive.prepare(event)
       },
     }
+  }
+
+  /** 意図の記録と後の操作を結び付ける、対象の要約値。 */
+  private async digestOf(target: Props["target"]): Promise<string> {
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(JSON.stringify(target)),
+    )
+
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
   }
 }

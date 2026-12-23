@@ -1,5 +1,5 @@
 import { apiUrl } from "./api-url"
-import type { RequestOptions } from "@/mcp/lib/api-client"
+import type { RequestOptions } from "@/mcp/lib/request-options"
 
 export function buildRequest(
   path: string,

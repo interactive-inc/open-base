@@ -1,5 +1,8 @@
 import { z } from "zod"
-import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const reason = z.string().trim().min(1).max(3000)
 
 type Props = Readonly<{
   id: string
@@ -14,17 +17,17 @@ type Props = Readonly<{
 
 const schema = z
   .strictObject({
-    id: inquiryFieldsRules.id,
-    expected_revision: inquiryFieldsRules.revision,
-    inquiry_id: inquiryFieldsRules.id,
+    id,
+    expected_revision: revision,
+    inquiry_id: id,
     target: z.discriminatedUnion("type", [
-      z.strictObject({ type: z.literal("person"), person_id: inquiryFieldsRules.id }),
-      z.strictObject({ type: z.literal("organization"), organization_id: inquiryFieldsRules.id }),
+      z.strictObject({ type: z.literal("person"), person_id: id }),
+      z.strictObject({ type: z.literal("organization"), organization_id: id }),
     ]),
     basis: z.enum(["human_confirmed", "corporate_number_match"]),
     evidence: z.enum(["reply", "call", "document", "meeting", "corporate_number", "other"]),
     status: z.enum(["proposed", "confirmed", "rejected", "withdrawn"]),
-    reason: inquiryFieldsRules.reason,
+    reason,
   })
   .refine(
     (value) =>

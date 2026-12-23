@@ -24,13 +24,14 @@ function fake(ledger: ReturnType<typeof ledgerOf>) {
   const disclosed: unknown[] = []
   const context = {
     inventoryItemRepository: repositoryFake(InventoryItemRepository, {
-      readVersions: async () => ledger.items,
+      readVersions: async (ids: readonly string[]) =>
+        ledger.items.filter((item) => ids.includes(item.id)),
       disclose: async (records: ReadonlyArray<{ id: string; revision: number }>) => {
         disclosed.push(...records)
       },
     }),
     inventoryEntryAdapter: repositoryFake(InventoryEntryAdapter, {
-      readEntries: async () => ledger.entries,
+      readLedger: async () => ledger.ledger,
     }),
   }
   return { context, disclosed }

@@ -1,9 +1,11 @@
+import { omitKeys } from "@open-base/core/lib/utils"
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 import { expect, test } from "vitest"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
+import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import {
   submissionFor,
@@ -11,8 +13,6 @@ import {
   requested,
   requester,
 } from "@open-base/core/commerce/purchase/test/purchase-command.test-support"
-
-type PurchaseSnapshot = ReturnType<typeof PurchaseRepository.revisionOf>
 
 function expectFailure(
   result: unknown,
@@ -23,11 +23,7 @@ function expectFailure(
   expect(result).toMatchObject({ code })
 }
 
-function fake(state: {
-  replay?: { snapshot: PurchaseSnapshot; revision: number }
-  latest?: PurchaseSnapshot
-  recordedAt?: string
-}) {
+function fake(state: { replay?: PurchaseEntity; latest?: PurchaseEntity; recordedAt?: string }) {
   const saved: PurchaseEntity[] = []
   return {
     saved,
@@ -39,7 +35,7 @@ function fake(state: {
       }),
       save: async (purchase: PurchaseEntity) => {
         saved.push(purchase)
-        return { id: purchase.id, revision: purchase.expectedRevision + 1 }
+        return { id: purchase.id, revision: purchase.revision }
       },
     },
   }
@@ -52,13 +48,13 @@ function requestOf(accountId: string = requester) {
   return {
     accountId,
     procedure: "purchase_review@1",
-    submission: submissionFor(PurchaseEntity.approvalPayload(requested)!),
+    submission: submissionFor(new PurchaseChangeValue(requested).approvalPayload!),
     ...facts,
   }
 }
 
-function requestSnapshot() {
-  const entity = PurchaseEntity.change(null, requested, {
+function requestEntity() {
+  const entity = PurchaseEntity.open(new PurchaseChangeValue(requested), {
     accountId: requester,
     approval: null,
     noticeDigest: null,
@@ -66,7 +62,7 @@ function requestSnapshot() {
   if (entity instanceof ApplicationError) {
     throw entity
   }
-  return PurchaseRepository.revisionOf(entity)
+  return entity
 }
 
 test("依頼は承認を確かめずに保存する", async () => {
@@ -77,7 +73,7 @@ test("依頼は承認を確かめずに保存する", async () => {
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
     }).execute({
       ...requested,
-      ...request,
+      ...omitKeys(request, []),
       key: crypto.randomUUID(),
     }),
   ).toEqual({
@@ -88,7 +84,7 @@ test("依頼は承認を確かめずに保存する", async () => {
 })
 
 test("発注は依頼した人と依頼の版の時刻で承認を確かめる", async () => {
-  const latest = requestSnapshot()
+  const latest = requestEntity()
   const { repository, saved } = fake({ latest, recordedAt: "2026-05-01T00:00:00Z" })
   const request = requestOf(crypto.randomUUID())
   const command = ordered()
@@ -97,20 +93,21 @@ test("発注は依頼した人と依頼の版の時刻で承認を確かめる",
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
     }).execute({
       ...command,
-      ...request,
+      ...omitKeys(request, []),
       key: crypto.randomUUID(),
     }),
   ).toEqual({
     id: requested.id,
     revision: 2,
   })
-  expect(saved[0]?.noticeDigest).toBe(await toSha256Hex(PurchaseEntity.noticeDocument(command)!))
+  expect(saved[0]?.noticeDigest).toBe(
+    await toSha256Hex(new PurchaseChangeValue(command).noticeDocument!),
+  )
   expect(saved[0]?.requestedBy).toBe(requester)
 })
 
 test("同じ冪等キーの再送は、取引先と契約が使えなくなった後も保存済みの版を返し、内容の違いを拒否する", async () => {
-  const snapshot = requestSnapshot()
-  const { repository, saved } = fake({ replay: { snapshot, revision: 1 } })
+  const { repository, saved } = fake({ replay: requestEntity() })
   const request = {
     ...requestOf(),
     isSupplierActive: false,
@@ -122,7 +119,7 @@ test("同じ冪等キーの再送は、取引先と契約が使えなくなっ�
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
     }).execute({
       ...requested,
-      ...request,
+      ...omitKeys(request, []),
       key: "key",
     }),
   ).toEqual({
@@ -135,7 +132,7 @@ test("同じ冪等キーの再送は、取引先と契約が使えなくなっ�
     }).execute({
       ...requested,
       name: "Other",
-      ...request,
+      ...omitKeys(request, []),
       key: "key",
     }),
     ConflictError,
@@ -145,11 +142,15 @@ test("同じ冪等キーの再送は、取引先と契約が使えなくなっ�
 })
 
 test("古い版を前提にした書込みは承認を確かめる前に競合として返す", async () => {
-  const latest = {
-    ...requestSnapshot(),
-    expected_revision: 1,
-    change: { type: "revised" as const },
-  }
+  const request = requestEntity()
+  const latest = new PurchaseEntity({
+    ...omitKeys(request, []),
+    version: new PurchaseChangeValue({
+      ...omitKeys(request.version, []),
+      expected_revision: 1,
+      change: { type: "revised" },
+    }),
+  })
   const { repository } = fake({ latest, recordedAt: "2026-05-01T00:00:00Z" })
   expectFailure(
     await new RecordPurchase(unitContext, {

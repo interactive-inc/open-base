@@ -45,6 +45,12 @@ describe("IdentityBindingEntity", () => {
     expect("passwordHash" in binding).toBe(false)
   })
 
+  test("Systemが明示実装するproviderを受理する", () => {
+    for (const provider of ["password", "passkey", "google", "github", "oidc"]) {
+      expect(requireBinding(bindingProps({ provider })).provider).toBe(provider)
+    }
+  })
+
   test("activationとrevocationから状態を導出し、履歴時点の有効性を判定する", () => {
     const active = requireBinding(bindingProps({ activatedAt: ACTIVATED_AT }))
 
@@ -76,7 +82,11 @@ describe("IdentityBindingEntity", () => {
     [bindingProps({ extra: true }), "invalid_shape"],
     [bindingProps({ id: "" }), "invalid_shape"],
     [bindingProps({ accountId: "" }), "invalid_shape"],
+    [bindingProps({ provider: "" }), "invalid_shape"],
+    [bindingProps({ provider: "PASSWORD" }), "invalid_shape"],
     [bindingProps({ provider: "saml" }), "invalid_shape"],
+    [bindingProps({ provider: "oidc:tenant-a" }), "invalid_shape"],
+    [bindingProps({ subject: "" }), "invalid_shape"],
     [bindingProps({ subject: "subject\nvalue" }), "invalid_shape"],
     [
       bindingProps({ activatedAt: new Date(CREATED_AT.getTime() - 1) }),

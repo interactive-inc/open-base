@@ -6,19 +6,21 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
-import { alcoholDetectorInputSchema } from "@/api/http/safety/driving-input"
+import { alcoholDetectorInputSchema } from "@/api/http/safety/alcohol-detector-input"
 import { RecordAlcoholDetector } from "@open-base/core/safety/driving/application/record-alcohol-detector"
 import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
 
 /** 記録の識別子と置き場所で絞る。管理の名前では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: catalogQueryShape.id,
+    id: z.uuid().optional(),
     home_base: z.string().trim().min(1).max(200).optional(),
-    history: catalogQueryShape.history,
-    offset: catalogQueryShape.offset,
-    limit: catalogQueryShape.limit,
+    history: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || query.id !== undefined)
 

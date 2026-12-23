@@ -2,10 +2,7 @@ import { MeetingRepository } from "@open-base/core/governance/resolution/infrast
 import { MeetingResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting-resolution.repository"
 import { MinutesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes.repository"
 import { MinutesSignatureRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes-signature.repository"
-import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { keepUntilRules } from "@open-base/core/governance/resolution/lib/keep-until-rules"
-import { minutesSignaturesRules } from "@open-base/core/governance/resolution/lib/minutes-signatures-rules"
 
 type Props = Readonly<{ id: string }>
 
@@ -29,49 +26,39 @@ export class ReadMeeting {
   }
 
   async execute(props: Props) {
-    const revisions = await this.meetingsRepository.list({
-      id: props.id,
-      history: true,
-      offset: 0,
-      limit: 100,
-    })
+    const versions = await this.meetingsRepository.history(props.id)
+    const latest = versions[0]
 
-    const meeting = revisions[0]
-
-    if (!meeting) {
+    if (!latest) {
       return null
     }
 
     const results = await Promise.all([
       this.resolutionsRepository.history(props.id),
       this.minutesRepository.history(props.id),
-      this.signaturesRepository.readFor(props.id, true),
+      this.signaturesRepository.history(props.id),
     ])
 
-    const resolutions = results[0]
-    const minutes = results[1]
-    const signatures = results[2]
-    const current = minutes[0] ?? null
+    const current = results[1][0]
 
-    const signed = current
-      ? revisions.find((revision) => revision.revision === current.meeting_revision)
-      : undefined
+    const signed =
+      current?.status === "draft"
+        ? versions.find((version) => version.meeting.revision === current.meeting_revision)
+        : undefined
 
     return {
-      meeting,
-      revisions,
-      resolutions,
-      minutes,
-      signatures,
-      retention:
-        meeting.status === "held"
-          ? keepUntilRules.meetingRetention(meeting.body, meeting.held_on)
-          : [],
+      meeting: latest.record,
+      revisions: versions.map((version) => version.record),
+      resolutions: results[0],
+      minutes: results[1],
+      signatures: results[2].map((item) => item.record),
+      retention: latest.meeting.retention,
       unsigned_signers:
-        current?.status === "draft" &&
-        signed &&
-        meetingBodyRules.minutesRequireSignatures(signed.body)
-          ? minutesSignaturesRules.unsignedSigners(signed, current.revision, signatures)
+        current && signed
+          ? signed.meeting.unsignedSigners(
+              current.revision,
+              results[2].map((item) => item.signature),
+            )
           : [],
     }
   }

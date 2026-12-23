@@ -1,8 +1,4 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type {
-  OrgAssignmentPeriod,
-  OrgResponsibilityPeriod,
-} from "@open-base/core/company/workforce/lib/workforce-schedule"
 import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { sql } from "drizzle-orm"
 import {
@@ -13,6 +9,8 @@ import {
   organizationUnits,
 } from "@open-base/core/database/schema/company/organization/organization"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/values/org-assignment-period.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
 
 /** 公開APIと既存の組織変更が共有する、期間台帳の一括保存statement。 */
 export class OrganizationUnitChangeStatementAdapter {

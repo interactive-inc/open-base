@@ -5,30 +5,30 @@ import { CommitteeMeetingRepository } from "@open-base/core/safety/committee/inf
 import { expect, test } from "vitest"
 import { RecordCommittee } from "@open-base/core/safety/committee/application/record-committee"
 import { RecordCommitteeMeeting } from "@open-base/core/safety/committee/application/record-committee-meeting"
-import type { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
-import type { CommitteeMeetingChangeValue } from "@open-base/core/safety/committee/domain/values/committee-meeting-change.value"
 import type { CommitteeEntity } from "@open-base/core/safety/committee/domain/entities/committee.entity"
 import type { CommitteeMeetingEntity } from "@open-base/core/safety/committee/domain/entities/committee-meeting.entity"
 import {
   committeeId,
   committeeOf,
   meetingOf,
+  savedCommitteeOf,
+  savedMeetingOf,
   today,
 } from "@open-base/core/safety/committee/test/committee.test-support"
 
 function fake(
   state: {
-    committee?: Readonly<CommitteeChangeValue>
-    meeting?: Readonly<CommitteeMeetingChangeValue>
+    committee?: CommitteeEntity
+    meeting?: CommitteeMeetingEntity
   } = {},
 ) {
   const saved: string[] = []
   const committees = {
     load: async () => ({
       replay: null,
-      state: state.committee ? { committee: state.committee, revision: 1 } : null,
+      state: state.committee ?? null,
     }),
-    readState: async () => (state.committee ? { committee: state.committee, revision: 1 } : null),
+    readState: async () => state.committee ?? null,
     save: async (entity: CommitteeEntity) => {
       saved.push(entity.id)
       return { id: entity.id, revision: entity.baseRevision + 1 }
@@ -37,7 +37,7 @@ function fake(
   const meetings = {
     load: async () => ({
       replay: null,
-      state: state.meeting ? { meeting: state.meeting, revision: 1 } : null,
+      state: state.meeting ?? null,
     }),
     save: async (entity: CommitteeMeetingEntity) => {
       saved.push(entity.id)
@@ -73,7 +73,7 @@ test("委員会は委員の在籍を確かめ、在籍しない委員がいれ�
 })
 
 test("開催の記録は委員会を確かめて残し、無い委員会は拒否する", async () => {
-  const { context, saved } = fake({ committee: committeeOf() })
+  const { context, saved } = fake({ committee: savedCommitteeOf() })
   expect(
     await new RecordCommitteeMeeting(unitContext, context).execute({
       ...meetingOf(),
@@ -95,7 +95,7 @@ test("開催の記録は委員会を確かめて残し、無い委員会は拒�
   expect(
     await new RecordCommitteeMeeting(
       unitContext,
-      fake({ committee: committeeOf(), meeting: meetingOf() }).context,
+      fake({ committee: savedCommitteeOf(), meeting: savedMeetingOf() }).context,
     ).execute({ ...meetingOf(), key: "key", context: { today } }),
   ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })

@@ -3,9 +3,11 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-last-root-guard.adapter"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import type { AccountStatus } from "@open-base/core/system/identity/lib/account-status"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ChangeAccountAccessService } from "@open-base/core/system/identity/domain/services/change-account-access.service"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const changeAccountAccessService = new ChangeAccountAccessService()
 
@@ -25,7 +27,7 @@ type RoleKeyRow = Readonly<{
 
 type SystemAccountCatalogView = Readonly<{
   id: AccountId
-  status: AccountStatus
+  status: "active" | "suspended" | "locked"
   tokenVersion: number
   roleKeys: ReadonlyArray<string>
   createdAt: Date
@@ -159,7 +161,7 @@ export class SystemAccountCatalogRepository {
         SystemAccountCatalogView,
         "id" | "status" | "tokenVersion" | "createdAt" | "updatedAt"
       >
-      status: AccountStatus
+      status: "active" | "suspended" | "locked"
       now: Date
       auditStatements: ReadonlyArray<D1PreparedStatement>
     }>,

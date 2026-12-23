@@ -1,10 +1,12 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { ReadAccessTokenState } from "@open-base/core/system/identity/interface/queries/read-access-token-state"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const input = {
   accountId: zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),

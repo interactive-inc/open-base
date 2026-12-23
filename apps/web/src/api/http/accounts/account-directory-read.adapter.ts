@@ -1,7 +1,5 @@
-import {
-  type CompanyAccountParticipant,
-  resolveCompanyAccountParticipants,
-} from "@/api/http/accounts/resolve-company-account-participants"
+import type { CompanyAccountParticipant } from "@/api/http/accounts/company-account-participant"
+import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-account-catalog.repository"
 import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-identity-catalog.repository"

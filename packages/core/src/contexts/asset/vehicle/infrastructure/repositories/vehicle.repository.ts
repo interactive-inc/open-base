@@ -1,36 +1,34 @@
-import { vehicleChange } from "@open-base/core/asset/vehicle/lib/vehicle-constraints"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { vehicleRevisions as vehicles } from "@open-base/core/database/schema/asset/vehicle"
-import type { VehicleEntity } from "@open-base/core/asset/vehicle/domain/entities/vehicle.entity"
+import { z } from "zod"
+import { VehicleEntity } from "@open-base/core/asset/vehicle/domain/entities/vehicle.entity"
+import { VehicleChangeValue } from "@open-base/core/asset/vehicle/domain/values/vehicle-change.value"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: vehicles, target: null }
-const parse = (row: { snapshot_json: string }) => vehicleChange.parse(JSON.parse(row.snapshot_json))
+
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  registration_number: z.string(),
+  kind: z.enum(["automobile", "large_motorcycle", "standard_motorcycle", "moped"]),
+  name: z.string(),
+  capacity: z.number(),
+  home_base: z.string(),
+  holding: z.enum(["owned", "leased", "other"]),
+  holding_reference: z.string().nullable(),
+  inspection_expires_on: z.string().nullable(),
+  compulsory_insurance_expires_on: z.string().nullable(),
+  voluntary_insurance_expires_on: z.string().nullable(),
+  status: z.enum(["in_service", "out_of_service", "disposed"]),
+  effective_on: z.string(),
+  reason: z.string().nullable().default(null),
+})
 
 /** 社用車の台帳の版。 */
 export class VehicleRepository {
-  static revisionOf(entity: VehicleEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      registration_number: entity.registrationNumber,
-      kind: entity.kind,
-      name: entity.name,
-      capacity: entity.capacity,
-      home_base: entity.homeBase,
-      holding: entity.holding,
-      holding_reference: entity.holdingReference,
-      inspection_expires_on: entity.inspectionExpiresOn,
-      compulsory_insurance_expires_on: entity.compulsoryInsuranceExpiresOn,
-      voluntary_insurance_expires_on: entity.voluntaryInsuranceExpiresOn,
-      status: entity.status,
-      effective_on: entity.effectiveOn,
-      reason: entity.reason,
-    }
-  }
-
   constructor(private readonly c: Context) {}
 
   /** 最新の版か、一つの車両のすべての版を一覧する。名前か登録番号で検索できる。 */
@@ -43,7 +41,7 @@ export class VehicleRepository {
       limit: number
     }>,
   ) {
-    return this.c.var.revisions.read<ReturnType<typeof VehicleRepository.revisionOf>>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -54,31 +52,12 @@ export class VehicleRepository {
   }
 
   async load(id: string, key: string) {
-    const replay = (await this.c.var.revisions.load(vehicles, { id, key, compare: "latest" }))
-      .replay
+    const loaded = await this.c.var.revisions.load(vehicles, { id, key, compare: "latest" })
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
-      state: await this.readState(id),
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
-  }
-
-  /** 車両の最新の版。記録が無ければ null。 */
-  async readState(id: string) {
-    const rows = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
-        toD1Statement(
-          this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${vehicles}
-          WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
-        ),
-        ...this.c.var.revisions.access.guards,
-      ])
-    )[0]
-
-    const row = rows?.results[0]
-
-    return row ? { vehicle: parse(row), revision: row.revision } : null
   }
 
   /** 最新の版の番号。記録が無ければ null。 */
@@ -89,14 +68,37 @@ export class VehicleRepository {
   }
 
   save(vehicle: VehicleEntity, key: string) {
-    return this.c.var.revisions.save(storage, {
-      command: VehicleRepository.revisionOf(vehicle),
-      key,
-    })
+    return this.c.var.revisions.save(storage, { command: this.toRow(vehicle), key })
   }
 
   /** 車両を全ての版ごと消す。 */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, command)
+  }
+
+  private toRow(vehicle: VehicleEntity): z.infer<typeof rowSchema> {
+    return {
+      id: vehicle.id,
+      expected_revision: vehicle.version.expected_revision,
+      registration_number: vehicle.version.registration_number,
+      kind: vehicle.version.kind,
+      name: vehicle.version.name,
+      capacity: vehicle.version.capacity,
+      home_base: vehicle.version.home_base,
+      holding: vehicle.version.holding,
+      holding_reference: vehicle.version.holding_reference,
+      inspection_expires_on: vehicle.version.inspection_expires_on,
+      compulsory_insurance_expires_on: vehicle.version.compulsory_insurance_expires_on,
+      voluntary_insurance_expires_on: vehicle.version.voluntary_insurance_expires_on,
+      status: vehicle.version.status,
+      effective_on: vehicle.version.effective_on,
+      reason: vehicle.version.reason,
+    }
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    return new VehicleEntity({
+      version: new VehicleChangeValue(rowSchema.parse(JSON.parse(stored.snapshot_json))),
+    })
   }
 }

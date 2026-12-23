@@ -1,7 +1,7 @@
 import { jwtVerify } from "jose"
 import { z } from "zod"
-import type { OidcConfiguration } from "./read-oidc-configuration.ts"
-import type { OidcProviderMetadata } from "./oidc-provider.ts"
+import type { OidcConfiguration } from "./oidc-configuration.ts"
+import type { OidcProviderMetadata } from "./oidc-provider-metadata.ts"
 
 type OidcIdTokenClaims = Readonly<{
   subject: string

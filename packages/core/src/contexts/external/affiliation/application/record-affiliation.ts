@@ -1,8 +1,8 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
+import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 import { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
 import { CheckAffiliationPeriodsService } from "@open-base/core/external/affiliation/domain/services/check-affiliation-periods.service"
 
@@ -47,22 +47,31 @@ export class RecordAffiliation {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, [
-      "key",
-      "isPersonKnown",
-      "isOrganizationKnown",
-      "departmentPeriods",
-    ])
+    const command = new AffiliationChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      person_id: props.person_id,
+      organization_id: props.organization_id,
+      department_id: props.department_id,
+      title: props.title,
+      starts_on: props.starts_on,
+      ends_on: props.ends_on,
+      ending: props.ending,
+      status: props.status,
+      reason: props.reason,
+    })
 
     const loaded = await this.deps.affiliationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const affiliation = AffiliationEntity.change(loaded.latest, command)
+    const affiliation = loaded.latest
+      ? loaded.latest.change(command)
+      : AffiliationEntity.open(command)
 
     if (affiliation instanceof ApplicationError) {
       return affiliation
@@ -94,7 +103,10 @@ export class RecordAffiliation {
       return affiliations
     }
 
-    const failure = checkAffiliationPeriodsService.checkPersonAffiliations(command, affiliations)
+    const failure = checkAffiliationPeriodsService.checkPersonAffiliations(
+      command,
+      affiliations.map((other) => other.version),
+    )
 
     if (failure) {
       return failure

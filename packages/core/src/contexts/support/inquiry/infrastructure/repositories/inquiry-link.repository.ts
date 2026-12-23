@@ -1,20 +1,22 @@
 import { z } from "zod"
-import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { inquiryLinkRevisions as links } from "@open-base/core/database/schema/support/inquiry"
-import type { InquiryLinkEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-link.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { InquiryLinkEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-link.entity"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
 
 /** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。消去した問い合わせでは理由が null になる。 */
 const recordSchema = z.strictObject({
-  id: inquiryFieldsRules.id,
-  expected_revision: inquiryFieldsRules.revision,
-  inquiry_id: inquiryFieldsRules.id,
+  id,
+  expected_revision: revision,
+  inquiry_id: id,
   target: z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal("person"), person_id: inquiryFieldsRules.id }),
-    z.strictObject({ type: z.literal("organization"), organization_id: inquiryFieldsRules.id }),
+    z.strictObject({ type: z.literal("person"), person_id: id }),
+    z.strictObject({ type: z.literal("organization"), organization_id: id }),
   ]),
   basis: z.enum(["human_confirmed", "corporate_number_match"]),
   evidence: z.enum(["reply", "call", "document", "meeting", "corporate_number", "other"]),
@@ -25,8 +27,6 @@ const recordSchema = z.strictObject({
 type InquiryLinkRecord = z.infer<typeof recordSchema>
 
 const storage = { table: links, target: "inquiry_link" }
-const parse = (row: { snapshot_json: string }): InquiryLinkRecord =>
-  recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type InquiryLinkQuery = Omit<CatalogQuery, "search">
 
@@ -53,10 +53,8 @@ export class InquiryLinkRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -93,5 +91,20 @@ export class InquiryLinkRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = recordSchema.parse(JSON.parse(stored.snapshot_json))
+
+    return new InquiryLinkEntity({
+      id: row.id,
+      baseRevision: row.expected_revision,
+      inquiryId: row.inquiry_id,
+      target: row.target,
+      basis: row.basis,
+      evidence: row.evidence,
+      status: row.status,
+      reason: row.reason,
+    })
   }
 }

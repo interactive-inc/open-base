@@ -1,45 +1,66 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { sameJson } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
+import { z } from "zod"
 import { shiftCatalogRevisions } from "@open-base/core/database/schema/attendance/shift"
-import {
-  shiftSnapshotSchema,
-  type ShiftSnapshot,
-  type ShiftEntity,
-} from "@open-base/core/attendance/shift/domain/entities/shift.entity"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { ShiftEntity } from "@open-base/core/attendance/shift/domain/entities/shift.entity"
+import { ShiftChangeValue } from "@open-base/core/attendance/shift/domain/values/shift-change.value"
+import { ShiftTimelineValue } from "@open-base/core/attendance/shift/domain/values/shift-timeline.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
 const storage = { table: shiftCatalogRevisions, target: "shift" }
-export class ShiftRepository {
-  static revisionOf(entity: ShiftEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      employee_id: entity.employeeId,
-      business_date: entity.businessDate,
-      time_zone: entity.timeZone,
-      approval_payload: entity.approvalPayload,
-      command: {
-        id: entity.id,
-        expected_revision: entity.expectedRevision,
-        reason: entity.reason,
-        action: entity.action,
-        ...(entity.applicationNumber === undefined
-          ? {}
-          : { application_number: entity.applicationNumber }),
-        ...(entity.correction === undefined ? {} : { correction: entity.correction }),
-      },
-      starts_at: entity.startsAt,
-      ends_at: entity.endsAt,
-      status: entity.status,
-      breaks: entity.breaks,
-      worked_ms: entity.workedMs,
-      pending: entity.pending,
-    }
-  }
+const instant = z.iso.datetime({ precision: 3 })
 
+const timelineSchema = z.strictObject({
+  starts_at: z.string(),
+  ends_at: z.string(),
+  breaks: z.array(z.strictObject({ start: z.string(), end: z.string() })),
+})
+
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.number().int().nonnegative(),
+  employee_id: z.uuid(),
+  business_date: z.iso.date(),
+  time_zone: z.string(),
+  approval_payload: z.strictObject({ attendance_record: z.string() }).nullable(),
+  command: z.strictObject({
+    id: z.string(),
+    expected_revision: z.number(),
+    reason: z.string(),
+    action: z.enum([
+      "clock_in",
+      "break_start",
+      "break_end",
+      "clock_out",
+      "correct",
+      "close",
+      "void",
+      "withdraw",
+      "apply",
+    ]),
+    application_number: z.number().optional(),
+    correction: timelineSchema.optional(),
+  }),
+  starts_at: instant.nullable(),
+  ends_at: instant.nullable(),
+  status: z.enum(["working", "break", "recorded", "closed", "void", "missing"]),
+  breaks: z.array(z.strictObject({ start: instant, end: instant.nullable() })),
+  worked_ms: z.number().int().nonnegative().nullable(),
+  pending: z
+    .strictObject({
+      action: z.enum(["correct", "close", "void"]),
+      timeline: timelineSchema.nullable(),
+    })
+    .nullable(),
+})
+
+export class ShiftRepository {
   constructor(private readonly c: Context) {}
+
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<ShiftSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -49,23 +70,75 @@ export class ShiftRepository {
       query,
     )
   }
-  load(id: string, key: string) {
-    return this.c.var.revisions.loadEmployee(
+
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.loadEmployee(
       storage.table,
       this.c.var.revisions.employeeId,
       id,
       key,
-      (value) => shiftSnapshotSchema.parse(value),
+      (value) => this.restore(value),
     )
+
+    return {
+      replay: loaded.replay?.snapshot ?? null,
+      latest: loaded.previous,
+      recordedAt: loaded.recordedAt ?? null,
+    }
   }
-  save(entity: ShiftEntity, key: string) {
-    if (entity.employeeId !== this.c.var.revisions.employeeId) {
+
+  save(shift: ShiftEntity, key: string) {
+    if (shift.employeeId !== this.c.var.revisions.employeeId) {
       throw new Error("invalid_employee")
     }
 
-    return this.c.var.revisions.save(storage, {
-      command: ShiftRepository.revisionOf(entity),
-      key,
+    return this.c.var.revisions.save(storage, { command: this.toRow(shift), key })
+  }
+
+  private toRow(shift: ShiftEntity) {
+    return {
+      id: shift.id,
+      expected_revision: shift.version.expected_revision,
+      employee_id: shift.employeeId,
+      business_date: shift.businessDate,
+      time_zone: shift.timeZone,
+      approval_payload: shift.approvalPayload,
+      command: shift.version,
+      starts_at: shift.startsAt,
+      ends_at: shift.endsAt,
+      status: shift.status,
+      breaks: shift.breaks,
+      worked_ms: shift.workedMs,
+      pending: shift.pending,
+    }
+  }
+
+  /** 保存したJSONから勤務の版を組み立てる。実働と承認の本文は版から決まるので、食い違う行は断る。 */
+  private restore(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    const shift = new ShiftEntity({
+      version: new ShiftChangeValue(row.command),
+      employeeId: row.employee_id,
+      timeZone: row.time_zone,
+      businessDate: row.business_date,
+      status: row.status,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      breaks: row.breaks,
+      pending: row.pending && {
+        action: row.pending.action,
+        timeline: row.pending.timeline && new ShiftTimelineValue(row.pending.timeline),
+      },
     })
+
+    if (
+      shift.workedMs !== row.worked_ms ||
+      !sameJson(shift.approvalPayload, row.approval_payload)
+    ) {
+      throw new Error("inconsistent shift")
+    }
+
+    return shift
   }
 }

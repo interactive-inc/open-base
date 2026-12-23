@@ -1,22 +1,16 @@
 import { ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/resolve-fixed-asset-rule"
-import {
-  type DepreciationLine,
-  DepreciationCalculator,
-} from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
-import {
-  type FiscalYear,
-  fixedAssetMonthRules,
-} from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
-
-/** 予定を計算する事業年度の数の上限。 */
-export const MAX_SCHEDULE_YEARS = 100
+import { DepreciableAssetValue } from "@open-base/core/accounting/fixed-asset/domain/values/depreciable-asset.value"
+import type { DepreciationLineValue } from "@open-base/core/accounting/fixed-asset/domain/values/depreciation-line.value"
+import { FixedAssetYearValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-year.value"
 
 type Props = Readonly<{
   id: string
-  query: Readonly<{ fiscalYear: FiscalYear | null; years: number }>
+  query: Readonly<{
+    fiscalYear: Readonly<{ starts_on: string; ends_on: string }> | null
+    years: number
+  }>
 }>
 
 /**
@@ -25,6 +19,9 @@ type Props = Readonly<{
  * 使用中でない資産（除却しても損金の算入を続ける一括償却資産を除く）は予定を持たない。
  */
 export class ReadFixedAssetSchedule {
+  /** 予定を計算する事業年度の数の上限。 */
+  private static readonly MAX_YEARS = 100
+
   constructor(
     c: Context,
     private readonly fixedAssetRepository: FixedAssetRepository = new FixedAssetRepository(c),
@@ -39,33 +36,24 @@ export class ReadFixedAssetSchedule {
       return new NotFoundError("fixed_asset_not_found")
     }
 
-    const active =
-      history.snapshot.status === "in_service" ||
-      (history.snapshot.method === "lump_sum" &&
-        (history.snapshot.status === "disposed" || history.snapshot.status === "sold"))
+    const first = history.asset.isDepreciating
+      ? this.firstYearOf(history.last, props.query.fiscalYear)
+      : null
 
-    const first = !active
-      ? null
-      : history.last
-        ? history.last.to_month < fixedAssetMonthRules.monthOf(history.last.fiscal_year.ends_on)
-          ? history.last.fiscal_year
-          : DepreciationCalculator.followingFiscalYear(history.last.fiscal_year)
-        : props.query.fiscalYear
-
-    const rule = FixedAssetRuleResolver.resolveFixedAssetRule(history.snapshot)
-    let projection: DepreciationLine[] = []
+    let projection: DepreciationLineValue[] = []
     let failure: string | null = null
 
-    if (first && rule instanceof ApplicationError) {
-      failure = rule.code
-    } else if (first && !(rule instanceof ApplicationError)) {
-      const projected = DepreciationCalculator.projectDepreciation({
-        content: history.snapshot,
-        rule,
-        last: history.last,
-        first,
-        years: Math.min(props.query.years, MAX_SCHEDULE_YEARS),
-      })
+    if (first) {
+      const depreciable = DepreciableAssetValue.of(history.asset.version.content)
+
+      const projected =
+        depreciable instanceof ApplicationError
+          ? depreciable
+          : depreciable.project(
+              history.last,
+              first,
+              Math.min(props.query.years, ReadFixedAssetSchedule.MAX_YEARS),
+            )
 
       if (projected instanceof ApplicationError) {
         failure = projected.code
@@ -76,16 +64,25 @@ export class ReadFixedAssetSchedule {
 
     return {
       id: props.id,
-      revision: history.revision,
-      status: history.snapshot.status,
-      method: history.snapshot.method,
-      acquisition_cost_yen: history.snapshot.acquisition_cost_yen,
-      residual_yen: history.snapshot.residual_yen,
-      rule_version: history.snapshot.rule_version,
+      revision: history.asset.revision,
+      status: history.asset.status,
+      method: history.asset.version.method,
+      acquisition_cost_yen: history.asset.version.acquisition_cost_yen,
+      residual_yen: history.asset.residualYen,
+      rule_version: history.asset.ruleVersion,
       records: history.records,
       projection_starts: first,
       projection,
       projection_failure: failure,
     }
+  }
+
+  /** 予定を始める事業年度。最後に記録した年度に残りがあればその年度、無ければ次の年度。 */
+  private firstYearOf(last: DepreciationLineValue | null, requested: Props["query"]["fiscalYear"]) {
+    if (last) {
+      return last.closesYear ? last.fiscal_year.following : last.fiscal_year
+    }
+
+    return requested && new FixedAssetYearValue(requested)
   }
 }

@@ -1,5 +1,6 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
-import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 
 type IncidentCategories = {
   special_care: boolean
@@ -60,65 +61,69 @@ export class IncidentEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: IncidentChange | null,
-    input: IncidentChange,
-    now: Date,
-  ): IncidentEntity | ApplicationError {
-    const next = new IncidentChange(input)
+  get revision() {
+    return this.baseRevision + 1
+  }
 
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版。対応中で、発見した日時を今より後にしない。 */
+  static open(
+    command: IncidentChange,
+    context: Readonly<{ now: Date }>,
+  ): IncidentEntity | ApplicationError {
+    if (command.expected_revision !== 0) {
       return new ConflictError("incident_revision_conflict")
     }
 
-    if (!previous) {
-      if (next.status !== "open") {
-        return new ConflictError("incident_status_invalid")
-      }
-
-      if (Date.parse(next.discovered_at) > now.getTime()) {
-        return new ConflictError("incident_discovered_in_future")
-      }
-
-      return new IncidentEntity({
-        id: next.id,
-        baseRevision: next.expected_revision,
-        title: next.title,
-        summary: next.summary,
-        kind: next.kind,
-        discoveredAt: next.discovered_at,
-        discoverer: next.discoverer,
-        assigneeEmployeeId: next.assignee_employee_id,
-        affectedRecords: next.affected_records,
-        affectedPeople: next.affected_people,
-        categories: next.categories,
-        status: next.status,
-        reason: next.reason,
-      })
+    if (command.status !== "open") {
+      return new ConflictError("incident_status_invalid")
     }
 
+    if (Date.parse(command.discovered_at) > context.now.getTime()) {
+      return new ConflictError("incident_discovered_in_future")
+    }
+
+    return IncidentEntity.from(command)
+  }
+
+  change(command: IncidentChange): IncidentEntity | ApplicationError {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("incident_revision_conflict")
+    }
+
+    const next = IncidentEntity.from(command)
+
     if (
-      previous.id !== next.id ||
-      previous.discovered_at !== next.discovered_at ||
-      JSON.stringify(previous.discoverer) !== JSON.stringify(next.discoverer)
+      next.id !== this.id ||
+      next.discoveredAt !== this.discoveredAt ||
+      !sameJson(next.discoverer, this.discoverer)
     ) {
       return new ConflictError("incident_content_fixed")
     }
 
+    return next
+  }
+
+  /** 送られた内容のとおりの版。保存した版を読み戻すときにも使う。 */
+  static from(command: IncidentChange) {
     return new IncidentEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      title: next.title,
-      summary: next.summary,
-      kind: next.kind,
-      discoveredAt: next.discovered_at,
-      discoverer: next.discoverer,
-      assigneeEmployeeId: next.assignee_employee_id,
-      affectedRecords: next.affected_records,
-      affectedPeople: next.affected_people,
-      categories: next.categories,
-      status: next.status,
-      reason: next.reason,
+      id: command.id,
+      baseRevision: command.expected_revision,
+      title: command.title,
+      summary: command.summary,
+      kind: command.kind,
+      discoveredAt: command.discovered_at,
+      discoverer: command.discoverer,
+      assigneeEmployeeId: command.assignee_employee_id,
+      affectedRecords: command.affected_records,
+      affectedPeople: command.affected_people,
+      categories: command.categories,
+      status: command.status,
+      reason: command.reason,
     })
+  }
+
+  /** 同じ冪等キーで送られた内容が、この版と同じか。 */
+  isSameAs(command: IncidentChange) {
+    return sameJson(this, IncidentEntity.from(command))
   }
 }

@@ -1,8 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import type { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
-import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@open-base/core/system/attachment/lib/unlinked-attachment-retention"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
+
+/** 業務レコードへ紐づかない添付を保持する期間。 */
+const RETENTION_MILLISECONDS = 24 * 60 * 60 * 1000
 
 /** 一回で回収する上限。残りは次の実行が拾う。 */
 const PURGE_LIMIT = 100
@@ -13,7 +14,8 @@ type Deps = Readonly<{
 }>
 
 type Props = Readonly<{
-  storage: SystemAttachmentStorageContext["env"]
+  /** 配備の添付の保存先。 */
+  storage: Readonly<{ ATTACHMENTS?: R2Bucket }>
   now: Date
 }>
 
@@ -28,7 +30,7 @@ export class PurgeUnlinkedAttachments {
   ) {}
 
   async execute(props: Props): Promise<ReadonlyArray<string> | Error> {
-    const threshold = new Date(props.now.getTime() - UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS)
+    const threshold = new Date(props.now.getTime() - RETENTION_MILLISECONDS)
     const store = this.deps.objects.forStorage({ env: props.storage })
     const stale = await this.deps.attachments.listStaleUnlinked(threshold, PURGE_LIMIT, props.now)
 

@@ -1,33 +1,160 @@
 import { UnavailableError } from "@open-base/core/lib/errors"
-import {
-  healthRecordRules,
-  type HealthRecord,
-  type HealthRecordType,
-} from "@open-base/core/safety/health/lib/health-record-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
+import { z } from "zod"
 import { healthRecordRevisions as records } from "@open-base/core/database/schema/safety/health"
-import type {
-  HealthRecordEntity,
-  HealthRecordState,
-} from "@open-base/core/safety/health/domain/entities/health-record.entity"
+import { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
+import { HealthRecordTypeValue } from "@open-base/core/safety/health/domain/values/health-record-type.value"
+import { HealthRecordValue } from "@open-base/core/safety/health/domain/values/health-record.value"
 import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
-import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
-import { openRecord } from "@open-base/core/lib/crypto/open-record"
-import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(0).max(2147483646)
+
+const date = z.iso.date()
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+/** 重なりの無い一覧。 */
+const distinct = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(item)
+    .max(max)
+    .refine(
+      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
+      "duplicate",
+    )
+
+const document = z.strictObject({
+  attachment_id: id,
+  sha256: z.string().regex(/^[0-9a-f]{64}$/u, "sha256"),
+})
+
+const opinion = z.strictObject({
+  heard_on: date,
+  given_by: z.enum(["occupational_physician", "physician", "dentist"]),
+  category: z.enum(["normal", "restricted", "leave"]),
+  document: document.nullable(),
+})
+
+const measure = z.strictObject({
+  decided_on: date,
+  measures: distinct(
+    z.enum(["workplace_change", "task_change", "hours_reduction", "night_work_reduction", "other"]),
+    5,
+  ),
+  reported_to_committee: z.boolean(),
+})
+
+const workingTime = z
+  .strictObject({
+    period_from: date,
+    period_to: date,
+    record_ids: distinct(id, 62).min(1),
+  })
+  .refine((value) => value.period_from <= value.period_to, {
+    message: "period reversed",
+    path: ["period_to"],
+  })
+
+const recordBase = {
+  id,
+  expected_revision: revision,
+  recorded_on: date,
+  status: z.enum(["recorded", "voided"]),
+  reason: text(1000).nullable(),
+}
+
+const checkup = z.strictObject({
+  type: z.literal("checkup"),
+  ...recordBase,
+  employee_id: id,
+  kind: z.enum([
+    "hiring",
+    "periodic",
+    "specific_work",
+    "special",
+    "dental",
+    "instructed",
+    "submitted",
+    "self_initiated",
+  ]),
+  examined_on: date,
+  submitted_on: date.nullable(),
+  result: document,
+  abnormal_finding: z.boolean(),
+  opinion: opinion.nullable(),
+  measure: measure.nullable(),
+})
+
+const interview = z.strictObject({
+  type: z.literal("interview"),
+  ...recordBase,
+  employee_id: id,
+  basis: z.enum(["long_hours", "research_development", "high_professional", "stress"]),
+  requested_on: date.nullable(),
+  conducted_on: date,
+  working_time: workingTime.nullable(),
+  result: document,
+  opinion: opinion.nullable(),
+  measure: measure.nullable(),
+})
+
+const stressCheckRound = z
+  .strictObject({
+    type: z.literal("stress_check_round"),
+    ...recordBase,
+    conducted_from: date,
+    conducted_to: date,
+    implementer: z.enum(["physician", "public_health_nurse", "trained_professional"]),
+    group_analysis: document.nullable(),
+    authority_report: z
+      .strictObject({
+        submitted_on: date,
+        reference: text(200),
+      })
+      .nullable(),
+  })
+  .refine((value) => value.conducted_from <= value.conducted_to, {
+    message: "period reversed",
+    path: ["conducted_to"],
+  })
+
+const stressCheckResult = z.strictObject({
+  type: z.literal("stress_check_result"),
+  ...recordBase,
+  round_id: id,
+  employee_id: id,
+  consent: z.strictObject({
+    obtained_on: date,
+    method: z.enum(["written", "electronic"]),
+    evidence: document,
+  }),
+  received_on: date,
+  result: document,
+})
+
+/** 暗号化した項目を開いた一つの版の形。開いた中身が形に合わなければ、開けないときと同じ失敗にする。 */
+const rowSchema = z.union([checkup, interview, stressCheckRound, stressCheckResult])
+
+type HealthRecordRow = z.infer<typeof rowSchema>
 
 /** 担当者が受け持つ範囲と、暗号化した項目を開く部品。主体と資格を確かめる文は `c.var.revisions` が持つ。 */
-type HealthRecordAccess = Readonly<{ scopes: ReadonlySet<HealthScope>; contents: JsonSealer }>
+type HealthRecordAccess = Readonly<{
+  scopes: ReadonlySet<HealthRecordEntity["scope"]>
+  contents: JsonSealer
+}>
 
 /**
  * 一覧の絞り込み。種類と従業員だけで、結果、意見、措置の中身では絞らない。種類は必ず決め、閲覧の記録をその種類の範囲に
  * 残す。
  */
 type HealthRecordQuery = Readonly<{
-  type: HealthRecordType
+  type: HealthRecordRow["type"]
   employeeId?: string
   offset: number
   limit: number
@@ -47,37 +174,9 @@ type Row = Readonly<{
  */
 const SEALED = ["reason", "abnormal_finding", "opinion", "measure"]
 
-/** 記録の版の暗号文を結び付ける行。 */
-const bindingOf = (id: string, revision: number) => ({
-  table: "health_record_revisions",
-  id,
-  revision,
-})
-
-/** 暗号化した項目を開けないときの失敗。鍵が無いか違うか、暗号文が変えられている。 */
-const contentUnavailable = (cause?: unknown) =>
-  new UnavailableError("health_record_content_unavailable", undefined, { cause })
-
-/** 保存した版を開いて読む。開けなければ失敗を返し、平文を返さない。 */
-async function openHealthRecord(
-  contents: JsonSealer,
-  row: Readonly<{ revision: number; snapshot_json: string }>,
-): Promise<HealthRecord | UnavailableError> {
-  const stored = JSON.parse(row.snapshot_json) as { id?: unknown }
-  if (typeof stored.id !== "string") {
-    return contentUnavailable()
-  }
-  const opened = await openRecord(contents, stored, bindingOf(stored.id, row.revision))
-  if (opened instanceof Error) {
-    return contentUnavailable(opened)
-  }
-  const parsed = healthRecordRules.schema.safeParse(opened)
-  return parsed.success ? parsed.data : contentUnavailable(parsed.error)
-}
-
 /** 一覧に使う、平文で持つ項目。暗号化した項目を開かずに読む。 */
 type PlainRecord = Readonly<{
-  type: HealthRecordType
+  type: HealthRecordRow["type"]
   employee_id?: string
   status: "recorded" | "voided"
   recorded_on: string
@@ -90,11 +189,6 @@ type PlainRecord = Readonly<{
   round_id?: string
   received_on?: string
 }>
-
-/** 記録の中の従業員。実施の記録は持たない。 */
-function employeeOf(record: HealthRecord) {
-  return record.type === "stress_check_round" ? null : record.employee_id
-}
 
 /**
  * 担当者が読み書きする健康の記録の版。受け持つ範囲の種類だけを扱い、受け持たない種類は無い記録と同じく扱う。読んだ
@@ -109,10 +203,10 @@ export class HealthRecordRepository {
 
   /** 受け持つ範囲の種類の名前の一覧を、問い合わせに束縛する一つのJSONの値にする。 */
   private types(access: HealthRecordAccess) {
+    const types = ["checkup", "interview", "stress_check_round", "stress_check_result"] as const
+
     return JSON.stringify(
-      (Object.keys(healthRecordRules.HEALTH_RECORD_SCOPES) as HealthRecordType[]).filter((type) =>
-        access.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[type]),
-      ),
+      types.filter((type) => access.scopes.has(new HealthRecordTypeValue({ value: type }).scope)),
     )
   }
 
@@ -162,7 +256,7 @@ export class HealthRecordRepository {
       ...this.c.var.revisions.access.guards,
       this.accessEvents.prepareAccess({
         action: "listed",
-        scope: healthRecordRules.HEALTH_RECORD_SCOPES[query.type],
+        scope: new HealthRecordTypeValue({ value: query.type }).scope,
         subjectEmployeeId: query.employeeId ?? null,
         records: rows.map((item) => ({
           type: item.record.type,
@@ -213,23 +307,25 @@ export class HealthRecordRepository {
       return null
     }
 
-    const current = await openHealthRecord(access.contents, head)
+    const opening = await this.open(access.contents, head)
 
-    if (current instanceof Error) {
-      return current
+    if (opening instanceof Error) {
+      return opening
     }
+
+    const current = HealthRecordEntity.from(new HealthRecordValue(opening))
 
     const opened = await Promise.all(
       (history?.results ?? []).map(async (row) => ({
         row,
-        record: await openHealthRecord(access.contents, row),
+        record: await this.open(access.contents, row),
       })),
     )
 
     const failed = opened.find((item) => item.record instanceof Error)
 
     if (failed) {
-      return contentUnavailable(failed.record)
+      return this.contentUnavailable(failed.record)
     }
 
     const versions = opened.flatMap((item) => {
@@ -253,13 +349,21 @@ export class HealthRecordRepository {
       ...this.c.var.revisions.access.guards,
       this.accessEvents.prepareAccess({
         action: "read",
-        scope: healthRecordRules.HEALTH_RECORD_SCOPES[current.type],
-        subjectEmployeeId: employeeOf(current),
-        records: [{ type: current.type, id, revision: head.revision }],
+        scope: current.scope,
+        subjectEmployeeId: current.subjectEmployeeId,
+        records: [{ type: current.details.type, id, revision: head.revision }],
       }),
     ])
 
-    return { id, revision: head.revision, versions }
+    return {
+      id,
+      revision: head.revision,
+      versions,
+      /** 医師の意見を聴く日の目安。健康診断だけが持ち、遅れを判定しない。 */
+      opinion_due_on: current.opinionDueOn,
+      /** 記録を保存する最後の日。期間の定めが無ければ null。 */
+      retain_until: current.retainUntil,
+    }
   }
 
   /**
@@ -269,7 +373,7 @@ export class HealthRecordRepository {
   async readState(
     id: string,
     access: HealthRecordAccess,
-  ): Promise<HealthRecordState | UnavailableError | null> {
+  ): Promise<HealthRecordEntity | UnavailableError | null> {
     const result = (
       await this.c.env.DB.batch<Row>([
         toD1Statement(
@@ -289,17 +393,11 @@ export class HealthRecordRepository {
 
     const plain = JSON.parse(row.snapshot_json) as PlainRecord
 
-    if (!access.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[plain.type])) {
+    if (!access.scopes.has(new HealthRecordTypeValue({ value: plain.type }).scope)) {
       return null
     }
 
-    const record = await openHealthRecord(access.contents, row)
-
-    if (record instanceof Error) {
-      return record
-    }
-
-    return { record, revision: row.revision }
+    return this.restore(access.contents, row)
   }
 
   /** 取り消していない実施の記録があるか。 */
@@ -333,13 +431,7 @@ export class HealthRecordRepository {
       })
     ).replay
 
-    if (!replay) {
-      return null
-    }
-
-    const snapshot = await openHealthRecord(contents, replay)
-
-    return snapshot instanceof Error ? snapshot : { snapshot, revision: replay.revision }
+    return replay ? this.restore(contents, replay) : null
   }
 
   /**
@@ -347,13 +439,26 @@ export class HealthRecordRepository {
    * 理由、異常の所見の有無、意見、措置を暗号化できなければ書かずに `health_record_content_unavailable` を返す。
    */
   async save(record: HealthRecordEntity, key: string, contents: JsonSealer) {
-    const snapshot = this.toRecord(record)
-    const next = snapshot.expected_revision + 1
+    // 項目の順序は形の宣言の順に揃える。再送の比べ合わせは、開いた版と文字列で比べる。
+    const snapshot = rowSchema.parse({
+      id: record.id,
+      expected_revision: record.baseRevision,
+      recorded_on: record.recordedOn,
+      status: record.status,
+      reason: record.reason,
+      ...record.details,
+    })
+
     const plain = Object.keys(snapshot).filter((name) => !SEALED.includes(name))
-    const stored = await sealRecord(contents, snapshot, plain, bindingOf(snapshot.id, next))
+
+    const stored = await contents.sealRecord(
+      snapshot,
+      plain,
+      this.bindingOf(record.id, record.revision),
+    )
 
     if (stored instanceof Error) {
-      return contentUnavailable(stored)
+      return this.contentUnavailable(stored)
     }
 
     const expected = JSON.stringify(snapshot)
@@ -365,9 +470,9 @@ export class HealthRecordRepository {
         audit: () => [
           this.accessEvents.prepareAccess({
             action: "recorded",
-            scope: healthRecordRules.HEALTH_RECORD_SCOPES[snapshot.type],
-            subjectEmployeeId: employeeOf(snapshot),
-            records: [{ type: snapshot.type, id: snapshot.id, revision: next }],
+            scope: record.scope,
+            subjectEmployeeId: record.subjectEmployeeId,
+            records: [{ type: record.details.type, id: record.id, revision: record.revision }],
           }),
         ],
       })
@@ -377,77 +482,53 @@ export class HealthRecordRepository {
           command: stored as { id: string; expected_revision: number },
           key,
           same: async (prior) => {
-            const opened = await openHealthRecord(contents, prior)
+            const opened = await this.open(contents, prior)
 
             return !(opened instanceof Error) && JSON.stringify(opened) === expected
           },
         },
       )
   }
-  private toRecord(record: HealthRecordEntity): HealthRecord {
-    switch (record.type) {
-      case "stress_check_round":
-        return healthRecordRules.schema.parse({
-          conducted_from: record.conductedFrom,
-          conducted_to: record.conductedTo,
-          implementer: record.implementer,
-          group_analysis: record.groupAnalysis,
-          authority_report: record.authorityReport,
-          id: record.id,
-          expected_revision: record.baseRevision,
-          recorded_on: record.recordedOn,
-          status: record.status,
-          reason: record.reason,
-          type: record.type,
-        })
-      case "checkup":
-        return healthRecordRules.schema.parse({
-          employee_id: record.employeeId,
-          kind: record.kind,
-          examined_on: record.examinedOn,
-          submitted_on: record.submittedOn,
-          result: record.result,
-          abnormal_finding: record.abnormalFinding,
-          opinion: record.opinion,
-          measure: record.measure,
-          id: record.id,
-          expected_revision: record.baseRevision,
-          recorded_on: record.recordedOn,
-          status: record.status,
-          reason: record.reason,
-          type: record.type,
-        })
-      case "interview":
-        return healthRecordRules.schema.parse({
-          employee_id: record.employeeId,
-          basis: record.basis,
-          requested_on: record.requestedOn,
-          conducted_on: record.conductedOn,
-          working_time: record.workingTime,
-          result: record.result,
-          opinion: record.opinion,
-          measure: record.measure,
-          id: record.id,
-          expected_revision: record.baseRevision,
-          recorded_on: record.recordedOn,
-          status: record.status,
-          reason: record.reason,
-          type: record.type,
-        })
-      case "stress_check_result":
-        return healthRecordRules.schema.parse({
-          round_id: record.roundId,
-          employee_id: record.employeeId,
-          consent: record.consent,
-          received_on: record.receivedOn,
-          result: record.result,
-          id: record.id,
-          expected_revision: record.baseRevision,
-          recorded_on: record.recordedOn,
-          status: record.status,
-          reason: record.reason,
-          type: record.type,
-        })
+
+  /** 保存した版を開いて読み戻す。開けなければ失敗を返す。 */
+  private async restore(
+    contents: JsonSealer,
+    row: Readonly<{ revision: number; snapshot_json: string }>,
+  ) {
+    const opened = await this.open(contents, row)
+
+    return opened instanceof Error ? opened : HealthRecordEntity.from(new HealthRecordValue(opened))
+  }
+
+  /** 保存した版の暗号化した項目を開く。開けなければ失敗を返し、平文を返さない。 */
+  private async open(
+    contents: JsonSealer,
+    row: Readonly<{ revision: number; snapshot_json: string }>,
+  ): Promise<HealthRecordRow | UnavailableError> {
+    const stored = JSON.parse(row.snapshot_json) as { id?: unknown }
+
+    if (typeof stored.id !== "string") {
+      return this.contentUnavailable()
     }
+
+    const opened = await contents.openRecord(stored, this.bindingOf(stored.id, row.revision))
+
+    if (opened instanceof Error) {
+      return this.contentUnavailable(opened)
+    }
+
+    const parsed = rowSchema.safeParse(opened)
+
+    return parsed.success ? parsed.data : this.contentUnavailable(parsed.error)
+  }
+
+  /** 記録の版の暗号文を結び付ける行。 */
+  private bindingOf(id: string, revision: number) {
+    return { table: "health_record_revisions", id, revision }
+  }
+
+  /** 暗号化した項目を開けないときの失敗。鍵が無いか違うか、暗号文が変えられている。 */
+  private contentUnavailable(cause?: unknown) {
+    return new UnavailableError("health_record_content_unavailable", undefined, { cause })
   }
 }

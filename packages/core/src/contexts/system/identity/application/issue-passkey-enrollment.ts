@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { NotFoundError } from "@open-base/core/lib/errors"
 import type { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
-import { createPasskeyEnrollmentIssue } from "@open-base/core/system/identity/lib/create-passkey-enrollment-issue"
-import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import { PasskeyEnrollmentEntity } from "@open-base/core/system/identity/domain/entities/passkey-enrollment.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 
 type Deps = Readonly<{ enrollments: SystemPasskeyEnrollmentAdapter }>
 
@@ -35,8 +35,9 @@ export class IssuePasskeyEnrollment {
       return new NotFoundError("passkey identity not found", "passkey_identity_not_found")
     }
 
-    const enrollment = await createPasskeyEnrollmentIssue({
-      auditEventId: this.c.var.uuid(),
+    const auditEventId = this.c.var.uuid()
+
+    const issue = await PasskeyEnrollmentEntity.issue({
       id: this.c.var.uuid(),
       accountId: props.accountId,
       identityId: target.identityId,
@@ -46,19 +47,25 @@ export class IssuePasskeyEnrollment {
       lifetimeMilliseconds: props.lifetimeMilliseconds,
     })
 
-    if (enrollment instanceof Error) {
-      return enrollment
+    if (issue instanceof Error) {
+      return issue
     }
 
-    const issued = await this.deps.enrollments.issue(enrollment.issue)
+    const audit = issue.enrollment.toAuditEvent(auditEventId)
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
+    const issued = await this.deps.enrollments.issue(issue.enrollment, audit)
 
     if (issued instanceof Error) {
       return issued
     }
 
     return Object.freeze({
-      token: enrollment.token,
-      expiresAt: enrollment.expiresAt,
+      token: issue.token,
+      expiresAt: issue.enrollment.expiresAt,
       identityId: target.identityId,
     })
   }

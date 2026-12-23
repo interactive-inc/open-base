@@ -1,13 +1,13 @@
+import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import {
-  type ProcedureKey,
-  procedureKeySchema,
-} from "@open-base/core/system/workflow/lib/procedure-key"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 type DelegationRow = Readonly<{
   number: number
@@ -26,7 +26,7 @@ type SystemProcedureDelegationView = Readonly<{
   id: string
   delegatorAccountId: AccountId
   delegateAccountId: AccountId
-  procedureKey: ProcedureKey | null
+  procedureKey: ProcedureKeyValue["value"] | null
   startsAt: Date
   endsAt: Date
   revokedAt: Date | null
@@ -36,7 +36,7 @@ type SystemProcedureDelegationView = Readonly<{
 type CreateSystemProcedureDelegationInput = Readonly<{
   delegatorAccountId: AccountId
   delegateAccountId: AccountId
-  procedureKey: ProcedureKey | null
+  procedureKey: ProcedureKeyValue["value"] | null
   startsAt: Date
   endsAt: Date
   createdAt: Date
@@ -229,13 +229,10 @@ export class SystemD1ProcedureDelegationAdapter {
     const delegatorAccountId = zAccountId.safeParse(row.delegator_account_id)
     const delegateAccountId = zAccountId.safeParse(row.delegate_account_id)
 
-    const procedureKey =
-      row.procedure_key === null ? null : procedureKeySchema.safeParse(row.procedure_key)
-
     if (
       !delegatorAccountId.success ||
       !delegateAccountId.success ||
-      (procedureKey !== null && !procedureKey.success)
+      (row.procedure_key !== null && !ProcedureKeyValue.isValid(row.procedure_key))
     ) {
       return new Error("System delegation contains invalid identity data")
     }
@@ -245,7 +242,7 @@ export class SystemD1ProcedureDelegationAdapter {
       id: row.id,
       delegatorAccountId: delegatorAccountId.data,
       delegateAccountId: delegateAccountId.data,
-      procedureKey: procedureKey === null ? null : procedureKey.data,
+      procedureKey: row.procedure_key,
       startsAt: new Date(row.starts_at),
       endsAt: new Date(row.ends_at),
       revokedAt: row.revoked_at === null ? null : new Date(row.revoked_at),

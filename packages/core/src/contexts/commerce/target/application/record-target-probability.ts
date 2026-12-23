@@ -1,6 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 import { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
@@ -33,18 +32,27 @@ export class RecordTargetProbability {
   }
 
   async execute(props: Props) {
+    const command = new TargetProbabilityChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      starts_on: props.starts_on,
+      ends_on: props.ends_on,
+      rates: props.rates,
+      action: props.action,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.targetProbabilityRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.record, omitKeys(props, ["key"]))
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const probability = TargetProbabilityEntity.change(
-      loaded.latest,
-      new TargetProbabilityChangeValue(omitKeys(props, ["key"])),
-    )
+    const probability = loaded.latest
+      ? loaded.latest.change(command)
+      : TargetProbabilityEntity.open(command)
 
     if (probability instanceof ApplicationError) {
       return probability

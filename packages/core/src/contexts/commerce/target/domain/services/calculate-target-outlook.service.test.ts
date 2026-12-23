@@ -1,12 +1,11 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/domain/services/calculate-target-outlook.service"
-import { targetOutlookRules } from "@open-base/core/commerce/target/lib/target-outlook-rules"
-import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
-import type { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
-
-type TargetSnapshot = ReturnType<typeof TargetRepository.revisionOf>
-type TargetProbabilitySnapshot = ReturnType<typeof TargetProbabilityRepository.revisionOf>
+import { TargetOutlookValue } from "@open-base/core/commerce/target/domain/values/target-outlook.value"
+import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
+import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
+import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 
 function expectFailure(
   result: unknown,
@@ -18,7 +17,7 @@ function expectFailure(
 }
 
 const ids = Array.from({ length: 6 }, (_, index) => `0000000${index}-0000-4000-8000-000000000000`)
-const target: TargetSnapshot = {
+const target: ConstructorParameters<typeof TargetChangeValue>[0] = {
   id: crypto.randomUUID(),
   expected_revision: 1,
   title: "First half orders",
@@ -31,10 +30,8 @@ const target: TargetSnapshot = {
   visibility: { viewer_ids: [] },
   action: "amend",
   reason: "Sales plan",
-  created_by: crypto.randomUUID(),
-  status: "active",
 }
-const probability: TargetProbabilitySnapshot = {
+const probability: ConstructorParameters<typeof TargetProbabilityChangeValue>[0] = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   starts_on: "2027-04-01",
@@ -43,9 +40,15 @@ const probability: TargetProbabilitySnapshot = {
   action: "define",
   reason: "Sales plan",
 }
+const targetOf = (fields: typeof target) =>
+  new TargetEntity({ version: new TargetChangeValue(fields), createdBy: crypto.randomUUID() })
+
+const probabilityOf = (fields: typeof probability) =>
+  new TargetProbabilityEntity({ version: new TargetProbabilityChangeValue(fields) })
+
 const base = {
-  target: { revision: 2, record: target },
-  probability: { revision: 1, record: probability },
+  target: targetOf(target),
+  probability: probabilityOf(probability),
   asOf: "2027-06-15T01:00:00.000Z",
   asOfDate: "2027-06-15",
 }
@@ -118,7 +121,7 @@ test("見込みは確度を掛けて1円未満を切り捨て、受注した商�
   if (outlook instanceof ApplicationError) {
     throw outlook
   }
-  expect(targetOutlookRules.schema.parse(outlook)).toEqual(outlook)
+  expect(new TargetOutlookValue(outlook)).toEqual(outlook)
   expect(outlook.target).toEqual({
     id: target.id,
     revision: 2,
@@ -190,13 +193,10 @@ test("組織と担当者の目標、期間の違う確度、安全な整数を�
     new CalculateTargetOutlookService().calculateTargetOutlook({
       ...base,
       ...empty,
-      target: {
-        revision: 2,
-        record: {
-          ...target,
-          scope: { kind: "organization", organization_id: crypto.randomUUID() },
-        },
-      },
+      target: targetOf({
+        ...target,
+        scope: { kind: "organization", organization_id: crypto.randomUUID() },
+      }),
     }),
     ConflictError,
     "target_outlook_unattributed",
@@ -205,7 +205,7 @@ test("組織と担当者の目標、期間の違う確度、安全な整数を�
     new CalculateTargetOutlookService().calculateTargetOutlook({
       ...base,
       ...empty,
-      probability: { revision: 1, record: { ...probability, ends_on: "2027-12-31" } },
+      probability: probabilityOf({ ...probability, ends_on: "2027-12-31" }),
     }),
     ConflictError,
     "target_probability_mismatch",

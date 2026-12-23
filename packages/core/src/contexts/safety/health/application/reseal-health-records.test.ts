@@ -4,7 +4,8 @@ import { HealthRecordResealAdapter } from "@open-base/core/safety/health/infrast
 import { testSealer } from "@open-base/core/safety/health/test/application.test-support"
 import { expect, test } from "vitest"
 import { ResealHealthRecords } from "@open-base/core/safety/health/application/reseal-health-records"
-import type { ResealResult } from "@open-base/core/lib/crypto/reseal"
+
+type ResealResult = Exclude<Awaited<ReturnType<HealthRecordResealAdapter["reseal"]>>, Error>
 
 function fake(result: ResealResult | UnavailableError) {
   const calls: Array<Readonly<{ fromKeyId: number; limit: number }>> = []

@@ -1,11 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type {
-  OrganizationalAuthorityCandidateResolution,
-  OrganizationalAuthorityCriterion,
-  OrganizationalAuthoritySnapshot,
-} from "@open-base/core/company/organization/domain/values/organizational-authority-candidate.value"
 import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-canonical-organization-authority.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
 import { ListEmployeeIdentifiers } from "@open-base/core/company/workforce/interface/queries/list-employee-identifiers"
@@ -16,10 +11,19 @@ import {
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { sql } from "drizzle-orm"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+type Resolution = Exclude<
+  Awaited<
+    ReturnType<
+      ResolveCanonicalOrganizationAuthorityAdapter["resolveCanonicalOrganizationAuthority"]
+    >
+  >,
+  Error
+>
 
 async function readOrganizationRevision(c: Context): Promise<number | CompanyOperationError> {
   try {
@@ -46,7 +50,7 @@ async function readOrganizationRevision(c: Context): Promise<number | CompanyOpe
 async function resolveSnapshot(
   c: Context,
   resolvedAt: string,
-): Promise<OrganizationalAuthoritySnapshot | CompanyOperationError> {
+): Promise<Resolution["snapshot"] | CompanyOperationError> {
   const asOf = new ResolveCompanyBusinessDateService().resolve({
     now: resolvedAt,
     timeZone: c.env.COMPANY_TIME_ZONE,
@@ -84,7 +88,9 @@ function revisionConflict(): CompanyConflictError {
 
 type ResolutionInput = {
   subjectEmployeeId: EmployeeId | null
-  criteria: ReadonlyArray<OrganizationalAuthorityCriterion>
+  criteria: Parameters<
+    ResolveCanonicalOrganizationAuthorityAdapter["resolveCanonicalOrganizationAuthority"]
+  >[0]["criteria"]
   resolvedAt: string
   targetDepartmentCode?: string | null
 }
@@ -97,7 +103,7 @@ export class ResolveOrganizationalAuthorityCandidatesAdapter {
   /** canonical Company組織だけから判断候補と変更不能な証拠snapshotを解決する。 */
   async resolveOrganizationalAuthorityCandidates(
     input: ResolutionInput,
-  ): Promise<OrganizationalAuthorityCandidateResolution | CompanyOperationError> {
+  ): Promise<Resolution | CompanyOperationError> {
     const snapshot = await resolveSnapshot(this.c, input.resolvedAt)
 
     if (snapshot instanceof CompanyOperationError) {

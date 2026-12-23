@@ -1,9 +1,11 @@
 import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
 
-/** 訂正する記録を読んだ結果。 */
-export type IncidentCorrection<T> = Readonly<{
+/** 追記だけの記録のうち、訂正を確かめるのに使う項目。 */
+type Correctable = Readonly<{ incidentId: string; kind: string; correctsId: string | null }>
+
+type Correction = Readonly<{
   /** 訂正する記録。訂正でなければ null、見つからなければ undefined。 */
-  corrected: T | null | undefined
+  corrected: Correctable | null | undefined
   /** 訂正する記録を、すでに別の記録が訂正しているか。 */
   alreadyCorrected: boolean
 }>
@@ -12,15 +14,12 @@ export class CheckIncidentCorrectionService {
   /**
    * 追記だけの記録の訂正。同じ事故の同じ種類の記録を一度だけ指し、元の記録は残す。訂正でなければ何も確かめない。
    */
-  checkIncidentCorrection<T extends { incident_id: string; kind: string }>(
-    next: T & { corrects_id: string | null },
-    correction: IncidentCorrection<T>,
-  ): ApplicationError | null {
-    if (next.corrects_id === null) {
+  checkIncidentCorrection(next: Correctable, correction: Correction): ApplicationError | null {
+    if (next.correctsId === null) {
       return null
     }
 
-    if (!correction.corrected || correction.corrected.incident_id !== next.incident_id) {
+    if (!correction.corrected || correction.corrected.incidentId !== next.incidentId) {
       return new NotFoundError("incident_correction_not_found")
     }
 

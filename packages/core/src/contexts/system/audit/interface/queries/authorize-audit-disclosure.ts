@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import type { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import type { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 
@@ -38,7 +38,7 @@ export class AuthorizeAuditDisclosure {
     }
 
     if (proof.kind === "forbidden") {
-      const audit = createAuditEvent(this.c.var.uuid(), {
+      const audit = SystemAuditEventValue.create(this.c.var.uuid(), {
         actorAccountId: props.accountId,
         action: props.action,
         targetType: "system:audit-event",

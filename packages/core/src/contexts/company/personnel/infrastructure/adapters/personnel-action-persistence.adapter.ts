@@ -1,5 +1,6 @@
+import type { ExecutionGrantValue } from "@open-base/core/system/workflow/domain/values/execution-grant.value"
+import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { type PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/lib/personnel-action-persistence-props"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
@@ -7,23 +8,21 @@ import {
   CompanyForbiddenError,
   CompanyConflictError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { type PersonnelActionRecord } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import { CompanyPersonnelResourceJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-personnel-resource-journal.adapter"
-import { personnelActionStatements } from "@open-base/core/company/personnel/infrastructure/lib/personnel-action-statements"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { ValidatePersonnelPositionReferenceService } from "@open-base/core/company/personnel/domain/services/validate-personnel-position-reference.service"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { isAuthorizationRejected } from "@open-base/core/system/authorization/interface/operations/utils"
-import { isEmploymentEmployerReferenceInvalid } from "@open-base/core/company/personnel/infrastructure/lib/is-employment-employer-reference-invalid"
-import { isAbortedByGuard } from "@open-base/core/company/personnel/infrastructure/lib/is-aborted-by-guard"
-import { type ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/execution-authorization-snapshot"
-import { type ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
 import { ExecuteAuthorizedCase } from "@open-base/core/system/workflow/interface/operations/execute-authorized-case"
 import { personnelActionRequests } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
+import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
+import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
+import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+import { PersonnelWriteFailureAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-write-failure.adapter"
+import { PersonnelActionStatementsAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-statements.adapter"
 
 export class PersonnelActionPersistenceAdapter {
   constructor(private readonly c: Context) {
@@ -31,7 +30,7 @@ export class PersonnelActionPersistenceAdapter {
   }
 
   async prepare(
-    props: PersonnelActionPersistenceProps,
+    props: ConfirmedPersonnelAction,
   ): Promise<D1PreparedStatement[] | CompanyOperationError> {
     const prepared = await this.prepareResult(props)
 
@@ -39,7 +38,7 @@ export class PersonnelActionPersistenceAdapter {
   }
 
   private async prepareResult(
-    props: PersonnelActionPersistenceProps,
+    props: ConfirmedPersonnelAction,
   ): Promise<
     | Readonly<{ statements: D1PreparedStatement[]; action: PersonnelActionRecord }>
     | CompanyOperationError
@@ -67,15 +66,11 @@ export class PersonnelActionPersistenceAdapter {
 
     const action = { ...props.action, summary: journal.summary }
 
-    const statements = personnelActionStatements.buildPersonnelActionStatements(
-      this.c,
-      { ...props, action },
-      journal.statements,
-      journal.assignmentPeriodIds,
-      journal.projectedEmploymentIds,
-      journal.openingEmploymentStatements,
-      journal.identityStatements,
-    )
+    const statements = new PersonnelActionStatementsAdapter(this.c).prepare({
+      ...props,
+      action,
+      journal,
+    })
 
     if (statements instanceof CompanyOperationError) {
       return statements
@@ -86,7 +81,7 @@ export class PersonnelActionPersistenceAdapter {
         toD1Statement(
           this.c.env.DB,
           sql`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND revision = ${props.command.expectedCompanyRevision}
+          SELECT 1 FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT} AND revision = ${props.command.expectedCompanyRevision}
         ) THEN 1 ELSE json_extract('', '$') END`,
         ),
       )
@@ -96,18 +91,16 @@ export class PersonnelActionPersistenceAdapter {
   }
 
   private async validatePositionReference(
-    props: PersonnelActionPersistenceProps,
+    props: ConfirmedPersonnelAction,
   ): Promise<CompanyOperationError | null> {
-    const invalid = new ValidatePersonnelPositionReferenceService().validate(props.command)
+    const input = new PersonnelActionInputValue({ action: props.command.input })
+    const invalid = input.positionReferenceError(props.command.expectedCompanyRevision)
 
     if (invalid !== null) {
       return invalid
     }
 
-    const action =
-      props.command.input.kind === "corrected"
-        ? props.command.input.replacementAction
-        : props.command.input
+    const action = input.effective
 
     if (!("positionReference" in action) || action.positionReference === undefined) {
       return null
@@ -142,7 +135,7 @@ export class PersonnelActionPersistenceAdapter {
   }
 
   async write(
-    props: PersonnelActionPersistenceProps,
+    props: ConfirmedPersonnelAction,
     authorizationAssertions: ReadonlyArray<D1PreparedStatement>,
   ): Promise<PersonnelActionRecord | CompanyOperationError> {
     const prepared = await this.prepareResult(props)
@@ -165,32 +158,37 @@ export class PersonnelActionPersistenceAdapter {
 
       return prepared.action
     } catch (cause) {
-      if (isAuthorizationRejected("human", cause) || isAuthorizationRejected("machine", cause)) {
+      const recheck = new AuthorizationRecheckFailureValue({ cause })
+      const failure = new PersonnelWriteFailureAdapter(this.c)
+
+      if (recheck.rejects("human") || recheck.rejects("machine")) {
         return new CompanyForbiddenError("人事発令の権限を確認してください。", "forbidden")
       }
 
-      if (isEmploymentEmployerReferenceInvalid(cause)) {
+      if (failure.isEmployerReferenceInvalid(cause)) {
         return new CompanyValidationError(
           "雇用期間を覆う雇用主法人を確認できません",
           "invalid_employment_employer",
         )
       }
 
-      if (isAbortedByGuard(cause)) {
+      if (failure.isConflict(cause)) {
         return new CompanyConflictError("人事情報が同時に更新されました", "personnel_action_stale")
       }
 
-      return personnelActionStatements.unexpected(cause)
+      return cause instanceof CompanyOperationError
+        ? cause
+        : new CompanyUnexpectedError("人事発令の確定に失敗しました", { cause })
     }
   }
 
   async executeAuthorized(
     props: Readonly<{
-      authorization: ExecutionAuthorizationSnapshot
-      proposalDigest: ProposalDigest
+      authorization: ExecutionGrantValue
+      proposalDigest: ProposalDigestValue["value"]
       executedAt: Date
       executionGuards: ReadonlyArray<D1PreparedStatement>
-      persistence: PersonnelActionPersistenceProps
+      persistence: ConfirmedPersonnelAction
       request: Readonly<{ id: string; applicationId: number }>
     }>,
   ): Promise<true | CompanyOperationError | Error> {
@@ -218,14 +216,16 @@ export class PersonnelActionPersistenceAdapter {
       ],
     })
 
-    if (isEmploymentEmployerReferenceInvalid(executed)) {
+    const failure = new PersonnelWriteFailureAdapter(this.c)
+
+    if (failure.isEmployerReferenceInvalid(executed)) {
       return new CompanyValidationError(
         "雇用期間を覆う雇用主法人を確認できません",
         "invalid_employment_employer",
       )
     }
 
-    if (executed instanceof Error && isAbortedByGuard(executed)) {
+    if (failure.isConflict(executed)) {
       return new CompanyConflictError(
         "発令内容または承認資格が同時に更新されました",
         "personnel_action_stale",

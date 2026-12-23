@@ -1,5 +1,5 @@
-import type { PersonnelActionKind } from "@open-base/core/company/employment/lib/personnel-action-kind"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { PersonnelActionKind } from "@open-base/core/company/employment/domain/values/personnel-action-kind.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { sql } from "drizzle-orm"
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 

@@ -5,7 +5,7 @@ import { RegulationEventRepository } from "@open-base/core/governance/regulation
 import { RegulationAcknowledgmentRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-acknowledgment.repository"
 import { expect, test } from "vitest"
 import { AcknowledgeRegulation } from "@open-base/core/governance/regulation/application/acknowledge-regulation"
-import type { RegulationEvent } from "@open-base/core/governance/regulation/lib/regulation-event-rules"
+import { RegulationEventEntity } from "@open-base/core/governance/regulation/domain/entities/regulation-event.entity"
 import { establishedOf } from "@open-base/core/governance/regulation/test/regulation.test-support"
 
 type RegulationAcknowledgment = Readonly<{
@@ -17,7 +17,7 @@ type RegulationAcknowledgment = Readonly<{
 
 const { drafted, established } = establishedOf()
 const employee = crypto.randomUUID()
-const notice: RegulationEvent = {
+const noticed = {
   id: crypto.randomUUID(),
   regulation_id: established.id,
   revision: 2,
@@ -28,19 +28,20 @@ const notice: RegulationEvent = {
   employee_id: null,
   retracts_id: null,
   recorded_at: "2027-03-25T00:00:00.000Z",
-}
-const retraction: RegulationEvent = {
-  ...notice,
+} as const
+const notice = new RegulationEventEntity(noticed)
+const retraction = new RegulationEventEntity({
+  ...noticed,
   id: crypto.randomUUID(),
   kind: "retracted",
   method: null,
   retracts_id: notice.id,
   note: "Wrong",
-}
+})
 
 function fake(
   state: {
-    events?: RegulationEvent[]
+    events?: RegulationEventEntity[]
     target?: typeof established | null
     replay?: RegulationAcknowledgment | null
     existing?: RegulationAcknowledgment | null

@@ -28,7 +28,7 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   }
   const regulationEventRepository = new RegulationEventRepository(context)
   const data = await regulationEventRepository.list(id)
-  await actor.disclose("regulation_event", [{ id, revision: head.expected_revision + 1 }])
+  await actor.disclose("regulation_event", [{ id, revision: head.revision }])
   return c.json({ data })
 })
 
@@ -60,6 +60,7 @@ export const POST = factory.createHandlers(
       ...c.req.valid("json"),
       key: key.data,
       today,
+      now: actor.now,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

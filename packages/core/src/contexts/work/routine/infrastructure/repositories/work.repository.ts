@@ -3,40 +3,11 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { routineDefinitions, routineRuns } from "@open-base/core/database/schema/work/routine"
+import type { RoutineAccess } from "@open-base/core/work/routine/infrastructure/repositories/routine-access"
+import type { RoutineDefinitionValue } from "@open-base/core/work/routine/domain/values/routine-definition.value"
+import type { RoutineRunValue } from "@open-base/core/work/routine/domain/values/routine-run.value"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-
-/** 記録する業務の定義の版。 */
-type RoutineDefinition = Readonly<{
-  slug: string
-  expected_revision: number
-  name: string
-  description: string
-  tags: readonly string[]
-  agent_id: string | null
-  owner_employee_id: string
-  external_app_id: string | null
-  document_reference: string | null
-  execution_note: string
-  status: "active" | "retired"
-  reason: string
-}>
-
-/** 記録する実行。 */
-type RoutineRun = Readonly<{
-  id: string
-  slug: string
-  definition_revision: number
-  started_at: string
-  finished_at: string
-  outcome: "succeeded" | "failed" | "needs_review"
-  summary: string
-  references: readonly Readonly<{ kind: string; id: string }>[]
-  corrects_id: string | null
-  trigger: "manual" | "scheduled" | "other" | null
-  ai_assisted: boolean
-  tool_label: string | null
-}>
 
 /** 定義の一覧の絞り込み。 */
 type RoutineDefinitionFilter = Readonly<{
@@ -59,13 +30,7 @@ type RoutineRunFilter = Readonly<{
   since?: string
 }>
 
-export type RoutineAccess = Readonly<{
-  accountId: string
-  machine: boolean
-  now: Date
-  guards: ReadonlyArray<D1PreparedStatement>
-}>
-
+/** 業務の定義の版と、その実行の記録を保存する。 */
 export class WorkExecutionRepository {
   constructor(private readonly c: Context) {}
 
@@ -111,7 +76,7 @@ export class WorkExecutionRepository {
   }
 
   /** 同じ主体が同じ版に同じ内容を記録していれば、その版を返す。定義の記録の再送を見分ける。 */
-  async findRecordedDefinition(access: RoutineAccess, input: RoutineDefinition) {
+  async findRecordedDefinition(access: RoutineAccess, input: RoutineDefinitionValue) {
     const result = (
       await this.c.env.DB.batch<{ id: string; revision: number; snapshot_json: string }>([
         this.recordedDefinition(access, input),
@@ -121,15 +86,14 @@ export class WorkExecutionRepository {
 
     const prior = result?.results[0]
 
-    return prior?.snapshot_json === JSON.stringify(input)
+    return prior?.snapshot_json === JSON.stringify(this.toDefinitionRow(input))
       ? { id: prior.id, revision: prior.revision }
       : null
   }
 
-  async saveDefinition(access: RoutineAccess, input: RoutineDefinition) {
+  async saveDefinition(access: RoutineAccess, input: RoutineDefinitionValue) {
     const db = this.c.env.DB
-    const revision = input.expected_revision + 1
-    const snapshot = JSON.stringify(input)
+    const snapshot = JSON.stringify(this.toDefinitionRow(input))
     const id = this.c.var.uuid()
 
     // 定義の識別子は最初の版で決まり、以後の版はそれを引き継ぐ。
@@ -138,7 +102,7 @@ export class WorkExecutionRepository {
       sql`
       INSERT INTO ${routineDefinitions} (id, slug, revision, agent_id, owner_employee_id, status, snapshot_json, actor_account_id, recorded_at)
       VALUES (coalesce((SELECT id FROM ${routineDefinitions} WHERE slug = ${input.slug} AND revision = 1), ${id}),
-        ${input.slug}, ${revision}, ${input.agent_id}, ${input.owner_employee_id}, ${input.status}, ${snapshot}, ${access.accountId}, ${access.now.toISOString()})
+        ${input.slug}, ${input.revision}, ${input.agent_id}, ${input.owner_employee_id}, ${input.status}, ${snapshot}, ${access.accountId}, ${access.now.toISOString()})
     `,
     )
 
@@ -149,12 +113,12 @@ export class WorkExecutionRepository {
     })
   }
 
-  async record(access: RoutineAccess, input: RoutineRun) {
+  async record(access: RoutineAccess, input: RoutineRunValue) {
     const db = this.c.env.DB
-    const snapshot = JSON.stringify(input)
+    const snapshot = JSON.stringify(this.toRunRow(input))
     const account = access.accountId
     const machine = Number(access.machine)
-    const corrects = input.corrects_id ?? null
+    const corrects = input.corrects_id
 
     // 定義が有効な最新版で、機械は自分の担当の定義だけに記録できる。条件に合わないと definition_id が NULL になり、追記は失敗する。
     const write = toD1Statement(
@@ -449,12 +413,12 @@ export class WorkExecutionRepository {
     }
   }
 
-  private recordedDefinition(access: RoutineAccess, input: RoutineDefinition) {
+  private recordedDefinition(access: RoutineAccess, input: RoutineDefinitionValue) {
     return toD1Statement(
       this.c.env.DB,
       sql`
       SELECT id, revision, snapshot_json FROM ${routineDefinitions}
-      WHERE slug = ${input.slug} AND revision = ${input.expected_revision + 1} AND actor_account_id = ${access.accountId}
+      WHERE slug = ${input.slug} AND revision = ${input.revision} AND actor_account_id = ${access.accountId}
     `,
     )
   }
@@ -518,5 +482,41 @@ export class WorkExecutionRepository {
       ...JSON.parse(source.snapshot_json),
       ...omitKeys(source, ["snapshot_json"]),
     }))
+  }
+
+  /** 再送は保存した文字列と比べて見分けるので、項目の並びを変えない。 */
+  private toDefinitionRow(definition: RoutineDefinitionValue) {
+    return {
+      slug: definition.slug,
+      expected_revision: definition.expected_revision,
+      name: definition.name,
+      description: definition.description,
+      tags: definition.tags,
+      agent_id: definition.agent_id,
+      owner_employee_id: definition.owner_employee_id,
+      external_app_id: definition.external_app_id,
+      document_reference: definition.document_reference,
+      execution_note: definition.execution_note,
+      status: definition.status,
+      reason: definition.reason,
+    }
+  }
+
+  /** 再送は保存した文字列と比べて見分けるので、項目の並びを変えない。 */
+  private toRunRow(run: RoutineRunValue) {
+    return {
+      id: run.id,
+      slug: run.slug,
+      definition_revision: run.definition_revision,
+      started_at: run.started_at,
+      finished_at: run.finished_at,
+      outcome: run.outcome,
+      summary: run.summary,
+      references: run.references,
+      corrects_id: run.corrects_id,
+      trigger: run.trigger,
+      ai_assisted: run.ai_assisted,
+      tool_label: run.tool_label,
+    }
   }
 }

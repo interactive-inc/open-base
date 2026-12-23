@@ -7,8 +7,10 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { z } from "zod"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+
+type PersonnelActionInput = PersonnelActionInputValue["action"]
 
 test.each(["office-assignment", "organizational-authority"] as const)(
   "退職は雇用に結び付く%sを終了し、過去の任用を保持する",
@@ -32,7 +34,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       ["2030-07-01", 0],
     ] as const) {
       const snapshot = await repository.findMany({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         types: [type],
         effectiveOn: CalendarDateValue.restore(date),
       })
@@ -74,7 +76,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       ["2030-08-01", 0],
     ] as const) {
       const snapshot = await repository.findMany({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         types: [type],
         effectiveOn: CalendarDateValue.restore(date),
       })
@@ -95,7 +97,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       ),
     ).toMatchObject({ replayed: false })
     const rehired = await repository.findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: [type],
       effectiveOn: CalendarDateValue.restore("2030-09-01"),
     })
@@ -112,7 +114,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     const f = await createCompanyAuthorityEmploymentTestContext(type)
     const repository = new RevisionFixture({ database: f.database })
     const snapshot = await repository.findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["employment"],
     })
     if (!snapshot.ok) {
@@ -180,7 +182,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
             header: {
               "idempotency-key": "authority:shorten-employment",
               "if-match": String(await f.companyRevision()),
-              "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+              "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
             },
             json: { reason: "Confirm employment end", resources: [shortened] },
           })
@@ -246,7 +248,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
               header: {
                 "idempotency-key": "authority:shorten-employment-after-assignment",
                 "if-match": String(await f.companyRevision()),
-                "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+                "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
               },
               json: { reason: "Confirm employment end", resources: [shortened] },
             })
@@ -303,7 +305,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     const repository = new RevisionFixture({ database: f.database })
     const history = await new ReadCompanyResources(
       createContext(f.database),
-    ).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
+    ).findEmploymentDependentHistory(CompanyOrganizationIdValue.DEFAULT, await f.companyRevision())
     if (history instanceof Error) {
       throw history
     }

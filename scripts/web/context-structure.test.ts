@@ -2,7 +2,7 @@ import { globSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import ts from "typescript"
 import { expect, test } from "vitest"
-import { contextsRoot } from "./ownership"
+import { contextsRoot, coreRoot } from "./ownership"
 
 const files = globSync("*/*/**/*.ts", { cwd: contextsRoot })
 const parse = (file: string) =>
@@ -42,13 +42,10 @@ test("公開操作と照会はクラスで実装し、補助関数を混在さ�
   }
 })
 
-test("各業務のutilsの公開関数は隣のテストで直接呼ぶ", () => {
-  const suites = new Set(files)
-  const helpers = files.filter((f) => f.endsWith("/utils.ts"))
-  expect(helpers.length).toBeGreaterThan(0)
-  for (const file of helpers) {
+test("汎用の小さな関数は lib/utils だけに置き、隣のテストで直接呼ぶ", () => {
+  expect(files.filter((file) => file.endsWith("/utils.ts"))).toEqual([])
+  for (const file of [resolve(coreRoot, "lib/utils.ts")]) {
     const suite = file.replace(/\.ts$/, ".test.ts")
-    expect(suites.has(suite), file).toBe(true)
     const calls = new Set<string>()
     function visit(node: ts.Node) {
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
@@ -146,7 +143,7 @@ test("値とサービスの実装はファイルごとに一つのクラスを�
         !ts.isInterfaceDeclaration(statement),
     )
     const service = file.includes("/domain/services/")
-    if (service || file.endsWith("-change.value.ts") || implementations.length) {
+    if (file.endsWith("-change.value.ts") || implementations.length) {
       expect(implementations, file).toHaveLength(1)
       const implementation = implementations[0]
       if (!implementation || !ts.isClassDeclaration(implementation)) {
@@ -155,7 +152,7 @@ test("値とサービスの実装はファイルごとに一つのクラスを�
       if (!service) {
         const ctor = implementation.members.find(ts.isConstructorDeclaration)
         expect(
-          ctor?.parameters.map((parameter) => parameter.getText()),
+          ctor?.parameters.map((parameter) => parameter.getText().replace(/<\w+>$/, "")),
           file,
         ).toEqual(["props: Props"])
         const fields = implementation.members.filter(

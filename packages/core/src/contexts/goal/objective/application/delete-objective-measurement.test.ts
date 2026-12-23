@@ -4,55 +4,59 @@ import { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/i
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { expect, test } from "vitest"
 import { DeleteObjectiveMeasurement } from "@open-base/core/goal/objective/application/delete-objective-measurement"
-import type { ObjectiveSnapshot } from "@open-base/core/goal/objective/domain/entities/objective.entity"
-import type { ObjectiveMeasurementSnapshot } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
+import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
+import { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
+import { ObjectiveMeasurementEntity } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
+import { ObjectiveMeasurementValue } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 
 const owner = crypto.randomUUID()
 const recorder = crypto.randomUUID()
 const viewer = crypto.randomUUID()
-const objective: ObjectiveSnapshot = {
-  id: crypto.randomUUID(),
-  expected_revision: 0,
-  level: "company",
-  title: "Promote women into management",
-  description: "",
-  organization_id: crypto.randomUUID(),
-  owner_id: owner,
-  starts_on: "2027-04-01",
-  ends_on: "2030-03-31",
-  parent: null,
-  visibility: { organization: false, viewer_ids: [recorder, viewer] },
-  action: "register",
-  created_by: owner,
-  status: "active",
-}
-const measurement: ObjectiveMeasurementSnapshot = {
-  id: crypto.randomUUID(),
-  expected_revision: 0,
-  indicator_id: crypto.randomUUID(),
-  indicator_revision: 1,
-  measured_on: "2027-04-30",
-  value: "18.5",
-  evidence: "Headcount report",
-  source: { kind: "manual" },
-  action: "record",
-  objective_id: objective.id,
-  recorded_by: recorder,
-  status: "recorded",
-}
+const objective = new ObjectiveEntity({
+  version: new ObjectiveChangeValue({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    level: "company",
+    title: "Promote women into management",
+    description: "",
+    organization_id: crypto.randomUUID(),
+    owner_id: owner,
+    starts_on: "2027-04-01",
+    ends_on: "2030-03-31",
+    parent: null,
+    visibility: { organization: false, viewer_ids: [recorder, viewer] },
+    action: "register",
+  }),
+  createdBy: owner,
+})
+const measurement = new ObjectiveMeasurementEntity({
+  version: new ObjectiveMeasurementValue({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    indicator_id: crypto.randomUUID(),
+    indicator_revision: 1,
+    measured_on: "2027-04-30",
+    value: "18.5",
+    evidence: "Headcount report",
+    source: { kind: "manual" },
+    action: "record",
+  }),
+  objectiveId: objective.id,
+  recordedBy: recorder,
+})
 
 function fake() {
   const deleted: string[] = []
   const context = {
     measurementsRepository: repositoryFake(ObjectiveMeasurementRepository, {
-      latest: async () => ({ revision: 1, snapshot: measurement }),
+      latest: async () => measurement,
       delete: async (_command: unknown, reader: { employeeId: string }) => {
         deleted.push(reader.employeeId)
         return { id: measurement.id, deleted_revisions: 1 }
       },
     }),
     objectivesRepository: repositoryFake(ObjectiveRepository, {
-      latest: async () => ({ revision: 1, snapshot: objective }),
+      latest: async () => objective,
     }),
   }
   return { context, deleted }

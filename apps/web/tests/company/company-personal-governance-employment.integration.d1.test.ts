@@ -6,13 +6,13 @@ import { z } from "zod"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 async function fixture(type: "responsibility-assignment" | "collective-body-membership") {
   const f = await createCompanyAssignmentResourceTestContext()
   await f.assignEmployeeCode()
   const common = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     id: "governance:personal",
     revision: 1,
     state: "active" as const,
@@ -60,7 +60,7 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
           ),
       },
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         asOf: CalendarDateValue.restore(date),
         subjectEmployeeId: null,
         criteria: [
@@ -83,7 +83,7 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
   }
   const read = async (date: string) => {
     const snapshot = await repository.findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: [type],
       ids: [resource.id],
       effectiveOn: CalendarDateValue.restore(date),
@@ -94,7 +94,7 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
     return snapshot.resources
   }
   const employments = await repository.findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employment"],
   })
   if (!employments.ok) {
@@ -124,7 +124,7 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
   }
   const retained = async () => {
     const snapshot = await repository.findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["responsibility-assignment", "collective-body-membership", "collective-body"],
       ids: ["assignment:approve", "membership:0", "membership:1", "membership:2", "body:committee"],
     })
@@ -169,7 +169,7 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     expect(await f.read("2030-07-01")).toEqual([])
     const history = await new ReadCompanyResources(
       createContext(f.database),
-    ).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
+    ).findEmploymentDependentHistory(CompanyOrganizationIdValue.DEFAULT, await f.companyRevision())
     if (history instanceof Error) {
       throw history
     }
@@ -292,7 +292,7 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     }
     const history = await new ReadCompanyResources(
       createContext(f.database),
-    ).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
+    ).findEmploymentDependentHistory(CompanyOrganizationIdValue.DEFAULT, await f.companyRevision())
     if (history instanceof Error) {
       throw history
     }

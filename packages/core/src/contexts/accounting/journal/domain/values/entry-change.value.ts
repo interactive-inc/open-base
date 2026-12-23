@@ -1,9 +1,7 @@
+import { ConflictError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
+import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 
-export type JournalLine = z.infer<typeof EntryChangeValue.lineSchema>
-export type JournalEvidence = z.infer<typeof EntryChangeValue.evidenceSchema>
-type JournalEntryFields = z.infer<typeof EntryChangeValue.fieldsSchema>
 type Props = Readonly<{
   id: string
   expected_revision: number
@@ -46,7 +44,118 @@ type Props = Readonly<{
   reason: string
 }>
 
+/**
+ * 仕訳の一つの版。下書きを足し、訂正し、承認を受けた版を計上するか、下書きを取り消す。
+ * 計上した仕訳の訂正は `corrects` で元の仕訳を指す取消の仕訳（`reversal`）と、
+ * 新しい仕訳（`replacement`）で行う。
+ */
 export class EntryChangeValue {
+  /** 一度に紐付ける証憑の上限。添付の確認は一度に10件までを扱う。 */
+  private static readonly MAX_ADDED_EVIDENCE = 10
+
+  private static readonly date = z.iso
+    .date()
+    .refine((value) => value >= "1900-01-01", "date out of range")
+  private static readonly code = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
+  private static readonly text = z.string().trim().min(1).max(200)
+  private static readonly token = z.string().regex(/^[a-z][a-z_]{0,39}$/)
+
+  /**
+   * 明細の消費税の区分と、税率を選ぶ取引の日付。区分と日付の根拠の値は消費税の公開操作が検証する。
+   * ここでは形だけを確かめる。
+   */
+  private static readonly lineTax = z.strictObject({
+    category: EntryChangeValue.token,
+    taxed_on: EntryChangeValue.date,
+    date_basis: EntryChangeValue.token,
+    transitional: z.record(EntryChangeValue.token, z.string().min(1).max(40)).nullable(),
+  })
+
+  /**
+   * 仕訳の一行。`role` が `tax` の行は、同じ側の課税の行に掛かる消費税（仮受・仮払）を記録する。
+   * `tax` を持つ行が税額を計算する対象で、税抜か税込かは仕訳の `tax.price_basis` で決める。
+   */
+  private static readonly line = z
+    .strictObject({
+      side: z.enum(["debit", "credit"]),
+      account_code: EntryChangeValue.code,
+      sub_account_code: EntryChangeValue.code.nullable(),
+      amount_minor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+      role: z.enum(["amount", "tax"]),
+      tax: EntryChangeValue.lineTax.nullable(),
+      memo: EntryChangeValue.text.nullable(),
+    })
+    .refine((line) => line.role === "amount" || line.tax === null, "tax line cannot be taxed")
+
+  /** 仕訳の元になった他のcontextの記録。同じ記録から下書きを二つ作らない。 */
+  private static readonly source = z.strictObject({
+    context: z.string().regex(/^[a-z][a-z_-]{0,39}$/),
+    record_id: z
+      .string()
+      .min(1)
+      .max(100)
+      .regex(/^[0-9A-Za-z_.:-]+$/),
+    revision: z.number().int().min(1).max(2147483647),
+  })
+
+  /** 元帳と証憑を結ぶ添付。内容のハッシュと名前を固定し、Systemの添付と照合する。 */
+  private static readonly evidence = z.strictObject({
+    attachment_id: z.uuid(),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    file_name: z.string().min(1).max(255),
+    content_type: z.string().min(1).max(255),
+    byte_size: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  })
+
+  private static readonly change = z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("drafted") }),
+    z.strictObject({ type: z.literal("revised") }),
+    z.strictObject({
+      type: z.literal("posted"),
+      application_number: z.number().int().positive().max(2147483647),
+    }),
+    z.strictObject({ type: z.literal("discarded") }),
+  ])
+
+  private static readonly STATUS_OF = {
+    drafted: "draft",
+    revised: "draft",
+    posted: "posted",
+    discarded: "discarded",
+  } as const
+
+  private static readonly schema = z
+    .strictObject({
+      id: z.uuid().lowercase(),
+      expected_revision: z.number().int().min(0).max(2147483646),
+      entry_date: EntryChangeValue.date,
+      description: EntryChangeValue.text,
+      counterparty: z
+        .strictObject({
+          id: z.uuid(),
+          revision: z.number().int().min(1).max(2147483647),
+          name: EntryChangeValue.text,
+        })
+        .nullable(),
+      lines: z.array(EntryChangeValue.line).min(2).max(1000),
+      tax: z
+        .strictObject({
+          price_basis: z.enum(["exclusive", "inclusive"]),
+          rounding: z.enum(["floor", "ceil", "half_up"]).nullable(),
+        })
+        .nullable(),
+      source: EntryChangeValue.source.nullable(),
+      corrects: z
+        .strictObject({ entry_id: z.uuid(), kind: z.enum(["reversal", "replacement"]) })
+        .nullable(),
+      evidence: z.array(EntryChangeValue.evidence).max(50),
+      status: z.enum(["draft", "posted", "discarded"]),
+      change: EntryChangeValue.change,
+      reason: z.string().trim().min(1).max(1000),
+    })
+    .refine((value) => EntryChangeValue.isBalanced(value), "journal_entry_unbalanced")
+    .refine((value) => EntryChangeValue.isConsistent(value), "inconsistent journal entry")
+
   readonly id
   readonly expected_revision
   readonly entry_date
@@ -80,129 +189,39 @@ export class EntryChangeValue {
     Object.freeze(this)
   }
 
-  private static readonly token = z.string().regex(/^[a-z][a-z_]{0,39}$/)
-
   /**
-   * 明細の消費税の区分と、税率を選ぶ取引の日付。区分と日付の根拠の値は消費税の公開操作が検証する。
-   * ここでは形だけを確かめる。
+   * ほかの業務の記録から起こす下書きを確かめて組み立てる。元の記録を必ず持ち、最初の版として下書きにする。
+   * 取消の仕訳と新しい仕訳はここから作らない。
    */
-  private static readonly lineTax = z.strictObject({
-    category: EntryChangeValue.token,
-    taxed_on: journalFieldRules.dateSchema,
-    date_basis: EntryChangeValue.token,
-    transitional: z.record(EntryChangeValue.token, z.string().min(1).max(40)).nullable(),
-  })
+  static draftFrom(input: unknown) {
+    const parsed = EntryChangeValue.schema.safeParse(input)
 
-  /**
-   * 仕訳の一行。`role` が `tax` の行は、同じ側の課税の行に掛かる消費税（仮受・仮払）を記録する。
-   * `tax` を持つ行が税額を計算する対象で、税抜か税込かは仕訳の `tax.price_basis` で決める。
-   */
-  static readonly lineSchema = z
-    .strictObject({
-      side: z.enum(["debit", "credit"]),
-      account_code: journalFieldRules.codeSchema,
-      sub_account_code: journalFieldRules.codeSchema.nullable(),
-      amount_minor: journalFieldRules.minorSchema,
-      role: z.enum(["amount", "tax"]),
-      tax: EntryChangeValue.lineTax.nullable(),
-      memo: journalFieldRules.textSchema.nullable(),
-    })
-    .refine((line) => line.role === "amount" || line.tax === null, "tax line cannot be taxed")
+    if (
+      !parsed.success ||
+      parsed.data.expected_revision !== 0 ||
+      parsed.data.source === null ||
+      parsed.data.corrects !== null ||
+      parsed.data.change.type !== "drafted"
+    ) {
+      return new ConflictError("journal_draft_invalid")
+    }
 
-  /** 仕訳の元になった他のcontextの記録。同じ記録から下書きを二つ作らない。 */
-  static readonly sourceSchema = z.strictObject({
-    context: z.string().regex(/^[a-z][a-z_-]{0,39}$/),
-    record_id: z
-      .string()
-      .min(1)
-      .max(100)
-      .regex(/^[0-9A-Za-z_.:-]+$/),
-    revision: z.number().int().min(1).max(2147483647),
-  })
-
-  /** 元帳と証憑を結ぶ添付。内容のハッシュと名前を固定し、Systemの添付と照合する。 */
-  static readonly evidenceSchema = z.strictObject({
-    attachment_id: z.uuid(),
-    sha256: z.string().regex(/^[a-f0-9]{64}$/),
-    file_name: z.string().min(1).max(255),
-    content_type: z.string().min(1).max(255),
-    byte_size: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-  })
-
-  private static readonly change = z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal("drafted") }),
-    z.strictObject({ type: z.literal("revised") }),
-    z.strictObject({
-      type: z.literal("posted"),
-      application_number: journalFieldRules.applicationNumberSchema,
-    }),
-    z.strictObject({ type: z.literal("discarded") }),
-  ])
-
-  private static readonly STATUS_OF = {
-    drafted: "draft",
-    revised: "draft",
-    posted: "posted",
-    discarded: "discarded",
-  } as const
-
-  /**
-   * 仕訳の一つの版。下書きを足し、訂正し、承認を受けた版を計上するか、下書きを取り消す。
-   * 計上した仕訳の訂正は `corrects` で元の仕訳を指す取消の仕訳（`reversal`）と、
-   * 新しい仕訳（`replacement`）で行う。
-   */
-  static readonly fieldsSchema = z.strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: journalFieldRules.expectedRevisionSchema,
-    entry_date: journalFieldRules.dateSchema,
-    description: journalFieldRules.textSchema,
-    counterparty: z
-      .strictObject({
-        id: z.uuid(),
-        revision: z.number().int().min(1).max(2147483647),
-        name: journalFieldRules.textSchema,
-      })
-      .nullable(),
-    lines: z.array(EntryChangeValue.lineSchema).min(2).max(1000),
-    tax: z
-      .strictObject({
-        price_basis: z.enum(["exclusive", "inclusive"]),
-        rounding: z.enum(["floor", "ceil", "half_up"]).nullable(),
-      })
-      .nullable(),
-    source: EntryChangeValue.sourceSchema.nullable(),
-    corrects: z
-      .strictObject({ entry_id: z.uuid(), kind: z.enum(["reversal", "replacement"]) })
-      .nullable(),
-    evidence: z.array(EntryChangeValue.evidenceSchema).max(50),
-    status: z.enum(["draft", "posted", "discarded"]),
-    change: EntryChangeValue.change,
-    reason: journalFieldRules.noteSchema,
-  })
-
-  /** 借方と貸方の合計。 */
-  static sides(lines: readonly JournalLine[]) {
-    const of = (side: JournalLine["side"]) =>
-      journalFieldRules.sumMinor(
-        lines.filter((line) => line.side === side).map((line) => line.amount_minor),
-      )
-
-    return { debit: of("debit"), credit: of("credit") }
+    return new EntryChangeValue(parsed.data)
   }
 
   /** 借方と貸方の合計が一致し、どちらも正で、合計が安全な整数に収まる。 */
-  static isBalanced(this: void, entry: Pick<JournalEntryFields, "lines">) {
-    const source = EntryChangeValue.sides(entry.lines)
+  static isBalanced(this: void, entry: Pick<Props, "lines">) {
+    const debit = EntryChangeValue.totalOf(entry.lines, "debit")
 
     return (
-      source.debit > 0n &&
-      source.debit === source.credit &&
-      source.debit <= BigInt(Number.MAX_SAFE_INTEGER)
+      debit > 0n &&
+      debit === EntryChangeValue.totalOf(entry.lines, "credit") &&
+      debit <= BigInt(Number.MAX_SAFE_INTEGER)
     )
   }
 
   /** 一つの版の中で成り立つ、貸借の一致の他の規則。税の設定と明細が食い違わない。 */
-  static isConsistent(this: void, entry: JournalEntryFields) {
+  static isConsistent(this: void, entry: Props) {
     const ids = entry.evidence.map((item) => item.attachment_id)
     const taxed = entry.lines.some((line) => line.tax !== null || line.role === "tax")
 
@@ -215,7 +234,81 @@ export class EntryChangeValue {
     )
   }
 
-  static readonly schema = EntryChangeValue.fieldsSchema
-    .refine(EntryChangeValue.isBalanced, "journal_entry_unbalanced")
-    .refine(EntryChangeValue.isConsistent, "inconsistent journal entry")
+  /** 下書きを足すか訂正する版か。税額と取引先を確かめるのはこの版だけ。 */
+  get isDraft() {
+    return this.change.type === "drafted" || this.change.type === "revised"
+  }
+
+  /** 仕訳の金額。借方の合計で、貸方の合計と等しい。 */
+  get totalMinor() {
+    return Number(EntryChangeValue.totalOf(this.lines, "debit"))
+  }
+
+  /** 借方か貸方の課税の行。`index` は仕訳の行の番号（0から）。 */
+  taxedLines(side: "debit" | "credit") {
+    return this.lines.flatMap((line, index) =>
+      line.side === side && line.tax !== null
+        ? [{ index, amount_minor: line.amount_minor, tax: line.tax }]
+        : [],
+    )
+  }
+
+  /** 借方か貸方に、消費税（仮受・仮払）を記録した行があるか。 */
+  hasTaxLine(side: "debit" | "credit") {
+    return this.lines.some((line) => line.side === side && line.role === "tax")
+  }
+
+  /** 借方か貸方の、消費税を記録した行の合計。 */
+  recordedTax(side: "debit" | "credit") {
+    return EntryChangeValue.totalOf(
+      this.lines.filter((line) => line.role === "tax"),
+      side,
+    )
+  }
+
+  /** 元の仕訳の各行を同じ順に貸借だけ入れ替え、取引先と税の設定を変えていないか。 */
+  mirrors(original: EntryChangeValue) {
+    return (
+      original.lines.length === this.lines.length &&
+      original.lines.every((line, index) =>
+        sameJson({ ...line, side: line.side === "debit" ? "credit" : "debit" }, this.lines[index]),
+      ) &&
+      original.counterparty?.id === this.counterparty?.id &&
+      sameJson(original.tax, this.tax)
+    )
+  }
+
+  /** 元の記録と訂正の対象が前の版と同じか。下書きを訂正しても変えない。 */
+  hasSameOrigin(other: EntryChangeValue) {
+    return sameJson(this.source, other.source) && sameJson(this.corrects, other.corrects)
+  }
+
+  /** 前の版と内容が同じか。計上と取消の版は内容を変えない。 */
+  hasSameContent(other: EntryChangeValue) {
+    return sameJson(this.content, other.content)
+  }
+
+  /** 前の版に足した証憑。前の版の証憑を外したか、一度に確かめられる数を超えれば null。 */
+  evidenceAddedTo(previous: EntryChangeValue | null) {
+    const kept = previous?.evidence ?? []
+
+    if (!sameJson(this.evidence.slice(0, kept.length), kept)) {
+      return null
+    }
+
+    const added = this.evidence.slice(kept.length)
+
+    return added.length <= EntryChangeValue.MAX_ADDED_EVIDENCE ? added : null
+  }
+
+  private get content() {
+    return omitKeys(this, ["expected_revision", "status", "change", "reason"])
+  }
+
+  /** 金額をBigIntで足す。数のまま足すと、上限に近い行が続いたときに丸められる。 */
+  private static totalOf(lines: Props["lines"], side: "debit" | "credit") {
+    return lines
+      .filter((line) => line.side === side)
+      .reduce((sum, line) => sum + BigInt(line.amount_minor), 0n)
+  }
 }

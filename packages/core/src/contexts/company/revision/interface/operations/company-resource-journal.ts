@@ -14,7 +14,7 @@ import {
 } from "@open-base/core/database/schema/company/revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type PreparedCompanyResourceJournal = Readonly<{
+type CompanyResourceStatements = Readonly<{
   fingerprint: string
   statements: ReadonlyArray<D1PreparedStatement>
   commit: D1PreparedStatement
@@ -30,7 +30,7 @@ export class CompanyResourceJournal {
     Object.freeze(this)
   }
 
-  async prepare(change: CompanyChangeValue): Promise<PreparedCompanyResourceJournal | Error> {
+  async prepare(change: CompanyChangeValue): Promise<CompanyResourceStatements | Error> {
     if (!CompanyChangeValue.isValid(change)) {
       return new Error("Invalid company change")
     }
@@ -90,11 +90,7 @@ export class CompanyResourceJournal {
 
     const digest = await ProposalDigestValue.create(canonical)
 
-    if (digest instanceof Error) {
-      return digest
-    }
-
-    const commandFingerprint = digest.toString()
+    const commandFingerprint = digest.value
     const organizationRevision = change.expectedRevision + 1
     const statements: CompanyResourceJournalStatement[] = []
 

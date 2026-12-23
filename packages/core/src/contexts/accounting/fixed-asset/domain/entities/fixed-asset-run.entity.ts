@@ -1,53 +1,17 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { depreciationInputRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation-input-rules"
-import { z } from "zod"
-import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
-import { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
-import {
-  type FixedAssetJournalDraft,
-  type FixedAssetJournalLine,
-  depreciationLineRules,
-} from "@open-base/core/accounting/fixed-asset/lib/depreciation-line-rules"
-import { type FixedAssetSnapshot } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
-import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/resolve-fixed-asset-rule"
-import {
-  type DepreciationState,
-  DepreciationCalculator,
-} from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
-import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/check-sme-cap"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
-
-const runLineSchema = depreciationLineRules.schema.extend({
-  fixed_asset_id: z.uuid(),
-  fixed_asset_revision: z.number().int().positive(),
-  method: z.enum(depreciationInputRules.FIXED_ASSET_METHODS),
-})
-type FixedAssetRunLine = z.infer<typeof runLineSchema>
-
-const derivedSchema = z.strictObject({
-  lines: z.array(runLineSchema).min(1).max(FixedAssetRunChangeValue.MAX_RUN_LINES),
-  total_yen: FixedAssetChangeValue.yenSchema,
-  /** 仕訳の下書きの日付。償却を記録する最後の月の末日。 */
-  entry_date: z.iso.date(),
-  journal_entry: depreciationLineRules.fixedAssetJournalEntrySchema.nullable(),
-  /** 上限を超えて、この記録に入らなかった資産があるか。 */
-  remaining: z.boolean(),
-})
-const DERIVED_KEYS = Object.keys(derivedSchema.shape)
-
-export const fixedAssetRunSnapshotSchema = FixedAssetRunChangeValue.schema.safeExtend(
-  derivedSchema.shape,
-)
-export type FixedAssetRunSnapshot = z.infer<typeof fixedAssetRunSnapshotSchema>
+import { DepreciableAssetValue } from "@open-base/core/accounting/fixed-asset/domain/values/depreciable-asset.value"
+import type { DepreciationLineValue } from "@open-base/core/accounting/fixed-asset/domain/values/depreciation-line.value"
+import type { FixedAssetContentValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-content.value"
+import { FixedAssetMonthValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-month.value"
+import type { FixedAssetRuleValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-rule.value"
+import type { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
+import { FixedAssetYearValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-year.value"
+import type { FixedAssetEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
 
 /** 償却を記録する候補。資産の最新の版と、最後に記録した償却。 */
-export type FixedAssetRunCandidate = Readonly<{
-  snapshot: FixedAssetSnapshot
-  revision: number
-  last: DepreciationState | null
-}>
+type Candidate = Readonly<{ asset: FixedAssetEntity; last: DepreciationLineValue | null }>
 
-type FixedAssetRunContext = Readonly<{
+type References = Readonly<{
   /** 仕訳の下書きを作るときの仕訳の識別子。仕訳の勘定科目を設定していなければ null。 */
   journalEntryId: string | null
   /** この事業年度に特例で一度に損金にした取得価額の合計。 */
@@ -56,19 +20,23 @@ type FixedAssetRunContext = Readonly<{
   remaining: boolean
 }>
 
+/** 一つの資産の行。償却を計算した資産の版と方法を固定する。 */
+type Line = Readonly<{
+  assetId: string
+  assetRevision: number
+  method: FixedAssetContentValue["method"]
+  depreciation: DepreciationLineValue
+}>
+
 type Props = Readonly<{
-  id: string
-  expectedRevision: 0
-  fiscalYear: { starts_on: string; ends_on: string }
-  throughMonth: string
-  reason: string
-  lines: FixedAssetRunLine[]
-  totalYen: number
-  entryDate: string
-  journalEntry: { id: string; revision: 1 } | null
+  /** 利用者が送った依頼。 */
+  version: FixedAssetRunChangeValue
+  lines: readonly Line[]
+  journalEntry: Readonly<{ id: string; revision: 1 }> | null
+  /** 上限を超えて、この記録に入らなかった資産があるか。 */
   remaining: boolean
-  smeCapYen: number | null
-  smeAddingYen: number
+  /** この記録で特例の損金を足すときの、足す額と事業年度の上限。保存した記録を読んだときは null。 */
+  smeCap: Readonly<{ addingYen: number; capYen: number }> | null
 }>
 
 /**
@@ -78,138 +46,60 @@ type Props = Readonly<{
  * 特例の資産は事業年度の上限まで。
  */
 export class FixedAssetRunEntity {
-  readonly id
-  readonly expectedRevision
-  readonly fiscalYear
-  readonly throughMonth
-  readonly reason
+  /** 一回の償却の記録に入れる資産の上限。残りは同じ月の次の記録で拾う。 */
+  static readonly MAX_LINES = 200
+
+  readonly version
   readonly lines
-  readonly totalYen
-  readonly entryDate
   readonly journalEntry
   readonly remaining
-  readonly smeCapYen
-  readonly smeAddingYen
+  readonly smeCap
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.expectedRevision = props.expectedRevision
-    this.fiscalYear = props.fiscalYear
-    this.throughMonth = props.throughMonth
-    this.reason = props.reason
+  constructor(props: Props) {
+    this.version = props.version
     this.lines = props.lines
-    this.totalYen = props.totalYen
-    this.entryDate = props.entryDate
     this.journalEntry = props.journalEntry
     this.remaining = props.remaining
-    this.smeCapYen = props.smeCapYen
-    this.smeAddingYen = props.smeAddingYen
+    this.smeCap = props.smeCap
     Object.freeze(this)
   }
 
-  /** 現在の状態から履歴に残す業務項目だけを取り出す。 */
-  toSnapshot() {
-    return {
-      id: this.id,
-      expected_revision: this.expectedRevision,
-      fiscal_year: this.fiscalYear,
-      through_month: this.throughMonth,
-      reason: this.reason,
-      lines: this.lines,
-      total_yen: this.totalYen,
-      entry_date: this.entryDate,
-      journal_entry: this.journalEntry,
-      remaining: this.remaining,
-    }
-  }
-
-  static commandOf(snapshot: FixedAssetRunSnapshot): Readonly<FixedAssetRunChangeValue> {
-    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-
-    return FixedAssetRunChangeValue.schema.parse(Object.fromEntries(entries))
-  }
-
-  /** 償却の仕訳の下書きの行。償却額の合計を借方の減価償却費と貸方の減価償却累計額に置く。 */
-  private static journalLinesOf(snapshot: FixedAssetRunSnapshot): FixedAssetJournalLine[] {
-    return depreciationLineRules.journalLinesOf([
-      { role: "depreciation", side: "debit", amount_yen: snapshot.total_yen },
-      { role: "accumulated", side: "credit", amount_yen: snapshot.total_yen },
-    ])
-  }
-
-  /** 償却の記録から起こす仕訳の下書き。下書きを結んでいなければ null。 */
-  static journalDraftOf(snapshot: FixedAssetRunSnapshot): FixedAssetJournalDraft | null {
-    const entry = snapshot.journal_entry
-
-    if (!entry) {
-      return null
-    }
-
-    return {
-      entry_id: entry.id,
-      entry_date: snapshot.entry_date,
-      description: `減価償却 ${snapshot.through_month}`,
-      lines: FixedAssetRunEntity.journalLinesOf(snapshot),
-      source: { context: "fixed_asset_depreciation", record_id: snapshot.id, revision: 1 },
-      reason: "固定資産の償却の記録から起こした下書き",
-    }
-  }
-
-  /** 記録できない資産を識別子に添えて示す。 */
-  private static failureFor(assetId: string, cause: ApplicationError) {
-    return new ConflictError(`${cause.code}:${assetId}`, undefined, { cause })
-  }
-
   static plan(
-    input: FixedAssetRunChangeValue,
-    candidates: readonly FixedAssetRunCandidate[],
-    context: FixedAssetRunContext,
-  ): FixedAssetRunEntity | ConflictError {
-    const command = new FixedAssetRunChangeValue(input)
-    const lines: FixedAssetRunLine[] = []
-    let sme = 0
-    let smeRule: ReturnType<typeof FixedAssetRuleResolver.resolveFixedAssetRule> | null = null
+    command: FixedAssetRunChangeValue,
+    candidates: readonly Candidate[],
+    context: References,
+  ) {
+    const year = new FixedAssetYearValue(command.fiscal_year)
+    const through = new FixedAssetMonthValue({ value: command.through_month })
+    const lines: Line[] = []
+    const smeRules: FixedAssetRuleValue[] = []
 
-    for (const candidate of candidates.slice(0, FixedAssetRunChangeValue.MAX_RUN_LINES)) {
-      const rule = FixedAssetRuleResolver.resolveFixedAssetRule(candidate.snapshot)
+    for (const candidate of candidates.slice(0, FixedAssetRunEntity.MAX_LINES)) {
+      const depreciable = DepreciableAssetValue.of(candidate.asset.version.content)
 
-      if (rule instanceof ApplicationError) {
-        return FixedAssetRunEntity.failureFor(candidate.snapshot.id, rule)
+      if (depreciable instanceof ApplicationError) {
+        return FixedAssetRunEntity.failureFor(candidate.asset.id, depreciable)
       }
 
-      const line = DepreciationCalculator.computeDepreciation({
-        content: candidate.snapshot,
-        rule,
-        last: candidate.last,
-        fiscalYear: command.fiscal_year,
-        through: command.through_month,
-      })
+      const depreciation = depreciable.depreciate(candidate.last, year, through)
 
-      if (line instanceof ApplicationError) {
-        return FixedAssetRunEntity.failureFor(candidate.snapshot.id, line)
+      if (depreciation instanceof ApplicationError) {
+        return FixedAssetRunEntity.failureFor(candidate.asset.id, depreciation)
       }
 
-      if (!line) {
+      if (!depreciation) {
         continue
       }
 
-      if (candidate.snapshot.method === "immediate_sme") {
-        sme += line.amount_yen
-
-        if (
-          smeRule === null ||
-          (!(smeRule instanceof ApplicationError) &&
-            (rule.sme_annual_cap_yen ?? 0) < (smeRule.sme_annual_cap_yen ?? 0))
-        ) {
-          smeRule = rule
-        }
+      if (depreciable.content.method === "immediate_sme") {
+        smeRules.push(depreciable.rule)
       }
 
       lines.push({
-        fixed_asset_id: candidate.snapshot.id,
-        fixed_asset_revision: candidate.revision,
-        method: candidate.snapshot.method,
-        ...line,
+        assetId: candidate.asset.id,
+        assetRevision: candidate.asset.revision,
+        method: depreciable.content.method,
+        depreciation,
       })
     }
 
@@ -217,56 +107,91 @@ export class FixedAssetRunEntity {
       return new ConflictError("fixed_asset_run_empty")
     }
 
-    let smeCap: number | null = null
+    const smeCap = FixedAssetRunEntity.smeCapOf(lines, smeRules, year, context.smeUsedYen)
 
-    if (
-      sme > 0 &&
-      smeRule &&
-      !(smeRule instanceof ApplicationError) &&
-      smeRule.sme_annual_cap_yen !== null
-    ) {
-      const cap = SmallAssetCap.checkSmeCap(smeRule, command.fiscal_year, context.smeUsedYen, sme)
-
-      if (cap) {
-        return cap
-      }
-
-      smeCap = SmallAssetCap.smeCapOf(smeRule.sme_annual_cap_yen, command.fiscal_year)
+    if (smeCap instanceof ApplicationError) {
+      return smeCap
     }
 
-    const total = lines.reduce((sum, line) => sum + BigInt(line.amount_yen), 0n)
+    const total = FixedAssetRunEntity.sum(lines)
 
     if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
       return new ConflictError("fixed_asset_amount_out_of_range")
     }
 
-    const fields: Readonly<FixedAssetRunSnapshot> = fixedAssetRunSnapshotSchema.parse({
-      id: command.id,
-      expected_revision: command.expected_revision,
-      fiscal_year: command.fiscal_year,
-      through_month: command.through_month,
-      reason: command.reason,
-      lines,
-      total_yen: Number(total),
-      entry_date: fixedAssetMonthRules.lastDayOf(command.through_month),
-      journal_entry:
-        context.journalEntryId && total > 0n ? { id: context.journalEntryId, revision: 1 } : null,
-      remaining: context.remaining || candidates.length > FixedAssetRunChangeValue.MAX_RUN_LINES,
-    })
-
     return new FixedAssetRunEntity({
-      id: fields.id,
-      expectedRevision: fields.expected_revision,
-      fiscalYear: fields.fiscal_year,
-      throughMonth: fields.through_month,
-      reason: fields.reason,
-      lines: fields.lines,
-      totalYen: fields.total_yen,
-      entryDate: fields.entry_date,
-      journalEntry: fields.journal_entry,
-      remaining: fields.remaining,
-      smeCapYen: smeCap,
-      smeAddingYen: sme,
+      version: command,
+      lines,
+      journalEntry:
+        context.journalEntryId && total > 0n ? { id: context.journalEntryId, revision: 1 } : null,
+      remaining: context.remaining || candidates.length > FixedAssetRunEntity.MAX_LINES,
+      smeCap,
     })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.expected_revision + 1
+  }
+
+  get totalYen() {
+    return Number(FixedAssetRunEntity.sum(this.lines))
+  }
+
+  /** 仕訳の下書きの日付。償却を記録する最後の月の末日。 */
+  get entryDate() {
+    return new FixedAssetMonthValue({ value: this.version.through_month }).lastDay
+  }
+
+  /** 記録した人に返す要約。再送でも同じ形を返す。 */
+  get summary() {
+    return {
+      id: this.id,
+      revision: this.revision,
+      lines: this.lines.length,
+      total_yen: this.totalYen,
+      journal_entry: this.journalEntry,
+      remaining: this.remaining,
+    }
+  }
+
+  /** 特例の資産で足す額が事業年度の上限に収まるか。当てた版の上限が違えば、最も低い上限で確かめる。 */
+  private static smeCapOf(
+    lines: readonly Line[],
+    rules: readonly FixedAssetRuleValue[],
+    year: FixedAssetYearValue,
+    used: number,
+  ) {
+    const adding = Number(
+      FixedAssetRunEntity.sum(lines.filter((line) => line.method === "immediate_sme")),
+    )
+
+    const rule = rules.toSorted(
+      (left, right) => (left.smeCapFor(year) ?? 0) - (right.smeCapFor(year) ?? 0),
+    )[0]
+
+    if (adding === 0 || !rule) {
+      return null
+    }
+
+    return (
+      rule.checkSmeCap(year, used, adding) ?? {
+        addingYen: adding,
+        capYen: rule.smeCapFor(year) ?? 0,
+      }
+    )
+  }
+
+  /** 記録できない資産を識別子に添えて示す。 */
+  private static failureFor(assetId: string, cause: ApplicationError) {
+    return new ConflictError(`${cause.code}:${assetId}`, undefined, { cause })
+  }
+
+  /** 数のまま足すと上限に近い額で丸められるため、BigIntで足す。 */
+  private static sum(lines: readonly Line[]) {
+    return lines.reduce((total, line) => total + BigInt(line.depreciation.amount_yen), 0n)
   }
 }

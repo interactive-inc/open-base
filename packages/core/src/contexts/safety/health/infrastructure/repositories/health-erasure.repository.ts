@@ -1,5 +1,4 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { type HealthRecordType } from "@open-base/core/safety/health/lib/health-record-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import {
@@ -13,7 +12,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 /** 消去の候補。従業員の記録ごとの最新の版、種類、最後の版を記録した日。 */
 type HealthErasureCandidate = Readonly<{
   id: string
-  type: HealthRecordType
+  type: "checkup" | "interview" | "stress_check_round" | "stress_check_result"
   revision: number
   lastRecordedOn: string
 }>
@@ -33,7 +32,7 @@ export class HealthErasureRepository {
     const result = (
       await this.c.env.DB.batch<{
         id: string
-        type: HealthRecordType
+        type: HealthErasureCandidate["type"]
         revision: number
         last_recorded_on: string
       }>([

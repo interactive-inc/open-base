@@ -5,14 +5,12 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { Hono } from "hono"
 import { drizzle } from "drizzle-orm/d1"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { prepareUnpublishedEmployment } from "@tests/company/unpublished-employment.test-support"
 import * as employments from "@/routes/company.employments"
 import * as myOrganizationUnits from "@/routes/company.my-organization-units"
@@ -26,17 +24,26 @@ import * as organizationUnitsCodeMembers from "@/routes/company.organization-uni
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
+import { z } from "zod"
+import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
-export const unpublishedEmployeeId = restoreOpaqueWorkforceId(
+type PersonnelActionInput = PersonnelActionInputValue["action"]
+
+const zAccountId = z.uuid().brand<"AccountId">()
+
+export const unpublishedEmployeeId = WorkforceIdValue.restoreOpaque(
   "employee",
   "50737555-5956-4b7d-8755-4e3b9660f143",
 )
-const employmentId = restoreOpaqueWorkforceId("employment", "decda03c-f38d-4899-9a9d-30a36ca6fc5e")
+const employmentId = WorkforceIdValue.restoreOpaque(
+  "employment",
+  "decda03c-f38d-4899-9a9d-30a36ca6fc5e",
+)
 const actor = CompanyActorValue.restore({
   accountId: "7a0b75ec-d7b9-4f49-b023-432c8f109a40",
   employeeId: unpublishedEmployeeId,
-  organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+  organizationIds: [CompanyOrganizationIdValue.DEFAULT],
   capabilities: ["company:admin"],
 })
 
@@ -79,7 +86,7 @@ export async function createUnpublishedEmployeeFixture() {
     database,
     // 既定の組織はmigrationが作る。無い構成だけで補い、既存の行は変えない。
     `INSERT OR IGNORE INTO company_organizations (id, revision, name, representative_name, created_at, updated_at)
-    VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 0, 'Example', 'Example', 0, 0);
+    VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 0, 'Example', 'Example', 0, 0);
     INSERT INTO company_employees (id, official_name, employee_code, email, phone, created_at, updated_at)
     VALUES ('50737555-5956-4b7d-8755-4e3b9660f143', 'Current Person', 'LEDGER-001', 'you@example.com', NULL, 0, 0);
     INSERT INTO company_employments (id, employee_id, contract_name, employment_type, hire_date, termination_date, status, created_at, updated_at)
@@ -87,7 +94,7 @@ export async function createUnpublishedEmployeeFixture() {
     INSERT INTO system_accounts (id, status, token_version, created_at, updated_at) VALUES ('7a0b75ec-d7b9-4f49-b023-432c8f109a40', 'active', 0, 0, 0);
     INSERT INTO company_account_employee_links (account_id, employee_id) VALUES ('7a0b75ec-d7b9-4f49-b023-432c8f109a40', '50737555-5956-4b7d-8755-4e3b9660f143');
     INSERT INTO company_account_profiles (organization_id, account_id, display_name, created_at, updated_at)
-    VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', '7a0b75ec-d7b9-4f49-b023-432c8f109a40', 'Current Person', 0, 0);`,
+    VALUES ('${CompanyOrganizationIdValue.DEFAULT}', '7a0b75ec-d7b9-4f49-b023-432c8f109a40', 'Current Person', 0, 0);`,
   )
   const initial = await prepareUnpublishedEmployment(database, {
     employeeId: unpublishedEmployeeId,
@@ -139,8 +146,8 @@ export async function createUnpublishedEmployeeFixture() {
   if (leave instanceof Error) {
     throw leave
   }
-  const person: ResourceRevisionInput = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+  const person: CompanyResourceDraft = {
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "person",
     id: "person:ledger",
     revision: 1,
@@ -149,7 +156,7 @@ export async function createUnpublishedEmployeeFixture() {
     effectiveTo: null,
     attributes: { officialName: "Former Person" },
   }
-  const resources: ResourceRevisionInput[] = [
+  const resources: CompanyResourceDraft[] = [
     person,
     {
       ...person,
@@ -214,7 +221,7 @@ export async function createUnpublishedEmployeeFixture() {
       .first<number>("revision")
     const companyRevision = await database
       .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
-      .bind(COMPANY_DEFAULT_ORGANIZATION_ID)
+      .bind(CompanyOrganizationIdValue.DEFAULT)
       .first<number>("revision")
     if (lifecycleRevision === null || companyRevision === null) {
       throw new Error("missing revision")
@@ -247,7 +254,7 @@ export async function createUnpublishedEmployeeFixture() {
           .bind(
             binding.type,
             binding.id,
-            COMPANY_DEFAULT_ORGANIZATION_ID,
+            CompanyOrganizationIdValue.DEFAULT,
             unpublishedEmployeeId,
             binding.revision,
             lifecycleRevision,

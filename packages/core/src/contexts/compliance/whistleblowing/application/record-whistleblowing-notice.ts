@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { WhistleblowingNoticeRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-notice.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WhistleblowingNoticeEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-notice.entity"
+import { WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
 
 type Deps = Readonly<{
   noticesRepository: WhistleblowingNoticeRepository
@@ -38,10 +39,12 @@ export class RecordWhistleblowingNotice {
   }
 
   async execute(props: Props) {
+    const command = new WhistleblowingNoticeValue(omitKeys(props, ["key", "context"]))
+
     const loaded = await this.deps.noticesRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "context"]))
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -50,11 +53,9 @@ export class RecordWhistleblowingNotice {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const notice = WhistleblowingNoticeEntity.change(
-      loaded.current?.notice ?? null,
-      omitKeys(props, ["key", "context"]),
-      props.context,
-    )
+    const notice = loaded.current
+      ? loaded.current.change(command, props.context)
+      : WhistleblowingNoticeEntity.open(command, props.context)
 
     if (notice instanceof ApplicationError) {
       return notice

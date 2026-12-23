@@ -4,7 +4,7 @@ import type { IncidentRepository } from "@open-base/core/compliance/incident/inf
 import type { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
 import { calendarDate } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/incident-deadlines"
+import { IncidentDeadlinesValue } from "@open-base/core/compliance/incident/domain/values/incident-deadlines.value"
 
 type Deps = Readonly<{
   directoryAdapter: IncidentDirectoryAdapter
@@ -50,15 +50,15 @@ export class RemindIncidentDeadline {
       return new ConflictError("incident_closed")
     }
 
-    if (state.incident.assignee_employee_id === null) {
+    if (state.incident.assigneeEmployeeId === null) {
       return new ConflictError("incident_assignee_unset")
     }
 
-    const reports = await this.deps.reportsRepository.listFor([props.incidentId])
+    const found = await this.deps.reportsRepository.listFor([props.incidentId])
 
-    const deadlines = new IncidentDeadlines({
+    const deadlines = new IncidentDeadlinesValue({
       incident: state.incident,
-      reports,
+      reports: found.reports,
       dateOf: (instant) => calendarDate(instant, timeZone),
       gdprApplies: props.gdprApplies,
     })
@@ -72,7 +72,7 @@ export class RemindIncidentDeadline {
     }
 
     const accountId = await this.deps.directoryAdapter.recipientOf(
-      state.incident.assignee_employee_id,
+      state.incident.assigneeEmployeeId,
       props.today,
     )
 

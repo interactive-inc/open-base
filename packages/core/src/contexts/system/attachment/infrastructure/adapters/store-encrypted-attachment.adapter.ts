@@ -1,25 +1,28 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { encryptAttachment } from "@open-base/core/system/attachment/lib/encrypt-attachment"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/attachment-kek-registry"
+import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
-import {
-  ATTACHMENT_MAX_BYTE_SIZE,
-  ATTACHMENT_MAX_FILE_NAME_LENGTH,
-} from "@open-base/core/system/attachment/lib/attachment-content-constants"
-import type { AttachmentScanState } from "@open-base/core/system/attachment/lib/attachment-scan"
+import { AttachmentContentValue } from "@open-base/core/system/attachment/domain/values/attachment-content.value"
+import type { AttachmentScanStateValue } from "@open-base/core/system/attachment/domain/values/attachment-scan-state.value"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
 import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-scan.adapter"
-import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/services/attachment-scan.service"
+import { AttachmentScanSettingValue } from "@open-base/core/system/attachment/domain/values/attachment-scan-setting.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/lib/attachment-content-scanner"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
+import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
 
-const attachmentScanPolicy = new AttachmentScanPolicy()
+/** 配備の添付の保存先、鍵を包む鍵、検査器。保存先と鍵が未設定なら添付を扱わない。 */
+type AttachmentStorage = Readonly<{
+  var?: Readonly<{ attachmentScanner?: AttachmentContentScanner }>
+  env: Readonly<{
+    ATTACHMENTS?: R2Bucket
+    ATTACHMENT_KEKS?: string
+    ATTACHMENT_SCAN_NOT_CONFIGURED?: string
+  }>
+}>
 
 type Props = Readonly<{
   /** 配備の保存先、鍵、検査器。 */
-  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
+  storage: AttachmentStorage
   ownerAccountId: string
   fileName: string
   contentType: string
@@ -27,7 +30,7 @@ type Props = Readonly<{
   now: Date
 }>
 
-export type StoredAttachment = Readonly<{
+type StoredAttachment = Readonly<{
   id: string
   fileName: string
   contentType: string
@@ -35,7 +38,7 @@ export type StoredAttachment = Readonly<{
   plaintextSha256: string
   createdAt: Date
   /** 預けた時点の内容の検査の状態。clean か unscanned になるまで取り出しと紐付けを拒否する。 */
-  scan: AttachmentScanState
+  scan: AttachmentScanStateValue["value"]
 }>
 
 /**
@@ -49,10 +52,10 @@ export class StoreEncryptedAttachmentAdapter {
 
   async execute(props: Props): Promise<StoredAttachment | Error> {
     if (
-      props.content.byteLength <= 0 ||
-      props.content.byteLength > ATTACHMENT_MAX_BYTE_SIZE ||
-      props.fileName.trim().length === 0 ||
-      props.fileName.trim().length > ATTACHMENT_MAX_FILE_NAME_LENGTH ||
+      !AttachmentContentValue.isStorable({
+        byteSize: props.content.byteLength,
+        fileName: props.fileName,
+      }) ||
       props.ownerAccountId.trim().length === 0 ||
       props.contentType.trim().length === 0 ||
       !Number.isSafeInteger(props.now.getTime())
@@ -60,26 +63,26 @@ export class StoreEncryptedAttachmentAdapter {
       return new Error("invalid encrypted attachment storage command")
     }
 
-    const notConfigured = attachmentScanPolicy.parseNotConfigured(
+    const setting = AttachmentScanSettingValue.create(
       props.storage.env.ATTACHMENT_SCAN_NOT_CONFIGURED,
     )
 
-    if (notConfigured instanceof Error) {
+    if (setting instanceof Error) {
       return new SystemAttachmentError(
         "unavailable",
         "attachment_scan_setting_invalid",
         "添付の検査の設定が不正です",
-        { cause: notConfigured },
+        { cause: setting },
       )
     }
 
-    const registry = AttachmentKekRegistry.fromEnv(props.storage.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistryValue.fromEnv(props.storage.env.ATTACHMENT_KEKS)
 
     if (registry instanceof Error) {
       return registry
     }
 
-    const encrypted = await encryptAttachment(props.content, registry.current())
+    const encrypted = await registry.current().encrypt(props.content)
 
     const id = this.c.var.uuid()
 
@@ -129,7 +132,7 @@ export class StoreEncryptedAttachmentAdapter {
       reservedScan instanceof Error || reservedScan === null
         ? null
         : await scans.record({
-            scan: props.storage,
+            scanner: props.storage.var?.attachmentScanner,
             pending: reservedScan,
             content: {
               attachmentId: id,
@@ -138,7 +141,7 @@ export class StoreEncryptedAttachmentAdapter {
               plaintextSha256: encrypted.plaintextSha256,
               content: props.content,
             },
-            notConfigured,
+            notConfigured: setting.notConfigured,
             at: props.now,
           })
 

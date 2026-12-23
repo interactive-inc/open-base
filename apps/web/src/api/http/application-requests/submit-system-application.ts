@@ -1,19 +1,11 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
-import {
-  ConflictError,
-  ApplicationError,
-  NotFoundError,
-  UnexpectedError,
-} from "@open-base/core/lib/errors"
+import { ConflictError, NotFoundError, UnexpectedError } from "@open-base/core/lib/errors"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
-import {
-  type SystemApplicationResult,
-  startSystemApplication,
-} from "@/api/http/application-requests/start-system-application"
+import { startSystemApplication } from "@/api/http/application-requests/start-system-application"
 
 export async function submitSystemApplication(
   c: Context & { readonly var: Pick<Variables, "session"> },
@@ -23,7 +15,7 @@ export async function submitSystemApplication(
     payload: unknown
     createdAt: Date
   }>,
-): Promise<SystemApplicationResult | ApplicationError> {
+): ReturnType<typeof startSystemApplication> {
   const definition = await new ReadSystemProcedure(c).execute({ key: input.templateCode })
   if (definition instanceof Error) {
     return new UnexpectedError("failed to find application template", { cause: definition })

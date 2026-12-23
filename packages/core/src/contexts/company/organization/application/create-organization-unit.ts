@@ -1,11 +1,11 @@
 import type { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
-import { restoreOrganizationChangeOperationId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
 import { FingerprintOrganizationUnitCommandService } from "@open-base/core/company/organization/domain/services/fingerprint-organization-unit-command.service"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import {
   CompanyConflictError,
@@ -17,7 +17,6 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Deps = Readonly<{
   organizationWorkforceChangeRepository: OrganizationWorkforceChangeRepository
@@ -49,13 +48,13 @@ export class CreateOrganizationUnit {
     | CompanyOperationError
   > {
     if (
-      !props.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
+      !props.actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
       !props.actor.hasPermission("org:write")
     ) {
       return new CompanyForbiddenError()
     }
 
-    const operationId = restoreOrganizationChangeOperationId(props.operationId)
+    const operationId = OrganizationWorkforceChangeEntity.operationIdOf(props.operationId)
 
     if (operationId instanceof Error) {
       return operationId
@@ -134,8 +133,12 @@ export class CreateOrganizationUnit {
       return new CompanyNotFoundError("親組織が見つかりません", "organization_unit_not_found")
     }
 
-    const organizationUnitId = restoreOpaqueWorkforceId("organization_unit", this.c.var.uuid())
-    const periodId = restoreOpaqueWorkforceId("period", this.c.var.uuid())
+    const organizationUnitId = WorkforceIdValue.restoreOpaque(
+      "organization_unit",
+      this.c.var.uuid(),
+    )
+
+    const periodId = WorkforceIdValue.restoreOpaque("period", this.c.var.uuid())
     const recordedAt = props.now.getTime()
 
     const change = OrganizationWorkforceChangeEntity.restore({
@@ -177,7 +180,7 @@ export class CreateOrganizationUnit {
 
     const validation = await this.deps.validator.execute({ change })
 
-    if (validation.kind === "conflict" || validation.kind === "operation_conflict") {
+    if (validation.kind === "conflict") {
       return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
     }
 

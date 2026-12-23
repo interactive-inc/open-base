@@ -1,16 +1,17 @@
 import { z } from "zod"
-import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
+import { FixedAssetYearValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-year.value"
 
 export const fixedAssetRunInputSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
     expected_revision: z.literal(0),
-    fiscal_year: FixedAssetChangeValue.fiscalYearSchema,
-    through_month: z.string().regex(fixedAssetMonthRules.FIXED_ASSET_MONTH_PATTERN),
+    fiscal_year: z
+      .strictObject({ starts_on: z.iso.date(), ends_on: z.iso.date() })
+      .refine(FixedAssetYearValue.isFiscalYear, "invalid fiscal year"),
+    through_month: z.string().regex(/^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/),
     reason: z.string().trim().min(1).max(1000),
   })
-  .refine((value) => {
-    const range = fixedAssetMonthRules.fiscalYearRange(value.fiscal_year)
-    return range !== null && range.first <= value.through_month && value.through_month <= range.last
-  }, "month outside fiscal year")
+  .refine(
+    (value) => FixedAssetYearValue.includesMonth(value.fiscal_year, value.through_month),
+    "month outside fiscal year",
+  )

@@ -1,8 +1,8 @@
-import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
+import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { InvalidEmployeeError } from "@open-base/core/company/workforce/domain/errors"
-import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
-export type EmployeeProps = Readonly<{
+type Props = Readonly<{
   id: EmployeeId
   officialName: string
   employeeCode: string | null
@@ -10,8 +10,7 @@ export type EmployeeProps = Readonly<{
   phone: string | null
 }>
 
-type Props = EmployeeProps
-
+/** ある時点の従業員の氏名、従業員コード、連絡先。 */
 export class EmployeeSnapshotValue {
   readonly id: Props["id"]
   readonly officialName: Props["officialName"]
@@ -19,7 +18,7 @@ export class EmployeeSnapshotValue {
   readonly email: Props["email"]
   readonly phone: Props["phone"]
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
     this.id = props.id
     this.officialName = props.officialName
     this.employeeCode = props.employeeCode
@@ -29,16 +28,22 @@ export class EmployeeSnapshotValue {
   }
 
   static create(props: Props): EmployeeSnapshotValue | InvalidEmployeeError {
-    if (
-      typeof props.officialName !== "string" ||
-      !isCanonicalEmployeeText(props.officialName, 200) ||
-      !isCanonicalEmployeeText(props.employeeCode, 64) ||
-      !isCanonicalEmployeeText(props.email, 320) ||
-      !isCanonicalEmployeeText(props.phone, 64)
-    ) {
+    const snapshot = new EmployeeSnapshotValue(props)
+
+    if (typeof props.officialName !== "string" || !snapshot.isCanonical) {
       return new InvalidEmployeeError()
     }
 
-    return new EmployeeSnapshotValue(props)
+    return snapshot
+  }
+
+  /** 保存の方式によらず守る形か。保存済みの行をそのまま読んだときは、使う前に確かめる。 */
+  get isCanonical(): boolean {
+    return (
+      new EmployeeTextValue({ field: "officialName", value: this.officialName }).isCanonical &&
+      new EmployeeTextValue({ field: "employeeCode", value: this.employeeCode }).isCanonical &&
+      new EmployeeTextValue({ field: "email", value: this.email }).isCanonical &&
+      new EmployeeTextValue({ field: "phone", value: this.phone }).isCanonical
+    )
   }
 }

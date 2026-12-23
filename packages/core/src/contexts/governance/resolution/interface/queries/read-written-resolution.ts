@@ -1,7 +1,6 @@
 import { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
 import { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { writtenResolutionStateRules } from "@open-base/core/governance/resolution/lib/written-resolution-state-rules"
 
 type Props = Readonly<{ id: string; dateOf: (instant: string) => string }>
 
@@ -21,28 +20,23 @@ export class ReadWrittenResolution {
   }
 
   async execute(props: Props) {
-    const revisions = await this.proposalsRepository.list({
-      id: props.id,
-      history: true,
-      offset: 0,
-      limit: 100,
-    })
+    const versions = await this.proposalsRepository.history(props.id)
+    const latest = versions[0]
 
-    const proposal = revisions[0]
-
-    if (!proposal) {
+    if (!latest) {
       return null
     }
 
-    const consents = await this.consentsRepository.readFor(props.id, true)
+    const consents = await this.consentsRepository.history(props.id)
 
     return {
-      proposal,
-      revisions,
-      consents,
-      state: writtenResolutionStateRules.writtenResolutionState(
-        proposal,
-        consents.filter((consent) => consent.proposal_revision === proposal.revision),
+      proposal: latest.record,
+      revisions: versions.map((version) => version.record),
+      consents: consents.map((item) => item.record),
+      state: latest.proposal.stateOf(
+        consents
+          .map((item) => item.consent)
+          .filter((consent) => consent.version.proposal_revision === latest.proposal.revision),
         props.dateOf,
       ),
     }

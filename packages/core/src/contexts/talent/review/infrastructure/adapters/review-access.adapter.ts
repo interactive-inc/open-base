@@ -5,7 +5,7 @@ import {
   UnavailableError,
 } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
@@ -13,11 +13,6 @@ import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organizat
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import { ReviewReadAuthorityAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-read-authority.adapter"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
-
-export const REVIEW_COMPLETION_KEYS = [
-  "performance-review.goals.approve",
-  "performance-review.evaluation.approve",
-] as const
 
 /** 操作能力と現在の在籍を固定する。管理権限で判断資格を補完しない。 */
 export class ReviewAccessAdapter {

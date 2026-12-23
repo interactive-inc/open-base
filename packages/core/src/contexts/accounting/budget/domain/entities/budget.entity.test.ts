@@ -174,7 +174,7 @@ describe("確定と補正", () => {
 
   test("組織の単位の予算は、確定する日の組織の単位の版を固定する", () => {
     const draft = openOf(draftOf({ scope: organization }))
-    expect(draft.command.requiresOrganizationUnit).toBe(true)
+    expect(draft.version.requiresOrganizationUnit).toBe(true)
     expect(nextOf(draft, {}).requiresOrganizationUnit).toBe(false)
     const confirm = nextOf(draft, { change: { type: "confirmed", application_number: 7 } })
     expect(confirm.requiresOrganizationUnit).toBe(true)
@@ -193,13 +193,13 @@ describe("確定と補正", () => {
       change: { type: "confirmed", application_number: 7 },
     })
     const confirmation = { revision: 2, application_number: 8, organization_unit: null }
-    expect(() => new BudgetEntity({ command, draftedBy: drafter, confirmation })).toThrow(
+    expect(() => new BudgetEntity({ version: command, draftedBy: drafter, confirmation })).toThrow(
       "inconsistent budget",
     )
     expect(
       () =>
         new BudgetEntity({
-          command: draftOf({ scope: organization, expected_revision: 2 }),
+          version: draftOf({ scope: organization, expected_revision: 2 }),
           draftedBy: drafter,
           confirmation,
         }),

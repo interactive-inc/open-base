@@ -6,10 +6,7 @@ import {
   regulationEvents as events,
   regulationRevisions as regulations,
 } from "@open-base/core/database/schema/governance/regulation"
-import type {
-  PlannedRegulationEvent,
-  RegulationEvent,
-} from "@open-base/core/governance/regulation/lib/regulation-event-rules"
+import { RegulationEventEntity } from "@open-base/core/governance/regulation/domain/entities/regulation-event.entity"
 import { RegulationRenewalAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-renewal.adapter"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -32,9 +29,9 @@ export class RegulationEventRepository {
   constructor(private readonly c: Context) {}
 
   /** 規程のすべての手続きの記録を、記録した順に読む。同じ時刻の記録は追記した順に並べる。 */
-  async list(regulationId: string): Promise<RegulationEvent[]> {
+  async list(regulationId: string): Promise<RegulationEventEntity[]> {
     const result = (
-      await this.c.env.DB.batch<RegulationEvent>([
+      await this.c.env.DB.batch<ConstructorParameters<typeof RegulationEventEntity>[0]>([
         toD1Statement(
           this.c.env.DB,
           new QueryBuilder()
@@ -51,13 +48,13 @@ export class RegulationEventRepository {
       throw new Error("regulation_events_unavailable")
     }
 
-    return result.results
+    return result.results.map((row) => new RegulationEventEntity(row))
   }
 
   /** 同じ冪等キーで記録した手続きの記録。 */
-  async replay(key: string): Promise<RegulationEvent | null> {
+  async replay(key: string): Promise<RegulationEventEntity | null> {
     const result = (
-      await this.c.env.DB.batch<RegulationEvent>([
+      await this.c.env.DB.batch<ConstructorParameters<typeof RegulationEventEntity>[0]>([
         toD1Statement(
           this.c.env.DB,
           new QueryBuilder()
@@ -74,7 +71,9 @@ export class RegulationEventRepository {
       ])
     )[0]
 
-    return result?.results[0] ?? null
+    const row = result?.results[0]
+
+    return row ? new RegulationEventEntity(row) : null
   }
 
   /**
@@ -82,11 +81,11 @@ export class RegulationEventRepository {
    * 取り消す記録はtriggerでも確かめる。`reminder` は知らせる更新の担当者で、Systemの通知を記録と同じバッチで足す。
    */
   async save(
-    event: PlannedRegulationEvent,
+    event: RegulationEventEntity,
     headRevision: number,
     key: string,
     reminder: Readonly<{ title: string; accountId: string }> | null,
-  ): Promise<RegulationEvent | ConflictError | UnavailableError> {
+  ): Promise<RegulationEventEntity | ConflictError | UnavailableError> {
     const notification = reminder
       ? new RegulationRenewalAdapter(this.c).notify({
           now: this.c.var.revisions.access.now,
@@ -107,8 +106,6 @@ export class RegulationEventRepository {
       this.c.env.DB,
       sql`(SELECT max(${regulations.revision}) FROM ${regulations} WHERE ${regulations.recordId} = ${event.regulation_id}) = ${headRevision}`,
     )
-
-    const recordedAt = this.c.var.revisions.access.now.toISOString()
 
     const names = [
       events.id,
@@ -139,7 +136,7 @@ export class RegulationEventRepository {
       this.c.var.revisions.access.accountId,
       this.c.var.revisions.access.requestId,
       key,
-      recordedAt,
+      event.recorded_at,
     ]
 
     const insert = toD1Statement(
@@ -163,7 +160,7 @@ export class RegulationEventRepository {
         ),
       ])
 
-      return { ...event, recorded_at: recordedAt }
+      return event
     } catch (error) {
       if (
         error instanceof Error &&

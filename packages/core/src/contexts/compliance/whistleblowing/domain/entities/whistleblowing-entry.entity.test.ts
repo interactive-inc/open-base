@@ -5,6 +5,7 @@ import {
   entryOf,
   today,
   failureOf,
+  savedEntryOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
 const plain = { today, corrected: null, alreadyCorrected: false }
@@ -22,7 +23,7 @@ test("訂正は同じ通報の同じ種類の記録を一度だけ指す", () =>
   const original = entryOf()
   const correction = entryOf({ corrects_id: original.id })
   expect(
-    WhistleblowingEntryEntity.append(correction, { ...plain, corrected: original }),
+    WhistleblowingEntryEntity.append(correction, { ...plain, corrected: savedEntryOf(original) }),
   ).toBeInstanceOf(WhistleblowingEntryEntity)
   expect(
     failureOf(WhistleblowingEntryEntity.append(correction, { ...plain, corrected: undefined })),
@@ -31,7 +32,7 @@ test("訂正は同じ通報の同じ種類の記録を一度だけ指す", () =>
     failureOf(
       WhistleblowingEntryEntity.append(correction, {
         ...plain,
-        corrected: { ...original, report_id: crypto.randomUUID() },
+        corrected: savedEntryOf({ ...original, report_id: crypto.randomUUID() }),
       }),
     ),
   ).toEqual([NotFoundError, "whistleblowing_correction_not_found"])
@@ -39,7 +40,7 @@ test("訂正は同じ通報の同じ種類の記録を一度だけ指す", () =>
     failureOf(
       WhistleblowingEntryEntity.append(correction, {
         ...plain,
-        corrected: { ...original, kind: "reporter_notice" },
+        corrected: savedEntryOf({ ...original, kind: "reporter_notice" }),
       }),
     ),
   ).toEqual([ConflictError, "whistleblowing_correction_kind_mismatch"])
@@ -47,7 +48,7 @@ test("訂正は同じ通報の同じ種類の記録を一度だけ指す", () =>
     failureOf(
       WhistleblowingEntryEntity.append(correction, {
         ...plain,
-        corrected: original,
+        corrected: savedEntryOf(original),
         alreadyCorrected: true,
       }),
     ),

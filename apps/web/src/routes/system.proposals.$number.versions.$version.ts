@@ -1,5 +1,5 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/api/http/system/system-factory"
@@ -15,7 +15,7 @@ import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interfa
 import { CanReadSystemProposalHistoryService } from "@open-base/core/system/workflow/domain/services/can-read-system-proposal-history.service"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
 
 const canReadSystemProposalHistoryService = new CanReadSystemProposalHistoryService()
 
@@ -89,9 +89,9 @@ export const GET = systemFactory.createHandlers(
     if (assertions instanceof Error) {
       throw new SystemProposalHistoryUnavailableError()
     }
-    const record = createAuditEvent(context.var.uuid(), {
+    const record = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: authentication.accountId,
-      action: SYSTEM_AUDIT_ACTIONS.systemProposalHistoryRead,
+      action: new SystemAuditActionValue({ name: "systemProposalHistoryRead" }).value,
       targetType: "system:proposal",
       targetId: proposal.proposalId,
       outcome: allowed ? "succeeded" : "denied",

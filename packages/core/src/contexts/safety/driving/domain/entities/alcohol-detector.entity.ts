@@ -1,5 +1,6 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
-import { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
+import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
+import { sameJson } from "@open-base/core/lib/utils"
 
 type Props = Readonly<{
   id: string
@@ -29,17 +30,47 @@ export class AlcoholDetectorEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: AlcoholDetectorChangeValue | null,
-    input: AlcoholDetectorChangeValue,
-  ): AlcoholDetectorEntity | ApplicationError {
-    const next = new AlcoholDetectorChangeValue(input)
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: AlcoholDetectorChangeValue): AlcoholDetectorEntity {
+    return new AlcoholDetectorEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      label: command.label,
+      homeBase: command.home_base,
+      status: command.status,
+      reason: command.reason,
+    })
+  }
 
-    if (!previous && (next.status !== "in_use" || next.reason !== null)) {
+  /** 最初の版を記録する。 */
+  static open(command: AlcoholDetectorChangeValue): AlcoholDetectorEntity | ApplicationError {
+    return AlcoholDetectorEntity.advance(null, command)
+  }
+
+  /** この版の次の版を記録する。 */
+  change(command: AlcoholDetectorChangeValue): AlcoholDetectorEntity | ApplicationError {
+    return AlcoholDetectorEntity.advance(this, command)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: AlcoholDetectorChangeValue) {
+    return sameJson(this, AlcoholDetectorEntity.from(command))
+  }
+
+  private static advance(
+    previous: AlcoholDetectorEntity | null,
+    command: AlcoholDetectorChangeValue,
+  ): AlcoholDetectorEntity | ApplicationError {
+    if (!previous && (command.status !== "in_use" || command.reason !== null)) {
       return new ConflictError("alcohol_detector_first_revision_invalid")
     }
 
-    if (previous && next.reason === null) {
+    if (previous && command.reason === null) {
       return new ConflictError("alcohol_detector_reason_required")
     }
 
@@ -47,13 +78,6 @@ export class AlcoholDetectorEntity {
       return new ConflictError("alcohol_detector_retired")
     }
 
-    return new AlcoholDetectorEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      label: next.label,
-      homeBase: next.home_base,
-      status: next.status,
-      reason: next.reason,
-    })
+    return AlcoholDetectorEntity.from(command)
   }
 }

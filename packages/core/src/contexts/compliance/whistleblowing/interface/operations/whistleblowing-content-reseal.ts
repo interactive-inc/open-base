@@ -1,9 +1,6 @@
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  ResealWhistleblowingContent,
-  type WhistleblowingResealActor,
-} from "@open-base/core/compliance/whistleblowing/application/reseal-whistleblowing-content"
+import { ResealWhistleblowingContent } from "@open-base/core/compliance/whistleblowing/application/reseal-whistleblowing-content"
 import { WhistleblowingContentResealAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-content-reseal.adapter"
 
 /**
@@ -30,7 +27,10 @@ export class WhistleblowingContentReseal {
     return this.contents.count(keyId)
   }
 
-  reseal(input: Readonly<{ fromKeyId: number; limit: number }>, actor: WhistleblowingResealActor) {
+  reseal(
+    input: Readonly<{ fromKeyId: number; limit: number }>,
+    actor: Parameters<ResealWhistleblowingContent["execute"]>[0]["actor"],
+  ) {
     return this.operation.execute({ ...input, actor })
   }
 }

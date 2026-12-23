@@ -14,7 +14,7 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { type CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
 import { createUnpublishedEmployeeFixture } from "@tests/company/unpublished-employee.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** 組織の変更要求の ID。 */
 const ORGANIZATION_REQUEST_ID = "a5c0e2d4-7b1f-4c3e-9a8d-2f6b1e0c9d7a"
@@ -37,7 +37,7 @@ const resourceSchema = z.object({
 })
 type Resource = z.infer<typeof resourceSchema>
 const root: Resource = {
-  organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+  organizationId: CompanyOrganizationIdValue.DEFAULT,
   type: "organization-unit",
   id: "0190005f-0000-7000-8000-0e0100000001",
   revision: 1,
@@ -71,7 +71,7 @@ async function fixture() {
     current: CompanyActorValue.restore({
       accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
       employeeId: null,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: ["company:write"],
       permissions: ["org:write"],
     }),
@@ -104,7 +104,7 @@ async function fixture() {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
           "if-match": `"${revision}"`,
           "idempotency-key": key,
         },
@@ -115,7 +115,7 @@ async function fixture() {
   const state = () =>
     database
       .prepare(
-        `SELECT (SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}') AS revision, (SELECT count(*) FROM company_command_receipts) AS receipts, (SELECT count(*) FROM company_resource_revisions) AS resources`,
+        `SELECT (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS revision, (SELECT count(*) FROM company_command_receipts) AS receipts, (SELECT count(*) FROM company_resource_revisions) AS resources`,
       )
       .first()
   return { database, actors, post, state, clock }
@@ -178,7 +178,7 @@ describe("organization command receipts and boundaries", () => {
     f.actors.current = CompanyActorValue.restore({
       accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
       employeeId: null,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: ["company:read"],
     })
     expect((await f.post([root], 0, "root-create")).status).toBe(403)
@@ -326,8 +326,8 @@ describe("organization command receipts and boundaries", () => {
       (SELECT recorded_at FROM company_command_receipts WHERE command_id = 'clocked-root') AS receipt,
       (SELECT recorded_at FROM company_resource_revisions WHERE command_id = 'clocked-root') AS resource,
       (SELECT updated_at FROM company_resource_heads WHERE resource_id = '0190005f-0000-7000-8000-0e0100000001') AS head,
-      (SELECT created_at FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}') AS created,
-      (SELECT updated_at FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}') AS updated`)
+      (SELECT created_at FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS created,
+      (SELECT updated_at FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS updated`)
         .first<{
           receipt: number
           resource: number

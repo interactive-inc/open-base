@@ -6,8 +6,8 @@ import { POST as POST_PROFILE } from "@/routes/company.profile"
 import { POST as POST_ORGANIZATION_CHANGE } from "@/routes/company.organization-changes"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
-import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 /** Companyの公開routeへActorを合成し、両製品で同じHTTP契約を検証する。 */
 export function createCompanyPlaceHttpTestClient(
@@ -15,7 +15,7 @@ export function createCompanyPlaceHttpTestClient(
   actor = CompanyActorValue.restore({
     accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
     employeeId: null,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:read", "company:write"],
     permissions: ["org:write"],
   }),
@@ -38,7 +38,7 @@ export function createCompanyPlaceHttpTestClient(
     .post("/company/organization-changes", ...POST_ORGANIZATION_CHANGE)
   return (props: {
     path: string
-    resources?: ReadonlyArray<ResourceRevisionInput>
+    resources?: ReadonlyArray<CompanyResourceDraft>
     revision?: number
     commandId?: string
     organizationId?: string
@@ -49,7 +49,7 @@ export function createCompanyPlaceHttpTestClient(
         method: props.resources === undefined ? "GET" : "POST",
         headers: {
           "content-type": "application/json",
-          "x-company-organization-id": props.organizationId ?? COMPANY_DEFAULT_ORGANIZATION_ID,
+          "x-company-organization-id": props.organizationId ?? CompanyOrganizationIdValue.DEFAULT,
           "if-match": `"${props.revision ?? 0}"`,
           "idempotency-key": props.commandId ?? `http:${props.revision ?? 0}`,
         },

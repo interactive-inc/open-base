@@ -1,8 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy"
 import type { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
-import type { z } from "zod"
 
 type OperationOptions = Readonly<{ value: SystemAuditDisclosureValue }>
 
@@ -20,10 +18,8 @@ export class SystemAuditDisclosureSqlAdapter {
     })
   }
 
-  field(options: OperationOptions, field: z.output<typeof auditDisclosureFieldSchema>) {
-    const name = auditDisclosureFieldSchema.parse(field)
-
-    return options.value.fields.includes(name) ? sql.raw(name) : sql`NULL`
+  field(options: OperationOptions, field: SystemAuditDisclosureValue["fields"][number]) {
+    return options.value.fields.includes(field) ? sql.raw(field) : sql`NULL`
   }
 
   condition(options: OperationOptions) {
@@ -38,8 +34,6 @@ export class SystemAuditDisclosureSqlAdapter {
       'reasonCode', ${this.field(options, "reason_code")}, 'authorizationJson', ${this.field(options, "authorization_json")},
       'beforeJson', ${this.field(options, "before_json")}, 'afterJson', ${this.field(options, "after_json")}, 'metadataJson', ${this.field(options, "metadata_json")},
       'occurredAtEpochMilliseconds', occurred_at,
-      'redactedFields', json(${JSON.stringify(auditDisclosureFieldSchema.options.filter((field) => !options.value.fields.includes(field)))}))`.as(
-      "snapshot_json",
-    )
+      'redactedFields', json(${JSON.stringify(options.value.redactedFields)}))`.as("snapshot_json")
   }
 }

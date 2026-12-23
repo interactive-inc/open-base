@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { DrivingLogRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-log.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
+import { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
 
 type Deps = Readonly<{
   logsRepository: DrivingLogRepository
@@ -42,18 +43,14 @@ export class RecordDrivingLog {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "isEmployeeRegistered",
-      "isVehicleRegistered",
-      "today",
-      "now",
-    ])
+    const command = new DrivingLogChangeValue(
+      omitKeys(props, ["key", "isEmployeeRegistered", "isVehicleRegistered", "today", "now"]),
+    )
 
     const loaded = await this.deps.logsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, change)
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -62,10 +59,14 @@ export class RecordDrivingLog {
       return new ConflictError("catalog_write_conflict")
     }
 
-    const log = DrivingLogEntity.change(loaded.state?.log ?? null, change, {
+    const context = {
       today: props.today,
       now: props.now,
-    })
+    }
+
+    const log = loaded.state
+      ? loaded.state.change(command, context)
+      : DrivingLogEntity.open(command, context)
 
     if (log instanceof ApplicationError) {
       return log

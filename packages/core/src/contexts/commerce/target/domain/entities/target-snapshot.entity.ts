@@ -1,31 +1,16 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { z } from "zod"
+import type { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import type { TargetOutlookValue } from "@open-base/core/commerce/target/domain/values/target-outlook.value"
 import type { TargetSnapshotRequestValue } from "@open-base/core/commerce/target/domain/values/target-snapshot-request.value"
-import {
-  type TargetOutlook,
-  targetOutlookRules,
-} from "@open-base/core/commerce/target/lib/target-outlook-rules"
-import { TargetVisibilityService } from "@open-base/core/commerce/target/domain/services/target-visibility.service"
 
 /** 写しを取った人の従業員。 */
 const takenBySchema = z.uuid()
 
-/** 写す目標の最新の版のうち、写せるかの判断に使う項目。 */
-type SnapshotTarget = Readonly<{
-  id: string
-  created_by: string
-  owner_id: string
-  status: "active" | "cancelled"
-}>
-
 type Props = Readonly<{
-  id: string
-  targetId: string
-  targetRevision: number
-  expectedRevision: 0
+  request: TargetSnapshotRequestValue
   takenBy: string
-  outlook: TargetOutlook
-  reason: string | undefined
+  outlook: TargetOutlookValue
 }>
 
 /**
@@ -33,58 +18,70 @@ type Props = Readonly<{
  * 写せるのは、有効な目標を管理できる人が、目標の最新の版を指定したときだけ。
  */
 export class TargetSnapshotEntity {
-  readonly id
-  readonly targetId
-  readonly targetRevision
-  readonly expectedRevision
+  readonly request
   readonly takenBy
   readonly outlook
-  readonly reason
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.targetId = props.targetId
-    this.targetRevision = props.targetRevision
-    this.expectedRevision = props.expectedRevision
-    this.takenBy = props.takenBy
+  constructor(props: Props) {
+    this.request = props.request
+    this.takenBy = takenBySchema.parse(props.takenBy)
     this.outlook = props.outlook
-    this.reason = props.reason
     Object.freeze(this)
   }
 
   static take(
     request: TargetSnapshotRequestValue,
-    context: Readonly<{
-      employeeId: string
-      target: Readonly<{ revision: number; record: SnapshotTarget }>
-      outlook: TargetOutlook
-    }>,
-  ): TargetSnapshotEntity | ConflictError {
-    if (context.target.record.status !== "active") {
+    context: Readonly<{ employeeId: string; target: TargetEntity; outlook: TargetOutlookValue }>,
+  ) {
+    if (context.target.status !== "active") {
       return new ConflictError("target_cancelled")
     }
 
-    if (!new TargetVisibilityService().canManageTarget(context.target.record, context.employeeId)) {
+    if (!context.target.isManagedBy(context.employeeId)) {
       return new ConflictError("target_manager_required")
     }
 
     if (
-      request.target_id !== context.target.record.id ||
+      request.target_id !== context.target.id ||
       request.target_revision !== context.target.revision ||
-      context.outlook.target.id !== context.target.record.id ||
+      context.outlook.target.id !== context.target.id ||
       context.outlook.target.revision !== context.target.revision
     ) {
       return new ConflictError("target_revision_conflict")
     }
 
     return new TargetSnapshotEntity({
-      id: request.id,
-      targetId: request.target_id,
-      targetRevision: request.target_revision,
-      expectedRevision: 0,
-      takenBy: takenBySchema.parse(context.employeeId),
-      outlook: targetOutlookRules.schema.parse(context.outlook),
-      reason: request.reason,
+      request,
+      takenBy: context.employeeId,
+      outlook: context.outlook,
     })
+  }
+
+  get id() {
+    return this.request.id
+  }
+
+  /** 一度だけ記録するので、いつも最初の版になる。 */
+  get revision() {
+    return 1
+  }
+
+  /** 写しの時点の見通しと、今の実績を比べる。写しの内容は読み直さず、写しに残した値だけを使う。 */
+  compareWith(current: Pick<TargetOutlookValue, "actual">) {
+    return {
+      snapshot_id: this.id,
+      /** 写しを取った時刻。 */
+      as_of: this.outlook.as_of,
+      target_revision: this.outlook.target.revision,
+      probability_revision: this.outlook.probability.revision,
+      /** 写しの時点の見込み、実績、その合計。 */
+      forecast_yen: this.outlook.forecast.total_yen,
+      actual_yen_then: this.outlook.actual.total_yen,
+      projected_yen: this.outlook.projected_yen,
+      /** 今の実績。 */
+      actual_yen_now: current.actual.total_yen,
+      /** 今の実績から写しの時点の見通しを引いた額。負なら見通しに届いていない。 */
+      difference_yen: current.actual.total_yen - this.outlook.projected_yen,
+    }
   }
 }

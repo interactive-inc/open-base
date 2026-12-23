@@ -1,9 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
-import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/lib/read-organization-workforce-state"
+import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-state"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
-import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import {
   CompanyConflictError,
   CompanyUnavailableError,
@@ -27,11 +24,9 @@ export class ReadCanonicalOrganizationState {
       return new CompanyUnexpectedError("会社営業日を解決できません", { cause: businessDate })
     }
 
-    const result = await new ReadOrganizationWorkforceState({
-      organization: new ReadOrganizationUnits(this.c),
-      workforce: new ReadOrganizationWorkforceSnapshot(this.c),
-      reporting: new CompanyReportingRelationsReadAdapter(this.c),
-    }).execute({ asOf: CalendarDateValue.restore(businessDate) })
+    const result = await new ReadOrganizationWorkforceState(this.c).execute({
+      asOf: CalendarDateValue.restore(businessDate),
+    })
 
     if (result.kind === "unavailable") {
       return new CompanyUnavailableError(

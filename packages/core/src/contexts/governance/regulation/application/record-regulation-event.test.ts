@@ -5,11 +5,8 @@ import { RegulationRepository } from "@open-base/core/governance/regulation/infr
 import { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
 import { expect, test } from "vitest"
 import { RecordRegulationEvent } from "@open-base/core/governance/regulation/application/record-regulation-event"
-import type {
-  PlannedRegulationEvent,
-  RegulationEvent,
-} from "@open-base/core/governance/regulation/lib/regulation-event-rules"
-import type { RegulationSnapshot } from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
+import { RegulationEventEntity } from "@open-base/core/governance/regulation/domain/entities/regulation-event.entity"
+import type { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 import {
   establishedOf,
   owner,
@@ -17,17 +14,18 @@ import {
 
 const { established } = establishedOf()
 const today = "2028-03-10"
+const now = new Date("2028-03-10T00:00:00.000Z")
 
 function fake(
   state: {
-    head?: RegulationSnapshot | null
-    replay?: RegulationEvent | null
+    head?: RegulationEntity | null
+    replay?: RegulationEventEntity | null
     recipient?: string | null
     changed?: boolean
   } = {},
 ) {
   const saved: Array<{
-    event: PlannedRegulationEvent
+    event: RegulationEventEntity
     head: number
     reminder: Readonly<{ title: string; accountId: string }> | null
   }> = []
@@ -42,7 +40,7 @@ function fake(
       list: async () => [],
       replay: async () => state.replay ?? null,
       save: async (
-        event: PlannedRegulationEvent,
+        event: RegulationEventEntity,
         head: number,
         _key: string,
         reminder: Readonly<{ title: string; accountId: string }> | null,
@@ -51,7 +49,7 @@ function fake(
           return new ConflictError("regulation_changed")
         }
         saved.push({ event, head, reminder })
-        return { ...event, recorded_at: "2028-03-10T00:00:00.000Z" }
+        return event
       },
     }),
   }
@@ -76,6 +74,7 @@ test("周知は読んだ最新の版の番号を前提に保存し、通知を�
     method: "posting",
     note: null,
     today,
+    now,
     key: "key",
   })
   expect(result).toMatchObject({ kind: "notified", revision: 2, method: "posting" })
@@ -90,15 +89,16 @@ test("知らせる記録は担当者のアカウントへの通知を同じバ�
       regulationId: established.id,
       ...remind,
       today,
+      now,
       key: "key",
     }),
   ).toMatchObject({ kind: "reminded", employee_id: owner })
-  expect(saved[0]!.reminder).toEqual({ title: established.title, accountId: "account" })
+  expect(saved[0]!.reminder).toEqual({ title: established.version.title, accountId: "account" })
   const missing = fake({ recipient: null })
   const regulationRenewalOwnerUnavailable = await new RecordRegulationEvent(unitContext, {
     ...missing.context,
     ...missing.dependencies,
-  }).execute({ regulationId: established.id, ...remind, today, key: "key" })
+  }).execute({ regulationId: established.id, ...remind, today, now, key: "key" })
   expect(regulationRenewalOwnerUnavailable).toBeInstanceOf(ConflictError)
   expect(regulationRenewalOwnerUnavailable).toMatchObject({
     code: "regulation_renewal_owner_unavailable",
@@ -113,7 +113,7 @@ test("同じ鍵の再送は保存済みの記録を返し、違う手続きは�
     occurred_on: "2027-03-28",
     note: null,
   }
-  const prior: RegulationEvent = {
+  const prior = new RegulationEventEntity({
     id: crypto.randomUUID(),
     regulation_id: established.id,
     revision: 2,
@@ -124,13 +124,13 @@ test("同じ鍵の再送は保存済みの記録を返し、違う手続きは�
     employee_id: null,
     retracts_id: null,
     recorded_at: "2027-03-28T00:00:00.000Z",
-  }
+  })
   const replayed = fake({ replay: prior })
   expect(
     await new RecordRegulationEvent(unitContext, {
       ...replayed.context,
       ...replayed.dependencies,
-    }).execute({ regulationId: established.id, ...notice, today, key: "key" }),
+    }).execute({ regulationId: established.id, ...notice, today, now, key: "key" }),
   ).toEqual(prior)
   const idempotencyKeyReused = await new RecordRegulationEvent(unitContext, {
     ...replayed.context,
@@ -140,6 +140,7 @@ test("同じ鍵の再送は保存済みの記録を返し、違う手続きは�
     ...notice,
     occurred_on: "2027-03-29",
     today,
+    now,
     key: "key",
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
@@ -148,14 +149,14 @@ test("同じ鍵の再送は保存済みの記録を返し、違う手続きは�
   const regulationNotFound = await new RecordRegulationEvent(unitContext, {
     ...missing.context,
     ...missing.dependencies,
-  }).execute({ regulationId: established.id, ...notice, today, key: "key" })
+  }).execute({ regulationId: established.id, ...notice, today, now, key: "key" })
   expect(regulationNotFound).toBeInstanceOf(NotFoundError)
   expect(regulationNotFound).toMatchObject({ code: "regulation_not_found" })
   const changed = fake({ changed: true })
   const regulationChanged = await new RecordRegulationEvent(unitContext, {
     ...changed.context,
     ...changed.dependencies,
-  }).execute({ regulationId: established.id, ...notice, today, key: "key" })
+  }).execute({ regulationId: established.id, ...notice, today, now, key: "key" })
   expect(regulationChanged).toBeInstanceOf(ConflictError)
   expect(regulationChanged).toMatchObject({ code: "regulation_changed" })
 })

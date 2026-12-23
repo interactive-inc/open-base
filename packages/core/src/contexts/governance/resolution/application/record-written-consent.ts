@@ -1,7 +1,8 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
 import type { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
-import { calendarDate, omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { calendarDate, sameJson } from "@open-base/core/lib/utils"
+import { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
 
@@ -43,13 +44,25 @@ export class RecordWrittenConsent {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "now", "timeZone", "decidedByHuman"])
+    const command = new WrittenConsentValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      written_resolution_id: props.written_resolution_id,
+      proposal_revision: props.proposal_revision,
+      target_id: props.target_id,
+      kind: props.kind,
+      declared_at: props.declared_at,
+      form: props.form,
+      document: props.document,
+      note: props.note,
+    })
+
     const timeZone = props.timeZone
     const loaded = await this.deps.consentsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 

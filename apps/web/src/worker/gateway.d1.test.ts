@@ -4,7 +4,7 @@ import { createSystemExternalAccessToken } from "@tests/system/create-system-ext
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { gateway } from "./gateway"
-import type { Environment } from "./access"
+import type { Environment } from "./environment"
 
 const origin = "https://base.localhost"
 const issuer = "https://identity.example.com"

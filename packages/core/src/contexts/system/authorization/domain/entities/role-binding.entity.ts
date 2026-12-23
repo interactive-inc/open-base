@@ -1,33 +1,31 @@
-import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { type IamRoleId, iamRoleIdSchema } from "@open-base/core/system/authorization/lib/iam-role"
+import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { IamRoleId } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { InvalidRoleBindingError } from "@open-base/core/system/authorization/domain/errors"
-import {
-  type RoleBindingId,
-  type RoleBindingResource,
-  roleBindingIdSchema,
-  roleBindingResourceSchema,
-} from "@open-base/core/system/authorization/lib/role-binding"
+import { RoleBindingResourceValue } from "@open-base/core/system/authorization/domain/values/role-binding-resource.value"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 const propsSchema = z
   .object({
-    id: roleBindingIdSchema,
+    id: z.uuid().brand<"RoleBindingId">(),
     accountId: zAccountId,
-    roleId: iamRoleIdSchema,
-    resource: roleBindingResourceSchema.nullable(),
+    roleId: z.uuid().brand<"IamRoleId">(),
+    resource: z.record(z.string(), z.unknown()).nullable(),
     createdAt: z.date(),
     revokedAt: z.date().nullable(),
   })
   .strict()
 
-type Props = z.output<typeof propsSchema>
+type Props = Omit<z.output<typeof propsSchema>, "resource"> &
+  Readonly<{ resource: RoleBindingResourceValue | null }>
 
 /** AccountへRoleをglobalまたはopaque resource単位で関連付けるSystem binding。 */
 export class RoleBindingEntity {
-  readonly id: RoleBindingId
+  readonly id: Props["id"]
   readonly accountId: AccountId
   readonly roleId: IamRoleId
-  readonly resource: RoleBindingResource | null
+  readonly resource: RoleBindingResourceValue | null
   readonly #createdAtEpochMilliseconds: number
   readonly #revokedAtEpochMilliseconds: number | null
 
@@ -35,12 +33,7 @@ export class RoleBindingEntity {
     this.id = props.id
     this.accountId = props.accountId
     this.roleId = props.roleId
-
-    this.resource =
-      props.resource === null
-        ? null
-        : Object.freeze({ type: props.resource.type, id: props.resource.id })
-
+    this.resource = props.resource
     this.#createdAtEpochMilliseconds = props.createdAt.getTime()
     this.#revokedAtEpochMilliseconds = props.revokedAt?.getTime() ?? null
     Object.freeze(this)
@@ -53,6 +46,13 @@ export class RoleBindingEntity {
       return new InvalidRoleBindingError("invalid_shape", parsed.error)
     }
 
+    const resource =
+      parsed.data.resource === null ? null : RoleBindingResourceValue.create(parsed.data.resource)
+
+    if (resource instanceof Error) {
+      return new InvalidRoleBindingError("invalid_shape", resource)
+    }
+
     if (
       parsed.data.revokedAt !== null &&
       parsed.data.revokedAt.getTime() < parsed.data.createdAt.getTime()
@@ -60,7 +60,7 @@ export class RoleBindingEntity {
       return new InvalidRoleBindingError("revocation_before_creation")
     }
 
-    return new RoleBindingEntity(parsed.data)
+    return new RoleBindingEntity({ ...parsed.data, resource })
   }
 
   get createdAt(): Date {
@@ -84,7 +84,7 @@ export class RoleBindingEntity {
     )
   }
 
-  appliesTo(resource: RoleBindingResource | null): boolean {
+  appliesTo(resource: Readonly<{ type: string; id: string }> | null): boolean {
     if (this.resource === null) {
       return true
     }
@@ -93,6 +93,6 @@ export class RoleBindingEntity {
       return false
     }
 
-    return this.resource.type === resource.type && this.resource.id === resource.id
+    return this.resource.equals(resource)
   }
 }

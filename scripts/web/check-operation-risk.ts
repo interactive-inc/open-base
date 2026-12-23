@@ -3,7 +3,7 @@
  *
  *   pnpm run lint:operation-risk
  *
- * 宣言の欠けと余りは `operation-risk.catalog.ts` の `satisfies Record<RouteOperation, ...>` が
+ * 宣言の欠けと余りは `operation-risk.catalog.ts` の `satisfies Record<keyof typeof routeOperations, ...>` が
  * 型検査で落とす。ここでは型で表せない一致を見る。
  *
  * - 機能の `slug` の一覧が `.docs/features` と一致し、宣言した操作の最も高い段階が機能文書の
@@ -24,17 +24,11 @@ import { basename, resolve } from "node:path"
 import ts from "typescript"
 import { routeFiles, routeUrls } from "./flat-routes"
 import { parseMethodDeclarations } from "./check-route-authorization"
-import {
-  FEATURE_SLUGS,
-  operationRiskCatalog,
-  type OperationRiskEntry,
-} from "@/api/http/risk/operation-risk.catalog"
+import { featureSlugs } from "@/api/http/risk/feature-slugs"
+import type { OperationRiskEntry } from "@/api/http/risk/operation-risk-entry"
+import { operationRiskCatalog } from "@/api/http/risk/operation-risk.catalog"
 import { routeOperations } from "@/api/route-operations"
-import {
-  type RiskLevel,
-  RISK_LEVELS,
-  RISK_LEVEL_LABELS,
-} from "@open-base/core/system/authorization/lib/operation-risk"
+import { RiskLevelValue } from "@open-base/core/system/authorization/domain/values/risk-level.value"
 
 const ROOT = resolve(import.meta.dirname, "../..")
 const ROUTES = resolve(ROOT, "apps/web/src/routes")
@@ -52,14 +46,16 @@ export type OperationRiskInput = Readonly<{
   operations: Readonly<Record<string, string>>
   featureSlugs: ReadonlyArray<string>
   /** 機能文書の `slug` と `risk`。 */
-  features: ReadonlyMap<string, RiskLevel>
+  features: ReadonlyMap<string, RiskLevelValue["name"]>
   /** 公開する操作の handler 本体。 */
   handlers: ReadonlyMap<string, string>
   /** 申請番号でSystemの承認を確かめる業務の処理の名前。 */
   approvalApplications: ReadonlyArray<string>
 }>
 
-const rank = (level: RiskLevel) => RISK_LEVELS.indexOf(level)
+const isAtLeast = (level: RiskLevelValue["name"], floor: RiskLevelValue["name"]) =>
+  new RiskLevelValue({ name: level }).isAtLeast(floor)
+const labelOf = (level: RiskLevelValue["name"]) => new RiskLevelValue({ name: level }).label
 const levelsOf = (entry: CheckedOperationRiskEntry) => [
   entry.level,
   ...(entry.variants ?? []).map((variant) => variant.level),
@@ -90,10 +86,10 @@ export function inspectOperationRisk(input: OperationRiskInput): OperationRiskVi
   const documented = [...input.features.keys()].sort()
   const declared = [...input.featureSlugs].sort()
   if (JSON.stringify(documented) !== JSON.stringify(declared)) {
-    report("FEATURE_SLUGS", "機能の一覧が .docs/features の slug と一致しません")
+    report("featureSlugs", "機能の一覧が .docs/features の slug と一致しません")
   }
 
-  const highest = new Map<string, RiskLevel>()
+  const highest = new Map<string, RiskLevelValue["name"]>()
   for (const [operation, entry] of Object.entries(input.catalog)) {
     const authorization = input.operations[operation]
     const method = operation.slice(0, operation.indexOf(" "))
@@ -114,7 +110,7 @@ export function inspectOperationRisk(input: OperationRiskInput): OperationRiskVi
       report(operation, "認証の前に到達する重大の書き込みは資格を検証する操作に限ります")
     }
     for (const variant of entry.variants ?? []) {
-      if (rank(variant.level) < rank(entry.level)) {
+      if (!isAtLeast(variant.level, entry.level)) {
         report(operation, "variants は宣言した段階より低くできません")
       }
       if (Object.keys(variant.match).length === 0) {
@@ -124,7 +120,7 @@ export function inspectOperationRisk(input: OperationRiskInput): OperationRiskVi
     if (entry.feature !== null) {
       for (const level of levelsOf(entry)) {
         const current = highest.get(entry.feature)
-        if (current === undefined || rank(level) > rank(current)) {
+        if (current === undefined || isAtLeast(level, current)) {
           highest.set(entry.feature, level)
         }
       }
@@ -157,32 +153,26 @@ export function inspectOperationRisk(input: OperationRiskInput): OperationRiskVi
     if (documentedLevel !== undefined && documentedLevel !== level) {
       report(
         feature,
-        `宣言した操作の最も高い段階（${RISK_LEVEL_LABELS[level]}）が機能文書の危険度（${RISK_LEVEL_LABELS[documentedLevel]}）と一致しません`,
+        `宣言した操作の最も高い段階（${labelOf(level)}）が機能文書の危険度（${labelOf(documentedLevel)}）と一致しません`,
       )
     }
   }
   return violations
 }
 
-function readFeatures(): Map<string, RiskLevel> {
-  const byLabel = new Map(
-    Object.entries(RISK_LEVEL_LABELS).map(([level, label]) => [
-      label as string,
-      level as RiskLevel,
-    ]),
-  )
-  const features = new Map<string, RiskLevel>()
+function readFeatures(): Map<string, RiskLevelValue["name"]> {
+  const features = new Map<string, RiskLevelValue["name"]>()
   for (const file of globSync("*/*.md", { cwd: FEATURES })) {
     if (basename(file) === "index.md") {
       continue
     }
     const source = readFileSync(resolve(FEATURES, file), "utf8")
     const slug = source.match(/^slug:\s*(\S+)$/m)?.[1]
-    const risk = byLabel.get(source.match(/^risk:\s*(\S+)$/m)?.[1] ?? "")
-    if (slug === undefined || risk === undefined) {
+    const risk = RiskLevelValue.fromLabel(source.match(/^risk:\s*(\S+)$/m)?.[1] ?? "")
+    if (slug === undefined || risk === null) {
       throw new Error(`${file} の Front Matter に slug と risk がありません`)
     }
-    features.set(slug, risk)
+    features.set(slug, risk.name)
   }
   return features
 }
@@ -208,7 +198,7 @@ function readLowRiskContexts(): Set<string> {
   const contexts = new Set<string>()
   for (const file of globSync("*/*.md", { cwd: FEATURES })) {
     const source = readFileSync(resolve(FEATURES, file), "utf8")
-    if (source.match(/^risk:\s*(\S+)$/m)?.[1] !== RISK_LEVEL_LABELS.low) {
+    if (source.match(/^risk:\s*(\S+)$/m)?.[1] !== labelOf("low")) {
       continue
     }
     for (const context of (source.match(/^context:\s*(.+)$/m)?.[1] ?? "").split(",")) {
@@ -325,7 +315,7 @@ export function collectOperationRiskViolations(): OperationRiskViolation[] {
   const operations = inspectOperationRisk({
     catalog: operationRiskCatalog,
     operations: routeOperations,
-    featureSlugs: FEATURE_SLUGS,
+    featureSlugs,
     features: readFeatures(),
     handlers: readHandlers(),
     approvalApplications: readApprovalApplications(),

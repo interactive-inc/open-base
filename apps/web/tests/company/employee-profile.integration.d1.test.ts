@@ -1,6 +1,6 @@
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import * as employeeText from "@open-base/core/company/kernel/lib/employee-text"
+import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { POST as POST_PEOPLE } from "@/routes/company.people"
@@ -11,9 +11,9 @@ import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { employeeProfileVersionSchema } from "@open-base/core/company/change/lib/employee-profile-version"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ReadEmployeeProfileSnapshot } from "@open-base/core/company/workforce/interface/queries/read-employee-profile-snapshot"
@@ -22,13 +22,19 @@ import { GET as GET_PHONE, PUT as PUT_PHONE } from "@/routes/company.my-profile"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const employeeId = "ac40a5a7-eb38-4dde-bd13-dfc0a5613148"
 const responseSchema = z.object({
   name: z.string(),
   phone: z.string().nullable(),
-  profile: employeeProfileVersionSchema.nullable(),
+  profile: z
+    .strictObject({
+      employeeId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+      organizationRevision: z.number().int().nonnegative(),
+      personRevision: z.number().int().positive(),
+      effectiveOn: z.string().date(),
+    })
+    .nullable(),
 })
 
 async function fixture() {
@@ -42,7 +48,7 @@ async function fixture() {
   const actor = CompanyActorValue.restore({
     accountId: "e419466c-18a7-4fec-a665-7bf591769bf4",
     employeeId,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: [],
     permissions: ["employee:read", "employee:write:basic"],
   })
@@ -85,7 +91,7 @@ async function fixture() {
     recordedAt: 0,
     resources: [
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "person",
         id: "person:profile",
         revision: 1,
@@ -99,7 +105,7 @@ async function fixture() {
         },
       },
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "employee",
         id: employeeId,
         revision: 1,
@@ -109,7 +115,7 @@ async function fixture() {
         attributes: { personId: "person:profile", employeeCode: "PROFILE-001" },
       },
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "employment",
         id: "5b1c2d3e-4f50-4a61-8b72-9c8d7e6f5a41",
         revision: 1,
@@ -119,7 +125,7 @@ async function fixture() {
         attributes: { employeeId, status: "ACTIVE", employmentType: "FULL_TIME" },
       },
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "account-employee-link",
         id: "5b1c2d3e-4f50-4a61-8b72-9c8d7e6f5a42",
         revision: 1,
@@ -139,8 +145,8 @@ async function fixture() {
   await execSql(
     database,
     `INSERT INTO company_account_profiles (organization_id, account_id, display_name, created_at, updated_at)
-      VALUES ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'e419466c-18a7-4fec-a665-7bf591769bf4', 'Example Person', 0, 0),
-      ('${COMPANY_DEFAULT_ORGANIZATION_ID}', '2ccf9e1e-fbf0-4aae-a773-d07276461938', 'Unlinked Person', 0, 0);`,
+      VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 'e419466c-18a7-4fec-a665-7bf591769bf4', 'Example Person', 0, 0),
+      ('${CompanyOrganizationIdValue.DEFAULT}', '2ccf9e1e-fbf0-4aae-a773-d07276461938', 'Unlinked Person', 0, 0);`,
   )
   const read = (path = "/company/my-profile") => app.request(path, {}, environment)
   const version = async () => {
@@ -171,7 +177,7 @@ async function fixture() {
       .prepare(`SELECT
     (SELECT count(*) FROM company_resource_revisions WHERE resource_type = 'person') AS revisions,
     (SELECT count(*) FROM company_command_receipts) AS receipts,
-    (SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}') AS organization_revision`)
+    (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS organization_revision`)
       .first<{ revisions: number; receipts: number; organization_revision: number }>()
   const rows = () =>
     database
@@ -222,7 +228,7 @@ describe("employee profile writes share the public Person history", () => {
       { account_id: "e419466c-18a7-4fec-a665-7bf591769bf4", display_name: "Changed Person" },
     ])
     const history = await new RevisionFixture({ database: context.database }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["person"],
       effectiveOn: CalendarDateValue.restore("2026-06-01"),
     })
@@ -308,7 +314,7 @@ describe("employee profile writes share the public Person history", () => {
     context.actors.current = CompanyActorValue.restore({
       accountId: "e419466c-18a7-4fec-a665-7bf591769bf4",
       employeeId,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: [],
     })
     expect(
@@ -430,7 +436,7 @@ describe("employee profile writes share the public Person history", () => {
       recordedAt: context.clock.now.getTime(),
       resources: [
         {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "person",
           id: "person:profile",
           revision: 2,
@@ -484,7 +490,7 @@ describe("employee profile writes share the public Person history", () => {
       recordedAt: context.clock.now.getTime(),
       resources: [
         {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "person",
           id: "person:profile",
           revision: 2,
@@ -520,7 +526,7 @@ describe("employee profile writes share the public Person history", () => {
     const scheduled = await new RevisionFixture({
       database: context.database,
     }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["person"],
       effectiveOn: CalendarDateValue.restore("2026-07-01"),
     })
@@ -537,7 +543,7 @@ describe("employee profile writes share the public Person history", () => {
     context.actors.current = CompanyActorValue.restore({
       accountId: "e419466c-18a7-4fec-a665-7bf591769bf4",
       employeeId: "f16bf60f-1a1b-4eaf-96be-b9006f755c00",
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: [],
     })
     expect(responseSchema.parse(await (await context.read()).json())).toEqual({
@@ -612,7 +618,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
           }),
       resources: [
         {
-          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "person",
           id: "person:profile",
           revision: props.revision,
@@ -640,7 +646,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
     const canonical = await new RevisionFixture({
       database: context.database,
     }).findMany({
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
       types: ["person"],
       effectiveOn: CalendarDateValue.restore((await context.version()).effectiveOn),
     })
@@ -655,7 +661,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
     const directoryEntry = await new CompanyEmployeeDirectory({
       ...createContext(context.database, () => context.clock.now),
       env: context.environment,
-    }).findById(restoreOpaqueWorkforceId("employee", employeeId))
+    }).findById(WorkforceIdValue.restoreOpaque("employee", employeeId))
     if (directoryEntry === null || directoryEntry instanceof Error) {
       throw new Error("failed to read the employee directory", { cause: directoryEntry })
     }
@@ -836,7 +842,7 @@ for (const character of ["\n", "\t", "\u007f"]) {
     context.actors.current = CompanyActorValue.restore({
       accountId: context.actor.accountId,
       employeeId,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: [],
       permissions: [],
     })
@@ -885,7 +891,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
     recordedAt: context.clock.now.getTime(),
     resources: [
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "person",
         id: "person:other",
         revision: 1,
@@ -895,7 +901,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         attributes: { officialName: "Other Person", phone: "010-2000-2000" },
       },
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "employee",
         id: otherEmployeeId,
         revision: 1,
@@ -905,7 +911,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         attributes: { personId: "person:other", employeeCode: "OTHER-002" },
       },
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "employment",
         id: "ca3c67d9-3a55-4e12-8d22-3cdce0bd86d2",
         revision: 1,
@@ -915,7 +921,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         attributes: { employeeId: otherEmployeeId, status: "ACTIVE", employmentType: "FULL_TIME" },
       },
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "organization-unit",
         id: "ef423e42-6eba-48db-8587-41b2505874cd",
         revision: 1,
@@ -931,7 +937,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         },
       },
       {
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "assignment",
         id: "6bca3222-3a4f-4c18-a680-788a9026cb47",
         revision: 1,
@@ -965,7 +971,9 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
   }
   const profile = await context.version()
   // 過去の緩い入力検証で保存された状態を、実際の保存経路で準備する。
-  const oldValidation = vi.spyOn(employeeText, "isCanonicalEmployeeText").mockReturnValue(true)
+  const oldValidation = vi
+    .spyOn(EmployeeTextValue.prototype, "isCanonical", "get")
+    .mockReturnValue(true)
   try {
     expect((await context.write({ phone: "010\n12345678", profile })).status).toBe(200)
   } finally {
@@ -975,7 +983,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
   context.actors.current = CompanyActorValue.restore({
     accountId: context.actor.accountId,
     employeeId: null,
-    organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+    organizationIds: [CompanyOrganizationIdValue.DEFAULT],
     capabilities: ["company:workforce:update"],
     permissions: [],
   })
@@ -985,7 +993,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
         "if-match": JSON.stringify(profile.organizationRevision + 1),
         "idempotency-key": "repair-profile",
       },
@@ -993,7 +1001,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
         reason: "Confirmed corrected phone",
         resources: [
           {
-            organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+            organizationId: CompanyOrganizationIdValue.DEFAULT,
             type: "person",
             id: "person:profile",
             revision: 3,

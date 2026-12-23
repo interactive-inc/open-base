@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 import { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
 
 type Deps = Readonly<{
@@ -59,16 +59,28 @@ export class RecordContact {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "isOwnerKnown"])
+    const command = new ContactChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      owner: props.owner,
+      channel: props.channel,
+      purpose: props.purpose,
+      valid_from: props.valid_from,
+      valid_until: props.valid_until,
+      marketing_email: props.marketing_email,
+      status: props.status,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.contactsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, command)
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.version.equals(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const contact = ContactEntity.change(loaded.latest, command)
+    const contact = loaded.latest ? loaded.latest.change(command) : ContactEntity.open(command)
 
     if (contact instanceof ApplicationError) {
       return contact

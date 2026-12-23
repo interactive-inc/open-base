@@ -1,26 +1,52 @@
-import {
-  UnavailableError,
-  ApplicationError,
-  NotFoundError,
-  UnprocessableError,
-} from "@open-base/core/lib/errors"
+import { UnavailableError, ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompileRecordSearch } from "@open-base/core/app/collection/interface/queries/compile-record-search"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
-import { appSearch } from "@open-base/core/app/collection/interface/queries/app-search"
-import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { AppDefinitionValue } from "@open-base/core/app/collection/domain/values/app-definition.value"
+import { RecordValuesValue } from "@open-base/core/app/collection/domain/values/record-values.value"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-actor.value"
 import {
   collectionEvents,
   collectionPublications,
   collectionVersions,
 } from "@open-base/core/database/schema/app/collection"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { sql } from "drizzle-orm"
+import { sql, type SQL } from "drizzle-orm"
 
 type Props = Readonly<{
-  query: unknown
-  extensionSource?: string | undefined
+  query: Readonly<{
+    appId: string
+    collectionId: string
+    standard?:
+      | Readonly<{
+          orderByName?: "asc" | "desc" | undefined
+          name?: string | undefined
+          status?: "active" | "inactive" | undefined
+        }>
+      | undefined
+    references?:
+      | readonly Readonly<{
+          field: string
+          display: string
+          contains?: string | undefined
+          order?: "asc" | "desc" | undefined
+        }>[]
+      | undefined
+    occupancy?:
+      | Readonly<{ collectionId: string; field: string; occupied?: boolean | undefined }>
+      | undefined
+    recordId?: string | undefined
+    state: "active" | "closed" | "void"
+    filters: readonly Readonly<{
+      field: string
+      operator: "eq" | "contains" | "gte" | "lte" | "missing" | "cleared"
+      value?: string | number | boolean | undefined
+    }>[]
+    sort?: Readonly<{ field: string; direction: "asc" | "desc" }> | undefined
+    limit: number
+    offset: number
+  }>
+  extensionSource?: SQL | undefined
   observeSearch?: (measurement: {
     rowsRead: number
     rowsWritten: number
@@ -54,31 +80,23 @@ export class SearchRecords {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    const parsed = appSearch.safeParse(props.query)
-
-    if (!parsed.success) {
-      return new UnprocessableError("", "invalid")
-    }
-
-    const query = parsed.data
-
     const publication = await toD1Statement(
       this.c.env.DB,
       sql`SELECT p.version,d.definition_json,(SELECT max(sequence) FROM ${collectionEvents} e WHERE e.organization_id=p.organization_id AND e.app_id=p.app_id) AS sequence FROM ${collectionPublications} p JOIN ${collectionVersions} d USING(organization_id,app_id,version)
- WHERE p.organization_id=${props.actor.organizationId} AND p.app_id=${query.appId} ORDER BY p.version DESC LIMIT 1`,
+ WHERE p.organization_id=${props.actor.organizationId} AND p.app_id=${props.query.appId} ORDER BY p.version DESC LIMIT 1`,
     ).first<{ version: number; definition_json: string; sequence: number }>()
 
     if (!publication) {
       return new NotFoundError("app_not_found")
     }
 
-    const definition = collectionRules.appDefinition.parse(JSON.parse(publication.definition_json))
+    const definition = AppDefinitionValue.restore(publication.definition_json)
 
     const prepared = new CompileRecordSearch({
       actor: props.actor,
       employeeDate: props.employeeDate,
       extensionSource: props.extensionSource,
-    }).execute({ query, definition, version: publication.version })
+    }).execute({ query: props.query, definition, version: publication.version })
 
     if (prepared instanceof ApplicationError) {
       return prepared
@@ -99,20 +117,20 @@ export class SearchRecords {
     const result = {
       version: publication.version,
       fields: [...prepared.fields.values()],
-      nextOffset: rows.length > query.limit ? query.offset + query.limit : null,
-      records: rows.slice(0, query.limit).map((row) => ({
+      nextOffset: rows.length > props.query.limit ? props.query.offset + props.query.limit : null,
+      records: rows.slice(0, props.query.limit).map((row) => ({
         recordId: row.record_id,
         ...(row.standard ? { standard: JSON.parse(row.standard) } : {}),
-        ...(query.references ? { references: JSON.parse(row.expanded) } : {}),
-        ...(query.occupancy ? { occupied: row.occupied === 1 } : {}),
+        ...(props.query.references ? { references: JSON.parse(row.expanded) } : {}),
+        ...(props.query.occupancy ? { occupied: row.occupied === 1 } : {}),
         revision: row.revision,
         state: row.state,
         createdAt: row.created_at,
         endedAt: row.ended_at,
         version: row.version,
         values: Object.fromEntries(
-          Object.entries(collectionRules.recordValues.parse(JSON.parse(row.values_json))).filter(
-            (entry) => prepared.fields.has(entry[0]),
+          Object.entries(RecordValuesValue.restore(row.values_json).fields).filter((entry) =>
+            prepared.fields.has(entry[0]),
           ),
         ),
       })),
@@ -134,7 +152,7 @@ export class SearchRecords {
 
     const sameSnapshot = toD1Statement(
       this.c.env.DB,
-      sql`SELECT CASE WHEN ${publication.sequence}=(SELECT max(sequence) FROM ${collectionEvents} WHERE organization_id=${props.actor.organizationId} AND app_id=${query.appId}) THEN 1 ELSE json_extract('{}','app_snapshot_changed') END`,
+      sql`SELECT CASE WHEN ${publication.sequence}=(SELECT max(sequence) FROM ${collectionEvents} WHERE organization_id=${props.actor.organizationId} AND app_id=${props.query.appId}) THEN 1 ELSE json_extract('{}','app_snapshot_changed') END`,
     )
 
     await this.c.env.DB.batch([...props.guards, sameSnapshot, ...audit])

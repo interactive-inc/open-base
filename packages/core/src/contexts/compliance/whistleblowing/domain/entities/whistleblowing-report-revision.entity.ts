@@ -1,8 +1,6 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  WhistleblowingReportRevisionValue,
-  type WhistleblowingStatus,
-} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
+import { sameJson } from "@open-base/core/lib/utils"
+import type { WhistleblowingReportRevisionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 
 type Props = Readonly<{
   id: string
@@ -32,27 +30,43 @@ export class WhistleblowingReportRevisionEntity {
     Object.freeze(this)
   }
 
-  static change(
-    current: WhistleblowingStatus,
-    input: WhistleblowingReportRevisionValue,
-    context: Readonly<{ decidedByHuman: boolean }>,
-  ): WhistleblowingReportRevisionEntity | ApplicationError {
-    const next = new WhistleblowingReportRevisionValue(input)
+  /** 確かめ終えた内容をそのまま持つ版。保存した版を読み戻すときにも使う。 */
+  static from(command: WhistleblowingReportRevisionValue): WhistleblowingReportRevisionEntity {
+    return new WhistleblowingReportRevisionEntity({
+      id: command.id,
+      baseRevision: command.expected_revision,
+      status: command.status,
+      outcome: command.outcome,
+      reason: command.reason,
+    })
+  }
 
+  /** 通報の版を足す。`current` は通報の今の状態で、版の無い通報は受付（`received`）。 */
+  static record(
+    command: WhistleblowingReportRevisionValue,
+    context: Readonly<{
+      current: "received" | WhistleblowingReportRevisionValue["status"]
+      decidedByHuman: boolean
+    }>,
+  ): WhistleblowingReportRevisionEntity | ApplicationError {
     if (!context.decidedByHuman) {
       return new ForbiddenError("whistleblowing_human_handler_required")
     }
 
-    if (next.status === current) {
+    if (command.status === context.current) {
       return new ConflictError("whistleblowing_status_unchanged")
     }
 
-    return new WhistleblowingReportRevisionEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      status: next.status,
-      outcome: next.outcome,
-      reason: next.reason,
-    })
+    return WhistleblowingReportRevisionEntity.from(command)
+  }
+
+  /** この版の番号。 */
+  get revision() {
+    return this.baseRevision + 1
+  }
+
+  /** 同じ内容の要求か。冪等キーの再送を見分けるために使う。 */
+  isSameAs(command: WhistleblowingReportRevisionValue) {
+    return sameJson(this, WhistleblowingReportRevisionEntity.from(command))
   }
 }

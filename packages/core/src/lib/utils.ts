@@ -59,3 +59,13 @@ export function calendarDate(timestamp: string, zone: string) {
   }).formatToParts(new Date(timestamp))
   return ["year", "month", "day"].map((type) => parts.find((p) => p.type === type)?.value).join("-")
 }
+
+/** URLへそのまま置けるbase64の文字列にする。末尾の埋め草は付けない。 */
+export function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = ""
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
+
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "")
+}

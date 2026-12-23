@@ -1,9 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  SystemPasskeyEnrollmentAdapter,
-  type SystemPasskeyEnrollmentTarget,
-} from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
-import { hashSystemPasskeyEnrollmentToken } from "@open-base/core/system/identity/lib/hash-system-passkey-enrollment-token"
+import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
+import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 
 type Props = Readonly<{ token: string; now: Date }>
 
@@ -11,10 +8,16 @@ type Props = Readonly<{ token: string; now: Date }>
 export class ReadPasskeyEnrollment {
   constructor(private readonly c: Context) {}
 
-  async execute(props: Props): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
-    const tokenHash = await hashSystemPasskeyEnrollmentToken(props.token)
+  async execute(props: Props) {
+    const token = new SystemSecretValue({ value: props.token })
 
-    if (tokenHash === null || tokenHash instanceof Error) {
+    if (!token.isWellFormed) {
+      return null
+    }
+
+    const tokenHash = await token.hash()
+
+    if (tokenHash instanceof Error) {
       return tokenHash
     }
 

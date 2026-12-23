@@ -3,12 +3,7 @@ import type { ObjectiveMeasurementRepository } from "@open-base/core/goal/object
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
-import {
-  ObjectiveVisibilityService,
-  type ObjectiveViewer,
-} from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-
-const objectiveVisibilityService = new ObjectiveVisibilityService()
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/values/objective-viewer.value"
 
 type Deps = Readonly<{
   measurementsRepository: ObjectiveMeasurementRepository
@@ -43,14 +38,9 @@ export class DeleteObjectiveMeasurement {
     const measurement = await this.deps.measurementsRepository.latest(command.id)
 
     const objective =
-      measurement &&
-      (await this.deps.objectivesRepository.latest(measurement.snapshot.objective_id))
+      measurement && (await this.deps.objectivesRepository.latest(measurement.objectiveId))
 
-    if (
-      !measurement ||
-      !objective ||
-      !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
-    ) {
+    if (!measurement || !objective || !objective.isVisibleTo(props.viewer)) {
       return new NotFoundError("objective_measurement_not_found")
     }
 

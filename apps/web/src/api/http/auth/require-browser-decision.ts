@@ -1,6 +1,6 @@
 import type { HonoEnv } from "@/bindings"
 import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-service-binding-account-channel"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@/api/http/auth/system-signed-in-session-channel"
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 

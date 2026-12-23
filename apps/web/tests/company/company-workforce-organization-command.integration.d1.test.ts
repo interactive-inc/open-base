@@ -1,18 +1,18 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, vi, test } from "vitest"
-import { companyId } from "@open-base/core/company/kernel/lib/company-id"
+import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { z } from "zod"
 import { createCompanyAuthorityEmploymentTestContext } from "@tests/company/company-authority-employment.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-organization-resource-projection.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function fixture(type: "office-assignment" | "organizational-authority") {
   const f = await createCompanyAuthorityEmploymentTestContext(type)
   const snapshot = await new RevisionFixture({ database: f.database }).findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["employment"],
   })
   if (!snapshot.ok) {
@@ -116,7 +116,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       ["2030-08-01", 0],
     ] as const) {
       const snapshot = await repository.findMany({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+        organizationId: CompanyOrganizationIdValue.DEFAULT,
         types: ["employment", "assignment", type],
         ids: resources.map((resource) => resource.id),
         effectiveOn: CalendarDateValue.restore(date),
@@ -262,7 +262,7 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
   const f = await fixture("office-assignment")
   const repository = new RevisionFixture({ database: f.database })
   const snapshot = await repository.findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     types: ["person", "employee", "employment"],
   })
   if (!snapshot.ok) {
@@ -342,7 +342,7 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
   expect(Number((await f.write(resources, revision, "workforce:all")).status)).toBe(201)
   expect(Number((await f.write(resources, revision, "workforce:all")).status)).toBe(200)
   const saved = await repository.findMany({
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     organizationRevision: revision + 1,
     types: ["person", "employee", "employment"],
     ids: [person.id, employee.id, employment.id],
@@ -456,7 +456,7 @@ test.each(["responsibility", "manager"] as const)(
     if (otherEmployment === null) {
       throw new Error("other employment missing")
     }
-    const operationId = companyId.generateCompanyId("test-operation", `legacy:${kind}`)
+    const operationId = CompanyIdValue.derive("test-operation", `legacy:${kind}`)
     const legacyPeriod =
       kind === "responsibility"
         ? f.database

@@ -1,11 +1,13 @@
 import type { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import type { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
-import type { WorkingConditions } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
+
+type ApplicationFields = ConstructorParameters<typeof ApplicationChangeValue>[0]
+type PostingFields = ConstructorParameters<typeof PostingChangeValue>[0]
 
 export const selector = crypto.randomUUID()
 export const interviewer = crypto.randomUUID()
 
-export const conditions: WorkingConditions = {
+export const conditions: PostingFields["conditions"] = {
   employer: "Example Company",
   duties: "Customer support",
   duties_scope: "Duties set by the company",
@@ -23,7 +25,7 @@ export const conditions: WorkingConditions = {
   non_regular: null,
 }
 
-export const posting: Readonly<PostingChangeValue> = {
+export const posting: PostingFields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Support specialist",
@@ -36,7 +38,7 @@ export const posting: Readonly<PostingChangeValue> = {
   reason: "Open a position",
 }
 
-export const applied: Readonly<ApplicationChangeValue> = {
+export const applied: ApplicationFields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   posting_id: posting.id,
@@ -62,10 +64,10 @@ export const applied: Readonly<ApplicationChangeValue> = {
 
 /** 前の版から、指定した項目と変更の種類を置き換えた次の版。 */
 export function next(
-  previous: Readonly<ApplicationChangeValue>,
-  change: ApplicationChangeValue["change"],
-  fields: Partial<ApplicationChangeValue> = {},
-): Readonly<ApplicationChangeValue> {
+  previous: ApplicationFields,
+  change: ApplicationFields["change"],
+  fields: Partial<ApplicationFields> = {},
+): ApplicationFields {
   return {
     id: previous.id,
     posting_id: previous.posting_id,

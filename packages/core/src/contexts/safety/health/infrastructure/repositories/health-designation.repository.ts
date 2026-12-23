@@ -1,26 +1,44 @@
-import {
-  healthDesignationRules,
-  type HealthDesignation,
-  type HealthDesignationStatus,
-} from "@open-base/core/safety/health/lib/health-designation-rules"
+import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
+import { HealthDesignationValue } from "@open-base/core/safety/health/domain/values/health-designation.value"
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql, type SQL } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 import { healthDesignationRevisions as designations } from "@open-base/core/database/schema/safety/health"
-import type {
-  HealthDesignationEntity,
-  HealthDesignationState,
-} from "@open-base/core/safety/health/domain/entities/health-designation.entity"
-import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: designations, target: "health_designation" }
-const parse = (row: { snapshot_json: string }) =>
-  healthDesignationRules.healthDesignationSchema.parse(JSON.parse(row.snapshot_json))
+
+/** 保存した指定の版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  employee_id: z.string(),
+  role: z.enum(["occupational_physician", "health_supervisor", "personnel_staff", "other_staff"]),
+  scopes: z.array(z.enum(["checkup", "interview", "stress_check"])),
+  status: z.enum(["proposed", "withdrawn", "designated", "released"]),
+  acknowledged_on: z.string().nullable(),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("proposed") }),
+    z.strictObject({ type: z.literal("withdrawn") }),
+    z.strictObject({ type: z.literal("designated"), application_number: z.number() }),
+    z.strictObject({ type: z.literal("acknowledged") }),
+    z.strictObject({ type: z.literal("released") }),
+  ]),
+  reason: z.string(),
+})
+
+/** 指定の最新の版と、その版を記録した人と時刻。 */
+type HealthDesignationState = Readonly<{
+  designation: HealthDesignationEntity
+  revision: number
+  recordedAt: string
+  actorAccountId: string
+}>
 
 type HealthDesignationQuery = Readonly<{
   id?: string
-  status?: HealthDesignationStatus
+  status?: HealthDesignationEntity["status"]
   history: boolean
   offset: number
   limit: number
@@ -37,7 +55,7 @@ export class HealthDesignationRepository {
   async list(query: HealthDesignationQuery) {
     const page = omitKeys(query, ["status"])
 
-    const rows = await this.c.var.revisions.read<HealthDesignation>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -51,7 +69,19 @@ export class HealthDesignationRepository {
 
     return rows.map((row) => ({
       ...row,
-      approval_payload: healthApprovalRules.healthApprovalPayloadOf(row, row.revision),
+      approval_payload: HealthDesignationEntity.from(
+        new HealthDesignationValue({
+          id: row.id,
+          expected_revision: row.revision - 1,
+          employee_id: row.employee_id,
+          role: row.role,
+          scopes: row.scopes,
+          status: row.status,
+          acknowledged_on: row.acknowledged_on,
+          change: row.change,
+          reason: row.reason,
+        }),
+      ).approvalPayload,
     }))
   }
 
@@ -65,7 +95,7 @@ export class HealthDesignationRepository {
     ).replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
@@ -95,7 +125,7 @@ export class HealthDesignationRepository {
     }
 
     return {
-      designation: parse(row),
+      designation: this.restore(row.snapshot_json),
       revision: row.revision,
       recordedAt: row.recorded_at,
       actorAccountId: row.actor_account_id,
@@ -106,7 +136,14 @@ export class HealthDesignationRepository {
   async hasOpenFor(employeeId: string) {
     const rows = (
       await this.c.env.DB.batch<{ id: string }>([
-        toD1Statement(this.c.env.DB, openFor(employeeId)),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.record_id AS id FROM ${designations} current
+            WHERE json_extract(current.snapshot_json, '$.employee_id') = ${employeeId}
+              AND current.revision = (SELECT max(latest.revision) FROM ${designations} latest
+                WHERE latest.record_id = current.record_id)
+              AND json_extract(current.snapshot_json, '$.status') NOT IN ('withdrawn', 'released')`,
+        ),
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
@@ -129,12 +166,11 @@ export class HealthDesignationRepository {
 
     return this.c.var.revisions.save(storage, { command, key })
   }
-}
 
-function openFor(employeeId: string): SQL {
-  return sql`SELECT current.record_id AS id FROM ${designations} current
-    WHERE json_extract(current.snapshot_json, '$.employee_id') = ${employeeId}
-      AND current.revision = (SELECT max(latest.revision) FROM ${designations} latest
-        WHERE latest.record_id = current.record_id)
-      AND json_extract(current.snapshot_json, '$.status') NOT IN ('withdrawn', 'released')`
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return HealthDesignationEntity.from(
+      new HealthDesignationValue(rowSchema.parse(JSON.parse(snapshotJson))),
+    )
+  }
 }

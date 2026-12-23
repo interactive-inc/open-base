@@ -1,9 +1,10 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { AccidentRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident.repository"
 import type { AccidentReportRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident-report.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccidentReportEntity } from "@open-base/core/safety/accident/domain/entities/accident-report.entity"
+import { AccidentReportChangeValue } from "@open-base/core/safety/accident/domain/values/accident-report-change.value"
 
 type Deps = Readonly<{
   accidentsRepository: AccidentRepository
@@ -39,10 +40,12 @@ export class RecordAccidentReport {
   }
 
   async execute(props: Props) {
+    const command = new AccidentReportChangeValue(omitKeys(props, ["key", "context"]))
+
     const loaded = await this.deps.reportsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return sameJson(loaded.replay.snapshot, omitKeys(props, ["key", "context"]))
+      return loaded.replay.isSameAs(command)
         ? { id: props.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -53,14 +56,14 @@ export class RecordAccidentReport {
 
     const accidents = await this.deps.accidentsRepository.readStates(props.accident_ids)
 
-    const report = AccidentReportEntity.change(
-      loaded.state?.report ?? null,
-      omitKeys(props, ["key", "context"]),
-      {
-        today: props.context.today,
-        accidents: accidents.map((entry) => entry.accident),
-      },
-    )
+    const context = {
+      today: props.context.today,
+      accidents,
+    }
+
+    const report = loaded.state
+      ? loaded.state.change(command, context)
+      : AccidentReportEntity.open(command, context)
 
     if (report instanceof ApplicationError) {
       return report

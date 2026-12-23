@@ -1,91 +1,52 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { z } from "zod"
+import type { OrganizationNoteChangeValue } from "@open-base/core/external/organization/domain/values/organization-note-change.value"
 
-const id = z.uuid().lowercase()
-const revision = z.number().int().min(0).max(2147483646)
-
-/** 理由。省ける。書いたときは版に残す。 */
-const reason = z.string().trim().min(1).max(3000).optional()
-
-const schema = z.strictObject({
-  id,
-  expected_revision: revision,
-  organization_id: id,
-  department_id: id.nullable(),
-  body: z.string().trim().min(1).max(10000),
-  status: z.enum(["active", "retracted"]),
-  reason,
-})
-
-type Version = Readonly<{
-  id: string
-  expected_revision: number
-  organization_id: string
-  department_id: string | null
-  body: string
-  status: "active" | "retracted"
-  reason?: string | undefined
-}>
-
-type Props = Readonly<{
-  id: string
-  baseRevision: number
-  organizationId: string
-  departmentId: string | null
-  body: string
-  status: "active" | "retracted"
-  reason: string | undefined
-}>
+type Props = Readonly<{ version: OrganizationNoteChangeValue }>
 
 /** 組織か部署へのメモの版。対象は最初の版から変えず、取り下げたメモには版を足さない。 */
 export class OrganizationNoteEntity {
-  readonly id
-  readonly baseRevision
-  readonly organizationId
-  readonly departmentId
-  readonly body
-  readonly status
-  readonly reason
+  readonly version
 
-  private constructor(props: Props) {
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.organizationId = props.organizationId
-    this.departmentId = props.departmentId
-    this.body = props.body
-    this.status = props.status
-    this.reason = props.reason
+  constructor(props: Props) {
+    this.version = props.version
     Object.freeze(this)
   }
 
-  static change(previous: Version | null, input: Version): OrganizationNoteEntity | ConflictError {
-    const next = Object.freeze(schema.parse(input))
-
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
+  /** 最初の版。 */
+  static open(command: OrganizationNoteChangeValue) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("organization_note_revision_conflict")
     }
 
-    if (previous?.status === "retracted") {
+    return new OrganizationNoteEntity({ version: command })
+  }
+
+  get id() {
+    return this.version.id
+  }
+
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 次の版。 */
+  change(command: OrganizationNoteChangeValue) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("organization_note_revision_conflict")
+    }
+
+    if (this.version.status === "retracted") {
       return new ConflictError("organization_note_retracted")
     }
 
     if (
-      previous &&
-      (previous.id !== next.id ||
-        previous.organization_id !== next.organization_id ||
-        previous.department_id !== next.department_id)
+      command.id !== this.id ||
+      command.organization_id !== this.version.organization_id ||
+      command.department_id !== this.version.department_id
     ) {
       return new ConflictError("organization_note_subject_fixed")
     }
 
-    return new OrganizationNoteEntity({
-      id: next.id,
-      baseRevision: next.expected_revision,
-      organizationId: next.organization_id,
-      departmentId: next.department_id,
-      body: next.body,
-      status: next.status,
-      reason: next.reason,
-    })
+    return new OrganizationNoteEntity({ version: command })
   }
 }

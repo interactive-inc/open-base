@@ -1,10 +1,33 @@
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import {
-  type AttachmentErasureRequestBody,
-  attachmentErasureRequestBodySchema,
-} from "@open-base/core/system/attachment/lib/attachment-erasure-request-body"
+import { z } from "zod"
 
-type Props = Readonly<{ body: AttachmentErasureRequestBody }>
+/** 添付DEKの破棄を申請する範囲。個別の添付か、Accountが所有する添付の全体を指す。 */
+const scopeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("attachment"), attachmentId: z.string().min(1).max(64) }),
+  z.strictObject({ kind: z.literal("account"), accountId: z.string().min(1).max(255) }),
+])
+
+const attachmentIdsSchema = z
+  .array(z.string().min(1).max(64))
+  .max(1000)
+  .refine(
+    (ids) => ids.every((id, index) => index === 0 || (ids[index - 1] ?? "") < id),
+    "attachment ids must be sorted and unique",
+  )
+
+/** 承認手続へ固定する消去申請の本文。承認digestはこの本文全体から計算される。 */
+const bodySchema = z.strictObject({
+  operation: z.literal("system.attachment.erase"),
+  requestId: z.uuid(),
+  scope: scopeSchema,
+  reason: z.string().trim().min(1).max(1000),
+  requestedByAccountId: z.string().min(1).max(255),
+  requestedAt: z.iso.datetime(),
+  targetAttachmentIds: attachmentIdsSchema.refine((ids) => ids.length > 0),
+  preservedAttachmentIds: attachmentIdsSchema,
+})
+
+type Props = Readonly<{ body: z.output<typeof bodySchema> }>
 
 /**
  * 添付DEKの破棄申請。申請時に破棄対象の添付を固定し、承認digestの対象にする。
@@ -13,7 +36,8 @@ type Props = Readonly<{ body: AttachmentErasureRequestBody }>
 export class AttachmentErasureRequestValue {
   static readonly ATTACHMENT_ERASURE_OPERATION_KEY = "system.attachment.erase"
 
-  readonly body: AttachmentErasureRequestBody
+  readonly body: Props["body"]
+
   private constructor(props: Props) {
     this.body = props.body
 
@@ -21,10 +45,7 @@ export class AttachmentErasureRequestValue {
   }
 
   static create(
-    input: Omit<
-      AttachmentErasureRequestBody,
-      "operation" | "targetAttachmentIds" | "preservedAttachmentIds"
-    > &
+    input: Omit<Props["body"], "operation" | "targetAttachmentIds" | "preservedAttachmentIds"> &
       Readonly<{
         targetAttachmentIds: ReadonlyArray<string>
         preservedAttachmentIds: ReadonlyArray<string>
@@ -38,8 +59,15 @@ export class AttachmentErasureRequestValue {
     })
   }
 
+  /** 対象の添付を調べる前に、申請された範囲の書式を確かめる。範囲でなければ null。 */
+  static parseScope(input: unknown): Props["body"]["scope"] | null {
+    const parsed = scopeSchema.safeParse(input)
+
+    return parsed.success ? parsed.data : null
+  }
+
   static restore(input: unknown): AttachmentErasureRequestValue | SystemAttachmentError {
-    const parsed = attachmentErasureRequestBodySchema.safeParse(input)
+    const parsed = bodySchema.safeParse(input)
 
     if (!parsed.success) {
       return new SystemAttachmentError(

@@ -3,7 +3,7 @@ import { createCompanyAssignmentResourceTestContext } from "@tests/company/compa
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 export async function createCompanyAuthorityEmploymentTestContext(
   type: "office-assignment" | "organizational-authority",
@@ -11,7 +11,7 @@ export async function createCompanyAuthorityEmploymentTestContext(
   const f = await createCompanyAssignmentResourceTestContext()
   const assignment = await f.initializeAssignment()
   const common = {
-    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
     revision: 1,
     state: "active" as const,
     effectiveFrom: CalendarDateValue.restore("2030-03-01"),

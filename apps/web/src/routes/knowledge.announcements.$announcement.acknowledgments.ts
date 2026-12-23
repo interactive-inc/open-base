@@ -6,7 +6,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { acknowledgmentCommandSchema } from "@/api/http/knowledge/announcement-receipt"
+import { acknowledgmentCommandSchema } from "@/api/http/knowledge/announcement-acknowledgment-input"
 import { AcknowledgeAnnouncement } from "@open-base/core/knowledge/announcement/application/acknowledge-announcement"
 import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
@@ -20,33 +20,32 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   const context = withRevisionAccess(c, actor)
   const { announcement: id } = c.req.valid("param")
   const announcementRepository = new AnnouncementRepository(context)
-  const latest = await announcementRepository.latest(id)
-  if (!latest) {
+  const announcement = await announcementRepository.latest(id)
+  if (!announcement) {
     throw new HTTPException(404, { message: "announcement_not_found" })
   }
-  const { snapshot, revision } = latest
   const announcementAcknowledgmentRepository = new AnnouncementAcknowledgmentRepository(context)
   const acknowledgments = await announcementAcknowledgmentRepository.list(id)
   const announcementReminderRepository = new AnnouncementReminderRepository(context)
   const reminders = await announcementReminderRepository.list(id)
-  const recipients = (snapshot.recipients ?? []).map((recipient) => {
+  const recipients = (announcement.recipients ?? []).map((recipient) => {
     const own = acknowledgments.filter((item) => item.employee_id === recipient.employee_id)
     return {
       ...recipient,
       acknowledged_at:
-        own.find((item) => item.revision === snapshot.content_revision)?.acknowledged_at ?? null,
+        own.find((item) => item.revision === announcement.contentRevision)?.acknowledged_at ?? null,
       acknowledgments: own.map(({ revision, acknowledged_at }) => ({ revision, acknowledged_at })),
     }
   })
   const acknowledged = recipients.filter((recipient) => recipient.acknowledged_at !== null)
   return c.json({
     id,
-    revision,
-    status: snapshot.status,
-    requires_acknowledgment: snapshot.requires_acknowledgment,
-    content_revision: snapshot.content_revision,
-    published_on: snapshot.published_on,
-    ends_on: snapshot.ends_on,
+    revision: announcement.revision,
+    status: announcement.status,
+    requires_acknowledgment: announcement.version.requires_acknowledgment,
+    content_revision: announcement.contentRevision,
+    published_on: announcement.publishedOn,
+    ends_on: announcement.version.ends_on,
     acknowledged_count: acknowledged.length,
     pending_count: recipients.length - acknowledged.length,
     recipients,

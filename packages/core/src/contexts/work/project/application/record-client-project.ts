@@ -1,11 +1,8 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
-import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  ClientProjectEntity,
-  type ReferenceSource,
-} from "@open-base/core/work/project/domain/entities/client-project.entity"
+import type { ProjectReferenceSourceValue } from "@open-base/core/work/project/domain/values/project-reference-source.value"
+import { ClientProjectEntity } from "@open-base/core/work/project/domain/entities/client-project.entity"
 import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 
 type Deps = Readonly<{
@@ -45,8 +42,8 @@ type Props = Readonly<
   ) & {
     key: string
     /** 参照を確かめた台帳。外部台帳の記録は、入口が問い合わせて有効と確かめてから渡す。 */
-    customerSource: ReferenceSource
-    offeringSource: ReferenceSource
+    customerSource: ProjectReferenceSourceValue
+    offeringSource: ProjectReferenceSourceValue
     /** 新しく指す取引先が、その日に有効な顧客か。外部台帳の取引先では使わない。 */
     isCustomerActive: boolean
     /** 新しく指す商品・サービスを、その日に提供しているか。外部台帳の商品では使わない。 */
@@ -71,18 +68,37 @@ export class RecordClientProject {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, [
-      "key",
-      "customerSource",
-      "offeringSource",
-      "isCustomerActive",
-      "isOfferingActive",
-      "isObjectiveVisible",
-      "orderLine",
-    ])
-
-    const command =
-      change.kind === "project" ? { ...change, offering_id: change.offering_id ?? null } : change
+    const command = new ClientProjectChangeValue(
+      props.kind === "project"
+        ? {
+            id: props.id,
+            expected_revision: props.expected_revision,
+            reason: props.reason,
+            kind: props.kind,
+            name: props.name,
+            customer_id: props.customer_id,
+            allocation: props.allocation,
+            offering_id: props.offering_id,
+            objective: props.objective,
+            owner_employee_id: props.owner_employee_id,
+            description: props.description,
+            status: props.status,
+            starts_on: props.starts_on,
+            due_on: props.due_on,
+            planned_minutes: props.planned_minutes,
+            remaining_minutes: props.remaining_minutes,
+          }
+        : {
+            id: props.id,
+            expected_revision: props.expected_revision,
+            reason: props.reason,
+            kind: props.kind,
+            project_id: props.project_id,
+            worked_on: props.worked_on,
+            minutes: props.minutes,
+            status: props.status,
+          },
+    )
 
     const replay = await this.deps.clientProjectRepository.replay(props.key, command)
 
@@ -96,13 +112,13 @@ export class RecordClientProject {
       return previous
     }
 
-    const added = ClientProjectEntity.addedReferences(previous, command)
+    const added = command.referencesAddedTo(previous?.version ?? null)
 
-    if (added.customerId && props.customerSource.kind === "local" && !props.isCustomerActive) {
+    if (added.customerId && props.customerSource.isLocal && !props.isCustomerActive) {
       return new ConflictError("project_customer_inactive")
     }
 
-    if (added.offeringId && props.offeringSource.kind === "local" && !props.isOfferingActive) {
+    if (added.offeringId && props.offeringSource.isLocal && !props.isOfferingActive) {
       return new ConflictError("project_offering_inactive")
     }
 
@@ -112,23 +128,28 @@ export class RecordClientProject {
 
     const line = added.allocation ? props.orderLine : null
 
-    const entity = ClientProjectEntity.change(previous, ClientProjectChangeValue.parse(command), {
+    const resolved = {
       customer: props.customerSource,
       offering: props.offeringSource,
       orderedQuantity: line?.quantity ?? null,
-    })
+    }
 
-    if (entity instanceof ApplicationError) {
-      return entity
+    const project = previous
+      ? previous.change(command, resolved)
+      : ClientProjectEntity.open(command, resolved)
+
+    if (project instanceof ApplicationError) {
+      return project
     }
 
     if (
+      props.kind === "project" &&
       added.allocation &&
-      (!line || line.customer_id !== entity.customerId || line.offering_id !== entity.offeringId)
+      (line?.customer_id !== props.customer_id || line.offering_id !== props.offering_id)
     ) {
       return new ConflictError("order_reference_invalid")
     }
 
-    return this.deps.clientProjectRepository.save(entity, props.key)
+    return this.deps.clientProjectRepository.save(project, props.key)
   }
 }

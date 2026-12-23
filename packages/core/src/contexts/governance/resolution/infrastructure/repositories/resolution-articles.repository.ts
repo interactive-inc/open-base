@@ -1,39 +1,32 @@
-import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
-import { resolutionFieldsRules } from "@open-base/core/governance/resolution/lib/resolution-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { z } from "zod"
 import { resolutionArticleRevisions as articles } from "@open-base/core/database/schema/governance/resolution"
-import type { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
+import { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
+import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: articles, target: "resolution_articles" }
 
-/** 定款の定めの行に保存する記録の形。保存済みの行を読むための約束。 */
-const recordSchema = z.strictObject({
-  expected_revision: resolutionFieldsRules.revision,
+/** 保存した定款の定めの版のJSONの形。識別子は会社に一つの記録のもの。 */
+const rowSchema = z.strictObject({
+  expected_revision: z.number(),
   board_written_resolution: z.boolean(),
-  effective_on: resolutionFieldsRules.date,
-  article_reference: resolutionFieldsRules.text(300),
-  document: resolutionFieldsRules.resolutionAttachmentSchema.nullable(),
-  reason: resolutionFieldsRules.text(1000),
+  effective_on: z.string(),
+  article_reference: z.string(),
+  document: z.strictObject({ attachment_id: z.string(), sha256: z.string() }).nullable(),
+  reason: z.string(),
   id: z.literal(ResolutionArticlesValue.RESOLUTION_ARTICLES_ID),
 })
-
-type ResolutionArticlesRecord = Readonly<z.infer<typeof recordSchema>>
-
-/** 保存した版から、会社に一つの記録の識別子を除く。 */
-const parse = (row: { snapshot_json: string }) =>
-  omitKeys(recordSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
 
 export class ResolutionArticlesRepository {
   constructor(private readonly c: Context) {}
 
   /** 定款の定めのすべての版を、記録した人と時刻とともに新しい順に返す。読んだ版を監査に残す。 */
   history() {
-    return this.c.var.revisions.read<ResolutionArticlesRecord>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       { ...storage, predicate: () => sql`0` },
       { id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID, history: true, offset: 0, limit: 100 },
     )
@@ -55,7 +48,7 @@ export class ResolutionArticlesRepository {
       ])
     )[0]
 
-    return (result?.results ?? []).map((row) => ({ revision: row.revision, ...parse(row) }))
+    return (result?.results ?? []).map((row) => this.parse(row))
   }
 
   async load(key: string) {
@@ -66,24 +59,36 @@ export class ResolutionArticlesRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.parse(loaded.replay) : null,
+      latest: loaded.current ? this.parse(loaded.current) : null,
     }
   }
 
   save(record: ResolutionArticlesEntity, key: string) {
-    const command = {
-      expected_revision: record.baseRevision,
-      board_written_resolution: record.boardWrittenResolution,
-      effective_on: record.effectiveOn,
-      article_reference: record.articleReference,
-      document: record.document,
-      reason: record.reason,
-      id: record.id,
-    }
+    return this.c.var.revisions.save(storage, { command: this.toRow(record), key })
+  }
 
-    return this.c.var.revisions.save(storage, { command, key })
+  private toRow(record: ResolutionArticlesEntity): z.infer<typeof rowSchema> {
+    return {
+      expected_revision: record.version.expected_revision,
+      board_written_resolution: record.version.board_written_resolution,
+      effective_on: record.version.effective_on,
+      article_reference: record.version.article_reference,
+      document: record.version.document,
+      reason: record.version.reason,
+      id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID,
+    }
+  }
+
+  private parse(row: Readonly<{ snapshot_json: string }>) {
+    return this.restore(JSON.parse(row.snapshot_json))
+  }
+
+  private restore(stored: unknown) {
+    const row = rowSchema.parse(stored)
+
+    return new ResolutionArticlesEntity({
+      version: new ResolutionArticlesValue(omitKeys(row, ["id"])),
+    })
   }
 }

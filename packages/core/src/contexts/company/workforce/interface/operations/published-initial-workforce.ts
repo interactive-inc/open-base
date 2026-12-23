@@ -4,13 +4,13 @@ import { companyWorkforceResourceBindings } from "@open-base/core/database/schem
 import { sql } from "drizzle-orm"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/company-employment-resource-projection"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { EmploymentType } from "@open-base/core/company/employment/lib/employment-type"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import type { EmploymentType } from "@open-base/core/company/employment/domain/values/employment-type.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { InitialWorkforceResourcesService } from "@open-base/core/company/workforce/domain/services/initial-workforce-resources.service"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { CompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/company-workforce-resource-projection"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Props = Readonly<{
   employeeId: string
@@ -119,7 +119,7 @@ export class PublishedInitialWorkforce {
           this.c.env.DB,
           sql`INSERT INTO ${companyWorkforceResourceBindings}
           (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
-          VALUES ('employment', ${props.employmentId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${props.employeeId}, 1, ${props.lifecycleRevision}, ${props.actionId})`,
+          VALUES ('employment', ${props.employmentId}, ${CompanyOrganizationIdValue.DEFAULT}, ${props.employeeId}, 1, ${props.lifecycleRevision}, ${props.actionId})`,
         ),
         journal.commit,
       ],

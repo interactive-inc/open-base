@@ -1,16 +1,9 @@
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
+import type { CompanyResponsibilitySource } from "@open-base/core/company/organization/domain/values/company-responsibility-source.value"
 
-export type CompanyResponsibilitySource = Readonly<{
-  employeeId: OrgResponsibilityPeriod["employeeId"]
-  employmentId: OrgResponsibilityPeriod["employmentId"]
-  organizationUnitId: OrgResponsibilityPeriod["organizationUnitId"]
-  responsibilityType: OrgResponsibilityPeriod["responsibilityType"]
-  responsibilityId: string
-  authorityScopeId: string
-}>
 type Segment = Readonly<
   CompanyResponsibilitySource &
     Pick<OrgResponsibilityPeriod, "startsOn" | "endsOn"> & { resourceRevision: number }
@@ -40,7 +33,7 @@ export class CompanyResponsibilityResourceTimelineValue {
         (resource, index) =>
           resource.type !== "responsibility-assignment" ||
           resource.id !== first.id ||
-          resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID ||
+          !new CompanyOrganizationIdValue({ id: resource.organizationId }).isDefault ||
           resource.revision !== index + 1 ||
           resource.readText("holderType") !== "employee" ||
           resource.readText("holderId") !== source.employeeId ||

@@ -1,71 +1,64 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
-import {
-  type InvoiceSnapshot,
-  InvoiceEntity,
-} from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
+import { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
-import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/domain/services/check-invoice-original.service"
-import { invoiceTaxRules } from "@open-base/core/accounting/invoice/lib/invoice-tax-rules"
+import { InvoiceTaxingValue } from "@open-base/core/accounting/invoice/domain/values/invoice-taxing.value"
 import {
+  accepted,
   approvalFor,
+  changed,
   approver,
   contextOf,
   customer,
   draftOf,
-  draftSnapshot,
+  draftEntity,
   issuer,
   lineOf,
   preparer,
   taxOf,
 } from "@open-base/core/accounting/invoice/test/invoice.test-support"
 
-function issuing(draft: InvoiceSnapshot, number = 7): Readonly<InvoiceChangeValue> {
+type Fields = ConstructorParameters<typeof InvoiceChangeValue>[0]
+type Original = NonNullable<Parameters<InvoiceEntity["change"]>[1]["original"]>
+
+function issuing(draft: InvoiceEntity, number = 7): Fields {
   return {
-    ...InvoiceEntity.commandOf(draft),
-    expected_revision: draft.expected_revision + 1,
+    ...draft.version,
+    expected_revision: draft.revision,
     status: "issued",
     change: { type: "issued", application_number: number },
     reason: "Issue",
   }
 }
 
-function issuedSnapshot(
-  command: Readonly<InvoiceChangeValue> = draftOf(),
-  original?: InvoiceOriginalTarget,
-) {
-  const draft = InvoiceEntity.change(null, command, contextOf(command, { original }))
+function issuedEntity(command: Fields = draftOf(), original: Original | null = null) {
+  const draft = changed(null, command, contextOf(command, { original }))
   if (draft instanceof ApplicationError) {
     throw draft
   }
-  const issued = InvoiceEntity.change(draft.toSnapshot(), issuing(draft.toSnapshot()), {
+  const issued = changed(draft, issuing(draft), {
     ...contextOf(command, { original }),
     accountId: approver,
     drafting: null,
-    approval: approvalFor(InvoiceEntity.approvalPayloadOf(draft.toSnapshot())!),
+    approval: approvalFor(draft.approvalPayload!),
   })
   if (issued instanceof ApplicationError) {
     throw issued
   }
-  return issued.toSnapshot()
+  return issued
 }
 
-function originalOf(
-  snapshot: InvoiceSnapshot,
-  extra: Partial<InvoiceOriginalTarget> = {},
-): InvoiceOriginalTarget {
+function originalOf(entity: InvoiceEntity, extra: Partial<Fields> = {}): Original {
   return {
-    kind: snapshot.kind,
-    status: snapshot.status,
-    counterparty_id: snapshot.counterparty.id,
-    issued_on: snapshot.issued_on,
-    tax_result: snapshot.tax_result,
+    invoice: new InvoiceChangeValue({ ...entity.version, ...extra }),
+    taxing: entity.taxing,
     returned: [],
-    ...extra,
   }
 }
 
-function returnOf(original: InvoiceSnapshot, lines = original.lines): Readonly<InvoiceChangeValue> {
+const voiding = { status: "voided", change: { type: "voided", application_number: 9 } } as const
+
+function returnOf(original: InvoiceEntity, lines = original.version.lines): Fields {
   return draftOf({
     kind: "return",
     original: { invoice_id: original.id },
@@ -79,18 +72,16 @@ test("下書きは計算した税額を写し、税率の組ごとの合計を�
   const command = draftOf({
     lines: [lineOf(1001), lineOf(999), lineOf(1001, "reduced_food"), lineOf(1001, "reduced_food")],
   })
-  const entity = InvoiceEntity.change(null, command, contextOf(command))
+  const entity = changed(null, command, contextOf(command))
   if (entity instanceof ApplicationError) {
     throw entity
   }
   // 明細ごとでなく、税率ごとに一回だけ切り捨てる。10%の組は2000円で200円、8%の組は2002円で160円。
-  expect(entity.taxResult.groups.map((group) => group.tax_minor)).toEqual([200, 160])
-  expect(entity.toSnapshot()).toMatchObject({
-    total_minor: 4362,
-    prepared_by: preparer,
-    approval: null,
-    issuer: { registration_number: "T0000000000000" },
-  })
+  expect(entity.taxing.tax.groups.map((group) => group.tax_minor)).toEqual([200, 160])
+  expect(entity.taxing.tax.total_minor).toBe(4362)
+  expect(entity.preparedBy).toBe(preparer)
+  expect(entity.approval).toBeNull()
+  expect(entity.taxing.issuer.registration_number).toBe("T0000000000000")
   expect(entity.checksReferences).toBe(true)
 })
 
@@ -98,40 +89,37 @@ test("税額が明細と一致しない下書き、合計が0円の下書き、�
   const command = draftOf()
   const other = taxOf([lineOf(20000)])
   expect(
-    InvoiceEntity.change(null, command, contextOf(command, { drafting: { issuer, tax: other } })),
+    changed(null, command, contextOf(command, { drafting: { issuer, tax: other } })),
   ).toMatchObject({ constructor: ConflictError, code: "invoice_tax_mismatch" })
   const inclusive = taxOf(command.lines, "inclusive")
   expect(
-    InvoiceEntity.change(
-      null,
-      command,
-      contextOf(command, { drafting: { issuer, tax: inclusive } }),
-    ),
+    changed(null, command, contextOf(command, { drafting: { issuer, tax: inclusive } })),
   ).toMatchObject({ constructor: ConflictError, code: "invoice_tax_mismatch" })
   const unregistered = { ...issuer, registration_number: "0000000000000" }
   expect(
-    InvoiceEntity.change(
+    changed(
       null,
       command,
       contextOf(command, { drafting: { issuer: unregistered, tax: taxOf(command.lines) } }),
     ),
   ).toMatchObject({ constructor: ConflictError, code: "invoice_tax_mismatch" })
   const zero = draftOf({ lines: [lineOf(0)] })
-  expect(InvoiceEntity.change(null, zero, contextOf(zero))).toMatchObject({
+  expect(changed(null, zero, contextOf(zero))).toMatchObject({
     constructor: ConflictError,
     code: "invoice_amount_invalid",
   })
-  expect(InvoiceEntity.change(null, command, contextOf(command, { drafting: null }))).toMatchObject(
-    { constructor: ConflictError, code: "invoice_tax_mismatch" },
-  )
+  expect(changed(null, command, contextOf(command, { drafting: null }))).toMatchObject({
+    constructor: ConflictError,
+    code: "invoice_tax_mismatch",
+  })
 })
 
 test("交付は本人以外が承認した直前の版だけで、交付した内容と税額を変えない", () => {
-  const draft = draftSnapshot()
-  const payload = InvoiceEntity.approvalPayloadOf(draft)!
+  const draft = draftEntity()
+  const payload = draft.approvalPayload!
   expect(payload).toMatchObject({ invoice_action: "issue", invoice_record_revision: 1 })
-  const issued = InvoiceEntity.change(draft, issuing(draft), {
-    ...contextOf(draft),
+  const issued = changed(draft, issuing(draft), {
+    ...contextOf(draft.version),
     accountId: approver,
     drafting: null,
     approval: approvalFor(payload),
@@ -139,53 +127,51 @@ test("交付は本人以外が承認した直前の版だけで、交付した�
   if (issued instanceof ApplicationError) {
     throw issued
   }
-  expect(issued.toSnapshot()).toMatchObject({
-    status: "issued",
-    prepared_by: preparer,
-    approval: { application_number: 7, invoice_revision: 1 },
-    tax_result: draft.tax_result,
-  })
-  const changed = { ...issuing(draft), note: "Changed" }
+  expect(issued.version.status).toBe("issued")
+  expect(issued.preparedBy).toBe(preparer)
+  expect(issued.approval).toEqual({ application_number: 7, invoice_revision: 1 })
+  expect(issued.taxing).toEqual(draft.taxing)
+  const altered = { ...issuing(draft), note: "Changed" }
   expect(
-    InvoiceEntity.change(draft, changed, { ...contextOf(draft), approval: approvalFor(payload) }),
+    changed(draft, altered, { ...contextOf(draft.version), approval: approvalFor(payload) }),
   ).toMatchObject({ constructor: ConflictError, code: "invalid_invoice_transition" })
   // 送る相手の連絡先も交付する内容に含め、承認した版から変えない。
   const redirected = { ...issuing(draft), contact: { id: crypto.randomUUID(), revision: 1 } }
   expect(
-    InvoiceEntity.change(draft, redirected, {
-      ...contextOf(draft),
+    changed(draft, redirected, {
+      ...contextOf(draft.version),
       approval: approvalFor(payload),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "invalid_invoice_transition" })
   expect(
-    InvoiceEntity.change(draft, issuing(draft), { ...contextOf(draft), approval: null }),
+    changed(draft, issuing(draft), { ...contextOf(draft.version), approval: null }),
   ).toMatchObject({ constructor: ConflictError, code: "invoice_approval_invalid" })
   expect(
-    InvoiceEntity.change(draft, issuing(draft, 8), {
-      ...contextOf(draft),
+    changed(draft, issuing(draft, 8), {
+      ...contextOf(draft.version),
       approval: approvalFor(payload),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "invoice_approval_invalid" })
   const stale = approvalFor({ ...payload, invoice_record_revision: 2 })
   expect(
-    InvoiceEntity.change(draft, issuing(draft), { ...contextOf(draft), approval: stale }),
+    changed(draft, issuing(draft), { ...contextOf(draft.version), approval: stale }),
   ).toMatchObject({ constructor: ConflictError, code: "invoice_approval_invalid" })
 })
 
 test("交付した請求書は取消だけを受け、取り消した請求書と取り消した下書きには版を足さない", () => {
-  const issued = issuedSnapshot()
-  const command = InvoiceEntity.commandOf(issued)
+  const issued = issuedEntity()
+  const command = issued.version
   const revise = {
     ...command,
     expected_revision: 2,
     status: "draft",
     change: { type: "revised" },
   } as const
-  expect(InvoiceEntity.change(issued, revise, contextOf(revise))).toMatchObject({
+  expect(changed(issued, revise, contextOf(revise))).toMatchObject({
     constructor: ConflictError,
     code: "invoice_final",
   })
-  const payload = InvoiceEntity.approvalPayloadOf(issued)!
+  const payload = issued.approvalPayload!
   expect(payload).toMatchObject({ invoice_action: "void", invoice_record_revision: 2 })
   const voiding = {
     ...command,
@@ -194,7 +180,7 @@ test("交付した請求書は取消だけを受け、取り消した請求書�
     change: { type: "voided", application_number: 9 },
     reason: "Wrong amount",
   } as const
-  const voided = InvoiceEntity.change(issued, voiding, {
+  const voided = changed(issued, voiding, {
     ...contextOf(voiding),
     accountId: preparer,
     drafting: null,
@@ -203,94 +189,101 @@ test("交付した請求書は取消だけを受け、取り消した請求書�
   if (voided instanceof ApplicationError) {
     throw voided
   }
-  expect(voided.toSnapshot()).toMatchObject({
-    status: "voided",
-    approval: { invoice_revision: 2 },
-  })
+  expect(voided.version.status).toBe("voided")
+  expect(voided.approval).toMatchObject({ invoice_revision: 2 })
   expect(voided.checksReferences).toBe(false)
   const again = { ...voiding, expected_revision: 3 }
-  expect(InvoiceEntity.change(voided.toSnapshot(), again, contextOf(again))).toMatchObject({
+  expect(changed(voided, again, contextOf(again))).toMatchObject({
     constructor: ConflictError,
     code: "invoice_final",
   })
-  expect(InvoiceEntity.approvalPayloadOf(voided.toSnapshot())).toBeNull()
+  expect(voided.approvalPayload).toBeNull()
 })
 
 test("取り消した請求書を修正して交付し直す請求書は、同じ相手の取り消した請求書だけを指す", () => {
-  const issued = issuedSnapshot()
+  const issued = issuedEntity()
   const correction = draftOf({ original: { invoice_id: issued.id }, lines: [lineOf(9000)] })
-  const voided = originalOf(issued, { status: "voided" })
+  const voided = originalOf(issued, voiding)
+  expect(changed(null, correction, contextOf(correction, { original: voided }))).toBeInstanceOf(
+    InvoiceEntity,
+  )
   expect(
-    typeof InvoiceEntity.change(null, correction, contextOf(correction, { original: voided })),
-  ).toBe("object")
-  expect(
-    InvoiceEntity.change(null, correction, contextOf(correction, { original: originalOf(issued) })),
+    changed(null, correction, contextOf(correction, { original: originalOf(issued) })),
   ).toMatchObject({ constructor: ConflictError, code: "invoice_original_invalid" })
-  expect(
-    InvoiceEntity.change(null, correction, contextOf(correction, { original: null })),
-  ).toMatchObject({ constructor: ConflictError, code: "invoice_original_invalid" })
-  const other = { ...voided, counterparty_id: crypto.randomUUID() }
-  expect(
-    InvoiceEntity.change(null, correction, contextOf(correction, { original: other })),
-  ).toMatchObject({ constructor: ConflictError, code: "invoice_original_invalid" })
+  expect(changed(null, correction, contextOf(correction, { original: null }))).toMatchObject({
+    constructor: ConflictError,
+    code: "invoice_original_invalid",
+  })
+  const other = originalOf(issued, {
+    ...voiding,
+    counterparty: { ...customer, id: crypto.randomUUID() },
+  })
+  expect(changed(null, correction, contextOf(correction, { original: other }))).toMatchObject({
+    constructor: ConflictError,
+    code: "invoice_original_invalid",
+  })
 })
 
 test("返還の請求書は交付した元の請求書の税率の組ごとに、既に返した額と合わせて元の額を超えない", () => {
-  const issued = issuedSnapshot(draftOf({ lines: [lineOf(10000), lineOf(5000, "reduced_food")] }))
+  const issued = issuedEntity(draftOf({ lines: [lineOf(10000), lineOf(5000, "reduced_food")] }))
   const target = originalOf(issued)
   const partial = returnOf(issued, [lineOf(3000)])
-  const entity = InvoiceEntity.change(null, partial, contextOf(partial, { original: target }))
+  const entity = changed(null, partial, contextOf(partial, { original: target }))
   if (entity instanceof ApplicationError) {
     throw entity
   }
-  expect(entity.toSnapshot()).toMatchObject({
-    kind: "return",
-    total_minor: 3300,
-  })
-  const standard = invoiceTaxRules.groupKey(issued.tax_result.groups[0]!)
-  const returned = { ...target, returned: [{ key: standard, total_minor: 8000 }] }
-  expect(
-    InvoiceEntity.change(null, partial, contextOf(partial, { original: returned })),
-  ).toMatchObject({ constructor: ConflictError, code: "invoice_return_exceeds" })
-  const food = returnOf(issued, [lineOf(6000, "reduced_food")])
-  expect(InvoiceEntity.change(null, food, contextOf(food, { original: target }))).toMatchObject({
+  expect(entity.version.kind).toBe("return")
+  expect(entity.taxing.tax.total_minor).toBe(3300)
+  // 税抜7273円の組は税込8000円で、残りは3000円になる。
+  const returned = {
+    ...target,
+    returned: [new InvoiceTaxingValue({ issuer, tax: taxOf([lineOf(7273)]) })],
+  }
+  expect(changed(null, partial, contextOf(partial, { original: returned }))).toMatchObject({
     constructor: ConflictError,
     code: "invoice_return_exceeds",
   })
-  const absent = { ...target, tax_result: taxOf([lineOf(10000)]) }
+  const food = returnOf(issued, [lineOf(6000, "reduced_food")])
+  expect(changed(null, food, contextOf(food, { original: target }))).toMatchObject({
+    constructor: ConflictError,
+    code: "invoice_return_exceeds",
+  })
+  const absent = {
+    ...target,
+    taxing: new InvoiceTaxingValue({ issuer, tax: taxOf([lineOf(10000)]) }),
+  }
   const missing = returnOf(issued, [lineOf(100, "reduced_food")])
-  expect(
-    InvoiceEntity.change(null, missing, contextOf(missing, { original: absent })),
-  ).toMatchObject({ constructor: ConflictError, code: "invoice_return_exceeds" })
-  const voided = { ...target, status: "voided" as const }
-  expect(
-    InvoiceEntity.change(null, partial, contextOf(partial, { original: voided })),
-  ).toMatchObject({ constructor: ConflictError, code: "invoice_original_invalid" })
+  expect(changed(null, missing, contextOf(missing, { original: absent }))).toMatchObject({
+    constructor: ConflictError,
+    code: "invoice_return_exceeds",
+  })
+  const voided = originalOf(issued, voiding)
+  expect(changed(null, partial, contextOf(partial, { original: voided }))).toMatchObject({
+    constructor: ConflictError,
+    code: "invoice_original_invalid",
+  })
   const earlier = { ...partial, issued_on: "2027-04-01" }
-  expect(
-    InvoiceEntity.change(null, earlier, contextOf(earlier, { original: target })),
-  ).toMatchObject({ constructor: ConflictError, code: "invoice_original_invalid" })
+  expect(changed(null, earlier, contextOf(earlier, { original: target }))).toMatchObject({
+    constructor: ConflictError,
+    code: "invoice_original_invalid",
+  })
 })
 
 test("返還の請求書は元の請求書を指し、期日と取引の元を持たず、元の取引の日付で税率を選ぶ", () => {
-  const issued = issuedSnapshot()
+  const issued = issuedEntity()
   const valid = returnOf(issued)
-  expect(InvoiceChangeValue.schema.safeParse(valid).success).toBe(true)
+  expect(accepted(valid)).toBe(true)
   for (const invalid of [
     { ...valid, original: null },
     { ...valid, due_on: "2027-05-31" },
     { ...valid, lines: [lineOf(1000)] },
-    { ...valid, basis: { type: "order", order_id: crypto.randomUUID() } },
+    { ...valid, basis: { type: "order" as const, order_id: crypto.randomUUID() } },
   ]) {
-    expect(InvoiceChangeValue.schema.safeParse(invalid).success).toBe(false)
+    expect(accepted(invalid)).toBe(false)
   }
-  expect(InvoiceChangeValue.schema.safeParse(draftOf({ due_on: "2027-04-01" })).success).toBe(false)
-  expect(InvoiceChangeValue.schema.safeParse(draftOf({ due_on: null })).success).toBe(false)
-  expect(
-    InvoiceChangeValue.schema.safeParse(
-      draftOf({ lines: [{ ...lineOf(1000), amount_minor: 999 }] }),
-    ).success,
-  ).toBe(false)
+  expect(accepted(draftOf({ due_on: "2027-04-01" }))).toBe(false)
+  expect(accepted(draftOf({ due_on: null }))).toBe(false)
+  expect(accepted(draftOf({ lines: [{ ...lineOf(1000), amount_minor: 999 }] }))).toBe(false)
 })
 
 test("受注から作る請求書は受注の顧客に、合意した明細をそのまま写して請求する", () => {
@@ -310,7 +303,7 @@ test("受注から作る請求書は受注の顧客に、合意した明細を�
     basis: { type: "order", order_id: crypto.randomUUID() },
     lines: [line, lineOf(500, "standard", { description: "Shipping" })],
   })
-  expect(typeof InvoiceEntity.change(null, command, contextOf(command, { order }))).toBe("object")
+  expect(changed(null, command, contextOf(command, { order }))).toBeInstanceOf(InvoiceEntity)
   for (const mismatch of [
     null,
     { ...order, customer_id: crypto.randomUUID() },
@@ -318,39 +311,38 @@ test("受注から作る請求書は受注の顧客に、合意した明細を�
     { ...order, lines: [{ ...order.lines[0]!, quantity: 3 }] },
     { ...order, lines: [] },
   ]) {
-    expect(
-      InvoiceEntity.change(null, command, contextOf(command, { order: mismatch })),
-    ).toMatchObject({ constructor: ConflictError, code: "invoice_order_mismatch" })
+    expect(changed(null, command, contextOf(command, { order: mismatch }))).toMatchObject({
+      constructor: ConflictError,
+      code: "invoice_order_mismatch",
+    })
   }
-  expect(
-    InvoiceChangeValue.schema.safeParse({ ...command, lines: [line, { ...line }] }).success,
-  ).toBe(false)
-  expect(InvoiceChangeValue.schema.safeParse({ ...command, lines: [lineOf(500)] }).success).toBe(
-    false,
-  )
+  expect(accepted({ ...command, lines: [line, { ...line }] })).toBe(false)
+  expect(accepted({ ...command, lines: [lineOf(500)] })).toBe(false)
 })
 
 test("古い版、別の請求書、下書きでない最初の版、種類や元を変える訂正は受けない", () => {
-  const draft = draftSnapshot()
-  const command = InvoiceEntity.commandOf(draft)
+  const draft = draftEntity()
+  const command = draft.version
   const revise = { ...command, expected_revision: 1, change: { type: "revised" } } as const
-  expect(
-    InvoiceEntity.change(draft, { ...revise, expected_revision: 0 }, contextOf(revise)),
-  ).toMatchObject({ constructor: ConflictError, code: "invoice_revision_conflict" })
-  expect(
-    InvoiceEntity.change(draft, { ...revise, id: crypto.randomUUID() }, contextOf(revise)),
-  ).toMatchObject({ constructor: ConflictError, code: "invalid_invoice_transition" })
+  expect(changed(draft, { ...revise, expected_revision: 0 }, contextOf(revise))).toMatchObject({
+    constructor: ConflictError,
+    code: "invoice_revision_conflict",
+  })
+  expect(changed(draft, { ...revise, id: crypto.randomUUID() }, contextOf(revise))).toMatchObject({
+    constructor: ConflictError,
+    code: "invalid_invoice_transition",
+  })
   const first = { ...command, change: { type: "revised" } } as const
-  expect(InvoiceEntity.change(null, first, contextOf(first))).toMatchObject({
+  expect(changed(null, first, contextOf(first))).toMatchObject({
     constructor: ConflictError,
     code: "invalid_invoice_transition",
   })
   const moved = { ...revise, original: { invoice_id: crypto.randomUUID() } }
-  expect(InvoiceEntity.change(draft, moved, contextOf(moved))).toMatchObject({
+  expect(changed(draft, moved, contextOf(moved))).toMatchObject({
     constructor: ConflictError,
     code: "invalid_invoice_transition",
   })
-  const revised = InvoiceEntity.change(
+  const revised = changed(
     draft,
     { ...revise, lines: [lineOf(20000)] },
     {
@@ -361,20 +353,18 @@ test("古い版、別の請求書、下書きでない最初の版、種類や�
   if (revised instanceof ApplicationError) {
     throw revised
   }
-  expect(revised.toSnapshot()).toMatchObject({
-    total_minor: 22000,
-    prepared_by: approver,
-  })
+  expect(revised.taxing.tax.total_minor).toBe(22000)
+  expect(revised.preparedBy).toBe(approver)
   const discard = {
     ...command,
     expected_revision: 1,
     status: "discarded",
     change: { type: "discarded" },
   } as const
-  const discarded = InvoiceEntity.change(draft, discard, { ...contextOf(discard), drafting: null })
+  const discarded = changed(draft, discard, { ...contextOf(discard), drafting: null })
   if (discarded instanceof ApplicationError) {
     throw discarded
   }
-  expect(discarded.status).toBe("discarded")
+  expect(discarded.version.status).toBe("discarded")
   expect(discarded.checksReferences).toBe(false)
 })

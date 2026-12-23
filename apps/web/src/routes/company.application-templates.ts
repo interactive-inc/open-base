@@ -9,16 +9,8 @@ import { toHttpException } from "@/lib/to-http-exception"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { jsonPayloadSchema } from "@/lib/json-payload-schema"
-import {
-  DEFAULT_LIST_LIMIT,
-  MAX_LIST_LIMIT,
-  MAX_LIST_OFFSET,
-  toBoundedInt,
-} from "@/lib/to-bounded-int"
-import {
-  zAppApplicationTemplateDetail,
-  zAppApplicationTemplateList,
-} from "@/api/http/company/response-schemas"
+import { toListPage } from "@/lib/to-list-page"
+import { zAppApplicationTemplateDetail } from "@/api/http/application-templates/application-template-response.schema"
 import {
   ConflictError as ApplicationConflictError,
   UnprocessableError,
@@ -26,6 +18,20 @@ import {
 import { codeSchema } from "@open-base/core/lib/validation/code.schema"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+/** 申請テンプレート一覧（GET /templates）の 1 件。schema_json と approver_roles は含まない。 */
+const zAppApplicationTemplateListItem = z.object({
+  code: z.string(),
+  name: z.string(),
+  category: z.string(),
+  description: z.string().nullable(),
+})
+
+/** 申請テンプレート一覧（GET /templates）のレスポンス。 */
+const zAppApplicationTemplateList = z.object({
+  data: z.array(zAppApplicationTemplateListItem),
+  total: z.number(),
+})
 
 // @authorization permission - application_template:manage を要求する
 /** POST /application-templates — 申請テンプレートを作成（管理権限のみ） */
@@ -145,19 +151,7 @@ export const GET = factory.createHandlers(
 
     const query = c.req.valid("query")
 
-    const limit = toBoundedInt({
-      raw: query.limit,
-      fallback: DEFAULT_LIST_LIMIT,
-      min: 1,
-      max: MAX_LIST_LIMIT,
-    })
-
-    const offset = toBoundedInt({
-      raw: query.offset,
-      fallback: 0,
-      min: 0,
-      max: MAX_LIST_OFFSET,
-    })
+    const { limit, offset } = toListPage({ limit: query.limit, offset: query.offset })
 
     const readSystemProcedures = new ReadSystemProcedures(c)
     const result = await readSystemProcedures.execute({

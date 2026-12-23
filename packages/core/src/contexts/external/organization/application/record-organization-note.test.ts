@@ -2,17 +2,17 @@ import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
-import {
-  OrganizationNoteRepository,
-  type OrganizationNoteRecord,
-} from "@open-base/core/external/organization/infrastructure/repositories/organization-note.repository"
+import { OrganizationNoteRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-note.repository"
 import { expect, test } from "vitest"
 import { RecordOrganizationNote } from "@open-base/core/external/organization/application/record-organization-note"
-import type { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
+import { OrganizationNoteChangeValue } from "@open-base/core/external/organization/domain/values/organization-note-change.value"
+import { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
 import { organizationId } from "@open-base/core/external/organization/test/organization.test-support"
 
 const departmentId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-const note: OrganizationNoteRecord = {
+type Fields = ConstructorParameters<typeof OrganizationNoteChangeValue>[0]
+
+const note: Fields = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   expected_revision: 0,
   organization_id: organizationId,
@@ -22,9 +22,7 @@ const note: OrganizationNoteRecord = {
   reason: "Meeting memo",
 }
 
-function fake(
-  state: { latest?: OrganizationNoteRecord; organization?: boolean; department?: boolean } = {},
-) {
+function fake(state: { latest?: Fields; organization?: boolean; department?: boolean } = {}) {
   const saved: OrganizationNoteEntity[] = []
   const asked: string[] = []
   const context = {
@@ -41,10 +39,15 @@ function fake(
       },
     }),
     notesRepository: repositoryFake(OrganizationNoteRepository, {
-      load: async () => ({ replay: null, latest: state.latest ?? null }),
+      load: async () => ({
+        replay: null,
+        latest: state.latest
+          ? new OrganizationNoteEntity({ version: new OrganizationNoteChangeValue(state.latest) })
+          : null,
+      }),
       save: async (entity: OrganizationNoteEntity) => {
         saved.push(entity)
-        return { id: entity.id, revision: entity.baseRevision + 1 }
+        return { id: entity.id, revision: entity.revision }
       },
     }),
   }

@@ -1,6 +1,5 @@
-import type { SystemAuditOutcome } from "@open-base/core/system/audit/lib/audit-event"
-import { auditDisclosurePolicySchema } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy"
-import type { z } from "zod"
+import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import type { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
@@ -14,7 +13,7 @@ export const systemAuditEvents = sqliteTable(
     action: text("action").notNull(),
     targetType: text("target_type").notNull(),
     targetId: text("target_id"),
-    outcome: text("outcome").notNull().$type<SystemAuditOutcome>(),
+    outcome: text("outcome").notNull().$type<SystemAuditEventValue["outcome"]>(),
     reasonCode: text("reason_code"),
     authorizationJson: text("authorization_json"),
     beforeJson: text("before_json"),
@@ -65,7 +64,7 @@ export const systemAuditDisclosurePolicyRevisions = sqliteTable(
     enabled: integer("enabled", { mode: "boolean" }).notNull(),
     allowedFields: text("allowed_fields_json", { mode: "json" })
       .notNull()
-      .$type<z.output<typeof auditDisclosurePolicySchema>["allowedFields"]>(),
+      .$type<SystemAuditDisclosureValue["fields"]>(),
     allowedTargetTypes: text("allowed_target_types_json", { mode: "json" }).$type<
       ReadonlyArray<string>
     >(),

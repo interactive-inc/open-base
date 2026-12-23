@@ -3,7 +3,8 @@ import type { MinutesRepository } from "@open-base/core/governance/resolution/in
 import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 import type { MeetingResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting-resolution.repository"
 import type { MinutesSignatureRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/minutes-signature.repository"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
+import { MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
 
@@ -43,14 +44,24 @@ export class RecordMinutes {
   }
 
   async execute(props: Props) {
+    const command = new MinutesChangeValue({
+      meeting_id: props.meeting_id,
+      expected_revision: props.expected_revision,
+      status: props.status,
+      form: props.form,
+      proceedings: props.proceedings,
+      statements: props.statements,
+      author_attendee_id: props.author_attendee_id,
+      notes: props.notes,
+      original: props.original,
+      correction_reason: props.correction_reason,
+    })
+
     const loaded = await this.deps.minutesRepository.load(props.meeting_id, props.key)
 
     if (loaded.replay) {
-      return sameJson(
-        MinutesEntity.commandOf(loaded.replay.snapshot),
-        omitKeys(props, ["key", "decidedByHuman"]),
-      )
-        ? { id: props.meeting_id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
@@ -60,23 +71,19 @@ export class RecordMinutes {
       props.status === "confirmed" ? this.deps.signaturesRepository.readFor(props.meeting_id) : [],
     ])
 
-    const meeting = results[0]
-    const resolutions = results[1]
-    const signatures = results[2]
+    const context = {
+      meeting: results[0],
+      resolutions: results[1].map((resolution) => ({
+        agenda_item_id: resolution.id,
+        revision: resolution.revision,
+      })),
+      signatures: results[2],
+      decidedByHuman: props.decidedByHuman,
+    }
 
-    const minutes = MinutesEntity.change(
-      loaded.latest,
-      omitKeys(props, ["key", "decidedByHuman"]),
-      {
-        meeting,
-        resolutions: resolutions.map((resolution) => ({
-          agenda_item_id: resolution.snapshot.agenda_item_id,
-          revision: resolution.revision,
-        })),
-        signatures,
-        decidedByHuman: props.decidedByHuman,
-      },
-    )
+    const minutes = loaded.latest
+      ? loaded.latest.change(command, context)
+      : MinutesEntity.open(command, context)
 
     if (minutes instanceof ApplicationError) {
       return minutes

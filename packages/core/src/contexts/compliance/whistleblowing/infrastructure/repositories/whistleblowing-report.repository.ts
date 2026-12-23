@@ -1,8 +1,6 @@
-import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
 import { z } from "zod"
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import { type WhistleblowingStatus } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
-import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import type { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -18,6 +16,25 @@ import { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistl
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+const id = z.uuid().lowercase()
+const text = (max: number) => z.string().trim().min(1).max(max)
+/** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
+const asGiven = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim().length > 0, "blank")
+/** 重なりの無い一覧。 */
+const distinct = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(item)
+    .max(max)
+    .refine(
+      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
+      "duplicate",
+    )
+
 /** 保存する通報の中身。暗号化した項目を開いた後の形。 */
 const submissionRecordSchema = z.strictObject({
   kind: z.enum([
@@ -32,16 +49,16 @@ const submissionRecordSchema = z.strictObject({
     z.strictObject({ type: z.literal("anonymous") }),
     z.strictObject({
       type: z.literal("named"),
-      name: whistleblowingFieldsRules.asGiven(200),
-      contact: whistleblowingFieldsRules.asGiven(500),
+      name: asGiven(200),
+      contact: asGiven(500),
     }),
   ]),
   relationship: z
     .enum(["employee", "former_employee", "officer", "freelancer", "former_freelancer", "other"])
     .nullable(),
-  subject: whistleblowingFieldsRules.text(200),
-  body: whistleblowingFieldsRules.asGiven(10000),
-  personnel_action_ids: whistleblowingFieldsRules.distinct(whistleblowingFieldsRules.id, 10),
+  subject: text(200),
+  body: asGiven(10000),
+  personnel_action_ids: distinct(id, 10),
   sensitive_information_consent: z.boolean(),
 })
 
@@ -63,6 +80,9 @@ async function sealSubmission(contents: JsonSealer, id: string, submission: Subm
   return JSON.stringify({ kind: submission.kind, identity_type: submission.identity.type, sealed })
 }
 
+/** 通報の今の状態。版の無い通報は受付。 */
+type WhistleblowingStatus = "received" | WhistleblowingReportRevisionEntity["status"]
+
 /** 同じ冪等キーで受け付けた要求。 */
 type WhistleblowingReplay = Readonly<{
   reportId: string
@@ -77,7 +97,7 @@ type WhistleblowingReplay = Readonly<{
 /** 確認の番号で見つけた通報。通報者に返すのは状態と通知だけ。 */
 type WhistleblowingReportHandle = Readonly<{
   id: string
-  kind: WhistleblowingKind
+  kind: WhistleblowingReportEntity["kind"]
   receivedOn: string
 }>
 
@@ -250,7 +270,7 @@ export class WhistleblowingReportRepository {
       this.c.env.DB,
       sql`SELECT id, received_on, json_extract(content_json, '$.kind') AS kind FROM ${reports}
         WHERE follow_up_code_sha256 = ${codeSha256}`,
-    ).first<{ id: string; received_on: string; kind: WhistleblowingKind }>()
+    ).first<{ id: string; received_on: string; kind: WhistleblowingReportEntity["kind"] }>()
 
     return row ? { id: row.id, kind: row.kind, receivedOn: row.received_on } : null
   }

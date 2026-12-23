@@ -1,45 +1,18 @@
-import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  storedMeetingRules,
-  type StoredMeetingCommand,
-} from "@open-base/core/governance/resolution/lib/stored-meeting-rules"
-import {
-  frozenReferencesRules,
-  type FrozenReferences,
-} from "@open-base/core/governance/resolution/lib/frozen-references-rules"
-import {
-  MeetingChangeValue,
-  type AgendaItem,
-  type MeetingAttendee,
-} from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
-import { omitKeys } from "@open-base/core/lib/utils"
-import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
-
-const resolutionReferencesService = new ResolutionReferencesService()
-
-/** 記録した会議の版。 */
-export type MeetingVersion = Readonly<{ revision: number; snapshot: StoredMeetingCommand }>
-
-/** 会議の版を足すときに合成側が用意する、会社の今日と、出席者ごとに固定した会議の日の版。 */
-type MeetingContext = Readonly<{ today: string; frozen: FrozenReferences }>
+import { ConflictError } from "@open-base/core/lib/errors"
+import type { FrozenReferencesValue } from "@open-base/core/governance/resolution/domain/values/frozen-references.value"
+import type { MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
+import type { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
+import { RetentionPeriodValue } from "@open-base/core/governance/resolution/domain/values/retention-period.value"
 
 type Props = Readonly<{
-  frozen: FrozenReferences
-  id: string
-  baseRevision: number
-  body: "shareholders" | "board" | "audit_board"
-  title: string
-  heldOn: string
-  openedAt: string
-  closedAt: string | null
-  place: string | null
-  onlineMethod: string | null
-  chairAttendeeId: string | null
-  attendees: MeetingAttendee[]
-  agenda: AgendaItem[]
-  status: "cancelled" | "scheduled" | "held"
-  reason: string
+  /** 利用者が送った版。 */
+  version: MeetingChangeValue
+  /** 出席者ごとに固定した、会議の日の版。 */
+  frozen: FrozenReferencesValue
 }>
+
+/** 会議の版を足すときに合成側が用意する、会社の今日と、出席者ごとに固定した会議の日の版。 */
+type MeetingContext = Readonly<{ today: string; frozen: FrozenReferencesValue }>
 
 /**
  * 株主総会、取締役会か監査役会の版。会議体は最初の版から変えない。取りやめた会議には版を足さず、開催した会議を予定や取りやめに
@@ -48,124 +21,113 @@ type Props = Readonly<{
  * 手続きの適否と定足数は判定しない。
  */
 export class MeetingEntity {
+  readonly version
   readonly frozen
-  readonly id
-  readonly baseRevision
-  readonly body
-  readonly title
-  readonly heldOn
-  readonly openedAt
-  readonly closedAt
-  readonly place
-  readonly onlineMethod
-  readonly chairAttendeeId
-  readonly attendees
-  readonly agenda
-  readonly status
-  readonly reason
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
+    this.version = props.version
     this.frozen = props.frozen
-    this.id = props.id
-    this.baseRevision = props.baseRevision
-    this.body = props.body
-    this.title = props.title
-    this.heldOn = props.heldOn
-    this.openedAt = props.openedAt
-    this.closedAt = props.closedAt
-    this.place = props.place
-    this.onlineMethod = props.onlineMethod
-    this.chairAttendeeId = props.chairAttendeeId
-    this.attendees = props.attendees
-    this.agenda = props.agenda
-    this.status = props.status
-    this.reason = props.reason
     Object.freeze(this)
   }
 
-  /** 保存した版から、受け取った内容だけを取り出す。冪等な再送で受け取った内容と比べるため。 */
-  static commandOf(stored: StoredMeetingCommand): Readonly<MeetingChangeValue> {
-    const command = omitKeys(stored, ["frozen"])
-
-    return command
-  }
-
-  static change(
-    previous: MeetingVersion | null,
-    input: MeetingChangeValue,
-    context: MeetingContext,
-  ): MeetingEntity | ApplicationError {
-    const command = new MeetingChangeValue(input)
-
-    if ((previous?.revision ?? 0) !== command.expected_revision) {
+  /** 最初の版。 */
+  static open(command: MeetingChangeValue, context: MeetingContext) {
+    if (command.expected_revision !== 0) {
       return new ConflictError("resolution_meeting_revision_conflict")
     }
 
-    if (previous) {
-      if (previous.snapshot.body !== command.body) {
-        return new ConflictError("resolution_meeting_body_fixed")
-      }
+    return MeetingEntity.settle(command, context)
+  }
 
-      if (previous.snapshot.status === "cancelled") {
-        return new ConflictError("resolution_meeting_closed")
-      }
+  get id() {
+    return this.version.id
+  }
 
-      if (previous.snapshot.status === "held" && command.status !== "held") {
-        return new ConflictError("resolution_meeting_status_invalid")
-      }
+  get revision() {
+    return this.version.revision
+  }
+
+  /** 議事録を備え置く期間。開催した会議だけが持つ。支店の写しが要らない場合（会社法318条3項ただし書）かは判定しない。 */
+  get retention() {
+    if (this.version.status !== "held") {
+      return []
     }
 
+    // 株主総会は318条2項、取締役会は371条1項、監査役会は394条1項により本店に10年。
+    const minutes = new RetentionPeriodValue({
+      document: "minutes",
+      place: "head_office",
+      years: 10,
+      from: this.version.held_on,
+    })
+
+    if (this.version.body !== "shareholders") {
+      return [minutes]
+    }
+
+    // 株主総会の議事録の写しは318条3項により支店に5年。
+    return [
+      minutes,
+      new RetentionPeriodValue({
+        document: "minutes_copy",
+        place: "branch",
+        years: 5,
+        from: this.version.held_on,
+      }),
+    ]
+  }
+
+  /**
+   * 議事録のある版について、確定の前に署名を求める出席者のうち、検証の済んだ署名がまだ無い人。同じ人の署名は後に記録した
+   * ものが前のものに代わるので、後の記録の検証が失敗なら署名が無いものとして扱う。
+   */
+  unsignedSigners(minutesRevision: number, signatures: readonly MinutesSignatureEntity[]) {
+    const latest = new Map(
+      signatures
+        .filter((signature) => signature.version.minutes_revision === minutesRevision)
+        .map((signature) => [signature.version.attendee_id, signature.version]),
+    )
+
+    return this.version.requiredSignerIds.filter(
+      (attendeeId) => !latest.get(attendeeId)?.isVerified,
+    )
+  }
+
+  /** 次の版。 */
+  change(command: MeetingChangeValue, context: MeetingContext) {
+    if (command.expected_revision !== this.revision) {
+      return new ConflictError("resolution_meeting_revision_conflict")
+    }
+
+    if (command.body !== this.version.body) {
+      return new ConflictError("resolution_meeting_body_fixed")
+    }
+
+    if (this.version.status === "cancelled") {
+      return new ConflictError("resolution_meeting_closed")
+    }
+
+    if (this.version.status === "held" && command.status !== "held") {
+      return new ConflictError("resolution_meeting_status_invalid")
+    }
+
+    return MeetingEntity.settle(command, context)
+  }
+
+  /** 最初の版と次の版に共通の確かめ。固定した版が出席者と合わないのは、組み立てる側の誤りなので例外にする。 */
+  private static settle(command: MeetingChangeValue, context: MeetingContext) {
     if (command.status === "held" && command.held_on > context.today) {
       return new ConflictError("resolution_meeting_held_in_future")
     }
 
-    if (
-      !resolutionReferencesService.frozenMatchesReferences(
-        resolutionReferencesService.meetingReferences(command),
-        context.frozen,
-      )
-    ) {
+    if (!command.references.isFrozenBy(context.frozen)) {
       throw new Error("frozen references do not match the attendees")
     }
 
-    if (frozenReferencesRules.duplicateOfficerHolders(context.frozen.officers).length > 0) {
+    if (context.frozen.hasDuplicateHolder()) {
       return new ConflictError("resolution_officer_holder_duplicate")
     }
 
-    const next = storedMeetingRules.schema.parse({
-      id: command.id,
-      expected_revision: command.expected_revision,
-      body: command.body,
-      title: command.title,
-      held_on: command.held_on,
-      opened_at: command.opened_at,
-      closed_at: command.closed_at,
-      place: command.place,
-      online_method: command.online_method,
-      chair_attendee_id: command.chair_attendee_id,
-      attendees: command.attendees,
-      agenda: command.agenda,
-      status: command.status,
-      reason: command.reason,
-      frozen: context.frozen,
-    })
-
-    return new MeetingEntity({
-      frozen: next.frozen,
-      id: next.id,
-      baseRevision: next.expected_revision,
-      body: next.body,
-      title: next.title,
-      heldOn: next.held_on,
-      openedAt: next.opened_at,
-      closedAt: next.closed_at,
-      place: next.place,
-      onlineMethod: next.online_method,
-      chairAttendeeId: next.chair_attendee_id,
-      attendees: next.attendees,
-      agenda: next.agenda,
-      status: next.status,
-      reason: next.reason,
-    })
+    return new MeetingEntity({ version: command, frozen: context.frozen })
   }
 }

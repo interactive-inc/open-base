@@ -3,98 +3,115 @@ import { ContractDocumentAdapter } from "@open-base/core/commerce/contract/infra
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract"
-import type { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
+import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
 import { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
-import { contractFields } from "@open-base/core/commerce/contract/lib/contract-fields"
-import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { omitKeys } from "@open-base/core/lib/utils"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { z } from "zod"
 
-/** 保存した契約の版。 */
-const snapshotSchema = z
-  .strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: z.number().int().min(0).max(2147483646),
-    name: contractFields.text,
-    reference: z.string().trim().min(1).max(100).nullable(),
-    counterparty_id: z.uuid(),
-    counterparty_revision: z.number().int().min(1).max(2147483647),
-    counterparty_name: contractFields.text,
-    counterparty_role: z.enum(["customer", "supplier", "partner"]),
-    kind: z.enum([
-      "sale",
-      "contracting",
-      "quasi_mandate",
-      "dispatch",
-      "license",
-      "lease",
-      "nondisclosure",
-      "master",
-      "other",
-    ]),
-    consumer: z.boolean(),
-    formation: z.enum(["electronic", "paper"]),
-    concluded_on: contractFields.date,
-    starts_on: contractFields.date,
-    ends_on: contractFields.date.nullable(),
-    renewal: contractFields.renewal,
-    termination_notice_days: contractFields.days.nullable(),
-    pricing: contractFields.pricing,
-    pricing_note: contractFields.note.nullable(),
-    obligations: z.array(contractFields.obligation).max(50),
-    terms: z.string().trim().min(1).max(4000),
-    documents: z.array(contractFields.documentSchema).max(50),
-    status: z.enum(["active", "terminated", "voided"]),
-    termination: contractFields.termination.nullable(),
-    change: contractFields.change,
-    reason: contractFields.note,
-    /** 次に判断が要る日。無ければ null。 */
-    deadline_on: z.iso.date().nullable(),
-  })
-  .refine(ContractChangeValue.isConsistent, "inconsistent contract")
-
-type ContractSnapshot = z.infer<typeof snapshotSchema>
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  name: z.string(),
+  reference: z.string().nullable(),
+  counterparty_id: z.string(),
+  counterparty_revision: z.number(),
+  counterparty_name: z.string(),
+  counterparty_role: z.enum(["customer", "supplier", "partner"]),
+  kind: z.enum([
+    "sale",
+    "contracting",
+    "quasi_mandate",
+    "dispatch",
+    "license",
+    "lease",
+    "nondisclosure",
+    "master",
+    "other",
+  ]),
+  consumer: z.boolean(),
+  formation: z.enum(["electronic", "paper"]),
+  concluded_on: z.string(),
+  starts_on: z.string(),
+  ends_on: z.string().nullable(),
+  renewal: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("none") }),
+    z.strictObject({
+      type: z.literal("automatic"),
+      term_months: z.number(),
+      notice_days: z.number(),
+    }),
+    z.strictObject({ type: z.literal("negotiated"), notice_days: z.number() }),
+  ]),
+  termination_notice_days: z.number().nullable(),
+  pricing: z.discriminatedUnion("method", [
+    z.strictObject({ method: z.literal("none") }),
+    z.strictObject({ method: z.literal("fixed"), currency: z.string(), amount_minor: z.number() }),
+    z.strictObject({
+      method: z.literal("recurring"),
+      currency: z.string(),
+      amount_minor: z.number(),
+      interval: z.enum(["monthly", "quarterly", "yearly"]),
+    }),
+    z.strictObject({
+      method: z.literal("unit"),
+      currency: z.string(),
+      unit_minor: z.number(),
+      unit: z.string(),
+    }),
+  ]),
+  pricing_note: z.string().nullable(),
+  obligations: z.array(
+    z.strictObject({
+      party: z.enum(["self", "counterparty"]),
+      description: z.string(),
+      due_on: z.string().nullable(),
+    }),
+  ),
+  terms: z.string(),
+  documents: z.array(
+    z.strictObject({
+      attachment_id: z.string(),
+      sha256: z.string(),
+      file_name: z.string(),
+      content_type: z.string(),
+      byte_size: z.number(),
+    }),
+  ),
+  status: z.enum(["active", "terminated", "voided"]),
+  termination: z
+    .strictObject({
+      notified_on: z.string(),
+      terminated_on: z.string(),
+      initiated_by: z.enum(["self", "counterparty", "mutual"]),
+    })
+    .nullable(),
+  change: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("concluded") }),
+    z.strictObject({
+      type: z.literal("amended"),
+      agreed_on: z.string(),
+      effective_on: z.string(),
+    }),
+    z.strictObject({ type: z.literal("renewed"), decided_on: z.string() }),
+    z.strictObject({ type: z.literal("corrected") }),
+    z.strictObject({ type: z.literal("terminated") }),
+    z.strictObject({ type: z.literal("voided") }),
+  ]),
+  reason: z.string(),
+  /** 次に判断が要る日。無ければ null。 */
+  deadline_on: z.string().nullable(),
+})
 
 const storage = { table: contractCatalogRevisions, target: "contract" }
-const parse = (row: { snapshot_json: string }) =>
-  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 export class ContractRepository {
-  static revisionOf(entity: ContractEntity) {
-    return {
-      id: entity.id,
-      expected_revision: entity.expectedRevision,
-      name: entity.name,
-      reference: entity.reference,
-      counterparty_id: entity.counterpartyId,
-      counterparty_revision: entity.counterpartyRevision,
-      counterparty_name: entity.counterpartyName,
-      counterparty_role: entity.counterpartyRole,
-      kind: entity.kind,
-      consumer: entity.consumer,
-      formation: entity.formation,
-      concluded_on: entity.concludedOn,
-      starts_on: entity.startsOn,
-      ends_on: entity.endsOn,
-      renewal: entity.renewal,
-      termination_notice_days: entity.terminationNoticeDays,
-      pricing: entity.pricing,
-      pricing_note: entity.pricingNote,
-      obligations: entity.obligations,
-      terms: entity.terms,
-      documents: entity.documents,
-      status: entity.status,
-      termination: entity.termination,
-      change: entity.change,
-      reason: entity.reason,
-      deadline_on: entity.deadlineOn,
-    }
-  }
-
   constructor(private readonly c: Context) {}
 
   /** `due_by` を指定すると、その日までに更新か終了の判断が要る有効な契約の最新版だけを返す。 */
   list(query: CatalogQuery & { due_by?: string }) {
-    return this.c.var.revisions.read<ContractSnapshot>(
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -116,10 +133,8 @@ export class ContractRepository {
     })
 
     return {
-      replay: loaded.replay
-        ? { snapshot: parse(loaded.replay), revision: loaded.replay.revision }
-        : null,
-      latest: loaded.current ? parse(loaded.current) : null,
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
     }
   }
 
@@ -132,9 +147,52 @@ export class ContractRepository {
     }
 
     return this.c.var.revisions.save(storage, {
-      command: ContractRepository.revisionOf(contract),
+      command: this.toRow(contract),
       key,
       references: links,
     })
+  }
+
+  private toRow(contract: ContractEntity): z.infer<typeof rowSchema> {
+    return {
+      id: contract.id,
+      expected_revision: contract.version.expected_revision,
+      name: contract.version.name,
+      reference: contract.version.reference,
+      counterparty_id: contract.version.counterparty_id,
+      counterparty_revision: contract.version.counterparty_revision,
+      counterparty_name: contract.version.counterparty_name,
+      counterparty_role: contract.version.counterparty_role,
+      kind: contract.version.kind,
+      consumer: contract.version.consumer,
+      formation: contract.version.formation,
+      concluded_on: contract.version.concluded_on,
+      starts_on: contract.version.starts_on,
+      ends_on: contract.version.ends_on,
+      renewal: contract.version.renewal,
+      termination_notice_days: contract.version.termination_notice_days,
+      pricing: contract.version.pricing,
+      pricing_note: contract.version.pricing_note,
+      obligations: contract.version.obligations,
+      terms: contract.version.terms,
+      documents: contract.version.documents,
+      status: contract.version.status,
+      termination: contract.version.termination,
+      change: contract.version.change,
+      reason: contract.version.reason,
+      deadline_on: contract.version.deadlineOn,
+    }
+  }
+
+  /** 保存したJSONから契約の版を組み立てる。判断の日は版から決まるので、食い違う行は壊れた記録として断る。 */
+  private restore(stored: Readonly<{ snapshot_json: string }>) {
+    const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
+    const command = new ContractChangeValue(omitKeys(row, ["deadline_on"]))
+
+    if (command.deadlineOn !== row.deadline_on) {
+      throw new Error("inconsistent contract")
+    }
+
+    return new ContractEntity({ version: command, addedDocuments: [] })
   }
 }

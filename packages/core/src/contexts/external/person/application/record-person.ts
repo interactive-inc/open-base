@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/utils"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
+import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 
 type Deps = Readonly<{
@@ -37,29 +37,33 @@ export class RecordPerson {
   }
 
   async execute(props: Props) {
+    const command = new PersonChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      name: props.name,
+      kana: props.kana,
+      status: props.status,
+      aliases: props.aliases,
+      links: props.links,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.peopleRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return PersonEntity.isSameRequest(
-        loaded.replay.snapshot,
-        omitKeys(props, ["key", "internalEmails"]),
-      )
-        ? { id: props.id, revision: loaded.replay.revision }
+      return loaded.replay.isRecordOf(command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const candidate = PersonEntity.change(loaded.latest, omitKeys(props, ["key", "internalEmails"]))
-
-    if (candidate instanceof ApplicationError) {
-      return candidate
-    }
-
-    const person = candidate.refuseInternalEmail(
-      candidate.claimedEmails(loaded.latest).some((email) => props.internalEmails.includes(email)),
-    )
+    const person = loaded.latest ? loaded.latest.change(command) : PersonEntity.open(command)
 
     if (person instanceof ApplicationError) {
       return person
+    }
+
+    if (person.claimedEmails(loaded.latest).some((email) => props.internalEmails.includes(email))) {
+      return new ConflictError("person_internal_email")
     }
 
     const links = person.claimedLinks(loaded.latest)

@@ -6,11 +6,11 @@ import { hc } from "hono/client"
 import { companyFactory } from "@/api/http/company/factory"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
+import { organizationProfileVersionSchema } from "@/api/http/company/organization-profile-version.schema"
 import { GET as legacyGET, PUT as legacyPUT } from "@/routes/company.organization-profile"
 import { GET as publicGET, POST as publicPOST } from "@/routes/company.profile"
 import { CompanyHTTPException } from "@/api/http/company/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 const viewSchema = z
   .object({
@@ -61,7 +61,7 @@ export async function createOrganizationProfileFixture() {
   )
   await database
     .prepare(
-      `UPDATE company_organizations SET name = ?1, representative_name = ?2 WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+      `UPDATE company_organizations SET name = ?1, representative_name = ?2 WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
     )
     .bind(defaults.name, defaults.representativeName)
     .run()
@@ -70,7 +70,7 @@ export async function createOrganizationProfileFixture() {
     current: CompanyActorValue.restore({
       accountId: "e419466c-18a7-4fec-a665-7bf591769bf4",
       employeeId: null,
-      organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
+      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
       capabilities: ["company:admin"],
     }),
   }
@@ -116,7 +116,7 @@ export async function createOrganizationProfileFixture() {
   const publicRead = async (effectiveOn?: string) => {
     const response = await client.company.profile.$get({
       header: {
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
+        "x-company-organization-id": CompanyOrganizationIdValue.DEFAULT,
       },
       query: effectiveOn === undefined ? {} : { effective_on: effectiveOn },
     })
@@ -137,13 +137,13 @@ export async function createOrganizationProfileFixture() {
   const baseline = () =>
     database
       .prepare(
-        `SELECT name, representative_name FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        `SELECT name, representative_name FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
       )
       .first<{ name: string; representative_name: string }>()
   const state = () =>
     database
       .prepare(
-        `SELECT revision, (SELECT count(*) FROM company_resource_revisions WHERE resource_type = 'company-profile') AS profiles, (SELECT count(*) FROM company_profile_change_receipts) AS receipts FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        `SELECT revision, (SELECT count(*) FROM company_resource_revisions WHERE resource_type = 'company-profile') AS profiles, (SELECT count(*) FROM company_profile_change_receipts) AS receipts FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
       )
       .first<{ revision: number; profiles: number; receipts: number }>()
   return {

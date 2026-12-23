@@ -3,11 +3,13 @@ import type { SystemProposalView } from "@open-base/core/system/workflow/domain/
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 
+type Fields = ConstructorParameters<typeof PurchaseChangeValue>[0]
+
 export const requester = crypto.randomUUID()
 export const approver = crypto.randomUUID()
 
 /** 委託の依頼。取引先は従業員のいる小さな会社と申告している。 */
-export const requested: PurchaseChangeValue = {
+export const requested: Fields = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Website build",
@@ -42,7 +44,7 @@ export const requested: PurchaseChangeValue = {
   reason: "Need a new website",
 }
 
-export const notice: NonNullable<PurchaseChangeValue["notice"]> = {
+export const notice: NonNullable<Fields["notice"]> = {
   ordered_on: "2026-06-01",
   buyer_name: "Example Buyer",
   delivery_due_on: "2026-06-30",
@@ -57,7 +59,7 @@ export const notice: NonNullable<PurchaseChangeValue["notice"]> = {
   notified_on: "2026-06-01",
 }
 
-export function ordered(application_number = 7): PurchaseChangeValue {
+export function ordered(application_number = 7): Fields {
   return {
     ...requested,
     expected_revision: 1,

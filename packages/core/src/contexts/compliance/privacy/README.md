@@ -8,11 +8,11 @@
 
 ## 請求の版
 
-- `privacy_request_revisions` に請求の版を追記する。種類、請求者、代理人、受け付けた日時は最初の版から変えず、対象の範囲、回答の期日、状態、案、応答、理由を版で進める。最初の版は受付（`received`）で、状態の遷移は `lib/privacy-transition-rules` が決める。応じた（`responded`）、一部に応じた（`partially_responded`）、断った（`refused`）、取り下げ（`withdrawn`）は終わりの状態で、それ以上進めない。
+- `privacy_request_revisions` に請求の版を追記する。種類、請求者、代理人、受け付けた日時は最初の版から変えず、対象の範囲、回答の期日、状態、案、応答、理由を版で進める。最初の版は受付（`received`）で、状態の遷移は `PrivacyRequestEntity` が決める。応じた（`responded`）、一部に応じた（`partially_responded`）、断った（`refused`）、取り下げ（`withdrawn`）は終わりの状態で、それ以上進めない。
 - 請求者は社外の人物、従業員、台帳にいない人のどれか一つ。台帳にいない人は名乗った名前と連絡先を受け取ったまま残し、名前で人物や従業員に結び付けない。代理人は法定代理人か本人が委任した代理人で、代理の権限を示す書類の種類を持つ。書類の真偽は判定しない。
 - 回答の期日は利用者が決める。法定の期限は計算しない。
 - 応じた、一部に応じた、断ったの版は人が本人のセッションで記録する（`decidedByHuman`）。応じたと一部に応じたは、請求者と、代理人がいれば代理人の、最後の本人確認が確認済みのときだけ記録する。
-- 一部に応じると断るは、前の版の案（`proposal`）に同じ終わり方と理由を書き、その版を記録した人がその版の承認の本文（`lib/privacy-approval-rules`）を `PRIVACY_REQUEST_APPROVAL_PROCEDURE` の手続で申請し、本人以外の承認を経たあとに、承認の番号を応答に付けて記録する。ユースケースがSystemの `verify-approved-submission` で申請の本文、申請者、申請の時刻を保存の前に確かめ、確かめられなければ `privacy_approval_unavailable`、合わなければ `privacy_approval_invalid` で断る。
+- 一部に応じると断るは、前の版の案（`proposal`）に同じ終わり方と理由を書き、その版を記録した人がその版の承認の本文（`PrivacyRequestEntity.approvalPayload`）を `PRIVACY_REQUEST_APPROVAL_PROCEDURE` の手続で申請し、本人以外の承認を経たあとに、承認の番号を応答に付けて記録する。ユースケースがSystemの `verify-approved-submission` で申請の本文、申請者、申請の時刻を保存の前に確かめ、確かめられなければ `privacy_approval_unavailable`、合わなければ `privacy_approval_invalid` で断る。
 
 ## 本人確認
 
@@ -31,14 +31,14 @@
 
 - 社外の人物と組織は、入口がその業務の公開の照会で読んで渡す。株主名簿は、保存済みの請求で読む相手が決まるので `infrastructure/adapters` が読む。相手の機能の有効と参照の権限はルートが先に確かめる。
 - 従業員が在籍の名簿に載っているかはルートが確かめ、真偽を渡す。
-- 問い合わせの書き出しと消去、従業員の個人データの消去の申請は、`lib/privacy-record-owners` を通して合成側の `apps/web/src/api/http/compliance/privacy-record-owners` が各所有者の操作を呼ぶ。この業務は問い合わせとCompanyに依存せず、添付の消去の合成もWebにあるため、この接続点だけを残す。
+- 問い合わせの書き出しと消去、従業員の個人データの消去の申請は、`infrastructure/adapters/privacy-record-owners` を通して合成側の `apps/web/src/api/http/compliance/privacy-record-owners` が各所有者の操作を呼ぶ。この業務は問い合わせとCompanyに依存せず、添付の消去の合成もWebにあるため、この接続点だけを残す。
 
 ## 第三者提供と受領の記録
 
 `privacy_provision_revisions` に提供（`provided`）と受領（`received`）の記録の版を追記する。向きは最初の版から変えない。相手（社外の組織、社外の人物、名前と住所）、代表者、所在国、本人、項目、根拠、記録の作り方、契約書などの参照、最初と最後の日、受領では提供元の取得の経緯を持つ。
 
 - 記録の作り方は、提供のたびに作る（`each`）、継続的または反復して提供するときにまとめて作る（`bulk`）、本人に対する物品やサービスの提供に伴う提供で契約書などで代える（`contract`）の三つ（個人情報保護委員会規則の施行規則19条と23条）。
-- 保存期限（`retain_until`）は施行規則21条と25条で、契約書などで代えたときは最後の提供の日から1年、それ以外は3年。`lib/provision-retention-rules` が同じ月日の翌年か三年後を返し、表のCHECKでも同じ式で確かめる。法令の「起算して一年を経過する日」より一日長く残す側に倒している。
+- 保存期限（`retain_until`）は施行規則21条と25条で、契約書などで代えたときは最後の提供の日から1年、それ以外は3年。`PrivacyProvisionValue.retainUntil` が同じ月日の翌年か三年後を返し、表のCHECKでも同じ式で確かめる。法令の「起算して一年を経過する日」より一日長く残す側に倒している。
 - 契約書などで代えるのは本人の同意による提供に限り、オプトアウトの提供はまとめて作らない。受領では提供元の取得の経緯（施行規則22条）を、オプトアウトの受領では提供元の届出が公表されているかを持つ。
 
 ## 公表事項

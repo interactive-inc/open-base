@@ -1,0 +1,33 @@
+import { z } from "zod"
+
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
+const id = z.uuid().lowercase()
+
+const expectedRevision = z.number().int().min(0).max(2147483646)
+
+const reason = z.string().trim().min(1).max(1000)
+
+/** 一日の作業報告に書ける時間の上限（分）。 */
+const MAX_PLAN_REPORT_MINUTES = 1440
+
+/**
+ * 担当者の日々の作業報告の一つの版。記録（record）、訂正（correct）、取消（void）を `action` で区別する。
+ * 工程と報告の日は記録した後に変えない。時間は分の整数で、案件の工数には数えない。
+ */
+export const planReportInputSchema = z.strictObject({
+  id: id,
+  expected_revision: expectedRevision,
+  /** 報告する工程。記録した後は変えない。 */
+  phase_id: id,
+  /** 作業した日。記録した後は変えない。 */
+  reported_on: date,
+  /** 作業した時間（分）。勤務時間の記録にも、案件の工数にもしない。 */
+  minutes: z.number().int().min(0).max(MAX_PLAN_REPORT_MINUTES),
+  /** 作業の内容。 */
+  work: z.string().trim().min(1).max(3000),
+  /** 課題。無ければ空にする。 */
+  issues: z.string().trim().max(3000),
+  action: z.enum(["record", "correct", "void"]),
+  reason: reason,
+})

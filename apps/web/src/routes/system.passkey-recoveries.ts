@@ -9,7 +9,6 @@ import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/applicat
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { NotFoundError } from "@open-base/core/lib/errors"
 import { systemFactory } from "@/api/http/system/system-factory"
-import { timingSafeStringEqual } from "@open-base/core/system/identity/lib/timing-safe-string-equal"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -34,12 +33,12 @@ export const POST = systemFactory.createHandlers(
       .strict(),
   ),
   async (context) => {
-    const expectedToken = context.env.BOOTSTRAP_TOKEN
-    if (SystemBootstrapTokenValue.create(expectedToken) === null || expectedToken === undefined) {
+    const expectedToken = SystemBootstrapTokenValue.create(context.env.BOOTSTRAP_TOKEN)
+    if (expectedToken === null) {
       throw new SystemNotFoundError()
     }
     const body = context.req.valid("json")
-    if (!(await timingSafeStringEqual(body.token, expectedToken))) {
+    if (!(await expectedToken.matches(body.token))) {
       throw new SystemBootstrapCredentialInvalidError()
     }
     const now = context.var.now()

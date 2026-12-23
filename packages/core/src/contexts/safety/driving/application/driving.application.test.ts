@@ -1,9 +1,4 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import type { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
-import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
-import type { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
-import type { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
-import type { DrivingManagerChangeValue } from "@open-base/core/safety/driving/domain/values/driving-manager-change.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { AlcoholCheckRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-check.repository"
 import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
@@ -17,27 +12,27 @@ import { RecordDrivingLog } from "@open-base/core/safety/driving/application/rec
 import { RecordDrivingManager } from "@open-base/core/safety/driving/application/record-driving-manager"
 import {
   checkOf,
-  detectorOf,
   logOf,
   maintenanceOf,
   managerOf,
   now,
+  savedCheckOf,
+  savedDetectorOf,
+  savedLogOf,
+  savedManagerOf,
   today,
 } from "@open-base/core/safety/driving/test/driving.test-support"
+import type { AlcoholCheckEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-check.entity"
+import type { AlcoholDetectorEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-detector.entity"
+import type { DetectorMaintenanceEntity } from "@open-base/core/safety/driving/domain/entities/detector-maintenance.entity"
+import type { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
+import type { DrivingManagerEntity } from "@open-base/core/safety/driving/domain/entities/driving-manager.entity"
 
-function port<Snapshot extends { id: string; expected_revision: number }, Key extends string>(
-  key: Key,
-  state: { current?: Snapshot; replay?: Snapshot } = {},
-) {
+function port<Entity>(state: { current?: Entity; replay?: Entity } = {}) {
   const saved: string[] = []
   return {
     saved,
-    load: async () => ({
-      replay: state.replay ? { snapshot: state.replay, revision: 1 } : null,
-      state: state.current
-        ? ({ [key]: state.current, revision: 1 } as { [K in Key]: Snapshot } & { revision: number })
-        : null,
-    }),
+    load: async () => ({ replay: state.replay ?? null, state: state.current ?? null }),
     save: async (entity: { id: string; baseRevision: number }) => {
       saved.push(entity.id)
       return { id: entity.id, revision: entity.baseRevision + 1 }
@@ -45,12 +40,12 @@ function port<Snapshot extends { id: string; expected_revision: number }, Key ex
   }
 }
 
-const detectors = (detector: Readonly<AlcoholDetectorChangeValue> | null = detectorOf()) => ({
-  readState: async () => (detector ? { detector, revision: 1 } : null),
+const detectors = (detector: AlcoholDetectorEntity | null = savedDetectorOf()) => ({
+  readState: async () => detector,
 })
 
 test("酒気帯びの確認は運転者、確認した人、車両を確かめてから残す", async () => {
-  const checks = port<AlcoholCheckChangeValue, "check">("check")
+  const checks = port<AlcoholCheckEntity>()
   expect(
     await new RecordAlcoholCheck(unitContext, {
       checksRepository: repositoryFake(AlcoholCheckRepository, checks),
@@ -65,7 +60,7 @@ test("酒気帯びの確認は運転者、確認した人、車両を確かめ�
     }),
   ).toEqual({ id: checkOf().id, revision: 1 })
   expect(checks.saved).toEqual([checkOf().id])
-  const corrected = port<AlcoholCheckChangeValue, "check">("check", { current: checkOf() })
+  const corrected = port<AlcoholCheckEntity>({ current: savedCheckOf() })
   await new RecordAlcoholCheck(unitContext, {
     checksRepository: repositoryFake(AlcoholCheckRepository, corrected),
     detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
@@ -85,7 +80,7 @@ test("酒気帯びの確認は運転者、確認した人、車両を確かめ�
 })
 
 test("台帳に無い車両、名簿にいない従業員、無い検知器は拒否する", async () => {
-  const checks = port<AlcoholCheckChangeValue, "check">("check")
+  const checks = port<AlcoholCheckEntity>()
   expect(
     await new RecordAlcoholCheck(unitContext, {
       checksRepository: repositoryFake(AlcoholCheckRepository, checks),
@@ -129,7 +124,7 @@ test("台帳に無い車両、名簿にいない従業員、無い検知器は�
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、古い版は競合にする", async () => {
-  const replay = port<DrivingLogChangeValue, "log">("log", { replay: logOf() })
+  const replay = port<DrivingLogEntity>({ replay: savedLogOf() })
   expect(
     await new RecordDrivingLog(unitContext, {
       logsRepository: repositoryFake(DrivingLogRepository, replay),
@@ -161,7 +156,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     await new RecordDrivingLog(unitContext, {
       logsRepository: repositoryFake(
         DrivingLogRepository,
-        port<DrivingLogChangeValue, "log">("log", { current: logOf() }),
+        port<DrivingLogEntity>({ current: savedLogOf() }),
       ),
     }).execute({
       ...logOf(),
@@ -175,7 +170,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
 })
 
 test("選任は最初の版だけで従業員を確かめる", async () => {
-  const managers = port<DrivingManagerChangeValue, "manager">("manager")
+  const managers = port<DrivingManagerEntity>()
   await new RecordDrivingManager(unitContext, {
     managersRepository: repositoryFake(DrivingManagerRepository, managers),
   }).execute({
@@ -190,7 +185,7 @@ test("選任は最初の版だけで従業員を確かめる", async () => {
       managersRepository: repositoryFake(DrivingManagerRepository, managers),
     }).execute({ ...managerOf(), key: "key", today, isEmployeeRegistered: false }),
   ).toMatchObject({ constructor: NotFoundError, code: "employee_not_found" })
-  const later = port<DrivingManagerChangeValue, "manager">("manager", { current: managerOf() })
+  const later = port<DrivingManagerEntity>({ current: savedManagerOf() })
   await new RecordDrivingManager(unitContext, {
     managersRepository: repositoryFake(DrivingManagerRepository, later),
   }).execute({
@@ -203,7 +198,7 @@ test("選任は最初の版だけで従業員を確かめる", async () => {
 })
 
 test("点検は台帳にある検知器を指し、行った従業員を確かめる", async () => {
-  const maintenances = port<DetectorMaintenanceChangeValue, "maintenance">("maintenance")
+  const maintenances = port<DetectorMaintenanceEntity>()
   expect(
     await new RecordDetectorMaintenance(unitContext, {
       detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),

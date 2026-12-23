@@ -1,4 +1,5 @@
 import type { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
+import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 import type { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 
 type InvoiceJournalAccounts = Readonly<{
@@ -12,7 +13,7 @@ const line = (
   account: string,
   amount: number,
   role: "amount" | "tax",
-  tax: InvoiceEntity["lines"][number]["tax"] | null,
+  tax: InvoiceChangeValue["lines"][number]["tax"] | null,
 ) => ({
   side,
   account_code: account,
@@ -30,15 +31,15 @@ const line = (
  */
 export class InvoiceJournal {
   invoice(entity: InvoiceEntity, accounts: InvoiceJournalAccounts, id: string) {
-    const result = entity.taxResult
-    const returning = entity.kind === "return"
+    const result = entity.taxing.tax
+    const returning = entity.version.kind === "return"
     const revenue = returning ? "debit" : "credit"
     const receivable = returning ? "credit" : "debit"
-    const exclusive = entity.priceBasis === "exclusive"
+    const exclusive = entity.version.price_basis === "exclusive"
 
     const groups = result.groups.flatMap((group) => {
       const amount = exclusive ? group.consideration_minor : group.total_minor
-      const first = entity.lines[group.lines[0] ?? -1]
+      const first = entity.version.lines[group.lines[0] ?? -1]
 
       return amount > 0 && first
         ? [line(revenue, accounts.revenue, amount, "amount", first.tax)]
@@ -53,19 +54,19 @@ export class InvoiceJournal {
     return {
       id,
       expected_revision: 0,
-      entry_date: entity.issuedOn,
+      entry_date: entity.version.issued_on,
       description: returning ? "返還の請求書の交付" : "請求書の交付",
-      counterparty: entity.counterparty,
+      counterparty: entity.version.counterparty,
       lines: [
-        line(receivable, accounts.receivable, entity.totalMinor, "amount", null),
+        line(receivable, accounts.receivable, result.total_minor, "amount", null),
         ...groups,
         ...tax,
       ],
-      tax: { price_basis: entity.priceBasis, rounding: result.rounding },
+      tax: { price_basis: entity.version.price_basis, rounding: result.rounding },
       source: {
         context: "invoice",
         record_id: entity.id,
-        revision: entity.expectedRevision + 1,
+        revision: entity.revision,
       },
       corrects: null,
       evidence: [],
@@ -80,12 +81,12 @@ export class InvoiceJournal {
     return {
       id,
       expected_revision: 0,
-      entry_date: entity.receivedOn,
+      entry_date: entity.version.received_on,
       description: "入金の記録",
-      counterparty: entity.counterparty,
+      counterparty: entity.version.counterparty,
       lines: [
-        line("debit", accounts.cash, entity.amountMinor, "amount", null),
-        line("credit", accounts.receivable, entity.amountMinor, "amount", null),
+        line("debit", accounts.cash, entity.version.amount_minor, "amount", null),
+        line("credit", accounts.receivable, entity.version.amount_minor, "amount", null),
       ],
       tax: null,
       source: { context: "invoice_payment", record_id: entity.id, revision: 1 },

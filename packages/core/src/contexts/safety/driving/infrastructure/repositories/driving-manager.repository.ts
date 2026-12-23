@@ -3,65 +3,43 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { drivingManagerRevisions as records } from "@open-base/core/database/schema/safety/driving"
-import type { DrivingManagerEntity } from "@open-base/core/safety/driving/domain/entities/driving-manager.entity"
+import { DrivingManagerEntity } from "@open-base/core/safety/driving/domain/entities/driving-manager.entity"
+import { DrivingManagerChangeValue } from "@open-base/core/safety/driving/domain/values/driving-manager-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_manager" }
 
-const id = z.uuid().lowercase()
-
-const revision = z.number().int().min(0).max(2147483646)
-
-const date = z.iso.date()
-
-const text = (max: number) => z.string().trim().min(1).max(max)
-
-const reference = text(200)
-
-/** 保存した一つの版。 */
-const recordSchema = z
-  .strictObject({
-    id,
-    expected_revision: revision,
-    role: z.enum(["manager", "deputy"]),
-    employee_id: id,
-    home_base: text(200),
-    starts_on: date,
-    ends_on: date.nullable(),
-    appointment_notice: z
-      .strictObject({
-        notified_on: date,
-        reference,
-      })
-      .nullable(),
-    dismissal_notice: z
-      .strictObject({
-        notified_on: date,
-        reference,
-      })
-      .nullable(),
-    status: z.enum(["designated", "voided"]),
-    reason: text(1000).nullable(),
-  })
-  .refine((value) => value.ends_on === null || value.starts_on <= value.ends_on, {
-    message: "ends before start",
-    path: ["ends_on"],
-  })
-  .refine((value) => value.dismissal_notice === null || value.ends_on !== null, {
-    message: "dismissal notice without end",
-    path: ["dismissal_notice"],
-  })
-
-type DrivingManagerRecord = z.infer<typeof recordSchema>
-
-const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
+/** 保存した版の形。値の範囲は読み戻すときに値の側で確かめる。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  role: z.enum(["manager", "deputy"]),
+  employee_id: z.string(),
+  home_base: z.string(),
+  starts_on: z.string(),
+  ends_on: z.string().nullable(),
+  appointment_notice: z
+    .strictObject({
+      notified_on: z.string(),
+      reference: z.string(),
+    })
+    .nullable(),
+  dismissal_notice: z
+    .strictObject({
+      notified_on: z.string(),
+      reference: z.string(),
+    })
+    .nullable(),
+  status: z.enum(["designated", "voided"]),
+  reason: z.string().nullable(),
+})
 
 /** 安全運転管理者と副安全運転管理者の選任の版。読んだ識別子と版をSystemの監査に残す。 */
 export class DrivingManagerRepository {
   constructor(private readonly c: Context) {}
 
   /** 最新の版か、一つの記録のすべての版を一覧する。`employee_id` で絞れる。本文では検索しない。 */
-  list(
+  async list(
     query: Readonly<{
       id?: string
       employeeId?: string
@@ -73,7 +51,7 @@ export class DrivingManagerRepository {
     const filter = query.employeeId
     const page = omitKeys(query, ["employeeId"])
 
-    return this.c.var.revisions.read<DrivingManagerRecord>(
+    const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -84,13 +62,38 @@ export class DrivingManagerRepository {
       },
       page,
     )
+
+    return rows.map((row) => {
+      const manager = DrivingManagerEntity.from(
+        new DrivingManagerChangeValue({
+          id: row.id,
+          expected_revision: row.revision - 1,
+          role: row.role,
+          employee_id: row.employee_id,
+          home_base: row.home_base,
+          starts_on: row.starts_on,
+          ends_on: row.ends_on,
+          appointment_notice: row.appointment_notice,
+          dismissal_notice: row.dismissal_notice,
+          status: row.status,
+          reason: row.reason,
+        }),
+      )
+
+      return {
+        ...row,
+        /** 公安委員会への届出の期限の目安。届け出たかは判定しない。 */
+        appointment_notice_due_on: manager.appointmentNoticeDueOn,
+        dismissal_notice_due_on: manager.dismissalNoticeDueOn,
+      }
+    })
   }
 
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(records, { id, key, compare: "latest" })).replay
 
     return {
-      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      replay: replay ? this.restore(replay.snapshot_json) : null,
       state: await this.readState(id),
     }
   }
@@ -98,10 +101,10 @@ export class DrivingManagerRepository {
   /** 最新の版。記録が無ければ null。 */
   async readState(id: string) {
     const rows = (
-      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT revision, snapshot_json FROM ${records}
+          sql`SELECT snapshot_json FROM ${records}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
         ),
         ...this.c.var.revisions.access.guards,
@@ -110,7 +113,7 @@ export class DrivingManagerRepository {
 
     const row = rows?.results[0]
 
-    return row ? { manager: parse(row), revision: row.revision } : null
+    return row ? this.restore(row.snapshot_json) : null
   }
 
   save(record: DrivingManagerEntity, key: string) {
@@ -129,5 +132,12 @@ export class DrivingManagerRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 保存した版を読み戻す。 */
+  private restore(snapshotJson: string) {
+    return DrivingManagerEntity.from(
+      new DrivingManagerChangeValue(rowSchema.parse(JSON.parse(snapshotJson))),
+    )
   }
 }

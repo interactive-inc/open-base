@@ -1,6 +1,6 @@
 /** /system/roles */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
@@ -8,8 +8,6 @@ import {
   SystemRoleConflictError,
   SystemRoleInvalidError,
 } from "@/api/http/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
-import { iamRoleKeySchema } from "@open-base/core/system/authorization/lib/iam-role"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
@@ -19,6 +17,8 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
+
+const zAccountId = z.uuid().brand<"AccountId">()
 
 // @authorization permission iam:read - namespaced permissionを持つSystem Roleだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
@@ -58,7 +58,11 @@ export const POST = systemFactory.createHandlers(
     "json",
     z
       .object({
-        key: iamRoleKeySchema,
+        key: z
+          .string()
+          .min(3)
+          .max(100)
+          .regex(/^[a-z][a-z0-9_-]*(?::[a-z0-9][a-z0-9_-]*)+$/),
         name: z.string().min(1).max(100),
         resource_type: z.string().min(3).max(100).nullable().default(null),
         description: z.string().min(1).max(1000).nullable(),
@@ -112,9 +116,9 @@ export const POST = systemFactory.createHandlers(
     if (afterJson instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditEvent = createAuditEvent(context.var.uuid(), {
+    const auditEvent = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
-      action: SYSTEM_AUDIT_ACTIONS.systemIamRoleCreated,
+      action: new SystemAuditActionValue({ name: "systemIamRoleCreated" }).value,
       targetType: "system:iam-role",
       targetId: role.id,
       outcome: "succeeded",

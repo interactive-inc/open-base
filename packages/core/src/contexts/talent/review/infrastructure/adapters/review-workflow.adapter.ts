@@ -1,3 +1,4 @@
+import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import {
   ApplicationError,
   ConflictError,
@@ -12,27 +13,19 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { DecideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { CancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/cancel-system-procedure"
-import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
-import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
-import {
-  ReviewSheetEntity,
-  type ReviewPhase,
-  type ReviewAssessment,
-} from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
+import type { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
+import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import type { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
-import {
-  REVIEW_COMPLETION_KEYS,
-  ReviewAccessAdapter,
-} from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/review-phase.value"
+import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { BuildProcedurePublication } from "@open-base/core/system/workflow/interface/operations/build-procedure-publication"
-import { procedureKeySchema } from "@open-base/core/system/workflow/lib/procedure-key"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import { zApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
@@ -55,32 +48,25 @@ export class ReviewWorkflowAdapter {
   ) {
     const publications: D1PreparedStatement[] = []
 
-    for (const phase of ["goals", "evaluation"] as const) {
-      const workflow = zApplicationWorkflow.safeParse(workflows[phase])
+    for (const phase of ReviewPhaseValue.all()) {
+      const policy = CompanyProcedureDecisionValue.create({
+        approverRoles: [],
+        workflow: workflows[phase.value],
+      })
 
-      if (!workflow.success) {
+      if (policy instanceof Error || policy.workflow === null) {
         return new UnprocessableError("invalid_approval_workflow")
       }
 
-      const policy = CompanyProcedureDecisionValue.create({
-        approverRoles: [],
-        workflow: workflow.data,
-      })
-
-      if (policy instanceof Error) {
-        return new UnprocessableError("invalid_approval_policy", undefined, { cause: policy })
-      }
-
       const statements = new BuildProcedurePublication(this.c).execute({
-        key: phase === "goals" ? cycle.goalsProcedureKey : cycle.evaluationProcedureKey,
+        key: cycle.procedureKeyOf(phase),
         revision: 1,
-        title: `${cycle.name}: ${phase}`,
+        title: `${cycle.name}: ${phase.value}`,
         category: "performance-review",
         description: null,
         inputSchema: { fields: [] },
         decisionPolicy: { ...policy },
-        completionOperationKey:
-          phase === "goals" ? REVIEW_COMPLETION_KEYS[0] : REVIEW_COMPLETION_KEYS[1],
+        completionOperationKey: phase.completionOperationKey,
         createdByAccountId: session.actor.accountId,
         createdAt: new Date(cycle.createdAt),
       })
@@ -97,8 +83,8 @@ export class ReviewWorkflowAdapter {
   async submit(
     session: ReviewSession,
     sheet: ReviewSheetEntity,
-    phase: ReviewPhase,
-    command: ReviewCommand,
+    phase: ReviewPhaseValue["value"],
+    command: ReviewCommandValue,
     guards: ReadonlyArray<D1PreparedStatement>,
   ) {
     const next = sheet.submit(phase, session.now().toISOString()),
@@ -118,10 +104,10 @@ export class ReviewWorkflowAdapter {
       return new NotFoundError("cycle_not_found")
     }
 
-    const key = phase === "goals" ? cycle.goalsProcedureKey : cycle.evaluationProcedureKey
+    const key = cycle.procedureKeyOf(new ReviewPhaseValue({ value: phase }))
 
     const definition = await new ReadSystemProcedure(this.c).execute({
-      key: procedureKeySchema.parse(key),
+      key: new ProcedureKeyValue({ value: key }).value,
     })
 
     if (definition instanceof Error || definition === null || definition.revision !== 1) {
@@ -144,7 +130,7 @@ export class ReviewWorkflowAdapter {
       sheet_id: sheet.id,
       sheet_revision: next.revision,
       phase,
-      evaluation_policy: sheet.evaluationPolicy,
+      evaluation_policy: sheet.evaluationPolicy.terms(),
       goals: sheet.goals,
       self_assessments: phase === "evaluation" ? sheet.selfAssessments : [],
     }
@@ -270,9 +256,9 @@ export class ReviewWorkflowAdapter {
     input: {
       action: "approve" | "reject" | "return"
       target: ReviewDecisionTarget
-      assessments?: ReviewAssessment[]
+      assessments?: { goal_id: string; score: number; comment: string }[]
     },
-    command: ReviewCommand,
+    command: ReviewCommandValue,
     guards: ReadonlyArray<D1PreparedStatement>,
   ) {
     const repo = new ReviewSheetRepository(this.c)
@@ -301,7 +287,11 @@ export class ReviewWorkflowAdapter {
     }
 
     const proposal = await new SystemProposals(this.c)
-      .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
+      .withVisibility({
+        visibleCompletionOperationKeys: ReviewPhaseValue.all().map(
+          (phase) => phase.completionOperationKey,
+        ),
+      })
       .findByNumber(sheet.approval.number)
 
     if (
@@ -360,15 +350,12 @@ export class ReviewWorkflowAdapter {
       session.actor.accountId,
       next,
       sheet.revision,
-      {
-        ...command,
-        detail: {
-          ...input,
-          represented_account_id: prepared.representedAccountId,
-          delegation_id: prepared.delegationId,
-          ...(summary === null ? {} : { evaluation_summary: summary }),
-        },
-      },
+      command.withDetail({
+        ...input,
+        represented_account_id: prepared.representedAccountId,
+        delegation_id: prepared.delegationId,
+        ...(summary === null ? {} : { evaluation_summary: summary }),
+      }),
       { kind: "decision", caseId: sheet.approval.case_id, phase: sheet.approval.phase },
     )
 
@@ -412,7 +399,7 @@ export class ReviewWorkflowAdapter {
   async cancel(
     session: ReviewSession,
     sheet: ReviewSheetEntity,
-    command: ReviewCommand,
+    command: ReviewCommandValue,
     guards: ReadonlyArray<D1PreparedStatement>,
   ) {
     const next = sheet.cancel(session.now().toISOString()),
@@ -470,24 +457,11 @@ export class ReviewWorkflowAdapter {
       return new ConflictError("review_cancellation_conflict")
     }
 
-    return {
-      id: next.id,
-      cycle_id: next.cycleId,
-      owner_account_id: next.ownerAccountId,
-      employee_id: next.employeeId,
-      revision: next.revision,
-      status: next.status,
-      goals: next.goals,
-      evaluation_policy: next.evaluationPolicy,
-      self_assessments: next.selfAssessments,
-      approval: next.approval,
-      created_at: next.createdAt,
-      updated_at: next.updatedAt,
-    }
+    return next
   }
 
   /** 同じ冪等キーで保存済みの結果を、今もシートを読めることを確かめてから返す。保存済みでなければ null。 */
-  private async revealed(session: ReviewSession, sheetId: string, command: ReviewCommand) {
+  private async revealed(session: ReviewSession, sheetId: string, command: ReviewCommandValue) {
     const repo = new ReviewSheetRepository(this.c)
     const replay = await repo.replay(session.actor.accountId, command)
 

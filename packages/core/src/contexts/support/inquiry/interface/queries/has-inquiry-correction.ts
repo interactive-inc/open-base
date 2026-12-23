@@ -24,6 +24,6 @@ export class HasInquiryCorrection {
 
     const entry = await new InquiryEntryRepository(this.c).readCorrected(props.entryId)
 
-    return entry.corrected?.inquiry_id === props.inquiryId && entry.corrected.corrects_id !== null
+    return entry.corrected?.inquiryId === props.inquiryId && entry.corrected.correctsId !== null
   }
 }

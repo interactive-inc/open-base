@@ -6,7 +6,6 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQueryShape } from "@/api/http/catalog-query.schema"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
@@ -14,17 +13,17 @@ import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/
 import { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import { IsOrderConfirmed } from "@open-base/core/commerce/order/interface/queries/is-order-confirmed"
 import { IsPurchaseReceived } from "@open-base/core/commerce/purchase/interface/queries/is-purchase-received"
-import { inventoryMovementInputSchema } from "@/api/http/commerce/inventory-input"
+import { inventoryMovementInputSchema } from "@/api/http/commerce/inventory-movement-input"
 import { RecordInventoryMovement } from "@open-base/core/commerce/inventory/application/record-inventory-movement"
 import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 
 const querySchema = z.strictObject({
-  id: catalogQueryShape.id,
+  id: z.uuid().optional(),
   item_id: z.uuid().lowercase().optional(),
   location_id: z.uuid().lowercase().optional(),
   kind: z.enum(["receipt", "issue", "transfer", "adjustment"]).optional(),
-  offset: catalogQueryShape.offset,
-  limit: catalogQueryShape.limit,
+  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 
 // @authorization permission - 在籍と在庫の参照権限を検査し、入出庫を返す前に読んだ識別子を監査に残す

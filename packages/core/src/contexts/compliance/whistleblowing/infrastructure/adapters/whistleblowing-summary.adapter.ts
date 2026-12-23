@@ -5,13 +5,16 @@ import {
   whistleblowingReportRevisions as revisions,
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing"
-import type { WhistleblowingSummaryCounts } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
-import {
-  WhistleblowingAccessEventRepository,
-  type WhistleblowingHandler,
-} from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
+import type { SuppressWhistleblowingSummaryService } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
+import type { WhistleblowingHandler } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-handler.value"
+import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+/** 件数を伏せる判断に渡す、年度ごとの件数。 */
+type WhistleblowingSummaryCounts = Parameters<
+  SuppressWhistleblowingSummaryService["suppressWhistleblowingSummary"]
+>[0]
 
 type WhistleblowingSummaryQuery = Readonly<{
   fromYear: number

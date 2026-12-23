@@ -2,14 +2,10 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
+import { ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
-import {
-  ObjectiveVisibilityService,
-  type ObjectiveViewer,
-} from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-
-const objectiveVisibilityService = new ObjectiveVisibilityService()
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/values/objective-viewer.value"
 
 type Deps = Readonly<{
   indicatorsRepository: ObjectiveIndicatorRepository
@@ -46,39 +42,45 @@ export class RecordObjectiveIndicator {
   }
 
   async execute(props: Props) {
+    const command = new ObjectiveIndicatorValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      objective_id: props.objective_id,
+      name: props.name,
+      definition: props.definition,
+      unit: props.unit,
+      method: props.method,
+      scale: props.scale,
+      target: props.target,
+      action: props.action,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.indicatorsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["status"])
-
-      return sameJson(stored, omitKeys(props, ["key", "viewer"]))
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const objective = await this.deps.objectivesRepository.latest(props.objective_id)
 
-    if (
-      !objective ||
-      !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
-    ) {
+    if (!objective || !objective.isVisibleTo(props.viewer)) {
       return new ConflictError("objective_unavailable")
     }
 
-    if (
-      !objectiveVisibilityService.canManageObjective(objective.snapshot, props.viewer.employeeId)
-    ) {
+    if (!objective.isManagedBy(props.viewer.employeeId)) {
       return new ConflictError("objective_manager_required")
     }
 
-    if (objective.snapshot.status !== "active") {
+    if (objective.status !== "active") {
       return new ConflictError("objective_finalized")
     }
 
-    const indicator = ObjectiveIndicatorEntity.change(
-      loaded.latest,
-      omitKeys(props, ["key", "viewer"]),
-    )
+    const indicator = loaded.latest
+      ? loaded.latest.change(command)
+      : ObjectiveIndicatorEntity.open(command)
 
     if (indicator instanceof ApplicationError) {
       return indicator

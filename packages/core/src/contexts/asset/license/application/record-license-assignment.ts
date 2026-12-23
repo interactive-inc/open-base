@@ -1,8 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys, sameJson } from "@open-base/core/lib/utils"
+import { sameJson } from "@open-base/core/lib/utils"
 import { LicenseAssignmentEntity } from "@open-base/core/asset/license/domain/entities/license-assignment.entity"
+import { LicenseAssignmentChangeValue } from "@open-base/core/asset/license/domain/values/license-assignment-change.value"
 
 type Deps = Readonly<{
   licenseAssignmentRepository: LicenseAssignmentRepository
@@ -38,49 +39,46 @@ export class RecordLicenseAssignment {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "today", "actorEmployeeId", "isAssigneeActive"])
+    const command = new LicenseAssignmentChangeValue({
+      id: props.id,
+      expected_revision: props.expected_revision,
+      license_id: props.license_id,
+      employee_id: props.employee_id,
+      assigned_on: props.assigned_on,
+      revoked_on: props.revoked_on,
+      reason: props.reason,
+    })
+
     const loaded = await this.deps.licenseAssignmentRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      const stored = omitKeys(loaded.replay.snapshot, ["assigned_by", "revoked_by"])
-
-      return sameJson(stored, change)
-        ? { id: stored.id, revision: loaded.replay.revision }
+      return sameJson(loaded.replay.version, command)
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    if ((loaded.latest?.expected_revision ?? -1) + 1 !== props.expected_revision) {
+    if ((loaded.latest?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("license_assignment_revision_conflict")
     }
 
-    const context = {
-      today: props.today,
-      employeeId: props.actorEmployeeId,
+    const context = { today: props.today, employeeId: props.actorEmployeeId }
+
+    const assignment = loaded.latest
+      ? loaded.latest.revoke(command, context)
+      : LicenseAssignmentEntity.assign(
+          command,
+          await this.deps.licenseAssignmentRepository.usage(props.license_id, props.employee_id),
+          context,
+        )
+
+    if (assignment instanceof ApplicationError) {
+      return assignment
     }
 
-    if (props.expected_revision === 1) {
-      const revoked = LicenseAssignmentEntity.revoke(loaded.latest, change, context)
-
-      return revoked instanceof ApplicationError
-        ? revoked
-        : this.deps.licenseAssignmentRepository.save(revoked, props.key)
-    }
-
-    const usage = await this.deps.licenseAssignmentRepository.usage(
-      props.license_id,
-      props.employee_id,
-    )
-
-    const assigned = LicenseAssignmentEntity.assign(change, usage, context)
-
-    if (assigned instanceof ApplicationError) {
-      return assigned
-    }
-
-    if (!props.isAssigneeActive) {
+    if (!loaded.latest && !props.isAssigneeActive) {
       return new ConflictError("license_assignee_unavailable")
     }
 
-    return this.deps.licenseAssignmentRepository.save(assigned, props.key)
+    return this.deps.licenseAssignmentRepository.save(assignment, props.key)
   }
 }

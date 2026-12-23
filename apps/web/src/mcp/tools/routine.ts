@@ -1,13 +1,15 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-request"
-import {
-  definitionInput,
-  definitionQuery,
-  executionQuery,
-  executionInput,
-  workSlug,
-} from "@/api/http/work/routine-input"
+import { definitionInput } from "@/api/http/work/routine-definition-input"
+import { definitionQuery } from "@/api/http/work/routine-definition-query"
+import { executionQuery } from "@/api/http/work/routine-run-query"
+import { executionInput } from "@/api/http/work/routine-run-input"
+
+const workSlug = z
+  .string()
+  .max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 
 export function registerRoutineTools(server: McpServer) {
   server.tool(

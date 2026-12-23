@@ -1,4 +1,4 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
 import type { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -52,20 +52,18 @@ export class RecordActivity {
 
     if (loaded.replay) {
       return loaded.replay.isResultOf(change)
-        ? { id: loaded.replay.id, revision: loaded.replay.expectedRevision + 1 }
+        ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const latestRevision = loaded.latest ? loaded.latest.expectedRevision + 1 : 0
-
-    if (latestRevision !== change.expectedRevision) {
+    if ((loaded.latest?.revision ?? 0) !== change.expectedRevision) {
       return new ConflictError("activity_revision_conflict")
     }
 
-    const activity = ActivityEntity.change(loaded.latest, change)
+    const activity = loaded.latest ? loaded.latest.change(change) : ActivityEntity.open(change)
 
-    if (!activity) {
-      return new ConflictError("invalid_activity_transition")
+    if (activity instanceof ApplicationError) {
+      return activity
     }
 
     if (activity.expectedRevision === 0 && !props.isOpportunityOpen) {

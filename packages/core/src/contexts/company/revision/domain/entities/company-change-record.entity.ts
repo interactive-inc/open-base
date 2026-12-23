@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 const evidenceReferenceSchema = z.strictObject({
   context: z.string().min(1).max(100),
@@ -10,7 +10,7 @@ const evidenceReferenceSchema = z.strictObject({
 
 const schema = z.object({
   organization_revision: z.number().int().positive(),
-  resource_type: z.enum(companyResourceTypes),
+  resource_type: z.enum(ResourceRevisionValue.types),
   resource_id: z.string().min(1),
   revision: z.number().int().positive(),
   command_id: z.string().min(1),
@@ -26,7 +26,7 @@ const schema = z.object({
 
 type Props = Readonly<{
   organization_revision: number
-  resource_type: (typeof companyResourceTypes)[number]
+  resource_type: ResourceRevisionValue["type"]
   resource_id: string
   revision: number
   command_id: string
@@ -56,47 +56,22 @@ export class CompanyChangeRecordEntity {
   readonly effective_to
   readonly recorded_at
 
-  private constructor(props: Props) {
-    this.organization_revision = props.organization_revision
-    this.resource_type = props.resource_type
-    this.resource_id = props.resource_id
-    this.revision = props.revision
-    this.command_id = props.command_id
-    this.actor_account_id = props.actor_account_id
-    this.reason = props.reason
-    this.evidence_references = props.evidence_references
-    this.corrects_revision = props.corrects_revision
-    this.state = props.state
-    this.effective_from = props.effective_from
-    this.effective_to = props.effective_to
-    this.recorded_at = props.recorded_at
+  constructor(props: Props) {
+    const fields = schema.parse(props)
+
+    this.organization_revision = fields.organization_revision
+    this.resource_type = fields.resource_type
+    this.resource_id = fields.resource_id
+    this.revision = fields.revision
+    this.command_id = fields.command_id
+    this.actor_account_id = fields.actor_account_id
+    this.reason = fields.reason
+    this.evidence_references = fields.evidence_references
+    this.corrects_revision = fields.corrects_revision
+    this.state = fields.state
+    this.effective_from = fields.effective_from
+    this.effective_to = fields.effective_to
+    this.recorded_at = fields.recorded_at
     Object.freeze(this)
-  }
-
-  static restore(value: unknown): CompanyChangeRecordEntity | Error {
-    const row = z.object({ evidence_references_json: z.string() }).safeParse(value)
-
-    if (!row.success) {
-      return row.error
-    }
-
-    let evidenceReferences: unknown
-
-    try {
-      evidenceReferences = JSON.parse(row.data.evidence_references_json)
-    } catch {
-      return new Error("invalid Company evidence references")
-    }
-
-    const parsed = schema.safeParse({
-      ...(value as object),
-      evidence_references: evidenceReferences,
-    })
-
-    if (!parsed.success) {
-      return parsed.error
-    }
-
-    return new CompanyChangeRecordEntity(Object.freeze(parsed.data))
   }
 }
