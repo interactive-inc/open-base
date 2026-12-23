@@ -725,7 +725,7 @@ test("計上した仕訳は反対仕訳で一度だけ取り消し、新しい�
       phase: "failed",
       level: "high",
       step_up: "not_required",
-      approval: "verified",
+      approval: "not_verified",
       status: 409,
       reason_code: null,
     },

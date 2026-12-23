@@ -14,7 +14,6 @@ import {
 } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/revalidate-personnel-action-execution.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { expect, test } from "vitest"
 
@@ -110,11 +109,15 @@ function complete(
         },
       }),
     }),
-    accounts: repositoryFake(RequireActiveAccount, { execute: async () => accountId }),
     persistence: repositoryFake(PersonnelActionPersistenceAdapter, {
       executeAuthorized: async () => state.failure ?? true,
     }),
-  }).execute({ request: state.request, session, completedAt: new Date("2030-06-01T00:00:00Z") })
+  }).execute({
+    request: state.request,
+    session,
+    accountId,
+    completedAt: new Date("2030-06-01T00:00:00Z"),
+  })
 }
 
 test("読めない申請、承認前の申請、取り下げた申請は実行しない", async () => {

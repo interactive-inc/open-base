@@ -112,13 +112,14 @@ async function controlOperation(operation: string, c: Context<HonoEnv>, run: () 
     throw new HTTPException(503, { message: "operation_control_unavailable" })
   }
 
+  // 申請を読めても、使えるかはユースケースが決める。拒否した要求では承認を確かめたと記録しない。
   const finish = async (status: number) => {
     const failure = await append({
       ...controls,
       phase: status < 400 ? "completed" : "failed",
       approval: !plan.approval
         ? "not_required"
-        : requestControls.has(c, "approval")
+        : status < 400 && requestControls.has(c, "approval")
           ? "verified"
           : "not_verified",
       status,

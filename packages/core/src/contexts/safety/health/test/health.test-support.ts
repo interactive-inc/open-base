@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import type { HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
 import { type HealthDesignation } from "@open-base/core/safety/health/lib/health-designation-rules"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
@@ -46,9 +47,9 @@ export function designationStateOf(designation: HealthDesignation): HealthDesign
 }
 
 /** 本文を承認した申請。承認したのは案を書いた人と別の人。 */
-export function approvalOf(body: Record<string, string | number>, number = 7) {
+export function submissionOf(body: Record<string, string | number>, number = 7) {
   const approver = crypto.randomUUID()
-  const approval = ApprovedSubmission.verify({
+  return {
     proposal: {
       number,
       status: "approved",
@@ -70,13 +71,22 @@ export function approvalOf(body: Record<string, string | number>, number = 7) {
         representedAccountId: approver,
       },
     ],
+  }
+}
+
+/** `submissionOf` の申請を、業務の版へ使える承認として確かめる。 */
+export function approvalOf(body: Record<string, string | number>, number = 7) {
+  const approval = ApprovedSubmission.verify({
+    submission: submissionOf(body, number),
     procedure: "health_review@1",
     author: proposer,
     submittedAt: "2027-04-01T00:00:00.000Z",
   })
-  if (!approval) {
-    throw new Error("approval fixture invalid")
+
+  if (approval instanceof ApplicationError) {
+    throw approval
   }
+
   return approval
 }
 

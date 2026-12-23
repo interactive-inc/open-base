@@ -1,5 +1,6 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import type { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
@@ -9,7 +10,6 @@ import { OrderChangeValue } from "@open-base/core/commerce/order/domain/values/o
 
 type Deps = Readonly<{
   orderRepository: OrderRepository
-  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -22,8 +22,9 @@ type Props = Readonly<{
   status: "cancelled" | "confirmed"
   reason: string
   key: string
-  accountId: string
   procedure: string | undefined
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
   /** 取り消していない案件に割り当てているか。案件は受注を参照する側なので、入口が読んで渡す。 */
   isAllocated: boolean
   /** 指定の版で提出した見積の本文と、提出した人と時刻。提出した版が無いか、取消なら null。 */
@@ -40,7 +41,6 @@ type Props = Readonly<{
   }> | null
   /** 見積の版が期限内の最新で、取引先、商談、商品も変わっていないか。取消では使わない。 */
   isQuotationCurrent: boolean
-  at: Date
 }>
 
 export class RecordOrder {
@@ -109,27 +109,25 @@ export class RecordOrder {
       return new ConflictError("order_approval_invalid")
     }
 
-    const authorization = await this.deps.approval.execute({
-      number: change.applicationNumber,
+    const approval = ApprovedSubmission.verify({
+      submission: props.submission,
       author: props.quotation.submittedBy,
       submittedAt: props.quotation.submittedAt,
-      accountId: props.accountId,
       procedure,
-      at: props.at,
     })
 
-    if (authorization instanceof UnavailableError) {
-      return new UnavailableError("order_approval_unavailable", undefined, { cause: authorization })
+    if (approval instanceof UnavailableError) {
+      return new UnavailableError("order_approval_unavailable", undefined, { cause: approval })
     }
 
-    if (authorization instanceof ApplicationError) {
-      return new ConflictError("order_approval_invalid", undefined, { cause: authorization })
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("order_approval_invalid", undefined, { cause: approval })
     }
 
     const order = OrderEntity.confirm(
       change,
       new ApprovedQuotationValue({
-        approval: authorization.approval,
+        approval,
         payload: props.quotation.payload,
       }),
     )

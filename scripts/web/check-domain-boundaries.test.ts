@@ -3,7 +3,7 @@ import { inspectDependencies, inspectDomainPlacement } from "./check-domain-boun
 import { expect, test } from "vitest"
 
 test("評価は台帳の公開操作を使い、従業員の実体と永続化には触れない", () => {
-  const file = "talent/review/application/example.ts"
+  const file = "talent/review/infrastructure/adapters/example.adapter.ts"
   expect(
     inspectDependencies(
       file,
@@ -66,7 +66,7 @@ test("公開操作を呼べるのはドメインの外側で、永続化実装�
   ).toHaveLength(1)
   expect(
     inspectDependencies(
-      path + "application/example.ts",
+      path + "infrastructure/adapters/example.adapter.ts",
       'import type {Port} from "@/contexts/system/authorization/interface/ports/read"',
     ),
   ).toEqual([])
@@ -131,7 +131,7 @@ test("物理スキーマへの依存は永続化の境界に限る", () => {
 })
 
 test("組織の整合性検査を経由しない台帳書き込みを禁止する", () => {
-  const consumer = "company/employment/application/create-employments.ts"
+  const consumer = "company/change/application/create-employments.ts"
   const repository =
     "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
   expect(
@@ -139,7 +139,7 @@ test("組織の整合性検査を経由しない台帳書き込みを禁止す�
       consumer,
       `import type { OpenCompanyRevisionRepository } from "${repository}"`,
     ),
-  ).toEqual([])
+  ).toHaveLength(1)
   expect(
     inspectDependencies(consumer, `import { OpenCompanyRevisionRepository } from "${repository}"`),
   ).toHaveLength(1)
@@ -170,7 +170,7 @@ test("新しいアダプタから直接台帳の更新文を準備できない",
 })
 
 test("package名で書いた参照もcore内の別名と同じ所有境界で判定する", () => {
-  const file = "talent/review/application/example.ts"
+  const file = "talent/review/infrastructure/adapters/example.adapter.ts"
   expect(
     inspectDependencies(
       file,
@@ -285,7 +285,7 @@ test("他の業務は、公開したCompanyの語彙だけを使える", () => {
   ).toHaveLength(1)
 })
 
-test("ユースケースは照会を呼ばず、基盤の公開操作だけを使える", () => {
+test("ユースケースは、どの所有者の interface も読めない", () => {
   const file = "accounting/budget/application/example.ts"
   const read = (path: string) => `import type { Read } from "@open-base/core/${path}"`
   expect(
@@ -297,9 +297,9 @@ test("ユースケースは照会を呼ばず、基盤の公開操作だけを�
   expect(
     inspectDependencies(
       file,
-      read("system/workflow/interface/operations/verify-approved-submission"),
+      read("system/workflow/interface/operations/read-system-approval-evidence"),
     ),
-  ).toEqual([])
+  ).toHaveLength(1)
   expect(
     inspectDependencies(
       "accounting/budget/infrastructure/adapters/example.adapter.ts",

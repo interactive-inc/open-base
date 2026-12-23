@@ -1,7 +1,4 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
-import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
-import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { type ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
@@ -51,11 +48,8 @@ const company: ObjectiveSnapshot = {
 function fake(state: {
   replay?: { snapshot: ObjectiveSnapshot; revision: number }
   chain?: ObjectiveAncestor[]
-  organization?: boolean
-  employees?: boolean
 }) {
   const saved: Array<{ objective: ObjectiveEntity; ancestors: readonly unknown[] }> = []
-  const checked: string[][] = []
   const context = {
     objectivesRepository: repositoryFake(ObjectiveRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: null }),
@@ -65,27 +59,18 @@ function fake(state: {
         return { id: objective.id, revision: objective.baseRevision + 1 }
       },
     }),
-    units: repositoryFake(ReadOrganizationUnits, {
-      isActiveOn: async () => state.organization ?? true,
-    }),
-    employees: repositoryFake(EmployeeDirectory, {
-      allActiveOn: async (ids) => {
-        checked.push([...ids])
-        return state.employees ?? true
-      },
-    }),
   }
-  return { context, saved, checked }
+  return { context, saved }
 }
 
 const viewer = { employeeId, organizationUnitId: unit }
-const today = CalendarDateValue.restore("2027-04-01")
+const present = { isOrganizationActive: true, activeEmployeeIds: new Set([employeeId]) }
 test("登録は組織と責任者を確かめ、たどった上位の目標の版を保存に渡す", async () => {
-  const { context, saved, checked } = fake({})
+  const { context, saved } = fake({})
   expect(
     await new RecordObjective(unitContext, context).execute({
       viewer,
-      today,
+      ...present,
       ...command,
       key: "key",
     }),
@@ -93,26 +78,27 @@ test("登録は組織と責任者を確かめ、たどった上位の目標の�
     id: command.id,
     revision: 1,
   })
-  expect(checked).toEqual([[employeeId]])
   expect(saved[0]?.ancestors).toEqual([{ id: parentId, revision: 2 }])
   expect(saved[0]?.objective.createdBy).toBe(employeeId)
 })
 
 test("無い組織、在籍しない責任者、閲覧できないか古い上位の目標は保存しない", async () => {
-  const closed = fake({ organization: false })
+  const closed = fake({})
   expect(
     await new RecordObjective(unitContext, closed.context).execute({
       viewer,
-      today,
+      ...present,
+      isOrganizationActive: false,
       ...command,
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_organization_unavailable" })
-  const absent = fake({ employees: false })
+  const absent = fake({})
   expect(
     await new RecordObjective(unitContext, absent.context).execute({
       viewer,
-      today,
+      ...present,
+      activeEmployeeIds: new Set<string>(),
       ...command,
       key: "key",
     }),
@@ -128,7 +114,7 @@ test("無い組織、在籍しない責任者、閲覧できないか古い上�
   expect(
     await new RecordObjective(unitContext, hidden.context).execute({
       viewer,
-      today,
+      ...present,
       ...command,
       key: "key",
     }),
@@ -137,7 +123,7 @@ test("無い組織、在籍しない責任者、閲覧できないか古い上�
   expect(
     await new RecordObjective(unitContext, stale.context).execute({
       viewer,
-      today,
+      ...present,
       ...command,
       key: "key",
     }),
@@ -158,7 +144,7 @@ test("上位をたどって自分に戻る指定と、深すぎる階層を拒�
   expect(
     await new RecordObjective(unitContext, cycle.context).execute({
       viewer,
-      today,
+      ...present,
       ...command,
       key: "key",
     }),
@@ -169,7 +155,7 @@ test("上位をたどって自分に戻る指定と、深すぎる階層を拒�
   expect(
     await new RecordObjective(unitContext, deep.context).execute({
       viewer,
-      today,
+      ...present,
       ...command,
       key: "key",
     }),
@@ -181,13 +167,13 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   // 保存の後に責任者が退職し、上位の目標が見えなくなっても、再送は保存済みの版を返す。
   const replayed = fake({
     replay: { snapshot: stored, revision: 1 },
-    employees: false,
     chain: [],
   })
   expect(
     await new RecordObjective(unitContext, replayed.context).execute({
       viewer,
-      today,
+      ...present,
+      activeEmployeeIds: new Set<string>(),
       ...command,
       key: "key",
     }),
@@ -198,7 +184,8 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordObjective(unitContext, replayed.context).execute({
       viewer,
-      today,
+      ...present,
+      activeEmployeeIds: new Set<string>(),
       ...command,
       title: "Other",
       key: "key",

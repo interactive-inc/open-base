@@ -4,21 +4,26 @@ import { CompanyRevisionEntity } from "@open-base/core/company/revision/domain/e
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 
+type Deps = Readonly<{
+  /** 会社の版と同じバッチで書く、組織の側の投影。 */
+  projection: Parameters<CompanyRevisionRepository["save"]>[0]
+}>
+
 export class OpenCompanyRevisionRepository {
-  readonly append: (change: CompanyChangeValue) => Promise<CompanyResourceWriteResult>
-  constructor(c: Context, options: Parameters<CompanyRevisionRepository["save"]>[0]) {
-    const repository = new CompanyRevisionRepository(c)
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
 
-    this.append = async (change) => {
-      const entry = CompanyRevisionEntity.create(change)
+  async append(change: CompanyChangeValue): Promise<CompanyResourceWriteResult> {
+    const entry = CompanyRevisionEntity.create(change)
 
-      if (entry instanceof Error) {
-        return { kind: "invalid", error: entry }
-      }
-
-      return repository.save(options, entry)
+    if (entry instanceof Error) {
+      return { kind: "invalid", error: entry }
     }
 
-    Object.freeze(this)
+    return new CompanyRevisionRepository(this.c).save(this.deps.projection, entry)
   }
 }

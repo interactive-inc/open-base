@@ -87,9 +87,9 @@ export function stateOf(designation: WhistleblowingDesignation): WhistleblowingD
 }
 
 /** 本文を承認した申請。承認したのは案を書いた人と別の人。 */
-export function approvalOf(body: Record<string, string | number>, number = 7) {
+export function applicationOf(body: Record<string, string | number>, number = 7) {
   const approver = crypto.randomUUID()
-  const approval = ApprovedSubmission.verify({
+  return {
     proposal: {
       number,
       status: "approved",
@@ -111,13 +111,22 @@ export function approvalOf(body: Record<string, string | number>, number = 7) {
         representedAccountId: approver,
       },
     ],
+  }
+}
+
+/** `applicationOf` の申請を、業務の版へ使える承認として確かめる。 */
+export function approvalOf(body: Record<string, string | number>, number = 7) {
+  const approval = ApprovedSubmission.verify({
+    submission: applicationOf(body, number),
     procedure: "whistleblowing_review@1",
     author: proposer,
     submittedAt: "2027-04-01T00:00:00.000Z",
   })
-  if (!approval) {
-    throw new Error("approval fixture invalid")
+
+  if (approval instanceof ApplicationError) {
+    throw approval
   }
+
   return approval
 }
 

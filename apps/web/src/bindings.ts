@@ -1,4 +1,3 @@
-import type { verifyApproval } from "@/api/http/verify-approval"
 import type { EmployedActor } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
@@ -174,7 +173,6 @@ export type Variables = {
     instant: string,
   ) => import("@open-base/core/company/kernel/domain/values/calendar-date.value").CalendarDate
   employees: import("@open-base/core/company/workforce/interface/operations/employee-directory").EmployeeDirectory
-  verifyApproval: (input: Parameters<typeof verifyApproval>[1]) => ReturnType<typeof verifyApproval>
   requireEmployedActor: (
     permission: string,
     ...requiredPermissions: string[]

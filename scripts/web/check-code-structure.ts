@@ -440,8 +440,7 @@ const HTTP_ROOT_FILES = new Set([
   "lazy-route-handlers.ts",
   "linked-catalog-query.schema.ts",
   "require-extension-access.ts",
-  "verify-approval.ts",
-  "verify-request-approval.ts",
+  "read-request-submission.ts",
 ])
 
 export function inspectHttpRoot(files: readonly string[]): StructureViolation[] {

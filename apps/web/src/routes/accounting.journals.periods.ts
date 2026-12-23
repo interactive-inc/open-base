@@ -6,7 +6,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { journalPeriodInputSchema } from "@/api/http/accounting/journal-period-input"
 import { RecordJournalPeriod } from "@open-base/core/accounting/journal/application/record-journal-period"
@@ -44,14 +44,16 @@ export const POST = factory.createHandlers(
     const journalPeriodRepository = new JournalPeriodRepository(context)
     const recordJournalPeriod = new RecordJournalPeriod(context, {
       journalPeriodRepository,
-      approval: new VerifyRequestApproval(c),
     })
     const result = await recordJournalPeriod.execute({
       ...command,
       key: key.data,
       accountId: actor.accountId,
       procedure: c.env.JOURNAL_APPROVAL_PROCEDURE,
-      at: actor.now,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.JOURNAL_APPROVAL_PROCEDURE,
+      }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

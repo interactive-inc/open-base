@@ -1,7 +1,6 @@
-import { OrganizationChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-change.repository"
-import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
-import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/apply-organization-change"
+import { ApplyOrganizationChange } from "@open-base/core/company/change/application/apply-organization-change"
 import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -406,13 +405,9 @@ export const POST = companyFactory.createHandlers(
         attributes: resource.attributes as CompanyJsonObject,
       })),
     }
-    const organizationChangeRepository = new OrganizationChangeRepository(c)
-    const companyRevisionRepository = new OpenCompanyRevisions(c, {
-      writeGuard: context.var.companyResourceWriteGuard,
-    })
+    const companyChangeRepository = new CompanyChangeRepository(c)
     const applyOrganizationChange = new ApplyOrganizationChange(c, {
-      organizationChangeRepository,
-      companyRevisionRepository,
+      companyChangeRepository,
     })
     const result = await applyOrganizationChange.execute({ ...change, actor })
 

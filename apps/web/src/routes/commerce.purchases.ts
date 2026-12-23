@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -64,18 +64,19 @@ export const POST = factory.createHandlers(
     }
     const context = withRevisionAccess(c, actor)
     const repository = new PurchaseRepository(context)
-    const approval = new VerifyRequestApproval(c)
     const recordPurchase = new RecordPurchase(context, {
       purchaseRepository: repository,
-      approval,
     })
     const today = actor.now.toISOString().slice(0, 10)
     const result = await recordPurchase.execute({
       ...command,
       key: key.data,
       accountId: actor.accountId,
-      at: actor.now,
       procedure: c.env.PURCHASE_REQUEST_PROCEDURE,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.PURCHASE_REQUEST_PROCEDURE,
+      }),
       isSupplierActive:
         checksReferences &&
         (await new IsPartyActive(context).execute({

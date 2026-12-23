@@ -185,7 +185,7 @@ export function draftSnapshot(command: Readonly<ExpenseChangeValue> = draftOf())
 }
 
 /** 本文を申請した人以外が最後に承認した申請。 */
-export function approvalFor(
+export function submissionFor(
   body: ExpenseApprovalPayload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
@@ -203,7 +203,7 @@ export function approvalFor(
     lastTaskRound: 1,
   } as unknown as SystemProposalView
   const decider = options.decider ?? approver
-  const approval = ApprovedSubmission.verify({
+  return {
     proposal,
     decisions: [
       {
@@ -214,9 +214,24 @@ export function approvalFor(
         representedAccountId: decider,
       },
     ],
+  }
+}
+
+/** `submissionFor` の申請を、業務の版へ使える承認として確かめる。 */
+export function approvalFor(
+  body: ExpenseApprovalPayload,
+  options: { number?: number; author?: string; decider?: string } = {},
+) {
+  const approval = ApprovedSubmission.verify({
+    submission: submissionFor(body, options),
     procedure: "expense_review@1",
-    author,
+    author: options.author ?? claimant,
     submittedAt: "2027-04-11T00:00:00Z",
   })
+
+  if (approval instanceof ApplicationError) {
+    throw approval
+  }
+
   return approval
 }

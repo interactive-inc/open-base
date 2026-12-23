@@ -3,7 +3,7 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
 import { whistleblowingDesignationRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -62,7 +62,6 @@ export const POST = factory.createHandlers(
     const employeeAdapter = new WhistleblowingEmployeeAdapter(context)
     const recordWhistleblowingDesignation = new RecordWhistleblowingDesignation(context, {
       designationsRepository,
-      approval: new VerifyRequestApproval(c),
       employeeAdapter,
     })
     const result = await recordWhistleblowingDesignation.execute({
@@ -71,9 +70,11 @@ export const POST = factory.createHandlers(
       today: actor.today,
       actorEmployeeId: actor.employeeId ?? "",
       decidedByHuman: actor.human,
-      accountId: actor.accountId,
       procedure: c.env.WHISTLEBLOWING_DESIGNATION_APPROVAL_PROCEDURE,
-      at: actor.now,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.WHISTLEBLOWING_DESIGNATION_APPROVAL_PROCEDURE,
+      }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

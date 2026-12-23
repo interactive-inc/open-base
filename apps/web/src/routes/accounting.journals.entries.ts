@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -80,14 +80,16 @@ export const POST = factory.createHandlers(
     const recordJournalEntry = new RecordJournalEntry(context, {
       journalEntryRepository,
       journalEntryReferenceAdapter: new JournalEntryReferenceAdapter(context),
-      approval: new VerifyRequestApproval(c),
     })
     const result = await recordJournalEntry.execute({
       ...command,
       key: key.data,
       accountId: actor.accountId,
       procedure: c.env.JOURNAL_APPROVAL_PROCEDURE,
-      at: actor.now,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.JOURNAL_APPROVAL_PROCEDURE,
+      }),
       isCounterpartyCurrent:
         counterparty !== null &&
         (await new IsCustomerVersionCurrent(context).execute({

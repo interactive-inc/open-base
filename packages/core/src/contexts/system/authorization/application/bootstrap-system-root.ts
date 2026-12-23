@@ -1,5 +1,5 @@
 import type { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/d1-system-root-bootstrap.adapter"
-import type { SystemPasswordHasher } from "@open-base/core/system/identity/interface/operations/system-password-hasher"
+import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
@@ -13,13 +13,12 @@ import {
 import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/role-binding"
 
 type Deps = Readonly<{
-  passwordHasher: SystemPasswordHasher
   rootBootstrapAdapter: D1SystemRootBootstrapAdapter
 }>
 
 type Props = Readonly<{ email: string; now: Date }> &
   (
-    | Readonly<{ method?: "password"; password: string }>
+    | Readonly<{ method?: "password"; password: string; passwordPepper: string }>
     | Readonly<{ method: "passkey" }>
     | Readonly<{ method: "oidc"; oidcSubject: string }>
   )
@@ -67,7 +66,11 @@ export class BootstrapSystemRoot {
     }
 
     const passwordHash =
-      password === null ? null : await this.deps.passwordHasher.hash(password.toString())
+      password === null || !("passwordPepper" in props)
+        ? null
+        : await hashPassword(password.toString(), props.passwordPepper).catch((cause: unknown) =>
+            cause instanceof Error ? cause : new Error("failed to hash System password", { cause }),
+          )
 
     if (passwordHash instanceof Error) {
       return passwordHash

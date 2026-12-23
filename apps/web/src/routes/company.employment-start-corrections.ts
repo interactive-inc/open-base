@@ -1,6 +1,5 @@
-import { OrganizationChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-change.repository"
-import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
-import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/apply-organization-change"
+import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
+import { ApplyOrganizationChange } from "@open-base/core/company/change/application/apply-organization-change"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyEmploymentStartCorrectionTargetValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction-target.value"
 import {
@@ -200,13 +199,9 @@ export const POST = companyFactory.createHandlers(
     if (planned instanceof Error) {
       throw new CompanyReadUnavailableError(planned)
     }
-    const organizationChangeRepository = new OrganizationChangeRepository(c)
-    const companyRevisionRepository = new OpenCompanyRevisions(c, {
-      writeGuard: context.var.companyResourceWriteGuard,
-    })
+    const companyChangeRepository = new CompanyChangeRepository(c)
     const applyOrganizationChange = new ApplyOrganizationChange(c, {
-      organizationChangeRepository,
-      companyRevisionRepository,
+      companyChangeRepository,
     })
     const result = await applyOrganizationChange.execute({
       actor,

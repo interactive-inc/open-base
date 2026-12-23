@@ -1,11 +1,10 @@
 /** /company/definitions */
-import { DefinitionChangeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/definition-change.repository"
-import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
-import { CreateCompanyDefinitions } from "@open-base/core/company/workforce/application/create-company-definitions"
-import { DeleteCompanyDefinitions } from "@open-base/core/company/workforce/application/delete-company-definitions"
-import { UpdateCompanyDefinitions } from "@open-base/core/company/workforce/application/update-company-definitions"
+import { CreateCompanyDefinitions } from "@open-base/core/company/change/application/create-company-definitions"
+import { DeleteCompanyDefinitions } from "@open-base/core/company/change/application/delete-company-definitions"
+import { UpdateCompanyDefinitions } from "@open-base/core/company/change/application/update-company-definitions"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -431,11 +430,9 @@ export const POST = companyFactory.createHandlers(
         attributes: resource.attributes as CompanyJsonObject,
       })),
     }
-    const definitionChangeRepository = new DefinitionChangeRepository(c)
-    const companyRevisionRepository = new OpenCompanyRevisions(c)
+    const companyChangeRepository = new CompanyChangeRepository(c)
     const applicationContext = {
-      definitionChangeRepository,
-      companyRevisionRepository,
+      companyChangeRepository,
     }
     let operation:
       | CreateCompanyDefinitions

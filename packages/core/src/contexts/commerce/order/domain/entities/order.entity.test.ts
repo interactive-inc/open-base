@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
 import { ApprovalProcedureValue } from "@open-base/core/commerce/order/domain/values/approval-procedure.value"
@@ -52,8 +53,8 @@ const payload = {
 }
 function approvedWith(number: number, body: unknown) {
   const approval = ApprovedSubmission.verify(submissionEvidence({ number, body }))
-  if (!approval) {
-    throw new Error("approval rejected")
+  if (approval instanceof ApplicationError) {
+    throw approval
   }
   return new ApprovedQuotationValue({ approval, payload })
 }

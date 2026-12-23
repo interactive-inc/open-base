@@ -2,13 +2,13 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { JournalPeriodEntity } from "@open-base/core/accounting/journal/domain/entities/journal-period.entity"
 import { journalPeriodRules } from "@open-base/core/accounting/journal/lib/journal-period-rules"
 
 type Deps = Readonly<{
   journalPeriodRepository: JournalPeriodRepository
-  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -27,7 +27,8 @@ type Props = Readonly<{
   key: string
   accountId: string
   procedure: string | undefined
-  at: Date
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
 }>
 
 /**
@@ -43,7 +44,7 @@ export class RecordJournalPeriod {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "accountId", "procedure", "at"])
+    const command = omitKeys(props, ["key", "accountId", "procedure", "submission"])
     const loaded = await this.deps.journalPeriodRepository.load(props.id, props.key)
 
     if (loaded.replay) {
@@ -64,26 +65,24 @@ export class RecordJournalPeriod {
 
     const confirming = props.change.type === "closed" || props.change.type === "reopened"
 
-    const authorization =
+    const approval =
       confirming && "application_number" in props.change && loaded.latest && loaded.recordedAt
-        ? await this.deps.approval.execute({
-            number: props.change.application_number,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author: loaded.latest.requested_by,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
-            accountId: props.accountId,
-            at: props.at,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("journal_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
-      return new ConflictError("journal_approval_invalid", undefined, { cause: authorization })
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("journal_approval_invalid", undefined, { cause: approval })
     }
 
     const others = await this.deps.journalPeriodRepository.findOverlapping(
@@ -93,7 +92,7 @@ export class RecordJournalPeriod {
 
     const period = JournalPeriodEntity.change(loaded.latest, command, {
       accountId: props.accountId,
-      approval: authorization?.approval ?? null,
+      approval,
       others,
     })
 

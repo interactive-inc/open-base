@@ -1,14 +1,13 @@
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { fakeWriteEffect, repositoryFake } from "@open-base/core/lib/database/context.test-support"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { RecordHealthDesignation } from "@open-base/core/safety/health/application/record-health-designation"
 import { type HealthDesignation } from "@open-base/core/safety/health/lib/health-designation-rules"
 import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
 import {
-  approvalOf,
+  submissionOf,
   designationOf,
   designee,
   today,
@@ -38,19 +37,10 @@ async function setup() {
       },
     }),
   )
-  const approval = repositoryFake(VerifyApprovedSubmission, {
-    execute: async (input) => ({
-      approval: approvalOf(
-        healthApprovalRules.healthApprovalPayloadOf(designationOf(), 1)!,
-        input.number,
-      ),
-      guard: fakeWriteEffect({ name: "approval" }),
-    }),
-  })
+  const submission = submissionOf(healthApprovalRules.healthApprovalPayloadOf(designationOf(), 1)!)
   const save = (input: HealthDesignation, key: string = crypto.randomUUID(), active = true) =>
     new RecordHealthDesignation(createContext(db), {
       designationsRepository: designations,
-      approval,
     }).execute({
       ...input,
       key,
@@ -58,9 +48,15 @@ async function setup() {
       actorEmployeeId: designee,
       decidedByHuman: true,
       isEmployeeActiveWithAccount: active,
-      accountId,
-      at: new Date("2027-04-10T01:00:00Z"),
       procedure: "health_review@1",
+      submission: {
+        ...submission,
+        proposal: {
+          ...submission.proposal,
+          createdByAccountId: zAccountId.parse(accountId),
+          createdAt: new Date("2027-04-10T02:00:00Z"),
+        },
+      },
     })
   return { db, designations, save, audited }
 }

@@ -68,7 +68,7 @@ export class ScheduleEntity {
     employeeId: string,
     now: Date,
     zone: string,
-    approval?: ApprovedSubmission,
+    approval: ApprovedSubmission | null = null,
   ) {
     const command = new ScheduleChangeValue(input)
 

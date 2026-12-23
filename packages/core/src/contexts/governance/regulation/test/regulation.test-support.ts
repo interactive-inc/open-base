@@ -46,7 +46,7 @@ export const documentOf = (): RegulationDocument => ({
 })
 
 /** 本文を作った人以外が最後に承認した申請。 */
-export function approvalFor(
+export function submissionFor(
   body: RegulationApprovalPayload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
@@ -64,7 +64,7 @@ export function approvalFor(
     lastTaskRound: 1,
   } as unknown as SystemProposalView
   const decider = options.decider ?? approver
-  const approval = ApprovedSubmission.verify({
+  return {
     proposal,
     decisions: [
       {
@@ -75,13 +75,25 @@ export function approvalFor(
         representedAccountId: decider,
       },
     ],
+  }
+}
+
+/** `submissionFor` の申請を、業務の版へ使える承認として確かめる。 */
+export function approvalFor(
+  body: RegulationApprovalPayload,
+  options: { number?: number; author?: string; decider?: string } = {},
+) {
+  const approval = ApprovedSubmission.verify({
+    submission: submissionFor(body, options),
     procedure: "regulation_review@1",
-    author,
+    author: options.author ?? drafter,
     submittedAt: "2027-03-20T00:00:00Z",
   })
-  if (!approval) {
-    throw new Error("approval rejected")
+
+  if (approval instanceof ApplicationError) {
+    throw approval
   }
+
   return approval
 }
 

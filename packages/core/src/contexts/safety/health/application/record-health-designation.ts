@@ -7,11 +7,11 @@ import {
 import type { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
 
 type Deps = Readonly<{
-  approval: VerifyApprovedSubmission
   designationsRepository: HealthDesignationRepository
 }>
 
@@ -39,10 +39,10 @@ type Props = Readonly<{
   /** 指定する従業員が今日在籍し、アカウントと結び付いているか。入口が読んで渡す。 */
   isEmployeeActiveWithAccount: boolean
   /** 承認の案件を読むアカウント。 */
-  accountId: string
-  at: Date
   /** 指定を承認する手続き（`<key>@<revision>`）。 */
   procedure: string | undefined
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
 }>
 
 /**
@@ -66,8 +66,7 @@ export class RecordHealthDesignation {
       "actorEmployeeId",
       "decidedByHuman",
       "isEmployeeActiveWithAccount",
-      "accountId",
-      "at",
+      "submission",
       "procedure",
     ])
 
@@ -87,27 +86,25 @@ export class RecordHealthDesignation {
       return new ConflictError("health_designation_open")
     }
 
-    let authorization = null
+    let approval = null
 
     if (loaded.state && props.change.type === "designated" && props.decidedByHuman) {
-      authorization = await this.deps.approval.execute({
-        number: props.change.application_number,
+      approval = ApprovedSubmission.verify({
+        submission: props.submission,
         author: loaded.state.actorAccountId,
         submittedAt: loaded.state.recordedAt,
-        accountId: props.accountId,
         procedure: props.procedure,
-        at: props.at,
       })
 
-      if (authorization instanceof UnavailableError) {
+      if (approval instanceof UnavailableError) {
         return new UnavailableError("health_designation_approval_unavailable", undefined, {
-          cause: authorization,
+          cause: approval,
         })
       }
 
-      if (authorization instanceof ApplicationError) {
+      if (approval instanceof ApplicationError) {
         return new ConflictError("health_designation_approval_invalid", undefined, {
-          cause: authorization,
+          cause: approval,
         })
       }
     }
@@ -116,7 +113,7 @@ export class RecordHealthDesignation {
       today: props.today,
       actorEmployeeId: props.actorEmployeeId,
       decidedByHuman: props.decidedByHuman,
-      approval: authorization?.approval ?? null,
+      approval,
     })
 
     if (designation instanceof ApplicationError) {

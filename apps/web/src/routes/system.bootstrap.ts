@@ -1,5 +1,4 @@
 /** /system/bootstrap */
-import { SystemPasswordHasher } from "@open-base/core/system/identity/interface/operations/system-password-hasher"
 import {
   SystemAlreadyInitializedError,
   SystemBootstrapCredentialInvalidError,
@@ -99,7 +98,6 @@ export const POST = systemFactory.createHandlers(
     }
     const rootBootstrapAdapter = new D1SystemRootBootstrapAdapter(context)
     const bootstrapSystemRoot = new BootstrapSystemRoot(context, {
-      passwordHasher: new SystemPasswordHasher(pepper ?? ""),
       rootBootstrapAdapter,
     })
     const bootstrap = await bootstrapSystemRoot.execute(
@@ -107,7 +105,12 @@ export const POST = systemFactory.createHandlers(
         ? { method: "oidc", email: body.email, oidcSubject: body.oidc_subject, now }
         : body.method === "passkey"
           ? { method: "passkey", email: body.email, now }
-          : { email: body.email, password: body.password, now },
+          : {
+              email: body.email,
+              password: body.password,
+              passwordPepper: pepper ?? "",
+              now,
+            },
     )
     if (bootstrap instanceof Error) {
       throw new SystemBootstrapUnavailableError()

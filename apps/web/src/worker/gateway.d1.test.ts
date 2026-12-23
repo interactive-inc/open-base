@@ -1,5 +1,4 @@
 import { bootstrapSystemRoot } from "@tests/system/bootstrap-system-root.test-support"
-import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
 import { expect, test } from "vitest"
 import { createSystemExternalAccessToken } from "@tests/system/create-system-external-access-token.test-support"
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
@@ -137,11 +136,12 @@ test("デバイス承認を経たCLIセッションをAPIとMCPで照合し、�
   const pepper = "local-test-only-password-pepper"
   const email = "you@example.com"
   const password = "test-only-example-password"
-  const account = await bootstrapSystemRoot(
-    DB,
-    { hash: (value) => hashPassword(value, pepper) },
-    { email, password, now: new Date() },
-  )
+  const account = await bootstrapSystemRoot(DB, {
+    email,
+    password,
+    passwordPepper: pepper,
+    now: new Date(),
+  })
   if (account instanceof Error || account.kind !== "created") {
     throw Error("bootstrap failed")
   }

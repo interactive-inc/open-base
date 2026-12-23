@@ -1,7 +1,4 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import type { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
-import type { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -15,8 +12,6 @@ import {
 const objectiveVisibilityService = new ObjectiveVisibilityService()
 
 type Deps = Readonly<{
-  units: ReadOrganizationUnits
-  employees: EmployeeDirectory
   objectivesRepository: ObjectiveRepository
 }>
 
@@ -36,7 +31,10 @@ type Props = Readonly<{
   reason?: string | undefined
 
   viewer: ObjectiveViewer
-  today: CalendarDate
+  /** 担当の組織が今日あるか。 */
+  isOrganizationActive: boolean
+  /** 責任者と閲覧者のうち、今日在籍している従業員。 */
+  activeEmployeeIds: ReadonlySet<string>
   key: string
 }>
 
@@ -55,7 +53,7 @@ export class RecordObjective {
 
   async execute(props: Props) {
     const command = {
-      ...omitKeys(props, ["viewer", "today", "key"]),
+      ...omitKeys(props, ["viewer", "isOrganizationActive", "activeEmployeeIds", "key"]),
       visibility: props.visibility ?? { organization: false, viewer_ids: [] },
     }
 
@@ -77,24 +75,15 @@ export class RecordObjective {
       return objective
     }
 
-    if (
-      objective.checksOrganization &&
-      !(await this.deps.units.isActiveOn(command.organization_id, props.today))
-    ) {
+    if (objective.checksOrganization && !props.isOrganizationActive) {
       return new ConflictError("objective_organization_unavailable")
     }
 
-    if (
-      objective.checksOwner &&
-      !(await this.deps.employees.allActiveOn([command.owner_id], props.today))
-    ) {
+    if (objective.checksOwner && !props.activeEmployeeIds.has(command.owner_id)) {
       return new ConflictError("objective_owner_unavailable")
     }
 
-    if (
-      objective.addedViewers.length > 0 &&
-      !(await this.deps.employees.allActiveOn(objective.addedViewers, props.today))
-    ) {
+    if (objective.addedViewers.some((id) => !props.activeEmployeeIds.has(id))) {
       return new ConflictError("objective_viewer_unavailable")
     }
 

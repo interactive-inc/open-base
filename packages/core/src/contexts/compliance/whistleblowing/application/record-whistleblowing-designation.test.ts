@@ -5,23 +5,17 @@ import {
   UnavailableError,
 } from "@open-base/core/lib/errors"
 import { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-employee.adapter"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
 import { type WhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { expect, test } from "vitest"
 import { RecordWhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-designation"
 import type { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 import { whistleblowingApprovalRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-approval-rules"
 import {
-  approvalOf,
+  applicationOf,
   designationOf,
   designee,
-  proposer,
   stateOf,
   today,
   failureOf,
@@ -54,33 +48,18 @@ function fake(
   }
 }
 
-const at = new Date("2027-04-10T01:00:00Z")
 const human = {
   today,
   actorEmployeeId: crypto.randomUUID(),
   decidedByHuman: true,
-  accountId: "account",
-  procedure: "whistleblowing-designation",
-  at,
+  procedure: "whistleblowing_review@1",
+  submission: null,
 }
 
-const authorized: Array<[number, string, string]> = []
 const dependencies = {
   employeeAdapter: repositoryFake(WhistleblowingEmployeeAdapter, {
     requireEmployee: async (employeeId) =>
       employeeId === designee ? null : new NotFoundError("employee_not_found"),
-  }),
-  approval: repositoryFake(VerifyApprovedSubmission, {
-    execute: async (props) => {
-      authorized.push([props.number, props.author, props.submittedAt])
-      return {
-        approval: approvalOf(
-          whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(designationOf(), 1)!,
-          props.number,
-        ),
-        guard: fakeWriteEffect({ name: "approval" }),
-      }
-    },
   }),
 }
 
@@ -135,13 +114,15 @@ test("指定は案を書いた人とその時刻で承認を確かめ、読ん�
         ...designated,
         key: "key",
         ...human,
+        submission: applicationOf(
+          whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(designationOf(), 1)!,
+        ),
       },
     ),
   ).toEqual({
     id: current.id,
     revision: 2,
   })
-  expect(authorized.at(-1)).toEqual([7, proposer, "2027-04-01T00:00:00.000Z"])
   expect(saved.map((designation) => designation.baseRevision)).toEqual([1])
 })
 
@@ -206,8 +187,7 @@ test("承認が無いか確かめられなければ、理由ごとの符号で�
         await new RecordWhistleblowingDesignation(unitContext, {
           ...context,
           ...dependencies,
-          approval: repositoryFake(VerifyApprovedSubmission, { execute: async () => cause }),
-        }).execute({ ...designated, key: "key", ...human }),
+        }).execute({ ...designated, key: "key", ...human, submission: cause }),
       ),
     ).toEqual(expected)
     expect(saved).toEqual([])

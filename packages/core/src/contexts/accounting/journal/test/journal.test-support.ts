@@ -1,3 +1,4 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { JournalAccountSnapshot } from "@open-base/core/accounting/journal/domain/entities/journal-account.entity"
@@ -94,7 +95,7 @@ export function periodOf(extra: Partial<PeriodChangeValue> = {}): Readonly<Perio
 }
 
 /** 本文を作った人以外が最後に承認した申請。 */
-export function approvalFor(
+export function submissionFor(
   body: JournalApprovalPayload,
   options: { number?: number; author?: string; decider?: string } = {},
 ) {
@@ -112,7 +113,7 @@ export function approvalFor(
     lastTaskRound: 1,
   } as unknown as SystemProposalView
   const decider = options.decider ?? approver
-  const approval = ApprovedSubmission.verify({
+  return {
     proposal,
     decisions: [
       {
@@ -123,12 +124,24 @@ export function approvalFor(
         representedAccountId: decider,
       },
     ],
+  }
+}
+
+/** `submissionFor` の申請を、業務の版へ使える承認として確かめる。 */
+export function approvalFor(
+  body: JournalApprovalPayload,
+  options: { number?: number; author?: string; decider?: string } = {},
+) {
+  const approval = ApprovedSubmission.verify({
+    submission: submissionFor(body, options),
     procedure: "journal_review@1",
-    author,
+    author: options.author ?? preparer,
     submittedAt: "2027-04-10T00:00:00Z",
   })
-  if (!approval) {
-    throw new Error("approval rejected")
+
+  if (approval instanceof ApplicationError) {
+    throw approval
   }
+
   return approval
 }

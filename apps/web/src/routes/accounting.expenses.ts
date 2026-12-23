@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { parseExpenseTaxPeriodStart } from "@/api/http/accounting/parse-expense-tax-period-start"
 import { readExpenseJournal } from "@/api/http/accounting/read-expense-journal"
 import { ExpenseTaxAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-tax.adapter"
@@ -92,7 +92,6 @@ export const POST = factory.createHandlers(
     const expenseRepository = new ExpenseRepository(context)
     const recordExpense = new RecordExpense(context, {
       expenseRepository,
-      approval: new VerifyRequestApproval(c),
       expenseTaxAdapter: new ExpenseTaxAdapter(context),
     })
     const result = await recordExpense.execute({
@@ -103,7 +102,10 @@ export const POST = factory.createHandlers(
       today: c.var.businessDateOf(actor.now.toISOString()),
       settles: actor.permissionKeys.has("expense:settle"),
       procedure: c.env.EXPENSE_APPROVAL_PROCEDURE,
-      at: actor.now,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.EXPENSE_APPROVAL_PROCEDURE,
+      }),
       taxPeriodStart: parseExpenseTaxPeriodStart(c.env.EXPENSE_TAX_PERIOD_START),
       isSupplierActive:
         supplier !== null &&

@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQueryShape } from "@/api/http/catalog-query.schema"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { healthDesignationInputSchema } from "@/api/http/safety/health-input"
 import { isEmployeeActiveWithAccount } from "@/api/http/safety/is-employee-active-with-account"
 import { requireHealthManager } from "@/api/http/safety/require-health-manager"
@@ -59,7 +59,6 @@ export const POST = factory.createHandlers(
     const healthDesignationRepository = new HealthDesignationRepository(context)
     const recordHealthDesignation = new RecordHealthDesignation(context, {
       designationsRepository: healthDesignationRepository,
-      approval: new VerifyRequestApproval(c),
     })
     const result = await recordHealthDesignation.execute({
       ...command,
@@ -72,9 +71,11 @@ export const POST = factory.createHandlers(
         command.employee_id,
         actor.today,
       ),
-      accountId: actor.accountId,
-      at: actor.now,
       procedure: c.env.HEALTH_DESIGNATION_APPROVAL_PROCEDURE,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.HEALTH_DESIGNATION_APPROVAL_PROCEDURE,
+      }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

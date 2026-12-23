@@ -1,10 +1,9 @@
 /** /company/my-profile */
-import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
-import { UpdateEmployeePhone } from "@open-base/core/company/workforce/application/update-employee-phone"
+import { UpdateEmployeePhone } from "@open-base/core/company/change/application/update-employee-phone"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { EmployeeProfileRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-profile.repository"
-import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-profile-snapshot.adapter"
+import { EmployeeProfileRepository } from "@open-base/core/company/change/infrastructure/repositories/employee-profile.repository"
+import { ReadEmployeeProfileSnapshot } from "@open-base/core/company/workforce/interface/queries/read-employee-profile-snapshot"
 import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee.repository"
 import {
   CompanyAuthenticationRequiredError,
@@ -41,8 +40,8 @@ export const GET = companyFactory.createHandlers(async (context) => {
   if (effectiveOn instanceof Error) {
     throw new CompanyReadUnavailableError(effectiveOn)
   }
-  const employeeProfileSnapshotAdapter = new EmployeeProfileSnapshotAdapter(c)
-  const profile = await employeeProfileSnapshotAdapter.find({
+  const readEmployeeProfileSnapshot = new ReadEmployeeProfileSnapshot(c)
+  const profile = await readEmployeeProfileSnapshot.execute({
     employeeId: actor.employeeId,
     effectiveOn,
   })
@@ -131,10 +130,8 @@ export const PUT = companyFactory.createHandlers(
     }
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const employeeProfileRepository = new EmployeeProfileRepository(c)
-    const companyRevisionRepository = new OpenCompanyRevisions(c)
     const updateEmployeePhone = new UpdateEmployeePhone(c, {
       employeeProfileRepository,
-      companyRevisionRepository,
     })
     const result = await updateEmployeePhone.execute({
       actor,

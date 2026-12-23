@@ -2,11 +2,11 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { ShiftRepository } from "@open-base/core/attendance/shift/infrastructure/repositories/shift.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { ShiftEntity } from "@open-base/core/attendance/shift/domain/entities/shift.entity"
 
 type Deps = Readonly<{
-  approval: VerifyApprovedSubmission
   shiftRepository: ShiftRepository
 }>
 
@@ -31,6 +31,8 @@ type Props = Readonly<{
   key: string
   accountId: string
   procedure: string | undefined
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
   employeeId: string
   now: Date
   zone: string
@@ -45,7 +47,15 @@ export class RecordShift {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "accountId", "procedure", "employeeId", "now", "zone"])
+    const change = omitKeys(props, [
+      "key",
+      "accountId",
+      "procedure",
+      "submission",
+      "employeeId",
+      "now",
+      "zone",
+    ])
 
     const loaded = await this.deps.shiftRepository.load(props.id, props.key)
 
@@ -59,29 +69,27 @@ export class RecordShift {
       return new ConflictError("stale_shift_revision")
     }
 
-    const authorization =
+    const approval =
       props.action === "apply" &&
       loaded.previous?.approval_payload &&
       loaded.recordedAt &&
       props.application_number
-        ? await this.deps.approval.execute({
-            number: props.application_number,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author: props.accountId,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
-            accountId: props.accountId,
-            at: props.now,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("attendance_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
-      return new ConflictError("attendance_approval_invalid", undefined, { cause: authorization })
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("attendance_approval_invalid", undefined, { cause: approval })
     }
 
     const entity = ShiftEntity.change(
@@ -90,7 +98,7 @@ export class RecordShift {
       props.employeeId,
       props.now,
       props.zone,
-      authorization?.approval,
+      approval,
     )
 
     return entity

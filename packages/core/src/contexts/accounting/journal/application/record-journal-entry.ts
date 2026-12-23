@@ -4,12 +4,12 @@ import type { JournalEntryRepository } from "@open-base/core/accounting/journal/
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 
 type Deps = Readonly<{
   journalEntryRepository: JournalEntryRepository
   journalEntryReferenceAdapter: JournalEntryReferenceAdapter
-  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -55,7 +55,8 @@ type Props = Readonly<{
   key: string
   accountId: string
   procedure: string | undefined
-  at: Date
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
   /** 下書きと訂正の版で取引先を指すとき、取引先の名称と版が最新か。 */
   isCounterpartyCurrent: boolean
 }>
@@ -74,7 +75,7 @@ export class RecordJournalEntry {
       "key",
       "accountId",
       "procedure",
-      "at",
+      "submission",
       "isCounterpartyCurrent",
     ])
 
@@ -90,26 +91,24 @@ export class RecordJournalEntry {
       return new ConflictError("journal_entry_revision_conflict")
     }
 
-    const authorization =
+    const approval =
       props.change.type === "posted" && loaded.latest && loaded.recordedAt
-        ? await this.deps.approval.execute({
-            number: props.change.application_number,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author: loaded.latest.prepared_by,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
-            accountId: props.accountId,
-            at: props.at,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("journal_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
-      return new ConflictError("journal_approval_invalid", undefined, { cause: authorization })
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("journal_approval_invalid", undefined, { cause: approval })
     }
 
     const reference = await this.deps.journalEntryReferenceAdapter.execute({ entry: command })
@@ -120,7 +119,7 @@ export class RecordJournalEntry {
 
     const entry = JournalEntryEntity.change(loaded.latest, command, {
       accountId: props.accountId,
-      approval: authorization?.approval ?? null,
+      approval,
       tax: reference.tax,
       accounts: reference.accounts,
       closed: reference.closed,

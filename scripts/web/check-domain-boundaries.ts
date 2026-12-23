@@ -72,7 +72,15 @@ const dependencies: Record<string, readonly string[]> = {
     "company/profile",
     "company/organization",
   ],
-  "company/officer": ["company/kernel", "company/revision", "company/workforce"],
+  "company/officer": ["company/kernel", "company/revision"],
+  "company/change": [
+    "company/kernel",
+    "company/revision",
+    "company/employment",
+    "company/workforce",
+    "company/organization",
+    "company/officer",
+  ],
   "external/organization": [],
   "external/person": [],
   "external/affiliation": ["external/organization", "external/person"],
@@ -283,6 +291,7 @@ const publicLibraries = new Set([
   "system/identity/lib/access-token-claims",
   "system/identity/lib/account-id",
   "system/identity/lib/account-status",
+  "system/identity/lib/hash-password",
   "system/identity/lib/identity-id",
   "system/identity/lib/identity-provider",
   "system/identity/lib/identity-subject",
@@ -405,8 +414,7 @@ export function inspectDependencies(sourcePath: string, source: string) {
     }
     if (
       (path === "company/revision/interface/operations/open-company-revision-repository" &&
-        file !== "company/organization/interface/operations/open-company-revisions.ts" &&
-        !(current.startsWith("application/") && typeOnly)) ||
+        file !== "company/organization/interface/operations/open-company-revisions.ts") ||
       (path === "company/revision/interface/operations/company-resource-journal" &&
         !journalWriters.has(file))
     ) {
@@ -423,13 +431,12 @@ export function inspectDependencies(sourcePath: string, source: string) {
       errors.push(file + " → " + fileName)
       continue
     }
-    // ユースケースは照会を呼ばない。ほかの業務に確かめることは入口が読んで Props で渡し、自分の部品は正しい層に置く。
-    // 読み込んだ内容で決まる承認と監査だけは、基盤の公開操作を使う。
+    // ユースケースは公開の入口を呼ばない。ほかの業務に確かめることは入口が読んで Props で渡し、同じバッチで保存する
+    // ものは自分の infrastructure が組み合わせる。所有者による例外は無い。
     if (
       current.startsWith("application/") &&
       !file.endsWith(".test.ts") &&
-      target.startsWith("interface/") &&
-      (from === to || !/^(?:system|company)\//.test(to))
+      target.startsWith("interface/")
     ) {
       errors.push(file + " ユースケースから interface を読めません → " + fileName)
       continue

@@ -1,11 +1,10 @@
 /** /company/account-employee-links */
-import { AccountLinkChangeRepository } from "@open-base/core/company/profile/infrastructure/repositories/account-link-change.repository"
-import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
-import { CreateAccountEmployeeLinks } from "@open-base/core/company/profile/application/create-account-employee-links"
-import { DeleteAccountEmployeeLinks } from "@open-base/core/company/profile/application/delete-account-employee-links"
-import { UpdateAccountEmployeeLinks } from "@open-base/core/company/profile/application/update-account-employee-links"
+import { CreateAccountEmployeeLinks } from "@open-base/core/company/change/application/create-account-employee-links"
+import { DeleteAccountEmployeeLinks } from "@open-base/core/company/change/application/delete-account-employee-links"
+import { UpdateAccountEmployeeLinks } from "@open-base/core/company/change/application/update-account-employee-links"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -227,11 +226,9 @@ export const POST = companyFactory.createHandlers(
         attributes: resource.attributes as CompanyJsonObject,
       })),
     }
-    const accountLinkChangeRepository = new AccountLinkChangeRepository(c)
-    const companyRevisionRepository = new OpenCompanyRevisions(c)
+    const companyChangeRepository = new CompanyChangeRepository(c)
     const applicationContext = {
-      accountLinkChangeRepository,
-      companyRevisionRepository,
+      companyChangeRepository,
     }
     let operation:
       | CreateAccountEmployeeLinks

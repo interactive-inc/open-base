@@ -9,13 +9,13 @@ import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { InvoiceIssuerAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-issuer.adapter"
 import type { InvoiceTaxAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-tax.adapter"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
 
 type Deps = Readonly<{
   invoiceRepository: InvoiceRepository
-  approval: VerifyApprovedSubmission
   invoiceTaxAdapter: InvoiceTaxAdapter
   invoiceIssuerAdapter: InvoiceIssuerAdapter
 }>
@@ -65,7 +65,8 @@ type Props = Readonly<{
   key: string
   accountId: string
   procedure: string | undefined
-  at: Date
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
   /** 受注から作る下書き、訂正、交付の版で、確定して取り消していない受注の合意した条件。無ければ null。 */
   order: {
     customer_id: string
@@ -104,7 +105,7 @@ export class RecordInvoice {
         "key",
         "accountId",
         "procedure",
-        "at",
+        "submission",
         "order",
         "isCounterpartyRecorded",
         "isContactUsable",
@@ -141,26 +142,24 @@ export class RecordInvoice {
     const approving = props.change.type === "issued" || props.change.type === "voided"
     const author = props.change.type === "issued" ? loaded.latest?.prepared_by : props.accountId
 
-    const authorization =
+    const approval =
       approving && loaded.latest && loaded.recordedAt && author
-        ? await this.deps.approval.execute({
-            number: props.change.application_number,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
-            accountId: props.accountId,
-            at: props.at,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("invoice_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
-      return new ConflictError("invoice_approval_invalid", undefined, { cause: authorization })
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("invoice_approval_invalid", undefined, { cause: approval })
     }
 
     const checking = drafting || props.change.type === "issued"
@@ -172,7 +171,7 @@ export class RecordInvoice {
 
     const invoice = InvoiceEntity.change(loaded.latest, command, {
       accountId: props.accountId,
-      approval: authorization?.approval ?? null,
+      approval,
       drafting: drafted,
       original,
       order: props.order,

@@ -1,17 +1,12 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 import { expect, test } from "vitest"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import {
-  approvalFor,
+  submissionFor,
   ordered,
   requested,
   requester,
@@ -27,8 +22,6 @@ function expectFailure(
   expect(result).toBeInstanceOf(kind)
   expect(result).toMatchObject({ code })
 }
-
-const guard = fakeWriteEffect({ kind: "approval-guard" })
 
 function fake(state: {
   replay?: { snapshot: PurchaseSnapshot; revision: number }
@@ -55,19 +48,13 @@ function fake(state: {
 /** 入口が読んだ取引先と契約の状態。 */
 const facts = { isSupplierActive: true, isSupplierCurrent: true, isContractActive: true }
 
-function dependencies(accountId: string = requester) {
-  const calls: unknown[][] = []
-  const approval = repositoryFake(VerifyApprovedSubmission, {
-    execute: async (input) => {
-      calls.push([input.number, input.author, input.submittedAt])
-      return { approval: approvalFor(PurchaseEntity.approvalPayload(requested)!), guard }
-    },
-  })
-  const deps = {
-    approval,
+function requestOf(accountId: string = requester) {
+  return {
+    accountId,
+    procedure: "purchase_review@1",
+    submission: submissionFor(PurchaseEntity.approvalPayload(requested)!),
+    ...facts,
   }
-  const request = { accountId, at: new Date("2026-05-10T00:00:00Z"), procedure: "test", ...facts }
-  return { deps, request, calls }
 }
 
 function requestSnapshot() {
@@ -84,11 +71,10 @@ function requestSnapshot() {
 
 test("依頼は承認を確かめずに保存する", async () => {
   const { repository, saved } = fake({})
-  const { deps, request, calls } = dependencies()
+  const request = requestOf()
   expect(
     await new RecordPurchase(unitContext, {
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
-      ...deps,
     }).execute({
       ...requested,
       ...request,
@@ -98,19 +84,17 @@ test("依頼は承認を確かめずに保存する", async () => {
     id: requested.id,
     revision: 1,
   })
-  expect(calls).toEqual([])
   expect(saved).toHaveLength(1)
 })
 
 test("発注は依頼した人と依頼の版の時刻で承認を確かめる", async () => {
   const latest = requestSnapshot()
   const { repository, saved } = fake({ latest, recordedAt: "2026-05-01T00:00:00Z" })
-  const { deps, request, calls } = dependencies(crypto.randomUUID())
+  const request = requestOf(crypto.randomUUID())
   const command = ordered()
   expect(
     await new RecordPurchase(unitContext, {
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
-      ...deps,
     }).execute({
       ...command,
       ...request,
@@ -120,7 +104,6 @@ test("発注は依頼した人と依頼の版の時刻で承認を確かめる",
     id: requested.id,
     revision: 2,
   })
-  expect(calls).toEqual([[7, requester, "2026-05-01T00:00:00Z"]])
   expect(saved[0]?.noticeDigest).toBe(await toSha256Hex(PurchaseEntity.noticeDocument(command)!))
   expect(saved[0]?.requestedBy).toBe(requester)
 })
@@ -128,9 +111,8 @@ test("発注は依頼した人と依頼の版の時刻で承認を確かめる",
 test("同じ冪等キーの再送は、取引先と契約が使えなくなった後も保存済みの版を返し、内容の違いを拒否する", async () => {
   const snapshot = requestSnapshot()
   const { repository, saved } = fake({ replay: { snapshot, revision: 1 } })
-  const never = { approval: repositoryFake(VerifyApprovedSubmission, {}) }
   const request = {
-    ...dependencies().request,
+    ...requestOf(),
     isSupplierActive: false,
     isSupplierCurrent: false,
     isContractActive: false,
@@ -138,7 +120,6 @@ test("同じ冪等キーの再送は、取引先と契約が使えなくなっ�
   expect(
     await new RecordPurchase(unitContext, {
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
-      ...never,
     }).execute({
       ...requested,
       ...request,
@@ -151,7 +132,6 @@ test("同じ冪等キーの再送は、取引先と契約が使えなくなっ�
   expectFailure(
     await new RecordPurchase(unitContext, {
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
-      ...never,
     }).execute({
       ...requested,
       name: "Other",
@@ -171,20 +151,17 @@ test("古い版を前提にした書込みは承認を確かめる前に競合�
     change: { type: "revised" as const },
   }
   const { repository } = fake({ latest, recordedAt: "2026-05-01T00:00:00Z" })
-  const { deps, calls } = dependencies()
   expectFailure(
     await new RecordPurchase(unitContext, {
       purchaseRepository: repositoryFake(PurchaseRepository, repository),
-      ...deps,
     }).execute({
       ...ordered(),
-      ...dependencies().request,
+      ...requestOf(),
       key: "key",
     }),
     ConflictError,
     "purchase_revision_conflict",
   )
-  expect(calls).toEqual([])
 })
 
 test("利用中でない取引先、古い取引先の版、有効でない契約を理由ごとに断って保存しない", async () => {
@@ -195,11 +172,10 @@ test("利用中でない取引先、古い取引先の版、有効でない契�
     [{ isContractActive: false }, "purchase_contract_unavailable"],
   ] as const) {
     const { repository, saved } = fake({})
-    const { deps, request } = dependencies()
+    const request = requestOf()
     expectFailure(
       await new RecordPurchase(unitContext, {
         purchaseRepository: repositoryFake(PurchaseRepository, repository),
-        ...deps,
       }).execute({ ...requested, contract, ...request, ...change, key: crypto.randomUUID() }),
       ConflictError,
       code,

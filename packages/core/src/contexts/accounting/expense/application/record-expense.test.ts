@@ -1,14 +1,9 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
 import { expect, test } from "vitest"
 import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
 import { ExpenseTaxAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-tax.adapter"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import {
   type ExpenseCorrectedTarget,
   type ExpenseSnapshot,
@@ -16,7 +11,7 @@ import {
 } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 import type { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
 import {
-  approvalFor,
+  submissionFor,
   claimant,
   draftOf,
   draftSnapshot,
@@ -27,8 +22,6 @@ import {
   today,
 } from "@open-base/core/accounting/expense/test/expense.test-support"
 
-/** 承認の照合が返す文。ユースケースは使わない。 */
-const unusedGuard = fakeWriteEffect({ kind: "approval-guard" })
 const recordedAt = "2027-04-11T00:00:00Z"
 const accounts = {
   expense: crypto.randomUUID(),
@@ -41,7 +34,7 @@ const inputs = {
   today,
   settles: false,
   procedure: "expense_review@1",
-  at: new Date("2027-04-12T00:00:00Z"),
+  submission: null,
   taxPeriodStart: "04-01",
   isSupplierActive: true,
   isSupplierCurrent: true,
@@ -90,21 +83,11 @@ function fake(
 
 function preparation(
   state: {
-    approval?: ReturnType<typeof approvalFor>
     tax?: ConflictError
   } = {},
 ) {
   const calls: unknown[][] = []
   const prepare = {
-    approval: repositoryFake(VerifyApprovedSubmission, {
-      execute: async (props) => {
-        calls.push(["authorize", props.number, props.author, props.submittedAt])
-        if (!state.approval) {
-          throw new Error("unexpected authorization")
-        }
-        return { approval: state.approval, guard: unusedGuard }
-      },
-    }),
     expenseTaxAdapter: repositoryFake(ExpenseTaxAdapter, {
       execute: async (props) => {
         calls.push(["tax", props.taxPeriodStart])
@@ -233,13 +216,13 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
 
 test("承認の版は立て替えた本人の申請の承認を確かめ、仕訳の下書きを渡して保存する", async () => {
   const draft = draftSnapshot()
-  const approval = approvalFor(ExpenseEntity.approvalPayloadOf(draft)!)!
   const { store, saved } = fake({ latest: draft })
-  const { prepare, calls } = preparation({ approval })
+  const { prepare, calls } = preparation()
   expect(
     await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
       ...approving(draft),
       ...inputs,
+      submission: submissionFor(ExpenseEntity.approvalPayloadOf(draft)!),
       accountId: settler,
       settles: true,
       key: crypto.randomUUID(),
@@ -248,22 +231,22 @@ test("承認の版は立て替えた本人の申請の承認を確かめ、仕�
     id: draft.id,
     revision: 2,
   })
-  expect(calls).toEqual([["authorize", 7, claimant, recordedAt]])
+  expect(calls).toEqual([])
   expect(saved[0]?.entry).toMatchObject({ id: inputs.journal.entryId })
 })
 
 test("仕訳の下書きを保存できなければ、その理由をそのまま返す", async () => {
   const draft = draftSnapshot()
-  const approval = approvalFor(ExpenseEntity.approvalPayloadOf(draft)!)!
   const { store, saved } = fake({
     latest: draft,
     failure: new ConflictError("journal_account_invalid"),
   })
-  const { prepare } = preparation({ approval })
+  const { prepare } = preparation()
   expect(
     await new RecordExpense(unitContext, { ...store, ...prepare }).execute({
       ...approving(draft),
       ...inputs,
+      submission: submissionFor(ExpenseEntity.approvalPayloadOf(draft)!),
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_account_invalid" })

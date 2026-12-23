@@ -1,11 +1,138 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ConflictError, ForbiddenError, UnexpectedError } from "@open-base/core/lib/errors"
+import {
+  type ApplicationError,
+  ConflictError,
+  ForbiddenError,
+  UnexpectedError,
+} from "@open-base/core/lib/errors"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { ReadOrganizationLifecycleRevision } from "@open-base/core/company/organization/interface/queries/read-organization-lifecycle-revision"
 import { isAbortedByGuard } from "@open-base/core/company/personnel/infrastructure/lib/is-aborted-by-guard"
+import { InitialAccountProfile } from "@open-base/core/company/profile/interface/operations/initial-account-profile"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
+import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
+import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
+import type { IamRoleId } from "@open-base/core/system/authorization/lib/iam-role"
+import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
-/** 入社発令と、Account、Identity、Role、対応付け、招待を一つのD1 batchで保存する。 */
+type AccountProps = Readonly<{
+  issuedByAccountId: AccountId
+  credential:
+    | Readonly<{ provider: "passkey" }>
+    | Readonly<{ provider: "password" | "oidc"; subject: string; passwordHash: string | null }>
+  email: string
+  displayName: string
+  roleId: IamRoleId
+  now: Date
+}>
+
+type PreparedAccount = Readonly<{
+  accountId: AccountId
+  /** 発令が作る従業員との対応付けより前に置く。 */
+  accountStatement: D1PreparedStatement
+  /** プロフィール、Identity、Role、招待。従業員より後に置く。 */
+  identityStatements: ReadonlyArray<D1PreparedStatement>
+  passkeyEnrollment: Readonly<{ token: string; expiresAt: Date }> | null
+}>
+
+/** 従業員の登録に要る確認を読み、入社発令、Account、Identity、Role、対応付け、招待を一つのD1 batchで保存する。 */
 export class EmployeeRegistrationAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
+  }
+
+  async findRole(key: string) {
+    const roles = await new ReadSystemRoles(this.c).execute()
+
+    if (roles instanceof Error) {
+      return new UnexpectedError("System Roleを取得できません", { cause: roles })
+    }
+
+    return roles.find((role) => role.key === key) ?? null
+  }
+
+  /** 従業員コードとメールアドレスが未使用かを確かめる。 */
+  async validateUnused(
+    props: Readonly<{ employeeCode: string; email: string }>,
+  ): Promise<ApplicationError | null> {
+    const found = await Promise.all([
+      new CompanyEmployeeDirectory(this.c).findByCode(props.employeeCode),
+      new SystemAccountProvisioning(this.c).hasRegisteredEmail(props.email),
+    ])
+
+    const employee = found[0]
+    const isEmailRegistered = found[1]
+
+    if (employee instanceof Error) {
+      return new UnexpectedError("従業員コードを検査できません", { cause: employee })
+    }
+
+    if (employee !== null) {
+      return new ConflictError("employee code already exists", "employee_code_conflict")
+    }
+
+    if (isEmailRegistered instanceof Error) {
+      return new UnexpectedError("メールの登録状態を確認できません", { cause: isEmailRegistered })
+    }
+
+    return isEmailRegistered ? new ConflictError("email already exists", "email_conflict") : null
+  }
+
+  /** 組織の版。まだ組織の変更が無ければ0を返す。 */
+  async readOrganizationRevision(): Promise<number | UnexpectedError> {
+    const revision = await new ReadOrganizationLifecycleRevision(this.c).execute()
+
+    return revision instanceof Error
+      ? new UnexpectedError("人事情報を確認できません", { cause: revision })
+      : (revision ?? 0)
+  }
+
+  /** Account、プロフィール、Identity、Roleと、パスキーなら登録用の招待を保存する文を準備する。 */
+  async prepareAccount(props: AccountProps): Promise<PreparedAccount | UnexpectedError> {
+    const system = new SystemAccountProvisioning(this.c).prepare({
+      actorAccountId: props.issuedByAccountId,
+      ...props.credential,
+      email: props.email,
+      roleId: props.roleId,
+      now: props.now,
+    })
+
+    if (system instanceof Error) {
+      return new UnexpectedError("System Accountを準備できません", { cause: system })
+    }
+
+    const enrollment =
+      props.credential.provider === "passkey"
+        ? await new SystemPasskeyEnrollment(this.c).prepare({
+            accountId: system.accountId,
+            identityId: system.identityId,
+            reason: "provisioning",
+            issuedByAccountId: props.issuedByAccountId,
+            now: props.now,
+          })
+        : null
+
+    if (enrollment instanceof Error) {
+      return new UnexpectedError("パスキー招待を準備できません", { cause: enrollment })
+    }
+
+    return {
+      accountId: system.accountId,
+      accountStatement: system.accountStatement,
+      identityStatements: [
+        new InitialAccountProfile(this.c).prepare({
+          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          accountId: system.accountId,
+          displayName: props.displayName,
+          at: props.now.getTime(),
+        }),
+        ...system.identityStatements,
+        ...(enrollment?.statements ?? []),
+      ],
+      passkeyEnrollment:
+        enrollment === null ? null : { token: enrollment.token, expiresAt: enrollment.expiresAt },
+    }
   }
 
   async write(

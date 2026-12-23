@@ -1,15 +1,12 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
 import type { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 
 type Deps = Readonly<{
-  approval: VerifyApprovedSubmission
-  employees: EmployeeDirectory
   regulationsRepository: RegulationRepository
 }>
 
@@ -44,8 +41,10 @@ type Props = Readonly<{
   key: string
   accountId: string
   procedure: string | undefined
-  today: string
-  at: Date
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
+  /** 更新の担当者が今日在籍しているか。担当者がいなければ真。 */
+  isRenewalOwnerActive: boolean
 }>
 
 /**
@@ -62,7 +61,14 @@ export class RecordRegulation {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "accountId", "procedure", "today", "at"])
+    const command = omitKeys(props, [
+      "key",
+      "accountId",
+      "procedure",
+      "isRenewalOwnerActive",
+      "submission",
+    ])
+
     const loaded = await this.deps.regulationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
@@ -77,40 +83,34 @@ export class RecordRegulation {
 
     if (
       RegulationEntity.requiresRenewalOwner(loaded.latest, command) &&
-      props.renewal !== null &&
-      !(await this.deps.employees.allActiveOn(
-        [props.renewal.owner_employee_id],
-        CalendarDateValue.restore(props.today),
-      ))
+      !props.isRenewalOwnerActive
     ) {
       return new ConflictError("regulation_renewal_owner_unavailable")
     }
 
-    const authorization =
+    const approval =
       props.change.type === "established" && loaded.latest?.status === "draft" && loaded.recordedAt
-        ? await this.deps.approval.execute({
-            number: props.change.application_number,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author: loaded.latest.drafted_by,
             submittedAt: loaded.recordedAt,
-            accountId: props.accountId,
             procedure: props.procedure,
-            at: props.at,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("regulation_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
-      return new ConflictError("regulation_approval_invalid", undefined, { cause: authorization })
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("regulation_approval_invalid", undefined, { cause: approval })
     }
 
     const regulation = RegulationEntity.change(loaded.latest, command, {
       accountId: props.accountId,
-      approval: authorization?.approval ?? null,
+      approval,
     })
 
     if (regulation instanceof ApplicationError) {

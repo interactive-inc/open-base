@@ -21,47 +21,30 @@ type CompanyCommandReceiptRow = Readonly<{
   organization_revision: number
 }>
 
-type RevisionStorage = Readonly<{
-  writeGuard?: Readonly<{
-    prepare: (change: CompanyChangeValue) => ReadonlyArray<D1PreparedStatement>
-    readFailure: (cause: unknown) => Error | null
-  }>
-  atomicStatements?: ReadonlyArray<D1PreparedStatement>
-  /** 同じcommandIdの再送で、Company外の同一batch書込も一致させる。 */
-  atomicPayload?: unknown
+/** 会社の版と同じバッチで書く文を準備する部品。 */
+type RevisionProjection = Readonly<{
+  prepare: (
+    change: CompanyChangeValue,
+    fingerprint: string,
+  ) => Promise<
+    | readonly D1PreparedStatement[]
+    | Error
+    | Extract<CompanyResourceWriteResult, { kind: "conflict" | "invalid" | "unavailable" }>
+  >
 }>
-
-type RevisionOptions = RevisionStorage &
-  Readonly<{
-    prepareProjection: (
-      change: CompanyChangeValue,
-      fingerprint: string,
-    ) => Promise<
-      | readonly D1PreparedStatement[]
-      | Error
-      | Extract<CompanyResourceWriteResult, { kind: "conflict" | "invalid" | "unavailable" }>
-    >
-  }>
 
 export class CompanyRevisionRepository {
   constructor(private readonly c: Context) {}
 
   async save(
-    options: RevisionOptions,
+    projection: RevisionProjection,
     entry: CompanyRevisionEntity,
   ): Promise<CompanyResourceWriteResult> {
     if (!CompanyRevisionEntity.isValid(entry)) {
       return { kind: "invalid", error: new CompanyResourceValidationError("invalid_change") }
     }
 
-    if ((options.atomicStatements?.length ?? 0) > 0 && options.atomicPayload === undefined) {
-      return { kind: "unavailable", cause: new Error("Atomic statements require a payload") }
-    }
-
-    const journal = await new CompanyResourceJournal(this.c).prepare(
-      entry.change,
-      options.atomicPayload,
-    )
+    const journal = await new CompanyResourceJournal(this.c).prepare(entry.change)
 
     if (journal instanceof Error) {
       return { kind: "unavailable", cause: journal }
@@ -73,7 +56,7 @@ export class CompanyRevisionRepository {
       return replay
     }
 
-    const written = await this.commit(options, entry, journal).catch(
+    const written = await this.commit(projection, entry, journal).catch(
       (cause: unknown): CompanyResourceWriteResult => ({ kind: "unavailable", cause }),
     )
 
@@ -101,7 +84,7 @@ export class CompanyRevisionRepository {
   }
 
   private async commit(
-    options: RevisionOptions,
+    projection: RevisionProjection,
     entry: CompanyRevisionEntity,
     journal: PreparedCompanyResourceJournal,
   ): Promise<CompanyResourceWriteResult> {
@@ -118,33 +101,27 @@ export class CompanyRevisionRepository {
       return resourceConflict
     }
 
-    const projection = await options.prepareProjection(entry.change, journal.fingerprint)
+    const projected = await projection.prepare(entry.change, journal.fingerprint)
 
-    if (projection instanceof Error || "kind" in projection) {
+    if (projected instanceof Error || "kind" in projected) {
       const concurrentRevision = await this.readOrganizationRevision(entry.organizationId)
 
       if (concurrentRevision !== entry.change.expectedRevision) {
         return { kind: "conflict", actualRevision: concurrentRevision }
       }
 
-      if (projection instanceof CompanyResourceValidationError) {
-        return { kind: "invalid", error: projection }
+      if (projected instanceof CompanyResourceValidationError) {
+        return { kind: "invalid", error: projected }
       }
 
-      if (projection instanceof Error) {
-        return { kind: "unavailable", cause: projection }
+      if (projected instanceof Error) {
+        return { kind: "unavailable", cause: projected }
       }
 
-      return projection
+      return projected
     }
 
-    const statements = [
-      ...(options.writeGuard?.prepare(entry.change) ?? []),
-      ...journal.statements,
-      ...projection,
-      ...(options.atomicStatements ?? []),
-      journal.commit,
-    ]
+    const statements = [...journal.statements, ...projected, journal.commit]
 
     try {
       await this.c.env.DB.batch(statements)
@@ -171,7 +148,7 @@ export class CompanyRevisionRepository {
         return { kind: "invalid", error: new CompanyResourceValidationError("invalid_resource") }
       }
 
-      return { kind: "unavailable", cause: options.writeGuard?.readFailure(cause) ?? cause }
+      return { kind: "unavailable", cause }
     }
   }
 

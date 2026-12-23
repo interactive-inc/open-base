@@ -129,7 +129,7 @@ test("発注には直前の依頼の版を本文にした承認が要り、承�
     ConflictError,
     "purchase_approval_invalid",
   )
-  expect(() => approvalFor(payload, { decider: requester })).toThrow("approval rejected")
+  expect(() => approvalFor(payload, { decider: requester })).toThrow("approval_invalid")
   expectFailure(
     change(request, { ...ordered(), lines: requested.lines.slice(0, 1), total_minor: 500000 }),
     ConflictError,

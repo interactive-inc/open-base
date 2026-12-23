@@ -1,6 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { CompletePasskeyEnrollment } from "@open-base/core/system/identity/application/complete-passkey-enrollment"
 import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
@@ -63,7 +62,6 @@ async function issue(context: Context, at: Date, lifetime?: number) {
 function complete(context: Context, input: Readonly<{ token: string; now: Date }>) {
   return new CompletePasskeyEnrollment(context, {
     enrollments: new SystemPasskeyEnrollmentAdapter(context),
-    auditWriter: new SystemAuditWriter(context),
   }).execute(input)
 }
 

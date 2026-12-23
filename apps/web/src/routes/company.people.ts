@@ -1,12 +1,11 @@
 /** /company/people */
-import { PersonChangeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/person-change.repository"
-import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
-import { CreatePeople } from "@open-base/core/company/workforce/application/create-people"
-import { DeletePeople } from "@open-base/core/company/workforce/application/delete-people"
-import { UpdatePeople } from "@open-base/core/company/workforce/application/update-people"
+import { CreatePeople } from "@open-base/core/company/change/application/create-people"
+import { DeletePeople } from "@open-base/core/company/change/application/delete-people"
+import { UpdatePeople } from "@open-base/core/company/change/application/update-people"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -241,13 +240,9 @@ export const POST = companyFactory.createHandlers(
         attributes: resource.attributes as CompanyJsonObject,
       })),
     }
-    const personChangeRepository = new PersonChangeRepository(c)
-    const companyRevisionRepository = new OpenCompanyRevisions(c, {
-      writeGuard: context.var.companyResourceWriteGuard,
-    })
+    const companyChangeRepository = new CompanyChangeRepository(c)
     const applicationContext = {
-      personChangeRepository,
-      companyRevisionRepository,
+      companyChangeRepository,
     }
     let operation: CreatePeople | UpdatePeople | DeletePeople | null = null
     if (

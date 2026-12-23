@@ -1,5 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import {
+  CompanyOperationError,
+  CompanyUnexpectedError,
+} from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
@@ -24,11 +27,23 @@ export async function completeCompanyApprovedPersonnelActionRequest(c: Context, 
   if (request instanceof CompanyOperationError) {
     return request
   }
+  const accountId = await new RequireActiveAccount(c).execute({
+    accountId: props.session.accountId,
+  })
+  if (accountId instanceof Error) {
+    return new CompanyUnexpectedError("実行者のSystemアカウントを解決できません", {
+      cause: accountId,
+    })
+  }
   return new CompleteApprovedPersonnelActionRequest(c, {
     actions: new PersonnelActionAdapter(c),
     execution: new RevalidatePersonnelActionExecutionAdapter(c),
     completion: new PersonnelActionCompletionAdapter(c),
-    accounts: new RequireActiveAccount(c),
     persistence: new PersonnelActionPersistenceAdapter(c),
-  }).execute({ request, session: props.session, completedAt: props.completedAt })
+  }).execute({
+    request,
+    session: props.session,
+    accountId,
+    completedAt: props.completedAt,
+  })
 }

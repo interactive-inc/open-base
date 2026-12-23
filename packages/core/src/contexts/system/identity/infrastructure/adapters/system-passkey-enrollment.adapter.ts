@@ -139,7 +139,7 @@ export class SystemPasskeyEnrollmentAdapter {
   async consume(
     tokenHash: string,
     now: Date,
-    auditStatements: ReadonlyArray<D1PreparedStatement>,
+    audit: SystemAuditEventProps,
   ): Promise<"consumed" | null | Error> {
     const database = this.c.env.DB
     const consumedAt = now.getTime()
@@ -174,7 +174,7 @@ export class SystemPasskeyEnrollmentAdapter {
         sql`UPDATE system_accounts SET token_version = token_version + 1, updated_at = ${consumedAt}
          WHERE id = (SELECT account_id FROM system_passkey_enrollments WHERE token_hash = ${tokenHash})`,
       ),
-      ...auditStatements,
+      ...new SystemAuditWriter(this.c).prepareAppend(audit),
     ]
 
     try {

@@ -1,12 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import { expect, test } from "vitest"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { RecordBudget } from "@open-base/core/accounting/budget/application/record-budget"
 import {
   type BudgetSnapshot,
@@ -14,7 +9,7 @@ import {
 } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 import type { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 import {
-  approvalFor,
+  submissionFor,
   approver,
   draftOf,
   drafter,
@@ -22,13 +17,11 @@ import {
   unitOf,
 } from "@open-base/core/accounting/budget/test/budget.test-support"
 
-/** 承認の照合が返す文。ユースケースは使わない。 */
-const unusedGuard = fakeWriteEffect({ name: "approval" })
 const recordedAt = "2027-03-20T00:00:00.000Z"
 const inputs = {
   accountId: approver,
   procedure: "budget_review@1",
-  at: new Date("2027-03-22T00:00:00.000Z"),
+  submission: null,
   areAccountsActive: true,
   organizationUnit: null,
 }
@@ -70,26 +63,14 @@ function fake(state: {
       },
     }),
   }
-  const preparation = {
-    approval: repositoryFake(VerifyApprovedSubmission, {
-      execute: async (props) => {
-        calls.push(`authorize:${props.number}:${props.author}:${props.submittedAt}`)
-        const payload = state.latest && BudgetEntity.approvalPayloadOf(state.latest)
-        if (!payload) {
-          throw new Error("no payload")
-        }
-        return { approval: approvalFor(payload, { number: props.number }), guard: unusedGuard }
-      },
-    }),
-  }
-  return { context, preparation, saved, calls }
+  return { context, saved, calls }
 }
 
 test("最初の下書きは重なる予算を探し、明細の科目を確かめて保存する", async () => {
-  const { context, preparation, saved, calls } = fake({})
+  const { context, saved, calls } = fake({})
   const command = draftOf()
   expect(
-    await new RecordBudget(unitContext, { ...context, ...preparation }).execute({
+    await new RecordBudget(unitContext, { ...context }).execute({
       ...command,
       ...inputs,
       key: crypto.randomUUID(),
@@ -107,7 +88,6 @@ test("無いか取り消した科目と、今日ない組織の単位では保�
   expect(
     await new RecordBudget(unitContext, {
       ...missing.context,
-      ...missing.preparation,
     }).execute({
       ...draftOf(),
       ...inputs,
@@ -121,7 +101,6 @@ test("無いか取り消した科目と、今日ない組織の単位では保�
   expect(
     await new RecordBudget(unitContext, {
       ...closed.context,
-      ...closed.preparation,
     }).execute({
       ...draftOf({ scope }),
       ...inputs,
@@ -134,25 +113,42 @@ test("無いか取り消した科目と、今日ない組織の単位では保�
 test("確定は下書きを記録した人と下書きの版の時刻で承認を確かめ、今日の組織の単位の版を固定する", async () => {
   const scope = { kind: "organization" as const, organization_id: unitId }
   const latest = draftSnapshot(draftOf({ scope }))
-  const { context, preparation, saved, calls } = fake({ latest })
+  const { context, saved, calls } = fake({ latest })
   const command = {
     ...BudgetEntity.commandOf(latest),
     expected_revision: 1,
     change: { type: "confirmed" as const, application_number: 7 },
   }
   expect(
-    await new RecordBudget(unitContext, { ...context, ...preparation }).execute({
+    await new RecordBudget(unitContext, { ...context }).execute({
       ...command,
       ...inputs,
       organizationUnit: unitOf(),
+      submission: submissionFor(BudgetEntity.approvalPayloadOf(latest)!),
       key: crypto.randomUUID(),
     }),
   ).toEqual({
     id: command.id,
     revision: 2,
   })
-  expect(calls).toEqual([`authorize:7:${drafter}:${recordedAt}`])
+  expect(calls).toEqual([])
   expect(saved[0]?.confirmation?.organization_unit).toEqual(unitOf())
+  for (const submission of [
+    submissionFor(BudgetEntity.approvalPayloadOf(latest)!, { author: approver, decider: drafter }),
+    submissionFor(BudgetEntity.approvalPayloadOf(latest)!, { decider: drafter }),
+    null,
+  ]) {
+    expect(
+      await new RecordBudget(unitContext, context).execute({
+        ...command,
+        ...inputs,
+        organizationUnit: unitOf(),
+        submission,
+        key: crypto.randomUUID(),
+      }),
+    ).toMatchObject({ constructor: ConflictError, code: "budget_approval_invalid" })
+  }
+  expect(saved).toHaveLength(1)
 })
 
 test("取消は科目を確かめず、下書きでない版は承認を求めずに拒否する", async () => {
@@ -162,7 +158,6 @@ test("取消は科目を確かめず、下書きでない版は承認を求め�
   expect(
     await new RecordBudget(unitContext, {
       ...cancel.context,
-      ...cancel.preparation,
     }).execute({
       ...command,
       change: { type: "cancelled" },
@@ -176,7 +171,6 @@ test("取消は科目を確かめず、下書きでない版は承認を求め�
   expect(
     await new RecordBudget(unitContext, {
       ...after.context,
-      ...after.preparation,
     }).execute({
       ...command,
       expected_revision: 2,
@@ -195,7 +189,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordBudget(unitContext, {
       ...replay.context,
-      ...replay.preparation,
     }).execute({
       ...command,
       ...inputs,
@@ -205,7 +198,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordBudget(unitContext, {
       ...replay.context,
-      ...replay.preparation,
     }).execute({
       ...command,
       title: "Other",
@@ -217,7 +209,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordBudget(unitContext, {
       ...stale.context,
-      ...stale.preparation,
     }).execute({
       ...command,
       ...inputs,

@@ -5,7 +5,7 @@ import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/
 import type { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/revalidate-personnel-action-execution.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/execution-authorization-snapshot"
-import type { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import {
   CompanyOperationError,
@@ -20,7 +20,6 @@ type Deps = Readonly<{
   actions: PersonnelActionAdapter
   execution: RevalidatePersonnelActionExecutionAdapter
   completion: PersonnelActionCompletionAdapter
-  accounts: RequireActiveAccount
   persistence: PersonnelActionPersistenceAdapter
 }>
 
@@ -28,6 +27,8 @@ type Props = Readonly<{
   /** 主体が読める申請。見つからなければ null。 */
   request: PersonnelActionRequestRecord | null
   session: CompanyPersonnelSession
+  /** 今有効と確かめた、実行者のアカウント。 */
+  accountId: AccountId
   completedAt: Date
 }>
 
@@ -84,14 +85,6 @@ export class CompleteApprovedPersonnelActionRequest {
       return prepared
     }
 
-    const accountId = await this.deps.accounts.execute({ accountId: props.session.accountId })
-
-    if (accountId instanceof Error) {
-      return new CompanyUnexpectedError("実行者のSystemアカウントを解決できません", {
-        cause: accountId,
-      })
-    }
-
     const caseId = systemCaseIdSchema.safeParse(props.request.systemCaseId)
     const digest = proposalDigestSchema.safeParse(props.request.proposalDigest)
 
@@ -104,7 +97,7 @@ export class CompleteApprovedPersonnelActionRequest {
       caseId: caseId.data,
       operationKey: CompleteApprovedPersonnelActionRequest.operationKey,
       proposalDigest: digest.data,
-      grantedToAccountId: accountId,
+      grantedToAccountId: props.accountId,
       grantedAt: props.completedAt,
       expiresAt: new Date(props.completedAt.getTime() + 5 * 60 * 1_000),
       usedAt: null,

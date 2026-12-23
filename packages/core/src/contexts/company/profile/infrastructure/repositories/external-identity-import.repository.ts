@@ -34,7 +34,7 @@ import type { ResourceRevisionInput } from "@open-base/core/company/revision/dom
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { type SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
+import { type SystemMachineOperationActor } from "@open-base/core/system/authorization/domain/values/system-machine-operation-actor.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { IdentityId } from "@open-base/core/system/identity/lib/identity-id"

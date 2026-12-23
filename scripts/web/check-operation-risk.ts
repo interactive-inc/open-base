@@ -12,7 +12,7 @@
  * - route が `requireSystemStepUp` を使う handler は、宣言でも常に再認証を求める。route の中で
  *   `verifySystemStepUp` を呼ばない（本文で決まる再認証は宣言の `variants` が共通の入口で強制する）。
  * - 申請番号でSystemの承認を確かめる業務の処理（application で `application_number` を
- *   `authorize` または `VerifyApprovedSubmission` へ渡すもの）を呼ぶ handler だけが承認を宣言する。`requireBrowserDecision` を使う
+ *   `authorize` へ渡すか、`ApprovedSubmission.verify` で確かめるもの）を呼ぶ handler だけが承認を宣言する。`requireBrowserDecision` を使う
  *   handler だけが人の判断を宣言する。
  * - 監査に残さない台帳（`target: null`）は、機能文書の危険度が低い業務だけが持つ。
  *
@@ -293,9 +293,7 @@ function readApprovalApplications(): string[] {
   }
   const checksApproval = (source: string) =>
     /\bapplication_number\b/.test(source) &&
-    (/\bauthorize\(/.test(source) ||
-      (/\bapproval:\s*VerifyApprovedSubmission\b/.test(source) &&
-        /\bthis\.deps\.approval\.execute\(/.test(source)))
+    (/\bauthorize\(/.test(source) || /\bApprovedSubmission\.verify\(/.test(source))
   const applications: string[] = []
   for (const [file, source] of sources) {
     if (!file.includes("/application/")) {

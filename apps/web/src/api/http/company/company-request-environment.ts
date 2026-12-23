@@ -3,8 +3,7 @@ import type { RevisionPort } from "@open-base/core/lib/d1/revision-store"
 import type { SystemDatabase } from "@open-base/core/lib/database/system-database"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
-import type { CompanyResourceWriteGuard } from "@/api/http/company/company-resource-write-guard"
-import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
+import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/domain/values/system-machine-operation-actor.value"
 
 export type CompanyHttpEnvironment = {
   Bindings: { DB?: D1Database; COMPANY_TIME_ZONE?: string; NOW?: string }
@@ -15,7 +14,6 @@ export type CompanyHttpEnvironment = {
     accountMachineActor?: SystemMachineOperationActor | null
     companyBusinessDate: ResolveCompanyBusinessDateService
     companyClock?: () => Date
-    companyResourceWriteGuard?: CompanyResourceWriteGuard
     now: () => Date
     wallTime: () => number
     uuid: () => string

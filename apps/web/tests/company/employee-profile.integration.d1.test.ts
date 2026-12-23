@@ -11,12 +11,12 @@ import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { employeeProfileVersionSchema } from "@open-base/core/company/workforce/lib/employee-profile-version"
+import { employeeProfileVersionSchema } from "@open-base/core/company/change/lib/employee-profile-version"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-profile-snapshot.adapter"
+import { ReadEmployeeProfileSnapshot } from "@open-base/core/company/workforce/interface/queries/read-employee-profile-snapshot"
 import { GET as GET_NAME, PUT as PUT_NAME } from "@/routes/company.employee-directory.$code"
 import { GET as GET_PHONE, PUT as PUT_PHONE } from "@/routes/company.my-profile"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
@@ -707,9 +707,9 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
       directoryName: "Corrected Person",
     })
     // 訂正を保存する前の会社版を指定した読み取りは、その時点の値を返す。
-    const beforeCorrection = await new EmployeeProfileSnapshotAdapter(
+    const beforeCorrection = await new ReadEmployeeProfileSnapshot(
       createContext(context.database),
-    ).find({
+    ).execute({
       employeeId,
       effectiveOn: "2026-06-02",
       organizationRevision: 2,
@@ -787,9 +787,9 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
     // 会社版を指定した読み取りは、その会社版より後に保存された同じ発効日の版と訂正を数えない。
     const names: Array<string | null> = []
     for (const organizationRevision of [2, 3]) {
-      const snapshot = await new EmployeeProfileSnapshotAdapter(
+      const snapshot = await new ReadEmployeeProfileSnapshot(
         createContext(context.database),
-      ).find({
+      ).execute({
         employeeId,
         effectiveOn: "2026-06-02",
         organizationRevision,

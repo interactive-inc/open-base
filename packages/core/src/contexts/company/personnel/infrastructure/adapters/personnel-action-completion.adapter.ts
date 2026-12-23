@@ -44,7 +44,7 @@ type PreparedPersonnelActionCompletion = {
   persistence: PersonnelActionPersistenceProps
 }
 
-/** 承認済み人事変更を反映するための入力を準備する。 */
+/** 直接の発令、入社、承認済みの申請のどれについても、現在の履歴に発令を投影して検証し、保存する形を準備する。 */
 export class PersonnelActionCompletionAdapter {
   private static readonly revisionSchema = z.number().int().nonnegative()
 
@@ -250,6 +250,13 @@ export class PersonnelActionCompletionAdapter {
 
   constructor(private readonly c: Context) {
     Object.freeze(this)
+  }
+
+  /** 確認した版が古いかを確かめるため、従業員の今の版を読む。 */
+  async readEmployeeRevision(employeeId: EmployeeId): Promise<number | CompanyOperationError> {
+    const revisions = await new ReadEmployeeLifecycle(this.c).loadRevisions(employeeId)
+
+    return revisions instanceof CompanyOperationError ? revisions : revisions.employeeRevision
   }
 
   async prepare(command: {

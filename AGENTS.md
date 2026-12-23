@@ -47,7 +47,7 @@
 - Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置き、ユースケースだけが使う読み取りは `infrastructure/adapters` に置く。閲覧の監査だけを記録する処理も照会として扱う。
 - Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` や `props.scope` を別の変数に移し替えず、そのまま使う。`const latest = loaded.latest` のように同じ名前の変数へ移すだけの行も書かない。確かめた型を内側の関数で使うときだけ許す。
 - 照会、公開操作、Adapterの `execute` も同じく `props: Props` 一つを受け取る。引数が一つの値だけでも項目名を付ける。
-- `Deps` には自分の業務の Repository と Adapter だけを並べる。関数の型や値をその場に書かない。ユースケースは `interface` をimportせず、ほかの業務に確かめることは入口が照会した答えを `Props` で受け取る。SystemとCompanyの承認の確認と監査だけは公開操作を並べてよい。日時、主体、設定などの値は `Props` で渡す。
+- `Deps` には自分の業務の Repository と Adapter だけを並べる。関数の型や値をその場に書かない。ユースケースは `interface` をimportせず、ほかの業務に確かめることは入口が照会した答えを `Props` で受け取る。Systemの承認も、入口が読んだ申請と判断を受け取り `ApprovedSubmission` で確かめる。ほかの業務の文を同じバッチで保存するときは、自分の `infrastructure` が組み合わせる。所有者による例外は無い。日時、主体、設定などの値は `Props` で渡す。
 - HTTPとMCPの入力のスキーマは `apps/web/src/api/http/<分類>` に置く。Coreの `interface` の直下にファイルを置かない。
 - 型の `export` は、ほかのファイルが使うときだけ付ける。
 - `if` などの本体は一行でも `{}` で囲む。クラスのメソッドの中は、処理のまとまりの間を一行空ける。どちらも lint が検査し、`vp lint --fix` で直る。

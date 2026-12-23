@@ -1,9 +1,5 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import type { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
 import { InvoicePaymentRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice-payment.repository"
@@ -12,7 +8,6 @@ import { expect, test } from "vitest"
 import { RecordInvoice } from "@open-base/core/accounting/invoice/application/record-invoice"
 import { InvoiceIssuerAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-issuer.adapter"
 import { InvoiceTaxAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-tax.adapter"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { RecordInvoicePayment } from "@open-base/core/accounting/invoice/application/record-invoice-payment"
 import {
   type InvoiceSnapshot,
@@ -23,6 +18,7 @@ import type { InvoiceOriginalTarget } from "@open-base/core/accounting/invoice/d
 import type { PaymentChangeValue } from "@open-base/core/accounting/invoice/domain/values/payment-change.value"
 import {
   approvalFor,
+  submissionFor,
   approver,
   customer,
   draftOf,
@@ -33,8 +29,6 @@ import {
   taxOf,
 } from "@open-base/core/accounting/invoice/test/invoice.test-support"
 
-/** 承認の照合が返す文。ユースケースは使わない。 */
-const unusedGuard = fakeWriteEffect({ kind: "approval-guard" })
 const recordedAt = "2027-04-10T00:00:00Z"
 const journal = {
   entryId: crypto.randomUUID(),
@@ -48,7 +42,7 @@ const journal = {
 const inputs = {
   accountId: preparer,
   procedure: "invoice_review@1",
-  at: new Date("2027-04-12T00:00:00Z"),
+  submission: null,
   order: null,
   isCounterpartyRecorded: true,
   isContactUsable: true,
@@ -100,22 +94,12 @@ function fake(
 
 function preparation(
   state: {
-    approval?: ReturnType<typeof approvalFor>
     tax?: ConflictError
     outdated?: boolean
   } = {},
 ) {
   const calls: unknown[][] = []
   const prepare = {
-    approval: repositoryFake(VerifyApprovedSubmission, {
-      execute: async (props) => {
-        calls.push(["authorize", props.number, props.author, props.submittedAt])
-        if (!state.approval) {
-          throw new Error("unexpected authorization")
-        }
-        return { approval: state.approval, guard: unusedGuard }
-      },
-    }),
     invoiceTaxAdapter: repositoryFake(InvoiceTaxAdapter, {
       execute: async (props) => {
         calls.push(["tax"])
@@ -271,13 +255,12 @@ test("古い版を前提にした変更は外部の確認より先に競合と�
 test("交付は下書きを作った人と下書きの時刻で承認を確かめ、発行者の登録情報が最新なら仕訳の下書きを渡して保存する", async () => {
   const draft = draftSnapshot()
   const { store, saved } = fake({ latest: draft })
-  const { prepare, calls } = preparation({
-    approval: approvalFor(InvoiceEntity.approvalPayloadOf(draft)!),
-  })
+  const { prepare, calls } = preparation()
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...issuing(draft),
       ...inputs,
+      submission: submissionFor(InvoiceEntity.approvalPayloadOf(draft)!),
       accountId: approver,
       key: crypto.randomUUID(),
     }),
@@ -285,22 +268,19 @@ test("交付は下書きを作った人と下書きの時刻で承認を確か�
     id: draft.id,
     revision: 2,
   })
-  expect(calls).toEqual([
-    ["authorize", 7, preparer, recordedAt],
-    ["issuer", "issued", issuer.profile.id],
-  ])
+  expect(calls).toEqual([["issuer", "issued", issuer.profile.id]])
   expect(saved[0]?.entry).toMatchObject({ id: journal.entryId })
   const outdated = fake({ latest: draft })
   expect(
     await new RecordInvoice(unitContext, {
       ...outdated.store,
       ...preparation({
-        approval: approvalFor(InvoiceEntity.approvalPayloadOf(draft)!),
         outdated: true,
       }).prepare,
     }).execute({
       ...issuing(draft),
       ...inputs,
+      submission: submissionFor(InvoiceEntity.approvalPayloadOf(draft)!),
       accountId: approver,
       key: crypto.randomUUID(),
     }),
@@ -314,13 +294,12 @@ test("仕訳の下書きを保存できない交付は、その理由をその�
     latest: draft,
     failure: new ConflictError("journal_account_invalid"),
   })
-  const { prepare } = preparation({
-    approval: approvalFor(InvoiceEntity.approvalPayloadOf(draft)!),
-  })
+  const { prepare } = preparation()
   expect(
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...issuing(draft),
       ...inputs,
+      submission: submissionFor(InvoiceEntity.approvalPayloadOf(draft)!),
       accountId: approver,
       key: crypto.randomUUID(),
     }),
@@ -341,13 +320,7 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
     throw issued
   }
   const { store, saved, reads } = fake({ latest: issued.toSnapshot() })
-  const { prepare, calls } = preparation({
-    approval: approvalFor(InvoiceEntity.approvalPayloadOf(issued.toSnapshot())!, {
-      number: 9,
-      author: approver,
-      decider: preparer,
-    }),
-  })
+  const { prepare, calls } = preparation()
   const voiding = {
     ...InvoiceEntity.commandOf(issued.toSnapshot()),
     expected_revision: 2,
@@ -359,6 +332,11 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
     await new RecordInvoice(unitContext, { ...store, ...prepare }).execute({
       ...voiding,
       ...inputs,
+      submission: submissionFor(InvoiceEntity.approvalPayloadOf(issued.toSnapshot())!, {
+        number: 9,
+        author: approver,
+        decider: preparer,
+      }),
       accountId: approver,
       key: crypto.randomUUID(),
     }),
@@ -366,7 +344,7 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
     id: draft.id,
     revision: 3,
   })
-  expect(calls).toEqual([["authorize", 9, approver, recordedAt]])
+  expect(calls).toEqual([])
   expect(reads).toEqual([])
   expect(saved[0]?.entry).toBeNull()
 })

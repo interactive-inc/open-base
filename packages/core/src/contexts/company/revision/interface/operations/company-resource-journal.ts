@@ -30,10 +30,7 @@ export class CompanyResourceJournal {
     Object.freeze(this)
   }
 
-  async prepare(
-    change: CompanyChangeValue,
-    atomicPayload?: unknown,
-  ): Promise<PreparedCompanyResourceJournal | Error> {
+  async prepare(change: CompanyChangeValue): Promise<PreparedCompanyResourceJournal | Error> {
     if (!CompanyChangeValue.isValid(change)) {
       return new Error("Invalid company change")
     }
@@ -44,7 +41,7 @@ export class CompanyResourceJournal {
       return new Error("D1 statement preparation is unavailable")
     }
 
-    const journal = await this.build(change, atomicPayload)
+    const journal = await this.build(change)
 
     if (journal instanceof Error) {
       return journal
@@ -59,7 +56,7 @@ export class CompanyResourceJournal {
     }
   }
 
-  private async build(change: CompanyChangeValue, atomicPayload?: unknown) {
+  private async build(change: CompanyChangeValue) {
     const database = this.c.var.database
     const organizationId = change.resources[0]?.organizationId
 
@@ -67,7 +64,7 @@ export class CompanyResourceJournal {
       return new Error("empty Company command")
     }
 
-    const commandPayload = {
+    const canonical = CanonicalSystemJsonValue.create({
       expectedRevision: change.expectedRevision,
       actorAccountId: change.actorAccountId,
       reason: change.reason,
@@ -85,11 +82,7 @@ export class CompanyResourceJournal {
         effectiveTo: resource.effectiveTo,
         attributes: resource.attributes,
       })),
-    }
-
-    const canonical = CanonicalSystemJsonValue.create(
-      atomicPayload === undefined ? commandPayload : { ...commandPayload, atomicPayload },
-    )
+    })
 
     if (canonical instanceof Error) {
       return canonical

@@ -1,19 +1,17 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { OpenCompanyRevisionRepository } from "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
 import { OrganizationRevisionProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-revision-projection.adapter"
 
-export type CompanyRevisionStorage = Omit<
-  ConstructorParameters<typeof OpenCompanyRevisionRepository>[1],
-  "prepareProjection"
->
+/** 組織の整合を確かめ、期間の表への投影と一緒に会社の版を追記する。 */
+export class OpenCompanyRevisions {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
 
-export class OpenCompanyRevisions extends OpenCompanyRevisionRepository {
-  constructor(c: Context, options: CompanyRevisionStorage = {}) {
-    const projection = new OrganizationRevisionProjectionAdapter(c)
-
-    super(c, {
-      ...options,
-      prepareProjection: projection.prepare.bind(projection),
-    })
+  append(change: CompanyChangeValue) {
+    return new OpenCompanyRevisionRepository(this.c, {
+      projection: new OrganizationRevisionProjectionAdapter(this.c),
+    }).append(change)
   }
 }

@@ -1,6 +1,5 @@
 import { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
-import { verifyApproval } from "@/api/http/verify-approval"
 import { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { guardBootstrapSignInMethod } from "@/api/http/auth/guard-bootstrap-sign-in-method"
@@ -72,7 +71,6 @@ const nowProductionGuardMiddleware = factory.createMiddleware(async (c, next) =>
 
 const systemContextMiddleware = factory.createMiddleware(async (c, next) => {
   c.set("now", () => new Date(c.env.NOW ?? Date.now()))
-  c.set("verifyApproval", (input) => verifyApproval(c, input))
   c.set("companyClock", c.var.now)
   c.set("employees", new EmployeeDirectory(c))
   c.set("businessDateOf", (instant) => {

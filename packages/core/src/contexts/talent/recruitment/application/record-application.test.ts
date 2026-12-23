@@ -7,7 +7,6 @@ import {
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ApplicationRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/application.repository"
 import { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { expect, test } from "vitest"
 import { RecordApplication } from "@open-base/core/talent/recruitment/application/record-application"
 import {
@@ -26,8 +25,8 @@ const session = {
   accountId: crypto.randomUUID(),
   employeeId: selector,
   procedure: undefined,
+  submission: null,
   isHandoverEmployeeKnown: true,
-  at: new Date("2026-06-02T00:00:00Z"),
 }
 
 function fake(state: {
@@ -50,11 +49,6 @@ function fake(state: {
     postingsRepository: repositoryFake(PostingRepository, {
       read: async (id: string) =>
         id === posting.id ? { latest: { snapshot: posting, revision: 1 }, shown: posting } : null,
-    }),
-    approval: repositoryFake(VerifyApprovedSubmission, {
-      execute: async () => {
-        throw new Error("must not authorize")
-      },
     }),
   }
   return { context, saved }

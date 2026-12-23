@@ -24,7 +24,7 @@
 
 ## 書き込みと読み取り
 
-- 書き込みは `application` の `create-officer-terms`、`update-officer-terms`、`delete-officer-terms` が `officer:write` を確かめてから保存する。会社の変更資格（company:write）や従業員の編集資格からは導かない。
+- 書き込みは `company/change` の `application` にある `create-officer-terms`、`update-officer-terms`、`delete-officer-terms` が `officer:write` を確かめてから保存する。会社の変更資格（company:write）や従業員の編集資格からは導かない。
 - 読み取りはCompanyの資源の公開操作で行い、`domain/values/officer-term.value` が有効な版を読み取りの形にする。会議の出席者などに使う合成側の読み取りは `interface/queries/read-company-officers.ts` に置く。
 
 ## データベースの保護
@@ -33,7 +33,7 @@
 
 ## 検証
 
-任期の規則は `domain` の隣の単体試験、権限、冪等な再送、会社版の競合、訂正は `application` の型付きの偽物で確かめる。認可、競合、再送、訂正、退任、参照の不在、データベースの保護は `apps/web/src/routes/company.officers.d1.test.ts` でローカルD1に対して確かめる。
+任期の規則は `domain` の隣の単体試験、権限、冪等な再送、会社版の競合、訂正は `company/change` の `application` の型付きの偽物で確かめる。認可、競合、再送、訂正、退任、参照の不在、データベースの保護は `apps/web/src/routes/company.officers.d1.test.ts` でローカルD1に対して確かめる。
 
 ## 対象外
 

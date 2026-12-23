@@ -2,12 +2,12 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 
 type Deps = Readonly<{
   budgetRepository: BudgetRepository
-  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -25,7 +25,8 @@ type Props = Readonly<{
   key: string
   accountId: string
   procedure: string | undefined
-  at: Date
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
   /** 明細の科目が全部、取り消していない勘定科目か。 */
   areAccountsActive: boolean
   /** 組織の単位の今日の版。会社全体の予算か、今日その単位が無ければ null。 */
@@ -58,7 +59,7 @@ export class RecordBudget {
       "key",
       "accountId",
       "procedure",
-      "at",
+      "submission",
       "areAccountsActive",
       "organizationUnit",
     ])
@@ -81,26 +82,24 @@ export class RecordBudget {
       return new ConflictError("budget_organization_unavailable")
     }
 
-    const authorization =
+    const approval =
       props.change.type === "confirmed" && loaded.latest?.status === "draft" && loaded.recordedAt
-        ? await this.deps.approval.execute({
-            number: props.change.application_number,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author: loaded.latest.drafted_by,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
-            accountId: props.accountId,
-            at: props.at,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("budget_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
-      return new ConflictError("budget_approval_invalid", undefined, { cause: authorization })
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("budget_approval_invalid", undefined, { cause: approval })
     }
 
     const others = loaded.latest
@@ -109,7 +108,7 @@ export class RecordBudget {
 
     const budget = BudgetEntity.change(loaded.latest, command, {
       accountId: props.accountId,
-      approval: authorization?.approval ?? null,
+      approval,
       organizationUnit: requiresUnit ? props.organizationUnit : null,
       others,
     })

@@ -3,13 +3,13 @@ import type { ExpenseRepository } from "@open-base/core/accounting/expense/infra
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ExpenseTaxAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-tax.adapter"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { ExpenseJournal } from "@open-base/core/accounting/expense/domain/services/expense-journal.service"
 import { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 
 type Deps = Readonly<{
   expenseRepository: ExpenseRepository
-  approval: VerifyApprovedSubmission
   expenseTaxAdapter: ExpenseTaxAdapter
 }>
 
@@ -63,7 +63,8 @@ type Props = Readonly<{
   /** 承認した経費の取消と払い戻しの記録をする権限を持つか。 */
   settles: boolean
   procedure: string | undefined
-  at: Date
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
   /** 登録の無い相手からの仕入の上限を数える、課税期間の初日の月日。決めていなければ null。 */
   taxPeriodStart: string | null
   /** 下書きと訂正の版で取引先を指すとき、支払った日に仕入先として有効か。 */
@@ -94,7 +95,7 @@ export class RecordExpense {
       "today",
       "settles",
       "procedure",
-      "at",
+      "submission",
       "taxPeriodStart",
       "isSupplierActive",
       "isSupplierCurrent",
@@ -129,26 +130,24 @@ export class RecordExpense {
     const approving = props.change.type === "approved" || props.change.type === "voided"
     const author = props.change.type === "approved" ? loaded.latest?.prepared_by : props.accountId
 
-    const authorization =
+    const approval =
       approving && loaded.latest && loaded.recordedAt && author
-        ? await this.deps.approval.execute({
-            number: props.change.application_number,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author,
             submittedAt: loaded.recordedAt,
             procedure: props.procedure,
-            accountId: props.accountId,
-            at: props.at,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("expense_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
-      return new ConflictError("expense_approval_invalid", undefined, { cause: authorization })
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("expense_approval_invalid", undefined, { cause: approval })
     }
 
     const corrected =
@@ -161,7 +160,7 @@ export class RecordExpense {
       employeeId: props.employeeId,
       today: props.today,
       settles: props.settles,
-      approval: authorization?.approval ?? null,
+      approval,
       drafting: drafted,
       corrected,
     })

@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -71,14 +71,16 @@ export const POST = factory.createHandlers(
     const budgetRepository = new BudgetRepository(context)
     const recordBudget = new RecordBudget(context, {
       budgetRepository,
-      approval: new VerifyRequestApproval(c),
     })
     const result = await recordBudget.execute({
       ...command,
       key: key.data,
       accountId: actor.accountId,
       procedure: c.env.BUDGET_APPROVAL_PROCEDURE,
-      at: actor.now,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.BUDGET_APPROVAL_PROCEDURE,
+      }),
       areAccountsActive: accountIds.every((id) =>
         accounts.some((account) => account.id === id && account.status === "active"),
       ),

@@ -1,15 +1,12 @@
-import { UnavailableError, UnprocessableError } from "@open-base/core/lib/errors"
+import { UnprocessableError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type {
   RoutineAccess,
   WorkExecutionRepository,
 } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
-import type { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
 type Deps = Readonly<{
-  employees: CompanyEmployeeDirectory
   workExecutionRepository: WorkExecutionRepository
 }>
 
@@ -28,6 +25,8 @@ type Props = Readonly<{
   reason: string
 
   access: RoutineAccess
+  /** 責任者が今在籍しているか。 */
+  isOwnerActive: boolean
 }>
 
 export class RecordRoutineDefinition {
@@ -38,7 +37,7 @@ export class RecordRoutineDefinition {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    const definition = omitKeys(props, ["access"])
+    const definition = omitKeys(props, ["access", "isOwnerActive"])
 
     const recorded = await this.deps.workExecutionRepository.findRecordedDefinition(
       props.access,
@@ -49,15 +48,7 @@ export class RecordRoutineDefinition {
       return recorded
     }
 
-    const owner = await this.deps.employees.findById(
-      restoreOpaqueWorkforceId("employee", props.owner_employee_id),
-    )
-
-    if (owner instanceof Error) {
-      return new UnavailableError("routine_directory_unavailable", undefined, { cause: owner })
-    }
-
-    if (props.status === "active" && owner?.employment?.status !== "ACTIVE") {
+    if (props.status === "active" && !props.isOwnerActive) {
       return new UnprocessableError("active_owner_required")
     }
 

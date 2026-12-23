@@ -52,15 +52,24 @@ export const POST = factory.createHandlers(
     const today = c.var.businessDateOf(actor.now.toISOString())
     const viewer = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
 
-    const units = new ReadOrganizationUnits(c)
+    const isOrganizationActive = await new ReadOrganizationUnits(c).isActiveOn(
+      command.organization_id,
+      today,
+    )
+    const activeEmployeeIds = await c.var.employees.activeOn(
+      [...new Set([command.owner_id, ...(command.visibility?.viewer_ids ?? [])])],
+      today,
+    )
     const context = withRevisionAccess(c, actor)
     const objectivesRepository = new ObjectiveRepository(context)
-    const recordObjective = new RecordObjective(context, {
-      objectivesRepository,
-      units,
-      employees: c.var.employees,
+    const recordObjective = new RecordObjective(context, { objectivesRepository })
+    const result = await recordObjective.execute({
+      ...command,
+      viewer,
+      isOrganizationActive,
+      activeEmployeeIds,
+      key: key.data,
     })
-    const result = await recordObjective.execute({ viewer, today, ...command, key: key.data })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

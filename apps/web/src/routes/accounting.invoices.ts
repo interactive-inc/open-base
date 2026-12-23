@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { readInvoiceJournal } from "@/api/http/accounting/read-invoice-journal"
 import { InvoiceIssuerAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-issuer.adapter"
 import { InvoiceTaxAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-tax.adapter"
@@ -114,7 +114,6 @@ export const POST = factory.createHandlers(
     const invoiceRepository = new InvoiceRepository(context)
     const recordInvoice = new RecordInvoice(context, {
       invoiceRepository,
-      approval: new VerifyRequestApproval(c),
       invoiceTaxAdapter: new InvoiceTaxAdapter(context),
       invoiceIssuerAdapter: new InvoiceIssuerAdapter(context),
     })
@@ -123,7 +122,10 @@ export const POST = factory.createHandlers(
       key: key.data,
       accountId: actor.accountId,
       procedure: c.env.INVOICE_APPROVAL_PROCEDURE,
-      at: actor.now,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.INVOICE_APPROVAL_PROCEDURE,
+      }),
       order: order?.agreement ?? null,
       isCounterpartyRecorded: subject !== null,
       isContactUsable:

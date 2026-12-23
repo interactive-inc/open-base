@@ -1,5 +1,5 @@
 import { toHttpException } from "@/lib/to-http-exception"
-import { ApplicationError, UnavailableError } from "@open-base/core/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -7,6 +7,7 @@ import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-sy
 import { definitionInput, definitionQuery } from "@/api/http/work/routine-input"
 import { requireRoutinePermission } from "@/api/http/work/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { RecordRoutineDefinition } from "@open-base/core/work/routine/application/record-routine-definition"
 
@@ -35,17 +36,20 @@ export const POST = factory.createHandlers(
   async (c) => {
     const access = c.var.routineAccess
     const input = c.req.valid("json")
-    const employees = new CompanyEmployeeDirectory(c)
-    const workExecutionRepository = new WorkExecutionRepository(c)
-    const recordRoutineDefinition = new RecordRoutineDefinition(c, {
-      employees,
-      workExecutionRepository,
-    })
-    const result = await recordRoutineDefinition.execute({ access, ...input })
+    const owner = await new CompanyEmployeeDirectory(c).findById(
+      restoreOpaqueWorkforceId("employee", input.owner_employee_id),
+    )
     // 名簿を読めない失敗は、理由の文字列を応答の error に出さない。
-    if (result instanceof UnavailableError) {
-      throw new HTTPException(503, { cause: result })
+    if (owner instanceof Error) {
+      throw new HTTPException(503, { cause: owner })
     }
+    const workExecutionRepository = new WorkExecutionRepository(c)
+    const recordRoutineDefinition = new RecordRoutineDefinition(c, { workExecutionRepository })
+    const result = await recordRoutineDefinition.execute({
+      access,
+      isOwnerActive: owner?.employment?.status === "ACTIVE",
+      ...input,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

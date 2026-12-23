@@ -43,7 +43,9 @@ if (props.isAllocated) {
 - `Props` の項目は必須にする。渡し忘れると型検査で止まる。
 - 記録に写す値が要るときは、必要な項目だけの型を `Props` に書く。相手の型を借りない。
 - 保存済みの版を読まないと何を確かめるか決まらないときだけ、自分の業務の `infrastructure/adapters` で必要な分を読む。Adapterは下の業務の `interface` を呼んでよい。
-- SystemとCompanyの公開操作のうち、読み込んだ版で決まる承認の確認と、同じバッチで残す監査は、`Deps` に並べてよい。
+- Systemの承認は、入口が `ReadSystemApprovalEvidence` で申請と判断を読み、読めない失敗も値のまま `Props` で渡す。ユースケースは保存済みの版を読んだ後に `ApprovedSubmission` で確かめる。再送は承認を読めないときも保存済みの版を返せる。
+- 監査やアカウントの作成のように、ほかの業務の文を同じバッチで保存するときは、自分の業務の `infrastructure` が組み合わせる。
+- SystemとCompanyにも例外は無い。`scripts/web/check-domain-boundaries.ts` が検査する。
 
 ## 公開する
 

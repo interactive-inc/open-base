@@ -1,19 +1,15 @@
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { ValidatePersonnelPositionReferenceService } from "@open-base/core/company/personnel/domain/services/validate-personnel-position-reference.service"
 import type { PersonnelActionRequestWorkflowAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-workflow.adapter"
 import type { AuthorizePersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/authorize-personnel-action-request.adapter"
 import type { FindCompletedPersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-completed-personnel-action-request.adapter"
+import type { ReadPersonnelActionParticipantsAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/read-personnel-action-participants.adapter"
 import type { ValidatePersonnelActionRevisionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/validate-personnel-action-revision.adapter"
 import { createCompanySystemAuditEvent } from "@open-base/core/company/personnel/lib/create-company-system-audit-event"
 import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
-import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/values/employee-directory-entry.value"
-import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import {
@@ -21,15 +17,11 @@ import {
   ConflictError,
   ForbiddenError,
   UnexpectedError,
-  UnprocessableError,
   ValidationError,
 } from "@open-base/core/lib/errors"
 import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
 import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
-import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
-import { procedureKeySchema } from "@open-base/core/system/workflow/lib/procedure-key"
 
 type PositionReference = {
   organizationId: string
@@ -166,6 +158,7 @@ type Props = Readonly<
 >
 
 type Deps = Readonly<{
+  participants: ReadPersonnelActionParticipantsAdapter
   completedRequest: FindCompletedPersonnelActionRequestAdapter
   authority: AuthorizePersonnelActionRequestAdapter
   revision: ValidatePersonnelActionRevisionAdapter
@@ -186,13 +179,8 @@ type CreatedPersonnelActionRequest = Readonly<{
 
 type RequestableAction = Exclude<PersonnelActionInput, { kind: "initial_state" }>
 
-type Requester = CompanyEmployeeDirectoryEntry & { employeeCode: string }
-
 /** 会社の人事変更の申請と、それを判断するSystemの手続きを、同じD1 batchで開始する。 */
 export class CreatePersonnelActionRequest {
-  private static readonly procedureKey = procedureKeySchema.parse("personnel_action_request")
-  private static readonly operationKey = "company.personnel-action.apply"
-
   constructor(
     private readonly c: Context,
     private readonly deps: Deps,
@@ -210,7 +198,11 @@ export class CreatePersonnelActionRequest {
     const employeeCode =
       action.kind === "corrected" ? action.replacementAction.employeeCode : action.employeeCode
 
-    const participants = await this.readParticipants(props.session.employeeId, employeeCode)
+    const participants = await this.deps.participants.execute({
+      accountId: props.session.accountId,
+      requesterId: props.session.employeeId,
+      targetCode: employeeCode,
+    })
 
     if (participants instanceof ApplicationError) {
       return participants
@@ -260,13 +252,13 @@ export class CreatePersonnelActionRequest {
       return revision
     }
 
-    const procedure = await this.readProcedure()
+    const procedure = await this.deps.workflow.readProcedure()
 
     if (procedure instanceof ApplicationError) {
       return procedure
     }
 
-    const task = await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
+    const task = await this.deps.workflow.resolveFirstTask({
       policy: procedure.policy,
       payload: action,
       applicant: {
@@ -281,7 +273,6 @@ export class CreatePersonnelActionRequest {
         positionTitle: participants.requester.primaryAssignment?.positionTitle ?? null,
       },
       activatedAt: props.createdAt,
-      afterTaskKey: null,
       authoritySubjectEmployeeId: targetId,
       targetDepartmentCode,
       excludedEmployeeIds: new Set(
@@ -289,20 +280,8 @@ export class CreatePersonnelActionRequest {
       ),
     })
 
-    if (task instanceof Error || task === null) {
-      return new UnprocessableError("適用可能な承認手順がありません", "workflow_unresolvable", {
-        cause: task instanceof Error ? task : undefined,
-      })
-    }
-
-    const accountId = await new RequireActiveAccount(this.c).execute({
-      accountId: props.session.accountId,
-    })
-
-    if (accountId instanceof Error) {
-      return new UnexpectedError("申請者のSystemアカウントを解決できません", {
-        cause: accountId,
-      })
+    if (task instanceof ApplicationError) {
+      return task
     }
 
     const payload = CanonicalSystemJsonValue.create(action)
@@ -317,13 +296,24 @@ export class CreatePersonnelActionRequest {
       props.baseCompanyRevision,
     )
 
-    const audit = this.createAudit(props, action, accountId, participants.requester.id, targetId)
+    const audit = this.createAudit(
+      props,
+      action,
+      participants.accountId,
+      participants.requester.id,
+      targetId,
+    )
 
     if (audit instanceof Error) {
       return new UnexpectedError("人事変更申請の監査記録を作成できません", { cause: audit })
     }
 
-    const writer = this.deps.workflow.createWriter({
+    const started = await this.deps.workflow.start({
+      procedure: { key: procedure.key, revision: procedure.revision },
+      body: action,
+      accountId: participants.accountId,
+      createdAt: props.createdAt,
+      firstTask: task.task,
       request: {
         id: props.idempotencyKey,
         systemProposalSeriesId: props.idempotencyKey,
@@ -347,24 +337,6 @@ export class CreatePersonnelActionRequest {
       },
       authorityGuards: task.guards,
       audit,
-    })
-
-    const started = await new StartSystemProcedure(this.c, { writer }).execute({
-      seriesId: props.idempotencyKey,
-      version: 1,
-      procedureKey: procedure.key,
-      procedureRevision: procedure.revision,
-      body: action,
-      createdByAccountId: accountId,
-      supersedesProposalId: null,
-      createdAt: props.createdAt,
-      firstTask: task.task,
-      subject: {
-        context: "company",
-        kind: "personnel-action-request",
-        id: props.idempotencyKey,
-        version: "1",
-      },
     })
 
     if (started instanceof Error) {
@@ -436,36 +408,6 @@ export class CreatePersonnelActionRequest {
     return props.action
   }
 
-  private async readParticipants(
-    requesterId: EmployeeId,
-    targetCode: string,
-  ): Promise<
-    | Readonly<{ target: CompanyEmployeeDirectoryEntry | null; requester: Requester }>
-    | UnexpectedError
-  > {
-    const directory = new CompanyEmployeeDirectory(this.c)
-
-    const found = await Promise.all([
-      directory.findByCode(targetCode),
-      directory.findById(requesterId),
-    ])
-
-    const target = found[0]
-    const requester = found[1]
-
-    if (target instanceof Error || requester instanceof Error) {
-      return new UnexpectedError("人事変更申請の参加者を取得できません", {
-        cause: target instanceof Error ? target : requester,
-      })
-    }
-
-    if (requester === null || requester.employeeCode === null) {
-      return new UnexpectedError("申請者のCompany従業員が見つかりません")
-    }
-
-    return { target, requester: { ...requester, employeeCode: requester.employeeCode } }
-  }
-
   private async findCompleted(
     props: Props,
     action: RequestableAction,
@@ -486,41 +428,6 @@ export class CreatePersonnelActionRequest {
     return completed === null || completed instanceof ApplicationError
       ? completed
       : { ...completed, replayed: true }
-  }
-
-  /** 公開中の人事変更申請の手続きを、会社の判断方針に読み替えて返す。 */
-  private async readProcedure(): Promise<
-    | Readonly<{ key: string; revision: number; policy: CompanyProcedureDecisionValue }>
-    | ApplicationError
-  > {
-    const procedure = await new ReadSystemProcedure(this.c).execute({
-      key: CreatePersonnelActionRequest.procedureKey,
-    })
-
-    if (procedure instanceof Error) {
-      return new UnexpectedError("人事変更申請手続を取得できません", { cause: procedure })
-    }
-
-    if (
-      procedure === null ||
-      procedure.completionOperationKey !== CreatePersonnelActionRequest.operationKey
-    ) {
-      return new UnprocessableError("人事変更申請手続が構成されていません", "workflow_unresolvable")
-    }
-
-    let policyInput: unknown
-
-    try {
-      policyInput = JSON.parse(procedure.decisionPolicyJson)
-    } catch (cause) {
-      return new UnexpectedError("人事変更申請手続が不正です", { cause })
-    }
-
-    const policy = CompanyProcedureDecisionValue.parse(policyInput)
-
-    return policy instanceof Error
-      ? new UnexpectedError("人事変更申請手続が不正です", { cause: policy })
-      : { key: procedure.key, revision: procedure.revision, policy }
   }
 
   private createAudit(

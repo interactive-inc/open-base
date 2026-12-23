@@ -1,34 +1,23 @@
-import { type EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { type PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
-import { type DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/values/direct-personnel-action-command.value"
-import { ProjectPersonnelActionService } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
-  type LifecycleSchedule,
-  type LifecycleVersionMutation,
-} from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
-import { type CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+  CompanyConflictError,
+  CompanyForbiddenError,
+  CompanyOperationError,
+  CompanyUnavailableError,
+  CompanyValidationError,
+} from "@open-base/core/company/kernel/domain/errors"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
+import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import type {
   PersonnelActionAdapter,
   PersonnelActionRecord,
 } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
-import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/lib/personnel-action-persistence-props"
-import { type ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
-import {
-  CompanyOperationError,
-  CompanyValidationError,
-  CompanyConflictError,
-  CompanyForbiddenError,
-  CompanyUnavailableError,
-} from "@open-base/core/company/kernel/domain/errors"
-import { type CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
-import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { ValidatePersonnelPositionReferenceService } from "@open-base/core/company/personnel/domain/services/validate-personnel-position-reference.service"
-import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import type { ValidatePersonnelOrganizationChangeAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/validate-personnel-organization-change.adapter"
+import { z } from "zod"
 
 type PositionReference = {
   organizationId: string
@@ -130,9 +119,8 @@ type PersonnelChange =
   | { kind: "retired"; employeeCode: string; retirementOn: CalendarDate }
 
 type Deps = Readonly<{
-  lifecycle: ReadEmployeeLifecycle
   actions: PersonnelActionAdapter
-  organizationChange: ValidatePersonnelOrganizationChangeAdapter
+  completion: PersonnelActionCompletionAdapter
   persistence: PersonnelActionPersistenceAdapter
 }>
 
@@ -177,11 +165,13 @@ type Props = Readonly<
 /** 人事発令を適用する。 */
 export class ApplyDirectPersonnelAction {
   private static readonly idempotencyKeySchema = z.string().min(1).max(200)
-  private static readonly revisionSchema = z.number().int().nonnegative()
 
-  private static actionEventOn(input: PersonnelActionInput): string {
-    return input.kind === "retired" ? input.retirementOn : input.eventOn
-  }
+  /** 古い版の判定を必要としない失敗。入力、権限、冪等キーの誤りは版の再確認で結果が変わらない。 */
+  private static readonly finalRejectionCodes: ReadonlySet<string> = new Set([
+    "personnel_action_stale",
+    "personnel_action_invalid_revision",
+    "idempotency_conflict",
+  ])
 
   constructor(
     private readonly c: Context,
@@ -193,312 +183,123 @@ export class ApplyDirectPersonnelAction {
   async execute(
     props: Props,
   ): Promise<{ action: PersonnelActionRecord; replayed: boolean } | CompanyOperationError> {
-    const result = await this.applyObserved(
-      {
-        input: omitKeys(props, [
-          "session",
-          "employeeId",
-          "idempotencyKey",
-          "expectedCompanyRevision",
-          "expectedEmployeeRevision",
-          "expectedOrganizationRevision",
-          "authorizationAssertions",
-        ]),
-        session: props.session,
-        employeeId: props.employeeId,
-        idempotencyKey: props.idempotencyKey,
-        expectedCompanyRevision: props.expectedCompanyRevision,
-        expectedEmployeeRevision: props.expectedEmployeeRevision,
-        expectedOrganizationRevision: props.expectedOrganizationRevision,
-      },
-      props.authorizationAssertions,
-    )
-
-    if (
-      !(
-        result instanceof CompanyValidationError ||
-        result instanceof CompanyConflictError ||
-        result instanceof CompanyUnavailableError
-      ) ||
-      ApplyDirectPersonnelAction.finalRejectionCodes.has(result.code)
-    ) {
-      return result
-    }
-
-    // 呼出し側が確認した後に同じ従業員の人事情報が確定すると、発令の読取や投影は確認していない状態に
-    // 対する検証になり、不正な遷移や投影の不一致として失敗する。確認した版が古い発令として返し、
-    // 呼出し側に再確認させる。版が変わっていなければ、検証の結果をそのまま返す。
-    const current = await this.deps.lifecycle.loadRevisions(props.employeeId)
-
-    if (current instanceof CompanyOperationError) {
-      return result
-    }
-
-    return current.employeeRevision === props.expectedEmployeeRevision
-      ? result
-      : new CompanyConflictError("従業員の人事情報が更新されています", "personnel_action_stale", {
-          cause: result,
-        })
-  }
-
-  /** 古い版の判定を必要としない失敗。入力、権限、冪等キーの誤りは版の再確認で結果が変わらない。 */
-  private static readonly finalRejectionCodes: ReadonlySet<string> = new Set([
-    "personnel_action_stale",
-    "personnel_action_invalid_revision",
-    "idempotency_conflict",
-  ])
-
-  private async applyObserved(
-    command: DirectPersonnelActionCommand,
-    authorizationAssertions: AuthorizationAssertions,
-  ): Promise<{ action: PersonnelActionRecord; replayed: boolean } | CompanyOperationError> {
-    if (!command.session.hasPermission("employee:lifecycle:apply")) {
+    if (!props.session.hasPermission("employee:lifecycle:apply")) {
       return new CompanyForbiddenError("人事発令を確定する権限がありません", "forbidden")
     }
 
-    const operationResult = ApplyDirectPersonnelAction.idempotencyKeySchema.safeParse(
-      command.idempotencyKey,
-    )
-
-    const employeeRevisionResult = ApplyDirectPersonnelAction.revisionSchema.safeParse(
-      command.expectedEmployeeRevision,
-    )
-
-    const organizationRevisionResult = z
-      .union([ApplyDirectPersonnelAction.revisionSchema, z.null()])
-      .safeParse(command.expectedOrganizationRevision)
-
-    const companyRevisionResult = ApplyDirectPersonnelAction.revisionSchema
-      .optional()
-      .safeParse(command.expectedCompanyRevision)
-
-    if (
-      !companyRevisionResult.success ||
-      !operationResult.success ||
-      !employeeRevisionResult.success ||
-      !organizationRevisionResult.success
-    ) {
+    if (!ApplyDirectPersonnelAction.idempotencyKeySchema.safeParse(props.idempotencyKey).success) {
       return new CompanyValidationError(
         "人事発令の競合制御入力が不正です",
         "personnel_action_invalid_revision",
       )
     }
 
-    const referenceError = new ValidatePersonnelPositionReferenceService().validate(command)
-
-    if (referenceError !== null) {
-      return referenceError
-    }
-
-    const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
-      command.employeeId,
-      command.input,
-      command.expectedCompanyRevision,
-    )
-
-    const actionRepository = this.deps.actions
-    const existing = await actionRepository.findByOperationId(command.idempotencyKey)
-
-    if (existing instanceof CompanyOperationError) {
-      return existing
-    }
-
-    if (existing !== null) {
-      return this.classifyReplay(existing, command, fingerprint)
-    }
-
-    const lifecycleRepository = this.deps.lifecycle
-
-    const now = this.c.var.now().toISOString()
-
-    const businessDate = new ResolveCompanyBusinessDateService().resolve({
-      now,
-      timeZone: this.c.env.COMPANY_TIME_ZONE,
-    })
-
-    if (typeof businessDate !== "string") {
-      return new CompanyUnavailableError(
-        "会社営業日を解決できません",
-        "company_timezone_unavailable",
-        {
-          cause: businessDate,
-        },
-      )
-    }
-
-    const results = await Promise.all([
-      lifecycleRepository.loadSchedule(command.employeeId),
-      lifecycleRepository.loadOrganizationSchedules(),
-      lifecycleRepository.loadReferences(businessDate),
-      lifecycleRepository.loadRevisions(command.employeeId),
+    const input = omitKeys(props, [
+      "session",
+      "employeeId",
+      "idempotencyKey",
+      "expectedCompanyRevision",
+      "expectedEmployeeRevision",
+      "expectedOrganizationRevision",
+      "authorizationAssertions",
     ])
 
-    const schedule = results[0]
-    const organizationSchedules = results[1]
-    const references = results[2]
-    const revisions = results[3]
+    const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
+      props.employeeId,
+      input,
+      props.expectedCompanyRevision,
+    )
 
-    for (const result of [schedule, organizationSchedules, references, revisions]) {
-      if (result instanceof CompanyOperationError) {
-        return result
-      }
+    const completed = await this.findCompleted(props, fingerprint)
+
+    if (completed !== null) {
+      return completed
     }
 
-    const loadedSchedule = schedule as LifecycleSchedule
-    const loadedOrganizationSchedules = organizationSchedules as ReadonlyArray<LifecycleSchedule>
-    const loadedReferences = references as Exclude<typeof references, CompanyOperationError>
-    const loadedRevisions = revisions as Exclude<typeof revisions, CompanyOperationError>
-
-    if (loadedRevisions.employeeRevision !== command.expectedEmployeeRevision) {
-      return new CompanyConflictError(
-        "従業員の人事情報が更新されています",
-        "personnel_action_stale",
-      )
-    }
-
-    const target = loadedReferences.employees.find((employee) => employee.id === command.employeeId)
-
-    const commandEmployeeCode =
-      command.input.kind === "corrected"
-        ? command.input.replacementAction.employeeCode
-        : command.input.employeeCode
-
-    if (target === undefined || target.code !== commandEmployeeCode) {
-      return new CompanyValidationError("対象従業員が一致しません", "personnel_action_invalid")
-    }
-
-    let correction:
-      | {
-          mutations: ReadonlyArray<LifecycleVersionMutation>
-          alreadyCorrected: boolean
-        }
-      | undefined
-
-    if (command.input.kind === "corrected") {
-      const results2 = await Promise.all([
-        actionRepository.loadMutationsForAction(command.input.correctsActionId),
-        actionRepository.hasCorrection(command.input.correctsActionId),
-        actionRepository.findById(command.input.correctsActionId),
-      ])
-
-      const mutations = results2[0]
-      const alreadyCorrected = results2[1]
-      const original = results2[2]
-
-      if (
-        mutations instanceof CompanyOperationError ||
-        alreadyCorrected instanceof CompanyOperationError ||
-        original instanceof CompanyOperationError
-      ) {
-        return [mutations, alreadyCorrected, original].find(
-          (result): result is CompanyOperationError => result instanceof CompanyOperationError,
-        ) as CompanyOperationError
-      }
-
-      if (original === null || original.employeeId !== command.employeeId) {
-        return new CompanyConflictError(
-          "訂正対象の人事発令が見つかりません",
-          "personnel_action_unavailable",
-        )
-      }
-
-      correction = { mutations, alreadyCorrected }
-    }
-
-    const actionId = this.c.var.uuid()
-    const recordedAt = Math.floor(Date.parse(now) / 1_000)
-
-    const projected = new ProjectPersonnelActionService().project({
-      schedule: loadedSchedule,
-      organizationSchedules: loadedOrganizationSchedules,
-      departments: loadedReferences.departments,
-      employees: loadedReferences.employees,
-      command: {
-        actionId,
-        employeeId: command.employeeId,
-        recordedAt,
-        input: command.input,
-        correction,
-      },
+    const prepared = await this.deps.completion.prepare({
+      session: props.session,
+      employeeId: props.employeeId,
+      input,
+      sourceApplicationId: null,
+      idempotencyKey: props.idempotencyKey,
+      requestedByEmployeeId: props.session.employeeId,
+      expectedCompanyRevision: props.expectedCompanyRevision,
+      expectedEmployeeRevision: props.expectedEmployeeRevision,
+      expectedOrganizationRevision: props.expectedOrganizationRevision,
+      expectedPayloadFingerprint: fingerprint,
     })
 
-    if (projected instanceof CompanyOperationError) {
-      return projected
+    if (prepared instanceof CompanyOperationError) {
+      return (await this.findRaced(props, fingerprint)) ?? this.explainRejection(props, prepared)
     }
 
-    if (
-      projected.affectsOrganization &&
-      command.expectedOrganizationRevision !== loadedRevisions.organizationRevision
-    ) {
-      return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
-    }
-
-    if (projected.affectsOrganization) {
-      const validation = await this.deps.organizationChange.execute({
-        actionId,
-        employeeId: command.employeeId,
-        expectedRevision: loadedRevisions.organizationRevision,
-        businessDate,
-        recordedAt,
-        actorAccountId: String(command.session.accountId),
-        reason: `personnel_action:${command.input.kind}`,
-        evidenceReferences: [
-          {
-            context: "company",
-            kind: "personnel_action",
-            id: actionId,
-            version: String(loadedRevisions.employeeRevision + 1),
-          },
-        ],
-        projection: projected,
-      })
-
-      if (validation !== null) {
-        return validation
-      }
-    }
-
-    const action: PersonnelActionRecord = {
-      id: actionId,
-      employeeId: command.employeeId,
-      kind: command.input.kind,
-      eventOn: ApplyDirectPersonnelAction.actionEventOn(command.input),
-      recordedAt,
-      recordedByAccountId: command.session.accountId,
-      requestedByEmployeeId: command.session.employeeId,
-      sourceType: "direct",
-      sourceApplicationId: null,
-      correctsActionId: command.input.kind === "corrected" ? command.input.correctsActionId : null,
-      operationId: command.idempotencyKey,
-      payloadFingerprint: fingerprint,
-      summary: projected.summary,
-    }
-
-    return this.persist(
-      {
-        command,
-        action,
-        projection: projected,
-        scheduleBefore: loadedSchedule,
-        businessDate,
-        employeeCodes: new Map(
-          loadedReferences.employees.map((employee) => [employee.id, employee.code]),
-        ),
-        revisions: loadedRevisions,
-      },
-      authorizationAssertions,
+    const written = await this.deps.persistence.write(
+      prepared.persistence,
+      props.authorizationAssertions,
     )
+
+    if (written instanceof CompanyOperationError) {
+      return (await this.findRaced(props, fingerprint)) ?? this.explainRejection(props, written)
+    }
+
+    return { action: written, replayed: false }
+  }
+
+  /**
+   * 呼出し側が確認した後に同じ従業員の人事情報が確定すると、発令の読取や投影は確認していない状態に
+   * 対する検証になり、不正な遷移や投影の不一致として失敗する。確認した版が古い発令として返し、
+   * 呼出し側に再確認させる。版が変わっていなければ、検証の結果をそのまま返す。
+   */
+  private async explainRejection(
+    props: Props,
+    rejection: CompanyOperationError,
+  ): Promise<CompanyOperationError> {
+    if (
+      !(
+        rejection instanceof CompanyValidationError ||
+        rejection instanceof CompanyConflictError ||
+        rejection instanceof CompanyUnavailableError
+      ) ||
+      ApplyDirectPersonnelAction.finalRejectionCodes.has(rejection.code)
+    ) {
+      return rejection
+    }
+
+    const revision = await this.deps.completion.readEmployeeRevision(props.employeeId)
+
+    return revision instanceof CompanyOperationError || revision === props.expectedEmployeeRevision
+      ? rejection
+      : new CompanyConflictError("従業員の人事情報が更新されています", "personnel_action_stale", {
+          cause: rejection,
+        })
+  }
+
+  /** 準備や保存の間に同じ冪等キーの発令が先に確定していれば、その結果を返す。読めなければ元の失敗に任せる。 */
+  private async findRaced(props: Props, fingerprint: string) {
+    const existing = await this.deps.actions.findByOperationId(props.idempotencyKey)
+
+    return existing === null || existing instanceof CompanyOperationError
+      ? null
+      : this.classifyReplay(existing, props, fingerprint)
+  }
+
+  private async findCompleted(props: Props, fingerprint: string) {
+    const existing = await this.deps.actions.findByOperationId(props.idempotencyKey)
+
+    return existing === null || existing instanceof CompanyOperationError
+      ? existing
+      : this.classifyReplay(existing, props, fingerprint)
   }
 
   private classifyReplay(
     existing: PersonnelActionRecord,
-    command: DirectPersonnelActionCommand,
+    props: Props,
     fingerprint: string,
   ): { action: PersonnelActionRecord; replayed: true } | CompanyOperationError {
     if (
-      existing.employeeId !== command.employeeId ||
-      existing.recordedByAccountId !== command.session.accountId ||
-      existing.requestedByEmployeeId !== command.session.employeeId ||
+      existing.employeeId !== props.employeeId ||
+      existing.recordedByAccountId !== props.session.accountId ||
+      existing.requestedByEmployeeId !== props.session.employeeId ||
       existing.payloadFingerprint !== fingerprint ||
       existing.sourceType !== "direct"
     ) {
@@ -509,24 +310,5 @@ export class ApplyDirectPersonnelAction {
     }
 
     return { action: existing, replayed: true }
-  }
-
-  private async persist(
-    props: PersonnelActionPersistenceProps,
-    authorizationAssertions: AuthorizationAssertions,
-  ): Promise<{ action: PersonnelActionRecord; replayed: boolean } | CompanyOperationError> {
-    const writeResult = await this.deps.persistence.write(props, authorizationAssertions)
-
-    if (!(writeResult instanceof CompanyOperationError)) {
-      return { action: writeResult, replayed: false }
-    }
-
-    const raced = await this.deps.actions.findByOperationId(props.action.operationId)
-
-    if (!(raced instanceof CompanyOperationError) && raced !== null) {
-      return this.classifyReplay(raced, props.command, props.action.payloadFingerprint)
-    }
-
-    return writeResult
   }
 }

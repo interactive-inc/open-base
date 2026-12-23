@@ -6,7 +6,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { recruitmentApplicationInputSchema } from "@/api/http/talent/recruitment-application-input"
 import { RecordApplication } from "@open-base/core/talent/recruitment/application/record-application"
@@ -51,7 +51,6 @@ export const POST = factory.createHandlers(
     const recordApplication = new RecordApplication(context, {
       applicationsRepository,
       postingsRepository,
-      approval: new VerifyRequestApproval(c),
     })
     const result = await recordApplication.execute({
       ...command,
@@ -59,9 +58,12 @@ export const POST = factory.createHandlers(
       accountId: actor.accountId,
       employeeId: actor.employeeId,
       procedure: c.env.RECRUITMENT_OFFER_PROCEDURE,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.RECRUITMENT_OFFER_PROCEDURE,
+      }),
       isHandoverEmployeeKnown:
         command.handover !== null && (await c.var.employees.exists(command.handover.employee_id)),
-      at: actor.now,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -65,10 +65,8 @@ export const POST = factory.createHandlers(
     }
     const context = withRevisionAccess(c, actor)
     const repository = new OrderRepository(context)
-    const approval = new VerifyRequestApproval(c)
     const recordOrder = new RecordOrder(context, {
       orderRepository: repository,
-      approval,
     })
     const quotation =
       command.status === "confirmed"
@@ -80,9 +78,11 @@ export const POST = factory.createHandlers(
     const result = await recordOrder.execute({
       ...command,
       key: key.data,
-      accountId: actor.accountId,
       procedure: c.env.SALES_QUOTATION_PROCEDURE,
-      at: actor.now,
+      submission: await readRequestSubmission(c, {
+        number: command.status === "confirmed" ? command.application_number : null,
+        procedure: c.env.SALES_QUOTATION_PROCEDURE,
+      }),
       isAllocated: await new IsOrderAllocated(context).execute({ id: command.id }),
       quotation,
       isQuotationCurrent:

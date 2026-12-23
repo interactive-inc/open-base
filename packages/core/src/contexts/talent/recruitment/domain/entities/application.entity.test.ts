@@ -59,7 +59,7 @@ function apply(
   }
 }
 
-function approvalFor(body: Record<string, string | number>, decider = crypto.randomUUID()) {
+function submissionFor(body: Record<string, string | number>, decider = crypto.randomUUID()) {
   const proposal = {
     number: 9,
     status: "approved",
@@ -72,7 +72,7 @@ function approvalFor(body: Record<string, string | number>, decider = crypto.ran
     lastTaskKey: "review",
     lastTaskRound: 1,
   } as unknown as SystemProposalView
-  return ApprovedSubmission.verify({
+  return {
     proposal,
     decisions: [
       {
@@ -83,10 +83,23 @@ function approvalFor(body: Record<string, string | number>, decider = crypto.ran
         representedAccountId: decider,
       },
     ],
+  }
+}
+
+/** `submissionFor` の申請を、業務の版へ使える承認として確かめる。 */
+function approvalFor(body: Record<string, string | number>, decider = crypto.randomUUID()) {
+  const approval = ApprovedSubmission.verify({
+    submission: submissionFor(body, decider),
     procedure: "offer_review@1",
     author: proposer,
     submittedAt: "2026-07-01T00:00:00Z",
   })
+
+  if (approval instanceof ApplicationError) {
+    throw approval
+  }
+
+  return approval
 }
 
 function finalStage() {

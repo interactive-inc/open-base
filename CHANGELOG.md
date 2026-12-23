@@ -4,6 +4,13 @@
 
 ## 未リリース
 
+- 互換性のない変更。ユースケースは、SystemとCompanyのものを含めてどの公開操作も `Deps` で受け取らない。
+  - 承認の要る業務の `approval` をなくし、入口が `ReadSystemApprovalEvidence` で読んだ申請と判断を `submission` で渡す。`VerifyApprovedSubmission` はなくなり、`ApprovedSubmission.verify` が理由ごとの失敗を返す。
+  - `RecordObjective` は `isOrganizationActive` と `activeEmployeeIds`、`RecordRegulation` は `isRenewalOwnerActive`、`RecordRoutineDefinition` は `isOwnerActive`、`CompleteApprovedPersonnelActionRequest` は `accountId`、`BootstrapSystemRoot` は `passwordPepper` を `execute` で受け取る。`SystemPasswordHasher` はなくなり、`system/identity/lib/hash-password` を使う。
+  - `HireEmployee` のAccount、Role、招待は `EmployeeRegistrationAdapter`、`CreatePersonnelActionRequest` の申請者と手続きは自分のAdapterが読む。`CompletePasskeyEnrollment` の監査は招待のAdapterが同じバッチで残す。
+  - 会社の記録を変えるユースケース（`CreatePeople`、`UpdateEmployees`、`UpdateEmployeeName`、`ApplyOrganizationChange`、`CreateOfficerTerms` など24本）と変更のEntityを `company/change` へ移した。Repositoryは `CompanyChangeRepository` 一つになり、保存する関数を渡さない。`OpenCompanyRevisions` の `writeGuard`、`atomicStatements`、`atomicPayload` はなくした。
+  - 統制の記録の `approval` は、承認の要る操作が成功したときだけ `verified` になる。後の検査で断った要求は `not_verified` で残る。
+  - 直接の人事発令は、入社と承認済みの申請と同じ `PersonnelActionCompletionAdapter` で検証する。同じ冪等キーの発令が準備の途中で先に確定したときは、競合の代わりにその発令を返す。
 - 互換性のない変更。使う業務の無い機能のAPI、MCP、Coreの公開部品をなくした（`.docs/decisions/019-no-one-time-migration-or-unused-foundation.md`）。表とデータは残る。
   - 旧い台帳からの一度だけの移行。`/api/company` の `assignment-resource-adoptions`、`definition-resource-adoptions`、`employee-resource-adoptions`、`employee-resource-adoption-batches`、`organization-resource-adoptions`、`responsibility-resource-adoptions`、`workforce-connection-completions`、`grade-award-archives`、`legacy-personnel-action-records` が対象。移行を終えていない導入先は、更新の前に前の版で済ませる。
   - 保全した記録の閲覧（`/api/system/preserved-records`）と権限 `system:record:read`、`system:record:export`、`system:record:preserve`。残っている保全の申請の承認は409の `completion_operation_unavailable` で断る。却下はでき、申請者は `DELETE /api/company/application-requests/:id` で取り下げられる。

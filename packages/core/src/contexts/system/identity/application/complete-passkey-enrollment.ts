@@ -1,5 +1,4 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import type {
@@ -10,7 +9,6 @@ import { hashSystemPasskeyEnrollmentToken } from "@open-base/core/system/identit
 
 type Deps = Readonly<{
   enrollments: SystemPasskeyEnrollmentAdapter
-  auditWriter: SystemAuditWriter
 }>
 
 type Props = Readonly<{ token: string; now: Date }>
@@ -56,11 +54,7 @@ export class CompletePasskeyEnrollment {
       return event
     }
 
-    const consumed = await this.deps.enrollments.consume(
-      tokenHash,
-      props.now,
-      this.deps.auditWriter.prepareAppend(event),
-    )
+    const consumed = await this.deps.enrollments.consume(tokenHash, props.now, event)
 
     if (consumed === null || consumed instanceof Error) {
       return consumed

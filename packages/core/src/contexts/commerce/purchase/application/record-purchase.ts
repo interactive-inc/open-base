@@ -2,13 +2,13 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 
 type Deps = Readonly<{
   purchaseRepository: PurchaseRepository
-  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -115,8 +115,9 @@ type Props = Readonly<{
   reason: string
   key: string
   accountId: string
-  at: Date
   procedure: string | undefined
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
   /** 取引先が利用中で、仕入先の役割が今日有効か。依頼と発注の版で使う。 */
   isSupplierActive: boolean
   /** 取引先の名前と版が最新か。依頼と発注の版で使う。 */
@@ -141,7 +142,7 @@ export class RecordPurchase {
     const change = omitKeys(props, [
       "key",
       "accountId",
-      "at",
+      "submission",
       "procedure",
       "isSupplierActive",
       "isSupplierCurrent",
@@ -160,26 +161,24 @@ export class RecordPurchase {
       return new ConflictError("purchase_revision_conflict")
     }
 
-    let authorization = null
+    let approval = null
 
     if (props.change.type === "ordered" && loaded.latest && loaded.recordedAt) {
-      authorization = await this.deps.approval.execute({
-        number: props.change.application_number,
+      approval = ApprovedSubmission.verify({
+        submission: props.submission,
         author: loaded.latest.requested_by,
         submittedAt: loaded.recordedAt,
-        accountId: props.accountId,
         procedure: props.procedure,
-        at: props.at,
       })
 
-      if (authorization instanceof UnavailableError) {
+      if (approval instanceof UnavailableError) {
         return new UnavailableError("purchase_approval_unavailable", undefined, {
-          cause: authorization,
+          cause: approval,
         })
       }
 
-      if (authorization instanceof ApplicationError) {
-        return new ConflictError("purchase_approval_invalid", undefined, { cause: authorization })
+      if (approval instanceof ApplicationError) {
+        return new ConflictError("purchase_approval_invalid", undefined, { cause: approval })
       }
     }
 
@@ -187,7 +186,7 @@ export class RecordPurchase {
 
     const purchase = PurchaseEntity.change(loaded.latest, change, {
       accountId: props.accountId,
-      approval: authorization?.approval ?? null,
+      approval,
       noticeDigest: document === null ? null : await toSha256Hex(document),
     })
 

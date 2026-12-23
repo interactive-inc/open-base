@@ -1,4 +1,3 @@
-import type { SystemPasswordHasher } from "@open-base/core/system/identity/interface/operations/system-password-hasher"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -8,7 +7,7 @@ import { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorizati
 import { describe, expect, test } from "vitest"
 
 const now = new Date("2026-08-19T00:00:00.000Z")
-const passwordHash = "pbkdf2$sha256$test-password-hash"
+const passwordPepper = "test-only-password-pepper"
 async function createFixture(): Promise<{
   application: BootstrapSystemRoot
   database: D1Database
@@ -22,13 +21,8 @@ async function createFixture(): Promise<{
      DELETE FROM system_iam_roles;`,
   )
   const repository = new D1SystemRootBootstrapAdapter(createContext(database))
-  const passwordHasher: SystemPasswordHasher = {
-    hash: async () => passwordHash,
-  }
-
   return {
     application: new BootstrapSystemRoot(createContext(database), {
-      passwordHasher,
       rootBootstrapAdapter: repository,
     }),
     database,
@@ -50,6 +44,7 @@ describe("System root bootstrap", () => {
     const result = await application.execute({
       email: "  ROOT@Example.COM ",
       password: "correct horse battery staple",
+      passwordPepper,
       now,
     })
 
@@ -79,7 +74,7 @@ describe("System root bootstrap", () => {
       subject: "root@example.com",
       email: "root@example.com",
       email_verified: 1,
-      password_hash: passwordHash,
+      password_hash: expect.stringMatching(/^pbkdf2\$sha256\$/),
     })
     expect(
       await database
@@ -146,6 +141,7 @@ describe("System root bootstrap", () => {
     const command = {
       email: "root@example.com",
       password: "correct horse battery staple",
+      passwordPepper,
       now,
     }
 
@@ -182,6 +178,7 @@ describe("System root bootstrap", () => {
       await application.execute({
         email: "root@example.com",
         password: "correct horse battery staple",
+        passwordPepper,
         now,
       }),
     ).toEqual({
@@ -202,6 +199,7 @@ describe("System root bootstrap", () => {
     const command = {
       email: "root@example.com",
       password: "correct horse battery staple",
+      passwordPepper,
       now,
     }
 
@@ -240,6 +238,7 @@ describe("System root bootstrap", () => {
       await application.execute({
         email: "root@example.com",
         password: "correct horse battery staple",
+        passwordPepper,
         now,
       }),
     ).toBeInstanceOf(Error)
@@ -264,6 +263,7 @@ describe("System root bootstrap", () => {
     const reused = await first.application.execute({
       email: "root@example.com",
       password: "correct horse battery staple",
+      passwordPepper,
       now,
     })
     expect(reused).not.toBeInstanceOf(Error)
@@ -290,6 +290,7 @@ describe("System root bootstrap", () => {
       await second.application.execute({
         email: "root@example.com",
         password: "correct horse battery staple",
+        passwordPepper,
         now,
       }),
     ).toBeInstanceOf(Error)
@@ -297,15 +298,8 @@ describe("System root bootstrap", () => {
     expect(await count(second.database, "system_bootstrap_state")).toBe(0)
   })
 
-  test("不正な時刻・email・passwordはhashとrepositoryへ到達させない", async () => {
-    let hashCalls = 0
+  test("不正な時刻・email・passwordはrepositoryへ到達させない", async () => {
     let repositoryCalls = 0
-    const passwordHasher: SystemPasswordHasher = {
-      hash: async () => {
-        hashCalls += 1
-        return passwordHash
-      },
-    }
     const repository = repositoryFake(D1SystemRootBootstrapAdapter, {
       bootstrap: async () => {
         repositoryCalls += 1
@@ -313,7 +307,6 @@ describe("System root bootstrap", () => {
       },
     })
     const application = new BootstrapSystemRoot(unitContext, {
-      passwordHasher,
       rootBootstrapAdapter: repository,
     })
 
@@ -321,19 +314,34 @@ describe("System root bootstrap", () => {
       await application.execute({
         email: "root@example.com",
         password: "correct horse battery staple",
+        passwordPepper,
         now: new Date(Number.NaN),
       }),
     ).toEqual({ kind: "invalid_input", reason: "invalid_time" })
     expect(
-      await application.execute({ email: "not-an-email", password: "a".repeat(12), now }),
+      await application.execute({
+        email: "not-an-email",
+        password: "a".repeat(12),
+        passwordPepper,
+        now,
+      }),
     ).toEqual({ kind: "invalid_input", reason: "invalid_email" })
     expect(
-      await application.execute({ email: "root@example.com", password: "a".repeat(11), now }),
+      await application.execute({
+        email: "root@example.com",
+        password: "a".repeat(11),
+        passwordPepper,
+        now,
+      }),
     ).toEqual({ kind: "invalid_input", reason: "password_too_short" })
     expect(
-      await application.execute({ email: "root@example.com", password: "a".repeat(201), now }),
+      await application.execute({
+        email: "root@example.com",
+        password: "a".repeat(201),
+        passwordPepper,
+        now,
+      }),
     ).toEqual({ kind: "invalid_input", reason: "password_too_long" })
-    expect(hashCalls).toBe(0)
     expect(repositoryCalls).toBe(0)
   })
 })

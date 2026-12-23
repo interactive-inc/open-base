@@ -3,13 +3,13 @@ import type { WhistleblowingEmployeeAdapter } from "@open-base/core/compliance/w
 import type { WhistleblowingDesignationRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-designation.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 
 type Deps = Readonly<{
   designationsRepository: WhistleblowingDesignationRepository
   employeeAdapter: WhistleblowingEmployeeAdapter
-  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -41,9 +41,9 @@ type Props = Readonly<{
   actorEmployeeId: string
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   decidedByHuman: boolean
-  accountId: string
   procedure: string | undefined
-  at: Date
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
 }>
 
 /**
@@ -65,9 +65,8 @@ export class RecordWhistleblowingDesignation {
       "today",
       "actorEmployeeId",
       "decidedByHuman",
-      "accountId",
       "procedure",
-      "at",
+      "submission",
     ])
 
     const loaded = await this.deps.designationsRepository.load(props.id, props.key)
@@ -91,27 +90,25 @@ export class RecordWhistleblowingDesignation {
         ? props.change.application_number
         : null
 
-    const authorization =
+    const approval =
       loaded.state && applicationNumber !== null
-        ? await this.deps.approval.execute({
-            number: applicationNumber,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author: loaded.state.actorAccountId,
             submittedAt: loaded.state.recordedAt,
-            accountId: props.accountId,
             procedure: props.procedure,
-            at: props.at,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("whistleblowing_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
+    if (approval instanceof ApplicationError) {
       return new ConflictError("whistleblowing_approval_invalid", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
@@ -119,7 +116,7 @@ export class RecordWhistleblowingDesignation {
       today: props.today,
       actorEmployeeId: props.actorEmployeeId,
       decidedByHuman: props.decidedByHuman,
-      approval: authorization?.approval ?? null,
+      approval,
     })
 
     if (designation instanceof ApplicationError) {

@@ -1,38 +1,26 @@
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { ReadOrganizationLifecycleRevision } from "@open-base/core/company/organization/interface/queries/read-organization-lifecycle-revision"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import type { EmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-registration.adapter"
 import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import type { FindCompletedEmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-completed-employee-registration.adapter"
-import type { InitialAccountProfile } from "@open-base/core/company/profile/interface/operations/initial-account-profile"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
-import type { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   ApplicationError,
-  ConflictError,
   ForbiddenError,
   UnexpectedError,
   ValidationError,
 } from "@open-base/core/lib/errors"
-import type { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
-import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
+import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/system-password.value"
-import type { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
-import { SystemPasswordHasher } from "@open-base/core/system/identity/interface/operations/system-password-hasher"
 
 type Deps = Readonly<{
   completedRegistration: FindCompletedEmployeeRegistrationAdapter
-  employees: CompanyEmployeeDirectory
   completion: PersonnelActionCompletionAdapter
   persistence: PersonnelActionPersistenceAdapter
   registration: EmployeeRegistrationAdapter
-  profile: InitialAccountProfile
-  provisioning: SystemAccountProvisioning
-  enrollment: SystemPasskeyEnrollment
 }>
 
 type SignInMethod = "password" | "passkey" | "oidc"
@@ -128,16 +116,19 @@ export class HireEmployee {
       return replay
     }
 
-    const conflict = await this.validateUnused(props)
+    const conflict = await this.deps.registration.validateUnused({
+      employeeCode: props.action.employeeCode,
+      email: props.email,
+    })
 
     if (conflict !== null) {
       return conflict
     }
 
-    const lifecycleRevision = await new ReadOrganizationLifecycleRevision(this.c).execute()
+    const lifecycleRevision = await this.deps.registration.readOrganizationRevision()
 
-    if (lifecycleRevision instanceof Error) {
-      return new UnexpectedError("人事情報を確認できません", { cause: lifecycleRevision })
+    if (lifecycleRevision instanceof ApplicationError) {
+      return lifecycleRevision
     }
 
     const prepared = await this.deps.completion.prepare({
@@ -149,7 +140,7 @@ export class HireEmployee {
       requestedByEmployeeId: props.session.employeeId,
       expectedCompanyRevision: props.expectedCompanyRevision,
       expectedEmployeeRevision: 0,
-      expectedOrganizationRevision: lifecycleRevision ?? 0,
+      expectedOrganizationRevision: lifecycleRevision,
       expectedPayloadFingerprint: payloadFingerprint,
     })
 
@@ -165,33 +156,20 @@ export class HireEmployee {
       return passwordHash
     }
 
-    const system = this.deps.provisioning.prepare({
-      actorAccountId: props.session.accountId,
-      ...(method === "passkey"
-        ? { provider: method }
-        : { provider: method, subject: this.toSubject(props, method), passwordHash }),
+    const account = await this.deps.registration.prepareAccount({
+      issuedByAccountId: props.session.accountId,
+      credential:
+        method === "passkey"
+          ? { provider: method }
+          : { provider: method, subject: this.toSubject(props, method), passwordHash },
       email: props.email,
+      displayName: props.action.employeeName,
       roleId: role.id,
       now: props.now,
     })
 
-    if (system instanceof Error) {
-      return new UnexpectedError("System Accountを準備できません", { cause: system })
-    }
-
-    const enrollment =
-      method === "passkey"
-        ? await this.deps.enrollment.prepare({
-            accountId: system.accountId,
-            identityId: system.identityId,
-            reason: "provisioning",
-            issuedByAccountId: props.session.accountId,
-            now: props.now,
-          })
-        : null
-
-    if (enrollment instanceof Error) {
-      return new UnexpectedError("パスキー招待を準備できません", { cause: enrollment })
+    if (account instanceof ApplicationError) {
+      return account
     }
 
     const companyStatements = await this.deps.persistence.prepare({
@@ -199,7 +177,7 @@ export class HireEmployee {
       prospectiveEmployee: {
         ...prepared.persistence.prospectiveEmployee!,
         email: props.email,
-        accountId: system.accountId,
+        accountId: account.accountId,
       },
     })
 
@@ -208,16 +186,9 @@ export class HireEmployee {
     }
 
     const failure = await this.deps.registration.write([
-      system.accountStatement,
+      account.accountStatement,
       ...companyStatements,
-      this.deps.profile.prepare({
-        organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-        accountId: system.accountId,
-        displayName: props.action.employeeName,
-        at: props.now.getTime(),
-      }),
-      ...system.identityStatements,
-      ...(enrollment?.statements ?? []),
+      ...account.identityStatements,
     ])
 
     if (failure !== null) {
@@ -229,8 +200,7 @@ export class HireEmployee {
     return {
       ...this.toHiredEmployee(props),
       replayed: false,
-      passkeyEnrollment:
-        enrollment === null ? null : { token: enrollment.token, expiresAt: enrollment.expiresAt },
+      passkeyEnrollment: account.passkeyEnrollment,
     }
   }
 
@@ -280,46 +250,19 @@ export class HireEmployee {
 
   /** 登録者が持つ権限の範囲で割り当てられるロールを返す。 */
   private async readGrantableRole(props: Props) {
-    const roles = await new ReadSystemRoles(this.c).execute()
+    const role = await this.deps.registration.findRole(`company:${props.roleKey}`)
 
-    if (roles instanceof Error) {
-      return new UnexpectedError("System Roleを取得できません", { cause: roles })
+    if (role instanceof ApplicationError) {
+      return role
     }
 
-    const role = roles.find((candidate) => candidate.key === `company:${props.roleKey}`)
-
-    if (role === undefined) {
+    if (role === null) {
       return new ValidationError("Roleが見つかりません", "role_unavailable")
     }
 
     return role.permissionKeys.every((permission) => props.session.hasPermission(permission))
       ? role
       : new ForbiddenError("保持していない権限を含むRoleは割り当てられません", "forbidden")
-  }
-
-  /** 従業員コードとメールアドレスが未使用かを確かめる。 */
-  private async validateUnused(props: Props): Promise<ApplicationError | null> {
-    const found = await Promise.all([
-      this.deps.employees.findByCode(props.action.employeeCode),
-      this.deps.provisioning.hasRegisteredEmail(props.email),
-    ])
-
-    const employee = found[0]
-    const isEmailRegistered = found[1]
-
-    if (employee instanceof Error) {
-      return new UnexpectedError("従業員コードを検査できません", { cause: employee })
-    }
-
-    if (employee !== null) {
-      return new ConflictError("employee code already exists", "employee_code_conflict")
-    }
-
-    if (isEmailRegistered instanceof Error) {
-      return new UnexpectedError("メールの登録状態を確認できません", { cause: isEmailRegistered })
-    }
-
-    return isEmailRegistered ? new ConflictError("email already exists", "email_conflict") : null
   }
 
   private async hashPassword(props: Props): Promise<string | ApplicationError> {
@@ -336,11 +279,9 @@ export class HireEmployee {
       return new UnexpectedError("パスワード認証の設定がありません")
     }
 
-    const hash = await new SystemPasswordHasher(props.passwordPepper).hash(password.toString())
-
-    return hash instanceof Error
-      ? new UnexpectedError("パスワードをハッシュにできません", { cause: hash })
-      : hash
+    return hashPassword(password.toString(), props.passwordPepper).catch(
+      (cause: unknown) => new UnexpectedError("パスワードをハッシュにできません", { cause }),
+    )
   }
 
   private async findCompleted(

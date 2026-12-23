@@ -15,11 +15,12 @@ const password = "test-only-initial-password"
 
 async function fixture(method: "password" | "passkey" | "oidc" = "password") {
   const database = await createLocalD1Database()
-  const root = await bootstrapSystemRoot(
-    database,
-    { hash: (value) => hashPassword(value, pepper) },
-    { email, password, now: new Date() },
-  )
+  const root = await bootstrapSystemRoot(database, {
+    email,
+    password,
+    passwordPepper: pepper,
+    now: new Date(),
+  })
   if (root instanceof Error || root.kind !== "created") {
     throw new Error("fixture bootstrap failed")
   }

@@ -1,13 +1,8 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import { expect, test } from "vitest"
 import { RecordFixedAsset } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import {
   type FixedAssetSnapshot,
   FixedAssetEntity,
@@ -15,17 +10,14 @@ import {
 import type { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
 import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
 import {
-  approvalFor,
+  submissionFor,
   approver,
   assetOf,
   contextOf,
   fiscal2027,
-  requester,
   snapshotOf,
 } from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
 
-/** 承認の照合が返す文。ユースケースは使わない。 */
-const unusedGuard = fakeWriteEffect({ name: "guard" })
 const recordedAt = "2027-04-20T00:00:00.000Z"
 const unitId = crypto.randomUUID()
 const entryId = crypto.randomUUID()
@@ -40,7 +32,7 @@ const accounts = {
 const inputs = {
   accountId: approver,
   procedure: "fixed_asset_review@1",
-  at: new Date("2027-04-22T00:00:00.000Z"),
+  submission: null,
   thresholdYen: 500000,
   isOrganizationUnitActive: true,
   isDisposalPeriodClosed: false,
@@ -83,19 +75,7 @@ function fake(state: {
       },
     }),
   }
-  const preparation = {
-    approval: repositoryFake(VerifyApprovedSubmission, {
-      execute: async (props) => {
-        calls.push(`authorize:${props.number}:${props.author}:${props.submittedAt}`)
-        const payload = state.latest && FixedAssetEntity.approvalPayloadOf(state.latest)
-        if (!payload) {
-          throw new Error("no payload")
-        }
-        return { approval: approvalFor(payload, { number: props.number }), guard: unusedGuard }
-      },
-    }),
-  }
-  return { context, preparation, saved, calls }
+  return { context, saved, calls }
 }
 
 const next = (
@@ -108,10 +88,10 @@ const next = (
 })
 
 test("基準未満の登録は承認を求めずに保存する", async () => {
-  const { context, preparation, saved, calls } = fake({})
+  const { context, saved, calls } = fake({})
   const command = assetOf({ acquisition_cost_yen: 400000, organization_unit_id: unitId })
   expect(
-    await new RecordFixedAsset(unitContext, { ...context, ...preparation }).execute({
+    await new RecordFixedAsset(unitContext, { ...context }).execute({
       ...command,
       ...inputs,
       key: crypto.randomUUID(),
@@ -130,7 +110,6 @@ test("基準以上の登録は承認を求め、今日ない組織の単位で�
   expect(
     await new RecordFixedAsset(unitContext, {
       ...large.context,
-      ...large.preparation,
     }).execute({
       ...assetOf(),
       ...inputs,
@@ -142,7 +121,6 @@ test("基準以上の登録は承認を求め、今日ない組織の単位で�
   expect(
     await new RecordFixedAsset(unitContext, {
       ...closed.context,
-      ...closed.preparation,
     }).execute({
       ...assetOf({ organization_unit_id: unitId }),
       ...inputs,
@@ -154,19 +132,20 @@ test("基準以上の登録は承認を求め、今日ない組織の単位で�
 
 test("登録は下書きを記録した人と下書きの版の時刻で承認を確かめる", async () => {
   const latest = snapshotOf(null, assetOf({ change: { type: "drafted" } }))
-  const { context, preparation, saved, calls } = fake({ latest })
+  const { context, saved, calls } = fake({ latest })
   const command = next(latest, { change: { type: "registered", application_number: 7 } })
   expect(
-    await new RecordFixedAsset(unitContext, { ...context, ...preparation }).execute({
+    await new RecordFixedAsset(unitContext, { ...context }).execute({
       ...command,
       ...inputs,
+      submission: submissionFor(FixedAssetEntity.approvalPayloadOf(latest)!, { number: 7 }),
       key: crypto.randomUUID(),
     }),
   ).toEqual({
     id: command.id,
     revision: 2,
   })
-  expect(calls).toEqual([`authorize:7:${requester}:${recordedAt}`])
+  expect(calls).toEqual([])
   expect(saved[0]?.entry).toBeNull()
 })
 
@@ -181,7 +160,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordFixedAsset(unitContext, {
       ...replay.context,
-      ...replay.preparation,
     }).execute({
       ...command,
       ...inputs,
@@ -194,7 +172,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordFixedAsset(unitContext, {
       ...replay.context,
-      ...replay.preparation,
     }).execute({
       ...command,
       name: "Other",
@@ -207,7 +184,6 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordFixedAsset(unitContext, {
       ...stale.context,
-      ...stale.preparation,
     }).execute({
       ...command,
       ...inputs,
@@ -231,19 +207,20 @@ function requested() {
 
 test("除却と売却の記録は締めていない期間を確かめ、除却の月までの償却と仕訳の下書きを渡して保存する", async () => {
   const latest = requested()
-  const { context, preparation, saved, calls } = fake({ latest })
+  const { context, saved, calls } = fake({ latest })
   const command = next(latest, { change: { type: "disposed", application_number: 9 } })
   expect(
-    await new RecordFixedAsset(unitContext, { ...context, ...preparation }).execute({
+    await new RecordFixedAsset(unitContext, { ...context }).execute({
       ...command,
       ...inputs,
+      submission: submissionFor(FixedAssetEntity.approvalPayloadOf(latest)!, { number: 9 }),
       key: crypto.randomUUID(),
     }),
   ).toEqual({
     id: command.id,
     revision: 3,
   })
-  expect(calls).toEqual([`authorize:9:${requester}:${recordedAt}`, "last"])
+  expect(calls).toEqual(["last"])
   expect(saved[0]?.asset.disposalResult?.journal_entry).toEqual({
     id: entryId,
     revision: 1,
@@ -261,10 +238,10 @@ test("締めた期間の除却は記録せず、仕訳の勘定科目が無け�
   expect(
     await new RecordFixedAsset(unitContext, {
       ...closed.context,
-      ...closed.preparation,
     }).execute({
       ...command,
       ...inputs,
+      submission: submissionFor(FixedAssetEntity.approvalPayloadOf(latest)!, { number: 9 }),
       isDisposalPeriodClosed: true,
       key: crypto.randomUUID(),
     }),
@@ -273,10 +250,10 @@ test("締めた期間の除却は記録せず、仕訳の勘定科目が無け�
   const plain = fake({ latest })
   await new RecordFixedAsset(unitContext, {
     ...plain.context,
-    ...plain.preparation,
   }).execute({
     ...command,
     ...inputs,
+    submission: submissionFor(FixedAssetEntity.approvalPayloadOf(latest)!, { number: 9 }),
     journal: null,
     key: crypto.randomUUID(),
   })
@@ -296,20 +273,22 @@ test("特例の資産の除却は事業年度の合計を読み、上限を超�
       change: { type: "disposal_requested" },
     }),
   )
-  const { context, preparation, saved, calls } = fake({ latest, smeUsed: 100000 })
+  const { context, saved, calls } = fake({ latest, smeUsed: 100000 })
   const command = next(latest, { change: { type: "disposed", application_number: 9 } })
-  await new RecordFixedAsset(unitContext, { ...context, ...preparation }).execute({
+  await new RecordFixedAsset(unitContext, { ...context }).execute({
     ...command,
     ...inputs,
+    submission: submissionFor(FixedAssetEntity.approvalPayloadOf(latest)!, { number: 9 }),
     key: crypto.randomUUID(),
   })
   expect(calls).toContain("sme")
   expect(saved).toHaveLength(1)
   const over = fake({ latest, smeUsed: 2700000 })
   expect(
-    await new RecordFixedAsset(unitContext, { ...over.context, ...over.preparation }).execute({
+    await new RecordFixedAsset(unitContext, over.context).execute({
       ...command,
       ...inputs,
+      submission: submissionFor(FixedAssetEntity.approvalPayloadOf(latest)!, { number: 9 }),
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError })

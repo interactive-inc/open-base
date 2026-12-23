@@ -1,9 +1,8 @@
 /** /company/officers */
-import { OfficerChangeRepository } from "@open-base/core/company/officer/infrastructure/repositories/officer-change.repository"
-import { CreateOfficerTerms } from "@open-base/core/company/officer/application/create-officer-terms"
-import { UpdateOfficerTerms } from "@open-base/core/company/officer/application/update-officer-terms"
-import { DeleteOfficerTerms } from "@open-base/core/company/officer/application/delete-officer-terms"
-import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
+import { CreateOfficerTerms } from "@open-base/core/company/change/application/create-officer-terms"
+import { UpdateOfficerTerms } from "@open-base/core/company/change/application/update-officer-terms"
+import { DeleteOfficerTerms } from "@open-base/core/company/change/application/delete-officer-terms"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
 import {
@@ -232,11 +231,9 @@ export const POST = companyFactory.createHandlers(
     if (body.resources.some((resource) => resource.organizationId !== organizationId)) {
       throw new CompanyResourceOrganizationMismatchError()
     }
-    const officerChangeRepository = new OfficerChangeRepository(c)
-    const companyRevisionRepository = new OpenCompanyRevisions(c)
+    const companyChangeRepository = new CompanyChangeRepository(c)
     const applicationContext = {
-      officerChangeRepository,
-      companyRevisionRepository,
+      companyChangeRepository,
     }
     let operation: CreateOfficerTerms | UpdateOfficerTerms | DeleteOfficerTerms
     if (

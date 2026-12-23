@@ -7,7 +7,8 @@ import {
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
 import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 
@@ -15,7 +16,6 @@ const isIdentityVerifiedService = new IsIdentityVerifiedService()
 
 type Deps = Readonly<{
   requestsRepository: PrivacyRequestRepository
-  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -74,8 +74,9 @@ type Props = Readonly<{
   now: Date
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   decidedByHuman: boolean
-  accountId: string
   procedure: string | undefined
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
   /** 最初の版で請求者が社外の人物のとき、記録されているか。 */
   isRequesterPersonKnown: boolean
   /** 請求者が従業員のとき、今日の名簿にいるか。 */
@@ -100,8 +101,8 @@ export class RecordPrivacyRequest {
       "key",
       "now",
       "decidedByHuman",
-      "accountId",
       "procedure",
+      "submission",
       "isRequesterPersonKnown",
       "isRequesterEmployeeKnown",
     ])
@@ -117,29 +118,27 @@ export class RecordPrivacyRequest {
     const latest = loaded.state?.request ?? null
     const applicationNumber = props.response?.application_number ?? null
 
-    const authorization =
+    const approval =
       loaded.state &&
       latest?.proposal &&
       PrivacyRequestEntity.isNonCompliance(props.status) &&
       applicationNumber !== null
-        ? await this.deps.approval.execute({
-            number: applicationNumber,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author: loaded.state.actorAccountId,
             submittedAt: loaded.state.recordedAt,
-            accountId: props.accountId,
             procedure: props.procedure,
-            at: props.now,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("privacy_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
-      return new ConflictError("privacy_approval_invalid", undefined, { cause: authorization })
+    if (approval instanceof ApplicationError) {
+      return new ConflictError("privacy_approval_invalid", undefined, { cause: approval })
     }
 
     const request = PrivacyRequestEntity.change(latest, command, {
@@ -151,7 +150,7 @@ export class RecordPrivacyRequest {
             loaded.state.request.agent !== null,
           )
         : false,
-      approval: authorization?.approval ?? null,
+      approval,
     })
 
     if (request instanceof ApplicationError) {

@@ -163,7 +163,7 @@ test("承認の版は直前の下書きの版を本文にした、本人以外�
     code: "expense_approval_invalid",
   })
   // 本人が承認した申請は、承認として使えない。
-  expect(approvalFor(payload, { decider: claimant })).toBeNull()
+  expect(() => approvalFor(payload, { decider: claimant })).toThrow("approval_invalid")
   const approval = approvalFor(payload)
   const entity = ExpenseEntity.change(draft, command, contextOf(command, { approval }))
   if (entity instanceof ApplicationError) {

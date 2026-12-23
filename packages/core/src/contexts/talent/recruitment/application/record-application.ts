@@ -9,13 +9,13 @@ import type { ApplicationRepository } from "@open-base/core/talent/recruitment/i
 import type { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 import { ApplicationEntity } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
 
 type Deps = Readonly<{
   applicationsRepository: ApplicationRepository
   postingsRepository: PostingRepository
-  approval: VerifyApprovedSubmission
 }>
 
 type Props = Readonly<{
@@ -99,9 +99,10 @@ type Props = Readonly<{
   accountId: string
   employeeId: string
   procedure: string | undefined
+  /** 申請番号から読んだ申請と判断。読めなければその失敗、承認の要らない変更なら null。 */
+  submission: SubmissionEvidence | ApplicationError | null
   /** 引き渡す従業員が従業員台帳にいるか。引き渡しのほかの操作では使わない。 */
   isHandoverEmployeeKnown: boolean
-  at: Date
 }>
 
 /**
@@ -123,7 +124,7 @@ export class RecordApplication {
       "employeeId",
       "procedure",
       "isHandoverEmployeeKnown",
-      "at",
+      "submission",
     ])
 
     const loaded = await this.deps.applicationsRepository.load(props.id, props.key)
@@ -151,27 +152,25 @@ export class RecordApplication {
       return new ForbiddenError("recruitment_selector_required")
     }
 
-    const authorization =
+    const approval =
       props.change.type === "offered" && loaded.latest?.proposed_by && loaded.recordedAt
-        ? await this.deps.approval.execute({
-            number: props.change.application_number,
+        ? ApprovedSubmission.verify({
+            submission: props.submission,
             author: loaded.latest.proposed_by,
             submittedAt: loaded.recordedAt,
-            accountId: props.accountId,
             procedure: props.procedure,
-            at: props.at,
           })
         : null
 
-    if (authorization instanceof UnavailableError) {
+    if (approval instanceof UnavailableError) {
       return new UnavailableError("recruitment_approval_unavailable", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
-    if (authorization instanceof ApplicationError) {
+    if (approval instanceof ApplicationError) {
       return new ConflictError("recruitment_offer_approval_invalid", undefined, {
-        cause: authorization,
+        cause: approval,
       })
     }
 
@@ -180,7 +179,7 @@ export class RecordApplication {
       employeeId: props.employeeId,
       posting: posting.latest,
       shown: posting.shown,
-      approval: authorization?.approval ?? null,
+      approval,
     })
 
     if (application instanceof ApplicationError) {

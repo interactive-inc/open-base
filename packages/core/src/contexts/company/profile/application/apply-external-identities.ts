@@ -5,7 +5,7 @@ import {
   ExternalIdentityImportEntity,
   type ExternalIdentityImportInput,
 } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
-import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
+import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/domain/values/system-machine-operation-actor.value"
 
 type Failure =
   | Readonly<{

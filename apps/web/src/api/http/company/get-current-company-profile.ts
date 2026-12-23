@@ -1,4 +1,4 @@
-import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-profile-snapshot.adapter"
+import { ReadEmployeeProfileSnapshot } from "@open-base/core/company/workforce/interface/queries/read-employee-profile-snapshot"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
@@ -48,7 +48,7 @@ export class GetCurrentCompanyProfile {
       throw new InternalError("failed to resolve company date", { cause: effectiveOn })
     }
 
-    const profile = await new EmployeeProfileSnapshotAdapter(this.c).find({
+    const profile = await new ReadEmployeeProfileSnapshot(this.c).execute({
       employeeId: employee.id,
       effectiveOn,
     })

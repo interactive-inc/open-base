@@ -1,13 +1,8 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  fakeWriteEffect,
-  repositoryFake,
-  unitContext,
-} from "@open-base/core/lib/database/context.test-support"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
 import { expect, test } from "vitest"
 import { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
-import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { RecordJournalEntry } from "@open-base/core/accounting/journal/application/record-journal-entry"
 import {
   type JournalEntrySnapshot,
@@ -15,20 +10,18 @@ import {
 } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import {
-  approvalFor,
+  submissionFor,
   approver,
   chart,
   draftOf,
   preparer,
 } from "@open-base/core/accounting/journal/test/journal.test-support"
 
-/** 承認の照合が返す文。ユースケースは使わない。 */
-const unusedGuard = fakeWriteEffect({ kind: "approval-guard" })
 const recordedAt = "2027-04-10T00:00:00Z"
 const inputs = {
   accountId: preparer,
   procedure: "journal_review@1",
-  at: new Date("2027-04-12T00:00:00Z"),
+  submission: null,
   isCounterpartyCurrent: true,
 }
 
@@ -58,21 +51,11 @@ function fake(
 function preparation(
   state: {
     tax?: ConflictError
-    approval?: ReturnType<typeof approvalFor>
     closed?: boolean
   } = {},
 ) {
   const calls: unknown[][] = []
   const prepare = {
-    approval: repositoryFake(VerifyApprovedSubmission, {
-      execute: async (props) => {
-        calls.push(["authorize", props.number, props.author, props.submittedAt])
-        if (!state.approval) {
-          throw new Error("unexpected authorization")
-        }
-        return { approval: state.approval, guard: unusedGuard }
-      },
-    }),
     journalEntryReferenceAdapter: repositoryFake(JournalEntryReferenceAdapter, {
       execute: async (props) => {
         calls.push(["reference", props.entry.change.type])
@@ -210,13 +193,12 @@ test("税額を計算できない下書きは保存しない", async () => {
 test("計上は下書きを記録した人と時刻で承認を確かめる", async () => {
   const draft = draftSnapshot()
   const { store, saved } = fake({ latest: draft })
-  const { prepare, calls } = preparation({
-    approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!),
-  })
+  const { prepare, calls } = preparation()
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...postingOf(draft),
       ...inputs,
+      submission: submissionFor(JournalEntryEntity.approvalPayloadOf(draft)!),
       accountId: approver,
       key: crypto.randomUUID(),
     }),
@@ -224,10 +206,7 @@ test("計上は下書きを記録した人と時刻で承認を確かめる", as
     id: draft.id,
     revision: 2,
   })
-  expect(calls).toEqual([
-    ["authorize", 7, preparer, recordedAt],
-    ["reference", "posted"],
-  ])
+  expect(calls).toEqual([["reference", "posted"]])
   expect(saved[0]!.entry.toSnapshot()).toMatchObject({
     status: "posted",
     prepared_by: preparer,
@@ -239,12 +218,12 @@ test("締めた期間の日付の仕訳は計上しない", async () => {
   const { store, saved } = fake({ latest: draft })
   const { prepare } = preparation({
     closed: true,
-    approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!),
   })
   expect(
     await new RecordJournalEntry(unitContext, { ...store, ...prepare }).execute({
       ...postingOf(draft),
       ...inputs,
+      submission: submissionFor(JournalEntryEntity.approvalPayloadOf(draft)!),
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_period_closed" })

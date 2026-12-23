@@ -8,7 +8,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { parseFixedAssetApprovalThreshold } from "@/api/http/accounting/parse-fixed-asset-approval-threshold"
 import { readFixedAssetJournal } from "@/api/http/accounting/read-fixed-asset-journal"
 import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
@@ -74,14 +74,16 @@ export const POST = factory.createHandlers(
     const fixedAssetRepository = new FixedAssetRepository(context)
     const recordFixedAsset = new RecordFixedAsset(context, {
       fixedAssetRepository,
-      approval: new VerifyRequestApproval(c),
     })
     const result = await recordFixedAsset.execute({
       ...command,
       key: key.data,
       accountId: actor.accountId,
       procedure: c.env.FIXED_ASSET_APPROVAL_PROCEDURE,
-      at: actor.now,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.FIXED_ASSET_APPROVAL_PROCEDURE,
+      }),
       thresholdYen: parseFixedAssetApprovalThreshold(c.env.FIXED_ASSET_APPROVAL_THRESHOLD_YEN),
       isOrganizationUnitActive:
         unit !== null &&

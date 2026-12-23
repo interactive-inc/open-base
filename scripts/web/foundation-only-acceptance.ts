@@ -6,7 +6,6 @@ import { Hono } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { CompletePasskeyEnrollment } from "@open-base/core/system/identity/application/complete-passkey-enrollment"
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { ReadAccountTokenVersion } from "@open-base/core/system/identity/interface/queries/read-account-token-version"
@@ -86,7 +85,6 @@ async function enrollPasskey(env: Env, enrollmentToken: string): Promise<string 
   const context = createContext(env.DB as D1Database)
   const enrolled = await new CompletePasskeyEnrollment(context, {
     enrollments: new SystemPasskeyEnrollmentAdapter(context),
-    auditWriter: new SystemAuditWriter(context),
   }).execute({ token: enrollmentToken, now: new Date() })
   if (enrolled instanceof Error) {
     throw enrolled

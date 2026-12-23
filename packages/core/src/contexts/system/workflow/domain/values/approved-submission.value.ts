@@ -1,12 +1,5 @@
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-
-type Decision = {
-  taskKey: string
-  round: number
-  action: string
-  actorAccountId: string
-  representedAccountId: string
-}
+import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
+import type { SubmissionEvidence } from "@open-base/core/system/workflow/domain/values/submission-evidence.value"
 
 type Props = Readonly<{ number: number; body: string }>
 
@@ -19,34 +12,54 @@ export class ApprovedSubmission {
     this.body = props.body
     Object.freeze(this)
   }
-  static verify(input: {
-    proposal: SystemProposalView
-    decisions: readonly Decision[]
-    procedure: string
-    author: string
-    submittedAt: string
-  }) {
-    if (
-      !input.procedure ||
-      input.proposal.status !== "approved" ||
-      input.proposal.lastTaskOutcome !== "approved" ||
-      input.proposal.createdByAccountId !== input.author ||
-      !(input.proposal.createdAt.getTime() >= Date.parse(input.submittedAt)) ||
-      input.procedure !== `${input.proposal.procedureKey}@${input.proposal.procedureRevision}` ||
-      !input.decisions.some(
-        (d) =>
-          d.taskKey === input.proposal.lastTaskKey &&
-          d.round === input.proposal.lastTaskRound &&
-          d.action === "approve" &&
-          d.actorAccountId !== input.author &&
-          d.representedAccountId !== input.author,
-      )
-    ) {
-      return null
+
+  /**
+   * 手続き（`<key>@<revision>`）、申請した人、業務の版を記録した時刻より後の申請、申請した人とも代理とも異なる人の
+   * 最終の承認を確かめる。手続きが無ければ `approval_unavailable`、承認として使えなければ `approval_invalid` を返す。
+   */
+  static verify(
+    props: Readonly<{
+      submission: SubmissionEvidence | ApplicationError | null
+      procedure: string | undefined
+      author: string
+      submittedAt: string
+    }>,
+  ): ApprovedSubmission | ApplicationError {
+    if (!props.procedure) {
+      return new UnavailableError("approval_unavailable")
     }
 
-    return new ApprovedSubmission({ number: input.proposal.number, body: input.proposal.bodyJson })
+    if (props.submission instanceof ApplicationError) {
+      return props.submission
+    }
+
+    if (props.submission === null) {
+      return new ConflictError("approval_invalid")
+    }
+
+    const proposal = props.submission.proposal
+
+    if (
+      proposal.status !== "approved" ||
+      proposal.lastTaskOutcome !== "approved" ||
+      proposal.createdByAccountId !== props.author ||
+      !(proposal.createdAt.getTime() >= Date.parse(props.submittedAt)) ||
+      props.procedure !== `${proposal.procedureKey}@${proposal.procedureRevision}` ||
+      !props.submission.decisions.some(
+        (decision) =>
+          decision.taskKey === proposal.lastTaskKey &&
+          decision.round === proposal.lastTaskRound &&
+          decision.action === "approve" &&
+          decision.actorAccountId !== props.author &&
+          decision.representedAccountId !== props.author,
+      )
+    ) {
+      return new ConflictError("approval_invalid")
+    }
+
+    return new ApprovedSubmission({ number: proposal.number, body: proposal.bodyJson })
   }
+
   matches(number: number | undefined, payload: Readonly<Record<string, string | number>>) {
     if (this.number !== number) {
       return false

@@ -1,6 +1,6 @@
 import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -48,22 +48,28 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("regulation:write", "regulation:read")
-    const today = c.var.businessDateOf(actor.now.toISOString())
+    const isRenewalOwnerActive =
+      command.renewal === null ||
+      (await c.var.employees.allActiveOn(
+        [command.renewal.owner_employee_id],
+        c.var.businessDateOf(actor.now.toISOString()),
+      ))
 
     const context = withRevisionAccess(c, actor)
     const regulationsRepository = new RegulationRepository(context)
     const recordRegulation = new RecordRegulation(context, {
       regulationsRepository,
-      approval: new VerifyRequestApproval(c),
-      employees: c.var.employees,
     })
     const result = await recordRegulation.execute({
       ...command,
       key: key.data,
       accountId: actor.accountId,
       procedure: c.env.REGULATION_APPROVAL_PROCEDURE,
-      today,
-      at: actor.now,
+      submission: await readRequestSubmission(c, {
+        number: "application_number" in command.change ? command.change.application_number : null,
+        procedure: c.env.REGULATION_APPROVAL_PROCEDURE,
+      }),
+      isRenewalOwnerActive,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

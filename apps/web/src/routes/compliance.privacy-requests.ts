@@ -8,7 +8,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { readRequestSubmission } from "@/api/http/read-request-submission"
 import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { RecordPrivacyRequest } from "@open-base/core/compliance/privacy/application/record-privacy-request"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
@@ -75,15 +75,17 @@ export const POST = factory.createHandlers(
     const requestsRepository = new PrivacyRequestRepository(context)
     const recordPrivacyRequest = new RecordPrivacyRequest(context, {
       requestsRepository,
-      approval: new VerifyRequestApproval(c),
     })
     const result = await recordPrivacyRequest.execute({
       ...command,
       key: key.data,
       now: actor.now,
       decidedByHuman: c.var.resolveOperationPrincipal() === "human",
-      accountId: actor.accountId,
       procedure: c.env.PRIVACY_REQUEST_APPROVAL_PROCEDURE,
+      submission: await readRequestSubmission(c, {
+        number: command.response?.application_number ?? null,
+        procedure: c.env.PRIVACY_REQUEST_APPROVAL_PROCEDURE,
+      }),
       isRequesterPersonKnown,
       isRequesterEmployeeKnown,
     })

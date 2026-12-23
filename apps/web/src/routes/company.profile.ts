@@ -1,11 +1,10 @@
 /** /company/profile */
-import { CompanyProfileChangeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/company-profile-change.repository"
-import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
-import { CreateCompanyProfile } from "@open-base/core/company/workforce/application/create-company-profile"
-import { DeleteCompanyProfile } from "@open-base/core/company/workforce/application/delete-company-profile"
-import { UpdateCompanyProfile } from "@open-base/core/company/workforce/application/update-company-profile"
+import { CreateCompanyProfile } from "@open-base/core/company/change/application/create-company-profile"
+import { DeleteCompanyProfile } from "@open-base/core/company/change/application/delete-company-profile"
+import { UpdateCompanyProfile } from "@open-base/core/company/change/application/update-company-profile"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -287,11 +286,9 @@ export const POST = companyFactory.createHandlers(
         attributes: resource.attributes as CompanyJsonObject,
       })),
     }
-    const companyProfileChangeRepository = new CompanyProfileChangeRepository(c)
-    const companyRevisionRepository = new OpenCompanyRevisions(c)
+    const companyChangeRepository = new CompanyChangeRepository(c)
     const applicationContext = {
-      companyProfileChangeRepository,
-      companyRevisionRepository,
+      companyChangeRepository,
     }
     let operation: CreateCompanyProfile | UpdateCompanyProfile | DeleteCompanyProfile | null = null
     if (

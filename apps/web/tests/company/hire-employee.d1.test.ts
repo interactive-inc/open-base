@@ -1,9 +1,5 @@
-import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
-import { InitialAccountProfile } from "@open-base/core/company/profile/interface/operations/initial-account-profile"
-import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
-import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { expect, test } from "vitest"
@@ -101,21 +97,13 @@ async function createRegisteredContext() {
     env: { ...execution.env, COMPANY_TIME_ZONE: "Asia/Tokyo", NOW: now.toISOString() },
     var: execution.var,
   }
-  const employees = new CompanyEmployeeDirectory(context)
   const completion = new PersonnelActionCompletionAdapter(context)
   const persistence = new PersonnelActionPersistenceAdapter(context)
-  const profile = new InitialAccountProfile(context)
-  const provisioning = new SystemAccountProvisioning(context)
-  const enrollment = new SystemPasskeyEnrollment(context)
   const hireEmployee = new HireEmployee(context, {
     completedRegistration: new FindCompletedEmployeeRegistrationAdapter(context),
-    employees,
     completion,
     persistence,
     registration: new EmployeeRegistrationAdapter(context),
-    profile,
-    provisioning,
-    enrollment,
   })
   const register = () =>
     hireEmployee.execute({

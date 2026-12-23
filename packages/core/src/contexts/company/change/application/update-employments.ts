@@ -1,0 +1,59 @@
+import type { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
+import { omitKeys } from "@open-base/core/lib/utils"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { EmploymentChangeEntity } from "@open-base/core/company/change/domain/entities/employment-change.entity"
+import { type CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
+import {
+  CompanyResourceValidationError,
+  CompanyForbiddenError,
+} from "@open-base/core/company/kernel/domain/errors"
+import type { EmploymentActor } from "@open-base/core/company/employment/domain/values/employment-actor.value"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
+
+type Result =
+  | CompanyResourceWriteResult
+  | Readonly<{ kind: "forbidden" }>
+  | Readonly<{ kind: "invalid"; error: CompanyResourceValidationError }>
+
+type Deps = Readonly<{
+  companyChangeRepository: CompanyChangeRepository
+}>
+
+type Props = Readonly<{
+  reason: string
+  commandId: string
+  expectedRevision: number
+  recordedAt: number
+  evidenceReferences?: CompanyChangeInput["evidenceReferences"]
+  corrections?: CompanyChangeInput["corrections"]
+  resources: CompanyChangeInput["resources"]
+  actor: EmploymentActor
+}>
+
+/** 雇用契約を更新する。 */
+export class UpdateEmployments {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props): Promise<Result> {
+    const aggregate = EmploymentChangeEntity.plan("update", props.actor, omitKeys(props, ["actor"]))
+
+    if (aggregate instanceof CompanyForbiddenError) {
+      return { kind: "forbidden" }
+    }
+
+    if (aggregate instanceof Error) {
+      return { kind: "invalid", error: aggregate }
+    }
+
+    try {
+      return await this.deps.companyChangeRepository.save(aggregate)
+    } catch (cause) {
+      return { kind: "unavailable", cause }
+    }
+  }
+}
