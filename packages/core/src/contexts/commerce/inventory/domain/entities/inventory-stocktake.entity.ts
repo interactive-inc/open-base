@@ -73,6 +73,11 @@ export class InventoryStocktakeEntity {
       return new ConflictError("inventory_stocktake_identity_fixed")
     }
 
+    // 差異の調整は記録済みの棚卸を指すので、数えている途中の版を先に残す。
+    if (!previous && next.status === "fixed") {
+      return new ConflictError("inventory_stocktake_first_revision_invalid")
+    }
+
     if (previous?.status === "fixed" && next.status !== "fixed") {
       return new ConflictError("inventory_stocktake_fixed")
     }

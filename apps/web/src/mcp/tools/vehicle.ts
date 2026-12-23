@@ -1,0 +1,51 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { segment } from "@/mcp/lib/segment"
+import { apiRequest } from "@/mcp/lib/api-request"
+import { vehicleInputSchema } from "@/api/http/asset/vehicle-input"
+
+/** 社用車の台帳。車検や保険が有効かを判定せず、使用を止めない。 */
+export function registerVehicleTools(server: McpServer) {
+  server.tool(
+    "vehicle_records",
+    "List company vehicles with their registration number, kind, capacity, home base, holding, status and the expiry dates of the inspection and insurances. Expiry dates are recorded facts; this tool does not judge whether a vehicle may be used. Set history with an ID to read every version.",
+    {
+      id: z.uuid().optional(),
+      search: z.string().trim().min(1).max(200).optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/asset/vehicles", { query })),
+  )
+  server.tool(
+    "vehicle_save",
+    "Register or amend a company vehicle only with explicit user intent. Expected revision 0 registers it. The kind cannot change after registration, two vehicles not disposed of cannot share a registration number, and a disposed vehicle accepts no more versions. A leased or other vehicle needs a holding reference. The reason is optional. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: vehicleInputSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/asset/vehicles", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "vehicle_delete",
+    "Delete a company vehicle with all its versions only with explicit user intent. A vehicle that any alcohol check or driving log refers to is refused; record it as disposed instead. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`/asset/vehicles/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
+      ),
+  )
+}

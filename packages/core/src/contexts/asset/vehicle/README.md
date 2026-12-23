@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapplicationとrepositoryを組み立てて使う。削除の `application/delete-vehicle` は、運転の記録が車両を指しているかを入口が読んで渡す `isReferenced` を受け取る。
+HTTPは `/api/asset/vehicles`、MCPは `vehicle_` で始まるツールから使う。CLIのコマンドはまだ無い。削除の `application/delete-vehicle` は、運転の記録が車両を指しているかを入口が読んで渡す `isReferenced` を受け取る。
 
 ## 記録
 

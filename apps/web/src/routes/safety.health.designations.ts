@@ -1,0 +1,84 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { zValidator } from "@hono/zod-validator"
+import { factory } from "@/api/http/factory"
+import { HTTPException } from "hono/http-exception"
+import { z } from "zod"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { catalogQueryShape } from "@/api/http/catalog-query.schema"
+import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
+import { healthDesignationInputSchema } from "@/api/http/safety/health-input"
+import { isEmployeeActiveWithAccount } from "@/api/http/safety/is-employee-active-with-account"
+import { requireHealthManager } from "@/api/http/safety/require-health-manager"
+import { RecordHealthDesignation } from "@open-base/core/safety/health/application/record-health-designation"
+import { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
+
+const querySchema = z
+  .strictObject({
+    id: catalogQueryShape.id,
+    status: z.enum(["proposed", "withdrawn", "designated", "released"]).optional(),
+    history: catalogQueryShape.history,
+    offset: catalogQueryShape.offset,
+    limit: catalogQueryShape.limit,
+  })
+  .refine((query) => !query.history || query.id !== undefined)
+
+// @authorization permission - 在籍と指定の参照権限を検査し、指定の版を記録した人と時刻とともに返し、案の版には申請に回す本文を添え、健康の記録は含めない
+export const GET = factory.createHandlers(
+  verifyBearer,
+  zValidator("query", querySchema),
+  async (c) => {
+    const actor = await requireHealthManager(c, "health:designation:read")
+    const context = withRevisionAccess(c, actor)
+    const healthDesignationRepository = new HealthDesignationRepository(context)
+    const query = c.req.valid("query")
+    const data = await healthDesignationRepository.list(query)
+    return c.json({
+      data,
+      next_offset: data.length === query.limit ? query.offset + query.limit : null,
+    })
+  },
+)
+
+// @authorization permission - 在籍と指定の変更権限を検査して人の本人だけが案と取り下げと解除を書き、指定はSystemの申請で案を書いた人とも代理とも異なる人の承認を確かめ、受諾は権限ではなく指定された本人であることで許す
+export const POST = factory.createHandlers(
+  verifyBearer,
+  zValidator("json", healthDesignationInputSchema),
+  async (c) => {
+    const command = c.req.valid("json")
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
+    const actor = await requireHealthManager(
+      c,
+      command.change.type === "acknowledged" ? "acknowledge" : "health:designation:write",
+    )
+    const context = withRevisionAccess(c, actor)
+    const healthDesignationRepository = new HealthDesignationRepository(context)
+    const recordHealthDesignation = new RecordHealthDesignation(context, {
+      designationsRepository: healthDesignationRepository,
+      approval: new VerifyRequestApproval(c),
+    })
+    const result = await recordHealthDesignation.execute({
+      ...command,
+      key: key.data,
+      today: actor.today,
+      actorEmployeeId: actor.employeeId ?? "",
+      decidedByHuman: actor.human,
+      isEmployeeActiveWithAccount: await isEmployeeActiveWithAccount(
+        c,
+        command.employee_id,
+        actor.today,
+      ),
+      accountId: actor.accountId,
+      at: actor.now,
+      procedure: c.env.HEALTH_DESIGNATION_APPROVAL_PROCEDURE,
+    })
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
+    return c.json(result)
+  },
+)

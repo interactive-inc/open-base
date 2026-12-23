@@ -66,6 +66,12 @@ const fieldsOf = {
     "whistleblowing_designation_revision",
     "whistleblowing_terms",
   ],
+  health_review: [
+    "health_action",
+    "health_designation_id",
+    "health_designation_revision",
+    "health_terms",
+  ],
   // 個人データの消去の申請は、Systemが固定した本文を使い、入力の項目を持たない。
   privacy_erasure: [],
 } as const
@@ -86,6 +92,7 @@ export async function prepareReview(
     | "regulation_review"
     | "privacy_review"
     | "whistleblowing_review"
+    | "health_review"
     | "privacy_erasure",
 ) {
   const employees = await new RevisionFixture({ database: fixture.database }).findMany({

@@ -11,6 +11,12 @@ import { invoiceCases } from "@/mcp/tests/cases/invoice"
 import { expenseCases } from "@/mcp/tests/cases/expense"
 import { announcementCases } from "@/mcp/tests/cases/announcement"
 import { licenseCases } from "@/mcp/tests/cases/license"
+import { vehicleCases } from "@/mcp/tests/cases/vehicle"
+import { inventoryCases } from "@/mcp/tests/cases/inventory"
+import { drivingCases } from "@/mcp/tests/cases/driving"
+import { committeeCases } from "@/mcp/tests/cases/committee"
+import { accidentCases } from "@/mcp/tests/cases/accident"
+import { healthCases } from "@/mcp/tests/cases/health"
 import { objectiveCases } from "@/mcp/tests/cases/objective"
 import { targetCases } from "@/mcp/tests/cases/target"
 import { budgetCases } from "@/mcp/tests/cases/budget"
@@ -103,6 +109,12 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       expenseCases,
       announcementCases,
       licenseCases,
+      vehicleCases,
+      inventoryCases,
+      drivingCases,
+      committeeCases,
+      accidentCases,
+      healthCases,
       objectiveCases,
       targetCases,
       budgetCases,

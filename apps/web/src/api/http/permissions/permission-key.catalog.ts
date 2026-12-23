@@ -22,6 +22,12 @@ import { SHIFT_PERMISSION_KEYS } from "@open-base/core/attendance/shift/permissi
 import { EQUIPMENT_PERMISSION_KEYS } from "@open-base/core/asset/equipment/permissions"
 import { BOOKING_PERMISSION_KEYS } from "@open-base/core/asset/booking/permissions"
 import { LICENSE_PERMISSION_KEYS } from "@open-base/core/asset/license/permissions"
+import { VEHICLE_PERMISSION_KEYS } from "@open-base/core/asset/vehicle/permissions"
+import { INVENTORY_PERMISSION_KEYS } from "@open-base/core/commerce/inventory/permissions"
+import { DRIVING_PERMISSION_KEYS } from "@open-base/core/safety/driving/permissions"
+import { COMMITTEE_PERMISSION_KEYS } from "@open-base/core/safety/committee/permissions"
+import { ACCIDENT_PERMISSION_KEYS } from "@open-base/core/safety/accident/permissions"
+import { HEALTH_PERMISSION_KEYS } from "@open-base/core/safety/health/permissions"
 import { OBJECTIVE_PERMISSION_KEYS } from "@open-base/core/goal/objective/permissions"
 import { RECOGNITION_PERMISSION_KEYS } from "@open-base/core/talent/recognition/permissions"
 import { RECRUITMENT_PERMISSION_KEYS } from "@open-base/core/talent/recruitment/permissions"
@@ -77,6 +83,12 @@ const PERMISSION_KEYS = [
   ...EQUIPMENT_PERMISSION_KEYS,
   ...BOOKING_PERMISSION_KEYS,
   ...LICENSE_PERMISSION_KEYS,
+  ...VEHICLE_PERMISSION_KEYS,
+  ...INVENTORY_PERMISSION_KEYS,
+  ...DRIVING_PERMISSION_KEYS,
+  ...COMMITTEE_PERMISSION_KEYS,
+  ...ACCIDENT_PERMISSION_KEYS,
+  ...HEALTH_PERMISSION_KEYS,
   ...OBJECTIVE_PERMISSION_KEYS,
   ...RECOGNITION_PERMISSION_KEYS,
   ...RECRUITMENT_PERMISSION_KEYS,

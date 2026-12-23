@@ -22,6 +22,12 @@ import { SHIFT_PERMISSION_ENTRIES } from "@open-base/core/attendance/shift/permi
 import { EQUIPMENT_PERMISSION_ENTRIES } from "@open-base/core/asset/equipment/permissions"
 import { BOOKING_PERMISSION_ENTRIES } from "@open-base/core/asset/booking/permissions"
 import { LICENSE_PERMISSION_ENTRIES } from "@open-base/core/asset/license/permissions"
+import { VEHICLE_PERMISSION_ENTRIES } from "@open-base/core/asset/vehicle/permissions"
+import { INVENTORY_PERMISSION_ENTRIES } from "@open-base/core/commerce/inventory/permissions"
+import { DRIVING_PERMISSION_ENTRIES } from "@open-base/core/safety/driving/permissions"
+import { COMMITTEE_PERMISSION_ENTRIES } from "@open-base/core/safety/committee/permissions"
+import { ACCIDENT_PERMISSION_ENTRIES } from "@open-base/core/safety/accident/permissions"
+import { HEALTH_PERMISSION_ENTRIES } from "@open-base/core/safety/health/permissions"
 import { OBJECTIVE_PERMISSION_ENTRIES } from "@open-base/core/goal/objective/permissions"
 import { RECOGNITION_PERMISSION_ENTRIES } from "@open-base/core/talent/recognition/permissions"
 import { RECRUITMENT_PERMISSION_ENTRIES } from "@open-base/core/talent/recruitment/permissions"
@@ -93,6 +99,12 @@ export const PERMISSION_CATALOG = [
   ...EQUIPMENT_PERMISSION_ENTRIES,
   ...BOOKING_PERMISSION_ENTRIES,
   ...LICENSE_PERMISSION_ENTRIES,
+  ...VEHICLE_PERMISSION_ENTRIES,
+  ...INVENTORY_PERMISSION_ENTRIES,
+  ...DRIVING_PERMISSION_ENTRIES,
+  ...COMMITTEE_PERMISSION_ENTRIES,
+  ...ACCIDENT_PERMISSION_ENTRIES,
+  ...HEALTH_PERMISSION_ENTRIES,
   ...OBJECTIVE_PERMISSION_ENTRIES,
   ...RECOGNITION_PERMISSION_ENTRIES,
   ...RECRUITMENT_PERMISSION_ENTRIES,

@@ -18,8 +18,10 @@ type Feature = Readonly<{
     | "order"
     | "organization"
     | "person"
+    | "purchase"
     | "quotation"
     | "shareholder"
+    | "vehicle"
   message: string
 }>
 

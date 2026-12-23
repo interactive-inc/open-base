@@ -23,6 +23,12 @@ import { registerInvoiceTools } from "@/mcp/tools/invoice"
 import { registerExpenseTools } from "@/mcp/tools/expense"
 import { registerAnnouncementTools } from "@/mcp/tools/announcement"
 import { registerLicenseTools } from "@/mcp/tools/license"
+import { registerVehicleTools } from "@/mcp/tools/vehicle"
+import { registerInventoryTools } from "@/mcp/tools/inventory"
+import { registerDrivingTools } from "@/mcp/tools/driving"
+import { registerCommitteeTools } from "@/mcp/tools/committee"
+import { registerAccidentTools } from "@/mcp/tools/accident"
+import { registerHealthTools } from "@/mcp/tools/health"
 import { registerObjectiveTools } from "@/mcp/tools/objective"
 import { registerTargetTools } from "@/mcp/tools/target"
 import { registerBudgetTools } from "@/mcp/tools/budget"
@@ -144,6 +150,12 @@ export function createToolServer(
   registerExpenseTools(server)
   registerAnnouncementTools(server)
   registerLicenseTools(server)
+  registerVehicleTools(server)
+  registerInventoryTools(server)
+  registerDrivingTools(server)
+  registerCommitteeTools(server)
+  registerAccidentTools(server)
+  registerHealthTools(server)
   registerObjectiveTools(server)
   registerTargetTools(server)
   registerBudgetTools(server)

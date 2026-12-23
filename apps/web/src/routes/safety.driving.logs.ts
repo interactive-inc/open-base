@@ -1,0 +1,81 @@
+import { toHttpException } from "@/lib/http/to-http-exception"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { zValidator } from "@hono/zod-validator"
+import { factory } from "@/api/http/factory"
+import { HTTPException } from "hono/http-exception"
+import { z } from "zod"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { catalogQueryShape } from "@/api/http/catalog-query.schema"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { IsVehicleRegistered } from "@open-base/core/asset/vehicle/interface/queries/is-vehicle-registered"
+import { drivingLogInputSchema } from "@/api/http/safety/driving-input"
+import { RecordDrivingLog } from "@open-base/core/safety/driving/application/record-driving-log"
+import { DrivingLogRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-log.repository"
+
+/** 記録の識別子と車両で絞る。本文では検索しない。 */
+const querySchema = z
+  .strictObject({
+    id: catalogQueryShape.id,
+    vehicle_id: z.uuid().lowercase().optional(),
+    history: catalogQueryShape.history,
+    offset: catalogQueryShape.offset,
+    limit: catalogQueryShape.limit,
+  })
+  .refine((query) => !query.history || query.id !== undefined)
+
+// @authorization permission - 在籍と安全運転の記録の参照権限を検査し、返す前に読んだ識別子と版を監査に残す
+export const GET = factory.createHandlers(
+  verifyBearer,
+  zValidator("query", querySchema),
+  async (c) => {
+    const actor = await c.var.requireEmployedActor("driving:read")
+    const context = withRevisionAccess(c, actor)
+    const drivingLogRepository = new DrivingLogRepository(context)
+    const query = c.req.valid("query")
+    const data = await drivingLogRepository.list({
+      id: query.id,
+      vehicleId: query.vehicle_id,
+      history: query.history,
+      offset: query.offset,
+      limit: query.limit,
+    })
+    return c.json({
+      data,
+      next_offset: data.length === query.limit ? query.offset + query.limit : null,
+    })
+  },
+)
+
+// @authorization permission - 在籍と安全運転の記録の変更権限を検査し、運転者が名簿にいて、車両が社用車の台帳にあることを確かめて版を足す
+export const POST = factory.createHandlers(
+  verifyBearer,
+  zValidator("json", drivingLogInputSchema),
+  async (c) => {
+    const command = c.req.valid("json")
+    const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
+    const actor = await c.var.requireEmployedActor("driving:write", "driving:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    requireReadableFeature(c, actor, { key: "vehicle", message: "vehicle_reference_forbidden" })
+    const context = withRevisionAccess(c, actor)
+    const drivingLogRepository = new DrivingLogRepository(context)
+    const recordDrivingLog = new RecordDrivingLog(context, {
+      logsRepository: drivingLogRepository,
+      isVehicleRegistered: new IsVehicleRegistered(context),
+    })
+    const result = await recordDrivingLog.execute({
+      ...command,
+      key: key.data,
+      today,
+      now: actor.now,
+      isEmployeeRegistered: await c.var.employees.exists(command.driver_employee_id),
+    })
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
+    return c.json(result)
+  },
+)

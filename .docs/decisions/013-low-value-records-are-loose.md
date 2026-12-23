@@ -40,7 +40,7 @@
 - 予約は、予約した本人が始まった後も時刻、施設、取消と予約のし直しを版で直せ、消せる。重なりは他の予約の最新の版と比べて確かめ続ける。新しい予約は未来に始める。
 - 備品と施設は、予約のどれかの版が施設を指している間は消さない。施設予約の `interface/queries/require-facility-unreferenced` を削除と同じバッチに並べる。消した管理番号は使い直せる。
 - ソフトウェアの契約は、割当のどれかの版が指している間はtriggerが消さない。割当は回収の版ごと消せ、消すと席が空く。席数と重複の確かめは残す。
-- 社用車は、酒気帯びの確認と運転の日誌のどれかの版が指している間は消さない。運転の記録は法令が保存を求めるので厳しいまま変えず、`safety/driving` の `interface/queries/require-vehicle-unreferenced` を削除と同じバッチに並べる。社用車のHTTP、CLI、MCPの入口はまだ無いので、削除もapplicationとrepositoryまで持つ。種類を変えないこと、手放した車両に版を足さないこと、登録番号の重なりは残す。
+- 社用車は、酒気帯びの確認と運転の日誌のどれかの版が指している間は消さない。運転の記録は法令が保存を求めるので厳しいまま変えず、`safety/driving` の `interface/queries/is-vehicle-referenced-by-driving` を入口が読んで削除に渡す。種類を変えないこと、手放した車両に版を足さないこと、登録番号の重なりは残す。
 - 商品・サービスは、在庫の品目、見積、受注、案件のどれかの版が指している間は消さない。各業務の `interface/queries` にある `require-offering-unreferenced-by-inventory`、`require-offering-unreferenced-by-quotations`、`require-offering-unreferenced-by-orders`、`require-offering-unreferenced-by-projects` の検査を合成側が削除と同じバッチに並べる。拡張の台帳の項目（`ext:offering`）は商品の識別子を指すが、閉じられない記録なので参照に数えず、商品を消すと読めなくなる。
 - さらに、1対1の面談（`talent/meeting`）、記名アンケート（`talent/survey`）、クライアント案件と工数（`work/project`）を緩め、予算（`accounting/budget`）、在庫（`commerce/inventory`）、知識管理（`knowledge/document`）、作業の依頼（`work/task`）は一部だけを緩めた。`0068_talent_work_records_loose.sql` が削除のtriggerを外すか、参照や確定が残るときだけ拒否するものに替え、案件、置き場、品目の版の表を作り直して理由を省けるようにする。
 - 面談とアンケートは中としていたが、業務を進めるための記録と意見の収集で、評価や人事の判断の証拠ではなく、訂正すれば済むので低に下げた。アンケートを消すと、その回答も同じバッチで消える。回答者は自分の回答を消せる。

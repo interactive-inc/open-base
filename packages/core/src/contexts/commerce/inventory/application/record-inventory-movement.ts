@@ -1,4 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import type { IsOrderConfirmed } from "@open-base/core/commerce/order/interface/queries/is-order-confirmed"
+import type { IsPurchaseReceived } from "@open-base/core/commerce/purchase/interface/queries/is-purchase-received"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
@@ -15,6 +17,8 @@ type Deps = Readonly<{
   inventoryLocationRepository: InventoryLocationRepository
   inventoryStocktakeRepository: InventoryStocktakeRepository
   inventoryEntryAdapter: InventoryEntryAdapter
+  isPurchaseReceived: IsPurchaseReceived
+  isOrderConfirmed: IsOrderConfirmed
 }>
 
 type Props = Readonly<
@@ -85,6 +89,7 @@ type Props = Readonly<
 
 /**
  * 入出庫を一件記録する。同じ冪等キーの再送は記録済みの入出庫を返し、内容が違えば拒否する。同じ識別子の入出庫は足さない。
+ * 入庫が指す購買は受領の後、出庫が指す受注は取り消していないことを確かめる。
  * 行の品目、置き場、置き場の棚卸、触れる品目と置き場の組の増減を読んで確かめ、読んだ増減の数が保存の時にも変わって
  * いないことを同じバッチで確かめる。負の在庫と締めた期間への記録はtriggerも拒む。
  */
@@ -110,6 +115,22 @@ export class RecordInventoryMovement {
 
     if (existing) {
       return new ConflictError("inventory_movement_exists")
+    }
+
+    if (
+      props.kind === "receipt" &&
+      props.purchase_id !== null &&
+      !(await this.deps.isPurchaseReceived.execute({ id: props.purchase_id }))
+    ) {
+      return new ConflictError("inventory_purchase_unavailable")
+    }
+
+    if (
+      props.kind === "issue" &&
+      props.order_id !== null &&
+      !(await this.deps.isOrderConfirmed.execute({ id: props.order_id }))
+    ) {
+      return new ConflictError("inventory_order_unavailable")
     }
 
     const projected = inventoryLedgerRules.entriesOf(props, "")

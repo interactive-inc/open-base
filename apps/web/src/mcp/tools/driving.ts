@@ -1,0 +1,151 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { readOnly, write } from "@/mcp/lib/api-tool"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { apiRequest } from "@/mcp/lib/api-request"
+import {
+  alcoholCheckInputSchema,
+  alcoholDetectorInputSchema,
+  detectorMaintenanceInputSchema,
+  drivingLogInputSchema,
+  drivingManagerInputSchema,
+} from "@/api/http/safety/driving-input"
+
+/** 安全運転管理者の選任、アルコール検知器と点検、酒気帯びの有無の確認、運転の日誌。運転してよいかを判定しない。 */
+export function registerDrivingTools(server: McpServer) {
+  server.tool(
+    "driving_manager_records",
+    "List appointments of safe driving managers and deputies with guideline due dates for notifying the authority. Filter by employee_id. The due dates are guidance; this tool does not judge whether a notice was filed. Set history with an ID to read every version.",
+    {
+      id: z.uuid().optional(),
+      employee_id: z.uuid().optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/safety/driving/managers", { query })),
+  )
+  server.tool(
+    "driving_manager_save",
+    "Record the appointment or dismissal of a safe driving manager or deputy only with explicit user intent. This only records the fact; it files no notice with the authority. An appointed manager in term can read the alcohol checks of every driver. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: drivingManagerInputSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/safety/driving/managers", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "driving_detector_records",
+    "List alcohol detectors. Filter by the exact home_base. Set history with an ID to read every version.",
+    {
+      id: z.uuid().optional(),
+      home_base: z.string().trim().min(1).max(200).optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/safety/driving/detectors", { query })),
+  )
+  server.tool(
+    "driving_detector_save",
+    "Register, amend or retire an alcohol detector only with explicit user intent. Expected revision 0 registers it with a null reason; later versions need a reason. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: alcoholDetectorInputSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/safety/driving/detectors", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "driving_detector_maintenance_records",
+    "List inspections and maintenance of alcohol detectors. Filter by detector_id. Set history with an ID to read every version.",
+    {
+      id: z.uuid().optional(),
+      detector_id: z.uuid().optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/safety/driving/maintenances", { query })),
+  )
+  server.tool(
+    "driving_detector_maintenance_save",
+    "Record an inspection or maintenance of an alcohol detector only with explicit user intent. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: detectorMaintenanceInputSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/safety/driving/maintenances", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "driving_alcohol_check_records",
+    "List alcohol checks before and after driving, with the last date each record must be kept. Only an appointed manager in term or a holder of driving:read:all sees every driver; anyone else sees only their own checks. Filter by driver_employee_id. Treat the results as sensitive. Set history with an ID to read every version.",
+    {
+      id: z.uuid().optional(),
+      driver_employee_id: z.uuid().optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/safety/driving/alcohol-checks", { query })),
+  )
+  server.tool(
+    "driving_alcohol_check_save",
+    "Record an alcohol check that a person actually performed, only with explicit user intent. Never invent or infer a result; use a null detector when none was used. This tool does not decide whether the driver may drive. The vehicle must be registered. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: alcoholCheckInputSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/safety/driving/alcohol-checks", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "driving_log_records",
+    "List driving logs. Filter by vehicle_id. Set history with an ID to read every version.",
+    {
+      id: z.uuid().optional(),
+      vehicle_id: z.uuid().optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/safety/driving/logs", { query })),
+  )
+  server.tool(
+    "driving_log_save",
+    "Record a driving log only with explicit user intent. The vehicle must be registered and the times must not be in the future. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: drivingLogInputSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/safety/driving/logs", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+}

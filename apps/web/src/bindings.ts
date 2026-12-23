@@ -107,6 +107,8 @@ export type Bindings = {
   // 記録の鍵とも別の値にする。未設定か不正なら通報の受け付けと担当者の読み書きを503で断る。
   // `wrangler secret put WHISTLEBLOWING_CONTENT_KEYS` で登録する。
   WHISTLEBLOWING_CONTENT_KEYS?: string
+  // 健康の情報の担当者を指定する案を判断する申請の手続き（`<key>@<revision>`）。未設定なら担当者を指定できない。
+  HEALTH_DESIGNATION_APPROVAL_PROCEDURE?: string
   // 健康の記録の理由、異常の所見の有無、医師の意見、就業上の措置を暗号化する鍵。形と鍵の替え方は
   // `WHISTLEBLOWING_CONTENT_KEYS` と同じで、別の値にする。`wrangler secret put HEALTH_RECORD_KEYS` で登録する。
   HEALTH_RECORD_KEYS?: string

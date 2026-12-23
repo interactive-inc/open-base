@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapplicationとrepositoryを組み立てて使う。
+HTTPは `/api/safety/committees`、MCPは `committee_` で始まるツールから使う。CLIのコマンドはまだ無い。
 
 ## 記録
 

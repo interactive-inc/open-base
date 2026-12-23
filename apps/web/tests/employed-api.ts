@@ -26,6 +26,7 @@ export async function employedApiFixture(
     | "SHAREHOLDER_CERTIFICATES_ISSUED"
     | "WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT"
     | "WHISTLEBLOWING_CONTENT_KEYS"
+    | "HEALTH_RECORD_KEYS"
   > = {},
   /** Companyの組み立て。組織の履歴を確かめた組織に役職を置く試験は、配属の試験の組み立てを渡す。 */
   company: (
@@ -81,6 +82,7 @@ export async function employedApiFixture(
         SCHEDULE_APPROVAL_PROCEDURE: procedure,
         PRIVACY_REQUEST_APPROVAL_PROCEDURE: procedure,
         WHISTLEBLOWING_DESIGNATION_APPROVAL_PROCEDURE: procedure,
+        HEALTH_DESIGNATION_APPROVAL_PROCEDURE: procedure,
         ENABLED_OPT_IN_APPS: enabled,
         JWT_SECRET: "local-test-signing-secret-value",
         AUDIT_HMAC_SECRET: "local-test-audit-secret-value",

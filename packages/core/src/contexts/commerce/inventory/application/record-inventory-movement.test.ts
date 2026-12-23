@@ -1,5 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { IsOrderConfirmed } from "@open-base/core/commerce/order/interface/queries/is-order-confirmed"
+import { IsPurchaseReceived } from "@open-base/core/commerce/purchase/interface/queries/is-purchase-received"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
@@ -43,11 +45,19 @@ function fake(
   state: {
     replay?: { snapshot: InventoryMovementCommand; revision: number }
     existing?: InventoryMovementCommand
+    purchaseReceived?: boolean
+    orderConfirmed?: boolean
   } = {},
 ) {
   const saved: Array<{ movement: InventoryMovementEntity; entryCount: number }> = []
   const reads: InventoryEntryFilter[] = []
   const context = {
+    isPurchaseReceived: repositoryFake(IsPurchaseReceived, {
+      execute: async () => state.purchaseReceived ?? true,
+    }),
+    isOrderConfirmed: repositoryFake(IsOrderConfirmed, {
+      execute: async () => state.orderConfirmed ?? true,
+    }),
     inventoryMovementRepository: repositoryFake(InventoryMovementRepository, {
       load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
       save: async (movement: InventoryMovementEntity, _key: string, entryCount: number) => {
@@ -144,6 +154,43 @@ test("負の在庫になる出庫は保存しない", async () => {
     }),
     ConflictError,
     "inventory_on_hand_negative",
+  )
+  expect(saved).toEqual([])
+})
+
+test("受領の前の購買を指す入庫と、取り消した受注を指す出庫は保存しない", async () => {
+  const item = itemOf()
+  const main = locationOf()
+  const received = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }])
+  const { context, saved } = fake(
+    ledgerOf({ items: [item], locations: [main], movements: [received] }),
+    { purchaseReceived: false, orderConfirmed: false },
+  )
+  const receipt = {
+    ...receiptOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
+    purchase_id: crypto.randomUUID(),
+  }
+  expectFailure(
+    await new RecordInventoryMovement(unitContext, context).execute({
+      today,
+      ...receipt,
+      key: "key",
+    }),
+    ConflictError,
+    "inventory_purchase_unavailable",
+  )
+  const issue = {
+    ...issueOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
+    order_id: crypto.randomUUID(),
+  }
+  expectFailure(
+    await new RecordInventoryMovement(unitContext, context).execute({
+      today,
+      ...issue,
+      key: "key",
+    }),
+    ConflictError,
+    "inventory_order_unavailable",
   )
   expect(saved).toEqual([])
 })

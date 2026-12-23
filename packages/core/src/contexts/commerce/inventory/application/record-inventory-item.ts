@@ -1,4 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
+import type { IsProductRevisionRegistered } from "@open-base/core/catalog/offering/interface/queries/is-product-revision-registered"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
@@ -8,6 +9,7 @@ import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/e
 type Deps = Readonly<{
   inventoryItemRepository: InventoryItemRepository
   inventoryEntryAdapter: InventoryEntryAdapter
+  isProductRevisionRegistered: IsProductRevisionRegistered
 }>
 
 type Props = Readonly<{
@@ -26,7 +28,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 在庫の品目の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。二つ目からの版は品目の増減を
+ * 在庫の品目の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。指す商品の版が
+ * 台帳にある物品かを確かめる。二つ目からの版は品目の増減を
  * 読んで負の在庫と取扱終了の後の入庫を確かめ、読んだ増減の数が保存の時にも変わっていないことを同じバッチで確かめる。
  */
 export class RecordInventoryItem {
@@ -51,6 +54,15 @@ export class RecordInventoryItem {
       return sameJson(replay.snapshot, command)
         ? { id: command.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
+    if (
+      !(await this.deps.isProductRevisionRegistered.execute({
+        id: command.offering.id,
+        revision: command.offering.revision,
+      }))
+    ) {
+      return new ConflictError("inventory_offering_unavailable")
     }
 
     const entries = latest

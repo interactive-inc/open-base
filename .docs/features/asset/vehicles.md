@@ -14,7 +14,7 @@ status: 一部
 decision: 要相談
 risk: 低
 enablement: opt-in
-feature_key: null
+feature_key: vehicle
 permissions:
   - vehicle:read
   - vehicle:write
@@ -29,9 +29,10 @@ reviewed: 2026-12-21
 
 会社が使う自動車と二輪の車両を一台ずつ台帳に版で残す。[[safe-driving|安全運転管理者の業務]]の酒気帯びの確認と運転の日誌は、この台帳の車両を指す。
 
-## 入口の状態
+## 使い方
 
-業務の処理、データベースの定義、migration、試験だけを持つ。HTTPの経路、CLIのコマンド、MCPのツール、危険度の宣言、機能のキーの登録はまだつないでいない。つなぐまでは、利用者からこの機能を使えない。削除もapplication（`delete-vehicle`）とrepositoryまでを持つ。
+- APIは `/api/asset/vehicles`。`DELETE` は読んだ最新の版を `expected_revision` で受け取る。
+- MCPは `vehicle_records`、`vehicle_save`、`vehicle_delete`。CLIのコマンドはまだ無い。
 
 ## 分類とcontextの名前
 
@@ -68,7 +69,7 @@ reviewed: 2026-12-21
 
 ## まだ持たないこと
 
-- HTTP、CLI、MCPの入口、危険度の宣言、機能のキーと権限の登録。
+- CLIのコマンド。
 - 満了の日の近い車両の一覧と通知。
 - 使用の本拠ごとの台数の集計。
 

@@ -202,3 +202,13 @@ test("差異の調整が後の日の在庫を負にする確定を拒む", () =>
     "inventory_on_hand_negative",
   )
 })
+
+test("数えている途中の版を残さずに、最初の版で確定することはできない", () => {
+  const { item, other, main, receipt, draft } = counted()
+  const ledger = ledgerOf({ items: [item, other], locations: [main], movements: [receipt] })
+  expectFailure(
+    InventoryStocktakeEntity.change(null, { ...fix(draft), expected_revision: 0 }, ledger),
+    ConflictError,
+    "inventory_stocktake_first_revision_invalid",
+  )
+})

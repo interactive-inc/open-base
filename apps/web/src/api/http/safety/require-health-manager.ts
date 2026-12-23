@@ -1,0 +1,21 @@
+import type { Context } from "hono"
+import type { HonoEnv } from "@/bindings"
+import { requireActiveHealthEmployee } from "@/api/http/safety/require-active-health-employee"
+
+/**
+ * 健康の情報の担当者の指定を扱う主体。在籍と権限をSystemとCompanyで確かめ、指定の版の読み書きはSystemの監査に残す。
+ * 指定の受諾は指定された本人が行い、権限を求めない（`acknowledge`）。健康の記録は読ませない。
+ */
+export async function requireHealthManager(
+  c: Context<HonoEnv>,
+  permission: "health:designation:read" | "health:designation:write" | "acknowledge",
+) {
+  const actor =
+    permission === "acknowledge"
+      ? await requireActiveHealthEmployee(c)
+      : await c.var.requireEmployedActor(permission)
+  const today = c.var.businessDateOf(actor.now.toISOString())
+  const human = c.var.resolveOperationPrincipal() === "human"
+
+  return { ...actor, today, human }
+}
