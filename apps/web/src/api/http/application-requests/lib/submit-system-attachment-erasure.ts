@@ -1,4 +1,4 @@
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -80,7 +80,7 @@ export async function submitSystemAttachmentErasure(
     ) {
       return new ConflictError("request id is already used", "erasure_request_id_conflict")
     }
-    const applicant = await new OpenCompanyEmployeeDirectory(c).findById(input.applicantId)
+    const applicant = await new CompanyEmployeeDirectory(c).findById(input.applicantId)
     if (applicant instanceof Error || applicant === null) {
       return new UnexpectedError("failed to find applicant", {
         cause: applicant instanceof Error ? applicant : undefined,

@@ -1,6 +1,6 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
+import { IssueSystemSession } from "@open-base/core/system/identity/interface/operations/issue-system-session"
 import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
 import { RevokeSystemSession } from "@open-base/core/system/identity/application/auth/revoke-system-session"
 import { RotateSystemSession } from "@open-base/core/system/identity/application/auth/rotate-system-session"
@@ -8,8 +8,8 @@ import { zAccountId } from "@open-base/core/system/identity/lib/authentication/a
 import { zSessionFamilyId } from "@open-base/core/system/identity/lib/authentication/session-family-id"
 import { zSessionId } from "@open-base/core/system/identity/lib/authentication/session-id"
 import { zSessionTokenHash } from "@open-base/core/system/identity/lib/authentication/session-token-hash"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
 import { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
@@ -89,7 +89,7 @@ function createIssueSystemSession(
   maxLifetimeMilliseconds = sessionMaxLifetimeMilliseconds,
 ) {
   const application = new IssueSystemSession(createContext(fixture.database), {
-    accountRepository: new SystemAccountRepository(createContext(fixture.database)),
+    accountRepository: new SystemAccountDirectory(createContext(fixture.database)),
     sessionRepository: new SystemSessionRepository(createContext(fixture.database)),
     materialService,
     accessTokenIssuer,
@@ -111,11 +111,9 @@ function createRotateSystemSession(
   maxLifetimeMilliseconds = sessionMaxLifetimeMilliseconds,
 ) {
   const application = new RotateSystemSession(createContext(fixture.database), {
-    accountRepository: new SystemAccountRepository(createContext(fixture.database)),
+    accountRepository: new SystemAccountDirectory(createContext(fixture.database)),
     sessionRepository: new SystemSessionRepository(createContext(fixture.database)),
-    systemAuditEventRepository: new SystemAuditEventRepository(
-      createContext(fixture.context.env.DB),
-    ),
+    systemAuditEventRepository: new SystemAuditWriter(createContext(fixture.context.env.DB)),
     materialService,
     accessTokenIssuer,
   })

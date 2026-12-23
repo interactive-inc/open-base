@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { projectOrganizationUnit } from "@open-base/core/company/organization/lib/organization-unit-projection"
 import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import type { OrganizationResourceAdoptionEntity } from "@open-base/core/company/organization/domain/entities/organization-resource-adoption.entity"
@@ -260,7 +260,7 @@ export class OrganizationResourceAdoptionRepository {
       )
     }
 
-    const journal = new OpenCompanyResourceJournal(this.c)
+    const journal = new CompanyResourceJournal(this.c)
 
     for (const change of changes) {
       const prepared = await journal.prepare(change)

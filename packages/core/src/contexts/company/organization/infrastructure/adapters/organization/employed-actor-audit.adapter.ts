@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 export class EmployedActorAuditAdapter {
@@ -15,7 +15,7 @@ export class EmployedActorAuditAdapter {
       guards: readonly D1PreparedStatement[]
     }>,
   ) {
-    const append = new OpenAuditWriter(this.c)
+    const append = new SystemAuditWriter(this.c)
     const now = props.now
     const permission = props.permission
     const requestId = props.requestId

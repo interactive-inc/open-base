@@ -3,7 +3,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId } from "@system/test/system-test-id.test-support"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
 import { requireIssuedSystemSession } from "@system/test/require-issued-system-session.test-support"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
@@ -63,7 +63,7 @@ describe("System Audit HTTP", () => {
       return
     }
     expect(
-      await new SystemAuditEventRepository(createContext(fixture.context.env.DB)).append(seedEvent),
+      await new SystemAuditWriter(createContext(fixture.context.env.DB)).append(seedEvent),
     ).toBeUndefined()
 
     const applications = createSystemSessionApplications({
@@ -178,7 +178,7 @@ describe("System Audit HTTP", () => {
       .bind(readerAccountId, issuedAt.getTime())
       .run()
 
-    const repository = new SystemAuditEventRepository(createContext(fixture.context.env.DB))
+    const repository = new SystemAuditWriter(createContext(fixture.context.env.DB))
     const append = async (props: Readonly<{ targetId: string; occurredAt: Date }>) => {
       const event = SystemAuditEventEntity.create(crypto.randomUUID(), {
         actorAccountId: deniedAccountId,

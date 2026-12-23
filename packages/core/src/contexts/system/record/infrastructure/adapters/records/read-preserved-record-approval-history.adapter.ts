@@ -4,7 +4,7 @@ import {
   RestoreHumanAttestationSnapshotService,
 } from "@open-base/core/system/workflow/domain/services/restore-human-attestation-snapshot.service"
 import { RestoreDecisionTaskSnapshotService } from "@open-base/core/system/workflow/domain/services/restore-decision-task-snapshot.service"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import type { PreservedRecordExecutionProofValue } from "@open-base/core/system/record/domain/values/records/preserved-record-execution-proof.value"
 import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
@@ -56,7 +56,7 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
       return guard
     }
 
-    const reader = new OpenSystemProposals(this.c).withVisibility({})
+    const reader = new SystemProposals(this.c).withVisibility({})
 
     const proposal = await reader.findBySeriesVersion({
       seriesId: proof.proposalSeriesId,

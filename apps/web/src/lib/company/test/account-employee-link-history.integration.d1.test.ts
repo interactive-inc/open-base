@@ -7,7 +7,7 @@ import { Hono } from "hono"
 import { hc } from "hono/client"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
@@ -105,7 +105,7 @@ async function fixture() {
       asOf,
     })
     expect(found).toMatchObject({ ok: true, records: present ? [{ link: person }] : [] })
-    const directory = await new CompanyEmployeeDirectoryReadAdapter(
+    const directory = await new CompanyEmployeeDirectory(
       createContext(f.database),
     ).findForAccountIds([person.accountId], asOf)
     if (directory instanceof Error) {
@@ -339,7 +339,7 @@ describe("Account対応の公開履歴と会社の参照", () => {
     expect(Number((await f.post(next, "link:create", revision)).status)).toBe(200)
     expect(await f.persisted()).toBe(saved)
     expect(
-      await new CompanyEmployeeDirectoryReadAdapter(createContext(f.database)).findForAccountIds(
+      await new CompanyEmployeeDirectory(createContext(f.database)).findForAccountIds(
         [zAccountId.parse("58dc1933-304b-4601-992a-beed89f1b842")],
         CalendarDateValue.restore("2030-01-01"),
       ),

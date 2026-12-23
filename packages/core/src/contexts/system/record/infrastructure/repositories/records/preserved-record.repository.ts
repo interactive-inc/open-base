@@ -7,7 +7,7 @@ import {
   type AttachmentPreservationSnapshot,
   restoreAttachmentPreservationSnapshot,
 } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation-snapshot"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
@@ -68,7 +68,7 @@ export class PreservedRecordRepository {
         }),
       ),
       abortWhenPreviousStatementChangedNoRows(db),
-      ...new OpenAuditWriter(this.c).prepareAppend(audit),
+      ...new SystemAuditWriter(this.c).prepareAppend(audit),
       toD1Statement(
         db,
         sql`INSERT INTO system_preserved_records

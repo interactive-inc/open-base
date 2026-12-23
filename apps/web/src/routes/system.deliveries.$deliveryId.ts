@@ -2,7 +2,7 @@ import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
 import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
@@ -163,7 +163,7 @@ export const PATCH = systemFactory.createHandlers(
     if (event instanceof Error) {
       throw new SystemDeliveryUnavailableError(event)
     }
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const update = await repository.update(current, next, auditStatements)
     if (update instanceof Error) {

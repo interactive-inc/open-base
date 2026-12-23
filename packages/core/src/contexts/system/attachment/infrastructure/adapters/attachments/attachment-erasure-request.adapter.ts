@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
@@ -157,7 +157,7 @@ export class AttachmentErasureRequestAdapter {
       startGuards: [
         ...assertions,
         destruction.prepareNoOpenErasure(request.body.targetAttachmentIds),
-        ...new OpenAuditWriter(this.c).prepareAppend(audit),
+        ...new SystemAuditWriter(this.c).prepareAppend(audit),
       ],
     }
   }

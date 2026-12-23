@@ -1,9 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { OpenPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
-import { OpenSystemServiceOperationAuthorization } from "@open-base/core/system/authorization/interface/operations/open-system-service-operation-authorization"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
+import { SystemServiceOperationAuthorization } from "@open-base/core/system/authorization/interface/queries/system-service-operation-authorization"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
@@ -80,7 +80,7 @@ export class SystemManagedJobRunnerAdapter {
         return new Error("managed job Service is unavailable")
       }
 
-      const authorization = await new OpenSystemServiceOperationAuthorization(this.c).prepare({
+      const authorization = await new SystemServiceOperationAuthorization(this.c).prepare({
         accountId: options.workerAccountId,
         tokenVersion,
         sessionFamilyId: null,
@@ -118,7 +118,7 @@ export class SystemManagedJobRunnerAdapter {
     }
 
     const current = recover.job
-    const material = new OpenPrincipalSecrets()
+    const material = new SystemPrincipalSecretService()
     const rawToken = material.generateRawSecret()
 
     if (rawToken instanceof Error) {
@@ -324,6 +324,6 @@ export class SystemManagedJobRunnerAdapter {
       return event
     }
 
-    return new OpenAuditWriter(this.c).prepareAppend(event)
+    return new SystemAuditWriter(this.c).prepareAppend(event)
   }
 }

@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationReceiptsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { z } from "zod"
 import type { OrganizationProfileChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-profile-change.entity"
 import {
@@ -124,7 +124,7 @@ export class OrganizationProfileChangeRepository {
       )
     }
 
-    const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
+    const journal = await new CompanyResourceJournal(this.c).prepare(change)
 
     if (journal instanceof Error) {
       return this.unavailable(journal)

@@ -14,7 +14,7 @@ import { zAccountId } from "@open-base/core/system/identity/lib/authentication/a
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { readCompanyEmploymentStartDates } from "@/lib/company/operations/read-company-employment-start-dates"
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
 import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
@@ -247,7 +247,7 @@ async function fixture(companyActor = actor) {
         { DB: database },
       ),
     directory: (now: string) =>
-      new CompanyEmployeeDirectoryReadAdapter({
+      new CompanyEmployeeDirectory({
         ...lifecycleContext,
         var: { ...lifecycleContext.var, now: () => new Date(now) },
       }).findById(employeeId),

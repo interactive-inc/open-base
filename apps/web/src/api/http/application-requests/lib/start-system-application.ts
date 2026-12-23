@@ -1,5 +1,5 @@
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
@@ -15,9 +15,9 @@ import {
   UnprocessableError,
 } from "@open-base/core/lib/errors"
 import { validateAndNormalizeApplicationPayload } from "@/api/http/application-requests/lib/validate-system-procedure-payload"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
-import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { toProcedureApplicant } from "@/api/http/application-requests/lib/to-procedure-applicant"
 import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
 
@@ -54,7 +54,7 @@ export async function startSystemApplication(
       cause: payload,
     })
   }
-  const applicant = await new OpenCompanyEmployeeDirectory(c).findById(input.applicantId)
+  const applicant = await new CompanyEmployeeDirectory(c).findById(input.applicantId)
   if (applicant instanceof Error) {
     return new UnexpectedError("failed to find applicant", { cause: applicant })
   }
@@ -91,7 +91,7 @@ export async function startSystemApplication(
     )
   }
   const started = await new StartSystemProcedure(c, {
-    writer: new OpenSystemWorkflow(c).withGuards({
+    writer: new SystemWorkflow(c).withGuards({
       startGuards: [...(input.startGuards ?? []), ...resolvedTask.guards],
     }),
   }).execute({

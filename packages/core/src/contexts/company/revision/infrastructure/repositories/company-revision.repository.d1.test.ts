@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
@@ -124,7 +124,7 @@ test.each(["organization-reference", "employment-authority"] as const)(
             },
           }
     // 失われた旧制約の下で残った不正な履歴を直接作る。現行の業務経路には通さない。
-    const journal = await new OpenCompanyResourceJournal(createContext(database)).prepare(
+    const journal = await new CompanyResourceJournal(createContext(database)).prepare(
       command([invalid], 1),
     )
     if (journal instanceof Error) {

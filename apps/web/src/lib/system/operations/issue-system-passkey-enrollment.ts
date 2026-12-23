@@ -3,9 +3,9 @@ import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-con
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { IdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
 import {
-  SystemPasskeyEnrollmentAdapter,
+  SystemPasskeyEnrollment,
   type SystemPasskeyEnrollmentReason,
-} from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+} from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 
 /**
  * 既存のパスキーIdentityへ招待を発行する。作成直後の登録と、パスキーを失くしたときの再登録に使う。
@@ -23,7 +23,7 @@ export async function issueSystemPasskeyEnrollment(
 ): Promise<
   Readonly<{ token: string; expiresAt: Date; identityId: IdentityId }> | "no_identity" | Error
 > {
-  const enrollmentAdapter = new SystemPasskeyEnrollmentAdapter(createContext(context))
+  const enrollmentAdapter = new SystemPasskeyEnrollment(createContext(context))
   const target = await enrollmentAdapter.findTarget(input.accountId)
   if (target instanceof Error) {
     return target

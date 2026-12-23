@@ -1,5 +1,5 @@
 import { AccountSessionService } from "@open-base/core/system/identity/domain/services/account-session.service"
-import type { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import type { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { describe, expect, test } from "vitest"
@@ -9,8 +9,8 @@ const accountSessionService = new AccountSessionService()
 const accountId = zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")
 
 function repository(
-  account: Awaited<ReturnType<SystemAccountRepository["find"]>>,
-): Pick<SystemAccountRepository, "find"> {
+  account: Awaited<ReturnType<SystemAccountDirectory["find"]>>,
+): Pick<SystemAccountDirectory, "find"> {
   return { find: async () => account }
 }
 

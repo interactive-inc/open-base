@@ -3,7 +3,7 @@ import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/sy
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-machine-credential.repository"
 import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
@@ -140,7 +140,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemPrincipalUnavailableError(event)
     }
     const systemMachineCredentialRepository = new SystemMachineCredentialRepository(context)
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const creation = await systemMachineCredentialRepository.create(
       actorAccountId.data,

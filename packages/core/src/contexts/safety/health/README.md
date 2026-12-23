@@ -31,7 +31,7 @@ HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapp
 
 ## 鍵を外す手順
 
-`interface/operations/open-health-record-reseal` が、古い鍵で暗号化した版を今の鍵で暗号化し直す `reseal` と、鍵の識別子を使う版を数える `count` を公開する。HTTP、CLI、MCPの入口は持たず、合成側が配備を運用する人の本人であることを確かめて呼ぶ。一度に暗号化し直す行の上限、失敗の扱い、表の更新の拒否に狭い例外を設けた理由は、通報と相談の窓口（`compliance/whistleblowing` のREADME）と同じ。
+`interface/operations/health-record-reseal` が、古い鍵で暗号化した版を今の鍵で暗号化し直す `reseal` と、鍵の識別子を使う版を数える `count` を公開する。HTTP、CLI、MCPの入口は持たず、合成側が配備を運用する人の本人であることを確かめて呼ぶ。一度に暗号化し直す行の上限、失敗の扱い、表の更新の拒否に狭い例外を設けた理由は、通報と相談の窓口（`compliance/whistleblowing` のREADME）と同じ。
 
 - 新しい識別子の鍵を `HEALTH_RECORD_KEYS` に足し、古い鍵も残す。
 - `reseal({ fromKeyId, limit })` を、`remaining` が0になり `toKeyId` が null になるまで呼ぶ。
@@ -46,7 +46,7 @@ HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapp
 ## 保存と消去
 
 - `lib/retention/health-retention.rule` が種類ごとの保存の年数を条文とともに規則の版で持ち、`lib/retention/health-retention` が最後の版を記録した日から保存の最後の日を求める。実施の記録は期間を当てない。
-- `interface/operations/open-health-erasure` は個人情報の請求の消去から呼ばれ、保存の最後の日を過ぎた記録だけを消す。消去の行（`health_erasures`）と記録の版の削除を一つのバッチで行い、消去の行の無い削除と、期間の中の記録の消去の行はtriggerが拒否する。消した記録には版を足せない。添付の原本の消去はSystemの添付の消去に合成側が渡す。
+- `interface/operations/health-erasure` は個人情報の請求の消去から呼ばれ、保存の最後の日を過ぎた記録だけを消す。消去の行（`health_erasures`）と記録の版の削除を一つのバッチで行い、消去の行の無い削除と、期間の中の記録の消去の行はtriggerが拒否する。消した記録には版を足せない。添付の原本の消去はSystemの添付の消去に合成側が渡す。
 
 ## データベースの保護
 

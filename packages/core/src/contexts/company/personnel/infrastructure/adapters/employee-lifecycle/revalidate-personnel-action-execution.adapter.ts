@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenRevalidateCompanyProcedureExecution } from "@open-base/core/company/organization/interface/operations/open-revalidate-company-procedure-execution"
+import { RevalidateCompanyProcedureExecution } from "@open-base/core/company/organization/interface/operations/revalidate-company-procedure-execution"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import type { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
@@ -17,7 +17,7 @@ export class RevalidatePersonnelActionExecutionAdapter {
   }
 
   async prepare(input: Input): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
-    return new OpenRevalidateCompanyProcedureExecution(this.c).prepare({
+    return new RevalidateCompanyProcedureExecution(this.c).prepare({
       applicationId: input.request.applicationId,
       expectedCaseId: input.request.systemCaseId,
       expectedSeriesId: input.request.systemProposalSeriesId,

@@ -1,6 +1,6 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 
 /** System監査イベントを前後の照合文と同じD1 batchで追記する。 */
 export function appendSystemAuditEvent(
@@ -11,7 +11,7 @@ export function appendSystemAuditEvent(
     completionAssertions?: ReadonlyArray<D1PreparedStatement>
   }>,
 ): Promise<void | Error> {
-  return new SystemAuditEventRepository(createContext(input.database)).append(
+  return new SystemAuditWriter(createContext(input.database)).append(
     input.event,
     input.assertions ?? [],
     input.completionAssertions ?? [],

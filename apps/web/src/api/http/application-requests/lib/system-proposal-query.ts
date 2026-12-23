@@ -1,9 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
 
 export function systemProposalQuery(c: Context) {
-  return new OpenSystemProposals(c).withVisibility({
+  return new SystemProposals(c).withVisibility({
     visibleCompletionOperationKeys: [
       null,
       "company.personnel-action.apply",

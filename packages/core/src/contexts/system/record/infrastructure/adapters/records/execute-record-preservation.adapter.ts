@@ -2,7 +2,7 @@ import { OpenAuthorizedFinalization } from "@open-base/core/system/record/interf
 import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
 import { z } from "zod"
 import { createExecutionAuthorizationId } from "@open-base/core/system/workflow/lib/cases/execution-authorization-id"
@@ -112,7 +112,7 @@ export class ExecuteRecordPreservationAdapter {
       return new RecordPreservationExecutionError("forbidden")
     }
 
-    const proposal = await new OpenSystemProposals(this.c)
+    const proposal = await new SystemProposals(this.c)
       .withVisibility({ visibleCompletionOperationKeys: ["system.record.preserve"] })
       .findByNumber(input.number)
 

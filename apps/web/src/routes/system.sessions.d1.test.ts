@@ -1,4 +1,4 @@
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -326,7 +326,7 @@ describe("System Session HTTP の二段階認証", () => {
     const enabled = await new EnableSystemTotp(totpContext, {
       systemTotpCredentialRepository: credentials,
       rateLimit: new LoginRateLimitAdapter(totpContext),
-      systemAuditEventRepository: new SystemAuditEventRepository(totpContext),
+      systemAuditEventRepository: new SystemAuditWriter(totpContext),
     }).execute({
       accountId: zAccountId.parse(totpAccountId),
       code: enableCode,

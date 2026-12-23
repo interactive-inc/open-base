@@ -2,7 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
-import { CompanyEmploymentResourceHistoryAdapter } from "@open-base/core/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
+import { CompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/queries/company-employment-resource-history"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 /** 訂正後の雇用履歴から、指定した会社版における各雇用の開始日を一括取得する。 */
@@ -25,7 +25,7 @@ export async function readCompanyEmploymentStartDates(
   ) {
     return new Error("Invalid Company employment start date query")
   }
-  const histories = await new CompanyEmploymentResourceHistoryAdapter(
+  const histories = await new CompanyEmploymentResourceHistory(
     createContext(input.database),
   ).readMany({
     organizationId: input.organizationId,

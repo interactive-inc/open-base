@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationReceiptsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
 import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { profileChanges } from "@open-base/core/database/statements/company/profile/profile-changes"
-import { OpenPublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/open-published-initial-workforce"
+import { PublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/published-initial-workforce"
 import type { CompanyBootstrapEntity } from "@open-base/core/company/organization/domain/entities/company-bootstrap.entity"
 import {
   CompanyConflictError,
@@ -189,7 +189,7 @@ export class CompanyBootstrapRepository {
     const changeCount = 3 + command.initialResponsibilities.length
 
     // 最初の従業員と雇用は公開 resource を正本として作り、表と期間はその投影として書く。
-    const initialWorkforce = await new OpenPublishedInitialWorkforce(this.c).prepare({
+    const initialWorkforce = await new PublishedInitialWorkforce(this.c).prepare({
       employeeId,
       employmentId,
       officialName: command.employeeName,

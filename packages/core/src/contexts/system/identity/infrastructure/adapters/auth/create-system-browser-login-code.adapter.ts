@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import type { SessionFamilyId } from "@open-base/core/system/identity/lib/authentication/session-family-id"
@@ -116,7 +116,7 @@ export class CreateSystemBrowserLoginCodeAdapter {
           database,
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
-        ...new OpenAuditWriter(this.c).prepareAppend(audit),
+        ...new SystemAuditWriter(this.c).prepareAppend(audit),
       ]
 
       const results = await database.batch(statements)

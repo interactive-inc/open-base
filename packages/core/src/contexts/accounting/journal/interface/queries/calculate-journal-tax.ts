@@ -2,8 +2,8 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
 import type { JournalTaxResult } from "@open-base/core/accounting/journal/lib/journal-tax-rules"
-import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/open-tax-calculator"
-import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/open-tax-registrations"
+import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/tax-calculator"
+import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/tax-registrations"
 
 type Props = Readonly<{ entry: EntryChangeValue }>
 

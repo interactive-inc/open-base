@@ -2,11 +2,11 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import {
-  SystemPasskeyEnrollmentAdapter,
+  SystemPasskeyEnrollment,
   type SystemPasskeyEnrollmentTarget,
-} from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+} from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 import { hashSystemPasskeyEnrollmentToken } from "@open-base/core/system/identity/lib/auth/hash-system-passkey-enrollment-token"
 
 /**
@@ -22,7 +22,7 @@ export async function completeSystemPasskeyEnrollment(
     return tokenHash
   }
   const execution = createContext(context)
-  const repository = new SystemPasskeyEnrollmentAdapter(execution)
+  const repository = new SystemPasskeyEnrollment(execution)
   const target = await repository.findUsable(tokenHash, input.now)
   if (target === null || target instanceof Error) {
     return target
@@ -46,7 +46,7 @@ export async function completeSystemPasskeyEnrollment(
   const consumed = await repository.consume(
     tokenHash,
     input.now,
-    new SystemAuditEventRepository(execution).prepareAppend(event),
+    new SystemAuditWriter(execution).prepareAppend(event),
   )
   if (consumed === null || consumed instanceof Error) {
     return consumed

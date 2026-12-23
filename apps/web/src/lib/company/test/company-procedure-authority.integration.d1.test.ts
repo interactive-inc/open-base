@@ -2,12 +2,12 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { createProcedureCandidatesTestContext } from "@/lib/company/test/procedure-candidates.test-support"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
-import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -228,7 +228,7 @@ async function startNormalProcedure(step: ApplicationWorkflowStep) {
   if (other === undefined) {
     throw new Error("second reviewer missing")
   }
-  const writer = new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+  const writer = new SystemWorkflow(createContext(c.database)).withGuards({
     ...c.context,
     startGuards: resolved.guards,
   })
@@ -341,9 +341,7 @@ test("a candidate consolidated from normal and escalation selectors holds a sing
   expect(first.caseStatus).toBe("pending")
   // 段階が開いたままでも、統合した候補の二票目は保存されない。
   expect(await approve(c.reviewer.accountId)).toBeInstanceOf(Error)
-  const votes = await new SystemD1ProposalAdapter(c.context).listAttestations(
-    started.workflowCase.id,
-  )
+  const votes = await new SystemProposals(c.context).listAttestations(started.workflowCase.id)
   if (votes instanceof Error) {
     throw votes
   }

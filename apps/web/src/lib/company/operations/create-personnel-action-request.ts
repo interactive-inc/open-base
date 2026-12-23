@@ -5,7 +5,7 @@ import { ResolveCompanyProcedureTask } from "@open-base/core/company/organizatio
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 import { ResolveOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-organization-authority.adapter"
 import { FindPersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/find-personnel-action-request.adapter"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { readCompanyOrganizationLifecycleRevision } from "@/lib/company/operations/read-company-organization-lifecycle-revision"
 import { ValidatePersonnelPositionReferenceService } from "@open-base/core/company/personnel/domain/services/validate-personnel-position-reference.service"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
@@ -33,11 +33,11 @@ import { GetLifecycleState } from "@/lib/company/operations/employee-lifecycle/g
 import { createCompanySystemAuditEvent } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/create-company-system-audit-event"
 import { procedureKeySchema } from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
-import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
-import { OpenSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type CreatedPersonnelActionRequest = Readonly<{
@@ -257,7 +257,7 @@ export class CreatePersonnelActionRequest {
       return new ValidationError("申請日時が不正です", "personnel_action_invalid_transition")
     }
 
-    const directory = new OpenCompanyEmployeeDirectory(this.c)
+    const directory = new CompanyEmployeeDirectory(this.c)
 
     const employeeCode =
       action.kind === "corrected" ? action.replacementAction.employeeCode : action.employeeCode
@@ -333,9 +333,9 @@ export class CreatePersonnelActionRequest {
       return revision
     }
 
-    const procedure = await new OpenSystemProcedures(this.c)
-      .withGuards({})
-      .find(CreatePersonnelActionRequest.procedureKey)
+    const procedure = await new ReadSystemProcedure(this.c).execute({
+      key: CreatePersonnelActionRequest.procedureKey,
+    })
 
     if (procedure instanceof Error) {
       return new UnexpectedError("人事変更申請手続を取得できません", { cause: procedure })
@@ -442,7 +442,7 @@ export class CreatePersonnelActionRequest {
           })
         : null
 
-    const systemWriter = new OpenSystemWorkflow(this.c).withGuards({ startGuards: task.guards })
+    const systemWriter = new SystemWorkflow(this.c).withGuards({ startGuards: task.guards })
 
     const writer: SystemWorkflowWriter = {
       start: async (input) => {
@@ -490,7 +490,7 @@ export class CreatePersonnelActionRequest {
             ...systemStatements.slice(0, -1),
             association,
             abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
-            ...new OpenAuditWriter(this.c).prepareAppend(audit),
+            ...new SystemAuditWriter(this.c).prepareAppend(audit),
             finalNumberRead,
           ])
 

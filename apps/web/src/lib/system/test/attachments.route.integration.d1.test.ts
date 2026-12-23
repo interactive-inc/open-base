@@ -14,7 +14,7 @@ import { createSystemAttachmentTestDatabase } from "@system/test/create-system-a
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
 import { AccessTokenService } from "@open-base/core/system/identity/lib/auth/access-token-service"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@open-base/core/system/identity/lib/auth/system-access-token-profile"
 
 const now = new Date("2026-08-20T09:00:00.000Z")
@@ -396,17 +396,12 @@ describe("GET /attachments/:attachmentId", () => {
         .prepare("UPDATE system_machine_credentials SET expires_at = ?1")
         .bind(expiresAt)
         .run()
-      const append = captureMethod(SystemAuditEventRepository.prototype, "append")
+      const append = captureMethod(SystemAuditWriter.prototype, "append")
       let delayed = false
       const pending = vi
-        .spyOn(SystemAuditEventRepository.prototype, "append")
+        .spyOn(SystemAuditWriter.prototype, "append")
         .mockImplementation(
-          async function (
-            this: SystemAuditEventRepository,
-            record,
-            assertions,
-            completionAssertions,
-          ) {
+          async function (this: SystemAuditWriter, record, assertions, completionAssertions) {
             if (record.action === "attachment.read") {
               // SQLを組み立てた後、実行する前に期限をまたぐ。DBの時計は実時計のまま使う。
               expect(record.occurredAtEpochMilliseconds).toBeLessThan(expiresAt)

@@ -8,7 +8,7 @@ import {
 } from "@/lib/system/errors"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
@@ -76,7 +76,7 @@ export const POST = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemAccountUnavailableError()
     }
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const repository = new SystemAccountCatalogRepository(context)
     const creation = await repository.create(accountId.data, now, auditStatements)

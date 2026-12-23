@@ -5,11 +5,11 @@ import {
   SystemLoginCodeInvalidError,
 } from "@/lib/system/errors"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
+import { IssueSystemSession } from "@open-base/core/system/identity/interface/operations/issue-system-session"
 import { ConsumeSystemBrowserLoginCodeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/consume-system-browser-login-code.adapter"
 import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
 import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
-import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
 import { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -41,7 +41,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemLoginCodeInvalidError()
     }
 
-    const systemAccountRepository = new SystemAccountRepository(context)
+    const systemAccountRepository = new SystemAccountDirectory(context)
     const account = await systemAccountRepository.find(consumed.accountId)
     if (account instanceof Error) {
       throw new SystemBrowserLoginCodeUnavailableError()
@@ -73,7 +73,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemBrowserLoginCodeUnavailableError()
     }
 
-    const accountRepository = new SystemAccountRepository(context)
+    const accountRepository = new SystemAccountDirectory(context)
     const sessionRepository = new SystemSessionRepository(context)
     const materialService = new SystemSessionMaterialService()
     const accessTokenIssuer = new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "")

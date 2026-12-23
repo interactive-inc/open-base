@@ -1,5 +1,5 @@
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -42,7 +42,7 @@ export const GET = companyFactory.createHandlers(
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
 
     const query = context.req.valid("query")
-    const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectoryReadAdapter({
+    const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectory({
       ...c,
       env: {
         DB: context.env.DB,

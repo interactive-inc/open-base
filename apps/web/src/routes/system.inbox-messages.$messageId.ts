@@ -2,7 +2,7 @@ import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemInboxRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-inbox.repository"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import {
@@ -70,7 +70,7 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemDeliveryUnavailableError(event)
     }
     const inboxRepository = new SystemInboxRepository(context)
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const result = await inboxRepository.completeInbox(
       messageId,

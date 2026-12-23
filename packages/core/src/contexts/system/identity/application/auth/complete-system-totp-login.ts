@@ -2,7 +2,7 @@ import type { LoginRateLimitAdapter } from "@open-base/core/system/identity/infr
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 import type { SystemTotpLoginChallengeRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-login-challenge.repository"
-import type { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import {
@@ -17,7 +17,7 @@ type Deps = Readonly<{
   systemTotpCredentialRepository: SystemTotpCredentialRepository
   systemTotpLoginChallengeRepository: SystemTotpLoginChallengeRepository
   rateLimit: LoginRateLimitAdapter
-  systemAuditEventRepository: OpenAuditWriter
+  systemAuditEventRepository: SystemAuditWriter
 }>
 
 type Props = Readonly<{ challenge: string; code: string; keyMaterial: string }>

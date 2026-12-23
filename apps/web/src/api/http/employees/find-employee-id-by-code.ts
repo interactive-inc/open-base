@@ -1,4 +1,4 @@
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
@@ -7,7 +7,7 @@ export async function findEmployeeIdByCode(
   context: Context,
   employeeCode: string,
 ): Promise<EmployeeId | null> {
-  const employee = await new OpenCompanyEmployeeDirectory(context).findByCode(employeeCode)
+  const employee = await new CompanyEmployeeDirectory(context).findByCode(employeeCode)
   if (employee instanceof Error) {
     throw employee
   }

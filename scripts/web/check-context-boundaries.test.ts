@@ -46,7 +46,7 @@ test("webとscriptsはwebのsrcに無い別名でcoreを参照できない", () 
 })
 
 test("package名で書いた参照にもcore内の別名と同じ境界を適用する", () => {
-  const journal = "company/revision/interface/operations/open-company-resource-journal"
+  const journal = "company/revision/interface/operations/company-resource-journal"
   for (const specifier of ["@/contexts/" + journal, "@open-base/core/" + journal]) {
     expect(inspectImports("x.ts", `import "${specifier}"`, "company/personnel")).toContainEqual({
       file: "x.ts",

@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import {
   type AccountId,
   zAccountId,
@@ -22,7 +22,7 @@ export class ResolveActiveSystemAccountId {
       return new Error("canonical System Account ID is invalid")
     }
 
-    const account = await new OpenAccountDirectory(this.c).find(accountId.data)
+    const account = await new SystemAccountDirectory(this.c).find(accountId.data)
 
     if (account instanceof Error) {
       return new Error("failed to resolve canonical System Account", { cause: account })

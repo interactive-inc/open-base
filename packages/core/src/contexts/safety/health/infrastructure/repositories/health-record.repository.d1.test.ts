@@ -16,7 +16,7 @@ import {
 } from "@open-base/core/safety/health/test/health.test-support"
 import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
-import { HealthErasure } from "@open-base/core/safety/health/interface/operations/open-health-erasure"
+import { HealthErasure } from "@open-base/core/safety/health/interface/operations/health-erasure"
 import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"

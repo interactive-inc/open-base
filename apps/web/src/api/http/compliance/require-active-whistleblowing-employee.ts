@@ -1,11 +1,11 @@
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 
 /**
  * 権限を求めない在籍の従業員の主体。窓口の案内を読むときと、指定された本人が自分を指す指定を受諾するときに使う。
@@ -42,7 +42,7 @@ export async function requireActiveWhistleblowingEmployee(c: Context<HonoEnv>) {
     accountIds: [session.accountId],
     employeeCodes: [],
   })
-  const directory = new OpenCompanyEmployeeDirectory(c)
+  const directory = new CompanyEmployeeDirectory(c)
   const people = await directory.findForAccountIds([session.accountId])
   if (companyGuard instanceof Error || people instanceof Error) {
     throw new HTTPException(503, { message: "employment_unavailable" })
@@ -81,7 +81,7 @@ export async function requireActiveWhistleblowingEmployee(c: Context<HonoEnv>) {
       if (event instanceof Error) {
         throw new HTTPException(503, { message: "audit_unavailable" })
       }
-      const audit = new OpenAuditWriter(c)
+      const audit = new SystemAuditWriter(c)
       return audit.prepareAppend(event)
     },
   }

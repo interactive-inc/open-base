@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { SystemAccountProvisioningAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
+import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
@@ -30,7 +30,7 @@ async function fixture() {
 
 test("登録済みメールは大文字小文字を区別せず、未有効・失効済みのIdentityも重複になる", async () => {
   const context = await fixture()
-  const provisioning = new SystemAccountProvisioningAdapter(createContext(context))
+  const provisioning = new SystemAccountProvisioning(createContext(context))
   expect(await provisioning.hasRegisteredEmail("pending@example.com")).toBe(true)
   expect(await provisioning.hasRegisteredEmail("REVOKED@example.com")).toBe(true)
   expect(await provisioning.hasRegisteredEmail("missing@example.com")).toBe(false)
@@ -38,7 +38,7 @@ test("登録済みメールは大文字小文字を区別せず、未有効・�
 
 test("登録の再送はパスキー有効化前でも照合でき、別の認証方式やsubjectとは一致しない", async () => {
   const context = await fixture()
-  const provisioning = new SystemAccountProvisioningAdapter(createContext(context))
+  const provisioning = new SystemAccountProvisioning(createContext(context))
   const input = {
     accountId: "account",
     roleKey: "member",
@@ -77,7 +77,7 @@ test("登録の再送はパスキー有効化前でも照合でき、別の認�
 
 test("失効したIdentityと限定範囲・失効済みRoleは登録の一致に使わない", async () => {
   const context = await fixture()
-  const provisioning = new SystemAccountProvisioningAdapter(createContext(context))
+  const provisioning = new SystemAccountProvisioning(createContext(context))
   const input = {
     accountId: "account",
     roleKey: "member",
@@ -107,7 +107,7 @@ test("失効したIdentityと限定範囲・失効済みRoleは登録の一致�
 
 test("保存先の障害は未登録扱いにせずエラーとして返す", async () => {
   const context = { env: { DB: await createLocalD1Database({ schema: "" }) } }
-  const provisioning = new SystemAccountProvisioningAdapter(createContext(context))
+  const provisioning = new SystemAccountProvisioning(createContext(context))
   expect(await provisioning.hasRegisteredEmail("you@example.com")).toBeInstanceOf(Error)
   expect(
     await provisioning.readRegistration({

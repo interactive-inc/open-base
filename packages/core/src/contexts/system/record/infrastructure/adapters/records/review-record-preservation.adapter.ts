@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
@@ -71,7 +71,7 @@ export class ReviewRecordPreservationAdapter {
       throw new RecordPreservationReviewError("forbidden")
     }
 
-    const query = new OpenSystemProposals(this.c).withVisibility({
+    const query = new SystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
 
@@ -256,7 +256,7 @@ export class ReviewRecordPreservationAdapter {
       ...(original === null ? [] : [original.guard]),
     ]
 
-    const recorded = await new OpenAuditWriter(this.c).append(audit, guards, guards)
+    const recorded = await new SystemAuditWriter(this.c).append(audit, guards, guards)
 
     if (recorded instanceof Error) {
       throw new RecordPreservationReviewError("conflict")

@@ -11,8 +11,8 @@ import {
   SystemForbiddenError,
 } from "@/lib/system/errors"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventQueryAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditEventQuery } from "@open-base/core/system/audit/interface/queries/system-audit-event-query"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -47,7 +47,7 @@ export const GET = systemFactory.createHandlers(
     if (!Number.isSafeInteger(now.getTime())) {
       throw new SystemAuditUnavailableError()
     }
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const authorizationJson = StableSystemAuditJsonValue.create({
       required_permission_keys: [SystemFeaturePermission.AUDIT_READ.key],
     })
@@ -101,7 +101,7 @@ export const GET = systemFactory.createHandlers(
       throw new SystemAuditDisclosureHttpError(auditReadFailure(disclosure))
     }
 
-    const systemAuditEventQueryAdapter = new SystemAuditEventQueryAdapter(context)
+    const systemAuditEventQueryAdapter = new SystemAuditEventQuery(context)
     const page = await systemAuditEventQueryAdapter.list(
       {
         action: query.action ?? null,

@@ -6,7 +6,7 @@ import {
   ReviewAccessAdapter,
 } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
@@ -21,7 +21,7 @@ export class ReviewInboxAdapter {
       return access
     }
 
-    const proposals = await new OpenSystemProposals(this.c)
+    const proposals = await new SystemProposals(this.c)
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
       .list({
         creatorAccountIds: null,

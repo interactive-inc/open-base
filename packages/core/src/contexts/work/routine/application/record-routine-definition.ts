@@ -5,7 +5,7 @@ import type {
   RoutineAccess,
   WorkExecutionRepository,
 } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
-import type { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import type { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
 type Deps = Readonly<{

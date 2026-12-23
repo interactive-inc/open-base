@@ -8,7 +8,7 @@ import { SystemSessionTestContext } from "@system/test/system-session-test-conte
 import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { GET as GET_ONE, PATCH } from "@/routes/system.accounts.$accountId"
 import { GET as GET_MANY, POST } from "@/routes/system.accounts"
 import { describe, expect, vi, test } from "vitest"
@@ -228,7 +228,7 @@ describe("System AccountEntity HTTP", () => {
     ])
 
     const auditFailure = vi
-      .spyOn(SystemAuditEventRepository.prototype, "prepareAppend")
+      .spyOn(SystemAuditWriter.prototype, "prepareAppend")
       .mockImplementationOnce(() => [
         fixture.database.prepare("SELECT * FROM missing_audit_table"),
         fixture.database.prepare("SELECT 1"),

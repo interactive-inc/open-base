@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
@@ -146,7 +146,7 @@ export class CompanyOrganizationResourceJournalAdapter {
         )
       }
 
-      const journal = await new OpenCompanyResourceJournal(this.c).prepare(command)
+      const journal = await new CompanyResourceJournal(this.c).prepare(command)
 
       if (journal instanceof Error) {
         return new CompanyUnavailableError(

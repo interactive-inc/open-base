@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { z } from "zod"
@@ -131,6 +131,6 @@ export class DisclosePreservedRecordPersistenceAdapter {
       return guards
     }
 
-    return new OpenAuditWriter(this.c).append(input.audit, guards)
+    return new SystemAuditWriter(this.c).append(input.audit, guards)
   }
 }

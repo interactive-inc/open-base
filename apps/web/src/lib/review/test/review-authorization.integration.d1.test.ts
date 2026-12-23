@@ -11,7 +11,7 @@ import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastruct
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import { SystemD1ProcedureDelegationAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-procedure-delegation.adapter"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { ReviewReadAuthorityAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-read-authority.adapter"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
@@ -236,8 +236,8 @@ test.each(["detail", "history", "inbox"] as const)(
   "%sの取得中に委任が取り消されたら内容を開示しない",
   async (view) => {
     const fixture = await delegatedFixture()
-    const prototype = SystemD1ProposalAdapter.prototype
-    const query = new SystemD1ProposalAdapter(fixture.context(3))
+    const prototype = SystemProposals.prototype
+    const query = new SystemProposals(fixture.context(3))
     const original = query.findDelegation.bind(query)
     const spy = vi.spyOn(prototype, "findDelegation").mockImplementation(async (input) => {
       const delegation = await original(input)

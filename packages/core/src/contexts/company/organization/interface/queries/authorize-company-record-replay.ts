@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { RecordRetirementDecisionContext } from "@open-base/core/system/record/interface/ports/record-retirement-decision-context"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
@@ -37,7 +37,7 @@ export class AuthorizeCompanyRecordReplay {
       return new CompanyForbiddenError("判断規程がありません")
     }
 
-    const query = new OpenSystemProposals(this.c).withVisibility({})
+    const query = new SystemProposals(this.c).withVisibility({})
     const tasks = await query.listTasks(proposal.caseId)
 
     if (tasks instanceof Error) {
@@ -75,7 +75,7 @@ export class AuthorizeCompanyRecordReplay {
       return new CompanyForbiddenError("現在の判断主体を確認できません")
     }
 
-    const people = await new OpenCompanyEmployeeDirectory({
+    const people = await new CompanyEmployeeDirectory({
       env: this.c.env,
       var: { ...this.c.var, now: () => at },
     }).findForAccountIds(accounts)

@@ -4,8 +4,8 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { type ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
 import { type AttachmentPreservationSnapshot } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation-snapshot"
-import { OpenAuthorizedExecution } from "@open-base/core/system/workflow/interface/operations/open-authorized-execution"
-import { OpenAttachmentPreservation } from "@open-base/core/system/attachment/interface/operations/open-attachment-preservation"
+import { ExecuteAuthorizedCase } from "@open-base/core/system/workflow/interface/operations/execute-authorized-case"
+import { PrepareAttachmentPreservation } from "@open-base/core/system/attachment/interface/operations/prepare-attachment-preservation"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
@@ -135,9 +135,11 @@ export class FinalizePreservedRecordPersistenceAdapter {
         input.command.disclosure,
         input.policyAudit,
       ),
-      ...new OpenAttachmentPreservation(this.c)
-        .withAuthorization(options)
-        .prepareWrite(input.command.preservation, input.holdAudit),
+      ...new PrepareAttachmentPreservation(this.c).execute({
+        preservation: input.command.preservation,
+        audit: input.holdAudit,
+        assertions: options.assertions,
+      }),
       ...new PreservedRecordRepository(this.c).prepareFinalize(
         options,
         input.command.record,
@@ -166,7 +168,7 @@ export class FinalizePreservedRecordPersistenceAdapter {
       return proposal
     }
 
-    return new OpenAuthorizedExecution(this.c).execute({
+    return new ExecuteAuthorizedCase(this.c).execute({
       authorization: options.authorization,
       proposalDigest: proposal.digest.toString(),
       executedAt: new Date(record.finalizedAt),

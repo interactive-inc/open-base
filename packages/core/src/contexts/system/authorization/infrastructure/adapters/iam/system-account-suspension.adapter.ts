@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
@@ -119,7 +119,7 @@ export class SystemAccountSuspensionAdapter {
              AND permission.permission_key = 'system:admin'
          ) THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
-      ...new OpenAuditWriter(this.c).prepareAppend(auditEvent),
+      ...new SystemAuditWriter(this.c).prepareAppend(auditEvent),
     ])
   }
 }

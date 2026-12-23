@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import {
   type SystemAttestationView,
   type SystemDecisionTaskView,
@@ -39,7 +39,7 @@ export class RevalidateSystemExecutionAttestations {
         return new Error("execution evidence snapshot is missing")
       }
 
-      const query = new SystemD1ProposalAdapter(this.c)
+      const query = new SystemProposals(this.c)
       const tasks = await query.listTasks(input.caseId)
 
       if (tasks instanceof Error) {

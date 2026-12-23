@@ -1,4 +1,4 @@
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
@@ -18,7 +18,7 @@ export async function resolveCompanyAccountParticipants(
   c: Context,
   accountIds: ReadonlyArray<AccountId>,
 ): Promise<ReadonlyArray<CompanyAccountParticipant> | Error> {
-  const entries = await new OpenCompanyEmployeeDirectory(c).findForAccountIds(accountIds)
+  const entries = await new CompanyEmployeeDirectory(c).findForAccountIds(accountIds)
   if (entries instanceof Error) {
     return entries
   }

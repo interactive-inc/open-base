@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { assignmentChanges } from "@open-base/core/database/statements/company/organization/assignment-changes"
-import { OpenCompanyAssignmentResourceHistory } from "@open-base/core/company/organization/interface/operations/open-company-assignment-resource-history"
+import { CompanyAssignmentResourceHistory } from "@open-base/core/company/organization/interface/queries/company-assignment-resource-history"
 import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
@@ -197,7 +197,7 @@ export class CompanyAssignmentJournalAdapter {
       const bindings: D1PreparedStatement[] = []
 
       for (const entry of periodsByResource) {
-        const history = await new OpenCompanyAssignmentResourceHistory(this.c).read({
+        const history = await new CompanyAssignmentResourceHistory(this.c).read({
           organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
           id: entry[0],
         })

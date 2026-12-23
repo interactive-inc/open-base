@@ -21,7 +21,7 @@ import { isEmploymentEmployerReferenceInvalid } from "@open-base/core/company/pe
 import { isAbortedByGuard } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/is-aborted-by-guard"
 import { type ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
 import { type ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
-import { OpenAuthorizedExecution } from "@open-base/core/system/workflow/interface/operations/open-authorized-execution"
+import { ExecuteAuthorizedCase } from "@open-base/core/system/workflow/interface/operations/execute-authorized-case"
 import { personnelActionRequests } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
@@ -200,7 +200,7 @@ export class PersonnelActionPersistenceAdapter {
       return statements
     }
 
-    const executed = await new OpenAuthorizedExecution(this.c).execute({
+    const executed = await new ExecuteAuthorizedCase(this.c).execute({
       authorization: props.authorization,
       proposalDigest: props.proposalDigest,
       executedAt: props.executedAt,

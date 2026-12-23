@@ -7,7 +7,7 @@ import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-dat
 import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
 import { checkupOf, today } from "@open-base/core/safety/health/test/health.test-support"
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
-import { HealthRecordReseal } from "@open-base/core/safety/health/interface/operations/open-health-record-reseal"
+import { HealthRecordReseal } from "@open-base/core/safety/health/interface/operations/health-record-reseal"
 import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 

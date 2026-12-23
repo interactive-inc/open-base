@@ -2,8 +2,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
-import { OpenSystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/open-system-passkey-enrollment"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import {
   type AccountId,
@@ -93,7 +93,7 @@ export class D1SystemRootBootstrapAdapter {
 
     const enrollment =
       write.identityProvider === "passkey"
-        ? await new OpenSystemPasskeyEnrollment(this.c).prepare({
+        ? await new SystemPasskeyEnrollment(this.c).prepare({
             accountId: write.accountId,
             identityId: write.identityId,
             reason: "bootstrap",
@@ -192,7 +192,7 @@ export class D1SystemRootBootstrapAdapter {
              (singleton, completed_by_account_id, root_binding_id, completed_at)
            VALUES (1, ${write.accountId}, ${write.rootBindingId}, ${write.occurredAt.getTime()})`,
       ),
-      ...new OpenAuditWriter(this.c).prepareAppend(write.auditEvent),
+      ...new SystemAuditWriter(this.c).prepareAppend(write.auditEvent),
       ...(enrollment?.statements ?? []),
     )
 

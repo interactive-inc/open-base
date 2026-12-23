@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenAttachmentKekFingerprint } from "@open-base/core/system/attachment/interface/operations/open-attachment-kek-fingerprint"
+import { AttachmentKekFingerprint } from "@open-base/core/system/attachment/interface/queries/attachment-kek-fingerprint"
 import { z } from "zod"
 import type { SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -34,7 +34,7 @@ export class ReadRecordKeyFingerprintsAdapter {
     const rows = keyVersions.parse(results[props.assertions.length]?.results)
     const versions = rows.map((row) => row.version)
 
-    const fingerprints = await new OpenAttachmentKekFingerprint(this.c)
+    const fingerprints = await new AttachmentKekFingerprint(this.c)
       .forStorage({ env: props.env })
       .prepare(versions)
 

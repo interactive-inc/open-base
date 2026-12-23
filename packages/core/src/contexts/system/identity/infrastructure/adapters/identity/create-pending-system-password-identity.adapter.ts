@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { AuthorizeCredentialIssuance } from "@open-base/core/system/identity/interface/queries/authorize-credential-issuance"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
@@ -116,7 +116,7 @@ export class CreatePendingSystemPasswordIdentityAdapter {
         return challengeAudit
       }
 
-      const auditRepository = new OpenAuditWriter(this.c)
+      const auditRepository = new SystemAuditWriter(this.c)
 
       const authorityGuard = new AuthorizeCredentialIssuance(this.c).prepare({
         actorAccountId: actorAccountId.data,

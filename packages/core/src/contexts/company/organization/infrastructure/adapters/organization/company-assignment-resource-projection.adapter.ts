@@ -7,7 +7,7 @@ import type {
   WorkforcePeriodId,
 } from "@open-base/core/company/kernel/lib/workforce-id"
 import { CompanyAssignmentResourceTimelineValue } from "@open-base/core/company/organization/domain/values/company-assignment-resource-timeline.value"
-import { CompanyAssignmentResourceHistoryAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-assignment-resource-history.adapter"
+import { CompanyAssignmentResourceHistory } from "@open-base/core/company/organization/interface/queries/company-assignment-resource-history"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -58,9 +58,7 @@ export class CompanyAssignmentResourceProjectionAdapter {
         return new CompanyResourceValidationError("invalid_resource")
       }
 
-      const history = await new CompanyAssignmentResourceHistoryAdapter(this.c).readRevisions(
-        resource,
-      )
+      const history = await new CompanyAssignmentResourceHistory(this.c).readRevisions(resource)
 
       if (history instanceof Error) {
         return history

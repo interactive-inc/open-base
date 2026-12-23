@@ -1,0 +1,74 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { consumeExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/consume-execution-authorization"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
+import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+
+type Props = Readonly<{
+  authorization: ExecutionAuthorizationSnapshot
+  proposalDigest: ProposalDigest
+  executedAt: Date
+  operationStatements: ReadonlyArray<D1PreparedStatement>
+  completionStatements?: ReadonlyArray<D1PreparedStatement>
+}>
+
+/** 承認済みCaseの一回限り実行許可と下位contextの変更を同じD1 batchへ閉じる。 */
+export class ExecuteAuthorizedCase {
+  constructor(private readonly c: Context) {}
+
+  async execute(props: Props): Promise<true | Error> {
+    const used = consumeExecutionAuthorizationSnapshot(
+      props.authorization,
+      props.proposalDigest,
+      props.executedAt,
+    )
+
+    if (used instanceof Error) {
+      return used
+    }
+
+    const database = this.c.env.DB
+
+    try {
+      await database.batch([
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_execution_authorizations
+               (id, case_id, operation_key, proposal_digest, granted_to_account_id,
+                granted_at, expires_at, used_at)
+             SELECT ${used.id}, ${used.caseId}, ${used.operationKey}, ${used.proposalDigest}, ${used.grantedToAccountId}, ${used.grantedAt.getTime()}, ${used.expiresAt.getTime()}, NULL
+             WHERE EXISTS (
+               SELECT 1 FROM system_accounts WHERE id = ${used.grantedToAccountId} AND status = 'active'
+             )`,
+        ),
+        abortWhenPreviousStatementChangedNoRows(database),
+        ...props.operationStatements,
+        toD1Statement(
+          database,
+          sql`UPDATE system_execution_authorizations
+             SET used_at = ${used.usedAt?.getTime() ?? -1}
+             WHERE id = ${used.id} AND used_at IS NULL
+               AND proposal_digest = ${props.proposalDigest}
+               AND granted_at <= ${used.usedAt?.getTime() ?? -1} AND expires_at > ${used.usedAt?.getTime() ?? -1}`,
+        ),
+        abortWhenPreviousStatementChangedNoRows(database),
+        toD1Statement(
+          database,
+          sql`UPDATE system_cases
+             SET status = 'executed', updated_at = ${props.executedAt.getTime()}
+             WHERE id = ${used.caseId} AND status = 'approved' AND proposal_digest = ${props.proposalDigest}`,
+        ),
+        abortWhenPreviousStatementChangedNoRows(database),
+        ...(props.completionStatements ?? []),
+      ])
+
+      return true
+    } catch (cause) {
+      return cause instanceof Error
+        ? cause
+        : new Error("failed to execute authorized System operation", { cause })
+    }
+  }
+}

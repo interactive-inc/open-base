@@ -2,7 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { sql } from "drizzle-orm"
 import { captureMethod } from "@tests/capture-method"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
-import { SystemTaskApprovalGuardAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-task-approval-guard.adapter"
+import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { afterEach, expect, vi, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { createRetirementDecisionProposal } from "@system/test/create-retirement-decision-proposal.test-support"
@@ -13,9 +13,9 @@ import { VerifyRecordRetirementSourceAttachmentsAdapter } from "@open-base/core/
 import { VerifyRecordRetirementStorageKeysAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-record-retirement-storage-keys.adapter"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
-import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
@@ -73,7 +73,7 @@ async function fixture() {
   await db.exec("INSERT INTO system_procedure_numbers(procedure_key) VALUES ('retire')")
   const context = { env: { DB: db }, var: { now: () => at } }
   const started = await new StartSystemProcedure(createContext(db), {
-    writer: new SystemD1WorkflowAdapter(createContext(context.env.DB)).withGuards({}),
+    writer: new SystemWorkflow(createContext(context.env.DB)).withGuards({}),
   }).execute({
     seriesId: crypto.randomUUID(),
     version: 1,
@@ -107,7 +107,7 @@ async function fixture() {
   if (started instanceof Error) {
     throw started
   }
-  const query = new SystemD1ProposalAdapter(createContext(context.env.DB)).withVisibility({})
+  const query = new SystemProposals(createContext(context.env.DB)).withVisibility({})
   const command = (accountId: typeof applicant) => ({
     caseId: started.workflowCase.id,
     taskKey: "review",
@@ -126,7 +126,7 @@ async function fixture() {
       throw new Error("voter missing")
     }
     return new ApproveSystemTask(createContext(db), {
-      writer: new SystemD1WorkflowAdapter(createContext(context.env.DB)).withGuards({}),
+      writer: new SystemWorkflow(createContext(context.env.DB)).withGuards({}),
     }).execute(command(voter))
   }
   const auth = vi.spyOn(AuthorizeSystemRead.prototype, "execute").mockResolvedValue({
@@ -147,10 +147,10 @@ async function fixture() {
       throw new Error("voter missing")
     }
     if (beforeSave !== undefined) {
-      const original = captureMethod(SystemD1WorkflowAdapter.prototype, "decide")
+      const original = captureMethod(SystemWorkflow.prototype, "decide")
       const saving = vi
-        .spyOn(SystemD1WorkflowAdapter.prototype, "decide")
-        .mockImplementationOnce(async function (this: SystemD1WorkflowAdapter, options, input) {
+        .spyOn(SystemWorkflow.prototype, "decide")
+        .mockImplementationOnce(async function (this: SystemWorkflow, options, input) {
           saving.mockRestore()
           await beforeSave()
           return original(this, options, input)
@@ -280,7 +280,7 @@ test.each(["retention", "originals", "keys"] as const)(
   async (check) => {
     const c = await fixture()
     await c.approve(0)
-    const guard = new SystemTaskApprovalGuardAdapter(createContext(c.db)).prepare(
+    const guard = new TaskApprovalGuard(createContext(c.db)).prepare(
       {
         approvalTask: {
           caseId: c.started.workflowCase.id,
@@ -307,7 +307,7 @@ test.each(["retention", "originals", "keys"] as const)(
 
 test("承認時だけの検査は未成立の反対票と再送を妨げない", async () => {
   const c = await fixture()
-  const guard = new SystemTaskApprovalGuardAdapter(createContext(c.db)).prepare(
+  const guard = new TaskApprovalGuard(createContext(c.db)).prepare(
     {
       approvalTask: {
         caseId: c.started.workflowCase.id,

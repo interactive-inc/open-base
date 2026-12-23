@@ -5,7 +5,7 @@ import type {
   ApplicationWorkflowStep,
   WorkflowApproverSelector,
 } from "@open-base/core/company/organization/lib/company-procedure-workflow"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
@@ -19,9 +19,9 @@ import { SystemProcedureRepository } from "@open-base/core/system/workflow/infra
 import {
   StartSystemProcedure,
   type StartSystemProcedureCommand,
-} from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+} from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
-import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test.each(["approver", "service"])(
@@ -210,7 +210,7 @@ test.each(["approver", "service"])(
     expect(resolved.task.candidates.map((candidate) => candidate.accountId)).toEqual([
       reviewer.accountId,
     ])
-    const writer = new SystemD1WorkflowAdapter(hiddenDatabaseContext).withGuards({
+    const writer = new SystemWorkflow(hiddenDatabaseContext).withGuards({
       ...c.context,
       startGuards: resolved.guards,
     })
@@ -232,7 +232,7 @@ test.each(["approver", "service"])(
     if (started instanceof Error) {
       throw started
     }
-    const query = new SystemD1ProposalAdapter(hiddenDatabaseContext).withVisibility({
+    const query = new SystemProposals(hiddenDatabaseContext).withVisibility({
       ...c.context,
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
@@ -270,7 +270,7 @@ test.each(["approver", "service"])(
     expect(await query.findBySeriesVersion({ ...lookup, version: 2 })).toBeNull()
     expect(await query.findBySeriesVersion({ ...lookup, version: 0 })).toBeInstanceOf(Error)
     expect(
-      await new SystemD1ProposalAdapter(hiddenDatabaseContext).findBySeriesVersion(
+      await new SystemProposals(hiddenDatabaseContext).findBySeriesVersion(
         {
           ...c.context,
           visibleCompletionOperationKeys: [null],
@@ -484,7 +484,7 @@ test.each([
     expect(prepared.resolved.task.candidates.map((candidate) => candidate.accountId)).toEqual([
       c.reviewer.accountId,
     ])
-    const writer = new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+    const writer = new SystemWorkflow(createContext(c.database)).withGuards({
       ...c.context,
       startGuards: prepared.resolved.guards,
     })

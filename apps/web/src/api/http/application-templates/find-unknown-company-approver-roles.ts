@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { OpenRoleDirectory } from "@open-base/core/system/authorization/interface/operations/open-role-directory"
+import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
 
 export async function findUnknownCompanyApproverRoles(
   database: D1Database,
@@ -10,8 +10,7 @@ export async function findUnknownCompanyApproverRoles(
     return []
   }
 
-  const roleDirectory = new OpenRoleDirectory(createContext(database))
-  const roles = await roleDirectory.findMany()
+  const roles = await new ReadSystemRoles(createContext(database)).execute()
   if (roles instanceof Error) {
     return roles
   }

@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type {
   OrganizationalAuthorityCandidateResolution,
@@ -107,7 +107,7 @@ export class ResolveOrganizationalAuthorityCandidatesAdapter {
     try {
       const employeeIds = await new ListEmployeeIdentifiers(this.c).execute()
 
-      const directory = await new OpenCompanyEmployeeDirectory(this.c).findForEmployeeIds(
+      const directory = await new CompanyEmployeeDirectory(this.c).findForEmployeeIds(
         employeeIds.map((employee) => employee.id),
         CalendarDateValue.restore(snapshot.asOf),
       )

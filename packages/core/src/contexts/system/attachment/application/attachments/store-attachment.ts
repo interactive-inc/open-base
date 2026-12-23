@@ -3,8 +3,8 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
 import type {
   StoredAttachment,
-  StoreEncryptedAttachmentAdapter,
-} from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+  StoreEncryptedAttachment,
+} from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { AttachmentContentService } from "@open-base/core/system/attachment/domain/services/attachment-content.service"
 import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
@@ -12,7 +12,7 @@ import type { SystemAttachmentStorageContext } from "@open-base/core/system/iden
 
 const attachmentContentService = new AttachmentContentService()
 
-type Deps = Readonly<{ writer: StoreEncryptedAttachmentAdapter }>
+type Deps = Readonly<{ writer: StoreEncryptedAttachment }>
 
 type Props = Readonly<{
   /** 配備の保存先、鍵、検査器。 */

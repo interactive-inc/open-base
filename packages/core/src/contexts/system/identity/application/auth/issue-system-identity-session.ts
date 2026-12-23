@@ -1,10 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { OpenIdentityLoginAudit } from "@open-base/core/system/audit/interface/operations/open-identity-login-audit"
+import type { SystemIdentityLoginAudit } from "@open-base/core/system/audit/interface/operations/system-identity-login-audit"
 import type { RecordSystemIdentityLoginTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/record-system-identity-login-token.adapter"
 import type { SystemIdentityLoginAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-login.adapter"
 import type { SystemIdentityVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-verification-key.adapter"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import type { OpenIssueSystemSession } from "@open-base/core/system/identity/interface/operations/open-issue-system-session"
+import type { IssueSystemSession } from "@open-base/core/system/identity/interface/operations/issue-system-session"
 import type { SystemIdentityTokenVerifier } from "@open-base/core/system/identity/lib/auth/system-identity-token-verifier"
 
 type Deps = Readonly<{
@@ -12,8 +12,8 @@ type Deps = Readonly<{
   tokenVerifier: SystemIdentityTokenVerifier
   loginTokenAdapter: RecordSystemIdentityLoginTokenAdapter
   identityLoginAdapter: SystemIdentityLoginAdapter
-  sessionIssuer: OpenIssueSystemSession
-  loginAudit: OpenIdentityLoginAudit
+  sessionIssuer: IssueSystemSession
+  loginAudit: SystemIdentityLoginAudit
 }>
 
 type SystemIdentitySessionIssuance =

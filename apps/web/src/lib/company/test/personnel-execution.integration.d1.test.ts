@@ -10,9 +10,9 @@ import { CompanyProcedureDecisionValue } from "@open-base/core/company/organizat
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
-import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
@@ -125,7 +125,7 @@ async function createFixture(delegated = false) {
   if (firstTask === undefined || finalTask === undefined) {
     throw new Error("execution tasks are missing")
   }
-  const writer = new SystemD1WorkflowAdapter(c.context).withGuards({})
+  const writer = new SystemWorkflow(c.context).withGuards({})
   const started = await new StartSystemProcedure(createContext(c.database), { writer }).execute({
     seriesId: crypto.randomUUID(),
     version: 1,

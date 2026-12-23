@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { OpenCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
-import { OpenCompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/open-company-account-resource-projection"
+import { CompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/company-workforce-resource-projection"
+import { CompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/company-account-resource-projection"
 import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
 import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
 import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
@@ -17,7 +17,7 @@ export class OrganizationRevisionProjectionAdapter {
       return invalid
     }
 
-    const workforce = await new OpenCompanyWorkforceResourceProjection(this.c).prepare(
+    const workforce = await new CompanyWorkforceResourceProjection(this.c).prepare(
       change,
       fingerprint,
     )
@@ -26,7 +26,7 @@ export class OrganizationRevisionProjectionAdapter {
       return workforce
     }
 
-    const accounts = new OpenCompanyAccountResourceProjection(this.c).prepare(change)
+    const accounts = new CompanyAccountResourceProjection(this.c).prepare(change)
 
     if (accounts instanceof Error) {
       return accounts

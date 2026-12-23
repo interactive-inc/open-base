@@ -4,7 +4,7 @@ import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
@@ -136,9 +136,7 @@ test("Applicationの検証を通さないbatchでも会社版の確定時に拒�
   if (change instanceof Error) {
     throw change
   }
-  const prepared = await new CompanyResourceJournalAdapter(createContext(f.database)).prepare(
-    change,
-  )
+  const prepared = await new CompanyResourceJournal(createContext(f.database)).prepare(change)
   if (prepared instanceof Error) {
     throw prepared
   }

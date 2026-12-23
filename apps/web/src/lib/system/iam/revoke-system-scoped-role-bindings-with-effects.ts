@@ -7,7 +7,7 @@ import { zAccountId } from "@open-base/core/system/identity/lib/authentication/a
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
 import { RevokeSystemScopedRoleBindingsWithEffectsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-bindings-with-effects.adapter"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
 
 /** 他contextの変更と同一transactionで、resource上のAccount roleをすべて失効する。 */
@@ -75,7 +75,7 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
     return "forbidden"
   }
 
-  const auditRepository = new SystemAuditEventRepository(context)
+  const auditRepository = new SystemAuditWriter(context)
   const auditStatements: D1PreparedStatement[] = []
   for (const binding of bindings) {
     const mayRevoke = await RevokeSystemScopedRoleBindingAdapter.canActorManage({

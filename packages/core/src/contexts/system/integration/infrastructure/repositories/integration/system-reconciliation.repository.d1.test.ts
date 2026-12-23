@@ -3,7 +3,7 @@ import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/sy
 import { ExternalAssertionEntity } from "@open-base/core/system/integration/domain/entities/external-assertion.entity"
 import { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemReconciliationRepository } from "@open-base/core/system/integration/infrastructure/repositories/integration/system-reconciliation.repository"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
@@ -173,7 +173,7 @@ describe("SystemReconciliationRepository", () => {
           localVersion: "8",
           localDigest: digestB,
         }),
-        new SystemAuditEventRepository(createContext(fixture.context.env.DB)).prepareAppend(audit),
+        new SystemAuditWriter(createContext(fixture.context.env.DB)).prepareAppend(audit),
       ),
     ).toEqual({ kind: "conflict" })
     expect(racing.batchCalls()).toBe(1)
@@ -187,7 +187,7 @@ describe("SystemReconciliationRepository", () => {
   test("run・item・監査のどれかが保存できない照合は、assertionを含めて何も保存しない", async () => {
     const fixture = await createFixture()
     const repository = new SystemReconciliationRepository(createContext(fixture.context.env.DB))
-    const audits = new SystemAuditEventRepository(createContext(fixture.context.env.DB))
+    const audits = new SystemAuditWriter(createContext(fixture.context.env.DB))
     expect(
       await repository.write(
         createAssertion({}),

@@ -3,8 +3,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ExpenseChangeValue } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
 import type { ExpenseSupplier } from "@open-base/core/accounting/expense/lib/expense-tax-rules"
 import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
-import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/open-tax-calculator"
-import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/open-tax-registrations"
+import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/tax-calculator"
+import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/tax-registrations"
 
 type Props = Readonly<{
   expense: ExpenseChangeValue

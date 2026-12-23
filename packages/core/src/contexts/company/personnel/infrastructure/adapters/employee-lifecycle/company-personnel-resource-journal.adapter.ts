@@ -2,9 +2,9 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { OpenCompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/open-company-responsibility-journal"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
-import { OpenCompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-projection"
+import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
+import { CompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/company-employment-resource-projection"
 import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import type { OrgResponsibilityPeriod as LifecycleResponsibilityPeriod } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
@@ -70,7 +70,7 @@ export class CompanyPersonnelResourceJournalAdapter {
         return reporting
       }
 
-      const responsibilities = await new OpenCompanyResponsibilityJournal(this.c).prepare({
+      const responsibilities = await new CompanyResponsibilityJournal(this.c).prepare({
         employeeId: props.action.employeeId,
         recordedAt: props.action.recordedAt * 1000,
         correctsActionId: props.action.correctsActionId,
@@ -147,7 +147,7 @@ export class CompanyPersonnelResourceJournalAdapter {
           })
         }
 
-        const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
+        const journal = await new CompanyResourceJournal(this.c).prepare(change)
 
         if (journal instanceof Error) {
           return new CompanyUnexpectedError("人事発令の公開履歴を準備できません", {
@@ -179,7 +179,7 @@ export class CompanyPersonnelResourceJournalAdapter {
             continue
           }
 
-          const projection = await new OpenCompanyEmploymentResourceProjection(this.c).prepare({
+          const projection = await new CompanyEmploymentResourceProjection(this.c).prepare({
             resource,
             stagedHistory: entry[1],
             change,

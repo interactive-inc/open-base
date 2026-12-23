@@ -2,10 +2,10 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { workforceChanges } from "@open-base/core/database/statements/company/workforce/workforce-changes"
-import { OpenPublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/open-published-initial-workforce"
-import { OpenCompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/open-company-account-resource-projection"
+import { PublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/published-initial-workforce"
+import { CompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/company-account-resource-projection"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import { OpenCompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-history"
+import { CompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/queries/company-employment-resource-history"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 import { CompanyEmploymentJournalChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-journal-change.value"
@@ -109,7 +109,7 @@ export class CompanyEmploymentJournalAdapter {
             return new CompanyUnexpectedError("公開Companyの会社版を参照できません")
           }
 
-          const published = await new OpenPublishedInitialWorkforce(this.c).prepare({
+          const published = await new PublishedInitialWorkforce(this.c).prepare({
             employeeId: props.action.employeeId,
             employmentId: period.employmentId,
             officialName: props.prospectiveEmployee.name,
@@ -144,9 +144,7 @@ export class CompanyEmploymentJournalAdapter {
             })
           }
 
-          const accounts = new OpenCompanyAccountResourceProjection(this.c).prepare(
-            published.change,
-          )
+          const accounts = new CompanyAccountResourceProjection(this.c).prepare(published.change)
 
           if (accounts instanceof Error) {
             return new CompanyUnexpectedError("Accountとの対応を準備できません", {
@@ -251,7 +249,7 @@ export class CompanyEmploymentJournalAdapter {
           return new CompanyUnexpectedError("変更後の雇用期間がありません")
         }
 
-        const history = await new OpenCompanyEmploymentResourceHistory(this.c).read({
+        const history = await new CompanyEmploymentResourceHistory(this.c).read({
           organizationId,
           id: employmentId,
         })

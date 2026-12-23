@@ -64,7 +64,7 @@ apps/web/src/lib/<context>/
 - `external` は社外の組織と部署の木、社外の人物、所属、連絡先、取引先、`catalog` は商品・サービス、`commerce` は商談・活動・見積・受注・契約・購買・在庫・営業目標を管理する。横断検索や一覧は各所有者の公開情報を合成する。
 - `support/inquiry` は問い合わせ、回答とメモ、台帳にいない相手の結び付け、カスタマーハラスメントの事案、内容の消去の記録を所有する。相手はexternalの公開操作、担当者と引き上げ先のロールはSystemの公開操作で保存の前に確かめ、従業員は入口がCompanyの名簿を読んで渡す。
 - `accounting/journal` は勘定科目、仕訳、締めの版を所有する。他のcontextからの仕訳の下書きは `interface/operations/journal-drafts` で受け、計上はしない。
-- `accounting/tax` は消費税の規則の版と、自社と取引先の消費税の登録情報を所有する。税額と控除の割合の計算は `interface/operations/open-tax-calculator` で、他のcontextが保存する記録に結果と規則の版を固定させる。
+- `accounting/tax` は消費税の規則の版と、自社と取引先の消費税の登録情報を所有する。税額と控除の割合の計算は `interface/operations/tax-calculator` で、他のcontextが保存する記録に結果と規則の版を固定させる。
 - `accounting/invoice` は請求書、返還の請求書、入金と消し込みの版を所有する。発行者と税額、受注、契約、取引先は各所有者の公開操作を直接呼んで保存の前に確かめ、仕訳の下書きは版と同じバッチで保存する。
 - `accounting/expense` は経費の申請、承認、取消と、払い戻した事実の版を所有する。支払先の登録と税額、取引先は各所有者の公開操作を直接呼んで保存の前に確かめ、証憑の添付の紐付けと仕訳の下書きは版と同じバッチで保存する。
 - `accounting/budget` は年度と月ごとの予算の版、承認を受けた確定と補正を所有する。明細の科目と実績は仕訳の `interface/queries/read-journal-accounts` と `read-posted-account-totals` を直接呼び、予実はドメインの純粋な関数で計算する。組織の単位はCompanyの公開操作で確かめる。

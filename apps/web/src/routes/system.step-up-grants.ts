@@ -9,7 +9,7 @@ import { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity
 import { RecordSystemIdentityLoginTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/record-system-identity-login-token.adapter"
 import { SystemIdentityLoginAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-login.adapter"
 import { SystemIdentityVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-verification-key.adapter"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemStepUpGrantRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-step-up-grant.repository"
 import { decoySystemPasswordHash } from "@open-base/core/system/identity/lib/auth/decoy-system-password-hash"
 import { passwordHashNeedsRehash } from "@open-base/core/system/identity/lib/auth/password-hash-needs-rehash"
@@ -209,7 +209,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemPrincipalUnavailableError(grant)
     }
     const systemStepUpGrantRepository = new SystemStepUpGrantRepository(context)
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const result = await systemStepUpGrantRepository.create(grant, auditStatements)
     if (result instanceof Error) {

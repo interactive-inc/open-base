@@ -7,7 +7,7 @@ import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastruct
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { reviewContext } from "@/lib/review/http/review-context"
 import { cycleParams } from "@/lib/review/http/review-input.schema"
-import { OpenSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
+import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
 import { procedureKeySchema } from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 
@@ -28,10 +28,10 @@ export const GET = factory.createHandlers(zValidator("param", cycleParams), asyn
   if (cycle === null) {
     throw new HTTPException(404, { message: "cycle_not_found" })
   }
-  const repository = new OpenSystemProcedures(c).withGuards({})
+  const readProcedure = new ReadSystemProcedure(c)
   const definitions = await Promise.all(
     [cycle.goalsProcedureKey, cycle.evaluationProcedureKey].map((key) =>
-      repository.find(procedureKeySchema.parse(key)),
+      readProcedure.execute({ key: procedureKeySchema.parse(key) }),
     ),
   )
   const workflows = definitions.map((definition) => {

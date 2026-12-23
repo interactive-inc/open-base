@@ -5,7 +5,7 @@ import { zAccountId } from "@open-base/core/system/identity/lib/authentication/a
 import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/access/role-binding"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
 
 /** 他contextが所有するresourceのbindingをSystem履歴として失効させる。 */
@@ -122,6 +122,6 @@ export async function revokeSystemScopedRoleBinding(
     requiredPermissionKey: input.requiredPermissionKey,
     managerPermissionKey: input.managerPermissionKey,
     now: input.now,
-    auditStatements: new SystemAuditEventRepository(context).prepareAppend(audit),
+    auditStatements: new SystemAuditWriter(context).prepareAppend(audit),
   })
 }

@@ -7,7 +7,7 @@ import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/ac
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { GrantSystemScopedRoleBindingWithEffectsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/grant-system-scoped-role-binding-with-effects.adapter"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 
@@ -123,7 +123,7 @@ export async function grantSystemScopedRoleBindingWithEffects(
     if (audit instanceof Error) {
       return audit
     }
-    auditStatements.push(...new SystemAuditEventRepository(context).prepareAppend(audit))
+    auditStatements.push(...new SystemAuditWriter(context).prepareAppend(audit))
   }
 
   return new GrantSystemScopedRoleBindingWithEffectsAdapter(context).execute({

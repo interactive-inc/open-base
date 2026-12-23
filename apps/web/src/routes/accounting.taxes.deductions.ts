@@ -6,8 +6,8 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-deduction-input-rules"
-import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/open-tax-calculator"
-import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/open-tax-registrations"
+import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/tax-calculator"
+import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/tax-registrations"
 
 // @authorization permission - 在籍と消費税の参照権限を検査する。取引先の登録情報を読んだときは監査に残す
 export const POST = factory.createHandlers(

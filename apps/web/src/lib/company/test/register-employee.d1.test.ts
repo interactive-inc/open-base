@@ -1,9 +1,9 @@
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion.adapter"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
 import { InitialAccountProfileStatementAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
-import { SystemAccountProvisioningAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
-import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
+import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { expect, test } from "vitest"
@@ -99,12 +99,12 @@ async function createRegisteredContext() {
     env: { ...execution.env, COMPANY_TIME_ZONE: "Asia/Tokyo", NOW: now.toISOString() },
     var: { ...execution.var, session },
   }
-  const employees = new OpenCompanyEmployeeDirectory(context)
+  const employees = new CompanyEmployeeDirectory(context)
   const completion = new PersonnelActionCompletionAdapter(context)
   const persistence = new PersonnelActionPersistenceAdapter(context)
   const profile = new InitialAccountProfileStatementAdapter(context)
-  const provisioning = new SystemAccountProvisioningAdapter(context)
-  const enrollment = new SystemPasskeyEnrollmentAdapter(context)
+  const provisioning = new SystemAccountProvisioning(context)
+  const enrollment = new SystemPasskeyEnrollment(context)
   const registerEmployee = new RegisterEmployee(context, {
     employees,
     completion,

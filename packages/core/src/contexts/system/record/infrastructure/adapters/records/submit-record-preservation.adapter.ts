@@ -1,8 +1,8 @@
-import { OpenStoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/open-store-encrypted-attachment"
+import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { OpenProcedureStart } from "@open-base/core/system/workflow/interface/operations/open-procedure-start"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
 import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
 import { z } from "zod"
@@ -156,7 +156,7 @@ export class SubmitRecordPreservationAdapter {
       return new RecordPreservationSubmissionError("forbidden")
     }
 
-    const query = new OpenSystemProposals(this.c).withVisibility({
+    const query = new SystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
 
@@ -327,7 +327,7 @@ export class SubmitRecordPreservationAdapter {
     }
 
     const stored = await new StorePreservedRecordContent(this.c, {
-      attachments: new OpenStoreEncryptedAttachment(this.c),
+      attachments: new StoreEncryptedAttachment(this.c),
     }).execute({
       storage: options,
       source: captured.source.fields(),
@@ -401,8 +401,8 @@ export class SubmitRecordPreservationAdapter {
       return new RecordPreservationSubmissionError("forbidden")
     }
 
-    const started = await new OpenProcedureStart(this.c, {
-      writer: new OpenSystemWorkflow(this.c).withGuards({
+    const started = await new StartSystemProcedure(this.c, {
+      writer: new SystemWorkflow(this.c).withGuards({
         startGuards: [
           ...guards,
           ...captured.assertions,

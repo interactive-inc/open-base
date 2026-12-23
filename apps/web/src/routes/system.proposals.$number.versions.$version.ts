@@ -10,11 +10,11 @@ import {
   SystemProposalHistoryUnavailableError,
 } from "@/lib/system/errors"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import { CanReadSystemProposalHistoryService } from "@open-base/core/system/workflow/domain/services/can-read-system-proposal-history.service"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
 
 const canReadSystemProposalHistoryService = new CanReadSystemProposalHistoryService()
@@ -48,7 +48,7 @@ export const GET = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const parameters = context.req.valid("param")
-    const systemD1ProposalAdapter = new SystemD1ProposalAdapter(context)
+    const systemD1ProposalAdapter = new SystemProposals(context)
     const reader = systemD1ProposalAdapter.withVisibility({
       visibleSubjectContexts: ["system"],
     })
@@ -131,7 +131,7 @@ export const GET = systemFactory.createHandlers(
     if (verified instanceof Error) {
       throw new SystemProposalHistoryUnavailableError()
     }
-    const systemAuditEventRepository = new SystemAuditEventRepository(context)
+    const systemAuditEventRepository = new SystemAuditWriter(context)
     const audit = await systemAuditEventRepository.append(
       record,
       [...assertions, guard(now)],

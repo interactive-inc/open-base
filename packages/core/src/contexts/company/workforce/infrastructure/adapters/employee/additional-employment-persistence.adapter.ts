@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/company-workforce-resource-projection"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { EmploymentType } from "@open-base/core/company/employment/lib/employment-type"
@@ -63,13 +63,13 @@ export class AdditionalEmploymentPersistenceAdapter {
         return change
       }
 
-      const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
+      const journal = await new CompanyResourceJournal(this.c).prepare(change)
 
       if (journal instanceof Error) {
         return journal
       }
 
-      const projection = await new OpenCompanyWorkforceResourceProjection(this.c).prepare(
+      const projection = await new CompanyWorkforceResourceProjection(this.c).prepare(
         change,
         journal.fingerprint,
       )

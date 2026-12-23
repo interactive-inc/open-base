@@ -3,14 +3,14 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { describe, expect, test } from "vitest"
-import { CancelSystemProcedure } from "@open-base/core/system/workflow/application/workflow/cancel-system-procedure"
+import { CancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/cancel-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/workflow/reject-system-task"
 import { ReturnSystemTask } from "@open-base/core/system/workflow/application/workflow/return-system-task"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { DecisionTaskCandidateEntity } from "@open-base/core/system/workflow/domain/entities/decision-task-candidate.entity"
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
@@ -19,7 +19,7 @@ import { proposalIdSchema } from "@open-base/core/system/workflow/lib/cases/prop
 import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
 import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
 import { readReleasedSystemMigration } from "@system/test/read-released-system-migration.test-support"
 
@@ -36,7 +36,7 @@ const evidenceDigest = proposalDigestSchema.parse("b".repeat(64))
 
 async function createFixture(): Promise<{
   database: D1Database
-  writer: ReturnType<SystemD1WorkflowAdapter["withGuards"]>
+  writer: ReturnType<SystemWorkflow["withGuards"]>
 }> {
   const database = await createLocalD1Database({ schema })
   for (const accountId of [
@@ -82,7 +82,7 @@ async function createFixture(): Promise<{
 
   return {
     database,
-    writer: new SystemD1WorkflowAdapter(createContext(database)).withGuards({}),
+    writer: new SystemWorkflow(createContext(database)).withGuards({}),
   }
 }
 
@@ -561,7 +561,7 @@ describe("System workflow application", () => {
     if (started instanceof Error) {
       throw started
     }
-    const guardedWriter = new SystemD1WorkflowAdapter(createContext(fixture.database)).withGuards({
+    const guardedWriter = new SystemWorkflow(createContext(fixture.database)).withGuards({
       decisionGuards: [fixture.database.prepare("SELECT json_extract('', '$')")],
     })
     const command = {
@@ -638,9 +638,7 @@ describe("System workflow application", () => {
           ('5f0d8b9e-2a64-4c1b-9d7e-8a3c6f1e2b40', 'e8bd8dd1-e8a4-4bea-8588-11cca10715ea', 'af28da7a-a120-4992-a8e2-992c936d18f1', 100, 500, 100),
           ('7a1e4c2d-9b38-4f60-8e5a-2d7c9b0f3a61', 'e8bd8dd1-e8a4-4bea-8588-11cca10715ea', '97d4c99b-22e3-4895-a7c9-255873cd66da', 100, 500, 100)`,
     )
-    const proposals = new SystemD1ProposalAdapter(createContext(fixture.database)).withVisibility(
-      {},
-    )
+    const proposals = new SystemProposals(createContext(fixture.database)).withVisibility({})
     const lookup = {
       caseId: started.workflowCase.id,
       taskKey: "review",
@@ -886,7 +884,7 @@ describe("System workflow application", () => {
           caseStatus: index < 2 || hasNextTask ? "pending" : "approved",
           taskOutcome: index < 2 ? "pending" : "approved",
         })
-        const tasks = await new SystemD1ProposalAdapter(createContext(fixture.database)).listTasks(
+        const tasks = await new SystemProposals(createContext(fixture.database)).listTasks(
           started.workflowCase.id,
         )
         if (tasks instanceof Error) {
@@ -894,7 +892,7 @@ describe("System workflow application", () => {
         }
         expect(tasks).toHaveLength(index === 2 && hasNextTask ? 2 : 1)
       }
-      const attestations = await new SystemD1ProposalAdapter(
+      const attestations = await new SystemProposals(
         createContext(fixture.database),
       ).listAttestations(started.workflowCase.id)
       if (attestations instanceof Error) {
@@ -994,7 +992,7 @@ describe("System workflow application", () => {
               : nextTask(started.workflowCase.id, started.proposal.digest, new Date(220)),
         })
         expect(result).toEqual({ caseStatus: outcomes[index], taskOutcome: outcomes[index] })
-        const tasks = await new SystemD1ProposalAdapter(createContext(fixture.database)).listTasks(
+        const tasks = await new SystemProposals(createContext(fixture.database)).listTasks(
           started.workflowCase.id,
         )
         if (tasks instanceof Error) {
@@ -1090,9 +1088,7 @@ describe("System workflow application", () => {
     await fixture.database
       .prepare("INSERT INTO system_procedure_numbers (procedure_key) VALUES ('change')")
       .run()
-    const proposals = new SystemD1ProposalAdapter(createContext(fixture.database)).withVisibility(
-      {},
-    )
+    const proposals = new SystemProposals(createContext(fixture.database)).withVisibility({})
     expect(await proposals.findByNumber(first.number)).toMatchObject({
       version: 2,
       bodyJson: '{"amount":20}',
@@ -1110,7 +1106,7 @@ describe("System workflow application", () => {
     for (const version of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
       expect(await proposals.findByNumber(first.number, version)).toBeInstanceOf(Error)
     }
-    const hidden = new SystemD1ProposalAdapter(createContext(fixture.database)).withVisibility({
+    const hidden = new SystemProposals(createContext(fixture.database)).withVisibility({
       visibleCompletionOperationKeys: [],
     })
     expect(await hidden.findByNumber(first.number, 1)).toBeNull()

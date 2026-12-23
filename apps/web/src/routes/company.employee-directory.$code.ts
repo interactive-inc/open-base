@@ -3,7 +3,7 @@ import { OpenCompanyRevisions } from "@open-base/core/company/organization/inter
 import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
 import { UpdateEmployeeName } from "@open-base/core/company/workforce/application/employees/update-employee-name"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EmployeeProfileRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee-profile.repository"
 import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
 import {
@@ -46,7 +46,7 @@ export const GET = companyFactory.createHandlers(
       throw new CompanyDatabaseUnavailableError()
     }
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
-    const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectoryReadAdapter({
+    const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectory({
       ...c,
       env: {
         DB: context.env.DB,

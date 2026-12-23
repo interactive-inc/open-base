@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import type { SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { CompanyProcedureApplicableStepsService } from "@open-base/core/company/organization/domain/services/company-procedure-applicable-steps.service"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
 import { CompanyProcedureDueAtService } from "@open-base/core/company/organization/domain/services/company-procedure-due-at.service"

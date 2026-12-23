@@ -3,8 +3,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { type ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
-import { OpenAuthorizedExecution } from "@open-base/core/system/workflow/interface/operations/open-authorized-execution"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { ExecuteAuthorizedCase } from "@open-base/core/system/workflow/interface/operations/execute-authorized-case"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { RecordSourceRetirementEntity } from "@open-base/core/system/record/domain/entities/record-source-retirement.entity"
 
 type OperationOptions = Readonly<{
@@ -60,13 +60,13 @@ export class RecordSourceRetirementRepository {
           THEN 1 ELSE json_extract('{}','record_retirement_authorization_expired') END`,
     )
 
-    return new OpenAuthorizedExecution(this.c).execute({
+    return new ExecuteAuthorizedCase(this.c).execute({
       authorization,
       proposalDigest: authorization.proposalDigest,
       executedAt: new Date(snapshot.finalizedAt),
       operationStatements: [...options.assertions, ...input.executionGuards, executionWindow],
       completionStatements: [
-        ...new OpenAuditWriter(this.c).prepareAppend(audit),
+        ...new SystemAuditWriter(this.c).prepareAppend(audit),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO system_record_source_retirements

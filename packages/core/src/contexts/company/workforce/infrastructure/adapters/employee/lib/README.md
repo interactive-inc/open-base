@@ -4,7 +4,7 @@
 
 利用側は欠落・重複の検査結果を確認し、評価できないsnapshotを拒否する。表示用の雇用statusへfallbackしない。
 
-`CompanyEmploymentStateTableSql` は雇用1件につき1行の派生表で、`CompanyEmployeeDirectoryReadAdapter.employmentStateTable` が呼び出し側の雇用行へ結合する。行ごとの相関サブクエリの中へ期間参照のWITHを展開しない。相関位置に置くと行数だけ改訂表を読み直し、本番で1回数十万行の読み取りになった。
+`CompanyEmploymentStateTableSql` は雇用1件につき1行の派生表で、`CompanyEmployeeDirectory.employmentStateTable` が呼び出し側の雇用行へ結合する。行ごとの相関サブクエリの中へ期間参照のWITHを展開しない。相関位置に置くと行数だけ改訂表を読み直し、本番で1回数十万行の読み取りになった。
 
 検証は親ディレクトリの `resolve-live-employee-access.adapter.d1.test.ts` と `employee-directory-read.adapter.d1.test.ts` でローカルD1に対して行う。`company/employment/test/create-employee-employment-test-database.test-support.ts` は期間境界と不整合の反例を作るテスト専用入口。
 
@@ -12,4 +12,4 @@
 
 `CompanyEffectiveResourceRevisionSql` は、人物と従業員の版を選ぶ読み取りが共有する条件を返す。正本の時点参照と同じく、同じ発効日では最も新しい版だけを代表にし、訂正のための取消版と、訂正された版を候補から外す。発効日を直した訂正は訂正元と別の発効日を持つので、この条件を通さずに発効日と版の番号だけで選ぶと訂正元が戻る。`CompanyEmploymentStateSql`、`CompanyEmployeeProfileSql`、プロフィールの snapshot、Account の表示名がこの条件を使う。検証は `test/employee-profile.integration.d1.test.ts` で、正本と各読み取りの結果を並べて行う。
 
-`toEmployeeSearchKey` は名簿の氏名検索で、比べる両側をそろえる純粋関数（NFKC、ひらがなをカタカナ、空白を除く、小文字）。SQLite は NFKC を持たないので、`CompanyEmployeeDirectoryReadAdapter` が検索語のある一覧だけ読み出した後にこの関数で照合する。検証は同じディレクトリの `to-employee-search-key.test.ts`。
+`toEmployeeSearchKey` は名簿の氏名検索で、比べる両側をそろえる純粋関数（NFKC、ひらがなをカタカナ、空白を除く、小文字）。SQLite は NFKC を持たないので、`CompanyEmployeeDirectory` が検索語のある一覧だけ読み出した後にこの関数で照合する。検証は同じディレクトリの `to-employee-search-key.test.ts`。

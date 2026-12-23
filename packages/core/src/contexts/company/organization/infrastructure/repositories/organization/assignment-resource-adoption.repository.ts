@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import type { AssignmentResourceAdoptionEntity } from "@open-base/core/company/organization/domain/entities/assignment-resource-adoption.entity"
 import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { AssignmentResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/assignment-resource-adoption-snapshot.adapter"
@@ -343,7 +343,7 @@ export class AssignmentResourceAdoptionRepository {
     }
 
     const statements = [snapshots.prepareGuard(snapshot), ...native.slice(0, -1)]
-    const journal = new OpenCompanyResourceJournal(this.c)
+    const journal = new CompanyResourceJournal(this.c)
 
     for (const publicChange of changes) {
       const prepared = await journal.prepare(publicChange)

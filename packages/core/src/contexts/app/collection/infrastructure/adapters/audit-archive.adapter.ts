@@ -4,7 +4,7 @@ import {
   auditCheckpoint,
 } from "@open-base/core/app/collection/lib/audit-checkpoint"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import {
   collectionAuditQueue,
   collectionAuditReceipts,
@@ -32,7 +32,7 @@ export class AuditArchiveAdapter {
   constructor(private readonly c: Context) {}
   prepare(event: SystemAuditEventProps) {
     return [
-      ...new OpenAuditWriter(this.c).prepareAppend(event),
+      ...new SystemAuditWriter(this.c).prepareAppend(event),
       toD1Statement(
         this.c.env.DB,
         sql`INSERT INTO ${collectionAuditQueue}(event_id,envelope,queued_at) VALUES(${event.eventId},${JSON.stringify(event)},${event.occurredAtEpochMilliseconds})`,

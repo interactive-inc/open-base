@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
@@ -101,7 +101,7 @@ export class CompleteSystemPasswordResetChallengeAdapter {
              AND ${challengeIsAvailable}`,
         ),
         abortWhenPreviousStatementChangedNoRows(database),
-        ...new OpenAuditWriter(this.c).prepareAppend(audit),
+        ...new SystemAuditWriter(this.c).prepareAppend(audit),
         toD1Statement(
           database,
           sql`SELECT CASE WHEN

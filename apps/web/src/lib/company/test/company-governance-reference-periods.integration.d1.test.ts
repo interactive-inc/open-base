@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
@@ -459,7 +459,7 @@ test("既存の期間不整合ではmigrationが停止し、制約と履歴を�
   if (legacy instanceof Error) {
     throw legacy
   }
-  const journal = await new OpenCompanyResourceJournal(createContext(database)).prepare(legacy)
+  const journal = await new CompanyResourceJournal(createContext(database)).prepare(legacy)
   if (journal instanceof Error) {
     throw journal
   }

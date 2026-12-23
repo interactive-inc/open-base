@@ -1,5 +1,5 @@
 import { listCompanyPersonnelActionRequests } from "@/lib/company/operations/list-company-personnel-action-requests"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type {
   PersonnelActionRequestRecord,
   PersonnelActionRequestStatus,
@@ -53,7 +53,7 @@ export class ListPersonnelActionRequests {
       const workflowByNumber = new Map(workflows.map((workflow) => [workflow.number, workflow]))
       const visibleRows = rows.filter((row) => workflowByNumber.has(row.application_id))
 
-      const employees = await new OpenCompanyEmployeeDirectory(this.c).findForEmployeeIds(
+      const employees = await new CompanyEmployeeDirectory(this.c).findForEmployeeIds(
         visibleRows.flatMap((row) =>
           row.target_employee_id === null
             ? [row.requested_by_employee_id]

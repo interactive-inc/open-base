@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { ReadRecordKeyFingerprintsAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/read-record-key-fingerprints.adapter"
-import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { sql } from "drizzle-orm"
 import { VerifyRecordRetirementCoverageAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-record-retirement-coverage.adapter"
 
@@ -37,7 +37,7 @@ export class VerifyRecordRetirementStorageKeysAdapter {
         return keys
       }
 
-      const guard = new OpenTaskApprovalGuard(this.c).withAuthorization(options).prepare(
+      const guard = new TaskApprovalGuard(this.c).withAuthorization(options).prepare(
         sql`SELECT CASE WHEN NOT EXISTS (
         SELECT 1 FROM system_record_retirement_receipts receipt WHERE receipt.plan_id=${coverage.planId}
           AND (json_type(receipt.snapshot_json,'$.storageKeys') IS NOT 'array' OR EXISTS (

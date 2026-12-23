@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenPrincipalDirectory } from "@open-base/core/system/identity/interface/operations/open-principal-directory"
-import { OpenAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
+import { ReadSystemPrincipals } from "@open-base/core/system/identity/interface/queries/read-system-principals"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 /** 判定時点に存在する有効な人間のAccountだけを会社の判断候補へ渡す。 */
@@ -23,7 +23,7 @@ export class CompanyDecisionHumanAccountsAdapter {
       return parsedAccountIds.error
     }
 
-    const accounts = await new OpenAccountDirectory(this.c).findMany(parsedAccountIds.data)
+    const accounts = await new SystemAccountDirectory(this.c).findMany(parsedAccountIds.data)
 
     if (accounts instanceof Error) {
       return accounts
@@ -34,7 +34,7 @@ export class CompanyDecisionHumanAccountsAdapter {
         account.status === "active" && account.closedAt === null && account.createdAt <= resolvedAt,
     )
 
-    const principals = await new OpenPrincipalDirectory(this.c).findMany({
+    const principals = await new ReadSystemPrincipals(this.c).execute({
       accountIds: active.map((account) => account.id),
     })
 

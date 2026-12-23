@@ -14,7 +14,7 @@ import {
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
@@ -160,7 +160,7 @@ export const PATCH = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const update = await repository.update(actorAccountId.data, current, revised, auditStatements)
     if (update instanceof Error) {
@@ -251,7 +251,7 @@ export const DELETE = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const deletion = await repository.delete(actorAccountId.data, role, auditStatements)
     if (deletion instanceof Error) {

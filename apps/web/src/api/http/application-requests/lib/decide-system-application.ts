@@ -1,7 +1,7 @@
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { findCompanyPersonnelActionRequest } from "@/lib/company/operations/find-company-personnel-action-request"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
@@ -36,7 +36,7 @@ import { RejectSystemTask } from "@open-base/core/system/workflow/application/wo
 import { ReturnSystemTask } from "@open-base/core/system/workflow/application/workflow/return-system-task"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
-import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-target.value"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
 import { AttachmentErasureDecisionAuditAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-erasure-decision-audit.adapter"
@@ -289,9 +289,7 @@ export async function decideSystemApplication(
       cause: applicantParticipant instanceof Error ? applicantParticipant : undefined,
     })
   }
-  const applicant = await new OpenCompanyEmployeeDirectory(c).findById(
-    applicantParticipant.employeeId,
-  )
+  const applicant = await new CompanyEmployeeDirectory(c).findById(applicantParticipant.employeeId)
   if (applicant instanceof Error || applicant === null) {
     return new UnexpectedError("failed to load workflow applicant", {
       cause: applicant instanceof Error ? applicant : undefined,
@@ -435,7 +433,7 @@ export async function decideSystemApplication(
     }
     decisionEffects = audit
   }
-  const workflow = new OpenSystemWorkflow(c).withGuards({
+  const workflow = new SystemWorkflow(c).withGuards({
     decisionGuards: [authorityGuard, ...nextTaskGuards],
     decisionEffects,
   })

@@ -1,8 +1,8 @@
 import { verificationPlanFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-plan-fields"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
-import { OpenTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
-import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { z } from "zod"
 import { RecordRetirementVerificationPlanRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-retirement-verification-plan.repository"
 import { RecordRetirementVerificationReceiptRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-retirement-verification-receipt.repository"
@@ -108,7 +108,7 @@ export class VerifyRecordRetirementCoverageAdapter {
       return new Error("retirement verification is incomplete")
     }
 
-    const guard = new OpenTaskApprovalGuard(this.c).withAuthorization(options).prepare(
+    const guard = new TaskApprovalGuard(this.c).withAuthorization(options).prepare(
       sql`SELECT CASE WHEN EXISTS (${completedSql({
         planId: plan.id,
         planDigest: plan.digest,

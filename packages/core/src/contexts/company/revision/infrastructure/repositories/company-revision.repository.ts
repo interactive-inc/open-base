@@ -6,9 +6,9 @@ import {
   companyOrganizations,
   companyResourceHeads,
 } from "@open-base/core/database/schema/company/revision/journal"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { type PreparedCompanyResourceJournal } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
+import { type PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 import {
@@ -60,10 +60,7 @@ export class CompanyRevisionRepository {
       return { kind: "unavailable", cause: new Error("Atomic statements require a payload") }
     }
 
-    const journal = await new OpenCompanyResourceJournal(this.c).prepare(
-      change,
-      options.atomicPayload,
-    )
+    const journal = await new CompanyResourceJournal(this.c).prepare(change, options.atomicPayload)
 
     if (journal instanceof Error) {
       return { kind: "unavailable", cause: journal }

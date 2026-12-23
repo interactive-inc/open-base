@@ -7,7 +7,7 @@ import {
   createEmployeeAdoptionBatchFixture,
 } from "@/lib/company/test/employee-resource-adoption-batch.test-support"
 import type { AdoptionResource } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { CompanyEmploymentResourceHistoryAdapter } from "@open-base/core/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
+import { CompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/queries/company-employment-resource-history"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
@@ -81,9 +81,7 @@ test("原履歴を保全して訂正と全員の接続を原子的に保存し�
     ]),
   )
   expect(await context.legacy()).toEqual(legacy)
-  const history = await new CompanyEmploymentResourceHistoryAdapter(
-    createContext(context.database),
-  ).read({
+  const history = await new CompanyEmploymentResourceHistory(createContext(context.database)).read({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     id: batchEmploymentId(1),
   })

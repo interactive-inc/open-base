@@ -1,5 +1,5 @@
 import type { ApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { UnprocessableEntityError } from "@/lib/http/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
@@ -8,7 +8,7 @@ export async function validateApplicationWorkflowReferences(
   context: Context,
   workflow: ApplicationWorkflow,
 ): Promise<void> {
-  const directory = new OpenCompanyEmployeeDirectory(context)
+  const directory = new CompanyEmployeeDirectory(context)
 
   for (const step of workflow.steps) {
     for (const selector of [...step.approvers, ...step.escalation_approvers]) {

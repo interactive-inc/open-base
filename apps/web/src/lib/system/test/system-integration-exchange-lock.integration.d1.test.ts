@@ -4,7 +4,7 @@ import { UpdateIntegrationExchange } from "@open-base/core/system/integration/ap
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemIntegrationExchangeRepository } from "@open-base/core/system/integration/infrastructure/repositories/integration/system-integration-exchange.repository"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
@@ -99,7 +99,7 @@ describe("外部交換のsnapshotによる楽観ロック", () => {
     )
     const pending = await findExchange(repository)
     const event = createAuditEvent({ status: "succeeded", at: updatedAt })
-    const auditStatements = new SystemAuditEventRepository(
+    const auditStatements = new SystemAuditWriter(
       createContext(fixture.context.env.DB),
     ).prepareAppend(event)
     await fixture.database.batch([...auditStatements])
@@ -177,7 +177,7 @@ function updateFromSnapshot(
   transition: Transition,
 ) {
   const event = createAuditEvent(transition)
-  const auditStatements = new SystemAuditEventRepository(
+  const auditStatements = new SystemAuditWriter(
     createContext(fixture.context.env.DB),
   ).prepareAppend(event)
   const service = new UpdateIntegrationExchange(createContext(fixture.database), {

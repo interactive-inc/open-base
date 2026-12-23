@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import type { ProcedureKey } from "@open-base/core/system/workflow/lib/cases/procedure-key"
@@ -33,9 +33,7 @@ export class ResolveCompanyRecordTask {
         ? "system.record.retire"
         : "system.record.preserve"
 
-    const definition = await new OpenSystemProcedures(this.c)
-      .withGuards({})
-      .find(props.procedureKey)
+    const definition = await new ReadSystemProcedure(this.c).execute({ key: props.procedureKey })
 
     if (definition instanceof Error) {
       return definition
@@ -60,7 +58,7 @@ export class ResolveCompanyRecordTask {
       return applicantGuard
     }
 
-    const applicants = await new OpenCompanyEmployeeDirectory({
+    const applicants = await new CompanyEmployeeDirectory({
       env: this.c.env,
       var: { ...this.c.var, now: () => props.at },
     }).findForAccountIds([props.applicantAccountId])

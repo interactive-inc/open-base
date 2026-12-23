@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- 互換性のない変更。Core の System と Company で、別の層のクラスに `Open` で始まる名前を付け直していた公開ファイルをなくし、本体のクラスを `interface` に置いた。`OpenSystemWorkflow` は `SystemWorkflow`、`OpenSystemProposals` は `SystemProposals`、`OpenAuditWriter` は `SystemAuditWriter`、`OpenCompanyEmployeeDirectory` は `CompanyEmployeeDirectory`、`OpenAuthorizedExecution` は `ExecuteAuthorizedCase` になる。Repository の全体を見せていたものは `ReadSystemProcedure`、`ReadSystemRoles`、`ReadSystemPrincipal`、`ReadAttachment` のように用途ごとのクラスに分けた。
 - 互換性のない変更。全ての業務は、参照先を保存の前に確かめ、`reference_unavailable` の代わりに理由ごとの符号を409で返す（受注の `order_allocated`、見積の `quotation_expired`、請求の `invoice_customer_outdated` など）。Core の Repository の `save` は、他の業務の文を受け取らない。文を返していた `Require` で始まる照会は、真偽を返す `Is`、`Are`、`Has` で始まる照会に置き換えた。上の業務に使われているかは、`isReferenced` のような必須の項目で `execute` に渡す（`.docs/decisions/016-check-with-if-before-save.md`）。
 - 互換性のない変更。業務のcontextは、登録した順番で下に並ぶ業務の公開操作を直接importする（`packages/core/src/contexts/README.md`）。業務の `interface/ports` と、それを実装していた合成の部品をなくした。日時、主体、設定、承認の手続きは `Deps` ではなく `execute` で渡す。参照先を読む権限が無い人の再送と、参照先を変えない更新も403になる。
 - 互換性のない変更。Core の照会、公開操作、Adapter の `execute` は、並べた引数をやめて `props` 一つで受け取る。`execute(id, revision)` は `execute({ id, revision })` になる。`RecordOrder` は見積と案件の確認を `interface/ports/order-references` の `OrderReferences` で受け取り、`RecordPurchase` は `accountId`、`at`、`procedure` を `execute` で受け取る。両方の `onApproved` をなくした。入口の入力の形（`<分類>/<業務>/interface/*-input` など）は Core から外し、どこからも使われていない型の公開もやめた。

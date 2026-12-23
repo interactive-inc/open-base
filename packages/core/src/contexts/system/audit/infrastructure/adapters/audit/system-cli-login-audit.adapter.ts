@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 
 /** CLI authorization拒否をSystem監査へfail-closedで記録する。 */
 export class SystemCliLoginAuditAdapter {
@@ -28,7 +28,7 @@ export class SystemCliLoginAuditAdapter {
       return event
     }
 
-    const appended = await new SystemAuditEventRepository(this.c).append(event)
+    const appended = await new SystemAuditWriter(this.c).append(event)
 
     return appended instanceof Error ? appended : null
   }

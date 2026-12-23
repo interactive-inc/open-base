@@ -6,7 +6,7 @@ import {
 } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
 import { journalChanges } from "@open-base/core/database/statements/company/revision/journal-changes"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import type { EmployeeResourceAdoptionSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 import type { EmployeeResourceAdoptionEntity } from "@open-base/core/company/workforce/domain/entities/employee-resource-adoption.entity"
 import {
@@ -138,7 +138,7 @@ export class EmployeeResourceAdoptionRepository {
       }
 
       const statements: D1PreparedStatement[] = [snapshots.prepareGuard(snapshot)]
-      const journal = new OpenCompanyResourceJournal(this.c)
+      const journal = new CompanyResourceJournal(this.c)
 
       for (const entry of changes.entries()) {
         const prepared = await journal.prepare(entry[1])

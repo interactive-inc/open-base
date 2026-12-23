@@ -11,7 +11,7 @@ import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { GET as READ_POLICY, POST as PUBLISH } from "@/routes/system.audit-disclosure-policies"
 import { GET as LIST } from "@/routes/system.audit-events"
 import { GET as DETAIL } from "@/routes/system.audit-events.$eventId"
-import { SystemAuditEventQueryAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
+import { SystemAuditEventQuery } from "@open-base/core/system/audit/interface/queries/system-audit-event-query"
 import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
 import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import {
@@ -380,15 +380,16 @@ test("全体の制限はAccountの設定で広げられず、対象外の詳細�
 
 test("読取後の設定変更では成功監査も応答本文も返さない", async () => {
   const f = await fixture()
-  const adapter = new SystemAuditEventQueryAdapter(createContext(f.db))
+  const adapter = new SystemAuditEventQuery(createContext(f.db))
   const original = adapter.list.bind(adapter)
-  const spy = vi
-    .spyOn(SystemAuditEventQueryAdapter.prototype, "list")
-    .mockImplementation(async function (this: SystemAuditEventQueryAdapter, ...args) {
-      const result = await original.apply(this, args)
-      expect((await f.publish()).status).toBe(201)
-      return result
-    })
+  const spy = vi.spyOn(SystemAuditEventQuery.prototype, "list").mockImplementation(async function (
+    this: SystemAuditEventQuery,
+    ...args
+  ) {
+    const result = await original.apply(this, args)
+    expect((await f.publish()).status).toBe(201)
+    return result
+  })
   try {
     const response = await f.read()
     expect(response.status).toBe(503)
@@ -422,7 +423,7 @@ test("読取資格のsnapshotは付与元・Account変更をtransactionで再検
     .prepare("DELETE FROM system_iam_role_permissions WHERE role_id = ?1")
     .bind(roleIdOf("f43d89f4-ac52-411f-828b-78838556ce92"))
     .run()
-  const page = await new SystemAuditEventQueryAdapter(createContext(f.db)).findById(eventId, proof)
+  const page = await new SystemAuditEventQuery(createContext(f.db)).findById(eventId, proof)
   expect(page).toBeInstanceOf(Error)
 })
 
@@ -546,18 +547,18 @@ test.each(["list", "detail", "after-list"])(
   async (stage) => {
     const fixtureContext = await fixture()
     // oxlint-disable-next-line typescript/unbound-method -- call below preserves the adapter receiver.
-    const list = SystemAuditEventQueryAdapter.prototype.list
+    const list = SystemAuditEventQuery.prototype.list
     // oxlint-disable-next-line typescript/unbound-method -- call below preserves the adapter receiver.
-    const findById = SystemAuditEventQueryAdapter.prototype.findById
+    const findById = SystemAuditEventQuery.prototype.findById
     const detailInterception = vi
-      .spyOn(SystemAuditEventQueryAdapter.prototype, "findById")
-      .mockImplementationOnce(async function (this: SystemAuditEventQueryAdapter, ...args) {
+      .spyOn(SystemAuditEventQuery.prototype, "findById")
+      .mockImplementationOnce(async function (this: SystemAuditEventQuery, ...args) {
         await fixtureContext.logout("f43d89f4-ac52-411f-828b-78838556ce92")
         return findById.apply(this, args)
       })
     const listInterception = vi
-      .spyOn(SystemAuditEventQueryAdapter.prototype, "list")
-      .mockImplementationOnce(async function (this: SystemAuditEventQueryAdapter, ...args) {
+      .spyOn(SystemAuditEventQuery.prototype, "list")
+      .mockImplementationOnce(async function (this: SystemAuditEventQuery, ...args) {
         if (stage === "list") {
           await fixtureContext.logout("f43d89f4-ac52-411f-828b-78838556ce92")
         }

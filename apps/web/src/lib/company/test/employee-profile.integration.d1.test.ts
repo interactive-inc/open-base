@@ -21,7 +21,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { ReadCompanyAccountDisplayNamesAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/read-company-account-display-names.adapter"
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
 import { readCompanyEmployeeProfiles } from "@/lib/company/operations/read-company-employee-profiles"
 import { GET as GET_NAME, PUT as PUT_NAME } from "@/routes/company.employee-directory.$code"
@@ -937,7 +937,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
     if (profiles instanceof Error) {
       throw profiles
     }
-    const staffNames = await CompanyEmployeeDirectoryReadAdapter.findNames({
+    const staffNames = await CompanyEmployeeDirectory.findNames({
       database: drizzle(context.database),
       now,
       timeZone: "Asia/Tokyo",

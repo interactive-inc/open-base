@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { OpenTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import {
   CompanyConflictError,
@@ -86,7 +86,7 @@ export class AuthorizeCompanyProcedureDecision {
       return new CompanyForbiddenError("判断資格が定義されていません")
     }
 
-    const query = new OpenSystemProposals(this.c).withVisibility({})
+    const query = new SystemProposals(this.c).withVisibility({})
     const tasks = await query.listTasks(proposal.caseId)
 
     if (tasks instanceof Error) {
@@ -165,7 +165,7 @@ export class AuthorizeCompanyProcedureDecision {
 
     const representedAccountId = delegation?.representedAccountId ?? props.actorAccountId
 
-    const directory = new OpenCompanyEmployeeDirectory({
+    const directory = new CompanyEmployeeDirectory({
       env: this.c.env,
       var: { ...this.c.var, now: () => props.decidedAt },
     })
@@ -260,7 +260,7 @@ export class AuthorizeCompanyProcedureDecision {
 
       if (next instanceof Error) {
         nextGuards = [
-          new OpenTaskApprovalGuard(this.c)
+          new TaskApprovalGuard(this.c)
             .withAuthorization({ approvalTask })
             .prepare(sql`SELECT json_extract('{}','next_decision_task_unavailable')`),
         ]
@@ -274,7 +274,7 @@ export class AuthorizeCompanyProcedureDecision {
 
         if (bundle instanceof Error) {
           nextGuards = [
-            new OpenTaskApprovalGuard(this.c)
+            new TaskApprovalGuard(this.c)
               .withAuthorization({ approvalTask })
               .prepare(sql`SELECT json_extract('{}','next_decision_task_unavailable')`),
           ]

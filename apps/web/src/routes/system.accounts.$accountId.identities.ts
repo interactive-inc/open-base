@@ -1,6 +1,6 @@
 /** /system/accounts/:accountId/identities */
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
   SystemAccountNotFoundError,
@@ -16,7 +16,7 @@ import { SystemPasswordValue } from "@open-base/core/system/identity/domain/valu
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
 import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
 import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/identity/system-identity-catalog.repository"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
@@ -205,7 +205,7 @@ export const POST = systemFactory.createHandlers(
     }
     let enrollment = null
     if (body.provider === "passkey") {
-      const enrollmentAdapter = new SystemPasskeyEnrollmentAdapter(context)
+      const enrollmentAdapter = new SystemPasskeyEnrollment(context)
       enrollment = await enrollmentAdapter.prepare({
         accountId: targetAccountId.data,
         identityId: binding.id,
@@ -217,7 +217,7 @@ export const POST = systemFactory.createHandlers(
     if (enrollment instanceof Error) {
       throw new SystemIdentityUnavailableError()
     }
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const systemIdentityCatalogRepository = new SystemIdentityCatalogRepository(context)
     const creation = await systemIdentityCatalogRepository.create({

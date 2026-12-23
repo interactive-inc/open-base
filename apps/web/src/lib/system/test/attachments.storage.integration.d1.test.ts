@@ -3,8 +3,7 @@ import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/reco
 import { disclosurePolicyFields } from "@open-base/core/system/record/lib/preservation/preserved-record-disclosure-policy-fields"
 import { attachmentPreservationFields } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
 import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
-import { OpenStoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/open-store-encrypted-attachment"
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
@@ -13,9 +12,9 @@ import { z } from "zod"
 import { CaptureLinkedAttachmentRecordAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/capture-linked-attachment-record.adapter"
 import { AttachmentRecordContentValue } from "@open-base/core/system/record/domain/values/records/attachment-record-content.value"
 import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
-import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
 import { ExecutionAuthorizationEntity } from "@open-base/core/system/workflow/domain/entities/execution-authorization.entity"
 import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
@@ -86,7 +85,7 @@ describe("添付の保管と取り出し", () => {
     const plaintext = receiptBytes()
 
     const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
+      writer: new StoreEncryptedAttachment(context),
     }).execute({
       storage: context,
       ownerAccountId,
@@ -132,7 +131,7 @@ describe("添付の保管と取り出し", () => {
     const context = await createAttachmentContext(bucket)
 
     const rejectedType = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
+      writer: new StoreEncryptedAttachment(context),
     }).execute({
       storage: context,
       ownerAccountId,
@@ -145,7 +144,7 @@ describe("添付の保管と取り出し", () => {
     expect(rejectedType).toBeInstanceOf(Error)
 
     const rejectedSize = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
+      writer: new StoreEncryptedAttachment(context),
     }).execute({
       storage: context,
       ownerAccountId,
@@ -171,7 +170,7 @@ describe("添付の保管と取り出し", () => {
     }
 
     const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
+      writer: new StoreEncryptedAttachment(context),
     }).execute({
       storage: context,
       ownerAccountId,
@@ -229,7 +228,7 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
       contentDigest: fixture.digest,
     }
     const prepared = await new StorePreservedRecordContent(context, {
-      attachments: new OpenStoreEncryptedAttachment(context),
+      attachments: new StoreEncryptedAttachment(context),
     }).execute({
       storage: context,
       source,
@@ -328,7 +327,7 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
     expect(new TextDecoder().decode(decoded.subarray(0, 4))).toBe("RCP2")
     expect(restored.source.fields()).toEqual(source)
     const ordinaryUpload = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
+      writer: new StoreEncryptedAttachment(context),
     }).execute({
       storage: context,
       ownerAccountId,
@@ -403,7 +402,7 @@ test("encrypted original is verified before atomic finalization and failed sourc
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("")
     const prepared = await new StorePreservedRecordContent(context, {
-      attachments: new OpenStoreEncryptedAttachment(context),
+      attachments: new StoreEncryptedAttachment(context),
     }).execute({
       storage: context,
       source: {
@@ -588,7 +587,7 @@ test("encrypted original is verified before atomic finalization and failed sourc
       }
       expect(claimed.status).toBe("erased")
     }
-    const writer = new SystemD1WorkflowAdapter(context).withGuards({
+    const writer = new SystemWorkflow(context).withGuards({
       ...context,
       startGuards: [submissionGuard],
     })
@@ -1204,7 +1203,7 @@ test("25MiBの原記録を暗号化して準備し、保存実体から完全に
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("")
   const prepared = await new StorePreservedRecordContent(context, {
-    attachments: new OpenStoreEncryptedAttachment(context),
+    attachments: new StoreEncryptedAttachment(context),
   }).execute({
     storage: context,
     source: {
@@ -1268,7 +1267,7 @@ test("25MiBの原記録を暗号化して準備し、保存実体から完全に
 test("添付の名前と実体を一緒に保全候補へ固定し、取得後の変更で保存を戻す", async () => {
   const context = await createAttachmentContext(new SystemAttachmentTestBucket())
   const stored = await new StoreAttachment(context, {
-    writer: new StoreEncryptedAttachmentAdapter(context),
+    writer: new StoreEncryptedAttachment(context),
   }).execute({
     storage: context,
     ownerAccountId,
@@ -1324,7 +1323,7 @@ test("添付の名前と実体を一緒に保全候補へ固定し、取得後�
   })
   expect(original.contentBytes()).toEqual(receiptBytes())
   const preserved = await new StorePreservedRecordContent(context, {
-    attachments: new OpenStoreEncryptedAttachment(context),
+    attachments: new StoreEncryptedAttachment(context),
   }).execute({
     storage: context,
     source: captured.source.fields(),

@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { OpenTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
-import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { VerifyRecordRetirementCoverageAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-record-retirement-coverage.adapter"
 
 type OperationOptions = Readonly<{
@@ -22,7 +22,7 @@ export class VerifyRecordRetirementSourceAttachmentsAdapter {
       return coverage
     }
 
-    const guard = new OpenTaskApprovalGuard(this.c).withAuthorization(options).prepare(
+    const guard = new TaskApprovalGuard(this.c).withAuthorization(options).prepare(
       sql`SELECT CASE WHEN NOT EXISTS (
       SELECT 1 FROM system_record_retirement_receipts receipt
       JOIN system_record_coverage_pages page ON page.id=receipt.coverage_page_id

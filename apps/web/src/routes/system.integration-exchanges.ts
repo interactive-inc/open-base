@@ -5,7 +5,7 @@ import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/sy
 import { CreateIntegrationExchange } from "@open-base/core/system/integration/application/integration/create-integration-exchange"
 import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemIntegrationExchangeRepository } from "@open-base/core/system/integration/infrastructure/repositories/integration/system-integration-exchange.repository"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import {
@@ -107,7 +107,7 @@ export const POST = systemFactory.createHandlers(
     if (event instanceof Error) {
       throw new SystemIntegrationUnavailableError(event)
     }
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const createIntegrationExchange = new CreateIntegrationExchange(context, {
       exchanges: new OpenAuditedExchanges(context, auditRepository.prepareAppend(event)),
     })

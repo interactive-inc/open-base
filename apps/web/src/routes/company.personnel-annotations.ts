@@ -1,4 +1,4 @@
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { PersonnelAnnotationRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-history/personnel-annotation.repository"
 import {
   CompanyAuthenticationRequiredError,
@@ -50,7 +50,7 @@ export const GET = companyFactory.createHandlers(
     }
     let employeeId = query.employee_id
     if (query.employee_code !== undefined) {
-      const directory = new CompanyEmployeeDirectoryReadAdapter({
+      const directory = new CompanyEmployeeDirectory({
         ...c,
         env: {
           DB: context.env.DB,

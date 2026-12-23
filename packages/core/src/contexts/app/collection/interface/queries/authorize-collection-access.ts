@@ -6,7 +6,7 @@ import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opa
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { AuditArchiveAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-archive.adapter"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
@@ -43,7 +43,7 @@ export class AuthorizeCollectionAccess {
     const permission = props.permission
     const target = props.target
     const archived = props.archived
-    const directory = new OpenCompanyEmployeeDirectory(this.c)
+    const directory = new CompanyEmployeeDirectory(this.c)
     const archive = new AuditArchiveAdapter(this.c)
     const now = this.c.var.now()
     const authorization = new AuthorizeSystemRead(this.c)

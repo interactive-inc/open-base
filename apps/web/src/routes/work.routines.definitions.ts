@@ -7,7 +7,7 @@ import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenti
 import { definitionInput, definitionQuery } from "@/api/http/work/routine-input"
 import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { RecordRoutineDefinition } from "@open-base/core/work/routine/application/record-routine-definition"
 
 // @authorization permission - 業務実行台帳の参照権限を要求する
@@ -35,7 +35,7 @@ export const POST = factory.createHandlers(
   async (c) => {
     const access = c.var.routineAccess
     const input = c.req.valid("json")
-    const employees = new OpenCompanyEmployeeDirectory(c)
+    const employees = new CompanyEmployeeDirectory(c)
     const workExecutionRepository = new WorkExecutionRepository(c)
     const recordRoutineDefinition = new RecordRoutineDefinition(c, {
       employees,

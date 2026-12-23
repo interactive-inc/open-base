@@ -1,5 +1,5 @@
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import * as myDirectReports from "@/routes/company.my-direct-reports"
@@ -449,10 +449,10 @@ describe("Company reporting graph through organization changes", () => {
     const relation = f.relation("report:directory-race", 0, 1)
     expect(Number((await f.write([relation], "directory-initial")).status)).toBe(201)
     f.setNow("2030-06-01")
-    const reader = new CompanyEmployeeDirectoryReadAdapter(f.context)
+    const reader = new CompanyEmployeeDirectory(f.context)
     const read = reader.findForEmployeeIds.bind(reader)
     const raced = vi
-      .spyOn(CompanyEmployeeDirectoryReadAdapter.prototype, "findForEmployeeIds")
+      .spyOn(CompanyEmployeeDirectory.prototype, "findForEmployeeIds")
       .mockImplementation(async (ids) => {
         const result = await read(ids)
         expect(

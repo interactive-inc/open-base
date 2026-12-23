@@ -29,6 +29,7 @@
 
 - 相手が `interface/queries` と `interface/operations` に公開したクラスを、そのままimportする。`Deps` に実体の型で並べ、入口（`apps/web/src/routes`）が作って渡す。
 - 相手の Repository、Entity、表は使わない。必要な操作が無ければ、相手の `interface` にクラスを足す。
+- 公開する本体は `interface` に置く。別の層のクラスに名前を付け直すだけのファイルは作らない。Repositoryの一部だけを見せるときは、`ReadSystemProcedure` のように用途を名前にしたクラスを書く。SystemとCompanyも同じにする。
 - 使う側に `interface` や `ports` を作らない。一つしか実装の無い型を挟むと、読む人が実装を探すことになる。
 
 ```ts

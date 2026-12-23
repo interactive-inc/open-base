@@ -3,7 +3,7 @@ import type { CompanySessionValue } from "@open-base/core/company/workforce/doma
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EmployedActorAuditAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/employed-actor-audit.adapter"
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 
@@ -61,7 +61,7 @@ export class EmployedActorAuthorization {
       employeeCodes: [],
     })
 
-    const employees = new OpenCompanyEmployeeDirectory(this.c)
+    const employees = new CompanyEmployeeDirectory(this.c)
     const people = await employees.findForAccountIds([actor.accountId])
 
     if (companyGuard instanceof Error || people instanceof Error) {

@@ -2,7 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { captureMethod } from "@tests/capture-method"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { CompanyAssignmentResourceHistoryAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-assignment-resource-history.adapter"
+import { CompanyAssignmentResourceHistory } from "@open-base/core/company/organization/interface/queries/company-assignment-resource-history"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
@@ -2173,7 +2173,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       attributes: { ...f.assignment.attributes, positionTitle: "Retried" },
     }
     const historyRead = vi
-      .spyOn(CompanyAssignmentResourceHistoryAdapter.prototype, "readRevisions")
+      .spyOn(CompanyAssignmentResourceHistory.prototype, "readRevisions")
       .mockImplementationOnce(async (resource) => {
         historyRead.mockRestore()
         expect(
@@ -2192,7 +2192,7 @@ describe("公開Assignmentと業務の所属期間", () => {
             ).status,
           ),
         ).toBe(201)
-        return new CompanyAssignmentResourceHistoryAdapter(createContext(f.database)).readRevisions(
+        return new CompanyAssignmentResourceHistory(createContext(f.database)).readRevisions(
           resource,
         )
       })
@@ -2217,7 +2217,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     const f = await createCompanyAssignmentResourceTestContext()
     const before = await f.persisted()
     const unavailable = vi
-      .spyOn(CompanyAssignmentResourceHistoryAdapter.prototype, "readRevisions")
+      .spyOn(CompanyAssignmentResourceHistory.prototype, "readRevisions")
       .mockResolvedValue(new Error("history unavailable"))
     try {
       expect(Number((await f.write()).status)).toBe(503)

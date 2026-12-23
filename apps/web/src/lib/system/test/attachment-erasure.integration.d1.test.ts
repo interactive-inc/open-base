@@ -1,5 +1,5 @@
 import { OpenAuthorizedPreservations } from "@open-base/core/system/attachment/interface/operations/open-authorized-preservations"
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
@@ -13,13 +13,13 @@ import { decryptAttachment } from "@open-base/core/system/attachment/lib/encrypt
 import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/encryption/attachment-kek-registry"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/workflow/reject-system-task"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
 import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { systemAttachmentSchema } from "@open-base/core/database/schema/system/attachment/system-attachment"
 import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
 import { ExecuteAttachmentErasureAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/execute-attachment-erasure.adapter"
@@ -119,7 +119,7 @@ async function createFixture() {
 
   const store = async (fileName: string) => {
     const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
+      writer: new StoreEncryptedAttachment(context),
     }).execute({
       storage: context,
       ownerAccountId: subjectAccountId,
@@ -148,7 +148,7 @@ async function createFixture() {
       throw prepared
     }
     const started = await new StartSystemProcedure(context, {
-      writer: new SystemD1WorkflowAdapter(context).withGuards({
+      writer: new SystemWorkflow(context).withGuards({
         startGuards: prepared.startGuards,
       }),
     }).execute({
@@ -188,7 +188,7 @@ async function createFixture() {
     return { prepared, started }
   }
   const proposal = async (number: number) => {
-    const found = await new SystemD1ProposalAdapter(context).findByNumber({}, number)
+    const found = await new SystemProposals(context).findByNumber({}, number)
     if (found instanceof Error || found === null) {
       throw new Error("proposal missing")
     }
@@ -209,7 +209,7 @@ async function createFixture() {
     if (audit instanceof Error) {
       throw audit
     }
-    const writer = new SystemD1WorkflowAdapter(context).withGuards({
+    const writer = new SystemWorkflow(context).withGuards({
       decisionEffects: audit,
     })
     const command = {

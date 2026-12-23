@@ -4,7 +4,7 @@ import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
 import { WhistleblowingIntakeNoticeAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-intake-notice.adapter"
@@ -64,7 +64,7 @@ export async function runScheduledWhistleblowingIntakeNotice(
     return []
   }
   const env = { DB: db, COMPANY_TIME_ZONE: input.env.COMPANY_TIME_ZONE }
-  const employees = await new OpenCompanyEmployeeDirectory({
+  const employees = await new CompanyEmployeeDirectory({
     env,
     var: context.var,
   }).findForEmployeeIds(

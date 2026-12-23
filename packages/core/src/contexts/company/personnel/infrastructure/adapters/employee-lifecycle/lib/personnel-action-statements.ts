@@ -16,7 +16,7 @@ import { stableLifecycleJson } from "@open-base/core/company/personnel/lib/lifec
 import { sql } from "drizzle-orm"
 import { lifecycleOutbox } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 
 type CurrentLifecycleProjection = {
   status: "active" | "leave" | "retired"
@@ -281,7 +281,7 @@ function buildPersonnelActionStatements(
     )
   }
 
-  statements.push(...new OpenAuditWriter(c).prepareAppend(audit))
+  statements.push(...new SystemAuditWriter(c).prepareAppend(audit))
   return statements
 }
 

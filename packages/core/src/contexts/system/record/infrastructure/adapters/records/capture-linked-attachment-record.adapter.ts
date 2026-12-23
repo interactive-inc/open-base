@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenVerifyAttachmentContent } from "@open-base/core/system/attachment/interface/operations/open-verify-attachment-content"
+import { VerifyAttachmentContent } from "@open-base/core/system/attachment/interface/queries/verify-attachment-content"
 import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
-import { OpenAttachmentLookup } from "@open-base/core/system/attachment/interface/operations/open-attachment-lookup"
+import { ReadAttachment } from "@open-base/core/system/attachment/interface/queries/read-attachment"
 import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 import { AttachmentRecordContentValue } from "@open-base/core/system/record/domain/values/records/attachment-record-content.value"
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
@@ -54,7 +54,9 @@ export class CaptureLinkedAttachmentRecordAdapter {
         return new Error("attachment source authorization unavailable")
       }
 
-      const row = await new OpenAttachmentLookup(this.c).findById(parsed.data.attachmentId)
+      const row = await new ReadAttachment(this.c).execute({
+        attachmentId: parsed.data.attachmentId,
+      })
 
       if (row instanceof Error) {
         return row
@@ -71,7 +73,7 @@ export class CaptureLinkedAttachmentRecordAdapter {
         return new Error("linked attachment source unavailable")
       }
 
-      const bytes = await new OpenVerifyAttachmentContent(this.c)
+      const bytes = await new VerifyAttachmentContent(this.c)
         .forStorage(options)
         .execute({ attachment: row, expectedStatus: "linked" })
 

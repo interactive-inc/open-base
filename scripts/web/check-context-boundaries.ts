@@ -299,8 +299,7 @@ export function inspectImports(file: string, text: string, owner: string | null)
     const [category, name, layer, part] = module.split("/")
     if (
       module === "company/revision/interface/operations/open-company-revision-repository" ||
-      module === "company/revision/interface/operations/open-company-resource-journal" ||
-      module === "company/revision/infrastructure/adapters/core/company-resource-journal.adapter" ||
+      module === "company/revision/interface/operations/company-resource-journal" ||
       module === "company/revision/infrastructure/repositories/company-revision.repository"
     ) {
       deny("台帳への書き込みは業務の検証を通してください: " + ref)

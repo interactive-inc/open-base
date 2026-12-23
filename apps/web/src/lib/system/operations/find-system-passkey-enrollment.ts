@@ -1,9 +1,9 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import {
-  SystemPasskeyEnrollmentAdapter,
+  SystemPasskeyEnrollment,
   type SystemPasskeyEnrollmentTarget,
-} from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+} from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 import { hashSystemPasskeyEnrollmentToken } from "@open-base/core/system/identity/lib/auth/hash-system-passkey-enrollment-token"
 
 /** 招待tokenが今使えるなら、その対象を返す。 */
@@ -15,8 +15,5 @@ export async function findSystemPasskeyEnrollment(
   if (tokenHash === null || tokenHash instanceof Error) {
     return tokenHash
   }
-  return await new SystemPasskeyEnrollmentAdapter(createContext(context)).findUsable(
-    tokenHash,
-    input.now,
-  )
+  return await new SystemPasskeyEnrollment(createContext(context)).findUsable(tokenHash, input.now)
 }

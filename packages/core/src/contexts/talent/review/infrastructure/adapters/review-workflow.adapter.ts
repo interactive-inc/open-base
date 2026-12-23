@@ -10,8 +10,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { DecideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
-import { OpenProcedureStart } from "@open-base/core/system/workflow/interface/operations/open-procedure-start"
-import { OpenCancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/open-cancel-system-procedure"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
+import { CancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/cancel-system-procedure"
 import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
 import {
@@ -26,14 +26,14 @@ import {
   REVIEW_COMPLETION_KEYS,
   ReviewAccessAdapter,
 } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
-import { OpenSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { BuildProcedurePublication } from "@open-base/core/system/workflow/interface/operations/build-procedure-publication"
 import { procedureKeySchema } from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { zApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
@@ -120,9 +120,9 @@ export class ReviewWorkflowAdapter {
 
     const key = phase === "goals" ? cycle.goalsProcedureKey : cycle.evaluationProcedureKey
 
-    const definition = await new OpenSystemProcedures(this.c)
-      .withGuards({})
-      .find(procedureKeySchema.parse(key))
+    const definition = await new ReadSystemProcedure(this.c).execute({
+      key: procedureKeySchema.parse(key),
+    })
 
     if (definition instanceof Error || definition === null || definition.revision !== 1) {
       return new ConflictError("review_procedure_changed")
@@ -134,9 +134,7 @@ export class ReviewWorkflowAdapter {
       return new UnprocessableError("invalid_approval_policy", undefined, { cause: policy })
     }
 
-    const applicant = await new OpenCompanyEmployeeDirectory(this.c).findById(
-      session.actor.employeeId,
-    )
+    const applicant = await new CompanyEmployeeDirectory(this.c).findById(session.actor.employeeId)
 
     if (applicant instanceof Error || applicant?.employment?.status !== "ACTIVE") {
       return new ForbiddenError("applicant_unavailable")
@@ -174,11 +172,11 @@ export class ReviewWorkflowAdapter {
       })
     }
 
-    const writer = new OpenSystemWorkflow(this.c).withGuards({
+    const writer = new SystemWorkflow(this.c).withGuards({
       startGuards: [...guards, repo.guard(sheet.id, sheet.revision), ...resolved.guards],
     })
 
-    const started = await new OpenProcedureStart(this.c, {
+    const started = await new StartSystemProcedure(this.c, {
       writer: {
         start: async (packet) => {
           try {
@@ -300,7 +298,7 @@ export class ReviewWorkflowAdapter {
       return new UnprocessableError("assessments_not_expected")
     }
 
-    const proposal = await new OpenSystemProposals(this.c)
+    const proposal = await new SystemProposals(this.c)
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
       .findByNumber(approval.number)
 
@@ -376,7 +374,7 @@ export class ReviewWorkflowAdapter {
       return effects
     }
 
-    const writer = new OpenSystemWorkflow(this.c).withGuards({
+    const writer = new SystemWorkflow(this.c).withGuards({
       decisionGuards: [...guards, repo.guard(sheet.id, sheet.revision), ...prepared.guards],
       decisionEffects: effects,
     })
@@ -449,12 +447,12 @@ export class ReviewWorkflowAdapter {
       return effects
     }
 
-    const writer = new OpenSystemWorkflow(this.c).withGuards({
+    const writer = new SystemWorkflow(this.c).withGuards({
       cancelGuards: [...guards, repo.guard(sheet.id, sheet.revision)],
       cancelEffects: effects,
     })
 
-    const result = await new OpenCancelSystemProcedure(this.c, { writer }).execute({
+    const result = await new CancelSystemProcedure(this.c, { writer }).execute({
       number: sheet.approval.number,
       createdByAccountId: session.actor.accountId,
       cancelledAt: session.now(),

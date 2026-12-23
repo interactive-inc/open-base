@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import type { z } from "zod"
 import { preservedRecordSearchSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
@@ -86,7 +86,7 @@ export class DisclosePreservedRecordIndexPersistenceAdapter {
       guards.push(...policyGuards, this.preparePeriodGuard(policy, input))
     }
 
-    return new OpenAuditWriter(this.c).append(input.audit, guards)
+    return new SystemAuditWriter(this.c).append(input.audit, guards)
   }
 
   /** アプリで許可した後にも、最終保存のDB時刻で同じ主体・操作・目的の期間を検査する。 */

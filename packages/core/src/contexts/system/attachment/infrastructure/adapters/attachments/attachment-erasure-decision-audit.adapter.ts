@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
@@ -69,6 +69,6 @@ export class AttachmentErasureDecisionAuditAdapter {
       return new AttachmentErasureError("invalid", { cause: audit })
     }
 
-    return new OpenAuditWriter(this.c).prepareAppend(audit)
+    return new SystemAuditWriter(this.c).prepareAppend(audit)
   }
 }

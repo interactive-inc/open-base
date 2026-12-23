@@ -19,7 +19,7 @@ import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastruct
 import type { ReviewSheetCommandInput } from "@open-base/core/talent/review/lib/review-command-rules"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 
 export async function reviewFixture() {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
@@ -191,7 +191,7 @@ export async function reviewFixture() {
     if (!current?.approval) {
       throw new Error("approval missing")
     }
-    const proposal = await new OpenSystemProposals(actor)
+    const proposal = await new SystemProposals(actor)
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
       .findByNumber(current.approval.number)
     if (proposal === null || proposal instanceof Error) {

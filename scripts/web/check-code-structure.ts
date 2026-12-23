@@ -354,6 +354,31 @@ export function inspectBusinessPorts(files: readonly string[]): StructureViolati
     }))
 }
 
+/** 公開する本体を `interface` に置かせる。別の層のクラスに名前を付け直すだけのファイルは、読む人が本体を探すことになる。 */
+export function inspectRelays(file: string, source: string): StructureViolation[] {
+  if (!/\/contexts\/[^/]+\/[^/]+\/interface\//.test(file.replaceAll("\\", "/"))) {
+    return []
+  }
+
+  return ts
+    .createSourceFile(file, source, ts.ScriptTarget.Latest, true)
+    .statements.filter(
+      (statement) =>
+        ts.isExportDeclaration(statement) ||
+        (ts.isVariableStatement(statement) &&
+          statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) &&
+          statement.declarationList.declarations.some(
+            (declaration) =>
+              declaration.initializer !== undefined && ts.isIdentifier(declaration.initializer),
+          )),
+    )
+    .map(() => ({
+      file,
+      reason:
+        "名前を付け直すだけの公開はできません。本体のクラスを interface に置くか、必要な操作だけを持つクラスを書いてください",
+    }))
+}
+
 /** api/http 直下に置ける、どの業務にも属さない部品。業務の合成は分類のディレクトリに置く。 */
 const HTTP_ROOT_FILES = new Set([
   "catalog-heads-migration.d1.test.ts",
@@ -437,6 +462,7 @@ function main(): void {
     ...inspectInterfaceRoot(files),
     ...inspectBusinessPorts(files),
     ...inspectHttpRoot(globSync("*.ts", { cwd: httpRoot }).map((file) => resolve(httpRoot, file))),
+    ...files.flatMap((file) => inspectRelays(file, readFileSync(file, "utf8"))),
     ...files.flatMap((file) => inspectSingleRole(file, readFileSync(file, "utf8"))),
     ...files.flatMap((file) => inspectExecuteProps(file, readFileSync(file, "utf8"))),
     ...useCases.flatMap((file) => inspectDeps(file, readFileSync(file, "utf8"))),

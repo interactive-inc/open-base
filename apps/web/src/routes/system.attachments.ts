@@ -1,5 +1,5 @@
 /** /attachments */
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/attachments/store-attachment"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
@@ -22,7 +22,7 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
     throw new SystemAttachmentFileRequiredError()
   }
 
-  const writer = new StoreEncryptedAttachmentAdapter(context)
+  const writer = new StoreEncryptedAttachment(context)
   const storeAttachment = new StoreAttachment(context, {
     writer,
   })

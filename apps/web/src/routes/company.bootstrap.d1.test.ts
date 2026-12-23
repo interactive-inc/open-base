@@ -7,7 +7,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { POST as definitionsPOST } from "@/routes/company.definitions"
-import { CompanyResponsibilityJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-journal.adapter"
+import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
 import { POST as organizationChangesPOST } from "@/routes/company.organization-changes"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyResponsibilityResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-resource-projection.adapter"
@@ -1375,10 +1375,10 @@ test("人事発令の後で公開責務を編集した場合、過去発令の�
 test("期間台帳だけを変える人事発令を拒否し、復旧後に同じ依頼を保存できる", async () => {
   const f = await responsibilityLifecycleFixture()
   const before = await f.state()
-  const journal = new CompanyResponsibilityJournalAdapter(createContext(f.database))
+  const journal = new CompanyResponsibilityJournal(createContext(f.database))
   const prepare = journal.prepare.bind(journal)
   const interception = vi
-    .spyOn(CompanyResponsibilityJournalAdapter.prototype, "prepare")
+    .spyOn(CompanyResponsibilityJournal.prototype, "prepare")
     .mockImplementationOnce(async (props) => {
       const prepared = await prepare(props)
       if (prepared instanceof Error) {

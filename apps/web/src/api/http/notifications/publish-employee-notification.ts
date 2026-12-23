@@ -1,4 +1,4 @@
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { CompanyNotificationKind } from "@/api/http/notifications/notification-kind.definition"
@@ -31,7 +31,7 @@ export class PublishEmployeeNotification {
   constructor(private readonly c: Context) {}
 
   async run(command: Command): Promise<SentNotification | ApplicationError> {
-    const employeeRepository = new OpenCompanyEmployeeDirectory(this.c)
+    const employeeRepository = new CompanyEmployeeDirectory(this.c)
 
     if (command.session.hasPermission("notification:send") === false) {
       return new ForbiddenError("cannot send notification", "notification_forbidden")

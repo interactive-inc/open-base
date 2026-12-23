@@ -2,7 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { AssignmentResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/assignment-resource-adoption-snapshot.adapter"
 import { describe, expect, vi, test } from "vitest"
@@ -235,7 +235,7 @@ test("所属の確認対象に公開割当の全改訂と来歴を含め、確�
 
 test("既存の公開所属IDへ複数期間を接続し、証跡失敗と再送でも全履歴を保全する", async () => {
   const f = await fixture()
-  const journal = new CompanyResourceJournalAdapter(createContext(f.database))
+  const journal = new CompanyResourceJournal(createContext(f.database))
   const existing: ResourceRevisionInput = {
     ...f.assignment,
     id: fixtureIds.independent,

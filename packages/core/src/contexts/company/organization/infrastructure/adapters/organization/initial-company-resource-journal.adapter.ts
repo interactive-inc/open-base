@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
-import { CompanyResponsibilityJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-journal.adapter"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
+import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -106,7 +106,7 @@ export class InitialCompanyResourceJournalAdapter {
       attributes: { ...originalRoot.attributes, officialName: command.organizationName },
     }
 
-    const responsibilities = await new CompanyResponsibilityJournalAdapter(this.c).prepare({
+    const responsibilities = await new CompanyResponsibilityJournal(this.c).prepare({
       employeeId: restoreOpaqueWorkforceId("employee", workforce.employeeId),
       recordedAt: command.recordedAt,
       correctsActionId: null,
@@ -206,7 +206,7 @@ export class InitialCompanyResourceJournalAdapter {
       return final
     }
 
-    const journal = new OpenCompanyResourceJournal(this.c)
+    const journal = new CompanyResourceJournal(this.c)
     const beginning = await journal.prepare(initial)
 
     if (beginning instanceof Error) {

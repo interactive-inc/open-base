@@ -9,7 +9,7 @@ import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-t
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import * as adoptions from "@/routes/company.organization-resource-adoptions"
 import * as changes from "@/routes/company.organization-changes"
 import * as executions from "@/routes/company.personnel-action-executions"
@@ -165,7 +165,7 @@ export async function createCompanyAssignmentResourceTestContext(
       json: { reason: "Confirm assignment", ...correction, resources },
     })
   const read = (date: string) =>
-    new CompanyEmployeeDirectoryReadAdapter({
+    new CompanyEmployeeDirectory({
       env: base.context.env,
       var: { ...base.context.var, now: () => new Date(`${date}T00:00:00Z`) },
     }).findById(employeeId)

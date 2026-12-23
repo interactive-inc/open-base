@@ -1,5 +1,5 @@
 import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
@@ -89,7 +89,7 @@ async function fixture() {
     throw applications
   }
   const attachment = await new StoreAttachment(createContext(db), {
-    writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
+    writer: new StoreEncryptedAttachment(createContext(db)),
   }).execute({
     storage: {
       env: {
@@ -567,12 +567,10 @@ test("保全と監査を外側の保存と一緒に確定し、後続失敗で�
   if (audit instanceof Error) {
     throw audit
   }
-  const repository = new AttachmentPreservationRepository(createContext(f.db)).withAuthorization({
-    assertions: [],
-  })
+  const repository = new AttachmentPreservationRepository(createContext(f.db))
   const failure = await f.db
     .batch([
-      ...repository.prepareWrite(entity, audit),
+      ...repository.prepareWrite({ assertions: [] }, entity, audit),
       f.db.prepare("SELECT json_extract('{}', 'reject_outer_record')"),
     ])
     .then(
@@ -580,7 +578,7 @@ test("保全と監査を外側の保存と一緒に確定し、後続失敗で�
       (cause: unknown) => cause,
     )
   expect(failure).toBeInstanceOf(Error)
-  expect(await repository.find(entity.id)).toBeNull()
+  expect(await repository.find({ assertions: [] }, entity.id)).toBeNull()
   expect(
     await f.db
       .prepare(
@@ -588,8 +586,8 @@ test("保全と監査を外側の保存と一緒に確定し、後続失敗で�
       )
       .first<{ count: number }>(),
   ).toEqual({ count: 0 })
-  await f.db.batch(repository.prepareWrite(entity, audit).slice())
-  const saved = await repository.find(entity.id)
+  await f.db.batch(repository.prepareWrite({ assertions: [] }, entity, audit).slice())
+  const saved = await repository.find({ assertions: [] }, entity.id)
   if (saved === null || saved instanceof Error) {
     throw new Error("preservation missing after retry")
   }

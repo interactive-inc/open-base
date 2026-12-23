@@ -1,7 +1,7 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { WhistleblowingContentReseal } from "@open-base/core/compliance/whistleblowing/interface/operations/open-whistleblowing-content-reseal"
+import { WhistleblowingContentReseal } from "@open-base/core/compliance/whistleblowing/interface/operations/whistleblowing-content-reseal"
 import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { openRecord } from "@open-base/core/lib/crypto/open-record"
 import { sealRecord } from "@open-base/core/lib/crypto/seal-record"

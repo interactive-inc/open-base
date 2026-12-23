@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenSystemAuditEventQuery } from "@open-base/core/system/audit/interface/operations/open-system-audit-event-query"
+import { SystemAuditEventQuery } from "@open-base/core/system/audit/interface/queries/system-audit-event-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
@@ -31,7 +31,7 @@ export class ReadPreservedRecordAuditReceiptsAdapter {
     const ids = [...new Set(eventIds)].toSorted()
     const events: SystemAuditDisclosedEvent[] = []
     const guards: D1PreparedStatement[] = []
-    const reader = new OpenSystemAuditEventQuery(this.c)
+    const reader = new SystemAuditEventQuery(this.c)
 
     const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, index) =>
       ids.slice(index * 100, (index + 1) * 100),

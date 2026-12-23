@@ -4,7 +4,7 @@ import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
@@ -527,10 +527,7 @@ test.each(["reporting", "projection", "organization", "directory"])(
       "readSnapshot",
     )
     const projectionRead = captureMethod(EmployeeLifecycleReadAdapter.prototype, "findStatesAt")
-    const directoryRead = captureMethod(
-      CompanyEmployeeDirectoryReadAdapter.prototype,
-      "findForEmployeeIds",
-    )
+    const directoryRead = captureMethod(CompanyEmployeeDirectory.prototype, "findForEmployeeIds")
     const intercepted =
       stage === "reporting"
         ? vi
@@ -552,11 +549,8 @@ test.each(["reporting", "projection", "organization", "directory"])(
                 return value
               })
           : vi
-              .spyOn(CompanyEmployeeDirectoryReadAdapter.prototype, "findForEmployeeIds")
-              .mockImplementationOnce(async function (
-                this: CompanyEmployeeDirectoryReadAdapter,
-                ...args
-              ) {
+              .spyOn(CompanyEmployeeDirectory.prototype, "findForEmployeeIds")
+              .mockImplementationOnce(async function (this: CompanyEmployeeDirectory, ...args) {
                 const value = await directoryRead(this, ...args)
                 await update()
                 return value

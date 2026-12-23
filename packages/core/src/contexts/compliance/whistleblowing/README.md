@@ -32,7 +32,7 @@
 
 ## 鍵を外す手順
 
-`interface/operations/open-whistleblowing-content-reseal` が、古い鍵で暗号化した行を今の鍵で暗号化し直す `reseal` と、鍵の識別子を使う行を表ごとに数える `count` を公開する。HTTP、CLI、MCPの入口は持たず、合成側が配備を運用する人の本人であることを確かめて呼ぶ。
+`interface/operations/whistleblowing-content-reseal` が、古い鍵で暗号化した行を今の鍵で暗号化し直す `reseal` と、鍵の識別子を使う行を表ごとに数える `count` を公開する。HTTP、CLI、MCPの入口は持たず、合成側が配備を運用する人の本人であることを確かめて呼ぶ。
 
 - 新しい識別子の鍵を `WHISTLEBLOWING_CONTENT_KEYS` に足し、古い鍵も残す。以後の書き込みは新しい鍵を使う。
 - `reseal({ fromKeyId, limit })` を、結果の `remaining` が0になり `toKeyId` が null になるまで呼ぶ。一度に暗号化し直すのは表の順に `limit` 行まで（1から50）で、一行につき確かめる文と更新する文の二つを一つのバッチに並べる。各文の束縛は数個で、D1の100の上限に届かない。

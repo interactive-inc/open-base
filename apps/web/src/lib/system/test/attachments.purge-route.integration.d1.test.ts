@@ -1,5 +1,5 @@
 import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
@@ -132,7 +132,7 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
     },
     storePending: async () => {
       const stored = await new StoreAttachment(createContext(db), {
-        writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
+        writer: new StoreEncryptedAttachment(createContext(db)),
       }).execute({
         storage: {
           env: {

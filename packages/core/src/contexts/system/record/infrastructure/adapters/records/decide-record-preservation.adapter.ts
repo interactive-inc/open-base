@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { DecideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
-import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import type { RecordPreservationDecisionContext } from "@open-base/core/system/record/interface/ports/record-preservation-decision-context"
@@ -83,7 +83,7 @@ export class DecideRecordPreservationAdapter {
       return new RecordPreservationDecisionError("forbidden")
     }
 
-    const query = new OpenSystemProposals(this.c).withVisibility({
+    const query = new SystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
 
@@ -226,7 +226,7 @@ export class DecideRecordPreservationAdapter {
       return new RecordPreservationDecisionError("conflict")
     }
 
-    const writer = new OpenSystemWorkflow(this.c).withGuards({
+    const writer = new SystemWorkflow(this.c).withGuards({
       decisionGuards: [...technical, ...decision.guards],
       approvalGuards: decision.approvalGuards,
     })

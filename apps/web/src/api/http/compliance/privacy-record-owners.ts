@@ -17,7 +17,7 @@ import { parseInquiryRetentionDays } from "@/api/http/support/inquiry-retention-
 import { submitSystemAttachmentErasure } from "@/api/http/application-requests/lib/submit-system-attachment-erasure"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EraseInquiry } from "@open-base/core/support/inquiry/application/erase-inquiry"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
@@ -127,7 +127,7 @@ export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
       return new ForbiddenError("human_session_required")
     }
 
-    const directory = new OpenCompanyEmployeeDirectory(this.c)
+    const directory = new CompanyEmployeeDirectory(this.c)
     const employee = await directory.findById(restoreWorkforceId("employee", props.employeeId))
 
     if (employee instanceof Error) {

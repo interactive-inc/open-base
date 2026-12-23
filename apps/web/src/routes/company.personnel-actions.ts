@@ -1,4 +1,4 @@
-import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CompanyPersonnelHistoryRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-history.repository"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
@@ -77,7 +77,7 @@ export const GET = companyFactory.createHandlers(
     if (result instanceof Error) {
       throw new CompanyReadUnavailableError(result)
     }
-    const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectoryReadAdapter({
+    const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectory({
       ...c,
       env: {
         DB: context.env.DB,

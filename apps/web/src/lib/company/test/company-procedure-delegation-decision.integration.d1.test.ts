@@ -12,9 +12,9 @@ import { SystemD1ProcedureDelegationAdapter } from "@open-base/core/system/workf
 import { AuthorizeCompanyRecordReplay } from "@open-base/core/company/organization/interface/queries/authorize-company-record-replay"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 
 async function fixture(firstStartsLater = true, singleDelegation = false) {
@@ -100,7 +100,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     throw task
   }
   const started = await new StartSystemProcedure(createContext(c.database), {
-    writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+    writer: new SystemWorkflow(createContext(c.database)).withGuards({
       ...c.context,
       startGuards: task.guards,
     }),
@@ -118,7 +118,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
   if (started instanceof Error) {
     throw started
   }
-  const query = new SystemD1ProposalAdapter(c.context).withVisibility({})
+  const query = new SystemProposals(c.context).withVisibility({})
   const read = async () => {
     const proposal = await query.findByNumber(started.number)
     if (proposal instanceof Error || proposal === null) {
@@ -151,7 +151,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
       throw prepared
     }
     const saved = await new ApproveSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
@@ -223,7 +223,7 @@ test("代理人は未判断の委任元が残っていても同じ段階へ二�
   expect(prepared.representedAccountId).toBe(c.second.accountId)
   expect(
     await new ApproveSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,

@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
-import { OpenPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 
 /** 保全の参照・変更に必要な人の権限と再認証をtransactionでも照合する。 */
 export class AttachmentPreservationAuthorizationAdapter {
@@ -34,7 +34,7 @@ export class AttachmentPreservationAuthorizationAdapter {
       return proof.assertions
     }
 
-    const secrets = new OpenPrincipalSecrets()
+    const secrets = new SystemPrincipalSecretService()
     const hash = await secrets.hashRawSecret(input.stepUpToken)
 
     if (hash instanceof Error) {

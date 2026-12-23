@@ -154,7 +154,7 @@ export const borrowedShapes: ReadonlySet<string> = new Set([
   "packages/core/src/contexts/support/inquiry/domain/values/inquiry-link.value.ts",
   "packages/core/src/contexts/system/authorization/application/iam/bootstrap-system-root.ts",
   "packages/core/src/contexts/system/identity/lib/authentication/identity-subject.ts",
-  "packages/core/src/contexts/system/workflow/application/workflow/start-system-procedure.ts",
+  "packages/core/src/contexts/system/workflow/interface/operations/start-system-procedure.ts",
   "packages/core/src/contexts/work/project/domain/values/client-project-change.value.ts",
   "packages/core/src/contexts/work/project/infrastructure/repositories/client-project.repository.ts",
   "packages/core/src/contexts/work/task/domain/values/work/system-work-change.value.ts",

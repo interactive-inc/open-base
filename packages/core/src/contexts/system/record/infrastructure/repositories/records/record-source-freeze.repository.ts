@@ -3,10 +3,10 @@ import { sourceFreezeFields } from "@open-base/core/system/record/lib/preservati
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { OpenTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
-import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
 
 type OperationOptions = Readonly<{
@@ -88,7 +88,7 @@ export class RecordSourceFreezeRepository {
       freeze,
       assertions: Object.freeze([
         ...options.assertions,
-        new OpenTaskApprovalGuard(this.c).withAuthorization(options).prepare(
+        new TaskApprovalGuard(this.c).withAuthorization(options).prepare(
           sql`SELECT CASE WHEN EXISTS (
           SELECT 1 FROM system_record_source_freezes WHERE id=${input.id} AND snapshot_json IS ${JSON.stringify(sourceFreezeFields(freeze))} AND revision=1
         ) THEN 1 ELSE json_extract('{}','record_source_freeze_generation_changed') END`,
@@ -123,7 +123,7 @@ export class RecordSourceFreezeRepository {
     try {
       const statements = [
         ...options.assertions,
-        ...new OpenAuditWriter(this.c).prepareAppend(audit),
+        ...new SystemAuditWriter(this.c).prepareAppend(audit),
         mutation,
         toD1Statement(
           db,

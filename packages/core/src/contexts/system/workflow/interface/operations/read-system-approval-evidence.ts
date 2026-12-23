@@ -1,6 +1,6 @@
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 
 type Props = Readonly<{ number: number; accountId: string; at: Date }>
@@ -15,7 +15,7 @@ export class ReadSystemApprovalEvidence {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    const query = new OpenSystemProposals(this.c).withVisibility({
+    const query = new SystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: [null],
     })
 

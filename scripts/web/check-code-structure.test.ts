@@ -8,6 +8,7 @@ import {
   inspectExecuteProps,
   inspectBusinessPorts,
   inspectInterfaceRoot,
+  inspectRelays,
   inspectUnusedTypes,
 } from "./check-code-structure"
 
@@ -107,6 +108,17 @@ test("業務の間にportsを挟まず、SystemとCompanyの接続点は許す",
   expect(port("system/attachment/interface/ports/scanner.ts")).toEqual([])
   expect(port("company/workforce/interface/ports/read.ts")).toEqual([])
   expect(port("commerce/order/interface/queries/read-order.ts")).toEqual([])
+})
+
+test("interface で別の層のクラスに名前を付け直すだけの公開を断る", () => {
+  const file = "/contexts/system/workflow/interface/operations/a.ts"
+  expect(inspectRelays(file, "export const OpenA = A")).toHaveLength(1)
+  expect(
+    inspectRelays(file, "export const OpenA: new (c: Context) => { find: A['find'] } = A"),
+  ).toHaveLength(1)
+  expect(inspectRelays(file, 'export { A } from "./b"')).toHaveLength(1)
+  expect(inspectRelays(file, "export class A {}\nexport const LIMIT = 1")).toEqual([])
+  expect(inspectRelays("/contexts/system/workflow/lib/a.ts", "export const B = A")).toEqual([])
 })
 
 test("未対応の一覧は減る方向にだけ動く", () => {

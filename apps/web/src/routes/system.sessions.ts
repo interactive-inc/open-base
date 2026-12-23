@@ -10,14 +10,14 @@ import {
 } from "@/lib/system/errors"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { readSystemSessionMaxLifetimeMilliseconds } from "@open-base/core/system/identity/lib/auth/read-system-session-max-lifetime"
-import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
+import { IssueSystemSession } from "@open-base/core/system/identity/interface/operations/issue-system-session"
 import { VerifySystemTotpFactor } from "@open-base/core/system/identity/application/auth/verify-system-totp-factor"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { RevokeSystemSession } from "@open-base/core/system/identity/application/auth/revoke-system-session"
 import { RotateSystemSession } from "@open-base/core/system/identity/application/auth/rotate-system-session"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
-import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
 import { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
 import { decoySystemPasswordHash } from "@open-base/core/system/identity/lib/auth/decoy-system-password-hash"
@@ -150,7 +150,7 @@ export const POST = sessionFactory.createHandlers(
     if (metadataJson instanceof Error) {
       throw new SystemSessionUnavailableError()
     }
-    const accountRepository = new SystemAccountRepository(systemContext)
+    const accountRepository = new SystemAccountDirectory(systemContext)
     const sessionRepository = new SystemSessionRepository(systemContext)
     const materialService = new SystemSessionMaterialService()
     const accessTokenIssuer = new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "")
@@ -225,9 +225,9 @@ export const PATCH = sessionFactory.createHandlers(
     }
 
     const systemContext = createContext({ env: { DB: database }, var: context.var }, () => now)
-    const accountRepository = new SystemAccountRepository(systemContext)
+    const accountRepository = new SystemAccountDirectory(systemContext)
     const sessionRepository = new SystemSessionRepository(systemContext)
-    const systemAuditEventRepository = new SystemAuditEventRepository(systemContext)
+    const systemAuditEventRepository = new SystemAuditWriter(systemContext)
     const materialService = new SystemSessionMaterialService()
     const accessTokenIssuer = new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "")
     const rotateSystemSession = new RotateSystemSession(systemContext, {

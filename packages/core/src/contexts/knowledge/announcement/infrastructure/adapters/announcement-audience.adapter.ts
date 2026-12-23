@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import type { AnnouncementAudience } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 import {
@@ -23,7 +23,7 @@ export class AnnouncementAudienceAdapter {
   constructor(private readonly c: Context) {}
   async resolve(audience: AnnouncementAudience, date: string) {
     const today = CalendarDateValue.restore(date)
-    const directory = new OpenCompanyEmployeeDirectory(this.c)
+    const directory = new CompanyEmployeeDirectory(this.c)
     const candidates: AnnouncementCandidate[] = []
 
     for (let offset = 0; ; offset += PAGE) {

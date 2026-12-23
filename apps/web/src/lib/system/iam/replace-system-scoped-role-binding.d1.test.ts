@@ -1,7 +1,7 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { replaceSystemScopedRoleBinding } from "@/lib/system/iam/replace-system-scoped-role-binding"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { expect, vi, test } from "vitest"
 import { testAccountId } from "@system/test/system-test-id.test-support"
 
@@ -259,7 +259,7 @@ test("旧集合が空でも、読取後に追加されたbindingを監査なし�
 test("監査の保存に失敗したら旧binding・新binding・Account版をすべて戻す", async () => {
   const test = await fixture()
   const failure = vi
-    .spyOn(SystemAuditEventRepository.prototype, "prepareAppend")
+    .spyOn(SystemAuditWriter.prototype, "prepareAppend")
     .mockImplementationOnce(() => [
       test.database.prepare("SELECT * FROM missing_audit_table"),
       test.database.prepare("SELECT 1"),

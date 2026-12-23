@@ -10,7 +10,7 @@ import {
 } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { reviewContext } from "@/lib/review/http/review-context"
 import { sheetParams } from "@/lib/review/http/review-input.schema"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 
 // @authorization service - 本人または現在の判断資格を持つ評価者にだけ開示する
 export const GET = factory.createHandlers(zValidator("param", sheetParams), async (c) => {
@@ -31,7 +31,7 @@ export const GET = factory.createHandlers(zValidator("param", sheetParams), asyn
   }
   let proposal = null
   if (!(sheet.approval === null)) {
-    const openSystemProposals = new OpenSystemProposals(c)
+    const openSystemProposals = new SystemProposals(c)
     proposal = await openSystemProposals
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
       .findByNumber(sheet.approval.number)

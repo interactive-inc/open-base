@@ -3,7 +3,7 @@ import { attachmentPreservationFields } from "@open-base/core/system/attachment/
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 
@@ -22,15 +22,6 @@ const projection = sql`json_object('id', id, 'attachmentId', attachment_id, 'sha
 export class AttachmentPreservationRepository {
   constructor(private readonly c: Context) {
     Object.freeze(this)
-  }
-
-  withAuthorization(options: OperationOptions) {
-    return Object.freeze({
-      find: this.find.bind(this, options),
-      findMany: this.findMany.bind(this, options),
-      prepareWrite: this.prepareWrite.bind(this, options),
-      write: this.write.bind(this, options),
-    })
   }
 
   async find(
@@ -124,7 +115,7 @@ export class AttachmentPreservationRepository {
 
     return [
       ...options.assertions,
-      ...new OpenAuditWriter(this.c).prepareAppend(audit),
+      ...new SystemAuditWriter(this.c).prepareAppend(audit),
       statement,
       // 同じ保全への同時の書込みに負けた時は、対象が見つからない失敗と区別して競合として扱う。
       toD1Statement(

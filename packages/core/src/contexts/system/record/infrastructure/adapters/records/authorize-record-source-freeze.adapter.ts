@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { sql } from "drizzle-orm"
@@ -78,7 +78,7 @@ export class AuthorizeRecordSourceFreezeAdapter {
         return "forbidden"
       }
 
-      const hash = await new OpenPrincipalSecrets().hashRawSecret(input.stepUpToken)
+      const hash = await new SystemPrincipalSecretService().hashRawSecret(input.stepUpToken)
 
       if (hash instanceof Error) {
         return hash

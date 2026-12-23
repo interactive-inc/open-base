@@ -3,7 +3,7 @@ import { AttachmentPreservationRepository } from "@open-base/core/system/attachm
 import type { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 
-type Authorization = Parameters<AttachmentPreservationRepository["withAuthorization"]>[0]
+type Authorization = Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 
 /** 保全の参照と保存に、入口が確かめた権限と再認証の再検査を結び付ける。 */
 export class OpenAuthorizedPreservations {

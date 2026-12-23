@@ -1,7 +1,7 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { sql } from "drizzle-orm"
 import { captureMethod } from "@tests/capture-method"
-import { SystemTaskApprovalGuardAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-task-approval-guard.adapter"
+import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { afterEach, expect, vi, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
@@ -15,9 +15,9 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
-import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 import { RejectSystemTask } from "@open-base/core/system/workflow/application/workflow/reject-system-task"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
@@ -82,7 +82,7 @@ async function fixture(requiredParticipants = 2) {
     throw task
   }
   const started = await new StartSystemProcedure(createContext(c.database), {
-    writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+    writer: new SystemWorkflow(createContext(c.database)).withGuards({
       ...c.context,
       startGuards: task.guards,
     }),
@@ -100,7 +100,7 @@ async function fixture(requiredParticipants = 2) {
   if (started instanceof Error) {
     throw started
   }
-  const query = new SystemD1ProposalAdapter(c.context).withVisibility({})
+  const query = new SystemProposals(c.context).withVisibility({})
   const read = async () => {
     const proposal = await query.findByNumber(started.number)
     if (proposal instanceof Error || proposal === null) {
@@ -133,7 +133,7 @@ async function fixture(requiredParticipants = 2) {
       throw prepared
     }
     const saved = await new ApproveSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
@@ -175,7 +175,7 @@ test("準備後の会社資格変更は判断と後続段階を巻き戻す", as
   ])
   expect(
     await new ApproveSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
@@ -206,7 +206,7 @@ test("最後の反対票で参加定足数を満たすと、次段階を開始�
       taskKey === c.step.key ? c.finalStep.key : null,
     )
     const result = await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
@@ -240,7 +240,7 @@ test("反対票の準備後に賛成票が増えても、成立した合議の�
   expect(await c.approve(c.second)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
   expect(
     await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
@@ -310,7 +310,7 @@ test.each(["pending", "rejected", "approved"] as const)(
       }
       expect(
         await new RejectSystemTask(createContext(c.database), {
-          writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+          writer: new SystemWorkflow(createContext(c.database)).withGuards({
             ...c.context,
             decisionGuards: first.guards,
             approvalGuards: first.approvalGuards,
@@ -322,7 +322,7 @@ test.each(["pending", "rejected", "approved"] as const)(
       await c.approve(c.second)
     }
     const result = await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
@@ -359,7 +359,7 @@ test.each([false, true])(
       }
       expect(
         await new RejectSystemTask(createContext(c.database), {
-          writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+          writer: new SystemWorkflow(createContext(c.database)).withGuards({
             ...c.context,
             decisionGuards: prepared.guards,
             approvalGuards: prepared.approvalGuards,
@@ -377,7 +377,7 @@ test.each([false, true])(
       throw prepared
     }
     const result = await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
@@ -412,7 +412,7 @@ test("次段階の解決失敗は準備後の賛成票で承認に変わる反�
   expect(await c.approve(c.second)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
   expect(
     await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,
@@ -445,7 +445,7 @@ test.each([false, true])(
         return {
           ...next,
           guards: [
-            new SystemTaskApprovalGuardAdapter(createContext(c.database)).prepare(
+            new TaskApprovalGuard(createContext(c.database)).prepare(
               {
                 approvalTask: {
                   caseId: c.started.workflowCase.id,
@@ -469,7 +469,7 @@ test.each([false, true])(
       await c.approve(c.second)
     }
     const result = await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
+      writer: new SystemWorkflow(createContext(c.database)).withGuards({
         ...c.context,
         decisionGuards: prepared.guards,
         approvalGuards: prepared.approvalGuards,

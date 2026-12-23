@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { RecordProcedureDecisionContext } from "@open-base/core/system/record/interface/ports/record-procedure-decision-context"
 import {
   CompanyConflictError,
@@ -28,7 +28,7 @@ export class AuthorizeCompanyRecordDecision {
       return new CompanyUnexpectedError("判断資格を取得できません")
     }
 
-    const employees = await new OpenCompanyEmployeeDirectory({
+    const employees = await new CompanyEmployeeDirectory({
       env: this.c.env,
       var: { ...this.c.var, now: () => at },
     }).findForAccountIds([props.actorAccountId])

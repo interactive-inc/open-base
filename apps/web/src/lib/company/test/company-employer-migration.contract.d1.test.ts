@@ -4,7 +4,7 @@ import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
@@ -103,9 +103,7 @@ test("Applicationを迂回した法人短縮もDBの最終確定で拒否し、�
   if (change instanceof Error) {
     throw change
   }
-  const prepared = await new CompanyResourceJournalAdapter(createContext(f.database)).prepare(
-    change,
-  )
+  const prepared = await new CompanyResourceJournal(createContext(f.database)).prepare(change)
   if (prepared instanceof Error) {
     throw prepared
   }

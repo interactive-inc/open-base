@@ -2,7 +2,7 @@ import { AccountSessionService } from "@open-base/core/system/identity/domain/se
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import type { RefreshTokenRotationDecision } from "@open-base/core/system/identity/lib/authentication/refresh-token-rotation-decision"
 import type { SessionFamilyId } from "@open-base/core/system/identity/lib/authentication/session-family-id"
@@ -18,7 +18,7 @@ import { SystemSessionRotationAuditAdapter } from "@open-base/core/system/identi
 import { SystemSessionRotationInvariantAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-session-rotation-invariant.adapter"
 import { toSystemSession } from "@open-base/core/system/identity/lib/auth/to-system-session"
 import { validateSystemSessionRotationAudits } from "@open-base/core/system/identity/lib/auth/validate-system-session-rotation-audits"
-import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 
 const accountSessionService = new AccountSessionService()
 
@@ -54,7 +54,7 @@ export class SystemSessionRepository {
 
     try {
       const database = this.c.env.DB
-      const auditStatements = new OpenAuditWriter(this.c).prepareAppend(audit)
+      const auditStatements = new SystemAuditWriter(this.c).prepareAppend(audit)
 
       const results = await database.batch([
         this.prepareCreate(session),
@@ -123,7 +123,7 @@ export class SystemSessionRepository {
     }
 
     const accountSession = accountSessionService.resolve(
-      await new SystemAccountRepository(this.c).find(session.accountId),
+      await new SystemAccountDirectory(this.c).find(session.accountId),
       session.tokenVersion,
     )
 
@@ -188,7 +188,7 @@ export class SystemSessionRepository {
 
     try {
       const database = this.c.env.DB
-      const auditStatements = new OpenAuditWriter(this.c).prepareAppend(props.audit)
+      const auditStatements = new SystemAuditWriter(this.c).prepareAppend(props.audit)
 
       // 監査には要求時刻を残し、失効時刻は先に確定した更新・後継の作成時刻より前へ戻さない。
       const results = await database.batch([

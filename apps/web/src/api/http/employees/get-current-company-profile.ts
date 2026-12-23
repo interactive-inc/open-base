@@ -1,5 +1,5 @@
 import { findCompanyEmployeeProfileSnapshot } from "@/lib/company/operations/find-company-employee-profile-snapshot"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
@@ -27,7 +27,7 @@ export class GetCurrentCompanyProfile {
       throw new NotFoundError("employee not found")
     }
 
-    const employee = await new OpenCompanyEmployeeDirectory(this.c).findById(
+    const employee = await new CompanyEmployeeDirectory(this.c).findById(
       restoreOpaqueWorkforceId("employee", String(session.employeeId)),
     )
 

@@ -1,6 +1,6 @@
-import type { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import type { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import type { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
-import type { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { AccountSessionService } from "@open-base/core/system/identity/domain/services/account-session.service"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CreateSessionAuditService } from "@open-base/core/system/identity/domain/services/create-session-audit.service"
@@ -18,9 +18,9 @@ const createSessionAuditService = new CreateSessionAuditService()
 const accountSessionService = new AccountSessionService()
 
 type Deps = Readonly<{
-  accountRepository: SystemAccountRepository
+  accountRepository: SystemAccountDirectory
   sessionRepository: SystemSessionRepository
-  systemAuditEventRepository: OpenAuditWriter
+  systemAuditEventRepository: SystemAuditWriter
   materialService: SystemSessionMaterialService
   accessTokenIssuer: SystemAccessTokenIssuer
 }>

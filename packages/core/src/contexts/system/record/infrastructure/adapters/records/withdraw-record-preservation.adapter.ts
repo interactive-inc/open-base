@@ -1,10 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
-import { OpenCancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/open-cancel-system-procedure"
+import { CancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/cancel-system-procedure"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import type { RecordPreservationDecisionContext } from "@open-base/core/system/record/interface/ports/record-preservation-decision-context"
@@ -70,7 +70,7 @@ export class WithdrawRecordPreservationAdapter {
       throw new RecordPreservationWithdrawalError("forbidden")
     }
 
-    const reader = new OpenSystemProposals(this.c).withVisibility({
+    const reader = new SystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
 
@@ -156,10 +156,10 @@ export class WithdrawRecordPreservationAdapter {
       throw new RecordPreservationWithdrawalError("unavailable")
     }
 
-    const cancelled = await new OpenCancelSystemProcedure(this.c, {
-      writer: new OpenSystemWorkflow(this.c).withGuards({
+    const cancelled = await new CancelSystemProcedure(this.c, {
+      writer: new SystemWorkflow(this.c).withGuards({
         cancelGuards: [...assertions, guard(at)],
-        cancelEffects: new OpenAuditWriter(this.c).prepareAppend(audit),
+        cancelEffects: new SystemAuditWriter(this.c).prepareAppend(audit),
       }),
     }).execute({
       number: proposal.number,

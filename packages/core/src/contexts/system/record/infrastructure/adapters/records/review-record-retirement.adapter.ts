@@ -1,9 +1,9 @@
 import { verificationPlanFields } from "@open-base/core/system/record/lib/preservation/record-retirement-verification-plan-fields"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import type { RecordProcedureDecisionContext } from "@open-base/core/system/record/interface/ports/record-procedure-decision-context"
@@ -67,7 +67,7 @@ export class ReviewRecordRetirementAdapter {
       return new RecordRetirementReviewError("forbidden")
     }
 
-    const query = new OpenSystemProposals(this.c).withVisibility({
+    const query = new SystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.retire"],
     })
 
@@ -203,7 +203,7 @@ export class ReviewRecordRetirementAdapter {
     }
 
     const guards = [...technical, ...decision.guards, caseGuard(now)]
-    const recorded = await new OpenAuditWriter(this.c).append(audit, guards, guards)
+    const recorded = await new SystemAuditWriter(this.c).append(audit, guards, guards)
 
     if (recorded instanceof Error) {
       return new RecordRetirementReviewError("conflict")

@@ -18,7 +18,7 @@ import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/d
 import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
-import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
 import { parseJsonPolicy } from "@/api/http/application-requests/lib/parse-json-policy"
 import { decisionTaskService } from "@/api/http/application-requests/lib/decide-system-application"
@@ -187,7 +187,7 @@ export async function reassignSystemApplicationTask(
       cause: replacement,
     })
   }
-  const result = await new OpenSystemWorkflow(c).withGuards({}).reassign({
+  const result = await new SystemWorkflow(c).withGuards({}).reassign({
     caseId: proposal.caseId,
     taskKey: proposal.currentTaskKey,
     round: proposal.currentTaskRound,

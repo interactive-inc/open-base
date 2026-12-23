@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
-import { RevalidateCompanyProcedureExecutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-execution.adapter"
+import { RevalidateCompanyProcedureExecution } from "@open-base/core/company/organization/interface/operations/revalidate-company-procedure-execution"
 
 /** 記録保全の提案に対する会社上の承認資格を再検査する。移管元へのアクセス権は別途検査する。 */
 export class RevalidateRecordPreservationExecutionAdapter {
@@ -32,7 +32,7 @@ export class RevalidateRecordPreservationExecutionAdapter {
       })
     }
 
-    return new RevalidateCompanyProcedureExecutionAdapter(this.c).prepareApprovedEvidence({
+    return new RevalidateCompanyProcedureExecution(this.c).prepareApprovedEvidence({
       applicationId: input.applicationId,
       expectedCaseId: input.caseId,
       expectedSeriesId: input.seriesId,

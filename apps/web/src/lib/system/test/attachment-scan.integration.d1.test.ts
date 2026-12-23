@@ -1,4 +1,4 @@
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -54,7 +54,7 @@ async function store(
   context: Context & SystemAttachmentStorageContext & SystemAttachmentScanContext,
 ) {
   const stored = await new StoreAttachment(context, {
-    writer: new StoreEncryptedAttachmentAdapter(context),
+    writer: new StoreEncryptedAttachment(context),
   }).execute({
     storage: context,
     ownerAccountId,
@@ -252,7 +252,7 @@ describe("添付の内容の検査", () => {
   test("設定が true と false 以外なら預からない", async () => {
     const context = await createAttachmentContext({ notConfigured: "yes" })
     const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
+      writer: new StoreEncryptedAttachment(context),
     }).execute({
       storage: context,
       ownerAccountId,

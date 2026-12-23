@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
-import { OpenAuthorizedExecution } from "@open-base/core/system/workflow/interface/operations/open-authorized-execution"
+import { ExecuteAuthorizedCase } from "@open-base/core/system/workflow/interface/operations/execute-authorized-case"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { createExecutionAuthorizationId } from "@open-base/core/system/workflow/lib/cases/execution-authorization-id"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
@@ -178,7 +178,7 @@ export class ExecuteAttachmentErasureAdapter {
       return new AttachmentErasureError("unavailable", { cause: authorization })
     }
 
-    const executed = await new OpenAuthorizedExecution(this.c).execute({
+    const executed = await new ExecuteAuthorizedCase(this.c).execute({
       authorization,
       proposalDigest: authorization.proposalDigest,
       executedAt: at,
@@ -186,7 +186,7 @@ export class ExecuteAttachmentErasureAdapter {
         ...technical,
         ...input.executionGuards,
         ...destroy,
-        ...new OpenAuditWriter(this.c).prepareAppend(audit),
+        ...new SystemAuditWriter(this.c).prepareAppend(audit),
       ],
     })
 

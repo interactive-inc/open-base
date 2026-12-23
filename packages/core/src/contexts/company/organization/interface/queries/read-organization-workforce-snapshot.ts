@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { ReadWorkforceBaselineStates } from "@open-base/core/company/workforce/interface/operations/read-workforce-baseline-states"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
@@ -126,7 +126,7 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
         canonicalSchedules.map((schedule) => [schedule.employeeId, schedule]),
       )
 
-      const accountRows = await new OpenAccountDirectory(this.c).findMany(
+      const accountRows = await new SystemAccountDirectory(this.c).findMany(
         links.flatMap((link) => {
           const accountId = zAccountId.safeParse(link.accountId)
 

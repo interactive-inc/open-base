@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { BuildPreservedRecordExportPeriodGuardAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/build-preserved-record-export-period-guard.adapter"
@@ -151,6 +151,6 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
       new RequireAttachmentContent(this.c).prepare(input.attachment, input.at),
     ]
 
-    return new OpenAuditWriter(this.c).append(input.audit, guards, guards)
+    return new SystemAuditWriter(this.c).append(input.audit, guards, guards)
   }
 }

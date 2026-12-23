@@ -161,7 +161,7 @@ test("新しいアダプタから直接台帳の更新文を準備できない",
     expect(
       inspectDependencies(
         "company/organization/infrastructure/adapters/example.ts",
-        'import "@/contexts/company/revision/interface/operations/open-company-resource-journal' +
+        'import "@/contexts/company/revision/interface/operations/company-resource-journal' +
           suffix +
           '"',
       ),
@@ -200,7 +200,7 @@ test("package名で書いた参照もcore内の別名と同じ所有境界で判
   expect(
     inspectDependencies(
       "company/organization/infrastructure/adapters/example.ts",
-      'import "@open-base/core/company/revision/interface/operations/open-company-resource-journal"',
+      'import "@open-base/core/company/revision/interface/operations/company-resource-journal"',
     ),
   ).toHaveLength(1)
   expect(

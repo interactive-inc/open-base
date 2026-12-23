@@ -8,8 +8,8 @@ import {
   NotFoundError,
   UnexpectedError,
 } from "@open-base/core/lib/errors"
-import { CancelSystemProcedure } from "@open-base/core/system/workflow/application/workflow/cancel-system-procedure"
-import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { CancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/cancel-system-procedure"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
 
 export async function withdrawSystemApplication(
@@ -37,7 +37,7 @@ export async function withdrawSystemApplication(
     )
   }
   const result = await new CancelSystemProcedure(c, {
-    writer: new OpenSystemWorkflow(c).withGuards({}),
+    writer: new SystemWorkflow(c).withGuards({}),
   }).execute({
     number: input.number,
     createdByAccountId: current.createdByAccountId,

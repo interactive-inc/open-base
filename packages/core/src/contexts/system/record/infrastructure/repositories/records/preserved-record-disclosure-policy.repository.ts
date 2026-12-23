@@ -2,7 +2,7 @@ import { disclosurePolicyFields } from "@open-base/core/system/record/lib/preser
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
@@ -32,7 +32,7 @@ export class PreservedRecordDisclosurePolicyRepository {
 
     return [
       ...options.assertions,
-      ...new OpenAuditWriter(this.c).prepareAppend(audit),
+      ...new SystemAuditWriter(this.c).prepareAppend(audit),
       toD1Statement(
         this.c.env.DB,
         sql`INSERT INTO system_record_disclosure_policies

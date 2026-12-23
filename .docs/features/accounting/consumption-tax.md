@@ -42,7 +42,7 @@ reviewed: 2026-12-19
 - 自社と取引先の消費税の登録情報を、版で持つ。課税事業者か、適格請求書発行事業者の登録番号と登録の期間、登録を確かめた日と方法、自社の請求書の端数処理（切り捨て、切り上げ、四捨五入）を記録し、登録、変更、訂正、取消を版として足す。
 - 取引の日付で選ぶ規則の版を一覧し、ある日に当てる版を示す。
 
-APIは `/api/accounting/taxes/profiles`（登録情報）、`/api/accounting/taxes/calculations`（請求書の税額）、`/api/accounting/taxes/deductions`（控除の割合）、`/api/accounting/taxes/rules`（規則の版）、CLIは `base tax`、MCPは `tax_profile_records`、`tax_profile_save`、`tax_calculate`、`tax_deduction`、`tax_rules` を使う。計算は保存せず、結果を記録に固定するのは請求と仕訳の側になる。他のcontextからは `accounting/tax/interface/operations/open-tax-calculator` で計算し、`open-tax-registrations` で登録情報を読み、`interface/queries/require-tax-profile-version` で使った登録情報の版が保存の時まで変わっていないことを同じバッチで確かめる。
+APIは `/api/accounting/taxes/profiles`（登録情報）、`/api/accounting/taxes/calculations`（請求書の税額）、`/api/accounting/taxes/deductions`（控除の割合）、`/api/accounting/taxes/rules`（規則の版）、CLIは `base tax`、MCPは `tax_profile_records`、`tax_profile_save`、`tax_calculate`、`tax_deduction`、`tax_rules` を使う。計算は保存せず、結果を記録に固定するのは請求と仕訳の側になる。他のcontextからは `accounting/tax/interface/operations/tax-calculator` で計算し、`tax-registrations` で登録情報を読み、`interface/queries/require-tax-profile-version` で使った登録情報の版が保存の時まで変わっていないことを同じバッチで確かめる。
 
 ## 業務の規則
 

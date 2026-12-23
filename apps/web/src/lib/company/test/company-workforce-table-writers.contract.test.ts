@@ -20,9 +20,9 @@ const WRITES_WORKFORCE_TABLE =
  */
 const ALLOWED_WRITERS = [
   // 公開した雇用を、雇用の表と期間へ投影する。
-  "packages/core/src/contexts/company/employment/infrastructure/adapters/employee/company-employment-resource-projection.adapter.ts",
+  "packages/core/src/contexts/company/employment/interface/operations/company-employment-resource-projection.ts",
   // 公開した人、従業員、Account との対応を表へ投影する。
-  "packages/core/src/contexts/company/workforce/infrastructure/adapters/employee/company-workforce-resource-projection.adapter.ts",
+  "packages/core/src/contexts/company/workforce/interface/operations/company-workforce-resource-projection.ts",
   // 公開履歴へ未接続の雇用への人事発令と、訂正で元の発令を戻す段階の一時的な開き直し。
   "packages/core/src/database/statements/company/employment/employment-changes.ts",
   // 会社の初期構築の、Account と従業員の対応の挿入。

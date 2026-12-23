@@ -312,6 +312,7 @@ const publicLibraries = new Set([
   "system/identity/lib/authentication/identity-provider",
   "system/identity/lib/authentication/identity-subject",
   "system/identity/lib/authentication/system-read-authentication",
+  "system/identity/lib/auth/system-principal-secret-service",
   "system/workflow/lib/cases/delegation-id",
   "system/workflow/lib/cases/execution-authorization-id",
   "system/workflow/lib/cases/execution-authorization-snapshot",
@@ -342,7 +343,7 @@ const journalWriters = new Set([
   "company/personnel/infrastructure/adapters/employee-lifecycle/company-personnel-resource-journal.adapter.ts",
   "company/profile/infrastructure/repositories/external-identities/external-identity-import.repository.ts",
   "company/workforce/infrastructure/adapters/employee/additional-employment-persistence.adapter.ts",
-  "company/workforce/infrastructure/adapters/employee/published-initial-workforce.adapter.ts",
+  "company/workforce/interface/operations/published-initial-workforce.ts",
   "company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption.repository.ts",
 ])
 
@@ -424,13 +425,12 @@ export function inspectDependencies(sourcePath: string, source: string) {
       continue
     }
     if (path.startsWith("database/")) {
-      const allowed =
-        current.startsWith("infrastructure/") || current.startsWith("interface/queries/")
+      const allowed = /^(?:infrastructure|interface\/(?:queries|operations))\//.test(current)
       if (allowed && path.startsWith("database/schema/" + from + "/")) {
         continue
       }
       if (
-        current.startsWith("infrastructure/") &&
+        allowed &&
         (path.startsWith("database/statements/" + from + "/") || statements[from]?.includes(path))
       ) {
         continue
@@ -442,7 +442,7 @@ export function inspectDependencies(sourcePath: string, source: string) {
       (path === "company/revision/interface/operations/open-company-revision-repository" &&
         file !== "company/organization/interface/operations/open-company-revisions.ts" &&
         !(current.startsWith("application/") && typeOnly)) ||
-      (path === "company/revision/interface/operations/open-company-resource-journal" &&
+      (path === "company/revision/interface/operations/company-resource-journal" &&
         !journalWriters.has(file))
     ) {
       errors.push(file + " → " + fileName)

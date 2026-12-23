@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenAttachmentPreservation } from "@open-base/core/system/attachment/interface/operations/open-attachment-preservation"
+import { ReadAttachmentPreservation } from "@open-base/core/system/attachment/interface/queries/read-attachment-preservation"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
@@ -17,9 +17,10 @@ export class BuildPreservedRecordRetentionGuardAdapter {
       return new Error("retention verification authorization required")
     }
 
-    const preservation = await new OpenAttachmentPreservation(this.c)
-      .withAuthorization(options)
-      .find(record.preservationId)
+    const preservation = await new ReadAttachmentPreservation(this.c).execute({
+      preservationId: record.preservationId,
+      assertions: options.assertions,
+    })
 
     if (preservation instanceof Error) {
       return preservation

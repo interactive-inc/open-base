@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenVerifyAttachmentContent } from "@open-base/core/system/attachment/interface/operations/open-verify-attachment-content"
-import { OpenAttachmentLookup } from "@open-base/core/system/attachment/interface/operations/open-attachment-lookup"
+import { VerifyAttachmentContent } from "@open-base/core/system/attachment/interface/queries/verify-attachment-content"
+import { ReadAttachment } from "@open-base/core/system/attachment/interface/queries/read-attachment"
 import { RECORD_BINARY_CONTENT_TYPE } from "@open-base/core/system/attachment/lib/attachments/record-payload-format"
 import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
@@ -21,7 +21,9 @@ export class VerifyPreservedRecordContentAdapter {
   }
 
   async execute(props: Props) {
-    const attachment = await new OpenAttachmentLookup(this.c).findById(props.record.attachmentId)
+    const attachment = await new ReadAttachment(this.c).execute({
+      attachmentId: props.record.attachmentId,
+    })
 
     if (attachment instanceof Error) {
       return attachment
@@ -41,7 +43,7 @@ export class VerifyPreservedRecordContentAdapter {
       return new Error("prepared record attachment is unavailable or mismatched")
     }
 
-    const bytes = await new OpenVerifyAttachmentContent(this.c)
+    const bytes = await new VerifyAttachmentContent(this.c)
       .forStorage(props.options)
       .execute({ attachment, expectedStatus: props.expectedStatus })
 

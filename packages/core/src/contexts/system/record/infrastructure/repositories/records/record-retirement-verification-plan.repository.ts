@@ -2,7 +2,7 @@ import { verificationPlanFields } from "@open-base/core/system/record/lib/preser
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { RecordRetirementVerificationPlanEntity } from "@open-base/core/system/record/domain/entities/record-retirement-verification-plan.entity"
 
 type OperationOptions = Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
@@ -37,7 +37,7 @@ export class RecordRetirementVerificationPlanRepository {
     try {
       const statements = [
         ...options.assertions,
-        ...new OpenAuditWriter(this.c).prepareAppend(audit),
+        ...new SystemAuditWriter(this.c).prepareAppend(audit),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO system_record_retirement_plans

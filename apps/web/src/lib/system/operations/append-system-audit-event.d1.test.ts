@@ -2,7 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, test } from "vitest"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { appendSystemAuditEvent } from "@/lib/system/operations/append-system-audit-event"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 
 function auditEvent() {
@@ -29,7 +29,7 @@ describe("System audit event operations", () => {
   test("呼び出し側のbatchへ追加するappend文を返す", async () => {
     const { context } = await SystemSessionTestContext.create()
     expect(
-      new OpenAuditWriter(createContext(context.env.DB)).prepareAppend(auditEvent()),
+      new SystemAuditWriter(createContext(context.env.DB)).prepareAppend(auditEvent()),
     ).toHaveLength(2)
   })
 

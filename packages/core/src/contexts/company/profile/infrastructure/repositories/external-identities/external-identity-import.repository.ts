@@ -7,20 +7,20 @@ import {
 } from "@open-base/core/database/schema/company/profile/profiles"
 import { sql } from "drizzle-orm"
 import { journalChanges } from "@open-base/core/database/statements/company/revision/journal-changes"
-import { OpenPrincipalDirectory } from "@open-base/core/system/identity/interface/operations/open-principal-directory"
-import { OpenAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
+import { ReadSystemPrincipal } from "@open-base/core/system/identity/interface/queries/read-system-principal"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { SystemProvisionedIdentities } from "@open-base/core/system/identity/interface/queries/system-provisioned-identities"
 import { ReadSystemIdentityByEmail } from "@open-base/core/system/identity/interface/queries/read-system-identity-by-email"
-import { OpenRoleDirectory } from "@open-base/core/system/authorization/interface/operations/open-role-directory"
-import { OpenSystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/open-system-account-provisioning"
+import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
+import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
 import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 import { CheckActorAccountCoverage } from "@open-base/core/system/authorization/interface/queries/check-actor-account-coverage"
-import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { BuildIdentityAttachment } from "@open-base/core/system/attachment/interface/operations/build-identity-attachment"
 import { AuthorizeIdentityAttachment } from "@open-base/core/system/attachment/interface/queries/authorize-identity-attachment"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { OpenCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
-import { OpenCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/company-workforce-resource-projection"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
@@ -28,7 +28,7 @@ import type {
   ExternalIdentityImportEntity,
   ExternalIdentityImportItem,
 } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
-import { CompanyAccountResourceProjectionAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-resource-projection.adapter"
+import { CompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/company-account-resource-projection"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -194,13 +194,13 @@ export class ExternalIdentityImportRepository {
           return { kind: "invalid", reason: "resources" }
         }
 
-        const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
+        const journal = await new CompanyResourceJournal(this.c).prepare(change)
 
         if (journal instanceof Error) {
           return { kind: "unavailable", cause: journal }
         }
 
-        const projection = await new OpenCompanyWorkforceResourceProjection(this.c).prepare(
+        const projection = await new CompanyWorkforceResourceProjection(this.c).prepare(
           change,
           journal.fingerprint,
         )
@@ -209,7 +209,7 @@ export class ExternalIdentityImportRepository {
           return { kind: "unavailable", cause: projection }
         }
 
-        const accounts = new CompanyAccountResourceProjectionAdapter(this.c).prepare(change)
+        const accounts = new CompanyAccountResourceProjection(this.c).prepare(change)
 
         if (accounts instanceof Error) {
           return { kind: "unavailable", cause: accounts }
@@ -362,7 +362,7 @@ export class ExternalIdentityImportRepository {
       return { kind: "invalid", reason: "account" }
     }
 
-    const account = await new OpenAccountDirectory(this.c).find(accountId)
+    const account = await new SystemAccountDirectory(this.c).find(accountId)
 
     if (account instanceof Error) {
       return { kind: "unavailable", cause: account }
@@ -372,7 +372,7 @@ export class ExternalIdentityImportRepository {
       return { kind: "conflict", reason: "account_inactive" }
     }
 
-    const principal = await new OpenPrincipalDirectory(this.c).find({ accountId })
+    const principal = await new ReadSystemPrincipal(this.c).execute({ accountId })
 
     if (principal instanceof Error) {
       return { kind: "unavailable", cause: principal }
@@ -591,7 +591,7 @@ export class ExternalIdentityImportRepository {
       return { kind: "conflict", reason: "explicit_account_link_required" }
     }
 
-    const roles = await new OpenRoleDirectory(this.c).findMany()
+    const roles = await new ReadSystemRoles(this.c).execute()
 
     if (roles instanceof Error) {
       return { kind: "unavailable", cause: roles }
@@ -605,7 +605,7 @@ export class ExternalIdentityImportRepository {
       return { kind: "invalid", reason: "initial_role" }
     }
 
-    const canGrant = await new OpenSystemAccountProvisioning(this.c).canGrantInitialRole(
+    const canGrant = await new SystemAccountProvisioning(this.c).canGrantInitialRole(
       context.actor.accountId,
       role,
       context.now,
@@ -619,7 +619,7 @@ export class ExternalIdentityImportRepository {
       return { kind: "forbidden" }
     }
 
-    const account = new OpenSystemAccountProvisioning(this.c).prepare({
+    const account = new SystemAccountProvisioning(this.c).prepare({
       actorAccountId: context.actor.accountId,
       provider: "oidc",
       subject: input.subject,
@@ -762,7 +762,7 @@ export class ExternalIdentityImportRepository {
       occurredAt: context.now,
     })
 
-    return event instanceof Error ? event : new OpenAuditWriter(this.c).prepareAppend(event)
+    return event instanceof Error ? event : new SystemAuditWriter(this.c).prepareAppend(event)
   }
 
   private async revision(): Promise<number | null> {

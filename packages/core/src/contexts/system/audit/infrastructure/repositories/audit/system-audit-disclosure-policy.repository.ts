@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 type OperationOptions = Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
@@ -96,7 +96,7 @@ export class SystemAuditDisclosurePolicyRepository {
     try {
       const statements = [
         ...options.assertions,
-        ...new SystemAuditEventRepository(this.c).prepareAppend(audit),
+        ...new SystemAuditWriter(this.c).prepareAppend(audit),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO system_audit_disclosure_policy_revisions

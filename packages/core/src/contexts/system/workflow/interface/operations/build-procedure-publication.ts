@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import { OpenSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
+import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 
 type Props = Parameters<typeof ProcedureDefinitionEntity.create>[0]
 
@@ -15,6 +15,8 @@ export class BuildProcedurePublication {
       return definition
     }
 
-    return new OpenSystemProcedures(this.c).withGuards({}).preparePublishStatements(definition, 0)
+    return new SystemProcedureRepository(this.c)
+      .withGuards({})
+      .preparePublishStatements(definition, 0)
   }
 }

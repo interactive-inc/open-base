@@ -4,7 +4,7 @@ import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/sy
 import { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
 import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
@@ -133,7 +133,7 @@ export const POST = systemFactory.createHandlers(
       if (event instanceof Error) {
         throw new SystemDeliveryUnavailableError(event)
       }
-      const auditRepository = new SystemAuditEventRepository(context)
+      const auditRepository = new SystemAuditWriter(context)
       const auditStatements = auditRepository.prepareAppend(event)
       const inboxRepository = new SystemInboxRepository(context)
       const result = await inboxRepository.acceptInbox(
@@ -223,7 +223,7 @@ export const POST = systemFactory.createHandlers(
     if (event instanceof Error) {
       throw new SystemDeliveryUnavailableError(event)
     }
-    const auditRepository = new SystemAuditEventRepository(context)
+    const auditRepository = new SystemAuditWriter(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const result = await repository.create(
       delivery,

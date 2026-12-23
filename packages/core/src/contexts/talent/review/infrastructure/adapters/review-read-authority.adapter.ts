@@ -2,8 +2,8 @@ import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
-import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
@@ -20,7 +20,7 @@ export class ReviewReadAuthorityAdapter {
       return new ForbiddenError("review_not_visible")
     }
 
-    const query = new OpenSystemProposals(this.c).withVisibility({
+    const query = new SystemProposals(this.c).withVisibility({
       visibleSubjectContexts: ["performance-review"],
     })
 
@@ -97,7 +97,7 @@ export class ReviewReadAuthorityAdapter {
 
     const representedAccountId = delegation?.representedAccountId ?? session.actor.accountId
 
-    const people = await new OpenCompanyEmployeeDirectory(this.c).findForAccountIds([
+    const people = await new CompanyEmployeeDirectory(this.c).findForAccountIds([
       representedAccountId,
     ])
 

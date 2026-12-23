@@ -8,7 +8,7 @@ import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/enc
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
 import { AttachmentReadGuardAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-read-guard.adapter"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import {
   SystemAttachmentInternalError,
   SystemAttachmentNotFoundError,
@@ -162,7 +162,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     authentication,
     at,
   })
-  const systemAuditEventRepository = new SystemAuditEventRepository(context)
+  const systemAuditEventRepository = new SystemAuditWriter(context)
   const savedAudit = await systemAuditEventRepository.append(audit, [], assertions)
 
   if (savedAudit instanceof Error) {

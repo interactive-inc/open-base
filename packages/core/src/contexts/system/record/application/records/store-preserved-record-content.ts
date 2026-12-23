@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { OpenStoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/open-store-encrypted-attachment"
+import type { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
 import {
   RECORD_BINARY_CONTENT_TYPE,
   RECORD_CONTENT_MAX_SIZE,
@@ -10,7 +10,7 @@ import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/v
 import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { PreservedRecordPayloadValue } from "@open-base/core/system/record/domain/values/records/preserved-record-payload.value"
 
-type Deps = Readonly<{ attachments: OpenStoreEncryptedAttachment }>
+type Deps = Readonly<{ attachments: StoreEncryptedAttachment }>
 
 type Props = Readonly<{
   /** 配備の保存先、鍵、検査器。 */

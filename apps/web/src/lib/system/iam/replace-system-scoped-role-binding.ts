@@ -7,7 +7,7 @@ import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/ac
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { ReplaceSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/replace-system-scoped-role-binding.adapter"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 
@@ -148,6 +148,6 @@ export async function replaceSystemScopedRoleBinding(
     managerPermissionKey: input.managerPermissionKey,
     now: input.now,
     expectedBindings: prior.map((binding) => ({ id: binding.id, roleId: binding.roleId })),
-    auditStatements: new SystemAuditEventRepository(context).prepareAppend(audit),
+    auditStatements: new SystemAuditWriter(context).prepareAppend(audit),
   })
 }

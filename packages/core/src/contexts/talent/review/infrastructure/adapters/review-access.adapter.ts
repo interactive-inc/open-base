@@ -8,7 +8,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ReviewSession } from "@open-base/core/talent/review/lib/review-session"
 import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import { ReviewReadAuthorityAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-read-authority.adapter"
@@ -74,9 +74,7 @@ export class ReviewAccessAdapter {
       return new UnavailableError("company_authority_unavailable", undefined, { cause: before })
     }
 
-    const people = await new OpenCompanyEmployeeDirectory(this.c).findForAccountIds([
-      actor.accountId,
-    ])
+    const people = await new CompanyEmployeeDirectory(this.c).findForAccountIds([actor.accountId])
 
     if (people instanceof Error) {
       return new UnavailableError("employment_unavailable", undefined, { cause: people })

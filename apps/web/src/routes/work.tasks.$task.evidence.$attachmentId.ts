@@ -8,7 +8,7 @@ import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infras
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkItemHttpError } from "@/lib/task/errors"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
 import { SystemWorkEvidenceGuardAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-evidence-guard.adapter"
@@ -133,7 +133,7 @@ export const GET = systemFactory.createHandlers(
     if (audit instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", audit))
     }
-    const systemAuditEventRepository = new SystemAuditEventRepository(context)
+    const systemAuditEventRepository = new SystemAuditWriter(context)
     const saved = await systemAuditEventRepository.append(
       audit,
       [...assertions, workGuard, evidenceGuard],

@@ -6,7 +6,7 @@ import {
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { OpenPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
@@ -97,7 +97,7 @@ export class SystemWorkAuthorizationAdapter {
     const hash =
       input.stepUpToken === null
         ? null
-        : await new OpenPrincipalSecrets().hashRawSecret(input.stepUpToken)
+        : await new SystemPrincipalSecretService().hashRawSecret(input.stepUpToken)
 
     if (hash instanceof Error) {
       return new SystemWorkItemError("forbidden", hash)

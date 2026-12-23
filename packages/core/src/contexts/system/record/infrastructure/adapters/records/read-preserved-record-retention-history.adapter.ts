@@ -1,7 +1,7 @@
 import { attachmentPreservationFields } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { type AttachmentPreservationSnapshot } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation-snapshot"
-import { OpenAttachmentPreservation } from "@open-base/core/system/attachment/interface/operations/open-attachment-preservation"
+import { ListAttachmentPreservations } from "@open-base/core/system/attachment/interface/queries/list-attachment-preservations"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
@@ -47,10 +47,15 @@ export class ReadPreservedRecordRetentionHistoryAdapter {
       }
 
       const preservations: AttachmentPreservationSnapshot[] = []
-      const reader = new OpenAttachmentPreservation(this.c).withAuthorization(options)
+      const reader = new ListAttachmentPreservations(this.c)
 
       while (true) {
-        const page = await reader.findMany(attachmentId, preservations.at(-1)?.id ?? "", 100)
+        const page = await reader.execute({
+          attachmentId,
+          afterId: preservations.at(-1)?.id ?? "",
+          limit: 100,
+          assertions: options.assertions,
+        })
 
         if (page instanceof Error) {
           return page

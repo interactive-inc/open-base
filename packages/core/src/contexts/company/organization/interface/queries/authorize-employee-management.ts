@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
@@ -44,7 +44,7 @@ export class AuthorizeEmployeeManagement {
     }
 
     const context = { ...this.c, var: { ...this.c.var, now: () => new Date(now) } }
-    const directory = new OpenCompanyEmployeeDirectory(context)
+    const directory = new CompanyEmployeeDirectory(context)
     const actors = await directory.findForAccountIds([props.accountId], asOf)
 
     if (actors instanceof Error) {

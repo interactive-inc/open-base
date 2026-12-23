@@ -1,16 +1,13 @@
 import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion.adapter"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
 import { InitialAccountProfileStatementAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
-import { SystemAccountProvisioningAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
-import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
+import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
 import { readSignInMethod } from "@/api/http/auth/sign-in-method"
 import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
 import { FindRegisteredEmployeeByOperationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/find-registered-employee-by-operation.adapter"
-import {
-  OpenCompanyEmployeeDirectory,
-  type CompanyEmployeeDirectory,
-} from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { readCompanyOrganizationLifecycleRevision } from "@/lib/company/operations/read-company-organization-lifecycle-revision"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Bindings, Variables } from "@/bindings"
@@ -24,7 +21,7 @@ import {
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { OpenRoleDirectory } from "@open-base/core/system/authorization/interface/operations/open-role-directory"
+import { ReadSystemRoles } from "@open-base/core/system/authorization/interface/queries/read-system-roles"
 import { isAbortedByGuard } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/is-aborted-by-guard"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
@@ -39,8 +36,8 @@ type Deps = Readonly<{
   completion: PersonnelActionCompletionAdapter
   persistence: PersonnelActionPersistenceAdapter
   profile: InitialAccountProfileStatementAdapter
-  provisioning: SystemAccountProvisioningAdapter
-  enrollment: SystemPasskeyEnrollmentAdapter
+  provisioning: SystemAccountProvisioning
+  enrollment: SystemPasskeyEnrollment
 }>
 
 type Props = {
@@ -71,12 +68,12 @@ export class RegisterEmployee {
       var: { ...context.var, now: () => now },
     }
 
-    const employees = new OpenCompanyEmployeeDirectory(execution)
+    const employees = new CompanyEmployeeDirectory(execution)
     const completion = new PersonnelActionCompletionAdapter(execution)
     const persistence = new PersonnelActionPersistenceAdapter(execution)
     const profile = new InitialAccountProfileStatementAdapter(context)
-    const provisioning = new SystemAccountProvisioningAdapter(context)
-    const enrollment = new SystemPasskeyEnrollmentAdapter(context)
+    const provisioning = new SystemAccountProvisioning(context)
+    const enrollment = new SystemPasskeyEnrollment(context)
 
     return new RegisterEmployee(context, {
       employees,
@@ -155,8 +152,7 @@ export class RegisterEmployee {
       return new ValidationError("この方式では外部認証の主体を使いません", "unexpected_subject")
     }
 
-    const roleDirectory = new OpenRoleDirectory(this.c)
-    const roles = await roleDirectory.findMany()
+    const roles = await new ReadSystemRoles(this.c).execute()
 
     if (roles instanceof Error) {
       return new UnexpectedError("System Roleを取得できません", { cause: roles })

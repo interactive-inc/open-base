@@ -1,10 +1,10 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
-import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
+import { IssueSystemSession } from "@open-base/core/system/identity/interface/operations/issue-system-session"
 import { RevokeSystemSession } from "@open-base/core/system/identity/application/auth/revoke-system-session"
 import { RotateSystemSession } from "@open-base/core/system/identity/application/auth/rotate-system-session"
-import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
+import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
 import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
 import { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
@@ -44,9 +44,9 @@ export function createSystemSessionApplications(props: Props): SystemSessionAppl
   }
 
   const c = createContext(props.context)
-  const accountRepository = new SystemAccountRepository(c)
+  const accountRepository = new SystemAccountDirectory(c)
   const sessionRepository = new SystemSessionRepository(c)
-  const auditAppender = new SystemAuditEventRepository(c)
+  const auditAppender = new SystemAuditWriter(c)
   const materialService = new SystemSessionMaterialService()
   const accessTokenIssuer = new SystemAccessTokenIssuer(props.jwtSecret)
 

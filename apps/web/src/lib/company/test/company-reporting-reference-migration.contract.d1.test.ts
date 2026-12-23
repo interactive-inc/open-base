@@ -4,7 +4,7 @@ import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyReportingReferenceTestContext } from "@/lib/company/test/company-reporting-reference.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
@@ -132,9 +132,7 @@ test("Applicationを迂回したDB保存でも、会社版・上長参照・履�
   if (change instanceof Error) {
     throw change
   }
-  const prepared = await new CompanyResourceJournalAdapter(createContext(f.database)).prepare(
-    change,
-  )
+  const prepared = await new CompanyResourceJournal(createContext(f.database)).prepare(change)
   if (prepared instanceof Error) {
     throw prepared
   }
