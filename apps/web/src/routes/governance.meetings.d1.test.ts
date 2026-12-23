@@ -884,7 +884,7 @@ test("監査役の異議があれば決議にせず、意思表示のある提�
 })
 
 test("株主総会の決議の省略は定款の定めを求めず、株主の記載を提案した日の版で固定する", async () => {
-  const { ok, shareholder } = await setup()
+  const { ok, failure, shareholder } = await setup()
   const holder = await shareholder()
   const target = { id: crypto.randomUUID(), kind: "shareholder", shareholder_id: holder.id }
   const proposal = {
@@ -899,6 +899,16 @@ test("株主総会の決議の省略は定款の定めを求めず、株主の�
     auditors: [],
     status: "proposed",
     reason: "Proposed by the shareholder",
+  }
+  const unknown = { shareholder_id: crypto.randomUUID() }
+  for (const extra of [
+    { targets: [{ ...target, ...unknown }] },
+    { proposer: { ...proposal.proposer, ...unknown } },
+  ]) {
+    expect(await failure(written, { ...proposal, ...extra })).toEqual({
+      status: 404,
+      message: "shareholder_not_found",
+    })
   }
   await ok(written, proposal)
   await ok(`${written}/${proposal.id}/consents`, {

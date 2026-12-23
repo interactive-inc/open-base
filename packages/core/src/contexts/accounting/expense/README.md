@@ -16,9 +16,9 @@
 
 ## 他のcontextとの連携
 
-経費の記録は、取引先、消費税、仕訳の公開された照会と操作を直接使う。確かめられなければ、理由ごとの符号で断ってから保存する。
+経費の記録は、取引先を入口が読んで渡し、消費税と仕訳は自分のAdapterとRepositoryが公開操作を呼ぶ。確かめられなければ、理由ごとの符号で断ってから保存する。
 
-- 支払先の登録と税額は `interface/queries/calculate-expense-tax` が `accounting/tax` の `tax-registrations` と `tax-calculator` で求め、`domain/services/reconcile-expense-tax.service.ts` が明細と照合する。
+- 支払先の登録と税額は `infrastructure/adapters/expense-tax.adapter` が `accounting/tax` の `tax-registrations` と `tax-calculator` で求め、`domain/services/reconcile-expense-tax.service.ts` が明細と照合する。
 - 支払先の取引先は `external/counterparty` の `is-party-active` で支払った日に有効な仕入先かを、`is-customer-version-current` で名称と版が最新かを確かめる。
 - 証憑はSystemの添付を申請した人の持ち物として確かめ、版の追記と同じバッチで結び付ける。結び付きは版と一緒に残らなければならないので、保存と同時に行う。`infrastructure/adapters/expense-evidence.adapter` がSystemの公開操作 `SystemAttachmentEvidence` を直接呼ぶ。
 - 仕訳の下書きは `infrastructure/repositories/expense.repository.ts` が `accounting/journal` の `journal-drafts` で作り、版の追記と同じバッチで保存する。勘定科目はrouteが設定から読んで渡す。

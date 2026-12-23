@@ -1,5 +1,4 @@
 /** /system/integration-exchanges */
-import { OpenAuditedExchanges } from "@open-base/core/system/integration/interface/operations/open-audited-exchanges"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import { CreateIntegrationExchange } from "@open-base/core/system/integration/application/create-integration-exchange"
@@ -108,10 +107,14 @@ export const POST = systemFactory.createHandlers(
       throw new SystemIntegrationUnavailableError(event)
     }
     const auditRepository = new SystemAuditWriter(context)
+    const exchanges = new SystemIntegrationExchangeRepository(context)
     const createIntegrationExchange = new CreateIntegrationExchange(context, {
-      exchanges: new OpenAuditedExchanges(context, auditRepository.prepareAppend(event)),
+      exchanges,
     })
-    const result = await createIntegrationExchange.execute(input)
+    const result = await createIntegrationExchange.execute({
+      ...input,
+      auditStatements: auditRepository.prepareAppend(event),
+    })
     if (result instanceof Error) {
       throw new SystemIntegrationInvalidError(result)
     }

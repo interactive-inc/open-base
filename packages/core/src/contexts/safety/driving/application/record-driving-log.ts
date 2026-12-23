@@ -2,12 +2,10 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { DrivingLogRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-log.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsVehicleRegistered } from "@open-base/core/asset/vehicle/interface/queries/is-vehicle-registered"
 import { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
 
 type Deps = Readonly<{
   logsRepository: DrivingLogRepository
-  isVehicleRegistered: IsVehicleRegistered
 }>
 
 type Props = Readonly<{
@@ -25,6 +23,8 @@ type Props = Readonly<{
   key: string
   /** 運転者がCompanyの名簿にいるか。在籍を求めるかは入口が決め、読んで渡す。 */
   isEmployeeRegistered: boolean
+  /** 車両が社用車の台帳にあるか。 */
+  isVehicleRegistered: boolean
   today: string
   now: Date
 }>
@@ -42,7 +42,14 @@ export class RecordDrivingLog {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "isEmployeeRegistered", "today", "now"])
+    const change = omitKeys(props, [
+      "key",
+      "isEmployeeRegistered",
+      "isVehicleRegistered",
+      "today",
+      "now",
+    ])
+
     const loaded = await this.deps.logsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
@@ -70,7 +77,7 @@ export class RecordDrivingLog {
       return new NotFoundError("employee_not_found")
     }
 
-    if (!(await this.deps.isVehicleRegistered.execute({ id: props.vehicle_id }))) {
+    if (!props.isVehicleRegistered) {
       return new NotFoundError("vehicle_not_found")
     }
 

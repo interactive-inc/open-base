@@ -1,7 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
 import { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import { expect, test } from "vitest"
@@ -49,7 +48,6 @@ function fake(
     replay?: { snapshot: PlanReportSnapshot; revision: number }
     phase?: PlanPhaseSnapshot | null
     recorded?: boolean
-    open?: boolean
     result?: { id: string; revision: number } | ConflictError
   } = {},
 ) {
@@ -72,7 +70,6 @@ function fake(
       latest: async () =>
         state.phase === null ? null : { revision: 1, snapshot: state.phase ?? phase },
     }),
-    isProjectOpen: repositoryFake(IsProjectOpen, { execute: async () => state.open ?? true }),
   }
   return { context, saved }
 }
@@ -85,6 +82,7 @@ test("記録は開いている案件の自分が担当する工程に限り、�
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: true,
     }),
   ).toEqual({
     id: command.id,
@@ -97,15 +95,17 @@ test("記録は開いている案件の自分が担当する工程に限り、�
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_report_duplicate" })
-  const closed = fake({ open: false })
+  const closed = fake()
   expect(
     await new RecordPlanReport(unitContext, closed.context).execute({
       ...command,
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: false,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_project_unavailable" })
   const missing = fake({ phase: null })
@@ -115,6 +115,7 @@ test("記録は開いている案件の自分が担当する工程に限り、�
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_phase_unavailable" })
   const others = fake({ phase: { ...phase, assignee_id: crypto.randomUUID() } })
@@ -124,6 +125,7 @@ test("記録は開いている案件の自分が担当する工程に限り、�
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_reporter_not_assigned" })
   // 再送は、その後に締めた案件でも保存済みの版を返し、内容が違えば拒否する。
@@ -133,8 +135,14 @@ test("記録は開いている案件の自分が担当する工程に限り、�
     reporter_id: employeeId,
     status: "recorded",
   }
-  const replay = fake({ open: false, replay: { snapshot: stored, revision: 1 } })
-  const resend = { ...command, key: crypto.randomUUID(), employeeId, today: "2027-04-01" }
+  const replay = fake({ replay: { snapshot: stored, revision: 1 } })
+  const resend = {
+    ...command,
+    key: crypto.randomUUID(),
+    employeeId,
+    today: "2027-04-01",
+    isProjectOpen: false,
+  }
   expect(await new RecordPlanReport(unitContext, replay.context).execute(resend)).toEqual({
     id: command.id,
     revision: 1,
@@ -159,6 +167,7 @@ test("訂正は担当を確かめ直さず、案件が開いていることだ�
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: true,
     }),
   ).toEqual({ id: command.id, revision: 2 })
   // 他の人の報告は読めないので、版の競合として拒否する。
@@ -169,6 +178,7 @@ test("訂正は担当を確かめ直さず、案件が開いていることだ�
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_report_revision_conflict" })
 })
@@ -195,6 +205,7 @@ test("訂正で工程を移すときは、記録と同じく移す先の担当�
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: true,
     }),
   ).toEqual({
     id: command.id,
@@ -208,6 +219,7 @@ test("訂正で工程を移すときは、記録と同じく移す先の担当�
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_report_duplicate" })
   const elsewhere = fake({ latest, phase: { ...target, project_id: crypto.randomUUID() } })
@@ -217,6 +229,7 @@ test("訂正で工程を移すときは、記録と同じく移す先の担当�
       key: crypto.randomUUID(),
       employeeId,
       today: "2027-04-01",
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "invalid_plan_report_transition" })
 })

@@ -1,7 +1,7 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { type PrivacyErasureOutcome } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
-import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/interface/ports/privacy-record-owners"
-import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
+import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/lib/privacy-record-owners"
+import { PrivacyShareholderLinkAdapter } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-shareholder-link.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
 import { HandOffPrivacyErasure } from "@open-base/core/compliance/privacy/application/hand-off-privacy-erasure"
@@ -43,10 +43,10 @@ function handOffOf(outcome: PrivacyErasureOutcome) {
           return outcome
         },
       } satisfies PrivacyRecordOwners,
-      readShareholdersLinkedTo: repositoryFake(ReadShareholdersLinkedTo, {
+      shareholderLinkAdapter: repositoryFake(PrivacyShareholderLinkAdapter, {
         execute: async (props) => {
-          calls.push(`shareholder:${props.subject.type}`)
-          return [{ shareholder_id: linkedShareholderId, link_revision: 1 }]
+          calls.push(`shareholder:${props.personId}`)
+          return props.shareholderId === linkedShareholderId
         },
       }),
     },
@@ -168,7 +168,7 @@ test("株主名簿の記載は請求者の人物に結び付いていること�
     key: "key",
   })
   expect(result).toMatchObject({ outcome: { type: "blocked", reason_kind: "statutory_retention" } })
-  expect(calls).toEqual(["shareholder:person"])
+  expect(calls).toEqual([`shareholder:${personId}`])
   expect(saved).toHaveLength(1)
   expect(
     failureOf(

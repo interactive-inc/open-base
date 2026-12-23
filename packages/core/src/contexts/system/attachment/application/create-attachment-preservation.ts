@@ -1,10 +1,13 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
-import type { OpenAuthorizedPreservations } from "@open-base/core/system/attachment/interface/operations/open-authorized-preservations"
+import type {
+  AttachmentPreservationAuthorization,
+  AttachmentPreservationRepository,
+} from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 
-type Deps = Readonly<{ preservations: OpenAuthorizedPreservations }>
+type Deps = Readonly<{ preservations: AttachmentPreservationRepository }>
 
 type Props = Readonly<{
   id: string
@@ -15,6 +18,8 @@ type Props = Readonly<{
   kind: "hold" | "retention"
   retainUntil: string | null
 
+  /** 入口が確かめた権限と再認証。再送の参照と保存のたびに検査し直す。 */
+  authorization: AttachmentPreservationAuthorization
   now: Date
 }>
 
@@ -29,7 +34,7 @@ export class CreateAttachmentPreservation {
 
   async execute(props: Props) {
     const command = AttachmentPreservationEntity.prepareCreation(
-      omitKeys(props, ["now"]),
+      omitKeys(props, ["authorization", "now"]),
       props.now,
     )
 
@@ -37,7 +42,7 @@ export class CreateAttachmentPreservation {
       return command
     }
 
-    const existing = await this.deps.preservations.find(command.id)
+    const existing = await this.deps.preservations.find(props.authorization, command.id)
 
     if (existing instanceof Error) {
       return existing
@@ -67,7 +72,7 @@ export class CreateAttachmentPreservation {
       return audit
     }
 
-    const written = await this.deps.preservations.write(preservation, audit)
+    const written = await this.deps.preservations.write(props.authorization, preservation, audit)
 
     if (written === "written") {
       return { kind: "created" as const, preservation }
@@ -77,7 +82,7 @@ export class CreateAttachmentPreservation {
       return written
     }
 
-    const raced = await this.deps.preservations.find(command.id)
+    const raced = await this.deps.preservations.find(props.authorization, command.id)
 
     if (raced instanceof Error) {
       return raced

@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
-  SystemPasskeyEnrollment,
+  SystemPasskeyEnrollmentAdapter,
   type SystemPasskeyEnrollmentTarget,
-} from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+} from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { hashSystemPasskeyEnrollmentToken } from "@open-base/core/system/identity/lib/hash-system-passkey-enrollment-token"
 
 type Props = Readonly<{ token: string; now: Date }>
@@ -18,6 +18,6 @@ export class ReadPasskeyEnrollment {
       return tokenHash
     }
 
-    return await new SystemPasskeyEnrollment(this.c).findUsable(tokenHash, props.now)
+    return await new SystemPasskeyEnrollmentAdapter(this.c).findUsable(tokenHash, props.now)
   }
 }

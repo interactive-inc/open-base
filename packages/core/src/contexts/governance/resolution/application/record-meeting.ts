@@ -3,7 +3,6 @@ import type { ResolutionOfficerAdapter } from "@open-base/core/governance/resolu
 import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReadShareholderRevisionsOn } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder-revisions-on"
 import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
 import { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 
@@ -11,7 +10,6 @@ const resolutionReferencesService = new ResolutionReferencesService()
 
 type Deps = Readonly<{
   officerAdapter: ResolutionOfficerAdapter
-  readShareholderRevisionsOn: ReadShareholderRevisionsOn
   meetingsRepository: MeetingRepository
 }>
 
@@ -72,6 +70,8 @@ type Props = Readonly<{
   reason: string
   key: string
   today: string
+  /** 指した株主ごとの、会議の日に有効な記載の版。記載の無い株主は含めない。 */
+  shareholderRevisions: ReadonlyMap<string, number>
 }>
 
 /**
@@ -87,7 +87,7 @@ export class RecordMeeting {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "today"])
+    const command = omitKeys(props, ["key", "today", "shareholderRevisions"])
     const loaded = await this.deps.meetingsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -107,10 +107,7 @@ export class RecordMeeting {
 
     const shareholders = resolutionReferencesService.freezeShareholders(
       references.shareholders,
-      await this.deps.readShareholderRevisionsOn.execute({
-        ids: references.shareholders.map((holder) => holder.shareholder_id),
-        on: props.held_on,
-      }),
+      props.shareholderRevisions,
     )
 
     if (shareholders instanceof ApplicationError) {

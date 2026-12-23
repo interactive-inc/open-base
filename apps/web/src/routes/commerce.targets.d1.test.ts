@@ -188,6 +188,49 @@ test("目標は既定で登録した人、責任者、担当者の本人だけ�
   expect((await as(owner, targets, { ...goal, id: crypto.randomUUID() })).status).toBe(200)
 })
 
+test("会社目標は、記録する人が閲覧できる有効な版だけを結び付け、取消では確かめない", async () => {
+  const { as, grant, unit, period, owner, member } = await setup([...all, "objective:read"])
+  const enabled = `${features},objective`
+  await grant("objective:read").run()
+  await grant("objective:write").run()
+  const objective = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    level: "company",
+    title: "Grow orders",
+    description: "Company plan",
+    organization_id: unit,
+    owner_id: owner.employeeId,
+    starts_on: "2020-04-01",
+    ends_on: "2099-03-31",
+    parent: null,
+    visibility: { organization: false, viewer_ids: [] },
+    action: "register",
+    reason: "Company plan",
+  }
+  expect((await as(owner, "goal/objectives", objective, undefined, enabled)).status).toBe(200)
+  const goal = target(period, owner.employeeId, { objective: { id: objective.id, revision: 1 } })
+  const record = async (who: Person, body: Json) => {
+    const response = await as(who, targets, body, undefined, enabled)
+    return { status: response.status, text: await response.text() }
+  }
+  const refused = {
+    status: 409,
+    text: expect.stringContaining("target_objective_unavailable"),
+  }
+  expect(await record(member, { ...goal, owner_id: member.employeeId })).toMatchObject(refused)
+  expect(
+    await record(owner, { ...goal, objective: { id: objective.id, revision: 2 } }),
+  ).toMatchObject(refused)
+  expect(await record(owner, goal)).toMatchObject({ status: 200 })
+  const cancelled = { ...objective, expected_revision: 1, action: "cancel", reason: "Replaced" }
+  expect((await as(owner, "goal/objectives", cancelled, undefined, enabled)).status).toBe(200)
+  expect(
+    await record(owner, { ...goal, expected_revision: 1, action: "cancel", reason: "Replaced" }),
+  ).toMatchObject({ status: 200 })
+  expect(await record(owner, { ...goal, id: crypto.randomUUID() })).toMatchObject(refused)
+})
+
 test("期間の確度は一つの期間に一つで、期間を変えずに改定する", async () => {
   const { as, read, period, owner, member } = await setup(["target:read"])
   const rates = probability(period)

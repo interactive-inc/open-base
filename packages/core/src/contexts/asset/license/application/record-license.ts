@@ -1,7 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
 import type { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { LicenseEntity } from "@open-base/core/asset/license/domain/entities/license.entity"
@@ -9,7 +8,6 @@ import { LicenseEntity } from "@open-base/core/asset/license/domain/entities/lic
 type Deps = Readonly<{
   licenseRepository: LicenseRepository
   licenseAssignmentRepository: LicenseAssignmentRepository
-  isContractActive: IsContractActive
 }>
 
 type Props = Readonly<{
@@ -24,9 +22,10 @@ type Props = Readonly<{
   action: "register" | "amend" | "end"
   reason?: string | undefined
   key: string
-  today: string
   /** 担当者が今日在籍しているか。 */
   isOwnerActive: boolean
+  /** 参照する契約の版が、今日有効な契約か。契約を新しく指すときだけ使う。 */
+  isContractActive: boolean
 }>
 
 /**
@@ -42,7 +41,7 @@ export class RecordLicense {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "today", "isOwnerActive"])
+    const change = omitKeys(props, ["key", "isOwnerActive", "isContractActive"])
     const loaded = await this.deps.licenseRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -71,15 +70,7 @@ export class RecordLicense {
       return new ConflictError("license_owner_unavailable")
     }
 
-    if (
-      license.checksContract &&
-      license.contract &&
-      !(await this.deps.isContractActive.execute({
-        contract: license.contract,
-        counterpartyId: license.contract.counterparty_id,
-        date: props.today,
-      }))
-    ) {
+    if (license.checksContract && !props.isContractActive) {
       return new ConflictError("license_contract_unavailable")
     }
 

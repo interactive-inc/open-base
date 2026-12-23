@@ -1,6 +1,6 @@
 # 業務の並びとimportの規則
 
-業務は下から上へ一列に並べる。上の業務は、下の業務をそのままimportして使う。下の業務は、上の業務を知らない。
+業務は下から上へ一列に並べる。上の業務は、下の業務の公開したクラスをimportしてよい。下の業務は、上の業務を知らない。
 
 ```text
 複合   app/collection
@@ -25,27 +25,9 @@
 
 図の中の矢印は、先に書いた業務を後の業務が使うことを表す。使ってよい相手の一覧は `scripts/web/check-domain-boundaries.ts` の表が正本で、分類の全体ではなく業務ごとに登録する。図で下にあっても、登録の無い業務は使えない。
 
-## 下の業務を使う
+## ほかの業務に確かめる
 
-- 相手が `interface/queries` と `interface/operations` に公開したクラスを、そのままimportする。`Deps` に実体の型で並べ、入口（`apps/web/src/routes`）が作って渡す。
-- 相手の Repository、Entity、表は使わない。必要な操作が無ければ、相手の `interface` にクラスを足す。
-- 公開する本体は `interface` に置く。別の層のクラスに名前を付け直すだけのファイルは作らない。Repositoryの一部だけを見せるときは、`ReadSystemProcedure` のように用途を名前にしたクラスを書く。SystemとCompanyも同じにする。
-- 使う側に `interface` や `ports` を作らない。一つしか実装の無い型を挟むと、読む人が実装を探すことになる。
-
-```ts
-type Deps = Readonly<{
-  orderRepository: OrderRepository
-  approval: VerifyApprovedSubmission
-  readSubmittedQuotation: ReadSubmittedQuotation
-  isQuotationCurrent: IsQuotationCurrent
-}>
-```
-
-## 上の業務に使われているかを確かめる
-
-受注を取り消す前に案件への割当を見る、取引先を消す前に受注からの参照を見る、という確認は向きが逆になる。上の業務をimportすると循環する。
-
-入口が上の業務の照会を呼び、答えの真偽を `Props` で渡す。ユースケースは `if` で断る。
+ユースケースは照会を呼ばない。確かめることは入口（`apps/web/src/routes`）が先に読み、答えだけを `Props` で渡す。相手が下の業務でも上の業務でも同じにする。
 
 ```ts
 // 入口
@@ -57,7 +39,18 @@ if (props.isAllocated) {
 }
 ```
 
-`Props` の項目は必須にする。渡し忘れると型検査で止まる。
+- ユースケースは、`interface` のクラスも型もimportしない。`Deps` に並べるのは、自分の業務の Repository と Adapter にする。
+- `Props` の項目は必須にする。渡し忘れると型検査で止まる。
+- 記録に写す値が要るときは、必要な項目だけの型を `Props` に書く。相手の型を借りない。
+- 保存済みの版を読まないと何を確かめるか決まらないときだけ、自分の業務の `infrastructure/adapters` で必要な分を読む。Adapterは下の業務の `interface` を呼んでよい。
+- SystemとCompanyの公開操作のうち、読み込んだ版で決まる承認の確認と、同じバッチで残す監査は、`Deps` に並べてよい。
+
+## 公開する
+
+- ほかの業務や入口に見せる本体は `interface/queries` と `interface/operations` に置く。相手の Repository、Entity、表は使わない。必要な操作が無ければ、相手の `interface` にクラスを足す。
+- 自分の業務の中だけで使う部品は `interface` に置かない。計算と規則は `lib` か `domain/services`、DBや外部を使うものは `infrastructure` に置く。
+- 別の層のクラスに名前を付け直すだけのファイルは作らない。Repositoryの一部だけを見せるときは、`ReadSystemProcedure` のように用途を名前にしたクラスを書く。SystemとCompanyも同じにする。
+- 使う側に `interface` や `ports` を作らない。一つしか実装の無い型を挟むと、読む人が実装を探すことになる。
 
 ## 確認の書き方
 

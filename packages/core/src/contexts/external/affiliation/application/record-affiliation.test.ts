@@ -1,9 +1,6 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
-import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { ReadDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import { expect, test } from "vitest"
 import { RecordAffiliation } from "@open-base/core/external/affiliation/application/record-affiliation"
@@ -14,18 +11,22 @@ import {
   departmentId,
 } from "@open-base/core/external/affiliation/test/affiliation.test-support"
 
+/** 入口が確かめた、人物と組織と部署の期間。 */
+const checked = {
+  key: "key",
+  isPersonKnown: true,
+  isOrganizationKnown: true,
+  departmentPeriods: [new HalfOpenPeriod({ startsOn: "2027-04-01", endsOn: null })],
+}
+
 function fake(
   state: {
     latest?: Readonly<AffiliationChangeValue>
     replay?: { snapshot: Readonly<AffiliationChangeValue>; revision: number }
     affiliations?: AffiliationChangeValue[] | ConflictError
-    person?: boolean
-    organization?: boolean
-    department?: { revision: number; periods: HalfOpenPeriod[] } | null
   } = {},
 ) {
   const saved: AffiliationEntity[] = []
-  const asked: string[] = []
   const context = {
     affiliationsRepository: repositoryFake(AffiliationRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
@@ -38,48 +39,29 @@ function fake(
         }
       },
     }),
-    isKnownPerson: repositoryFake(IsKnownPerson, {
-      execute: async () => {
-        asked.push("person")
-        return state.person ?? true
-      },
-    }),
-    isKnownOrganization: repositoryFake(IsKnownOrganization, {
-      execute: async () => {
-        asked.push("organization")
-        return state.organization ?? true
-      },
-    }),
-    readDepartmentPeriods: repositoryFake(ReadDepartmentPeriods, {
-      execute: async () => {
-        asked.push("department")
-        return state.department === undefined
-          ? { revision: 2, periods: [new HalfOpenPeriod({ startsOn: "2027-04-01", endsOn: null })] }
-          : state.department
-      },
-    }),
   }
-  return { context, saved, asked }
+  return { context, saved }
 }
 
-test("最初の版は人物と組織と部署の期間を確かめる", async () => {
-  const { context, asked } = fake()
+test("人物と組織が記録され、部署の期間に含まれる所属を保存する", async () => {
+  const { context } = fake()
   const affiliation = affiliationOf({ department_id: departmentId })
   expect(
     await new RecordAffiliation(unitContext, context).execute({
       ...affiliation,
-      key: "key",
+      ...checked,
     }),
   ).toEqual({
     id: affiliation.id,
     revision: 1,
   })
-  expect(asked).toEqual(["person", "organization", "department"])
 })
 
 test("後の版は人物と組織を確かめ直さず、部署の期間だけを確かめる", async () => {
   const latest = affiliationOf({ department_id: departmentId })
-  const { context, asked } = fake({ latest, affiliations: [latest] })
+  const { context } = fake({ latest, affiliations: [latest] })
+  // 入口は最初の版だけで人物と組織を確かめる。
+  const unknown = { ...checked, isPersonKnown: false, isOrganizationKnown: false }
   const ended = {
     ...latest,
     expected_revision: 1,
@@ -89,38 +71,42 @@ test("後の版は人物と組織を確かめ直さず、部署の期間だけ�
   expect(
     await new RecordAffiliation(unitContext, context).execute({
       ...ended,
-      key: "key",
+      ...unknown,
     }),
   ).toEqual({
     id: latest.id,
     revision: 2,
   })
-  expect(asked).toEqual(["department"])
+  expect(
+    await new RecordAffiliation(unitContext, context).execute({
+      ...ended,
+      ...unknown,
+      departmentPeriods: null,
+    }),
+  ).toMatchObject({ code: "department_not_found" })
 })
 
 test("記録されていない人物、組織、部署と、部署の期間の外の所属を拒否する", async () => {
   const affiliation = affiliationOf({ department_id: departmentId })
-  const run = (state: Parameters<typeof fake>[0]) => {
-    const { context } = fake(state)
+  const run = (values: Partial<typeof checked> | { departmentPeriods: null }) => {
+    const { context } = fake()
     return new RecordAffiliation(unitContext, context).execute({
       ...affiliation,
-      key: "key",
+      ...checked,
+      ...values,
     })
   }
-  const personNotFound = await run({ person: false })
+  const personNotFound = await run({ isPersonKnown: false })
   expect(personNotFound).toBeInstanceOf(NotFoundError)
   expect(personNotFound).toMatchObject({ code: "person_not_found" })
-  const organizationNotFound = await run({ organization: false })
+  const organizationNotFound = await run({ isOrganizationKnown: false })
   expect(organizationNotFound).toBeInstanceOf(NotFoundError)
   expect(organizationNotFound).toMatchObject({ code: "organization_not_found" })
-  const departmentNotFound = await run({ department: null })
+  const departmentNotFound = await run({ departmentPeriods: null })
   expect(departmentNotFound).toBeInstanceOf(NotFoundError)
   expect(departmentNotFound).toMatchObject({ code: "department_not_found" })
   const affiliationDepartmentPeriodUncovered = await run({
-    department: {
-      revision: 1,
-      periods: [new HalfOpenPeriod({ startsOn: "2027-05-01", endsOn: null })],
-    },
+    departmentPeriods: [new HalfOpenPeriod({ startsOn: "2027-05-01", endsOn: null })],
   })
   expect(affiliationDepartmentPeriodUncovered).toBeInstanceOf(ConflictError)
   expect(affiliationDepartmentPeriodUncovered).toMatchObject({
@@ -128,15 +114,16 @@ test("記録されていない人物、組織、部署と、部署の期間の�
   })
 })
 
-test("取り消す所属は部署の期間を読まない", async () => {
+test("取り消す所属は部署の期間が無くても保存する", async () => {
   const latest = affiliationOf({ department_id: departmentId })
-  const { context } = fake({ latest, department: null })
+  const { context } = fake({ latest })
   expect(
     await new RecordAffiliation(unitContext, context).execute({
       ...latest,
       expected_revision: 1,
       status: "voided",
-      key: "key",
+      ...checked,
+      departmentPeriods: null,
     }),
   ).toEqual({ id: latest.id, revision: 2 })
 })
@@ -146,7 +133,7 @@ test("重なる所属と、人物の所属が多すぎる場合を拒否する",
   const overlapping = fake({ affiliations: [current] })
   const affiliationOverlap = await new RecordAffiliation(unitContext, overlapping.context).execute({
     ...affiliationOf(),
-    key: "key",
+    ...checked,
   })
   expect(affiliationOverlap).toBeInstanceOf(ConflictError)
   expect(affiliationOverlap).toMatchObject({ code: "affiliation_overlap" })
@@ -154,7 +141,7 @@ test("重なる所属と、人物の所属が多すぎる場合を拒否する",
   const many = fake({ affiliations: new ConflictError("affiliation_limit") })
   const affiliationLimit = await new RecordAffiliation(unitContext, many.context).execute({
     ...affiliationOf(),
-    key: "key",
+    ...checked,
   })
   expect(affiliationLimit).toBeInstanceOf(ConflictError)
   expect(affiliationLimit).toMatchObject({ code: "affiliation_limit" })
@@ -165,12 +152,12 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   // 保存の後に人物が消えても、再送は保存済みの版を返す。
   const { context, saved } = fake({
     replay: { snapshot: affiliation, revision: 1 },
-    person: false,
   })
   expect(
     await new RecordAffiliation(unitContext, context).execute({
       ...affiliation,
-      key: "key",
+      ...checked,
+      isPersonKnown: false,
     }),
   ).toEqual({
     id: affiliation.id,
@@ -179,7 +166,8 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   const idempotencyKeyReused = await new RecordAffiliation(unitContext, context).execute({
     ...affiliation,
     title: "Director",
-    key: "key",
+    ...checked,
+    isPersonKnown: false,
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })

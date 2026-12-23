@@ -1,5 +1,4 @@
 import {
-  type OrganizationUnitReadPort,
   type WorkforceSnapshotReadPort,
   type OrganizationChangeSet,
 } from "@open-base/core/company/organization/domain/values/organization-change.value"
@@ -16,11 +15,11 @@ import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opa
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
 import { workforceSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
+import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
 
 type Props = Readonly<{
-  organization: OrganizationUnitReadPort
-  workforce: WorkforceSnapshotReadPort
   employeeId: EmployeeId
   actionId: string
   expectedRevision: number
@@ -31,10 +30,13 @@ type Props = Readonly<{
   evidenceReferences: OrganizationChangeSet["evidenceReferences"]
   projection: PersonnelActionProjection
 }>
-export class ValidatePersonnelOrganizationChange {
+
+/** 人事発令を反映した後の組織が成り立つかを確かめる。 */
+export class ValidatePersonnelOrganizationChangeAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
+
   private canonicalOrganizationChange(props: Props): OrganizationChangeSet | CompanyOperationError {
     try {
       const operationId = restoreOpaqueWorkforceId("personnel_action", props.actionId)
@@ -117,7 +119,7 @@ export class ValidatePersonnelOrganizationChange {
       return change
     }
 
-    const currentWorkforce = props.workforce
+    const currentWorkforce = new ReadOrganizationWorkforceSnapshot(this.c)
 
     const workforce: WorkforceSnapshotReadPort = {
       async readAllSnapshot(asOf) {
@@ -158,7 +160,7 @@ export class ValidatePersonnelOrganizationChange {
     const result = await new ValidateOrganizationChange(this.c).execute({
       change,
       sources: {
-        organization: props.organization,
+        organization: new ReadOrganizationUnits(this.c),
         workforce,
       },
     })

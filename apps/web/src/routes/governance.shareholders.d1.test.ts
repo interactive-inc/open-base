@@ -534,8 +534,12 @@ test("個人の株主の氏名と住所は専用の権限を持つ人にだけ�
 })
 
 test("結び付けは人の本人が根拠とともに記録し、相手を確かめ、記載の値を変えない", async () => {
-  const api = await setup([...everything, "organization:read"], {}, "shareholder,organization")
-  const { ok, failure, send, db, person } = api
+  const api = await setup(
+    [...everything, "organization:read"],
+    {},
+    "shareholder,organization,person",
+  )
+  const { ok, failure, send, db, person, grant } = api
   const { acme } = await founded(api)
   const organization = await recordExternalOrganization(db, person.accountId)
   const links = `${shareholders}/${acme.id}/links`
@@ -558,6 +562,10 @@ test("結び付けは人の本人が根拠とともに記録し、相手を確�
   expect(
     await failure(links, { ...link, subject: { type: "person", person_id: crypto.randomUUID() } }),
   ).toEqual({ status: 403, message: "person_reference_forbidden" })
+  await grant("person:read").run()
+  expect(
+    await failure(links, { ...link, subject: { type: "person", person_id: crypto.randomUUID() } }),
+  ).toEqual({ status: 404, message: "person_not_found" })
   expect(await failure(links, { ...link, shareholder_id: crypto.randomUUID() })).toEqual({
     status: 400,
     message: "shareholder_mismatch",

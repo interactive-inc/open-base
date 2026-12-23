@@ -18,7 +18,7 @@ type Props = Readonly<{
 }>
 
 /** 申請者が確認した従業員と組織の版が、現在の版と一致するかを確かめる。 */
-export class ValidatePersonnelActionRevision {
+export class ValidatePersonnelActionRevisionAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

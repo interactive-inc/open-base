@@ -7,12 +7,10 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { resolveTargetOutlookReader } from "@/api/http/commerce/resolve-target-outlook-reader"
-import { TargetSalesAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-sales.adapter"
+import { TargetOutlookAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-outlook.adapter"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { targetSnapshotInputSchema } from "@/api/http/commerce/target-input"
 import { TakeTargetSnapshot } from "@open-base/core/commerce/target/application/take-target-snapshot"
-import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
-import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({ target_id: z.uuid().lowercase().optional() })
@@ -48,14 +46,10 @@ export const POST = factory.createHandlers(
     const actor = await c.var.requireEmployedActor("target:write", "target:read")
     const reader = resolveTargetOutlookReader(c, actor)
     const context = withRevisionAccess(c, actor)
-    const targetRepository = new TargetRepository(context)
-    const targetProbabilityRepository = new TargetProbabilityRepository(context)
     const targetSnapshotRepository = new TargetSnapshotRepository(context)
     const takeTargetSnapshot = new TakeTargetSnapshot(context, {
-      targetRepository,
-      targetProbabilityRepository,
       targetSnapshotRepository,
-      targetSalesAdapter: new TargetSalesAdapter(context),
+      targetOutlookAdapter: new TargetOutlookAdapter(context),
     })
     const result = await takeTargetSnapshot.execute({ ...command, key: key.data, ...reader })
     if (result instanceof ApplicationError) {

@@ -9,8 +9,8 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { readInvoiceJournal } from "@/api/http/accounting/read-invoice-journal"
-import { CalculateInvoiceTax } from "@open-base/core/accounting/invoice/interface/queries/calculate-invoice-tax"
-import { IsTaxProfileVersionCurrent } from "@open-base/core/accounting/tax/interface/queries/is-tax-profile-version-current"
+import { InvoiceIssuerAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-issuer.adapter"
+import { InvoiceTaxAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-tax.adapter"
 import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
 import { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
 import { IsSubjectContact } from "@open-base/core/external/contact/interface/queries/is-subject-contact"
@@ -68,8 +68,11 @@ export const POST = factory.createHandlers(
         message: "tax_reference_forbidden",
       })
     }
-    if (type === "drafted" || type === "revised" || type === "issued") {
-      if (command.basis?.type === "order") {
+    const checking = type === "drafted" || type === "revised" || type === "issued"
+    const contact = checking ? command.contact : null
+    const basis = checking ? command.basis : null
+    if (checking) {
+      if (basis?.type === "order") {
         requireReadableFeature(c, actor, {
           key: "order",
           message: "order_reference_forbidden",
@@ -79,13 +82,13 @@ export const POST = factory.createHandlers(
         key: "counterparty",
         message: "counterparty_reference_forbidden",
       })
-      if (command.contact) {
+      if (contact) {
         requireReadableFeature(c, actor, {
           key: "contact",
           message: "contact_reference_forbidden",
         })
       }
-      if (command.basis?.type === "contract") {
+      if (basis?.type === "contract") {
         requireReadableFeature(c, actor, {
           key: "contract",
           message: "contract_reference_forbidden",
@@ -93,18 +96,27 @@ export const POST = factory.createHandlers(
       }
     }
     const context = withRevisionAccess(c, actor)
+    const customer = command.counterparty
+    const order =
+      basis?.type === "order"
+        ? await new ReadOrderAgreement(context).execute({ id: basis.order_id })
+        : null
+    const subject = contact
+      ? await new ReadCounterpartySubject(context).execute({ id: customer.id })
+      : null
+    const isActiveOn = async (date: string) =>
+      basis?.type === "contract" &&
+      new IsContractActive(context).execute({
+        contract: { id: basis.contract_id, revision: basis.contract_revision },
+        counterpartyId: customer.id,
+        date,
+      })
     const invoiceRepository = new InvoiceRepository(context)
     const recordInvoice = new RecordInvoice(context, {
       invoiceRepository,
       approval: new VerifyRequestApproval(c),
-      calculateInvoiceTax: new CalculateInvoiceTax(context),
-      readOrderAgreement: new ReadOrderAgreement(context),
-      readCounterpartySubject: new ReadCounterpartySubject(context),
-      isSubjectContact: new IsSubjectContact(context),
-      isPartyActive: new IsPartyActive(context),
-      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
-      isTaxProfileVersionCurrent: new IsTaxProfileVersionCurrent(context),
-      isContractActive: new IsContractActive(context),
+      invoiceTaxAdapter: new InvoiceTaxAdapter(context),
+      invoiceIssuerAdapter: new InvoiceIssuerAdapter(context),
     })
     const result = await recordInvoice.execute({
       ...command,
@@ -112,6 +124,30 @@ export const POST = factory.createHandlers(
       accountId: actor.accountId,
       procedure: c.env.INVOICE_APPROVAL_PROCEDURE,
       at: actor.now,
+      order: order?.agreement ?? null,
+      isCounterpartyRecorded: subject !== null,
+      isContactUsable:
+        contact !== null &&
+        subject !== null &&
+        (await new IsSubjectContact(context).execute({ contact, subject, on: command.issued_on })),
+      isCustomerActive:
+        checking &&
+        (await new IsPartyActive(context).execute({
+          id: customer.id,
+          role: "customer",
+          date: command.issued_on,
+        })),
+      isCustomerCurrent:
+        checking &&
+        (await new IsCustomerVersionCurrent(context).execute({
+          id: customer.id,
+          revision: customer.revision,
+          name: customer.name,
+        })),
+      isContractActive:
+        basis?.type === "contract" &&
+        (await isActiveOn(basis.period.starts_on)) &&
+        (await isActiveOn(basis.period.ends_on)),
       journal,
     })
     if (result instanceof ApplicationError) {

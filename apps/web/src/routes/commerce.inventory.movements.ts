@@ -76,13 +76,19 @@ export const POST = factory.createHandlers(
       inventoryLocationRepository,
       inventoryStocktakeRepository,
       inventoryEntryAdapter: new InventoryEntryAdapter(context),
-      isPurchaseReceived: new IsPurchaseReceived(context),
-      isOrderConfirmed: new IsOrderConfirmed(context),
     })
     const result = await recordInventoryMovement.execute({
       ...command,
       key: key.data,
       today,
+      isPurchaseReceived:
+        command.kind === "receipt" &&
+        command.purchase_id !== null &&
+        (await new IsPurchaseReceived(context).execute({ id: command.purchase_id })),
+      isOrderConfirmed:
+        command.kind === "issue" &&
+        command.order_id !== null &&
+        (await new IsOrderConfirmed(context).execute({ id: command.order_id })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

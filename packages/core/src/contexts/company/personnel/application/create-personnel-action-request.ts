@@ -5,9 +5,9 @@ import { ResolveCompanyProcedureTask } from "@open-base/core/company/organizatio
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { ValidatePersonnelPositionReferenceService } from "@open-base/core/company/personnel/domain/services/validate-personnel-position-reference.service"
 import type { PersonnelActionRequestWorkflowAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-workflow.adapter"
-import { AuthorizePersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/authorize-personnel-action-request"
-import { FindCompletedPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-completed-personnel-action-request"
-import { ValidatePersonnelActionRevision } from "@open-base/core/company/personnel/interface/queries/validate-personnel-action-revision"
+import type { AuthorizePersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/authorize-personnel-action-request.adapter"
+import type { FindCompletedPersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-completed-personnel-action-request.adapter"
+import type { ValidatePersonnelActionRevisionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/validate-personnel-action-revision.adapter"
 import { createCompanySystemAuditEvent } from "@open-base/core/company/personnel/lib/create-company-system-audit-event"
 import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
@@ -24,7 +24,7 @@ import {
   UnprocessableError,
   ValidationError,
 } from "@open-base/core/lib/errors"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
 import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
@@ -166,6 +166,9 @@ type Props = Readonly<
 >
 
 type Deps = Readonly<{
+  completedRequest: FindCompletedPersonnelActionRequestAdapter
+  authority: AuthorizePersonnelActionRequestAdapter
+  revision: ValidatePersonnelActionRevisionAdapter
   workflow: PersonnelActionRequestWorkflowAdapter
 }>
 
@@ -233,7 +236,7 @@ export class CreatePersonnelActionRequest {
     const targetId = target?.id ?? null
     const targetDepartmentCode = "departmentCode" in action ? (action.departmentCode ?? null) : null
 
-    const authority = await new AuthorizePersonnelActionRequest(this.c).execute({
+    const authority = await this.deps.authority.execute({
       session: props.session,
       requesterId: requester.id,
       requesterCode: requester.employeeCode,
@@ -245,7 +248,7 @@ export class CreatePersonnelActionRequest {
       return authority
     }
 
-    const revision = await new ValidatePersonnelActionRevision(this.c).execute({
+    const revision = await this.deps.revision.execute({
       targetId,
       employeeRevision: props.baseEmployeeRevision,
       organizationRevision: props.baseOrganizationRevision,
@@ -458,7 +461,7 @@ export class CreatePersonnelActionRequest {
     employeeCode: string,
     requesterId: EmployeeId,
   ): Promise<CreatedPersonnelActionRequest | ApplicationError | null> {
-    const completed = await new FindCompletedPersonnelActionRequest(this.c).execute({
+    const completed = await this.deps.completedRequest.execute({
       session: props.session,
       idempotencyKey: props.idempotencyKey,
       action,

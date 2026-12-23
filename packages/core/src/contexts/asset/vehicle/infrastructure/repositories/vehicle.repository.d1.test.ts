@@ -214,7 +214,6 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
       withRevisionAccess(createContext(context.db), context),
     ),
   }
-  const isVehicleRegistered = new IsVehicleRegistered(createContext(db))
   const logged = vehicleOf({ id: crypto.randomUUID(), registration_number: "SAMPLE 000 X 00-02" })
   const checked = vehicleOf({ id: crypto.randomUUID(), registration_number: "SAMPLE 000 X 00-03" })
   for (const vehicle of [logged, checked]) {
@@ -226,20 +225,20 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
   }
   await new RecordDrivingLog(createContext(db), {
     ...driving,
-    isVehicleRegistered,
   }).execute({
     ...logOf({ vehicle_id: logged.id }),
     isEmployeeRegistered: true,
+    isVehicleRegistered: true,
     key: crypto.randomUUID(),
     today,
     now,
   })
   await new RecordAlcoholCheck(createContext(db), {
     ...driving,
-    isVehicleRegistered,
   }).execute({
     ...checkOf({ vehicle_id: checked.id, detector: null }),
     areEmployeesRegistered: true,
+    isVehicleRegistered: true,
     key: crypto.randomUUID(),
     today,
     now,

@@ -1,4 +1,4 @@
-import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
+import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import { CreateOrganizationUnit } from "@open-base/core/company/organization/application/create-organization-unit"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
@@ -101,7 +101,7 @@ export const POST = companyFactory.createHandlers(
     }
     const body = context.req.valid("json")
     const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
-    const validator = new ValidateOrganizationChange(company)
+    const validator = new ValidateOrganizationChangeAdapter(company)
     const createOrganizationUnit = new CreateOrganizationUnit(company, {
       organizationWorkforceChangeRepository,
       validator,

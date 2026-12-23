@@ -7,9 +7,7 @@ import { DeleteOffering } from "@open-base/core/catalog/offering/application/del
 import { IsOfferingReferencedByProjects } from "@open-base/core/work/project/interface/queries/is-offering-referenced-by-projects"
 import { RecordClientProject } from "@open-base/core/work/project/application/record-client-project"
 import { IsOfferingActive } from "@open-base/core/catalog/offering/interface/queries/is-offering-active"
-import { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
-import { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import { counterpartyInputSchema } from "@/api/http/external/counterparty-input"
 import { offeringInputSchema } from "@/api/http/catalog/offering-input"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
@@ -19,8 +17,6 @@ import { employedApiFixture } from "@tests/employed-api"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { recordExternalOrganization } from "@tests/external-subject"
-import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import { projectInputSchema } from "@/api/http/work/project-input"
 import type { z } from "zod"
@@ -45,20 +41,28 @@ test("records project effort, computes forecasts, and retains corrected revision
     const store = new ClientProjectRepository(c)
     return {
       list: store.list.bind(store),
-      save: (command: z.infer<typeof projectInputSchema>, key: string) =>
-        new RecordClientProject(c, {
-          clientProjectRepository: store,
-          isPartyActive: new IsPartyActive(c),
-          isOfferingActive: new IsOfferingActive(c),
-          isObjectiveVisible: new IsObjectiveVisible(c),
-          readOrderAgreement: new ReadOrderAgreement(c),
-        }).execute({
+      save: async (command: z.infer<typeof projectInputSchema>, key: string) =>
+        new RecordClientProject(c, { clientProjectRepository: store }).execute({
           ...command,
           key,
-          at: new Date("2026-11-04T00:00:00Z"),
           customerSource: { kind: "local" },
           offeringSource: { kind: "local" },
-          objectiveViewer: { employeeId: person.employeeId, organizationUnitId: null },
+          isCustomerActive:
+            command.kind === "project" &&
+            (await new IsPartyActive(c).execute({
+              id: command.customer_id,
+              role: "customer",
+              date: "2026-11-04",
+            })),
+          isOfferingActive:
+            command.kind === "project" &&
+            command.offering_id !== null &&
+            (await new IsOfferingActive(c).execute({
+              id: command.offering_id,
+              date: "2026-11-04",
+            })),
+          isObjectiveVisible: false,
+          orderLine: null,
         }),
     }
   }
@@ -101,8 +105,6 @@ test("records project effort, computes forecasts, and retains corrected revision
   const recorder = withRevisionAccess(createContext(catalogActor.db), catalogActor)
   const customers = {
     customersRepository: new CustomerRepository(recorder),
-    isKnownOrganization: new IsKnownOrganization(recorder),
-    isKnownPerson: new IsKnownPerson(recorder),
   }
   const subject = await recordExternalOrganization(fixture.database, actor.accountId)
   const offerings = new OfferingRepository(
@@ -142,6 +144,7 @@ test("records project effort, computes forecasts, and retains corrected revision
       relationships: [supplier, expired],
     }),
     key: crypto.randomUUID(),
+    isSubjectKnown: true,
   })
   const withoutOffering = { ...project, offering_id: null }
   expect(await primary.save(withoutOffering, key)).toMatchObject({
@@ -164,6 +167,7 @@ test("records project effort, computes forecasts, and retains corrected revision
       relationships: [supplier, expired, current],
     }),
     key: crypto.randomUUID(),
+    isSubjectKnown: true,
   })
   expect(await primary.save(project, key)).toMatchObject({
     constructor: ConflictError,

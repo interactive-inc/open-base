@@ -1,4 +1,4 @@
-import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
+import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, vi, test } from "vitest"
@@ -187,7 +187,7 @@ test.each([
 
   try {
     const deleted = await new DeleteOrganizationUnit(company, {
-      validator: new ValidateOrganizationChange(company),
+      validator: new ValidateOrganizationChangeAdapter(company),
       organizationWorkforceChangeRepository,
     }).execute({
       actor,

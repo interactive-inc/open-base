@@ -1,6 +1,4 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import type { IsOrderConfirmed } from "@open-base/core/commerce/order/interface/queries/is-order-confirmed"
-import type { IsPurchaseReceived } from "@open-base/core/commerce/purchase/interface/queries/is-purchase-received"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
@@ -18,8 +16,6 @@ type Deps = Readonly<{
   inventoryLocationRepository: InventoryLocationRepository
   inventoryStocktakeRepository: InventoryStocktakeRepository
   inventoryEntryAdapter: InventoryEntryAdapter
-  isPurchaseReceived: IsPurchaseReceived
-  isOrderConfirmed: IsOrderConfirmed
 }>
 
 type Props = Readonly<
@@ -85,6 +81,10 @@ type Props = Readonly<
     key: string
     /** 会社の今日。 */
     today: string
+    /** 入庫が指す購買が受領の後か。購買を指す入庫だけで使う。 */
+    isPurchaseReceived: boolean
+    /** 出庫が指す受注が取り消されていないか。受注を指す出庫だけで使う。 */
+    isOrderConfirmed: boolean
   }
 >
 
@@ -103,7 +103,7 @@ export class RecordInventoryMovement {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "today"])
+    const change = omitKeys(props, ["key", "today", "isPurchaseReceived", "isOrderConfirmed"])
     const loaded = await this.deps.inventoryMovementRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
@@ -118,19 +118,11 @@ export class RecordInventoryMovement {
       return new ConflictError("inventory_movement_exists")
     }
 
-    if (
-      props.kind === "receipt" &&
-      props.purchase_id !== null &&
-      !(await this.deps.isPurchaseReceived.execute({ id: props.purchase_id }))
-    ) {
+    if (props.kind === "receipt" && props.purchase_id !== null && !props.isPurchaseReceived) {
       return new ConflictError("inventory_purchase_unavailable")
     }
 
-    if (
-      props.kind === "issue" &&
-      props.order_id !== null &&
-      !(await this.deps.isOrderConfirmed.execute({ id: props.order_id }))
-    ) {
+    if (props.kind === "issue" && props.order_id !== null && !props.isOrderConfirmed) {
       return new ConflictError("inventory_order_unavailable")
     }
 

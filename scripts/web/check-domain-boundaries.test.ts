@@ -284,3 +284,26 @@ test("他の業務は、公開したCompanyの語彙だけを使える", () => {
     inspectDependencies(file, 'import "@open-base/core/company/kernel/lib/employee-text"'),
   ).toHaveLength(1)
 })
+
+test("ユースケースは照会を呼ばず、基盤の公開操作だけを使える", () => {
+  const file = "accounting/budget/application/example.ts"
+  const read = (path: string) => `import type { Read } from "@open-base/core/${path}"`
+  expect(
+    inspectDependencies(file, read("accounting/journal/interface/queries/read-journal-accounts")),
+  ).toHaveLength(1)
+  expect(
+    inspectDependencies(file, read("accounting/budget/interface/queries/read-budget-variance")),
+  ).toHaveLength(1)
+  expect(
+    inspectDependencies(
+      file,
+      read("system/workflow/interface/operations/verify-approved-submission"),
+    ),
+  ).toEqual([])
+  expect(
+    inspectDependencies(
+      "accounting/budget/infrastructure/adapters/example.adapter.ts",
+      read("accounting/journal/interface/queries/read-journal-accounts"),
+    ),
+  ).toEqual([])
+})

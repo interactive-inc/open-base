@@ -5,7 +5,6 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
-import { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
 
 const phases = "work/plans/phases"
 const reports = "work/plans/reports"
@@ -162,6 +161,11 @@ const revise = (record: ReturnType<typeof phase>, revision: number, extra: Json 
   reason: "Replan",
   ...extra,
 })
+
+const refused = async (response: Response, code: string) => {
+  expect(response.status).toBe(409)
+  expect(await response.text()).toContain(code)
+}
 
 test("工程と節目の当初の予定と現在の予定を比べ、遅れの影響を後の工程と親の工程へたどる", async () => {
   const { as, read, owner, project } = await setup()
@@ -337,11 +341,11 @@ test("両方が循環の無い依存の図を読んだ後に保存しても、�
       (command) =>
         new RecordPlanPhase(context, {
           phasesRepository: phasesPort,
-          isProjectOpen: new IsProjectOpen(context),
         }).execute({
           ...command,
           key: crypto.randomUUID(),
           isAssigneeActive: true,
+          isProjectOpen: true,
         }),
     ),
   )
@@ -431,7 +435,16 @@ test("完了した案件には工程も作業報告も足せず、締める前�
   expect(await read(owner, `${phases}?project_id=${project.id}`)).toHaveLength(1)
   expect(await read(owner, `${reports}?project_id=${project.id}`)).toHaveLength(1)
   // 無い案件にも作れない。
-  expect((await as(owner, phases, phase(crypto.randomUUID()))).status).toBe(409)
+  await refused(await as(owner, phases, phase(crypto.randomUUID())), "plan_project_unavailable")
+  // 工程の案件は、送られた案件ではなく保存済みの版の案件で確かめる。
+  const elsewhere = { ...project, id: crypto.randomUUID() }
+  expect((await as(owner, projects, elsewhere)).status).toBe(200)
+  await refused(
+    await as(owner, phases, revise(work, 1, { project_id: elsewhere.id })),
+    "plan_project_unavailable",
+  )
+  // 無い工程には報告できない。
+  await refused(await as(owner, reports, report(crypto.randomUUID())), "plan_phase_unavailable")
   for (const [path, record, key] of [
     [phases, work, phaseKey],
     [reports, daily, reportKey],
@@ -481,11 +494,6 @@ test("参照、管理、記録の権限と前提の機能を分け、版の更�
     db.prepare("DELETE FROM plan_phase_revisions WHERE record_id = ?").bind(parent.id).run(),
   ).rejects.toThrow(/plan_phase_referenced/)
 })
-
-const refused = async (response: Response, code: string) => {
-  expect(response.status).toBe(409)
-  expect(await response.text()).toContain(code)
-}
 
 const audited = (db: D1Database, action: string, id: string) =>
   db

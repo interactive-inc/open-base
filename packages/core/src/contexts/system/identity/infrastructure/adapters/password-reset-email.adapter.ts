@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemEmailContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemEmailContext } from "@open-base/core/system/identity/lib/system-context"
 
 type BuildProps = Readonly<{ origin: string; token: string; senderName: string }>
 type SendProps = Readonly<{ origin: string; token: string; to: string }>

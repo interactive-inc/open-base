@@ -10,7 +10,7 @@ type Props = Readonly<{ invoice: InvoiceChangeValue }>
  * 交付の日に効力のある自社の登録番号と、自社の端数処理で、一枚の請求書の税額を税率ごとに一回だけ
  * 端数処理して計算する。
  */
-export class CalculateInvoiceTax {
+export class InvoiceTaxAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

@@ -1,15 +1,11 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
-import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
 
 type Deps = Readonly<{
   contractRepository: ContractRepository
-  isPartyActive: IsPartyActive
-  isCustomerVersionCurrent: IsCustomerVersionCurrent
 }>
 
 type Props = Readonly<{
@@ -76,7 +72,10 @@ type Props = Readonly<{
     | { type: "voided" }
   reason: string
   key: string
-  today: string
+  /** 取引先が利用中で、契約の役割が今日有効か。新しく合意する版で使う。 */
+  isCounterpartyActive: boolean
+  /** 取引先の名前と版が最新か。取引先の版を直す訂正でも使う。 */
+  isCounterpartyCurrent: boolean
 }>
 
 /**
@@ -92,7 +91,7 @@ export class RecordContract {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "today"])
+    const change = omitKeys(props, ["key", "isCounterpartyActive", "isCounterpartyCurrent"])
     const loaded = await this.deps.contractRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -111,25 +110,11 @@ export class RecordContract {
       return contract
     }
 
-    if (
-      contract.counterpartyCheck === "active" &&
-      !(await this.deps.isPartyActive.execute({
-        id: contract.counterpartyId,
-        role: contract.counterpartyRole,
-        date: props.today,
-      }))
-    ) {
+    if (contract.counterpartyCheck === "active" && !props.isCounterpartyActive) {
       return new ConflictError("contract_counterparty_inactive")
     }
 
-    if (
-      contract.counterpartyCheck !== "none" &&
-      !(await this.deps.isCustomerVersionCurrent.execute({
-        id: contract.counterpartyId,
-        revision: contract.counterpartyRevision,
-        name: contract.counterpartyName,
-      }))
-    ) {
+    if (contract.counterpartyCheck !== "none" && !props.isCounterpartyCurrent) {
       return new ConflictError("contract_counterparty_outdated")
     }
 

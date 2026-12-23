@@ -1,6 +1,7 @@
 import { contactInputSchema } from "@/api/http/external/contact-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -38,14 +39,15 @@ const querySchema = z
     "choose one owner",
   )
 
-type OwnerFilter =
+/** 連絡先の持ち主。 */
+type ContactOwner =
   | { type: "person"; person_id: string }
   | { type: "affiliation"; affiliation_id: string }
   | { type: "organization"; organization_id: string }
   | { type: "department"; organization_id: string; department_id: string }
 
 /** 一覧の持ち主の指定。部署は組織と一緒に指定する。 */
-function ownerOf(query: z.infer<typeof querySchema>): OwnerFilter | undefined {
+function ownerOf(query: z.infer<typeof querySchema>): ContactOwner | undefined {
   if (query.person_id) {
     return { type: "person", person_id: query.person_id }
   }
@@ -63,6 +65,25 @@ function ownerOf(query: z.infer<typeof querySchema>): OwnerFilter | undefined {
     return { type: "organization", organization_id: query.organization_id }
   }
   return undefined
+}
+
+/** 持ち主が記録されているか。部署は指定の組織にあることも確かめる。 */
+async function isKnownOwner(context: Context, owner: ContactOwner) {
+  switch (owner.type) {
+    case "person":
+      return new IsKnownPerson(context).execute({ id: owner.person_id })
+    case "affiliation":
+      return new IsKnownAffiliation(context).execute({ id: owner.affiliation_id })
+    case "organization":
+      return new IsKnownOrganization(context).execute({ id: owner.organization_id })
+    case "department": {
+      const department = await new ReadDepartmentPeriods(context).execute({
+        organizationId: owner.organization_id,
+        id: owner.department_id,
+      })
+      return department !== null
+    }
+  }
 }
 
 // @authorization permission - 在籍と連絡先、人物、組織、所属の参照権限を検査し、読んだ連絡先の識別子と版だけを監査に残し、アドレス、番号、検索語は残さない
@@ -115,12 +136,13 @@ export const POST = factory.createHandlers(
     const contactsRepository = new ContactRepository(context)
     const recordContact = new RecordContact(context, {
       contactsRepository,
-      isKnownPerson: new IsKnownPerson(context),
-      isKnownAffiliation: new IsKnownAffiliation(context),
-      isKnownOrganization: new IsKnownOrganization(context),
-      readDepartmentPeriods: new ReadDepartmentPeriods(context),
     })
-    const result = await recordContact.execute({ ...command, key: key.data })
+    const result = await recordContact.execute({
+      ...command,
+      key: key.data,
+      // 持ち主は最初の版から変えないので、最初の版だけで確かめる。
+      isOwnerKnown: command.expected_revision === 0 && (await isKnownOwner(context, command.owner)),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

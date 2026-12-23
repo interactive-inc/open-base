@@ -28,7 +28,7 @@
 
 ## 他のcontextとの連携
 
-- 案件の状態は、`work/project` の `interface/queries/is-project-open` をユースケースが直接呼び、保存の前に確かめる。案件の最新の版が予定か進行中でなければ `plan_project_unavailable` を返す。
+- 案件の状態は、`work/project` の `interface/queries/is-project-open` を入口が読んで真偽を渡し、保存の前に確かめる。案件の最新の版が予定か進行中でなければ `plan_project_unavailable` を返す。
 - 担当者の在籍は、入口がCompanyの従業員の名簿で今日の状態を読み、`isAssigneeActive` で渡す。
 - 同じ冪等キーの再送はこれらの確認より先に見分けるので、案件を締めた後も保存した版を返す。
 

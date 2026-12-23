@@ -16,12 +16,14 @@ import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/v
 import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-scan.adapter"
 import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/services/attachment-scan.service"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/lib/attachment-content-scanner"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
 
 const attachmentScanPolicy = new AttachmentScanPolicy()
 
-type AttachmentStorageCommand = Readonly<{
+type Props = Readonly<{
+  /** 配備の保存先、鍵、検査器。 */
+  storage: SystemAttachmentStorageContext & SystemAttachmentScanContext
   ownerAccountId: string
   fileName: string
   contentType: string
@@ -40,38 +42,33 @@ export type StoredAttachment = Readonly<{
   scan: AttachmentScanState
 }>
 
-type OperationOptions = SystemAttachmentStorageContext & SystemAttachmentScanContext
-
 /**
  * 内容種別を所有側で検査したデータを、予約行・暗号文・未紐付け状態の順で保存し、最後に内容を検査する。
  * 検査の記録に失敗しても添付は pending の検査のまま残り、取り出しと紐付けを拒否する。
  */
-export class StoreEncryptedAttachment {
+export class StoreEncryptedAttachmentAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async run(
-    options: OperationOptions,
-    command: AttachmentStorageCommand,
-  ): Promise<StoredAttachment | Error> {
+  async execute(props: Props): Promise<StoredAttachment | Error> {
     if (
-      command.content.byteLength <= 0 ||
-      command.content.byteLength >
-        (command.contentType === RECORD_BINARY_CONTENT_TYPE
+      props.content.byteLength <= 0 ||
+      props.content.byteLength >
+        (props.contentType === RECORD_BINARY_CONTENT_TYPE
           ? RECORD_BINARY_MAX_SIZE
           : ATTACHMENT_MAX_BYTE_SIZE) ||
-      command.fileName.trim().length === 0 ||
-      command.fileName.trim().length > ATTACHMENT_MAX_FILE_NAME_LENGTH ||
-      command.ownerAccountId.trim().length === 0 ||
-      command.contentType.trim().length === 0 ||
-      !Number.isSafeInteger(command.now.getTime())
+      props.fileName.trim().length === 0 ||
+      props.fileName.trim().length > ATTACHMENT_MAX_FILE_NAME_LENGTH ||
+      props.ownerAccountId.trim().length === 0 ||
+      props.contentType.trim().length === 0 ||
+      !Number.isSafeInteger(props.now.getTime())
     ) {
       return new Error("invalid encrypted attachment storage command")
     }
 
     const notConfigured = attachmentScanPolicy.parseNotConfigured(
-      options.env.ATTACHMENT_SCAN_NOT_CONFIGURED,
+      props.storage.env.ATTACHMENT_SCAN_NOT_CONFIGURED,
     )
 
     if (notConfigured instanceof Error) {
@@ -83,13 +80,13 @@ export class StoreEncryptedAttachment {
       )
     }
 
-    const registry = AttachmentKekRegistry.fromEnv(options.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistry.fromEnv(props.storage.env.ATTACHMENT_KEKS)
 
     if (registry instanceof Error) {
       return registry
     }
 
-    const encrypted = await encryptAttachment(command.content, registry.current())
+    const encrypted = await encryptAttachment(props.content, registry.current())
 
     const id = this.c.var.uuid()
 
@@ -99,17 +96,17 @@ export class StoreEncryptedAttachment {
 
     const reserved = await repository.reserve({
       id,
-      ownerAccountId: command.ownerAccountId,
+      ownerAccountId: props.ownerAccountId,
       objectKey,
-      contentType: command.contentType,
-      byteSize: command.content.byteLength,
-      fileName: command.fileName.trim(),
+      contentType: props.contentType,
+      byteSize: props.content.byteLength,
+      fileName: props.fileName.trim(),
       plaintextSha256: encrypted.plaintextSha256,
       wrappedDek: encrypted.wrappedDek,
       wrappedDekIv: encrypted.wrappedDekIv,
       contentIv: encrypted.contentIv,
       kekVersion: encrypted.kekVersion,
-      createdAt: command.now,
+      createdAt: props.now,
     })
 
     if (reserved instanceof Error) {
@@ -117,7 +114,7 @@ export class StoreEncryptedAttachment {
     }
 
     const stored = await new AttachmentObjectAdapter(this.c).put(
-      options,
+      props.storage,
       objectKey,
       encrypted.ciphertext,
     )
@@ -139,26 +136,26 @@ export class StoreEncryptedAttachment {
       reservedScan instanceof Error || reservedScan === null
         ? null
         : await scans.record({
-            scan: options,
+            scan: props.storage,
             pending: reservedScan,
             content: {
               attachmentId: id,
-              contentType: command.contentType,
-              byteSize: command.content.byteLength,
+              contentType: props.contentType,
+              byteSize: props.content.byteLength,
               plaintextSha256: encrypted.plaintextSha256,
-              content: command.content,
+              content: props.content,
             },
             notConfigured,
-            at: command.now,
+            at: props.now,
           })
 
     return {
       id,
-      fileName: command.fileName.trim(),
-      contentType: command.contentType,
-      byteSize: command.content.byteLength,
+      fileName: props.fileName.trim(),
+      contentType: props.contentType,
+      byteSize: props.content.byteLength,
       plaintextSha256: encrypted.plaintextSha256,
-      createdAt: command.now,
+      createdAt: props.now,
       scan: scan === null || scan instanceof Error ? "pending" : scan.state,
     }
   }

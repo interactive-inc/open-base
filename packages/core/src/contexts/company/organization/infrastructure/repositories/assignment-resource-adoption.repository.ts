@@ -8,7 +8,7 @@ import type { AssignmentResourceAdoptionSnapshotValue } from "@open-base/core/co
 import { AssignmentReportingAdoptionChangeValue } from "@open-base/core/company/organization/domain/values/assignment-reporting-adoption-change.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { OrganizationUnitChangeStatementAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-unit-change-statement.adapter"
-import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
+import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
@@ -211,7 +211,7 @@ export class AssignmentResourceAdoptionRepository {
       return this.invalid(change)
     }
 
-    const validation = await new ValidateOrganizationChange(this.c).execute({ change })
+    const validation = await new ValidateOrganizationChangeAdapter(this.c).execute({ change })
 
     if (validation.kind === "conflict" || validation.kind === "operation_conflict") {
       return this.conflict()

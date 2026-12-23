@@ -69,14 +69,30 @@ export const POST = factory.createHandlers(
       "organization:read",
     )
     const context = withRevisionAccess(c, actor)
+    // 人物と組織は最初の版から変えないので、最初の版だけで確かめる。
+    const isFirst = command.expected_revision === 0
+    const isPersonKnown =
+      isFirst && (await new IsKnownPerson(context).execute({ id: command.person_id }))
+    const isOrganizationKnown =
+      isFirst && (await new IsKnownOrganization(context).execute({ id: command.organization_id }))
+    const department =
+      command.department_id !== null && command.status === "active"
+        ? await new ReadDepartmentPeriods(context).execute({
+            organizationId: command.organization_id,
+            id: command.department_id,
+          })
+        : null
     const affiliationsRepository = new AffiliationRepository(context)
     const recordAffiliation = new RecordAffiliation(context, {
       affiliationsRepository,
-      isKnownPerson: new IsKnownPerson(context),
-      isKnownOrganization: new IsKnownOrganization(context),
-      readDepartmentPeriods: new ReadDepartmentPeriods(context),
     })
-    const result = await recordAffiliation.execute({ ...command, key: key.data })
+    const result = await recordAffiliation.execute({
+      ...command,
+      key: key.data,
+      isPersonKnown,
+      isOrganizationKnown,
+      departmentPeriods: department?.periods ?? null,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

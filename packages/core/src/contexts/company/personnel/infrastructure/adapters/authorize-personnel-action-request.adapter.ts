@@ -18,7 +18,7 @@ type Props = Readonly<{
  * 申請者が、対象の従業員か入社先の組織の人事変更を申請できるかを確かめる。
  * 全員の人事を読める主体は範囲を問わない。
  */
-export class AuthorizePersonnelActionRequest {
+export class AuthorizePersonnelActionRequestAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

@@ -7,14 +7,8 @@ import {
 import type { InvoiceRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { CalculateInvoiceTax } from "@open-base/core/accounting/invoice/interface/queries/calculate-invoice-tax"
-import type { IsTaxProfileVersionCurrent } from "@open-base/core/accounting/tax/interface/queries/is-tax-profile-version-current"
-import type { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
-import type { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
-import type { IsSubjectContact } from "@open-base/core/external/contact/interface/queries/is-subject-contact"
-import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
-import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
-import type { ReadCounterpartySubject } from "@open-base/core/external/counterparty/interface/queries/read-counterparty-subject"
+import type { InvoiceIssuerAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-issuer.adapter"
+import type { InvoiceTaxAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-tax.adapter"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
@@ -22,14 +16,8 @@ import { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/servic
 type Deps = Readonly<{
   invoiceRepository: InvoiceRepository
   approval: VerifyApprovedSubmission
-  calculateInvoiceTax: CalculateInvoiceTax
-  readOrderAgreement: ReadOrderAgreement
-  readCounterpartySubject: ReadCounterpartySubject
-  isSubjectContact: IsSubjectContact
-  isPartyActive: IsPartyActive
-  isCustomerVersionCurrent: IsCustomerVersionCurrent
-  isTaxProfileVersionCurrent: IsTaxProfileVersionCurrent
-  isContractActive: IsContractActive
+  invoiceTaxAdapter: InvoiceTaxAdapter
+  invoiceIssuerAdapter: InvoiceIssuerAdapter
 }>
 
 type Props = Readonly<{
@@ -78,6 +66,22 @@ type Props = Readonly<{
   accountId: string
   procedure: string | undefined
   at: Date
+  /** 受注から作る下書き、訂正、交付の版で、確定して取り消していない受注の合意した条件。無ければ null。 */
+  order: {
+    customer_id: string
+    currency: string
+    lines: { offering_name: string; quantity: number; unit_minor: number; discount_minor: number }[]
+  } | null
+  /** 連絡先を指す下書き、訂正、交付の版で、取引先が記録されているか。 */
+  isCounterpartyRecorded: boolean
+  /** 連絡先を指す下書き、訂正、交付の版で、取引先の主体の交付の日に使える連絡先か。 */
+  isContactUsable: boolean
+  /** 下書き、訂正、交付の版で、取引先が交付の日に顧客として有効か。 */
+  isCustomerActive: boolean
+  /** 下書き、訂正、交付の版で、取引先の名称と版が最新か。 */
+  isCustomerCurrent: boolean
+  /** 契約から作る下書き、訂正、交付の版で、請求する期間の最初と最後の日に契約が有効か。 */
+  isContractActive: boolean
   /** 交付の版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
@@ -96,7 +100,19 @@ export class RecordInvoice {
 
   async execute(props: Props) {
     const command = {
-      ...omitKeys(props, ["key", "accountId", "procedure", "at", "journal"]),
+      ...omitKeys(props, [
+        "key",
+        "accountId",
+        "procedure",
+        "at",
+        "order",
+        "isCounterpartyRecorded",
+        "isContactUsable",
+        "isCustomerActive",
+        "isCustomerCurrent",
+        "isContractActive",
+        "journal",
+      ]),
       contact: props.contact ?? null,
     }
 
@@ -119,7 +135,7 @@ export class RecordInvoice {
     const drafting = change.type === "drafted" || change.type === "revised"
 
     const drafted = drafting
-      ? await this.deps.calculateInvoiceTax.execute({ invoice: command })
+      ? await this.deps.invoiceTaxAdapter.execute({ invoice: command })
       : null
 
     if (drafted instanceof ApplicationError) {
@@ -158,24 +174,19 @@ export class RecordInvoice {
         ? await this.deps.invoiceRepository.findOriginal(props.original.invoice_id, props.id)
         : null
 
-    const order =
-      props.basis?.type === "order" && checking
-        ? await this.deps.readOrderAgreement.execute({ id: props.basis.order_id })
-        : null
-
     const invoice = InvoiceEntity.change(latest, command, {
       accountId: props.accountId,
       approval: authorization?.approval ?? null,
       drafting: drafted,
       original,
-      order: order?.agreement ?? null,
+      order: props.order,
     })
 
     if (invoice instanceof ApplicationError) {
       return invoice
     }
 
-    const failure = invoice.checksReferences ? await this.checkReferences(invoice) : null
+    const failure = invoice.checksReferences ? await this.checkReferences(invoice, props) : null
 
     if (failure) {
       return failure
@@ -189,75 +200,30 @@ export class RecordInvoice {
     return this.deps.invoiceRepository.save(invoice, props.key, entry)
   }
 
-  /** 送る相手の連絡先、取引先、契約、発行者の登録情報を確かめる。 */
-  private async checkReferences(invoice: InvoiceEntity) {
-    const customer = invoice.counterparty
-
-    if (invoice.contact) {
-      const subject = await this.deps.readCounterpartySubject.execute({ id: customer.id })
-
-      if (!subject) {
-        return new NotFoundError("counterparty_not_found")
-      }
-
-      const isContactUsable = await this.deps.isSubjectContact.execute({
-        contact: invoice.contact,
-        subject,
-        on: invoice.issuedOn,
-      })
-
-      if (!isContactUsable) {
-        return new ConflictError("invoice_contact_mismatch")
-      }
+  /** 送る相手の連絡先、取引先、発行者の登録情報、契約を確かめる。 */
+  private async checkReferences(invoice: InvoiceEntity, props: Props) {
+    if (invoice.contact && !props.isCounterpartyRecorded) {
+      return new NotFoundError("counterparty_not_found")
     }
 
-    const isCustomerActive = await this.deps.isPartyActive.execute({
-      id: customer.id,
-      role: "customer",
-      date: invoice.issuedOn,
-    })
+    if (invoice.contact && !props.isContactUsable) {
+      return new ConflictError("invoice_contact_mismatch")
+    }
 
-    if (!isCustomerActive) {
+    if (!props.isCustomerActive) {
       return new ConflictError("invoice_customer_inactive")
     }
 
-    const isCustomerCurrent = await this.deps.isCustomerVersionCurrent.execute({
-      id: customer.id,
-      revision: customer.revision,
-      name: customer.name,
-    })
-
-    if (!isCustomerCurrent) {
+    if (!props.isCustomerCurrent) {
       return new ConflictError("invoice_customer_outdated")
     }
 
-    if (invoice.status === "issued") {
-      const isIssuerCurrent = await this.deps.isTaxProfileVersionCurrent.execute({
-        id: invoice.issuer.profile.id,
-        revision: invoice.issuer.profile.revision,
-      })
-
-      if (!isIssuerCurrent) {
-        return new ConflictError("invoice_issuer_outdated")
-      }
+    if (!(await this.deps.invoiceIssuerAdapter.execute({ invoice }))) {
+      return new ConflictError("invoice_issuer_outdated")
     }
 
-    if (invoice.basis?.type !== "contract") {
-      return null
-    }
-
-    const contract = { id: invoice.basis.contract_id, revision: invoice.basis.contract_revision }
-
-    for (const date of [invoice.basis.period.starts_on, invoice.basis.period.ends_on]) {
-      const isContractActive = await this.deps.isContractActive.execute({
-        contract,
-        counterpartyId: customer.id,
-        date,
-      })
-
-      if (!isContractActive) {
-        return new ConflictError("invoice_contract_inactive")
-      }
+    if (invoice.basis?.type === "contract" && !props.isContractActive) {
+      return new ConflictError("invoice_contract_inactive")
     }
 
     return null

@@ -1,4 +1,5 @@
-import type { FindPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-personnel-action-request"
+import type { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import type { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/revalidate-personnel-action-execution.adapter"
@@ -16,7 +17,7 @@ import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system
 import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
 
 type Deps = Readonly<{
-  requests: FindPersonnelActionRequest
+  actions: PersonnelActionAdapter
   execution: RevalidatePersonnelActionExecutionAdapter
   completion: PersonnelActionCompletionAdapter
   accounts: RequireActiveAccount
@@ -24,7 +25,8 @@ type Deps = Readonly<{
 }>
 
 type Props = Readonly<{
-  applicationId: number
+  /** 主体が読める申請。見つからなければ null。 */
+  request: PersonnelActionRequestRecord | null
   session: CompanyPersonnelSession
   completedAt: Date
 }>
@@ -41,14 +43,7 @@ export class CompleteApprovedPersonnelActionRequest {
   }
 
   async execute(props: Props): Promise<Readonly<{ actionId: string }> | CompanyOperationError> {
-    const request = await this.deps.requests.execute({
-      session: props.session,
-      applicationId: props.applicationId,
-    })
-
-    if (request instanceof CompanyOperationError) {
-      return request
-    }
+    const request = props.request
 
     if (request === null) {
       return new CompanyNotFoundError(
@@ -131,17 +126,15 @@ export class CompleteApprovedPersonnelActionRequest {
     })
 
     if (executed instanceof Error) {
-      const replay = await this.deps.requests.execute({
-        session: props.session,
-        applicationId: props.applicationId,
-      })
+      // 同時の実行が先に確定していれば、その発令を返す。
+      const raced = await this.deps.actions.findByOperationId(prepared.action.operationId)
 
       if (
-        !(replay instanceof CompanyOperationError) &&
-        replay !== null &&
-        replay.appliedActionId !== null
+        !(raced instanceof CompanyOperationError) &&
+        raced !== null &&
+        raced.sourceApplicationId === request.applicationId
       ) {
-        return { actionId: replay.appliedActionId }
+        return { actionId: raced.id }
       }
 
       if (executed instanceof CompanyOperationError) {

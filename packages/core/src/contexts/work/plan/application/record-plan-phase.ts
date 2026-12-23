@@ -2,14 +2,12 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { cycles } from "@open-base/core/work/plan/lib/utils"
 import { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
 
 type Deps = Readonly<{
   phasesRepository: PlanPhaseRepository
-  isProjectOpen: IsProjectOpen
 }>
 
 type Props = Readonly<{
@@ -30,6 +28,8 @@ type Props = Readonly<{
   key: string
   /** 担当者が今日在籍しているか。担当者を置かない工程では使わない。 */
   isAssigneeActive: boolean
+  /** 工程の案件が予定か進行中か。版のある工程では、保存済みの版の案件について渡す。 */
+  isProjectOpen: boolean
 }>
 
 /**
@@ -46,7 +46,7 @@ export class RecordPlanPhase {
 
   async execute(props: Props) {
     const command = {
-      ...omitKeys(props, ["key", "isAssigneeActive"]),
+      ...omitKeys(props, ["key", "isAssigneeActive", "isProjectOpen"]),
       depends_on: props.depends_on ?? [],
     }
 
@@ -62,12 +62,11 @@ export class RecordPlanPhase {
         : new ConflictError("idempotency_key_reused")
     }
 
-    const projectId = latest?.project_id ?? command.project_id
-
-    if (!(await this.deps.isProjectOpen.execute({ projectId }))) {
+    if (!props.isProjectOpen) {
       return new ConflictError("plan_project_unavailable")
     }
 
+    const projectId = latest?.project_id ?? command.project_id
     const graph = await this.deps.phasesRepository.graph(projectId)
 
     if (graph.truncated) {

@@ -1,22 +1,15 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
-import type { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
-import type { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
 import type { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { CalculateJournalTax } from "@open-base/core/accounting/journal/interface/queries/calculate-journal-tax"
-import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import type { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
-import { PlanJournalEntry } from "@open-base/core/accounting/journal/interface/queries/plan-journal-entry"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 
 type Deps = Readonly<{
   journalEntryRepository: JournalEntryRepository
-  journalPeriodRepository: JournalPeriodRepository
-  journalAccountRepository: JournalAccountRepository
+  journalEntryReferenceAdapter: JournalEntryReferenceAdapter
   approval: VerifyApprovedSubmission
-  calculateJournalTax: CalculateJournalTax
-  isCustomerVersionCurrent: IsCustomerVersionCurrent
 }>
 
 type Props = Readonly<{
@@ -63,6 +56,8 @@ type Props = Readonly<{
   accountId: string
   procedure: string | undefined
   at: Date
+  /** 下書きと訂正の版で取引先を指すとき、取引先の名称と版が最新か。 */
+  isCounterpartyCurrent: boolean
 }>
 
 /** 仕訳の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。 */
@@ -75,7 +70,14 @@ export class RecordJournalEntry {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "accountId", "procedure", "at"])
+    const command = omitKeys(props, [
+      "key",
+      "accountId",
+      "procedure",
+      "at",
+      "isCounterpartyCurrent",
+    ])
+
     const loaded = await this.deps.journalEntryRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -113,27 +115,27 @@ export class RecordJournalEntry {
       return new ConflictError("journal_approval_invalid", undefined, { cause: authorization })
     }
 
-    const entry = await new PlanJournalEntry(this.deps).execute({
-      command,
-      latest,
-      approval: authorization?.approval ?? null,
+    const reference = await this.deps.journalEntryReferenceAdapter.execute({ entry: command })
+
+    if (reference instanceof ApplicationError) {
+      return reference
+    }
+
+    const entry = JournalEntryEntity.change(latest, command, {
       accountId: props.accountId,
+      approval: authorization?.approval ?? null,
+      tax: reference.tax,
+      accounts: reference.accounts,
+      closed: reference.closed,
+      original: reference.original,
     })
 
     if (entry instanceof ApplicationError) {
       return entry
     }
 
-    if (entry.checksCounterparty && entry.counterparty) {
-      const isCounterpartyCurrent = await this.deps.isCustomerVersionCurrent.execute({
-        id: entry.counterparty.id,
-        revision: entry.counterparty.revision,
-        name: entry.counterparty.name,
-      })
-
-      if (!isCounterpartyCurrent) {
-        return new ConflictError("journal_counterparty_outdated")
-      }
+    if (entry.checksCounterparty && !props.isCounterpartyCurrent) {
+      return new ConflictError("journal_counterparty_outdated")
     }
 
     return this.deps.journalEntryRepository.save(entry, props.key)

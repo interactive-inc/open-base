@@ -1,15 +1,11 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
 
 type Deps = Readonly<{
   provisionsRepository: PrivacyProvisionRepository
-  isKnownOrganization: IsKnownOrganization
-  isKnownPerson: IsKnownPerson
 }>
 
 type Props = Readonly<{
@@ -38,6 +34,10 @@ type Props = Readonly<{
   reason: string
   key: string
   today: string
+  /** 相手が組織のとき、その組織が記録されているか。 */
+  isCounterpartyOrganizationKnown: boolean
+  /** 相手と本人のうち社外の人物が、すべて記録されているか。 */
+  arePeopleKnown: boolean
   /** 本人のうち従業員が、すべて今日の名簿にいるか。 */
   areSubjectEmployeesKnown: boolean
 }>
@@ -56,7 +56,14 @@ export class RecordPrivacyProvision {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "today", "areSubjectEmployeesKnown"])
+    const command = omitKeys(props, [
+      "key",
+      "today",
+      "isCounterpartyOrganizationKnown",
+      "arePeopleKnown",
+      "areSubjectEmployeesKnown",
+    ])
+
     const loaded = await this.deps.provisionsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -75,25 +82,12 @@ export class RecordPrivacyProvision {
       return provision
     }
 
-    const counterparty = props.counterparty
-
-    if (
-      counterparty.type === "organization" &&
-      !(await this.deps.isKnownOrganization.execute({ id: counterparty.organization_id }))
-    ) {
+    if (props.counterparty.type === "organization" && !props.isCounterpartyOrganizationKnown) {
       return new NotFoundError("organization_not_found")
     }
 
-    const people = new Set(
-      [counterparty, ...props.subjects].flatMap((party) =>
-        party.type === "person" ? [party.person_id] : [],
-      ),
-    )
-
-    for (const id of people) {
-      if (!(await this.deps.isKnownPerson.execute({ id }))) {
-        return new NotFoundError("person_not_found")
-      }
+    if (!props.arePeopleKnown) {
+      return new NotFoundError("person_not_found")
     }
 
     if (!props.areSubjectEmployeesKnown) {

@@ -2,7 +2,6 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { FixedAssetJournal } from "@open-base/core/accounting/fixed-asset/domain/services/fixed-asset-journal.service"
 import { FixedAssetEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
@@ -10,7 +9,6 @@ import { FixedAssetEntity } from "@open-base/core/accounting/fixed-asset/domain/
 type Deps = Readonly<{
   fixedAssetRepository: FixedAssetRepository
   approval: VerifyApprovedSubmission
-  readJournalDateClosure: ReadJournalDateClosure
 }>
 
 const NEEDS_LAST = new Set(["correction_requested", "corrected", "disposed"])
@@ -82,6 +80,8 @@ type Props = Readonly<{
   thresholdYen: number
   /** 内容か訂正の内容が指す組織の単位が、今日あるか。指していなければ使わない。 */
   isOrganizationUnitActive: boolean
+  /** 除却と売却の記録で、除却の日を含む仕訳の月か年度を締めてあるか。ほかの版では使わない。 */
+  isDisposalPeriodClosed: boolean
   /** 除却の記録で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
@@ -118,6 +118,7 @@ export class RecordFixedAsset {
       "at",
       "thresholdYen",
       "isOrganizationUnitActive",
+      "isDisposalPeriodClosed",
       "journal",
     ])
 
@@ -195,12 +196,8 @@ export class RecordFixedAsset {
       return asset
     }
 
-    if (disposal) {
-      const closure = await this.deps.readJournalDateClosure.execute({ date: disposal.on })
-
-      if (closure.closed_periods.length) {
-        return new ConflictError("fixed_asset_period_closed")
-      }
+    if (disposal && props.isDisposalPeriodClosed) {
+      return new ConflictError("fixed_asset_period_closed")
     }
 
     const draft = FixedAssetEntity.disposalJournalDraftOf(asset.toSnapshot())

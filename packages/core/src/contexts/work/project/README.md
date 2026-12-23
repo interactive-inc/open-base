@@ -2,7 +2,7 @@
 
 受託案件と案件工数を所有する。顧客と商品は不透明な参照IDとして保持する。Companyの従業員IDを参照し、Systemの操作権限を使う。工数は案件への時間配分を表す。勤怠、給与、請求、会計は対象外。
 
-案件の版には顧客・商品の参照元と受注明細の割当、貢献する上位の目標の識別子と版を残す。顧客は `external/counterparty`、商品は `catalog/offering`、目標は `goal/objective`、受注は `commerce/order` の公開クラスをユースケースが直接呼び、新しく足した参照だけを保存の前に確かめる。顧客か商品を外部の台帳で管理する配備では、入口（`apps/web/src/api/http/work/resolve-project-reference.ts`）が台帳に問い合わせる。受注明細の数量の上限だけは、同時の割当で超えないように保存と同時に確かめる。案件の変更規則は `ClientProjectEntity`、再送と参照検査の順序は `RecordClientProject`、保存時の競合検出はリポジトリが担当する。[配備設定と操作](../../../../../../.docs/features/work/client-project.md)
+案件の版には顧客・商品の参照元と受注明細の割当、貢献する上位の目標の識別子と版を残す。顧客は `external/counterparty`、商品は `catalog/offering`、目標は `goal/objective`、受注は `commerce/order` の公開の照会を入口が読んで渡し、新しく足した参照だけを保存の前に確かめる。顧客か商品を外部の台帳で管理する配備では、入口（`apps/web/src/api/http/work/resolve-project-reference.ts`）が台帳に問い合わせる。受注明細の数量の上限だけは、同時の割当で超えないように保存と同時に確かめる。案件の変更規則は `ClientProjectEntity`、再送と参照検査の順序は `RecordClientProject`、保存時の競合検出はリポジトリが担当する。[配備設定と操作](../../../../../../.docs/features/work/client-project.md)
 
 他の業務が案件に記録を足すときは、`interface/queries/is-project-open` で最新の版が予定か進行中かを先に確かめる。いまは `work/plan` が使う。
 

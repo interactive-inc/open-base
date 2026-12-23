@@ -2,14 +2,10 @@ import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
 
 type Deps = Readonly<{
   customersRepository: CustomerRepository
-  isKnownOrganization: IsKnownOrganization
-  isKnownPerson: IsKnownPerson
 }>
 
 type Props = Readonly<{
@@ -29,6 +25,8 @@ type Props = Readonly<{
     | undefined
   reason?: string | undefined
   key: string
+  /** 最初の版で、主体の組織か人物が記録されているか。 */
+  isSubjectKnown: boolean
 }>
 
 /**
@@ -44,7 +42,11 @@ export class RecordCustomer {
   }
 
   async execute(props: Props) {
-    const command = { ...omitKeys(props, ["key"]), aliases: props.aliases ?? [] }
+    const command = {
+      ...omitKeys(props, ["key", "isSubjectKnown"]),
+      aliases: props.aliases ?? [],
+    }
+
     const loaded = await this.deps.customersRepository.load(command.id, props.key)
 
     if (loaded.replay) {
@@ -67,12 +69,7 @@ export class RecordCustomer {
         : new ConflictError("invalid_customer_transition")
     }
 
-    const isKnownSubject =
-      command.subject.type === "organization"
-        ? await this.deps.isKnownOrganization.execute({ id: command.subject.id })
-        : await this.deps.isKnownPerson.execute({ id: command.subject.id })
-
-    if (!isKnownSubject) {
+    if (!props.isSubjectKnown) {
       return new NotFoundError("counterparty_subject_not_found")
     }
 

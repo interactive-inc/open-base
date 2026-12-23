@@ -1,0 +1,58 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
+import { JournalTaxAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-tax.adapter"
+import { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
+import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
+import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
+
+type Props = Readonly<{ entry: EntryChangeValue }>
+
+/**
+ * 仕訳の版の検証に要る税額、勘定科目、締めた期間、訂正する元の仕訳を、版の種類に応じて読む。
+ * 他のcontextから下書きを受けるときも、同じものを読んで検証する。
+ */
+export class JournalEntryReferenceAdapter {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const entry = props.entry
+    const type = entry.change.type
+    const drafting = type === "drafted" || type === "revised"
+    const tax = drafting ? await new JournalTaxAdapter(this.c).execute({ entry }) : null
+
+    if (tax instanceof ApplicationError) {
+      return tax
+    }
+
+    const discarding = type === "discarded"
+
+    const accounts = discarding
+      ? []
+      : await new JournalAccountRepository(this.c).findActiveByCodes(
+          entry.lines.map((line) => line.account_code),
+        )
+
+    const periods =
+      type === "posted"
+        ? await new JournalPeriodRepository(this.c).findOverlapping(
+            entry.entry_date,
+            entry.entry_date,
+          )
+        : []
+
+    const original =
+      entry.corrects && !discarding
+        ? await new JournalEntryRepository(this.c).findCorrectionTarget(entry.corrects.entry_id)
+        : null
+
+    return {
+      tax,
+      accounts,
+      closed: periods.some((period) => period.status === "closed"),
+      original,
+    }
+  }
+}

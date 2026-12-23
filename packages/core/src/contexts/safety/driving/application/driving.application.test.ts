@@ -10,7 +10,6 @@ import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infras
 import { DetectorMaintenanceRepository } from "@open-base/core/safety/driving/infrastructure/repositories/detector-maintenance.repository"
 import { DrivingLogRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-log.repository"
 import { DrivingManagerRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-manager.repository"
-import { IsVehicleRegistered } from "@open-base/core/asset/vehicle/interface/queries/is-vehicle-registered"
 import { expect, test } from "vitest"
 import { RecordAlcoholCheck } from "@open-base/core/safety/driving/application/record-alcohol-check"
 import { RecordDetectorMaintenance } from "@open-base/core/safety/driving/application/record-detector-maintenance"
@@ -24,7 +23,6 @@ import {
   managerOf,
   now,
   today,
-  vehicleId,
 } from "@open-base/core/safety/driving/test/driving.test-support"
 
 function port<Snapshot extends { id: string; expected_revision: number }, Key extends string>(
@@ -51,20 +49,15 @@ const detectors = (detector: Readonly<AlcoholDetectorChangeValue> | null = detec
   readState: async () => (detector ? { detector, revision: 1 } : null),
 })
 
-const isVehicleRegistered = repositoryFake(IsVehicleRegistered, {
-  execute: async (props) => props.id === vehicleId,
-})
-const noVehicle = repositoryFake(IsVehicleRegistered, { execute: async () => false })
-
 test("酒気帯びの確認は運転者、確認した人、車両を確かめてから残す", async () => {
   const checks = port<AlcoholCheckChangeValue, "check">("check")
   expect(
     await new RecordAlcoholCheck(unitContext, {
       checksRepository: repositoryFake(AlcoholCheckRepository, checks),
       detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
-      isVehicleRegistered,
     }).execute({
       ...checkOf(),
+      isVehicleRegistered: true,
       key: "key",
       today,
       now,
@@ -76,13 +69,13 @@ test("酒気帯びの確認は運転者、確認した人、車両を確かめ�
   await new RecordAlcoholCheck(unitContext, {
     checksRepository: repositoryFake(AlcoholCheckRepository, corrected),
     detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
-    isVehicleRegistered,
   }).execute({
     ...checkOf({
       expected_revision: 1,
       instruction: "Rest first.",
       reason: "Added instruction.",
     }),
+    isVehicleRegistered: true,
     key: "key",
     today,
     now,
@@ -97,23 +90,35 @@ test("台帳に無い車両、名簿にいない従業員、無い検知器は�
     await new RecordAlcoholCheck(unitContext, {
       checksRepository: repositoryFake(AlcoholCheckRepository, checks),
       detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
-      isVehicleRegistered: noVehicle,
-    }).execute({ ...checkOf(), key: "key", today, now, areEmployeesRegistered: true }),
+    }).execute({
+      ...checkOf(),
+      isVehicleRegistered: false,
+      key: "key",
+      today,
+      now,
+      areEmployeesRegistered: true,
+    }),
   ).toMatchObject({ constructor: NotFoundError, code: "vehicle_not_found" })
   expect(
     await new RecordAlcoholCheck(unitContext, {
       checksRepository: repositoryFake(AlcoholCheckRepository, checks),
       detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
-      isVehicleRegistered,
-    }).execute({ ...checkOf(), key: "key", today, now, areEmployeesRegistered: false }),
+    }).execute({
+      ...checkOf(),
+      isVehicleRegistered: true,
+      key: "key",
+      today,
+      now,
+      areEmployeesRegistered: false,
+    }),
   ).toMatchObject({ constructor: NotFoundError, code: "employee_not_found" })
   expect(
     await new RecordAlcoholCheck(unitContext, {
       checksRepository: repositoryFake(AlcoholCheckRepository, checks),
       detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors(null)),
-      isVehicleRegistered,
     }).execute({
       ...checkOf(),
+      isVehicleRegistered: true,
       key: "key",
       today,
       now,
@@ -128,9 +133,9 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordDrivingLog(unitContext, {
       logsRepository: repositoryFake(DrivingLogRepository, replay),
-      isVehicleRegistered: noVehicle,
     }).execute({
       ...logOf(),
+      isVehicleRegistered: false,
       key: "key",
       today,
       now,
@@ -143,9 +148,9 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
   expect(
     await new RecordDrivingLog(unitContext, {
       logsRepository: repositoryFake(DrivingLogRepository, replay),
-      isVehicleRegistered: noVehicle,
     }).execute({
       ...logOf({ distance_km: 1 }),
+      isVehicleRegistered: false,
       key: "key",
       today,
       now,
@@ -158,8 +163,14 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
         DrivingLogRepository,
         port<DrivingLogChangeValue, "log">("log", { current: logOf() }),
       ),
-      isVehicleRegistered,
-    }).execute({ ...logOf(), key: "key", today, now, isEmployeeRegistered: true }),
+    }).execute({
+      ...logOf(),
+      isVehicleRegistered: true,
+      key: "key",
+      today,
+      now,
+      isEmployeeRegistered: true,
+    }),
   ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })
 

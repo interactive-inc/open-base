@@ -1,14 +1,10 @@
-import {
-  ApplicationError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { TargetSalesAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-sales.adapter"
+import { TargetOutlookAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-outlook.adapter"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
+import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/domain/services/calculate-target-outlook.service"
 import { expect, test } from "vitest"
 import { TakeTargetSnapshot } from "@open-base/core/commerce/target/application/take-target-snapshot"
 import type { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
@@ -69,25 +65,45 @@ const reader = {
   canReadSales: true,
 }
 
+const built = {
+  target: { revision: 1, record: target },
+  probability: { revision: 2, record: probability },
+}
+
+/** 商談一つを見込む見通し。 */
+function outlookOf() {
+  const outlook = new CalculateTargetOutlookService().calculateTargetOutlook({
+    ...built,
+    asOf: reader.asOf,
+    asOfDate: reader.asOfDate,
+    opportunities: [
+      {
+        id: opportunityId,
+        revision: 4,
+        stage: "negotiating",
+        expected_close_on: "2027-08-01",
+        amount_yen: 200000,
+      },
+    ],
+    orderedOpportunityIds: new Set<string>(),
+    orders: [],
+  })
+  if (outlook instanceof ApplicationError) {
+    throw outlook
+  }
+  return outlook
+}
+
+type Built = Awaited<ReturnType<TargetOutlookAdapter["execute"]>>
+
 function fake(state: {
-  target?: TargetSnapshot
-  probability?: TargetProbabilitySnapshot | null
+  built?: Built
   replay?: StoredTargetSnapshot
-  truncated?: boolean
   snapshots?: StoredTargetSnapshot[]
 }) {
   const saved: TargetSnapshotEntity[] = []
   const reads: unknown[] = []
   const context = {
-    targetRepository: repositoryFake(TargetRepository, {
-      latest: async () => ({ revision: 1, record: state.target ?? target }),
-    }),
-    targetProbabilityRepository: repositoryFake(TargetProbabilityRepository, {
-      forPeriod: async () =>
-        state.probability === null
-          ? null
-          : { revision: 2, record: state.probability ?? probability },
-    }),
     targetSnapshotRepository: repositoryFake(TargetSnapshotRepository, {
       replay: async () => state.replay ?? null,
       forTarget: async () => state.snapshots ?? [],
@@ -96,23 +112,10 @@ function fake(state: {
         return { id: snapshot.id, revision: 1 }
       },
     }),
-    targetSalesAdapter: repositoryFake(TargetSalesAdapter, {
-      execute: async (period) => {
-        reads.push(period)
-        return {
-          opportunities: [
-            {
-              id: opportunityId,
-              revision: 4,
-              stage: "negotiating",
-              expected_close_on: "2027-08-01",
-              amount_yen: 200000,
-            },
-          ],
-          orderedOpportunityIds: new Set<string>(),
-          orders: [],
-          truncated: state.truncated ?? false,
-        }
+    targetOutlookAdapter: repositoryFake(TargetOutlookAdapter, {
+      execute: async (props) => {
+        reads.push(props)
+        return state.built ?? { ...built, outlook: outlookOf() }
       },
     }),
   }
@@ -131,7 +134,7 @@ test("写しは読んだ目標、確度、商談と受注の版を指す", async
     id: command.id,
     revision: 1,
   })
-  expect(reads).toEqual([{ startsOn: "2027-04-01", endsOn: "2027-09-30", timeZone: "Asia/Tokyo" }])
+  expect(reads).toEqual([{ ...reader, targetId: target.id, access: "manage" }])
   const outlook = saved[0]!.outlook
   expect(outlook.probability.revision).toBe(2)
   expect(outlook.forecast.lines).toEqual([
@@ -147,72 +150,10 @@ test("写しは読んだ目標、確度、商談と受注の版を指す", async
   ])
 })
 
-test("会社全体でない目標、確度の無い期間、管理できない人、商談と受注の権限が無い人は、商談と受注を読まずに拒否する", async () => {
-  const organization = fake({
-    target: { ...target, scope: { kind: "organization", organization_id: crypto.randomUUID() } },
-  })
+test("見通しを組み立てられなければ、その理由を返して保存しない", async () => {
+  const refused = fake({ built: new ConflictError("target_outlook_too_large") })
   expectFailure(
-    await new TakeTargetSnapshot(unitContext, organization.context).execute({
-      ...command,
-      ...reader,
-      key: crypto.randomUUID(),
-    }),
-    ConflictError,
-    "target_outlook_unattributed",
-  )
-  const missing = fake({ probability: null })
-  expectFailure(
-    await new TakeTargetSnapshot(unitContext, missing.context).execute({
-      ...command,
-      ...reader,
-      key: crypto.randomUUID(),
-    }),
-    ConflictError,
-    "target_probability_unavailable",
-  )
-  const viewer = crypto.randomUUID()
-  const shared = fake({ target: { ...target, visibility: { viewer_ids: [viewer] } } })
-  expectFailure(
-    await new TakeTargetSnapshot(unitContext, shared.context).execute({
-      ...command,
-      ...reader,
-      employeeId: viewer,
-      key: crypto.randomUUID(),
-    }),
-    ConflictError,
-    "target_manager_required",
-  )
-  const hidden = fake({})
-  expectFailure(
-    await new TakeTargetSnapshot(unitContext, hidden.context).execute({
-      ...command,
-      ...reader,
-      employeeId: crypto.randomUUID(),
-      key: crypto.randomUUID(),
-    }),
-    NotFoundError,
-    "target_not_found",
-  )
-  const forbidden = fake({})
-  expectFailure(
-    await new TakeTargetSnapshot(unitContext, forbidden.context).execute({
-      ...command,
-      ...reader,
-      canReadSales: false,
-      key: crypto.randomUUID(),
-    }),
-    ForbiddenError,
-    "sales_reference_forbidden",
-  )
-  expect([organization, missing, shared, hidden, forbidden].flatMap((item) => item.reads)).toEqual(
-    [],
-  )
-})
-
-test("上限を超える商談か受注は見通しを出さず、再送は指示が同じときだけ保存済みの写しを返す", async () => {
-  const large = fake({ truncated: true })
-  expectFailure(
-    await new TakeTargetSnapshot(unitContext, large.context).execute({
+    await new TakeTargetSnapshot(unitContext, refused.context).execute({
       ...command,
       ...reader,
       key: crypto.randomUUID(),
@@ -220,6 +161,10 @@ test("上限を超える商談か受注は見通しを出さず、再送は指�
     ConflictError,
     "target_outlook_too_large",
   )
+  expect(refused.saved).toEqual([])
+})
+
+test("再送は見通しを読まず、指示が同じときだけ保存済みの写しを返す", async () => {
   const first = fake({})
   await new TakeTargetSnapshot(unitContext, first.context).execute({
     ...command,

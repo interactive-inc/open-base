@@ -1,7 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
 import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import { expect, test } from "vitest"
 import { RecordPlanPhase } from "@open-base/core/work/plan/application/record-plan-phase"
@@ -55,7 +54,6 @@ function fake(
     after?: PlanPhaseGraph
     latest?: PlanPhaseSnapshot | null
     replay?: { snapshot: PlanPhaseSnapshot; revision: number }
-    open?: boolean
     result?: SaveResult
   } = {},
 ) {
@@ -71,18 +69,18 @@ function fake(
         return state.result ?? { id: phase.id, revision: phase.baseRevision + 1 }
       },
     }),
-    isProjectOpen: repositoryFake(IsProjectOpen, { execute: async () => state.open ?? true }),
   }
   return { context, saved }
 }
 
 test("締めた案件には書き込まない", async () => {
-  const closed = fake({ open: false })
+  const closed = fake()
   expect(
     await new RecordPlanPhase(unitContext, closed.context).execute({
       ...command,
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: false,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_project_unavailable" })
   expect(closed.saved).toEqual([])
@@ -92,6 +90,7 @@ test("締めた案件には書き込まない", async () => {
       ...command,
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: true,
     }),
   ).toEqual({
     id: command.id,
@@ -116,6 +115,7 @@ test("新しく前に置く工程は同じ案件の有効な工程に限り、�
         depends_on: [dependency],
         key: crypto.randomUUID(),
         isAssigneeActive: true,
+        isProjectOpen: true,
       }),
     ).toMatchObject({ constructor: ConflictError, code: "plan_dependency_unavailable" })
     expect(saved).toEqual([])
@@ -127,6 +127,7 @@ test("新しく前に置く工程は同じ案件の有効な工程に限り、�
       depends_on: [dependsOnSelf.id],
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_dependency_cycle" })
   const fine = fake({ graph })
@@ -136,6 +137,7 @@ test("新しく前に置く工程は同じ案件の有効な工程に限り、�
       depends_on: [first.id],
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: true,
     }),
   ).toEqual({ id: command.id, revision: 1 })
 })
@@ -154,6 +156,7 @@ test("保存の競合は、読み直した依存で循環なら循環として�
       ...input,
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_dependency_cycle" })
   const conflict = fake({ graph: before, result: new ConflictError("catalog_write_conflict") })
@@ -162,6 +165,7 @@ test("保存の競合は、読み直した依存で循環なら循環として�
       ...input,
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_write_conflict" })
 })
@@ -173,6 +177,7 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
       ...command,
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_phase_limit" })
   const previous = { ...command, depth: 1, status: "active" as const }
@@ -188,6 +193,7 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
       action: "cancel",
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_phase_has_children" })
   const absent = fake()
@@ -196,15 +202,17 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
       ...command,
       key: crypto.randomUUID(),
       isAssigneeActive: false,
+      isProjectOpen: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_assignee_unavailable" })
   // 再送は、その後に締めた案件でも保存済みの版を返す。
-  const replay = fake({ open: false, replay: { snapshot: previous, revision: 1 } })
+  const replay = fake({ replay: { snapshot: previous, revision: 1 } })
   expect(
     await new RecordPlanPhase(unitContext, replay.context).execute({
       ...command,
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: false,
     }),
   ).toEqual({
     id: command.id,
@@ -216,6 +224,7 @@ test("上限、子の残る取消、在籍しない担当者、冪等キーの�
       name: "Other",
       key: crypto.randomUUID(),
       isAssigneeActive: true,
+      isProjectOpen: false,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
 })

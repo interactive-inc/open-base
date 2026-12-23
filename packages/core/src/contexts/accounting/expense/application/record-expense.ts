@@ -2,9 +2,7 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { CalculateExpenseTax } from "@open-base/core/accounting/expense/interface/queries/calculate-expense-tax"
-import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
-import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import type { ExpenseTaxAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-tax.adapter"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { ExpenseJournal } from "@open-base/core/accounting/expense/domain/services/expense-journal.service"
 import { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
@@ -12,9 +10,7 @@ import { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entitie
 type Deps = Readonly<{
   expenseRepository: ExpenseRepository
   approval: VerifyApprovedSubmission
-  calculateExpenseTax: CalculateExpenseTax
-  isPartyActive: IsPartyActive
-  isCustomerVersionCurrent: IsCustomerVersionCurrent
+  expenseTaxAdapter: ExpenseTaxAdapter
 }>
 
 type Props = Readonly<{
@@ -70,6 +66,10 @@ type Props = Readonly<{
   at: Date
   /** 登録の無い相手からの仕入の上限を数える、課税期間の初日の月日。決めていなければ null。 */
   taxPeriodStart: string | null
+  /** 下書きと訂正の版で取引先を指すとき、支払った日に仕入先として有効か。 */
+  isSupplierActive: boolean
+  /** 下書きと訂正の版で取引先を指すとき、取引先の名称と版が最新か。 */
+  isSupplierCurrent: boolean
   /** 承認と払い戻しの版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
@@ -96,6 +96,8 @@ export class RecordExpense {
       "procedure",
       "at",
       "taxPeriodStart",
+      "isSupplierActive",
+      "isSupplierCurrent",
       "journal",
     ])
 
@@ -118,7 +120,7 @@ export class RecordExpense {
     const drafting = change.type === "drafted" || change.type === "revised"
 
     const drafted = drafting
-      ? await this.deps.calculateExpenseTax.execute({
+      ? await this.deps.expenseTaxAdapter.execute({
           expense: command,
           taxPeriodStart: props.taxPeriodStart,
         })
@@ -172,28 +174,14 @@ export class RecordExpense {
       return expense
     }
 
-    const supplier = expense.checksPayee ? expense.payee.counterparty : null
+    const checksSupplier = expense.checksPayee && expense.payee.counterparty !== null
 
-    if (supplier) {
-      const isSupplierActive = await this.deps.isPartyActive.execute({
-        id: supplier.id,
-        role: "supplier",
-        date: expense.spentOn,
-      })
+    if (checksSupplier && !props.isSupplierActive) {
+      return new ConflictError("expense_supplier_inactive")
+    }
 
-      if (!isSupplierActive) {
-        return new ConflictError("expense_supplier_inactive")
-      }
-
-      const isSupplierCurrent = await this.deps.isCustomerVersionCurrent.execute({
-        id: supplier.id,
-        revision: supplier.revision,
-        name: supplier.name,
-      })
-
-      if (!isSupplierCurrent) {
-        return new ConflictError("expense_supplier_outdated")
-      }
+    if (checksSupplier && !props.isSupplierCurrent) {
+      return new ConflictError("expense_supplier_outdated")
     }
 
     const entry = props.journal ? this.journalOf(expense, props.journal) : null

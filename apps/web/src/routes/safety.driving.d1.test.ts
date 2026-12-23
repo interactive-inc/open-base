@@ -189,6 +189,17 @@ test("検知器の点検と運転の日誌を記録し、検知器と車両で�
     reason: null,
   }
   expect(await save(`${root}/logs`, log)).toMatchObject({ status: 200 })
+  for (const [patch, code] of [
+    [{ vehicle_id: crypto.randomUUID() }, "vehicle_not_found"],
+    [{ driver_employee_id: crypto.randomUUID() }, "employee_not_found"],
+  ] as const) {
+    expect(await save(`${root}/logs`, { ...log, ...patch, id: crypto.randomUUID() })).toMatchObject(
+      {
+        status: 404,
+        text: expect.stringContaining(code),
+      },
+    )
+  }
   expect((await list(`${root}/logs?vehicle_id=${vehicle.id}`)).data).toMatchObject([
     { id: log.id, distance_km: 12.5 },
   ])

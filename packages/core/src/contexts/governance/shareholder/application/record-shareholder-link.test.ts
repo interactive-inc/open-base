@@ -1,6 +1,4 @@
 import { ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
-import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
 import { ShareholderLinkRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-link.repository"
@@ -13,9 +11,8 @@ import {
   shareholderOf,
 } from "@open-base/core/governance/shareholder/test/shareholder.test-support"
 
-function fake(shareholder: Readonly<ShareholderChangeValue> | null, known = true) {
+function fake(shareholder: Readonly<ShareholderChangeValue> | null) {
   const saved: ShareholderLinkEntity[] = []
-  const checks: string[] = []
   const context = {
     shareholdersRepository: repositoryFake(ShareholderRepository, {
       readLatest: async () => shareholder,
@@ -27,20 +24,8 @@ function fake(shareholder: Readonly<ShareholderChangeValue> | null, known = true
         return { id: link.shareholderId, revision: 1 }
       },
     }),
-    isKnownPerson: repositoryFake(IsKnownPerson, {
-      execute: async () => {
-        checks.push("person")
-        return known
-      },
-    }),
-    isKnownOrganization: repositoryFake(IsKnownOrganization, {
-      execute: async () => {
-        checks.push("organization")
-        return known
-      },
-    }),
   }
-  return { context, saved, checks }
+  return { context, saved }
 }
 
 const linkOf = (shareholderId: string) => ({
@@ -58,22 +43,30 @@ test("人の本人の結び付けは相手を確かめてから保存し、相�
   expect(
     await new RecordShareholderLink(unitContext, {
       ...linked.context,
-    }).execute({ ...linkOf(entry.id), decidedByHuman: true, key: "key" }),
+    }).execute({ ...linkOf(entry.id), decidedByHuman: true, isSubjectKnown: true, key: "key" }),
   ).toEqual({ id: entry.id, revision: 1 })
-  expect(linked.checks).toEqual(["organization"])
   expect(linked.saved).toHaveLength(1)
-  const unknown = fake(entry, false)
+  const unknown = fake(entry)
   const organizationNotFound = await new RecordShareholderLink(
     unitContext,
     unknown.context,
-  ).execute({ ...linkOf(entry.id), decidedByHuman: true, key: "key" })
+  ).execute({ ...linkOf(entry.id), decidedByHuman: true, isSubjectKnown: false, key: "key" })
   expect(organizationNotFound).toBeInstanceOf(NotFoundError)
   expect(organizationNotFound).toMatchObject({ code: "organization_not_found" })
+  const personNotFound = await new RecordShareholderLink(unitContext, unknown.context).execute({
+    ...linkOf(entry.id),
+    subject: { type: "person", person_id: nextId() },
+    decidedByHuman: true,
+    isSubjectKnown: false,
+    key: "key",
+  })
+  expect(personNotFound).toBeInstanceOf(NotFoundError)
+  expect(personNotFound).toMatchObject({ code: "person_not_found" })
   expect(unknown.saved).toEqual([])
   const missing = fake(null)
   const shareholderNotFound = await new RecordShareholderLink(unitContext, {
     ...missing.context,
-  }).execute({ ...linkOf(entry.id), decidedByHuman: true, key: "key" })
+  }).execute({ ...linkOf(entry.id), decidedByHuman: true, isSubjectKnown: true, key: "key" })
   expect(shareholderNotFound).toBeInstanceOf(NotFoundError)
   expect(shareholderNotFound).toMatchObject({ code: "shareholder_not_found" })
   const agent = fake(entry)
@@ -82,6 +75,7 @@ test("人の本人の結び付けは相手を確かめてから保存し、相�
   }).execute({
     ...linkOf(entry.id),
     decidedByHuman: false,
+    isSubjectKnown: true,
     key: "key",
   })
   expect(shareholderHumanDecisionRequired).toBeInstanceOf(ForbiddenError)
@@ -89,5 +83,4 @@ test("人の本人の結び付けは相手を確かめてから保存し、相�
     code: "shareholder_human_decision_required",
   })
   expect([...missing.saved, ...agent.saved]).toEqual([])
-  expect(agent.checks).toEqual([])
 })

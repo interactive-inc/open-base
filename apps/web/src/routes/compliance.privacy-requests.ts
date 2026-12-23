@@ -69,11 +69,14 @@ export const POST = factory.createHandlers(
       requester.type === "employee" &&
       (await c.var.employees.exists(requester.employee_id, today))
     const context = withRevisionAccess(c, actor)
+    const isRequesterPersonKnown =
+      isFirst &&
+      requester.type === "person" &&
+      (await new IsKnownPerson(context).execute({ id: requester.person_id }))
     const requestsRepository = new PrivacyRequestRepository(context)
     const recordPrivacyRequest = new RecordPrivacyRequest(context, {
       requestsRepository,
       approval: new VerifyRequestApproval(c),
-      isKnownPerson: new IsKnownPerson(context),
     })
     const result = await recordPrivacyRequest.execute({
       ...command,
@@ -82,6 +85,7 @@ export const POST = factory.createHandlers(
       decidedByHuman: c.var.resolveOperationPrincipal() === "human",
       accountId: actor.accountId,
       procedure: c.env.PRIVACY_REQUEST_APPROVAL_PROCEDURE,
+      isRequesterPersonKnown,
       isRequesterEmployeeKnown,
     })
     if (result instanceof ApplicationError) {

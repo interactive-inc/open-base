@@ -2,13 +2,10 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { z } from "zod"
 import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
-import { PlanJournalEntry } from "@open-base/core/accounting/journal/interface/queries/plan-journal-entry"
-import { CalculateJournalTax } from "@open-base/core/accounting/journal/interface/queries/calculate-journal-tax"
+import { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import { sameJson } from "@open-base/core/lib/utils"
-import { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
 import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
-import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
 
 /**
  * 他のcontextの記録から起こす仕訳の下書き。元の記録（請求書、経費、固定資産の償却など）を
@@ -58,16 +55,19 @@ export class JournalDrafts {
       return new ConflictError("journal_entry_revision_conflict")
     }
 
-    const entry = await new PlanJournalEntry({
-      journalEntryRepository: this.entries,
-      journalAccountRepository: new JournalAccountRepository(this.c),
-      journalPeriodRepository: new JournalPeriodRepository(this.c),
-      calculateJournalTax: new CalculateJournalTax(this.c),
-    }).execute({
-      command,
-      latest: null,
-      approval: null,
+    const reference = await new JournalEntryReferenceAdapter(this.c).execute({ entry: command })
+
+    if (reference instanceof ApplicationError) {
+      return reference
+    }
+
+    const entry = JournalEntryEntity.change(null, command, {
       accountId: this.c.var.revisions.access.accountId,
+      approval: null,
+      tax: reference.tax,
+      accounts: reference.accounts,
+      closed: reference.closed,
+      original: reference.original,
     })
 
     return entry instanceof ApplicationError ? entry : { entry }

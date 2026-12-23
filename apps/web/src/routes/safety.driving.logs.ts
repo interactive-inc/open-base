@@ -64,7 +64,6 @@ export const POST = factory.createHandlers(
     const drivingLogRepository = new DrivingLogRepository(context)
     const recordDrivingLog = new RecordDrivingLog(context, {
       logsRepository: drivingLogRepository,
-      isVehicleRegistered: new IsVehicleRegistered(context),
     })
     const result = await recordDrivingLog.execute({
       ...command,
@@ -72,6 +71,9 @@ export const POST = factory.createHandlers(
       today,
       now: actor.now,
       isEmployeeRegistered: await c.var.employees.exists(command.driver_employee_id),
+      isVehicleRegistered: await new IsVehicleRegistered(context).execute({
+        id: command.vehicle_id,
+      }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

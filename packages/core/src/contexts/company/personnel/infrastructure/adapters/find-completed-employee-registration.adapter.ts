@@ -20,7 +20,7 @@ type Props = Readonly<{
  * 同じ冪等キーの従業員登録が完了しているかを返す。登録内容が違えば競合を返す。
  * 登録内容だけで同じ要求かを判断し、パスキーの招待は照合しない。
  */
-export class FindCompletedEmployeeRegistration {
+export class FindCompletedEmployeeRegistrationAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

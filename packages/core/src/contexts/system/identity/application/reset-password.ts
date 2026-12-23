@@ -10,7 +10,7 @@ import {
 } from "@open-base/core/system/identity/application/errors"
 import { hashPasswordResetToken } from "@open-base/core/system/identity/lib/hash-password-reset-token"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
 
 type Deps = Readonly<{
   challengeReader: FindSystemPasswordResetChallengeAdapter

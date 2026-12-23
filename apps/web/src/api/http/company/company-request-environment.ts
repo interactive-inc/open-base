@@ -2,7 +2,7 @@ import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/
 import type { RevisionPort } from "@open-base/core/lib/d1/revision-store"
 import type { SystemDatabase } from "@open-base/core/lib/database/system-database"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
 import type { CompanyResourceWriteGuard } from "@/api/http/company/company-resource-write-guard"
 import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 

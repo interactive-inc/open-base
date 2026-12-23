@@ -2,9 +2,6 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
-import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
-import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
@@ -12,9 +9,6 @@ import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entitie
 type Deps = Readonly<{
   purchaseRepository: PurchaseRepository
   approval: VerifyApprovedSubmission
-  isPartyActive: IsPartyActive
-  isCustomerVersionCurrent: IsCustomerVersionCurrent
-  isContractActive: IsContractActive
 }>
 
 type Props = Readonly<{
@@ -123,6 +117,12 @@ type Props = Readonly<{
   accountId: string
   at: Date
   procedure: string | undefined
+  /** 取引先が利用中で、仕入先の役割が今日有効か。依頼と発注の版で使う。 */
+  isSupplierActive: boolean
+  /** 取引先の名前と版が最新か。依頼と発注の版で使う。 */
+  isSupplierCurrent: boolean
+  /** 契約の版が取引先とのもので、今日有効か。契約を指す依頼と発注の版で使う。 */
+  isContractActive: boolean
 }>
 
 /**
@@ -138,7 +138,16 @@ export class RecordPurchase {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "accountId", "at", "procedure"])
+    const change = omitKeys(props, [
+      "key",
+      "accountId",
+      "at",
+      "procedure",
+      "isSupplierActive",
+      "isSupplierCurrent",
+      "isContractActive",
+    ])
+
     const loaded = await this.deps.purchaseRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -193,36 +202,15 @@ export class RecordPurchase {
       return this.deps.purchaseRepository.save(purchase, props.key)
     }
 
-    const today = props.at.toISOString().slice(0, 10)
-
-    const isSupplierActive = await this.deps.isPartyActive.execute({
-      id: purchase.counterpartyId,
-      role: "supplier",
-      date: today,
-    })
-
-    if (!isSupplierActive) {
+    if (!props.isSupplierActive) {
       return new ConflictError("purchase_supplier_inactive")
     }
 
-    const isSupplierCurrent = await this.deps.isCustomerVersionCurrent.execute({
-      id: purchase.counterpartyId,
-      revision: purchase.counterpartyRevision,
-      name: purchase.counterpartyName,
-    })
-
-    if (!isSupplierCurrent) {
+    if (!props.isSupplierCurrent) {
       return new ConflictError("purchase_supplier_outdated")
     }
 
-    if (
-      purchase.contract &&
-      !(await this.deps.isContractActive.execute({
-        contract: purchase.contract,
-        counterpartyId: purchase.counterpartyId,
-        date: today,
-      }))
-    ) {
+    if (purchase.contract && !props.isContractActive) {
       return new ConflictError("purchase_contract_unavailable")
     }
 

@@ -1,5 +1,4 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import type { IsProductRevisionRegistered } from "@open-base/core/catalog/offering/interface/queries/is-product-revision-registered"
 import type { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
@@ -10,7 +9,6 @@ import { InventoryItemChangeValue } from "@open-base/core/commerce/inventory/dom
 type Deps = Readonly<{
   inventoryItemRepository: InventoryItemRepository
   inventoryEntryAdapter: InventoryEntryAdapter
-  isProductRevisionRegistered: IsProductRevisionRegistered
 }>
 
 type Props = Readonly<{
@@ -26,6 +24,8 @@ type Props = Readonly<{
   negative_on_hand?: "reject" | "allow" | undefined
   reason?: string | undefined
   key: string
+  /** 指す商品の版が台帳にあり、物品の種別か。 */
+  isOfferingRegistered: boolean
 }>
 
 /**
@@ -43,7 +43,7 @@ export class RecordInventoryItem {
 
   async execute(props: Props) {
     const command = {
-      ...omitKeys(props, ["key"]),
+      ...omitKeys(props, ["key", "isOfferingRegistered"]),
       negative_on_hand: props.negative_on_hand ?? "reject",
     }
 
@@ -57,12 +57,7 @@ export class RecordInventoryItem {
         : new ConflictError("idempotency_key_reused")
     }
 
-    if (
-      !(await this.deps.isProductRevisionRegistered.execute({
-        id: command.offering.id,
-        revision: command.offering.revision,
-      }))
-    ) {
+    if (!props.isOfferingRegistered) {
       return new ConflictError("inventory_offering_unavailable")
     }
 

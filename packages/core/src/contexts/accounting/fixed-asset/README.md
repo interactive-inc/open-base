@@ -22,7 +22,7 @@
 
 ## 他のcontextとの連携
 
-固定資産の記録は、仕訳と帳簿の公開された照会と操作を直接使う。
+締めた期間かは入口が仕訳の公開の照会で読んで渡し、保存と同時の確認と仕訳の下書きはRepositoryが仕訳の公開操作を呼ぶ。
 
 - 締めた期間は `accounting/journal` の `interface/queries/read-journal-date-closure` で読み、締めていれば `fixed_asset_period_closed` で断る。確かめた後に締めた場合に備え、repositoryが保存のバッチの中でも同じ条件を確かめる。
 - 仕訳の下書きは役割（減価償却費、減価償却累計額、資産、売却額、益、損）ごとの行を `domain/services/fixed-asset-journal.service.ts` が `FIXED_ASSET_JOURNAL_ACCOUNTS` の勘定科目に置き換え、repositoryが `journal-drafts` で版の追記と同じバッチに保存する。

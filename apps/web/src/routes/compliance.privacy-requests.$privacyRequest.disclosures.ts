@@ -8,8 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { PrivacyRecordOwnersGateway } from "@/api/http/compliance/privacy-record-owners"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
-import { ReadShareholder } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder"
+import { PrivacyShareholderExportAdapter } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-shareholder-export.adapter"
 import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
 import { privacyDisclosureCommandSchema } from "@/api/http/compliance/privacy-disclosure-command"
 import { RecordPrivacyDisclosure } from "@open-base/core/compliance/privacy/application/record-privacy-disclosure"
@@ -62,8 +61,7 @@ export const POST = factory.createHandlers(
       requestsRepository,
       actionsRepository,
       provisionsRepository,
-      readShareholdersLinkedTo: new ReadShareholdersLinkedTo(context),
-      readShareholder: new ReadShareholder(context),
+      shareholderExportAdapter: new PrivacyShareholderExportAdapter(context),
       recordOwners: new PrivacyRecordOwnersGateway(c, actor, today),
     })
     const result = await recordPrivacyDisclosure.execute({ ...command, key: key.data })

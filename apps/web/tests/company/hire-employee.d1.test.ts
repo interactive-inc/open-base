@@ -7,6 +7,7 @@ import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interfa
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { expect, test } from "vitest"
+import { FindCompletedEmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-completed-employee-registration.adapter"
 import { HireEmployee } from "@open-base/core/company/personnel/application/hire-employee"
 import { EmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-registration.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -107,6 +108,7 @@ async function createRegisteredContext() {
   const provisioning = new SystemAccountProvisioning(context)
   const enrollment = new SystemPasskeyEnrollment(context)
   const hireEmployee = new HireEmployee(context, {
+    completedRegistration: new FindCompletedEmployeeRegistrationAdapter(context),
     employees,
     completion,
     persistence,

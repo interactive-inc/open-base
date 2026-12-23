@@ -36,7 +36,7 @@
 
 ## 他のcontextとの連携
 
-HTTPは `/api/commerce/inventory`、MCPは `inventory_` で始まるツールから使う。下に並ぶ商品、購買、受注の公開の照会をユースケースの `Deps` に並べ、保存の前に確かめる。
+HTTPは `/api/commerce/inventory`、MCPは `inventory_` で始まるツールから使う。商品、購買、受注は入口が読んで真偽を渡し、保存の前に確かめる。
 
 - 品目の版は、指す商品の版が物品として台帳にあることを `IsProductRevisionRegistered` で確かめる（`inventory_offering_unavailable`）。
 - 商品・サービスを消す入口には、品目のどれかの版がその商品を指しているかを `interface/queries/is-offering-referenced-by-inventory` で答える。

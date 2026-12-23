@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
 import type { SystemAttachmentRow } from "@open-base/core/database/schema/system/attachment"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/attachment-kek-registry"

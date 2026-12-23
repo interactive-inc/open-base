@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { VerifyAttachmentContent } from "@open-base/core/system/attachment/interface/queries/verify-attachment-content"
 import { ReadAttachment } from "@open-base/core/system/attachment/interface/queries/read-attachment"
 import { RECORD_BINARY_CONTENT_TYPE } from "@open-base/core/system/attachment/lib/record-payload-format"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
 import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
 import { PreservedRecordPayloadValue } from "@open-base/core/system/record/domain/values/preserved-record-payload.value"
 

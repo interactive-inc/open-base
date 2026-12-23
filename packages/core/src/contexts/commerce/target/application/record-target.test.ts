@@ -1,6 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { expect, test } from "vitest"
 import { RecordTarget } from "@open-base/core/commerce/target/application/record-target"
@@ -36,22 +35,19 @@ const command: TargetChangeValue = {
 }
 
 const viewers = command.visibility.viewer_ids
-const organizationUnitId = crypto.randomUUID()
 const facts = {
   employeeId,
-  organizationUnitId,
   isOrganizationActive: true,
   activeEmployeeIds: new Set([employeeId, ...viewers]),
+  isObjectiveVisible: true,
 }
 
 function fake(
   state: {
     replay?: { record: TargetSnapshot; revision: number }
-    isObjectiveVisible?: boolean
   } = {},
 ) {
   const saved: TargetEntity[] = []
-  const objectives: unknown[] = []
   const deps = {
     targetRepository: repositoryFake(TargetRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: null }),
@@ -60,18 +56,12 @@ function fake(
         return { id: target.id, revision: target.expectedRevision + 1 }
       },
     }),
-    isObjectiveVisible: repositoryFake(IsObjectiveVisible, {
-      execute: async (props) => {
-        objectives.push(props)
-        return state.isObjectiveVisible ?? true
-      },
-    }),
   }
-  return { deps, saved, objectives }
+  return { deps, saved }
 }
 
-test("対象の組織、責任者、閲覧者と、会社目標を記録する人が閲覧できることを確かめて保存する", async () => {
-  const { deps, saved, objectives } = fake()
+test("対象の組織、責任者、閲覧者、会社目標が使えれば保存する", async () => {
+  const { deps, saved } = fake()
   expect(
     await new RecordTarget(unitContext, deps).execute({
       ...command,
@@ -79,9 +69,6 @@ test("対象の組織、責任者、閲覧者と、会社目標を記録する�
       key: crypto.randomUUID(),
     }),
   ).toEqual({ id: command.id, revision: 1 })
-  expect(objectives).toEqual([
-    { reference: command.objective, viewer: { employeeId, organizationUnitId } },
-  ])
   expect(saved[0]?.createdBy).toBe(employeeId)
 })
 
@@ -92,8 +79,9 @@ test("今日ない組織、在籍しない人、閲覧できない会社目標�
     [{ scope: { kind: "employee", employee_id: assignee } }, "target_employee_unavailable"],
     [{ activeEmployeeIds: new Set(viewers) }, "target_owner_unavailable"],
     [{ activeEmployeeIds: new Set([employeeId]) }, "target_viewer_unavailable"],
+    [{ isObjectiveVisible: false }, "target_objective_unavailable"],
   ] as const) {
-    const { deps, saved, objectives } = fake()
+    const { deps, saved } = fake()
     expectFailure(
       await new RecordTarget(unitContext, deps).execute({
         ...command,
@@ -104,29 +92,21 @@ test("今日ない組織、在籍しない人、閲覧できない会社目標�
       ConflictError,
       code,
     )
-    expect(objectives).toEqual([])
     expect(saved).toEqual([])
   }
-  const hidden = fake({ isObjectiveVisible: false })
-  expectFailure(
-    await new RecordTarget(unitContext, hidden.deps).execute({
-      ...command,
-      ...facts,
-      key: crypto.randomUUID(),
-    }),
-    ConflictError,
-    "target_objective_unavailable",
-  )
-  expect(hidden.saved).toEqual([])
 })
 
 test("同じ冪等キーの再送は、組織や人の状態が変わった後も保存済みの版を返し、内容が違えば拒否する", async () => {
   const record: TargetSnapshot = { ...command, created_by: employeeId, status: "active" }
-  const { deps, saved, objectives } = fake({
+  const { deps, saved } = fake({
     replay: { record, revision: 1 },
-    isObjectiveVisible: false,
   })
-  const closed = { ...facts, isOrganizationActive: false, activeEmployeeIds: new Set<string>() }
+  const closed = {
+    ...facts,
+    isOrganizationActive: false,
+    activeEmployeeIds: new Set<string>(),
+    isObjectiveVisible: false,
+  }
   expect(
     await new RecordTarget(unitContext, deps).execute({
       ...command,
@@ -144,6 +124,5 @@ test("同じ冪等キーの再送は、組織や人の状態が変わった後�
     ConflictError,
     "idempotency_key_reused",
   )
-  expect(objectives).toEqual([])
   expect(saved).toEqual([])
 })

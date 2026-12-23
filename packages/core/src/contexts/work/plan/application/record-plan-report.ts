@@ -2,14 +2,12 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { PlanReportRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-report.repository"
 import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { PlanReportEntity } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
 
 type Deps = Readonly<{
   reportsRepository: PlanReportRepository
   phasesRepository: PlanPhaseRepository
-  isProjectOpen: IsProjectOpen
 }>
 
 type Props = Readonly<{
@@ -26,6 +24,8 @@ type Props = Readonly<{
   employeeId: string
   /** 会社の今日の日付。 */
   today: string
+  /** 工程の案件が予定か進行中か。工程が無ければ false。 */
+  isProjectOpen: boolean
 }>
 
 /**
@@ -42,7 +42,7 @@ export class RecordPlanReport {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "employeeId", "today"])
+    const change = omitKeys(props, ["key", "employeeId", "today", "isProjectOpen"])
     const loaded = await this.deps.reportsRepository.load(props.id, props.key, props.employeeId)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -75,7 +75,7 @@ export class RecordPlanReport {
       return report
     }
 
-    if (!(await this.deps.isProjectOpen.execute({ projectId: report.projectId }))) {
+    if (!props.isProjectOpen) {
       return new ConflictError("plan_project_unavailable")
     }
 

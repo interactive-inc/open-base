@@ -1,7 +1,6 @@
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
-import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
-import { ReadShareholder } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder"
+import { PrivacyShareholderExportAdapter } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-shareholder-export.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
 import { RecordPrivacyDisclosure } from "@open-base/core/compliance/privacy/application/record-privacy-disclosure"
@@ -16,7 +15,7 @@ import {
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 /** 書き出しの元の偽物。呼ばれた元を残す。 */
-function sourcesOf(records: { id: string; revision: number }[] = [], linked: string[] = []) {
+function sourcesOf(records: { id: string; revision: number }[] = []) {
   const asked: string[] = []
   const dependencies = {
     provisionsRepository: repositoryFake(PrivacyProvisionRepository, {
@@ -26,13 +25,12 @@ function sourcesOf(records: { id: string; revision: number }[] = [], linked: str
       },
       export: async () => [],
     }),
-    readShareholdersLinkedTo: repositoryFake(ReadShareholdersLinkedTo, {
+    shareholderExportAdapter: repositoryFake(PrivacyShareholderExportAdapter, {
       execute: async () => {
         asked.push("shareholder")
-        return linked.map((id) => ({ shareholder_id: id, link_revision: 1 }))
+        return new UnavailableError("shareholder_register_unavailable")
       },
     }),
-    readShareholder: repositoryFake(ReadShareholder, { execute: async () => null }),
     recordOwners: {
       exportInquiries: async () => {
         asked.push("inquiry")
@@ -107,7 +105,7 @@ test("本人確認の前と、第三者提供の記録の開示の請求での�
 })
 
 test("台帳にいない請求者の記録は探さず、結び付いた記載を読めなければ書き出さない", async () => {
-  const { asked, dependencies } = sourcesOf([], [nextId()])
+  const { asked, dependencies } = sourcesOf()
   const unknown = actionStoreOf(
     stateOf(requestOf({ requester: { type: "unknown", name: "Alex Example", contact: null } })),
   )

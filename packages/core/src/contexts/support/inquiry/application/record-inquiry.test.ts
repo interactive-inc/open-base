@@ -2,10 +2,6 @@ import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { IsPersonContact } from "@open-base/core/external/contact/interface/queries/is-person-contact"
-import { IsKnownCounterparty } from "@open-base/core/external/counterparty/interface/queries/read-known-counterparty"
-import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import {
   InquiryRepository,
   type InquiryRecord,
@@ -43,10 +39,6 @@ function fake(
 ) {
   const saved: InquiryEntity[] = []
   const asked: string[] = []
-  const known = (type: string) => async () => {
-    asked.push(`requester:${type}`)
-    return !state.missing
-  }
   const context = {
     directory: repositoryFake(InquiryDirectoryAdapter, {
       findPrincipal: async (id) => {
@@ -63,20 +55,13 @@ function fake(
         return { id: inquiry.id, revision: inquiry.baseRevision + 1 }
       },
     }),
-    isKnownPerson: repositoryFake(IsKnownPerson, { execute: known("person") }),
-    isPersonContact: repositoryFake(IsPersonContact, {
-      execute: async () => {
-        asked.push("requester:contact")
-        return false
-      },
-    }),
-    isKnownOrganization: repositoryFake(IsKnownOrganization, { execute: known("organization") }),
-    isKnownCounterparty: repositoryFake(IsKnownCounterparty, { execute: known("counterparty") }),
   }
   const values = {
     now,
     canReadEscalated: state.canReadEscalated ?? false,
     isKnownEmployee: !state.missing,
+    isKnownRequester: !state.missing,
+    isRequesterContact: false,
   }
   return { context, values, saved, asked }
 }
@@ -93,7 +78,7 @@ test("最初の版は相手と担当者を確かめる", async () => {
     id: inquiry.id,
     revision: 1,
   })
-  expect(asked).toEqual(["requester:person", `assignee:${principalId}`])
+  expect(asked).toEqual([`assignee:${principalId}`])
   expect(saved).toHaveLength(1)
   const missing = fake({ missing: true })
   const personNotFound = await new RecordInquiry(unitContext, missing.context).execute({
@@ -108,7 +93,7 @@ test("最初の版は相手と担当者を確かめる", async () => {
 
 test("後の版は相手を確かめ直さず、担当者が替わったときだけ主体を確かめる", async () => {
   const latest = inquiryOf()
-  const status = fake({ latest })
+  const status = fake({ latest, missing: true })
   expect(
     await new RecordInquiry(unitContext, status.context).execute({
       ...status.values,

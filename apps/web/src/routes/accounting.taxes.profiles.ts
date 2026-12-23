@@ -41,7 +41,11 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("tax:write", "tax:read")
-    if (command.subject.type === "counterparty" && command.change.type !== "voided") {
+    const counterparty =
+      command.subject.type === "counterparty" && command.change.type !== "voided"
+        ? command.subject
+        : null
+    if (counterparty) {
       requireReadableFeature(c, actor, {
         key: "counterparty",
         message: "counterparty_reference_forbidden",
@@ -51,9 +55,18 @@ export const POST = factory.createHandlers(
     const repository = new TaxProfileRepository(context)
     const recordTaxProfile = new RecordTaxProfile(context, {
       taxProfileRepository: repository,
-      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
     })
-    const result = await recordTaxProfile.execute({ ...command, key: key.data })
+    const result = await recordTaxProfile.execute({
+      ...command,
+      key: key.data,
+      isCounterpartyCurrent:
+        counterparty !== null &&
+        (await new IsCustomerVersionCurrent(context).execute({
+          id: counterparty.counterparty_id,
+          revision: counterparty.counterparty_revision,
+          name: counterparty.counterparty_name,
+        })),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

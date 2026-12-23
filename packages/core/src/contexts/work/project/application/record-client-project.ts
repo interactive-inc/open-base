@@ -1,9 +1,4 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import type { IsOfferingActive } from "@open-base/core/catalog/offering/interface/queries/is-offering-active"
-import type { ReadOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
-import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
-import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import type { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import type { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -15,10 +10,6 @@ import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/va
 
 type Deps = Readonly<{
   clientProjectRepository: ClientProjectRepository
-  isPartyActive: IsPartyActive
-  isOfferingActive: IsOfferingActive
-  isObjectiveVisible: IsObjectiveVisible
-  readOrderAgreement: ReadOrderAgreement
 }>
 
 type Props = Readonly<
@@ -53,12 +44,17 @@ type Props = Readonly<
       }
   ) & {
     key: string
-    at: Date
     /** 参照を確かめた台帳。外部台帳の記録は、入口が問い合わせて有効と確かめてから渡す。 */
     customerSource: ReferenceSource
     offeringSource: ReferenceSource
-    /** 目標を読む人。主務の組織は目標の閲覧の範囲を決める。 */
-    objectiveViewer: ObjectiveViewer
+    /** 新しく指す取引先が、その日に有効な顧客か。外部台帳の取引先では使わない。 */
+    isCustomerActive: boolean
+    /** 新しく指す商品・サービスを、その日に提供しているか。外部台帳の商品では使わない。 */
+    isOfferingActive: boolean
+    /** 新しく指す目標が有効で、記録する人に見えるか。 */
+    isObjectiveVisible: boolean
+    /** 新しく割り当てる受注の明細。確定している受注か明細が無ければ null。 */
+    orderLine: { customer_id: string; offering_id: string; quantity: number } | null
   }
 >
 
@@ -77,10 +73,12 @@ export class RecordClientProject {
   async execute(props: Props) {
     const change = omitKeys(props, [
       "key",
-      "at",
       "customerSource",
       "offeringSource",
-      "objectiveViewer",
+      "isCustomerActive",
+      "isOfferingActive",
+      "isObjectiveVisible",
+      "orderLine",
     ])
 
     const command =
@@ -99,39 +97,20 @@ export class RecordClientProject {
     }
 
     const added = ClientProjectEntity.addedReferences(previous, command)
-    const date = props.at.toISOString().slice(0, 10)
 
-    if (
-      added.customerId &&
-      props.customerSource.kind === "local" &&
-      !(await this.deps.isPartyActive.execute({ id: added.customerId, role: "customer", date }))
-    ) {
+    if (added.customerId && props.customerSource.kind === "local" && !props.isCustomerActive) {
       return new ConflictError("project_customer_inactive")
     }
 
-    if (
-      added.offeringId &&
-      props.offeringSource.kind === "local" &&
-      !(await this.deps.isOfferingActive.execute({ id: added.offeringId, date }))
-    ) {
+    if (added.offeringId && props.offeringSource.kind === "local" && !props.isOfferingActive) {
       return new ConflictError("project_offering_inactive")
     }
 
-    if (
-      added.objective &&
-      !(await this.deps.isObjectiveVisible.execute({
-        reference: added.objective,
-        viewer: props.objectiveViewer,
-      }))
-    ) {
+    if (added.objective && !props.isObjectiveVisible) {
       return new ConflictError("project_objective_unavailable")
     }
 
-    const order =
-      added.allocation &&
-      (await this.deps.readOrderAgreement.execute({ id: added.allocation.order_id }))
-
-    const line = added.allocation && order?.agreement.lines[added.allocation.line_number - 1]
+    const line = added.allocation ? props.orderLine : null
 
     const entity = ClientProjectEntity.change(previous, ClientProjectChangeValue.parse(command), {
       customer: props.customerSource,
@@ -145,9 +124,7 @@ export class RecordClientProject {
 
     if (
       added.allocation &&
-      (!line ||
-        order?.agreement.customer_id !== entity.customerId ||
-        line.offering_id !== entity.offeringId)
+      (!line || line.customer_id !== entity.customerId || line.offering_id !== entity.offeringId)
     ) {
       return new ConflictError("order_reference_invalid")
     }

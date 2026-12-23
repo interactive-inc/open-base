@@ -151,8 +151,9 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
     expectedCompanyRevision: latest + 1,
     expectedEmployeeRevision: revisions.employeeRevision,
     expectedOrganizationRevision: revisions.organizationRevision,
+    authorizationAssertions: [],
   }
-  const applyAction = createDirectPersonnelAction(f.context, [])
+  const applyAction = createDirectPersonnelAction(f.context)
   const before = await f.persisted()
   for (const changed of [
     { ...first, positionTitle: "Forged name" },

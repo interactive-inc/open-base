@@ -48,7 +48,7 @@ const side = z.strictObject({
 })
 
 /**
- * 消費税の公開操作で計算し、仕訳の版に固定した税額。`CalculateJournalTax` が借方と貸方の課税の行ごとに
+ * 消費税の公開操作で計算し、仕訳の版に固定した税額。`JournalTaxAdapter` が借方と貸方の課税の行ごとに
  * 計算して渡す。端数処理を省いた仕訳は自社の登録情報の端数処理と、その版を残す。
  */
 const resultSchema = z.strictObject({

@@ -6,8 +6,8 @@ import {
   type PrivacyErasureTarget,
 } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
 import { type PrivacyRequester } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
-import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/interface/ports/privacy-record-owners"
-import type { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
+import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/lib/privacy-record-owners"
+import type { PrivacyShareholderLinkAdapter } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-shareholder-link.adapter"
 import { sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
@@ -20,7 +20,7 @@ const privacyActionService = new PrivacyActionService()
 type Deps = Readonly<{
   requestsRepository: PrivacyRequestRepository
   actionsRepository: PrivacyActionRepository
-  readShareholdersLinkedTo: ReadShareholdersLinkedTo
+  shareholderLinkAdapter: PrivacyShareholderLinkAdapter
   recordOwners: PrivacyRecordOwners
 }>
 
@@ -172,14 +172,14 @@ export class HandOffPrivacyErasure {
     shareholderId: string,
     requester: PrivacyRequester,
   ): Promise<PrivacyErasureOutcome | ApplicationError> {
-    const linked =
-      requester.type === "person"
-        ? await this.deps.readShareholdersLinkedTo.execute({
-            subject: { type: "person", person_id: requester.person_id },
-          })
-        : []
+    const isLinked =
+      requester.type === "person" &&
+      (await this.deps.shareholderLinkAdapter.execute({
+        personId: requester.person_id,
+        shareholderId,
+      }))
 
-    if (!linked.some((link) => link.shareholder_id === shareholderId)) {
+    if (!isLinked) {
       return new NotFoundError("shareholder_link_not_found")
     }
 

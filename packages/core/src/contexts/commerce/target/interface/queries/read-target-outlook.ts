@@ -1,10 +1,7 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
-import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
-import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { TargetSalesAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-sales.adapter"
-import { BuildTargetOutlook } from "@open-base/core/commerce/target/interface/queries/build-target-outlook"
+import { TargetOutlookAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-outlook.adapter"
 import { CompareTargetSnapshotService } from "@open-base/core/commerce/target/domain/services/compare-target-snapshot.service"
 
 type Props = Readonly<{
@@ -23,22 +20,18 @@ export class ReadTargetOutlook {
   constructor(
     c: Context,
     private readonly sources: Readonly<{
-      targetRepository: TargetRepository
-      targetProbabilityRepository: TargetProbabilityRepository
       targetSnapshotRepository: TargetSnapshotRepository
-      targetSalesAdapter: TargetSalesAdapter
+      targetOutlookAdapter: TargetOutlookAdapter
     }> = {
-      targetRepository: new TargetRepository(c),
-      targetProbabilityRepository: new TargetProbabilityRepository(c),
       targetSnapshotRepository: new TargetSnapshotRepository(c),
-      targetSalesAdapter: new TargetSalesAdapter(c),
+      targetOutlookAdapter: new TargetOutlookAdapter(c),
     },
   ) {
     Object.freeze(this)
   }
 
   async execute(props: Props) {
-    const built = await new BuildTargetOutlook(this.sources).execute({
+    const built = await this.sources.targetOutlookAdapter.execute({
       targetId: props.targetId,
       access: "view",
       employeeId: props.employeeId,

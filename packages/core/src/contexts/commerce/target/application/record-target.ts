@@ -1,14 +1,12 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
 import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 
 type Deps = Readonly<{
   targetRepository: TargetRepository
-  isObjectiveVisible: IsObjectiveVisible
 }>
 
 type Props = Readonly<{
@@ -30,12 +28,12 @@ type Props = Readonly<{
   key: string
   /** 記録する人の従業員。 */
   employeeId: string
-  /** 記録する人の今日の主務の組織。 */
-  organizationUnitId: string | null
   /** 対象の組織が今日あるか。 */
   isOrganizationActive: boolean
   /** 対象の担当者、責任者、閲覧者のうち、今日在籍している従業員。 */
   activeEmployeeIds: ReadonlySet<string>
+  /** 結び付ける会社目標が有効で、記録する人が閲覧できるか。会社目標が無いか、取消なら使わない。 */
+  isObjectiveVisible: boolean
 }>
 
 /**
@@ -55,9 +53,9 @@ export class RecordTarget {
       ...omitKeys(props, [
         "key",
         "employeeId",
-        "organizationUnitId",
         "isOrganizationActive",
         "activeEmployeeIds",
+        "isObjectiveVisible",
       ]),
       objective: props.objective ?? null,
       visibility: props.visibility ?? { viewer_ids: [] },
@@ -84,13 +82,14 @@ export class RecordTarget {
     }
 
     if (target.checksScope) {
-      const scope = command.scope
-
-      if (scope.kind === "organization" && !props.isOrganizationActive) {
+      if (props.scope.kind === "organization" && !props.isOrganizationActive) {
         return new ConflictError("target_organization_unavailable")
       }
 
-      if (scope.kind === "employee" && !props.activeEmployeeIds.has(scope.employee_id)) {
+      if (
+        props.scope.kind === "employee" &&
+        !props.activeEmployeeIds.has(props.scope.employee_id)
+      ) {
         return new ConflictError("target_employee_unavailable")
       }
     }
@@ -103,14 +102,7 @@ export class RecordTarget {
       return new ConflictError("target_viewer_unavailable")
     }
 
-    if (
-      target.checksObjective &&
-      command.objective &&
-      !(await this.deps.isObjectiveVisible.execute({
-        reference: command.objective,
-        viewer: { employeeId: props.employeeId, organizationUnitId: props.organizationUnitId },
-      }))
-    ) {
+    if (target.checksObjective && command.objective && !props.isObjectiveVisible) {
       return new ConflictError("target_objective_unavailable")
     }
 

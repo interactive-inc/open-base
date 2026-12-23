@@ -8,7 +8,7 @@ import {
 import type {
   SystemExternalIdentityContext,
   SystemJwtSecretContext,
-} from "@open-base/core/system/identity/interface/ports/system-context"
+} from "@open-base/core/system/identity/lib/system-context"
 import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
 import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemAccessTokenSecretValue } from "@open-base/core/system/identity/domain/values/system-access-token-secret.value"

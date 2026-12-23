@@ -3,7 +3,7 @@ import type { DisclosePreservedRecordDossierPersistenceAdapter } from "@open-bas
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { z } from "zod"
 

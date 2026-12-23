@@ -1,7 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { LicenseChangeValue } from "@open-base/core/asset/license/domain/values/license-change.value"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"
 import { LicenseAssignmentRepository } from "@open-base/core/asset/license/infrastructure/repositories/license-assignment.repository"
 import { LicenseRepository } from "@open-base/core/asset/license/infrastructure/repositories/license.repository"
 import { expect, test } from "vitest"
@@ -24,17 +23,15 @@ const command: Readonly<LicenseChangeValue> = {
   reason: "Subscribed",
 }
 const stored: LicenseSnapshot = { ...command, status: "active" }
-const facts = { today: "2027-01-10", isOwnerActive: true }
+const facts = { isOwnerActive: true, isContractActive: true }
 const absentFacts = { ...facts, isOwnerActive: false }
 
 function fake(state: {
   replay?: { snapshot: LicenseSnapshot; revision: number }
   latest?: LicenseSnapshot
   assigned?: number
-  isContractActive?: boolean
 }) {
   const saved: LicenseEntity[] = []
-  const contracts: unknown[] = []
   const context = {
     licenseRepository: repositoryFake(LicenseRepository, {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
@@ -47,18 +44,12 @@ function fake(state: {
       countActive: async (ids: readonly string[]) =>
         new Map(ids.map((id) => [id, state.assigned ?? 0])),
     }),
-    isContractActive: repositoryFake(IsContractActive, {
-      execute: async (props) => {
-        contracts.push(props)
-        return state.isContractActive ?? true
-      },
-    }),
   }
-  return { context, saved, contracts }
+  return { context, saved }
 }
 
 test("登録は担当者の在籍と、契約が今日有効なことを確かめる", async () => {
-  const { context, saved, contracts } = fake({})
+  const { context, saved } = fake({})
   expect(
     await new RecordLicense(unitContext, context).execute({
       ...command,
@@ -69,13 +60,6 @@ test("登録は担当者の在籍と、契約が今日有効なことを確か�
     id: command.id,
     revision: 1,
   })
-  expect(contracts).toEqual([
-    {
-      contract: command.contract,
-      counterpartyId: command.contract?.counterparty_id,
-      date: "2027-01-10",
-    },
-  ])
   expect(saved).toHaveLength(1)
 })
 
@@ -89,11 +73,12 @@ test("在籍していない担当者、有効でない契約、割当より少�
     }),
   ).toMatchObject({ constructor: ConflictError, code: "license_owner_unavailable" })
   expect(absent.saved).toEqual([])
-  const expired = fake({ isContractActive: false })
+  const expired = fake({})
   expect(
     await new RecordLicense(unitContext, expired.context).execute({
       ...command,
       ...facts,
+      isContractActive: false,
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "license_contract_unavailable" })
@@ -111,35 +96,34 @@ test("在籍していない担当者、有効でない契約、割当より少�
 })
 
 test("同じ契約と担当者のままの変更は、照合をし直さない", async () => {
-  const { context, saved, contracts } = fake({
+  const { context, saved } = fake({
     latest: stored,
     assigned: 1,
-    isContractActive: false,
   })
   const amend = { ...command, expected_revision: 1, action: "amend" as const, seats: 5 }
   expect(
     await new RecordLicense(unitContext, context).execute({
       ...amend,
       ...absentFacts,
+      isContractActive: false,
       key: "key",
     }),
   ).toEqual({
     id: command.id,
     revision: 2,
   })
-  expect(contracts).toEqual([])
   expect(saved).toHaveLength(1)
 })
 
 test("同じ冪等キーの再送は、契約と担当者が使えなくなった後も保存済みの版を返し、内容が違えば拒否する", async () => {
   const replayed = fake({
     replay: { snapshot: stored, revision: 1 },
-    isContractActive: false,
   })
   expect(
     await new RecordLicense(unitContext, replayed.context).execute({
       ...command,
       ...absentFacts,
+      isContractActive: false,
       key: "key",
     }),
   ).toEqual({
@@ -150,10 +134,10 @@ test("同じ冪等キーの再送は、契約と担当者が使えなくなっ�
     await new RecordLicense(unitContext, replayed.context).execute({
       ...command,
       ...absentFacts,
+      isContractActive: false,
       seats: 9,
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
-  expect(replayed.contracts).toEqual([])
   expect(replayed.saved).toEqual([])
 })

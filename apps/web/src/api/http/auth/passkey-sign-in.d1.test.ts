@@ -8,7 +8,7 @@ import { schema } from "@/db/auth-schema"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
-import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SoftwareWebauthnAuthenticator } from "./software-webauthn-authenticator.test-support"
 
@@ -77,7 +77,7 @@ async function fixture() {
   }
   const invite = async () => {
     const result = await new IssuePasskeyEnrollment(createContext(database), {
-      enrollments: new SystemPasskeyEnrollment(createContext(database)),
+      enrollments: new SystemPasskeyEnrollmentAdapter(createContext(database)),
     }).execute({ accountId, reason: "recovery", issuedByAccountId: null, now: new Date() })
     if (result instanceof Error) {
       throw new Error("invitation failed")

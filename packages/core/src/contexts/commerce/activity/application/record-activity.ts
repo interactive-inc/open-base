@@ -2,12 +2,10 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
 import type { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsOpportunityOpen } from "@open-base/core/commerce/opportunity/interface/queries/is-opportunity-open"
 import { ActivityEntity } from "@open-base/core/commerce/activity/domain/entities/activity.entity"
 
 type Deps = Readonly<{
   activityRepository: ActivityRepository
-  isOpportunityOpen: IsOpportunityOpen
 }>
 
 type Props = Readonly<{
@@ -21,6 +19,8 @@ type Props = Readonly<{
   status: "void" | "recorded"
   reason?: string | undefined
   key: string
+  /** 商談が失注も取消もしていないか。新しく記録するときだけ使う。 */
+  isOpportunityOpen: boolean
 }>
 
 /**
@@ -68,10 +68,7 @@ export class RecordActivity {
       return new ConflictError("invalid_activity_transition")
     }
 
-    if (
-      activity.expectedRevision === 0 &&
-      !(await this.deps.isOpportunityOpen.execute({ id: activity.opportunityId }))
-    ) {
+    if (activity.expectedRevision === 0 && !props.isOpportunityOpen) {
       return new ConflictError("activity_opportunity_unavailable")
     }
 

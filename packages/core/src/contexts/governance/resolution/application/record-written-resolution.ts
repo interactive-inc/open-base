@@ -6,7 +6,6 @@ import type { WrittenConsentRepository } from "@open-base/core/governance/resolu
 import type { ResolutionArticlesRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/resolution-articles.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReadShareholderRevisionsOn } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder-revisions-on"
 import { WrittenResolutionEntity } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
 import { ResolutionReferencesService } from "@open-base/core/governance/resolution/domain/services/resolution-references.service"
 
@@ -14,7 +13,6 @@ const resolutionReferencesService = new ResolutionReferencesService()
 
 type Deps = Readonly<{
   officerAdapter: ResolutionOfficerAdapter
-  readShareholderRevisionsOn: ReadShareholderRevisionsOn
   proposalsRepository: WrittenResolutionRepository
   consentsRepository: WrittenConsentRepository
   articlesRepository: ResolutionArticlesRepository
@@ -39,6 +37,8 @@ type Props = Readonly<{
   reason: string
   key: string
   today: string
+  /** 指した株主ごとの、提案した日に有効な記載の版。記載の無い株主は含めない。 */
+  shareholderRevisions: ReadonlyMap<string, number>
 }>
 
 /**
@@ -55,7 +55,7 @@ export class RecordWrittenResolution {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "today"])
+    const command = omitKeys(props, ["key", "today", "shareholderRevisions"])
     const loaded = await this.deps.proposalsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -82,10 +82,7 @@ export class RecordWrittenResolution {
 
     const shareholders = resolutionReferencesService.freezeShareholders(
       references.shareholders,
-      await this.deps.readShareholderRevisionsOn.execute({
-        ids: references.shareholders.map((holder) => holder.shareholder_id),
-        on: props.proposed_on,
-      }),
+      props.shareholderRevisions,
     )
 
     if (shareholders instanceof ApplicationError) {

@@ -268,6 +268,39 @@ test("経費は機能と権限を確かめ、消費税と取引先の参照に�
   expect(await party.text()).toContain("counterparty_reference_forbidden")
 })
 
+test("支払先の取引先は支払った日に有効な仕入先の最新の版に限り、再送は後の変更によらず同じ版を返す", async () => {
+  const { send, upload, call, subjectOf } = await setup()
+  const payee = {
+    name: "Example Supplier",
+    registration_number: "T1234567890123",
+    counterparty: counterparty as Json,
+  }
+  const claimed = expense([await upload()], { payee })
+  const key = crypto.randomUUID()
+  expect((await send(claimed, { key })).status).toBe(200)
+  const renamed = {
+    ...(await subjectOf(supplierParty)),
+    expected_revision: 1,
+    name: "Renamed Supplier",
+    relationships: [{ role: "supplier", starts_on: null, ends_on: "2027-04-30" }],
+  }
+  const changed = await call("external/counterparties", renamed)
+  expect(changed.status, await changed.clone().text()).toBe(200)
+  const outdated = await send(expense([await upload()], { payee }))
+  expect(outdated.status).toBe(409)
+  expect(await outdated.text()).toContain("expense_supplier_outdated")
+  const current = {
+    ...payee,
+    counterparty: { ...counterparty, revision: 2, name: renamed.name },
+  }
+  const inactive = await send(expense([await upload()], { payee: current, spent_on: "2027-05-01" }))
+  expect(inactive.status).toBe(409)
+  expect(await inactive.text()).toContain("expense_supplier_inactive")
+  expect((await send(expense([await upload()], { payee: current }))).status).toBe(200)
+  const replay = await send(claimed, { key })
+  expect(await replay.json()).toEqual({ id: claimed.id, revision: 1 })
+})
+
 test("税率の混在する領収書は税率ごとに一回だけ割り戻し、書かれた税額を再現する端数処理を選ぶ", async () => {
   const { send, listed, upload } = await setup()
   const subscription = {

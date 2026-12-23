@@ -1,11 +1,11 @@
 # 社外の連絡先
 
-社外の人物、所属、組織、部署が持つ連絡の手段を所有する。一つの記録はメールアドレス、電話番号、住所のどれか一つで、用途（`general`、`work`、`billing`、`shipping`）、有効期間、宣伝のメールの同意と拒否を持つ。持ち主の表は直接読まず、下に並ぶ業務として公開の照会（`external/person`、`external/organization`、`external/affiliation` の `interface/queries`）を直接呼ぶ。
+社外の人物、所属、組織、部署が持つ連絡の手段を所有する。一つの記録はメールアドレス、電話番号、住所のどれか一つで、用途（`general`、`work`、`billing`、`shipping`）、有効期間、宣伝のメールの同意と拒否を持つ。持ち主の表は直接読まず、入口が公開の照会（`external/person`、`external/organization`、`external/affiliation` の `interface/queries`）で読んで渡す。
 
 ## 版と記録
 
 - `contact_revisions` に連絡先の版を追記する。持ち主（`owner`）は人物（`person_id`）、所属（`affiliation_id`）、組織（`organization_id`）、部署（`organization_id` と `department_id`）のどれか一つで、手段（`channel`）の種類とともに最初の版から変えない。アドレスや番号の訂正は同じ種類のまま版を足す。
-- 最初の版では、持ち主が記録されていることを持ち主の公開の照会で読み、無ければ `contact_owner_not_found` で断る。
+- 最初の版では、持ち主が記録されていることを入口が持ち主の公開の照会で読み、無ければ `contact_owner_not_found` で断る。
 - 有効期間（`valid_from`、`valid_until`）は半開区間で、どちらも省ける。
 - 名前やメールアドレスの一致で記録をまとめない。同じアドレスでも持ち主ごとに別の記録にする。
 - 取り消した（`voided`）連絡先には版を足さない。

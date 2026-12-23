@@ -7,7 +7,10 @@ import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
-type OperationOptions = Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
+/** 入口が確かめた管理資格の証明。参照と公開のたびに、同じバッチで先に検査し直す。 */
+export type SystemAuditDisclosurePolicyAuthorization = Readonly<{
+  assertions: ReadonlyArray<D1PreparedStatement>
+}>
 
 /** 版と監査を同時に追記し、再送でも現在の管理資格を検査する。 */
 export class SystemAuditDisclosurePolicyRepository {
@@ -15,17 +18,9 @@ export class SystemAuditDisclosurePolicyRepository {
     Object.freeze(this)
   }
 
-  withAuthorization(options: OperationOptions) {
-    return Object.freeze({
-      findCommand: this.findCommand.bind(this, options),
-      findCurrent: this.findCurrent.bind(this, options),
-      append: this.append.bind(this, options),
-    })
-  }
-
-  async findCommand(options: OperationOptions, commandId: string) {
+  async findCommand(authorization: SystemAuditDisclosurePolicyAuthorization, commandId: string) {
     return this.read(
-      options,
+      authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT audit.after_json AS snapshot_json
@@ -35,9 +30,9 @@ export class SystemAuditDisclosurePolicyRepository {
     )
   }
 
-  async findCurrent(options: OperationOptions, scope: string) {
+  async findCurrent(authorization: SystemAuditDisclosurePolicyAuthorization, scope: string) {
     return this.read(
-      options,
+      authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT audit.after_json AS snapshot_json
@@ -48,17 +43,17 @@ export class SystemAuditDisclosurePolicyRepository {
   }
 
   private async read(
-    options: OperationOptions,
+    authorization: SystemAuditDisclosurePolicyAuthorization,
     statement: D1PreparedStatement,
   ): Promise<SystemAuditDisclosurePolicyEntity | null | Error> {
     try {
       const batch = await this.c.env.DB.batch<{ snapshot_json: string }>([
-        ...options.assertions,
+        ...authorization.assertions,
         statement,
       ])
 
       if (
-        batch.length !== options.assertions.length + 1 ||
+        batch.length !== authorization.assertions.length + 1 ||
         batch.some((result) => !result.success)
       ) {
         return new SystemAuditDisclosureError("unavailable")
@@ -81,7 +76,7 @@ export class SystemAuditDisclosurePolicyRepository {
   }
 
   async append(
-    options: OperationOptions,
+    authorization: SystemAuditDisclosurePolicyAuthorization,
     entity: SystemAuditDisclosurePolicyEntity,
     before: SystemAuditDisclosurePolicyEntity | null,
   ): Promise<void | SystemAuditDisclosureError> {
@@ -95,7 +90,7 @@ export class SystemAuditDisclosurePolicyRepository {
 
     try {
       const statements = [
-        ...options.assertions,
+        ...authorization.assertions,
         ...new SystemAuditWriter(this.c).prepareAppend(audit),
         toD1Statement(
           this.c.env.DB,

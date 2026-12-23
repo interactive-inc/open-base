@@ -421,7 +421,9 @@ test("案件から上位の目標を参照するときは、目標の参照権�
     objective: { id: goal.id, revision: 1 },
   }
   const missing = { ...project, objective: { id: crypto.randomUUID(), revision: 1 } }
-  expect((await as(owner, "work/projects", missing)).status).toBe(409)
+  const absent = await as(owner, "work/projects", missing)
+  expect(absent.status).toBe(409)
+  expect(await absent.text()).toContain("project_objective_unavailable")
   expect(
     (await as(owner, "work/projects", project, undefined, "project,counterparty,organization"))
       .status,
@@ -436,7 +438,9 @@ test("案件から上位の目標を参照するときは、目標の参照権�
       .status,
   ).toBe(200)
   const other = { ...project, id: crypto.randomUUID() }
-  expect((await as(owner, "work/projects", other)).status).toBe(409)
+  const unavailable = await as(owner, "work/projects", other)
+  expect(unavailable.status).toBe(409)
+  expect(await unavailable.text()).toContain("project_objective_unavailable")
   // 案件が指す目標は、閉じた後も消せない。
   const removed = await call(
     `${objectives}/${goal.id}?expected_revision=2`,

@@ -4,7 +4,7 @@ import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorizati
 import type {
   SystemExternalIdentityContext,
   SystemJwtSecretContext,
-} from "@open-base/core/system/identity/interface/ports/system-context"
+} from "@open-base/core/system/identity/lib/system-context"
 import {
   ResolveBearerAccount,
   type VerifiedExternalAccessTokenAccount,

@@ -1,19 +1,14 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
-import type { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
-import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
-import type { TargetSalesAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-sales.adapter"
-import { BuildTargetOutlook } from "@open-base/core/commerce/target/interface/queries/build-target-outlook"
+import type { TargetOutlookAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-outlook.adapter"
 import { TargetSnapshotRequestValue } from "@open-base/core/commerce/target/domain/values/target-snapshot-request.value"
 
 type Deps = Readonly<{
-  targetRepository: TargetRepository
-  targetProbabilityRepository: TargetProbabilityRepository
   targetSnapshotRepository: TargetSnapshotRepository
-  targetSalesAdapter: TargetSalesAdapter
+  targetOutlookAdapter: TargetOutlookAdapter
 }>
 
 type Props = Readonly<{
@@ -63,7 +58,7 @@ export class TakeTargetSnapshot {
         : new ConflictError("idempotency_key_reused")
     }
 
-    const built = await new BuildTargetOutlook(this.deps).execute({
+    const built = await this.deps.targetOutlookAdapter.execute({
       targetId: props.target_id,
       access: "manage",
       employeeId: props.employeeId,

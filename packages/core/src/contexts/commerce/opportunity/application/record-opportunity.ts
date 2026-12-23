@@ -2,13 +2,11 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
 import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
 
 type Deps = Readonly<{
   opportunityRepository: OpportunityRepository
-  isPartyActive: IsPartyActive
 }>
 
 type Props = Readonly<{
@@ -22,7 +20,8 @@ type Props = Readonly<{
   loss_reason?: string | undefined
   reason?: string | undefined
   key: string
-  today: string
+  /** 取引先が利用中で、今日、顧客の役割が有効か。取引先が無ければ使わない。 */
+  isCustomerActive: boolean
 }>
 
 /**
@@ -39,7 +38,7 @@ export class RecordOpportunity {
 
   async execute(props: Props) {
     const change = new OpportunityChangeValue({
-      ...omitKeys(props, ["key", "today"]),
+      ...omitKeys(props, ["key", "isCustomerActive"]),
       amount_yen: props.amount_yen ?? null,
     })
 
@@ -63,14 +62,7 @@ export class RecordOpportunity {
       return new ConflictError("invalid_opportunity_transition")
     }
 
-    if (
-      opportunity.checkCustomer &&
-      !(await this.deps.isPartyActive.execute({
-        id: opportunity.checkCustomer,
-        role: "customer",
-        date: props.today,
-      }))
-    ) {
+    if (opportunity.checkCustomer && !props.isCustomerActive) {
       return new ConflictError("opportunity_customer_unavailable")
     }
 

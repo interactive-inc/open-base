@@ -1,7 +1,6 @@
 import { writtenResolutionContentRules } from "@open-base/core/governance/resolution/lib/written-resolution-content-rules"
 import { ConflictError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
-import { ReadShareholderRevisionsOn } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder-revisions-on"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WrittenResolutionRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-resolution.repository"
 import { WrittenConsentRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/written-consent.repository"
@@ -42,9 +41,6 @@ test("取締役会の提案は提案した日に有効な定款の定めの版�
       return writtenFrozenOf(command).officers
     },
   })
-  const readShareholderRevisionsOn = repositoryFake(ReadShareholderRevisionsOn, {
-    execute: async () => new Map(),
-  })
   const consents = { readFor: async () => [] }
   const later = { readAll: async () => [article(1, "2027-07-01", true)] }
   const resolutionArticlesNotProvided = await new RecordWrittenResolution(unitContext, {
@@ -52,8 +48,7 @@ test("取締役会の提案は提案した日に有効な定款の定めの版�
     consentsRepository: repositoryFake(WrittenConsentRepository, consents),
     articlesRepository: repositoryFake(ResolutionArticlesRepository, later),
     officerAdapter,
-    readShareholderRevisionsOn,
-  }).execute({ ...command, today, key: "key" })
+  }).execute({ ...command, today, shareholderRevisions: new Map(), key: "key" })
   expect(resolutionArticlesNotProvided).toBeInstanceOf(ConflictError)
   expect(resolutionArticlesNotProvided).toMatchObject({ code: "resolution_articles_not_provided" })
   const articles = {
@@ -65,8 +60,7 @@ test("取締役会の提案は提案した日に有効な定款の定めの版�
       consentsRepository: repositoryFake(WrittenConsentRepository, consents),
       articlesRepository: repositoryFake(ResolutionArticlesRepository, articles),
       officerAdapter,
-      readShareholderRevisionsOn,
-    }).execute({ ...command, today, key: "key" }),
+    }).execute({ ...command, today, shareholderRevisions: new Map(), key: "key" }),
   ).toEqual({ id: command.id, revision: 1 })
   expect(saved[0]!.articlesRevision).toBe(1)
   expect(seen[0]!.on).toBe("2027-06-20")

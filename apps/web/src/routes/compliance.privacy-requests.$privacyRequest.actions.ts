@@ -63,8 +63,13 @@ export const POST = factory.createHandlers(
     const actor = await c.var.requireEmployedActor("privacy:write", "privacy:read")
     const context = withRevisionAccess(c, actor)
     const target = command.action.kind === "correction" ? command.action.target : null
+    let isPersonRevisionRecorded = false
     if (target?.type === "person") {
       requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
+      isPersonRevisionRecorded = await new HasPersonRevision(context).execute({
+        id: target.person_id,
+        revision: target.revision,
+      })
     }
     let isEmployeeRevisionRecorded = false
     if (target?.type === "employee") {
@@ -96,11 +101,11 @@ export const POST = factory.createHandlers(
     const recordPrivacyAction = new RecordPrivacyAction(context, {
       requestsRepository,
       actionsRepository,
-      hasPersonRevision: new HasPersonRevision(context),
     })
     const result = await recordPrivacyAction.execute({
       ...command,
       key: key.data,
+      isPersonRevisionRecorded,
       isEmployeeRevisionRecorded,
       isInquiryCorrectionRecorded,
     })

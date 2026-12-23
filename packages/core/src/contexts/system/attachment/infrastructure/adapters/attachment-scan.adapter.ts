@@ -1,7 +1,7 @@
 import type {
   AttachmentContentScanInput,
   SystemAttachmentScanContext,
-} from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
+} from "@open-base/core/system/attachment/lib/attachment-content-scanner"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type {
   AttachmentScan,

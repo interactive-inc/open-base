@@ -3,7 +3,7 @@ import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import type {
   SystemWorkflowDecisionResult,
   SystemWorkflowWriter,
-} from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
+} from "@open-base/core/system/workflow/lib/system-workflow-writer"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"

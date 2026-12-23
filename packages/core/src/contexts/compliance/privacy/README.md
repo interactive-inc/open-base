@@ -29,9 +29,9 @@
 
 ## 他のcontextとの連携
 
-- 社外の人物と組織、株主名簿は、その業務の公開の照会を直接呼ぶ。相手の機能の有効と参照の権限はルートが先に確かめる。
+- 社外の人物と組織は、入口がその業務の公開の照会で読んで渡す。株主名簿は、保存済みの請求で読む相手が決まるので `infrastructure/adapters` が読む。相手の機能の有効と参照の権限はルートが先に確かめる。
 - 従業員が在籍の名簿に載っているかはルートが確かめ、真偽を渡す。
-- 問い合わせの書き出しと消去、従業員の個人データの消去の申請は、`interface/ports/privacy-record-owners` を通して合成側の `apps/web/src/api/http/compliance/privacy-record-owners` が各所有者の操作を呼ぶ。この業務は問い合わせとCompanyに依存せず、添付の消去の合成もWebにあるため、この接続点だけを残す。
+- 問い合わせの書き出しと消去、従業員の個人データの消去の申請は、`lib/privacy-record-owners` を通して合成側の `apps/web/src/api/http/compliance/privacy-record-owners` が各所有者の操作を呼ぶ。この業務は問い合わせとCompanyに依存せず、添付の消去の合成もWebにあるため、この接続点だけを残す。
 
 ## 第三者提供と受領の記録
 

@@ -211,6 +211,12 @@ test("契約の参照は契約の参照権限と、同じ取引先との有効�
       })
     ).status,
   ).toBe(409)
+  // 今日が契約の期間の外なら断る。
+  const upcoming = { ...contract, id: crypto.randomUUID(), starts_on: "2999-01-01" }
+  expect((await call("commerce/contracts", upcoming)).status).toBe(200)
+  const early = await call(licenses, { ...license, contract: { ...reference, id: upcoming.id } })
+  expect(early.status).toBe(409)
+  expect(await early.text()).toContain("license_contract_unavailable")
   expect((await call(licenses, license)).status).toBe(200)
 
   const terminated = {
@@ -225,7 +231,9 @@ test("契約の参照は契約の参照権限と、同じ取引先との有効�
   const amend = { ...license, expected_revision: 1, action: "amend", seats: 2, reason: "More" }
   expect((await call(licenses, amend)).status).toBe(200)
   const other = { ...license, id: crypto.randomUUID() }
-  expect((await call(licenses, other)).status).toBe(409)
+  const unavailable = await call(licenses, other)
+  expect(unavailable.status).toBe(409)
+  expect(await unavailable.text()).toContain("license_contract_unavailable")
 })
 
 test("参照と変更の権限を分け、版の更新と、割当が指す契約の削除はデータベースが拒否する", async () => {

@@ -7,7 +7,7 @@ import { CompanyRevisionGuard } from "@open-base/core/company/revision/interface
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
-import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/lib/system-workflow-writer"
 
 type PersonnelActionRequest = Readonly<{
   id: string

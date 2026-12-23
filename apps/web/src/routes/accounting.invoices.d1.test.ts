@@ -498,7 +498,9 @@ test("入金は一部の入金、払い過ぎ、複数の請求書への消し�
   expect(toDraft.status).toBe(409)
   expect(await toDraft.text()).toContain("invoice_allocation_invalid")
   const unknown = { id: crypto.randomUUID(), revision: 1, name: "Unknown" }
-  expect((await send("payments", payment(1, [], { counterparty: unknown }))).status).toBe(409)
+  const outdated = await send("payments", payment(1, [], { counterparty: unknown }))
+  expect(outdated.status).toBe(409)
+  expect(await outdated.text()).toContain("invoice_payment_counterparty_outdated")
   const voided = {
     ...partial,
     expected_revision: 1,
@@ -548,6 +550,47 @@ test("同じ請求書への同時の消し込みは、残りを超える方を�
       unapplied_minor: 0,
     }),
   ).rejects.toThrow(/invoice_allocation_invalid/)
+})
+
+test("請求書は交付の日に有効な顧客の最新の版と、発行者の最新の登録情報で交付し、再送は後の変更によらず同じ版を返す", async () => {
+  const { send, issuing, call, subjectOf } = await setup()
+  const draft = invoice()
+  const key = crypto.randomUUID()
+  expect((await send("invoices", draft, { key })).status).toBe(200)
+  const updated = {
+    ...selfProfile,
+    expected_revision: 1,
+    name: "Renamed Company",
+    change: { type: "updated" },
+    reason: "Renamed",
+  }
+  expect((await call("accounting/taxes/profiles", updated)).status).toBe(200)
+  const issuer = await send("invoices", await issuing(draft))
+  expect(issuer.status).toBe(409)
+  expect(await issuer.text()).toContain("invoice_issuer_outdated")
+  const renamed = {
+    ...(await subjectOf(customer)),
+    expected_revision: 1,
+    name: "Renamed Customer",
+    relationships: [{ role: "customer", starts_on: null, ends_on: "2027-04-30" }],
+  }
+  const changed = await call("external/counterparties", renamed)
+  expect(changed.status, await changed.clone().text()).toBe(200)
+  const outdated = await send("invoices", invoice())
+  expect(outdated.status).toBe(409)
+  expect(await outdated.text()).toContain("invoice_customer_outdated")
+  const current = { ...counterparty, revision: 2, name: renamed.name }
+  const inactive = await send(
+    "invoices",
+    invoice([line(10000)], { counterparty: current, issued_on: "2027-05-01" }),
+  )
+  expect(inactive.status).toBe(409)
+  expect(await inactive.text()).toContain("invoice_customer_inactive")
+  expect((await send("invoices", invoice([line(10000)], { counterparty: current }))).status).toBe(
+    200,
+  )
+  const replay = await send("invoices", draft, { key })
+  expect(await replay.json()).toEqual({ id: draft.id, revision: 1 })
 })
 
 test("受注から作る請求書は確定した受注の明細を写し、同じ明細を二度交付しない", async () => {
@@ -653,6 +696,10 @@ test("契約から作る請求書は請求する期間に有効な契約を指�
   expect(april.status).toBe("issued")
   const outside = await send("invoices", billed("2028-03-01", "2028-04-30"))
   expect(outside.status).toBe(409)
+  expect(await outside.text()).toContain("invoice_contract_inactive")
+  const early = await send("invoices", billed("2027-03-01", "2027-04-10"))
+  expect(early.status).toBe(409)
+  expect(await early.text()).toContain("invoice_contract_inactive")
   const overlap = billed("2027-04-15", "2027-05-14")
   expect((await send("invoices", overlap)).status).toBe(200)
   const twice = await send("invoices", await issuing(overlap))
@@ -662,6 +709,7 @@ test("契約から作る請求書は請求する期間に有効な契約を指�
   await insert("contract_catalog_revisions", contractId, 2, contract(2, { status: "terminated" }))
   const terminated = await send("invoices", billed("2027-06-01", "2027-06-30"))
   expect(terminated.status).toBe(409)
+  expect(await terminated.text()).toContain("invoice_contract_inactive")
 })
 
 test("交付と入金は仕訳の下書きを同じバッチで作り、締めた期間の日付でも下書きは作り、計上は拒否する", async () => {
@@ -855,6 +903,13 @@ test("送る相手の連絡先は取引先の主体の使える連絡先の版�
   })
   expect(missing.status).toBe(409)
   expect(await missing.text()).toContain("invoice_contact_mismatch")
+  const unrecorded = await send("invoices", {
+    ...draft,
+    id: crypto.randomUUID(),
+    counterparty: { ...counterparty, id: crypto.randomUUID() },
+  })
+  expect(unrecorded.status).toBe(404)
+  expect(await unrecorded.text()).toContain("counterparty_not_found")
   const expired = contactOf(customer.id, { valid_until: "2027-04-01" })
   expect((await call("external/contacts", expired)).status).toBe(200)
   const lapsed = await send("invoices", {

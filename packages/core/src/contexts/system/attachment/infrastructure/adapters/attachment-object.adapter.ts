@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
 
 type OperationOptions = SystemAttachmentStorageContext
 

@@ -8,14 +8,12 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
-import { CalculateJournalTax } from "@open-base/core/accounting/journal/interface/queries/calculate-journal-tax"
+import { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { journalEntryInputSchema } from "@/api/http/accounting/journal-entry-input"
 import { RecordJournalEntry } from "@open-base/core/accounting/journal/application/record-journal-entry"
-import { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
 import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
-import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
 
 const amount = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional()
 const querySchema = catalogQuerySchema
@@ -70,7 +68,8 @@ export const POST = factory.createHandlers(
         message: "tax_reference_forbidden",
       })
     }
-    if (drafting && command.counterparty !== null) {
+    const counterparty = drafting ? command.counterparty : null
+    if (counterparty) {
       requireReadableFeature(c, actor, {
         key: "counterparty",
         message: "counterparty_reference_forbidden",
@@ -78,15 +77,10 @@ export const POST = factory.createHandlers(
     }
     const context = withRevisionAccess(c, actor)
     const journalEntryRepository = new JournalEntryRepository(context)
-    const journalAccountRepository = new JournalAccountRepository(context)
-    const journalPeriodRepository = new JournalPeriodRepository(context)
     const recordJournalEntry = new RecordJournalEntry(context, {
       journalEntryRepository,
-      journalAccountRepository,
-      journalPeriodRepository,
+      journalEntryReferenceAdapter: new JournalEntryReferenceAdapter(context),
       approval: new VerifyRequestApproval(c),
-      calculateJournalTax: new CalculateJournalTax(context),
-      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
     })
     const result = await recordJournalEntry.execute({
       ...command,
@@ -94,6 +88,13 @@ export const POST = factory.createHandlers(
       accountId: actor.accountId,
       procedure: c.env.JOURNAL_APPROVAL_PROCEDURE,
       at: actor.now,
+      isCounterpartyCurrent:
+        counterparty !== null &&
+        (await new IsCustomerVersionCurrent(context).execute({
+          id: counterparty.id,
+          revision: counterparty.revision,
+          name: counterparty.name,
+        })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

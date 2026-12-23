@@ -51,7 +51,8 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("budget:write", "budget:read")
-    if (command.change.type !== "cancelled" && command.lines.length > 0) {
+    const requiresAccounts = command.change.type !== "cancelled" && command.lines.length > 0
+    if (requiresAccounts) {
       requireReadableFeature(c, actor, {
         key: "journal",
         message: "journal_reference_forbidden",
@@ -63,11 +64,14 @@ export const POST = factory.createHandlers(
         ? await new ReadOrganizationUnits(c).findActiveOn(command.scope.organization_id, today)
         : null
     const context = withRevisionAccess(c, actor)
+    const accountIds = requiresAccounts ? command.lines.map((line) => line.account_id) : []
+    const accounts = requiresAccounts
+      ? await new ReadJournalAccounts(context).execute({ accountIds })
+      : []
     const budgetRepository = new BudgetRepository(context)
     const recordBudget = new RecordBudget(context, {
       budgetRepository,
       approval: new VerifyRequestApproval(c),
-      readJournalAccounts: new ReadJournalAccounts(context),
     })
     const result = await recordBudget.execute({
       ...command,
@@ -75,6 +79,9 @@ export const POST = factory.createHandlers(
       accountId: actor.accountId,
       procedure: c.env.BUDGET_APPROVAL_PROCEDURE,
       at: actor.now,
+      areAccountsActive: accountIds.every((id) =>
+        accounts.some((account) => account.id === id && account.status === "active"),
+      ),
       organizationUnit:
         command.scope.kind === "organization" && found
           ? {

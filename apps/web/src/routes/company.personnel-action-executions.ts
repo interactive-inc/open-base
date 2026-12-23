@@ -118,10 +118,7 @@ export const POST = companyFactory.createHandlers(
     if (employee === null) {
       throw new CompanyEmployeeNotFoundError()
     }
-    const directPersonnelAction = createDirectPersonnelAction(
-      companyContext,
-      "assertions" in authorization ? authorization.assertions : authorization,
-    )
+    const directPersonnelAction = createDirectPersonnelAction(companyContext)
     const result = await directPersonnelAction.execute({
       session,
       employeeId: employee.id,
@@ -130,6 +127,8 @@ export const POST = companyFactory.createHandlers(
       expectedCompanyRevision: body.expected_company_revision,
       expectedEmployeeRevision: body.expected_employee_revision,
       expectedOrganizationRevision: body.expected_organization_revision,
+      authorizationAssertions:
+        "assertions" in authorization ? authorization.assertions : authorization,
     })
     if (result instanceof CompanyOperationError) {
       throw toHttpException(result)

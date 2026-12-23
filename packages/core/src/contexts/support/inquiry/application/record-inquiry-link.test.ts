@@ -1,7 +1,5 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { ReadOrganizationCorporateNumber } from "@open-base/core/external/organization/interface/queries/read-organization-corporate-number"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryLinkRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-link.repository"
 import { expect, test } from "vitest"
@@ -18,7 +16,6 @@ function fake(
     otherConfirmed?: boolean
     human?: boolean
     missing?: boolean
-    corporateNumber?: string
   } = {},
 ) {
   const saved: InquiryLinkEntity[] = []
@@ -34,15 +31,12 @@ function fake(
         return { id: link.id, revision: 1 }
       },
     }),
-    isKnownPerson: repositoryFake(IsKnownPerson, { execute: async () => !state.missing }),
-    readOrganizationCorporateNumber: repositoryFake(ReadOrganizationCorporateNumber, {
-      execute: async () =>
-        state.missing ? null : { corporate_number: state.corporateNumber ?? null },
-    }),
   }
   const values = {
     canReadEscalated: false,
     confirmedByHuman: state.human ?? true,
+    isKnownPerson: !state.missing,
+    organization: state.missing ? null : { corporate_number: null },
   }
   return { context, values, saved }
 }

@@ -47,7 +47,9 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("contract:write", "contract:read")
-    if (command.change.type !== "terminated" && command.change.type !== "voided") {
+    const checksCounterparty =
+      command.change.type !== "terminated" && command.change.type !== "voided"
+    if (checksCounterparty) {
       requireReadableFeature(c, actor, {
         key: "counterparty",
         message: "counterparty_reference_forbidden",
@@ -57,13 +59,24 @@ export const POST = factory.createHandlers(
     const repository = new ContractRepository(context)
     const recordContract = new RecordContract(context, {
       contractRepository: repository,
-      isPartyActive: new IsPartyActive(context),
-      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
     })
     const result = await recordContract.execute({
       ...command,
       key: key.data,
-      today: actor.now.toISOString().slice(0, 10),
+      isCounterpartyActive:
+        checksCounterparty &&
+        (await new IsPartyActive(context).execute({
+          id: command.counterparty_id,
+          role: command.counterparty_role,
+          date: actor.now.toISOString().slice(0, 10),
+        })),
+      isCounterpartyCurrent:
+        checksCounterparty &&
+        (await new IsCustomerVersionCurrent(context).execute({
+          id: command.counterparty_id,
+          revision: command.counterparty_revision,
+          name: command.counterparty_name,
+        })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

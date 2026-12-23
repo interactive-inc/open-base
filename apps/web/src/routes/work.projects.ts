@@ -106,23 +106,50 @@ export const POST = factory.createHandlers(
           id: added.offeringId,
         })
       : local
+    const date = actor.now.toISOString().slice(0, 10)
+    const objectiveViewer = await c.var.employees.primaryAssignmentOn(
+      actor.employeeId,
+      c.var.businessDateOf(actor.now.toISOString()),
+    )
+    const isCustomerActive =
+      added.customerId !== null &&
+      customerSource.kind === "local" &&
+      (await new IsPartyActive(context).execute({ id: added.customerId, role: "customer", date }))
+    const isOfferingActive =
+      added.offeringId !== null &&
+      offeringSource.kind === "local" &&
+      (await new IsOfferingActive(context).execute({ id: added.offeringId, date }))
+    const isObjectiveVisible =
+      added.objective !== null &&
+      (await new IsObjectiveVisible(context).execute({
+        reference: added.objective,
+        viewer: objectiveViewer,
+      }))
+    const order = added.allocation
+      ? await new ReadOrderAgreement(context).execute({ id: added.allocation.order_id })
+      : null
+    const line = added.allocation
+      ? order?.agreement.lines[added.allocation.line_number - 1]
+      : undefined
     const recordClientProject = new RecordClientProject(context, {
       clientProjectRepository: repository,
-      isPartyActive: new IsPartyActive(context),
-      isOfferingActive: new IsOfferingActive(context),
-      isObjectiveVisible: new IsObjectiveVisible(context),
-      readOrderAgreement: new ReadOrderAgreement(context),
     })
     const result = await recordClientProject.execute({
       ...command,
       key: key.data,
-      at: actor.now,
       customerSource,
       offeringSource,
-      objectiveViewer: await c.var.employees.primaryAssignmentOn(
-        actor.employeeId,
-        c.var.businessDateOf(actor.now.toISOString()),
-      ),
+      isCustomerActive,
+      isOfferingActive,
+      isObjectiveVisible,
+      orderLine:
+        order && line
+          ? {
+              customer_id: order.agreement.customer_id,
+              offering_id: line.offering_id,
+              quantity: line.quantity,
+            }
+          : null,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -3,12 +3,15 @@ import type { SystemAuditWriter } from "@open-base/core/system/audit/interface/o
 import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import type {
-  SystemPasskeyEnrollment,
+  SystemPasskeyEnrollmentAdapter,
   SystemPasskeyEnrollmentTarget,
-} from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+} from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { hashSystemPasskeyEnrollmentToken } from "@open-base/core/system/identity/lib/hash-system-passkey-enrollment-token"
 
-type Deps = Readonly<{ enrollments: SystemPasskeyEnrollment; auditWriter: SystemAuditWriter }>
+type Deps = Readonly<{
+  enrollments: SystemPasskeyEnrollmentAdapter
+  auditWriter: SystemAuditWriter
+}>
 
 type Props = Readonly<{ token: string; now: Date }>
 

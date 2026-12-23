@@ -1,21 +1,16 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplyDirectPersonnelAction } from "@open-base/core/company/personnel/application/apply-direct-personnel-action"
-import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
-import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
-import { OpenAuthorizedPersonnelActions } from "@open-base/core/company/personnel/interface/operations/open-authorized-personnel-actions"
 import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
+import { ValidatePersonnelOrganizationChangeAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/validate-personnel-organization-change.adapter"
 
-/** 直接発令の認可を、発令と同じ D1 バッチの先頭で再検証する。 */
-export function createDirectPersonnelAction(
-  c: Context,
-  authorizationAssertions: ReadonlyArray<D1PreparedStatement>,
-): ApplyDirectPersonnelAction {
+/** 直接発令の保存と確認を組み立てる。 */
+export function createDirectPersonnelAction(c: Context): ApplyDirectPersonnelAction {
   return new ApplyDirectPersonnelAction(c, {
-    organization: new ReadOrganizationUnits(c),
-    workforce: new ReadOrganizationWorkforceSnapshot(c),
     lifecycle: new ReadEmployeeLifecycle(c),
     actions: new PersonnelActionAdapter(c),
-    authorizedActions: new OpenAuthorizedPersonnelActions(c, authorizationAssertions),
+    organizationChange: new ValidatePersonnelOrganizationChangeAdapter(c),
+    persistence: new PersonnelActionPersistenceAdapter(c),
   })
 }

@@ -288,13 +288,11 @@ async function fixture(companyActor = actor) {
         throw new Error("missing lifecycle revision")
       }
       await interleave.afterObserved?.()
-      return createDirectPersonnelAction(
-        {
-          ...lifecycleContext,
-          env: { ...lifecycleContext.env, DB: interleave.database ?? database },
-        },
-        [],
-      ).execute({
+      return createDirectPersonnelAction({
+        ...lifecycleContext,
+        env: { ...lifecycleContext.env, DB: interleave.database ?? database },
+      }).execute({
+        authorizationAssertions: [],
         session: {
           accountId: zAccountId.parse(actor.accountId),
           employeeId: restoreOpaqueWorkforceId("employee", "956ba876-937f-459d-b143-0e2f29d25f74"),

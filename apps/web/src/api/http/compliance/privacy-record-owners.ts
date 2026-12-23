@@ -5,7 +5,7 @@ import {
   NotFoundError,
   UnavailableError,
 } from "@open-base/core/lib/errors"
-import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/interface/ports/privacy-record-owners"
+import type { PrivacyRecordOwners } from "@open-base/core/compliance/privacy/lib/privacy-record-owners"
 import type { EmployedActor } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"

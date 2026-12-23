@@ -3,14 +3,12 @@ import type { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoic
 import type { InvoicePaymentRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice-payment.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
 import { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 
 type Deps = Readonly<{
   invoicePaymentRepository: InvoicePaymentRepository
   invoiceReceivableAdapter: InvoiceReceivableAdapter
-  isCustomerVersionCurrent: IsCustomerVersionCurrent
 }>
 
 type Props = Readonly<{
@@ -26,6 +24,8 @@ type Props = Readonly<{
   change: { type: "recorded" } | { type: "reallocated" } | { type: "voided" }
   reason: string
   key: string
+  /** 記録の版で、入金した取引先の名称と版が最新か。 */
+  isPayerCurrent: boolean
   /** 記録の版で作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
@@ -46,7 +46,7 @@ export class RecordInvoicePayment {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "journal"])
+    const command = omitKeys(props, ["key", "isPayerCurrent", "journal"])
     const loaded = await this.deps.invoicePaymentRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -72,16 +72,8 @@ export class RecordInvoicePayment {
       return payment
     }
 
-    if (payment.checksCounterparty) {
-      const isPayerCurrent = await this.deps.isCustomerVersionCurrent.execute({
-        id: payment.counterparty.id,
-        revision: payment.counterparty.revision,
-        name: payment.counterparty.name,
-      })
-
-      if (!isPayerCurrent) {
-        return new ConflictError("invoice_payment_counterparty_outdated")
-      }
+    if (payment.checksCounterparty && !props.isPayerCurrent) {
+      return new ConflictError("invoice_payment_counterparty_outdated")
     }
 
     const entry =

@@ -1,4 +1,4 @@
-import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
+import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
@@ -269,7 +269,7 @@ describe("organization edits preserve the version the caller observed", () => {
     }
     expect((await f.mutate("PUT", observed, "intervening")).status).toBe(200)
     const before = await f.state()
-    const validator = new ValidateOrganizationChange(company)
+    const validator = new ValidateOrganizationChangeAdapter(company)
     for (const operation of [UpdateOrganizationUnit, DeleteOrganizationUnit]) {
       const application = new operation(company, {
         organizationWorkforceChangeRepository,

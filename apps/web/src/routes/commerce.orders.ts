@@ -69,9 +69,14 @@ export const POST = factory.createHandlers(
     const recordOrder = new RecordOrder(context, {
       orderRepository: repository,
       approval,
-      readSubmittedQuotation: new ReadSubmittedQuotation(context),
-      isQuotationCurrent: new IsQuotationCurrent(context),
     })
+    const quotation =
+      command.status === "confirmed"
+        ? await new ReadSubmittedQuotation(context).execute({
+            id: command.quotation_id,
+            revision: command.quotation_revision,
+          })
+        : null
     const result = await recordOrder.execute({
       ...command,
       key: key.data,
@@ -79,6 +84,14 @@ export const POST = factory.createHandlers(
       procedure: c.env.SALES_QUOTATION_PROCEDURE,
       at: actor.now,
       isAllocated: await new IsOrderAllocated(context).execute({ id: command.id }),
+      quotation,
+      isQuotationCurrent:
+        quotation !== null &&
+        (await new IsQuotationCurrent(context).execute({
+          id: command.quotation_id,
+          revision: command.quotation_revision,
+          today: actor.now.toISOString().slice(0, 10),
+        })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

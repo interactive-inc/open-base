@@ -31,8 +31,9 @@ async function fixture() {
     kind: "retired" as const,
     employeeCode: "EMPLOYEE-001",
     retirementOn: CalendarDateValue.restore("2030-06-30"),
+    authorizationAssertions: [],
   }
-  return { ...f, command, applyAction: createDirectPersonnelAction(context, []) }
+  return { ...f, command, applyAction: createDirectPersonnelAction(context) }
 }
 
 test("確認済み会社版の変更で人事発令全体を拒否し、同じ確認条件の再送だけを許可する", async () => {

@@ -49,7 +49,8 @@ export const POST = factory.createHandlers(
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
     const actor = await c.var.requireEmployedActor("purchase:write", "purchase:read")
-    if (["requested", "revised", "ordered"].includes(command.change.type)) {
+    const checksReferences = ["requested", "revised", "ordered"].includes(command.change.type)
+    if (checksReferences) {
       requireReadableFeature(c, actor, {
         key: "counterparty",
         message: "counterparty_reference_forbidden",
@@ -67,16 +68,36 @@ export const POST = factory.createHandlers(
     const recordPurchase = new RecordPurchase(context, {
       purchaseRepository: repository,
       approval,
-      isPartyActive: new IsPartyActive(context),
-      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
-      isContractActive: new IsContractActive(context),
     })
+    const today = actor.now.toISOString().slice(0, 10)
     const result = await recordPurchase.execute({
       ...command,
       key: key.data,
       accountId: actor.accountId,
       at: actor.now,
       procedure: c.env.PURCHASE_REQUEST_PROCEDURE,
+      isSupplierActive:
+        checksReferences &&
+        (await new IsPartyActive(context).execute({
+          id: command.counterparty_id,
+          role: "supplier",
+          date: today,
+        })),
+      isSupplierCurrent:
+        checksReferences &&
+        (await new IsCustomerVersionCurrent(context).execute({
+          id: command.counterparty_id,
+          revision: command.counterparty_revision,
+          name: command.counterparty_name,
+        })),
+      isContractActive:
+        checksReferences &&
+        command.contract !== null &&
+        (await new IsContractActive(context).execute({
+          contract: command.contract,
+          counterpartyId: command.counterparty_id,
+          date: today,
+        })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

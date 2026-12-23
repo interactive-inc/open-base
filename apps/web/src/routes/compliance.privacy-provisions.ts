@@ -62,14 +62,18 @@ export const POST = factory.createHandlers(
       "privacy:provision:read",
     )
     const today = c.var.businessDateOf(actor.now.toISOString())
-    const parties = [command.counterparty, ...command.subjects]
+    const personIds = new Set(
+      [command.counterparty, ...command.subjects].flatMap((party) =>
+        party.type === "person" ? [party.person_id] : [],
+      ),
+    )
     if (command.counterparty.type === "organization") {
       requireReadableFeature(c, actor, {
         key: "organization",
         message: "organization_reference_forbidden",
       })
     }
-    if (parties.some((party) => party.type === "person")) {
+    if (personIds.size > 0) {
       requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
     const employees = await Promise.all(
@@ -78,16 +82,21 @@ export const POST = factory.createHandlers(
       ),
     )
     const context = withRevisionAccess(c, actor)
+    const isCounterpartyOrganizationKnown =
+      command.counterparty.type === "organization" &&
+      (await new IsKnownOrganization(context).execute({ id: command.counterparty.organization_id }))
+    const isKnownPerson = new IsKnownPerson(context)
+    const people = await Promise.all([...personIds].map((id) => isKnownPerson.execute({ id })))
     const provisionsRepository = new PrivacyProvisionRepository(context)
     const recordPrivacyProvision = new RecordPrivacyProvision(context, {
       provisionsRepository,
-      isKnownOrganization: new IsKnownOrganization(context),
-      isKnownPerson: new IsKnownPerson(context),
     })
     const result = await recordPrivacyProvision.execute({
       ...command,
       key: key.data,
       today,
+      isCounterpartyOrganizationKnown,
+      arePeopleKnown: people.every((known) => known),
       areSubjectEmployeesKnown: employees.every((known) => known),
     })
     if (result instanceof ApplicationError) {

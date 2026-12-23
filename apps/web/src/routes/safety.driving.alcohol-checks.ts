@@ -91,7 +91,6 @@ export const POST = factory.createHandlers(
     const recordAlcoholCheck = new RecordAlcoholCheck(context, {
       checksRepository: alcoholCheckRepository,
       detectorsRepository: alcoholDetectorRepository,
-      isVehicleRegistered: new IsVehicleRegistered(context),
     })
     const result = await recordAlcoholCheck.execute({
       ...command,
@@ -99,6 +98,9 @@ export const POST = factory.createHandlers(
       today,
       now: actor.now,
       areEmployeesRegistered,
+      isVehicleRegistered: await new IsVehicleRegistered(context).execute({
+        id: command.vehicle_id,
+      }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

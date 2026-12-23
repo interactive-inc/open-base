@@ -2,14 +2,12 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { BudgetEntity } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
 
 type Deps = Readonly<{
   budgetRepository: BudgetRepository
   approval: VerifyApprovedSubmission
-  readJournalAccounts: ReadJournalAccounts
 }>
 
 type Props = Readonly<{
@@ -28,6 +26,8 @@ type Props = Readonly<{
   accountId: string
   procedure: string | undefined
   at: Date
+  /** 明細の科目が全部、取り消していない勘定科目か。 */
+  areAccountsActive: boolean
   /** 組織の単位の今日の版。会社全体の予算か、今日その単位が無ければ null。 */
   organizationUnit: {
     id: string
@@ -54,7 +54,15 @@ export class RecordBudget {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "accountId", "procedure", "at", "organizationUnit"])
+    const command = omitKeys(props, [
+      "key",
+      "accountId",
+      "procedure",
+      "at",
+      "areAccountsActive",
+      "organizationUnit",
+    ])
+
     const loaded = await this.deps.budgetRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -116,18 +124,8 @@ export class RecordBudget {
       return budget
     }
 
-    if (change.type !== "cancelled" && props.lines.length > 0) {
-      const accounts = await this.deps.readJournalAccounts.execute({
-        accountIds: props.lines.map((line) => line.account_id),
-      })
-
-      const active = new Set(
-        accounts.flatMap((account) => (account.status === "active" ? [account.id] : [])),
-      )
-
-      if (!props.lines.every((line) => active.has(line.account_id))) {
-        return new ConflictError("budget_account_unavailable")
-      }
+    if (change.type !== "cancelled" && !props.areAccountsActive) {
+      return new ConflictError("budget_account_unavailable")
     }
 
     return this.deps.budgetRepository.save(budget, props.key)

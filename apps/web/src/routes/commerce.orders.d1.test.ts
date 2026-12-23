@@ -179,10 +179,17 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   })
   expect((await call("commerce/orders", { ...order, agreement: {} })).status).toBe(400)
   const handoff = crypto.randomUUID()
-  expect(
-    (await call(projects, { ...project, allocation: { ...project.allocation, line_number: 2 } }))
-      .status,
-  ).toBe(409)
+  for (const patch of [
+    { allocation: { ...project.allocation, line_number: 2 } },
+    { allocation: { ...project.allocation, order_id: crypto.randomUUID() } },
+    { offering_id: null },
+  ]) {
+    const refused = await call(projects, { ...project, ...patch })
+    expect(refused.status).toBe(409)
+    expect(await refused.text()).toContain(
+      "offering_id" in patch ? "project_allocation_local_only" : "order_reference_invalid",
+    )
+  }
   for (let i = 0; i < 2; i++) {
     expect((await call(projects, project, handoff)).status).toBe(200)
   }

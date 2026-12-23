@@ -1,18 +1,17 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/utils"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
 import type {
   StoredAttachment,
-  StoreEncryptedAttachment,
-} from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
+  StoreEncryptedAttachmentAdapter,
+} from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { AttachmentContentService } from "@open-base/core/system/attachment/domain/services/attachment-content.service"
-import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/lib/attachment-content-scanner"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
 
 const attachmentContentService = new AttachmentContentService()
 
-type Deps = Readonly<{ writer: StoreEncryptedAttachment }>
+type Deps = Readonly<{ writer: StoreEncryptedAttachmentAdapter }>
 
 type Props = Readonly<{
   /** 配備の保存先、鍵、検査器。 */
@@ -63,6 +62,6 @@ export class StoreAttachment {
       return StoreAttachment.toViolationError(violation)
     }
 
-    return this.deps.writer.run(props.storage, omitKeys(props, ["storage"]))
+    return this.deps.writer.execute(props)
   }
 }

@@ -51,7 +51,8 @@ export const POST = factory.createHandlers(
     }
     const actor = await c.var.requireEmployedActor("target:write", "target:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
-    if (command.objective && command.action !== "cancel") {
+    const objective = command.action === "cancel" ? null : (command.objective ?? null)
+    if (objective) {
       requireReadableFeature(c, actor, {
         key: "objective",
         message: "objective_reference_forbidden",
@@ -61,7 +62,6 @@ export const POST = factory.createHandlers(
     const targetRepository = new TargetRepository(context)
     const recordTarget = new RecordTarget(context, {
       targetRepository,
-      isObjectiveVisible: new IsObjectiveVisible(context),
     })
     const scope = command.scope
     const recorder = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
@@ -69,7 +69,6 @@ export const POST = factory.createHandlers(
       ...command,
       key: key.data,
       employeeId: actor.employeeId,
-      organizationUnitId: recorder.organizationUnitId,
       isOrganizationActive:
         scope.kind === "organization" &&
         (await new ReadOrganizationUnits(c).isActiveOn(scope.organization_id, today)),
@@ -83,6 +82,15 @@ export const POST = factory.createHandlers(
         ],
         today,
       ),
+      isObjectiveVisible:
+        objective !== null &&
+        (await new IsObjectiveVisible(context).execute({
+          reference: objective,
+          viewer: {
+            employeeId: actor.employeeId,
+            organizationUnitId: recorder.organizationUnitId,
+          },
+        })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

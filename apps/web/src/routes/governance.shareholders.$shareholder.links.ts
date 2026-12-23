@@ -41,18 +41,26 @@ export const POST = factory.createHandlers(
     }
 
     const context = withRevisionAccess(c, actor)
+    let isSubjectKnown = false
+    if (command.subject?.type === "person") {
+      isSubjectKnown = await new IsKnownPerson(context).execute({ id: command.subject.person_id })
+    }
+    if (command.subject?.type === "organization") {
+      isSubjectKnown = await new IsKnownOrganization(context).execute({
+        id: command.subject.organization_id,
+      })
+    }
     const shareholdersRepository = new ShareholderRepository(context)
     const linksRepository = new ShareholderLinkRepository(context)
     const recordShareholderLink = new RecordShareholderLink(context, {
       shareholdersRepository,
       linksRepository,
-      isKnownPerson: new IsKnownPerson(context),
-      isKnownOrganization: new IsKnownOrganization(context),
     })
     const result = await recordShareholderLink.execute({
       ...command,
       key: key.data,
       decidedByHuman: c.var.resolveOperationPrincipal() === "human",
+      isSubjectKnown,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

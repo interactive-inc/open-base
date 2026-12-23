@@ -16,7 +16,7 @@
 
 ## 他のcontextとの連携
 
-- 消費税は `interface/queries/calculate-journal-tax` が `accounting/tax` の公開操作で借方と貸方ごとに計算し、`domain/services/reconcile-entry-tax.service.ts` が明細と照合する。
+- 消費税は `infrastructure/adapters/journal-tax.adapter` が `accounting/tax` の公開操作で借方と貸方ごとに計算し、`domain/services/reconcile-entry-tax.service.ts` が明細と照合する。
 - 取引先は `external/counterparty` の `is-customer-version-current` で名称と版が最新かを確かめ、古ければ `journal_counterparty_outdated` で断る。
 - 証憑はSystemの添付として確かめ、版の追記と同じバッチで結び付ける。`infrastructure/adapters/journal-evidence.adapter` がSystemの公開操作 `SystemAttachmentEvidence` を直接呼ぶ。
 

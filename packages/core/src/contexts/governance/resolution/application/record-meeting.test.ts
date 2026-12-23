@@ -1,6 +1,5 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
-import { ReadShareholderRevisionsOn } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder-revisions-on"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
 import { expect, test } from "vitest"
@@ -49,21 +48,15 @@ test("出席する取締役と監査役と株主を会議の日の版で固定�
       return frozenOf(command, 4).officers
     },
   })
-  const readShareholderRevisionsOn = repositoryFake(ReadShareholderRevisionsOn, {
-    execute: async (props) => {
-      calls.push({ references: props.ids, on: props.on })
-      return new Map([[shareholderAttendee.shareholder_id, 4]])
-    },
-  })
   const store = meetings()
   expect(
     await new RecordMeeting(unitContext, {
       meetingsRepository: repositoryFake(MeetingRepository, store),
       officerAdapter,
-      readShareholderRevisionsOn,
     }).execute({
       ...command,
       today,
+      shareholderRevisions: new Map([[shareholderAttendee.shareholder_id, 4]]),
       key: "key",
     }),
   ).toEqual({
@@ -79,12 +72,16 @@ test("出席する取締役と監査役と株主を会議の日の版で固定�
         kind: attendee.kind,
       })),
     },
-    {
-      on: "2027-06-25",
-      references: [shareholderAttendee.shareholder_id],
-    },
   ])
   expect(store.saved[0]!.frozen.shareholders[0]!.shareholder_revision).toBe(4)
+  // 会議の日に記載の無い株主がいれば、保存しない。
+  const shareholderNotFound = await new RecordMeeting(unitContext, {
+    meetingsRepository: repositoryFake(MeetingRepository, store),
+    officerAdapter,
+  }).execute({ ...command, today, shareholderRevisions: new Map(), key: "key" })
+  expect(shareholderNotFound).toBeInstanceOf(NotFoundError)
+  expect(shareholderNotFound).toMatchObject({ code: "shareholder_not_found" })
+  expect(store.saved).toHaveLength(1)
 })
 
 test("固定できない相手は保存せずに理由を返し、再送は保存済みの版を返す", async () => {
@@ -99,10 +96,10 @@ test("固定できない相手は保存せずに理由を返し、再送は保�
   const resolutionOfficerNotFound = await new RecordMeeting(unitContext, {
     meetingsRepository: repositoryFake(MeetingRepository, store),
     officerAdapter: missing,
-    readShareholderRevisionsOn: repositoryFake(ReadShareholderRevisionsOn, { execute: never }),
   }).execute({
     ...command,
     today,
+    shareholderRevisions: new Map(),
     key: "key",
   })
   expect(resolutionOfficerNotFound).toBeInstanceOf(NotFoundError)
@@ -113,10 +110,10 @@ test("固定できない相手は保存せずに理由を返し、再送は保�
     await new RecordMeeting(unitContext, {
       meetingsRepository: repositoryFake(MeetingRepository, replayed),
       officerAdapter: repositoryFake(ResolutionOfficerAdapter, { freeze: never }),
-      readShareholderRevisionsOn: repositoryFake(ReadShareholderRevisionsOn, { execute: never }),
     }).execute({
       ...command,
       today,
+      shareholderRevisions: new Map(),
       key: "key",
     }),
   ).toEqual({
@@ -126,8 +123,7 @@ test("固定できない相手は保存せずに理由を返し、再送は保�
   const idempotencyKeyReused = await new RecordMeeting(unitContext, {
     meetingsRepository: repositoryFake(MeetingRepository, replayed),
     officerAdapter: repositoryFake(ResolutionOfficerAdapter, { freeze: never }),
-    readShareholderRevisionsOn: repositoryFake(ReadShareholderRevisionsOn, { execute: never }),
-  }).execute({ ...command, title: "Other", today, key: "key" })
+  }).execute({ ...command, title: "Other", today, shareholderRevisions: new Map(), key: "key" })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
 })

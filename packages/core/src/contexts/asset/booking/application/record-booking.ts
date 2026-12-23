@@ -1,13 +1,11 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { BookingRepository } from "@open-base/core/asset/booking/infrastructure/repositories/booking.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsFacilityAvailable } from "@open-base/core/asset/equipment/interface/queries/is-facility-available"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { BookingEntity } from "@open-base/core/asset/booking/domain/entities/booking.entity"
 
 type Deps = Readonly<{
   bookingRepository: BookingRepository
-  isFacilityAvailable: IsFacilityAvailable
 }>
 
 type Props = Readonly<{
@@ -21,6 +19,8 @@ type Props = Readonly<{
   key: string
   employeeId: string
   now: Date
+  /** 施設があり、予約を受けられる状態か。予約中の版だけに使う。 */
+  isFacilityAvailable: boolean
 }>
 
 /**
@@ -45,14 +45,14 @@ export class RecordBooking {
       const stored = omitKeys(replay.snapshot, ["reserved_by"])
 
       return reserved_by === props.employeeId &&
-        sameJson(stored, omitKeys(props, ["key", "employeeId", "now"]))
+        sameJson(stored, omitKeys(props, ["key", "employeeId", "now", "isFacilityAvailable"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
     const booking = BookingEntity.change(
       original,
-      omitKeys(props, ["key", "employeeId", "now"]),
+      omitKeys(props, ["key", "employeeId", "now", "isFacilityAvailable"]),
       props.employeeId,
       props.now,
     )
@@ -61,10 +61,7 @@ export class RecordBooking {
       return new ConflictError("booking_unavailable")
     }
 
-    if (
-      booking.status === "reserved" &&
-      !(await this.deps.isFacilityAvailable.execute({ id: booking.facilityId }))
-    ) {
+    if (booking.status === "reserved" && !props.isFacilityAvailable) {
       return new ConflictError("booking_facility_unavailable")
     }
 

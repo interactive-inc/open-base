@@ -10,7 +10,7 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { parseExpenseTaxPeriodStart } from "@/api/http/accounting/parse-expense-tax-period-start"
 import { readExpenseJournal } from "@/api/http/accounting/read-expense-journal"
-import { CalculateExpenseTax } from "@open-base/core/accounting/expense/interface/queries/calculate-expense-tax"
+import { ExpenseTaxAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-tax.adapter"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -81,7 +81,8 @@ export const POST = factory.createHandlers(
         message: "tax_reference_forbidden",
       })
     }
-    if (drafting && command.payee.counterparty) {
+    const supplier = drafting ? command.payee.counterparty : null
+    if (supplier) {
       requireReadableFeature(c, actor, {
         key: "counterparty",
         message: "counterparty_reference_forbidden",
@@ -92,9 +93,7 @@ export const POST = factory.createHandlers(
     const recordExpense = new RecordExpense(context, {
       expenseRepository,
       approval: new VerifyRequestApproval(c),
-      calculateExpenseTax: new CalculateExpenseTax(context),
-      isPartyActive: new IsPartyActive(context),
-      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
+      expenseTaxAdapter: new ExpenseTaxAdapter(context),
     })
     const result = await recordExpense.execute({
       ...command,
@@ -106,6 +105,20 @@ export const POST = factory.createHandlers(
       procedure: c.env.EXPENSE_APPROVAL_PROCEDURE,
       at: actor.now,
       taxPeriodStart: parseExpenseTaxPeriodStart(c.env.EXPENSE_TAX_PERIOD_START),
+      isSupplierActive:
+        supplier !== null &&
+        (await new IsPartyActive(context).execute({
+          id: supplier.id,
+          role: "supplier",
+          date: command.spent_on,
+        })),
+      isSupplierCurrent:
+        supplier !== null &&
+        (await new IsCustomerVersionCurrent(context).execute({
+          id: supplier.id,
+          revision: supplier.revision,
+          name: supplier.name,
+        })),
       journal,
     })
     if (result instanceof ApplicationError) {

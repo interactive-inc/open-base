@@ -3,8 +3,6 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
 import { expect, test } from "vitest"
 import { RecordPrivacyProvision } from "@open-base/core/compliance/privacy/application/record-privacy-provision"
-import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import type { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
 import {
   personId,
@@ -25,8 +23,9 @@ test("記録の版は相手と本人を確かめ、計算した保存の期限�
     }),
   }
   const known = {
-    isKnownOrganization: repositoryFake(IsKnownOrganization, { execute: async () => true }),
-    isKnownPerson: repositoryFake(IsKnownPerson, { execute: async () => true }),
+    isCounterpartyOrganizationKnown: true,
+    arePeopleKnown: true,
+    areSubjectEmployeesKnown: true,
   }
   const provision = provisionOf({
     recording_method: "contract",
@@ -35,37 +34,40 @@ test("記録の版は相手と本人を確かめ、計算した保存の期限�
   expect(
     await new RecordPrivacyProvision(unitContext, {
       ...context,
-      ...known,
-    }).execute({ ...provision, today, areSubjectEmployeesKnown: true, key: "key" }),
+    }).execute({ ...provision, today, ...known, key: "key" }),
   ).toEqual({ id: provision.id, revision: 1, retain_until: "2028-04-01" })
   expect(
     failureOf(
       await new RecordPrivacyProvision(unitContext, {
         ...context,
+      }).execute({
+        ...provisionOf(),
+        today,
         ...known,
-        isKnownOrganization: repositoryFake(IsKnownOrganization, { execute: async () => false }),
-      }).execute({ ...provisionOf(), today, areSubjectEmployeesKnown: true, key: "key" }),
+        isCounterpartyOrganizationKnown: false,
+        key: "key",
+      }),
     ),
   ).toEqual([NotFoundError, "organization_not_found"])
   expect(
     failureOf(
       await new RecordPrivacyProvision(unitContext, {
         ...context,
-        ...known,
-        isKnownPerson: repositoryFake(IsKnownPerson, { execute: async () => false }),
       }).execute({
         ...provisionOf({ subjects: [{ type: "person", person_id: personId }] }),
         today,
-        areSubjectEmployeesKnown: true,
+        ...known,
+        arePeopleKnown: false,
         key: "key",
       }),
     ),
   ).toEqual([NotFoundError, "person_not_found"])
   expect(
     failureOf(
-      await new RecordPrivacyProvision(unitContext, { ...context, ...known }).execute({
+      await new RecordPrivacyProvision(unitContext, { ...context }).execute({
         ...provisionOf(),
         today,
+        ...known,
         areSubjectEmployeesKnown: false,
         key: "key",
       }),

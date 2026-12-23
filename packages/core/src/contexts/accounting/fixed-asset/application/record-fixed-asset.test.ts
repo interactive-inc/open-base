@@ -7,7 +7,6 @@ import {
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import { expect, test } from "vitest"
 import { RecordFixedAsset } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset"
-import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
 import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import {
   type FixedAssetSnapshot,
@@ -25,7 +24,7 @@ import {
   snapshotOf,
 } from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
 
-/** 承認と期間の照合が返す文。ユースケースは使わない。 */
+/** 承認の照合が返す文。ユースケースは使わない。 */
 const unusedGuard = fakeWriteEffect({ name: "guard" })
 const recordedAt = "2027-04-20T00:00:00.000Z"
 const unitId = crypto.randomUUID()
@@ -44,6 +43,7 @@ const inputs = {
   at: new Date("2027-04-22T00:00:00.000Z"),
   thresholdYen: 500000,
   isOrganizationUnitActive: true,
+  isDisposalPeriodClosed: false,
   journal: { entryId, accounts },
 }
 
@@ -51,7 +51,6 @@ function fake(state: {
   latest?: FixedAssetSnapshot | null
   replay?: { snapshot: FixedAssetSnapshot; revision: number }
   last?: DepreciationState | null
-  closed?: boolean
   smeUsed?: number
 }) {
   const saved: Array<{
@@ -93,15 +92,6 @@ function fake(state: {
           throw new Error("no payload")
         }
         return { approval: approvalFor(payload, { number: props.number }), guard: unusedGuard }
-      },
-    }),
-    readJournalDateClosure: repositoryFake(ReadJournalDateClosure, {
-      execute: async (props) => {
-        calls.push(`period:${props.date}`)
-        return {
-          closed_periods: state.closed ? [crypto.randomUUID()] : [],
-          guard: unusedGuard,
-        }
       },
     }),
   }
@@ -253,7 +243,7 @@ test("除却と売却の記録は締めていない期間を確かめ、除却�
     id: command.id,
     revision: 3,
   })
-  expect(calls).toEqual([`authorize:9:${requester}:${recordedAt}`, "last", "period:2027-12-10"])
+  expect(calls).toEqual([`authorize:9:${requester}:${recordedAt}`, "last"])
   expect(saved[0]?.asset.disposalResult?.journal_entry).toEqual({
     id: entryId,
     revision: 1,
@@ -267,7 +257,7 @@ test("除却と売却の記録は締めていない期間を確かめ、除却�
 test("締めた期間の除却は記録せず、仕訳の勘定科目が無ければ下書きを作らない", async () => {
   const latest = requested()
   const command = next(latest, { change: { type: "disposed", application_number: 9 } })
-  const closed = fake({ latest, closed: true })
+  const closed = fake({ latest })
   expect(
     await new RecordFixedAsset(unitContext, {
       ...closed.context,
@@ -275,6 +265,7 @@ test("締めた期間の除却は記録せず、仕訳の勘定科目が無け�
     }).execute({
       ...command,
       ...inputs,
+      isDisposalPeriodClosed: true,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_period_closed" })

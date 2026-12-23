@@ -52,7 +52,6 @@ async function setup() {
   return {
     db,
     disclosed,
-    isVehicleRegistered: repositoryFake(IsVehicleRegistered, { execute: async () => true }),
     managers: new DrivingManagerRepository(withRevisionAccess(createContext(context.db), context)),
     detectorsRepository: new AlcoholDetectorRepository(
       withRevisionAccess(createContext(context.db), context),
@@ -125,6 +124,7 @@ test("選任、検知器と点検、酒気帯びの確認、日誌を版で残�
       today,
       now,
       areEmployeesRegistered: true,
+      isVehicleRegistered: true,
     }),
   ).toEqual({
     id: checkOf().id,
@@ -137,6 +137,7 @@ test("選任、検知器と点検、酒気帯びの確認、日誌を版で残�
       today,
       now,
       areEmployeesRegistered: true,
+      isVehicleRegistered: true,
     }),
   ).toEqual(expect.objectContaining({ revision: 1 }))
   expect(
@@ -146,6 +147,7 @@ test("選任、検知器と点検、酒気帯びの確認、日誌を版で残�
       today,
       now,
       isEmployeeRegistered: true,
+      isVehicleRegistered: true,
     }),
   ).toEqual({
     id: logOf().id,
@@ -178,27 +180,26 @@ test("保存した後に従業員と車両が台帳から消えても、同じ�
     today,
     now,
     isEmployeeRegistered: true,
+    isVehicleRegistered: true,
   })
-  const gone = {
-    logsRepository: s.logsRepository,
-    isVehicleRegistered: repositoryFake(IsVehicleRegistered, { execute: async () => false }),
-  }
   expect(
-    await new RecordDrivingLog(createContext(s.db), gone).execute({
+    await new RecordDrivingLog(createContext(s.db), s).execute({
       ...logOf(),
       key,
       today,
       now,
       isEmployeeRegistered: false,
+      isVehicleRegistered: false,
     }),
   ).toEqual({ id: logOf().id, revision: 1 })
   expect(
-    await new RecordDrivingLog(createContext(s.db), gone).execute({
+    await new RecordDrivingLog(createContext(s.db), s).execute({
       ...logOf({ id: crypto.randomUUID() }),
       key: crypto.randomUUID(),
       today,
       now,
       isEmployeeRegistered: false,
+      isVehicleRegistered: false,
     }),
   ).toMatchObject({ constructor: NotFoundError, code: "employee_not_found" })
 })
@@ -206,12 +207,12 @@ test("保存した後に従業員と車両が台帳から消えても、同じ�
 test("台帳に無い車両の運転は残さず、台帳に足した車両の運転を残すと車両は参照中になる", async () => {
   const s = await setup()
   const c = createContext(s.db)
-  const deps = { logsRepository: s.logsRepository, isVehicleRegistered: new IsVehicleRegistered(c) }
-  const drive = () =>
-    new RecordDrivingLog(c, deps).execute({
+  const drive = async () =>
+    new RecordDrivingLog(c, s).execute({
       ...logOf(),
       key: crypto.randomUUID(),
       isEmployeeRegistered: true,
+      isVehicleRegistered: await new IsVehicleRegistered(c).execute({ id: vehicleId }),
       today,
       now,
     })
@@ -238,6 +239,7 @@ test("読んだ版が保存の前に変わっていれば、訂正を取り消�
     today,
     now,
     areEmployeesRegistered: true,
+    isVehicleRegistered: true,
   })
   const stale = {
     detectorsRepository: s.detectorsRepository,
@@ -252,6 +254,7 @@ test("読んだ版が保存の前に変わっていれば、訂正を取り消�
             today,
             now,
             areEmployeesRegistered: true,
+            isVehicleRegistered: true,
           })
           return loaded
         },
@@ -260,15 +263,13 @@ test("読んだ版が保存の前に変わっていれば、訂正を取り消�
     ),
   }
   expect(
-    await new RecordAlcoholCheck(createContext(s.db), {
-      ...stale,
-      isVehicleRegistered: s.isVehicleRegistered,
-    }).execute({
+    await new RecordAlcoholCheck(createContext(s.db), stale).execute({
       ...checkOf({ expected_revision: 1, instruction: "Rest.", reason: "Added." }),
       key: crypto.randomUUID(),
       today,
       now,
       areEmployeesRegistered: true,
+      isVehicleRegistered: true,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "catalog_write_conflict" })
 })

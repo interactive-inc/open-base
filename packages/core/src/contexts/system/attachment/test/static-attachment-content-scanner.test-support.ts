@@ -2,7 +2,7 @@ import type {
   AttachmentContentScanInput,
   AttachmentContentScanResult,
   AttachmentContentScanner,
-} from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
+} from "@open-base/core/system/attachment/lib/attachment-content-scanner"
 
 /**
  * 決めた結果を返すだけの試験用の検査器。内容を検査しないので配布物に含めず、配備の検査器にしない。

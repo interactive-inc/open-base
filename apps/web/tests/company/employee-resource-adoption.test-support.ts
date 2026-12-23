@@ -5,7 +5,7 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { Hono } from "hono"
 import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -129,13 +129,11 @@ export async function createEmployeeAdoptionFixture(
     if (employeeRevision === null || organizationRevision === null) {
       throw new Error("missing lifecycle revision")
     }
-    return createDirectPersonnelAction(
-      {
-        env: { ...environment, NOW: clock.now.toISOString() },
-        var: { ...createContext(database, () => clock.now).var, auditContext: audit },
-      },
-      [],
-    ).execute({
+    return createDirectPersonnelAction({
+      env: { ...environment, NOW: clock.now.toISOString() },
+      var: { ...createContext(database, () => clock.now).var, auditContext: audit },
+    }).execute({
+      authorizationAssertions: [],
       session: {
         accountId: zAccountId.parse(actor.accountId),
         employeeId: adoptionEmployeeId,

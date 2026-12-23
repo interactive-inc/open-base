@@ -1,5 +1,4 @@
 import { ConflictError, NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
-import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import {
   fakeWriteEffect,
@@ -35,6 +34,7 @@ const execution = {
   decidedByHuman: true,
   accountId: "account",
   procedure: "privacy-request-approval",
+  isRequesterPersonKnown: true,
   isRequesterEmployeeKnown: true,
 }
 
@@ -42,7 +42,6 @@ function fake(
   input: {
     state?: PrivacyRequestState
     replay?: { snapshot: Readonly<PrivacyRequestValue>; revision: number }
-    known?: boolean
     refusal?: ConflictError | UnavailableError
   } = {},
 ) {
@@ -58,7 +57,6 @@ function fake(
     }),
   }
   const dependencies = {
-    isKnownPerson: repositoryFake(IsKnownPerson, { execute: async () => input.known ?? true }),
     approval: repositoryFake(VerifyApprovedSubmission, {
       execute: async (props) => {
         const number = props.number
@@ -96,13 +94,13 @@ test("最初の版は請求者を確かめてから保存する", async () => {
     revision: 1,
   })
   expect(saved).toHaveLength(1)
-  const missing = fake({ known: false })
+  const missing = fake()
   expect(
     failureOf(
       await new RecordPrivacyRequest(unitContext, {
         ...missing.context,
         ...missing.dependencies,
-      }).execute({ ...execution, ...request, key: "key" }),
+      }).execute({ ...execution, ...request, isRequesterPersonKnown: false, key: "key" }),
     ),
   ).toEqual([NotFoundError, "person_not_found"])
   expect(missing.saved).toEqual([])

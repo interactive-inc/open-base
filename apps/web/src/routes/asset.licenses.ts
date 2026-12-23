@@ -67,18 +67,25 @@ export const POST = factory.createHandlers(
     }
 
     const context = withRevisionAccess(c, actor)
+    const isContractActive =
+      command.contract !== null &&
+      command.action !== "end" &&
+      (await new IsContractActive(context).execute({
+        contract: command.contract,
+        counterpartyId: command.contract.counterparty_id,
+        date: today,
+      }))
     const licenseRepository = new LicenseRepository(context)
     const licenseAssignmentRepository = new LicenseAssignmentRepository(context)
     const recordLicense = new RecordLicense(context, {
       licenseRepository,
       licenseAssignmentRepository,
-      isContractActive: new IsContractActive(context),
     })
     const result = await recordLicense.execute({
       ...command,
       key: key.data,
-      today,
       isOwnerActive: await c.var.employees.allActiveOn([command.owner_id], today),
+      isContractActive,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

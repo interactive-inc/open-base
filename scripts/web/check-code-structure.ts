@@ -316,20 +316,14 @@ export function inspectInterfaceRoot(files: readonly string[]): StructureViolati
     }))
 }
 
-/** 添付の消去の申請のようにWebの合成を呼び返す、業務に残した接続点。増やさない。 */
-const COMPOSED_PORTS = ["/compliance/privacy/interface/ports/privacy-record-owners.ts"]
-
 /** 業務の間に、一つしか実装の無い型を挟ませない。規則は packages/core/src/contexts/README.md に書く。 */
 export function inspectBusinessPorts(files: readonly string[]): StructureViolation[] {
   return files
-    .filter((file) => {
-      const path = file.replaceAll("\\", "/")
-
-      return (
-        /\/contexts\/(?!system\/|company\/)[^/]+\/[^/]+\/interface\/ports\//.test(path) &&
-        !COMPOSED_PORTS.some((port) => path.endsWith(port))
-      )
-    })
+    .filter((file) =>
+      /\/contexts\/(?!system\/|company\/)[^/]+\/[^/]+\/interface\/ports\//.test(
+        file.replaceAll("\\", "/"),
+      ),
+    )
     .map((file) => ({
       file,
       reason:

@@ -2,8 +2,6 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import type { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsQuotationCurrent } from "@open-base/core/commerce/quotation/interface/queries/is-quotation-current"
-import type { ReadSubmittedQuotation } from "@open-base/core/commerce/quotation/interface/queries/read-submitted-quotation"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
 import { ApprovalProcedureValue } from "@open-base/core/commerce/order/domain/values/approval-procedure.value"
 import { ApprovedQuotationValue } from "@open-base/core/commerce/order/domain/values/approved-quotation.value"
@@ -12,8 +10,6 @@ import { OrderChangeValue } from "@open-base/core/commerce/order/domain/values/o
 type Deps = Readonly<{
   orderRepository: OrderRepository
   approval: VerifyApprovedSubmission
-  readSubmittedQuotation: ReadSubmittedQuotation
-  isQuotationCurrent: IsQuotationCurrent
 }>
 
 type Props = Readonly<{
@@ -30,6 +26,20 @@ type Props = Readonly<{
   procedure: string | undefined
   /** 取り消していない案件に割り当てているか。案件は受注を参照する側なので、入口が読んで渡す。 */
   isAllocated: boolean
+  /** 指定の版で提出した見積の本文と、提出した人と時刻。提出した版が無いか、取消なら null。 */
+  quotation: Readonly<{
+    payload: Readonly<{
+      quotation_id: string
+      quotation_revision: number
+      quotation_terms: string
+      currency: string
+      total_minor: number
+    }>
+    submittedBy: string
+    submittedAt: string
+  }> | null
+  /** 見積の版が期限内の最新で、取引先、商談、商品も変わっていないか。取消では使わない。 */
+  isQuotationCurrent: boolean
   at: Date
 }>
 
@@ -83,27 +93,16 @@ export class RecordOrder {
       return new UnavailableError("order_approval_unavailable")
     }
 
-    const quotation = await this.deps.readSubmittedQuotation.execute({
-      id: change.quotationId,
-      revision: change.quotationRevision,
-    })
-
-    if (!quotation) {
+    if (!props.quotation) {
       return new ConflictError("order_approval_invalid")
     }
 
-    const isQuotationCurrent = await this.deps.isQuotationCurrent.execute({
-      id: change.quotationId,
-      revision: change.quotationRevision,
-      today: props.at.toISOString().slice(0, 10),
-    })
-
-    if (!isQuotationCurrent) {
+    if (!props.isQuotationCurrent) {
       return new ConflictError("order_quotation_outdated")
     }
 
     const procedure = new ApprovalProcedureValue({ configured: props.procedure }).forCurrency(
-      quotation.payload.currency,
+      props.quotation.payload.currency,
     )
 
     if (!procedure) {
@@ -112,8 +111,8 @@ export class RecordOrder {
 
     const authorization = await this.deps.approval.execute({
       number: change.applicationNumber,
-      author: quotation.submittedBy,
-      submittedAt: quotation.submittedAt,
+      author: props.quotation.submittedBy,
+      submittedAt: props.quotation.submittedAt,
       accountId: props.accountId,
       procedure,
       at: props.at,
@@ -129,7 +128,10 @@ export class RecordOrder {
 
     const order = OrderEntity.confirm(
       change,
-      new ApprovedQuotationValue({ approval: authorization.approval, payload: quotation.payload }),
+      new ApprovedQuotationValue({
+        approval: authorization.approval,
+        payload: props.quotation.payload,
+      }),
     )
 
     if (!order) {

@@ -3,6 +3,7 @@ import { HireEmployee } from "@open-base/core/company/personnel/application/hire
 import { EmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-registration.adapter"
 import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
+import { FindCompletedEmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-completed-employee-registration.adapter"
 import { InitialAccountProfile } from "@open-base/core/company/profile/interface/operations/initial-account-profile"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { SystemAccountProvisioning } from "@open-base/core/system/authorization/interface/operations/system-account-provisioning"
@@ -16,6 +17,7 @@ export function openEmployeeHire(c: Context, now: Date): HireEmployee {
   }
 
   return new HireEmployee(c, {
+    completedRegistration: new FindCompletedEmployeeRegistrationAdapter(c),
     employees: new CompanyEmployeeDirectory(execution),
     completion: new PersonnelActionCompletionAdapter(execution),
     persistence: new PersonnelActionPersistenceAdapter(execution),

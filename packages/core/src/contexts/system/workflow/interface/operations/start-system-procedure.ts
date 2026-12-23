@@ -13,7 +13,7 @@ import { createProposalId } from "@open-base/core/system/workflow/lib/proposal-i
 import type { SystemCaseReference } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 import { createSystemCaseId } from "@open-base/core/system/workflow/lib/system-case"
-import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/lib/system-workflow-writer"
 
 const decisionTaskService = new DecisionTaskService()
 

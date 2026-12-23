@@ -53,7 +53,10 @@ export const POST = factory.createHandlers(
     const actor = await c.var.requireEmployedActor("resolution:write", "resolution:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
 
-    if (command.attendees.some((it) => it.kind === "shareholder")) {
+    const shareholderIds = command.attendees.flatMap((it) =>
+      it.kind === "shareholder" ? [it.shareholder_id] : [],
+    )
+    if (shareholderIds.length > 0) {
       requireReadableFeature(c, actor, {
         key: "shareholder",
         message: "shareholder_reference_forbidden",
@@ -61,14 +64,22 @@ export const POST = factory.createHandlers(
     }
 
     const context = withRevisionAccess(c, actor)
+    const shareholderRevisions = await new ReadShareholderRevisionsOn(context).execute({
+      ids: shareholderIds,
+      on: command.held_on,
+    })
     const officerAdapter = new ResolutionOfficerAdapter(context)
     const meetingsRepository = new MeetingRepository(context)
     const recordMeeting = new RecordMeeting(context, {
       meetingsRepository,
       officerAdapter,
-      readShareholderRevisionsOn: new ReadShareholderRevisionsOn(context),
     })
-    const result = await recordMeeting.execute({ ...command, key: key.data, today })
+    const result = await recordMeeting.execute({
+      ...command,
+      key: key.data,
+      today,
+      shareholderRevisions,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

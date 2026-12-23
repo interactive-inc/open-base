@@ -198,6 +198,12 @@ test("相手が台帳にいなくても受け付け、名前は受け取った�
   expect(
     await failure(
       root,
+      inquiryOf(at, { requester: { type: "organization", organization_id: crypto.randomUUID() } }),
+    ),
+  ).toMatchObject({ status: 404, message: "organization_not_found" })
+  expect(
+    await failure(
+      root,
       inquiryOf(at, { requester: { type: "employee", employee_id: crypto.randomUUID() } }),
     ),
   ).toMatchObject({ status: 404, message: "employee_not_found" })
@@ -451,6 +457,15 @@ test("台帳にいない相手の結び付けは提案から始め、確定は�
   expect(
     await failure(links, linkOf({ type: "organization", organization_id: crypto.randomUUID() })),
   ).toMatchObject({ status: 404, message: "organization_not_found" })
+  expect(
+    await failure(
+      links,
+      linkOf(
+        { type: "person", person_id: crypto.randomUUID() },
+        { basis: "human_confirmed", evidence: "reply" },
+      ),
+    ),
+  ).toMatchObject({ status: 404, message: "person_not_found" })
   const byPerson = linkOf(
     { type: "person", person_id: person.id },
     { basis: "human_confirmed", evidence: "reply", reason: "Confirmed by reply" },

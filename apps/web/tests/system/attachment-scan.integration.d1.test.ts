@@ -1,4 +1,4 @@
-import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
+import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -12,11 +12,11 @@ import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrast
 import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 import { StaticAttachmentContentScannerAdapter } from "@open-base/core/system/attachment/test/static-attachment-content-scanner.test-support"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
 import type {
   AttachmentContentScanner,
   SystemAttachmentScanContext,
-} from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
+} from "@open-base/core/system/attachment/lib/attachment-content-scanner"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import * as attachmentTables from "@open-base/core/database/schema/system/attachment"
 import * as coreTables from "@open-base/core/database/schema/system/identity/system-core"
@@ -54,7 +54,7 @@ async function store(
   context: Context & SystemAttachmentStorageContext & SystemAttachmentScanContext,
 ) {
   const stored = await new StoreAttachment(context, {
-    writer: new StoreEncryptedAttachment(context),
+    writer: new StoreEncryptedAttachmentAdapter(context),
   }).execute({
     storage: context,
     ownerAccountId,
@@ -260,7 +260,7 @@ describe("添付の内容の検査", () => {
   test("設定が true と false 以外なら預からない", async () => {
     const context = await createAttachmentContext({ notConfigured: "yes" })
     const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachment(context),
+      writer: new StoreEncryptedAttachmentAdapter(context),
     }).execute({
       storage: context,
       ownerAccountId,

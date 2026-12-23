@@ -1,5 +1,5 @@
-import { OpenAuthorizedPreservations } from "@open-base/core/system/attachment/interface/operations/open-authorized-preservations"
-import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
+import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
+import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
@@ -111,7 +111,7 @@ async function createFixture() {
 
   const store = async (fileName: string) => {
     const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachment(context),
+      writer: new StoreEncryptedAttachmentAdapter(context),
     }).execute({
       storage: context,
       ownerAccountId: subjectAccountId,
@@ -250,7 +250,7 @@ async function createFixture() {
   const preserve = async (attachmentId: string) => {
     const current = await row(attachmentId)
     const created = await new CreateAttachmentPreservation(context, {
-      preservations: new OpenAuthorizedPreservations(context, { assertions: [] }),
+      preservations: new AttachmentPreservationRepository(context),
     }).execute({
       id: crypto.randomUUID(),
       attachmentId,
@@ -259,6 +259,7 @@ async function createFixture() {
       retainUntil: null,
       reason: "訴訟対応のため保全",
       actorAccountId: rootAccountId,
+      authorization: { assertions: [] },
       now,
     })
     if (created instanceof Error) {

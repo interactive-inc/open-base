@@ -4,12 +4,9 @@ import {
   repositoryFake,
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
-import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
-import { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
 import { JournalEntryRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-entry.repository"
 import { expect, test } from "vitest"
-import { CalculateJournalTax } from "@open-base/core/accounting/journal/interface/queries/calculate-journal-tax"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
+import { JournalEntryReferenceAdapter } from "@open-base/core/accounting/journal/infrastructure/adapters/journal-entry-reference.adapter"
 import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { RecordJournalEntry } from "@open-base/core/accounting/journal/application/record-journal-entry"
 import {
@@ -17,7 +14,6 @@ import {
   JournalEntryEntity,
 } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import type { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
-import type { JournalPeriodSnapshot } from "@open-base/core/accounting/journal/domain/entities/journal-period.entity"
 import {
   approvalFor,
   approver,
@@ -33,17 +29,16 @@ const inputs = {
   accountId: preparer,
   procedure: "journal_review@1",
   at: new Date("2027-04-12T00:00:00Z"),
+  isCounterpartyCurrent: true,
 }
 
 function fake(
   state: {
     replay?: { snapshot: JournalEntrySnapshot; revision: number }
     latest?: JournalEntrySnapshot
-    periods?: JournalPeriodSnapshot[]
   } = {},
 ) {
   const saved: { entry: JournalEntryEntity }[] = []
-  const reads: string[] = []
   const store = {
     journalEntryRepository: repositoryFake(JournalEntryRepository, {
       load: async () => ({
@@ -51,36 +46,20 @@ function fake(
         latest: state.latest ?? null,
         recordedAt: state.latest ? recordedAt : null,
       }),
-      findCorrectionTarget: async () => {
-        reads.push("correction")
-        return null
-      },
       save: async (entry: JournalEntryEntity) => {
         saved.push({ entry })
         return { id: entry.id, revision: entry.expectedRevision + 1 }
       },
     }),
-    journalAccountRepository: repositoryFake(JournalAccountRepository, {
-      findActiveByCodes: async (codes: readonly string[]) => {
-        reads.push("accounts")
-        return chart.filter((account) => codes.includes(account.code))
-      },
-    }),
-    journalPeriodRepository: repositoryFake(JournalPeriodRepository, {
-      findOverlapping: async () => {
-        reads.push("periods")
-        return state.periods ?? []
-      },
-    }),
   }
-  return { store, saved, reads }
+  return { store, saved }
 }
 
 function preparation(
   state: {
     tax?: ConflictError
     approval?: ReturnType<typeof approvalFor>
-    outdated?: boolean
+    closed?: boolean
   } = {},
 ) {
   const calls: unknown[][] = []
@@ -94,16 +73,17 @@ function preparation(
         return { approval: state.approval, guard: unusedGuard }
       },
     }),
-    calculateJournalTax: repositoryFake(CalculateJournalTax, {
-      execute: async () => {
-        calls.push(["tax"])
-        return state.tax ?? null
-      },
-    }),
-    isCustomerVersionCurrent: repositoryFake(IsCustomerVersionCurrent, {
+    journalEntryReferenceAdapter: repositoryFake(JournalEntryReferenceAdapter, {
       execute: async (props) => {
-        calls.push(["counterparty", props.id])
-        return !state.outdated
+        calls.push(["reference", props.entry.change.type])
+        return (
+          state.tax ?? {
+            tax: null,
+            accounts: chart,
+            closed: state.closed ?? false,
+            original: null,
+          }
+        )
       },
     }),
   }
@@ -135,8 +115,8 @@ function postingOf(draft: JournalEntrySnapshot): Readonly<EntryChangeValue> {
   }
 }
 
-test("下書きは税額と取引先の版を確かめて保存し、承認を読まない", async () => {
-  const { store, saved, reads } = fake()
+test("下書きは税額と勘定科目を読んで保存し、承認を読まない", async () => {
+  const { store, saved } = fake()
   const { prepare, calls } = preparation()
   const command = draftOf({ counterparty: { id: crypto.randomUUID(), revision: 1, name: "Buyer" } })
   expect(
@@ -149,8 +129,7 @@ test("下書きは税額と取引先の版を確かめて保存し、承認を�
     id: command.id,
     revision: 1,
   })
-  expect(calls).toEqual([["tax"], ["counterparty", command.counterparty?.id]])
-  expect(reads).toEqual(["accounts"])
+  expect(calls).toEqual([["reference", "drafted"]])
   expect(saved).toHaveLength(1)
 })
 
@@ -160,8 +139,13 @@ test("取引先の名称か版が古い下書きは保存しない", async () =>
   expect(
     await new RecordJournalEntry(unitContext, {
       ...outdated.store,
-      ...preparation({ outdated: true }).prepare,
-    }).execute({ ...draftOf({ counterparty }), ...inputs, key: crypto.randomUUID() }),
+      ...preparation().prepare,
+    }).execute({
+      ...draftOf({ counterparty }),
+      ...inputs,
+      isCounterpartyCurrent: false,
+      key: crypto.randomUUID(),
+    }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_counterparty_outdated" })
   expect(outdated.saved).toEqual([])
 })
@@ -195,7 +179,7 @@ test("再送は保存せずに同じ版を返し、内容が違えば冪等キ�
 
 test("古い版を前提にした変更は外部の確認より先に競合として拒否する", async () => {
   const draft = draftSnapshot()
-  const { store, saved, reads } = fake({ latest: draft })
+  const { store, saved } = fake({ latest: draft })
   const { prepare, calls } = preparation()
   const stale = { ...JournalEntryEntity.commandOf(draft), change: { type: "revised" as const } }
   expect(
@@ -205,7 +189,7 @@ test("古い版を前提にした変更は外部の確認より先に競合と�
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_entry_revision_conflict" })
-  expect([saved, reads, calls]).toEqual([[], [], []])
+  expect([saved, calls]).toEqual([[], []])
 })
 
 test("税額を計算できない下書きは保存しない", async () => {
@@ -225,7 +209,7 @@ test("税額を計算できない下書きは保存しない", async () => {
 
 test("計上は下書きを記録した人と時刻で承認を確かめる", async () => {
   const draft = draftSnapshot()
-  const { store, saved, reads } = fake({ latest: draft })
+  const { store, saved } = fake({ latest: draft })
   const { prepare, calls } = preparation({
     approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!),
   })
@@ -240,8 +224,10 @@ test("計上は下書きを記録した人と時刻で承認を確かめる", as
     id: draft.id,
     revision: 2,
   })
-  expect(calls).toEqual([["authorize", 7, preparer, recordedAt]])
-  expect(reads).toEqual(["accounts", "periods"])
+  expect(calls).toEqual([
+    ["authorize", 7, preparer, recordedAt],
+    ["reference", "posted"],
+  ])
   expect(saved[0]!.entry.toSnapshot()).toMatchObject({
     status: "posted",
     prepared_by: preparer,
@@ -250,9 +236,9 @@ test("計上は下書きを記録した人と時刻で承認を確かめる", as
 
 test("締めた期間の日付の仕訳は計上しない", async () => {
   const draft = draftSnapshot()
-  const closed = { status: "closed" } as JournalPeriodSnapshot
-  const { store, saved } = fake({ latest: draft, periods: [closed] })
+  const { store, saved } = fake({ latest: draft })
   const { prepare } = preparation({
+    closed: true,
     approval: approvalFor(JournalEntryEntity.approvalPayloadOf(draft)!),
   })
   expect(
@@ -265,9 +251,9 @@ test("締めた期間の日付の仕訳は計上しない", async () => {
   expect(saved).toEqual([])
 })
 
-test("取消の下書きは科目、税額、元の仕訳を読まずに保存する", async () => {
+test("下書きの取消は承認を読まずに保存する", async () => {
   const draft = draftSnapshot()
-  const { store, saved, reads } = fake({ latest: draft })
+  const { store, saved } = fake({ latest: draft })
   const { prepare, calls } = preparation()
   const discard: Readonly<EntryChangeValue> = {
     ...JournalEntryEntity.commandOf(draft),
@@ -285,12 +271,12 @@ test("取消の下書きは科目、税額、元の仕訳を読まずに保存�
     id: draft.id,
     revision: 2,
   })
-  expect([reads, calls]).toEqual([[], []])
+  expect(calls).toEqual([["reference", "discarded"]])
   expect(saved).toHaveLength(1)
 })
 
 test("訂正の仕訳は元の仕訳が見つからなければ拒否する", async () => {
-  const { store, saved, reads } = fake()
+  const { store, saved } = fake()
   const { prepare } = preparation()
   const reversal = draftOf({ corrects: { entry_id: crypto.randomUUID(), kind: "reversal" } })
   expect(
@@ -300,6 +286,5 @@ test("訂正の仕訳は元の仕訳が見つからなければ拒否する", as
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "journal_correction_invalid" })
-  expect(reads).toEqual(["accounts", "correction"])
   expect(saved).toEqual([])
 })

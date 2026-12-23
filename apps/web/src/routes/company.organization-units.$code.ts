@@ -1,4 +1,4 @@
-import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
+import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import { DeleteOrganizationUnit } from "@open-base/core/company/organization/application/delete-organization-unit"
 import { UpdateOrganizationUnit } from "@open-base/core/company/organization/application/update-organization-unit"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
@@ -123,7 +123,7 @@ export const PUT = companyFactory.createHandlers(
     }
     const body = context.req.valid("json")
     const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
-    const validator = new ValidateOrganizationChange(company)
+    const validator = new ValidateOrganizationChangeAdapter(company)
     const updateOrganizationUnit = new UpdateOrganizationUnit(company, {
       organizationWorkforceChangeRepository,
       validator,
@@ -197,7 +197,7 @@ export const DELETE = companyFactory.createHandlers(
     }
     const body = context.req.valid("json")
     const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
-    const validator = new ValidateOrganizationChange(company)
+    const validator = new ValidateOrganizationChangeAdapter(company)
     const deleteOrganizationUnit = new DeleteOrganizationUnit(company, {
       organizationWorkforceChangeRepository,
       validator,

@@ -9,7 +9,7 @@ import type {
   SystemWorkflowDecisionPersistence,
   SystemWorkflowDecisionResult,
   SystemWorkflowWriter,
-} from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
+} from "@open-base/core/system/workflow/lib/system-workflow-writer"
 
 type DecisionStateRow = Readonly<{
   case_status: "pending" | "approved" | "rejected" | "returned"

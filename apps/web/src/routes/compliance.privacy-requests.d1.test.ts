@@ -1,4 +1,4 @@
-import { OpenAuthorizedPreservations } from "@open-base/core/system/attachment/interface/operations/open-authorized-preservations"
+import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
@@ -555,7 +555,7 @@ test("訂正は持ち主の業務で直した版を参照し、無い版は断�
 })
 
 test("提供の記録は作成の方法から保存期限を決め、規則に合わない記録と向きの変更を断る", async () => {
-  const { db, failure, ok, today, person } = await setup()
+  const { db, failure, ok, today, person } = await setup([...everything, "organization:read"])
   const personId = await person()
   const base = {
     expected_revision: 0,
@@ -582,6 +582,22 @@ test("提供の記録は作成の方法から保存期限を決め、規則に�
   expect((await ok<Saved>(provisions, contract)).retain_until).toBe(addYears(today, 1))
   const bulk = save({ recording_method: "bulk" })
   expect((await ok<Saved>(provisions, bulk)).retain_until).toBe(addYears(today, 3))
+  // 台帳を指す相手と本人は、記録されていなければ理由ごとの符号で断る。
+  const unknownPerson = { type: "person", person_id: crypto.randomUUID() }
+  const unknownOrganization = { type: "organization", organization_id: crypto.randomUUID() }
+  expect(await failure(provisions, save({ counterparty: unknownOrganization }))).toEqual({
+    status: 404,
+    message: "organization_not_found",
+  })
+  for (const extra of [
+    { counterparty: unknownPerson },
+    { subjects: [...base.subjects, unknownPerson] },
+  ]) {
+    expect(await failure(provisions, save(extra))).toEqual({
+      status: 404,
+      message: "person_not_found",
+    })
+  }
   expect((await failure(provisions, save({ recording_method: "contract" }))).status).toBe(409)
   expect((await failure(provisions, save({ last_provided_on: "2999-01-01" }))).status).toBe(409)
   expect((await failure(provisions, save({ direction: "received" }))).status).toBe(409)
@@ -742,6 +758,22 @@ test("株主名簿の記載は請求者の人物に結び付いたものだけ�
     enabled,
   })
   expect(after.shareholder).toMatchObject({ name: "Alex Example", revision: 1 })
+
+  // 結び付けだけがあって記載を読めなければ、書き出さずに止める。
+  await db.prepare("DROP TRIGGER shareholder_link_known").run()
+  const lost = crypto.randomUUID()
+  await db
+    .prepare(
+      `INSERT INTO shareholder_link_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json)
+        SELECT ?1,revision,actor_account_id,request_id,?2,recorded_at,json_set(snapshot_json,'$.id',?1,'$.shareholder_id',?1)
+        FROM shareholder_link_revisions WHERE record_id=?3`,
+    )
+    .bind(lost, crypto.randomUUID(), entry.id)
+    .run()
+  expect(await failure(path, disclose(), { enabled })).toEqual({
+    status: 503,
+    message: "shareholder_register_unavailable",
+  })
 })
 
 test("従業員の添付がすべて保全されていれば、消去の申請を作らずに保全を理由として残す", async () => {
@@ -758,7 +790,7 @@ test("従業員の添付がすべて保全されていれば、消去の申請�
     .bind(attachmentId, employee.accountId, `att/${attachmentId}`, "a".repeat(64))
     .run()
   const preserved = await new CreateAttachmentPreservation(createContext(db), {
-    preservations: new OpenAuthorizedPreservations(createContext(db), { assertions: [] }),
+    preservations: new AttachmentPreservationRepository(createContext(db)),
   }).execute({
     id: crypto.randomUUID(),
     attachmentId,
@@ -767,6 +799,7 @@ test("従業員の添付がすべて保全されていれば、消去の申請�
     retainUntil: null,
     reason: "Kept for a pending dispute",
     actorAccountId: fixture.people[0]!.accountId,
+    authorization: { assertions: [] },
     now: new Date(),
   })
   expect(preserved).not.toBeInstanceOf(Error)

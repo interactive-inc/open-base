@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type {
   SystemWorkflowDecisionResult,
   SystemWorkflowWriter,
-} from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
+} from "@open-base/core/system/workflow/lib/system-workflow-writer"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import type { AccountId } from "@open-base/core/system/identity/lib/account-id"

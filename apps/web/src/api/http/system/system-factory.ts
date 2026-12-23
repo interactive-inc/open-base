@@ -1,4 +1,4 @@
-import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
+import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/lib/attachment-content-scanner"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type {
   SystemAuthorizationContext,
@@ -11,7 +11,7 @@ import type {
   SystemPasswordCredentialResetContext,
   SystemRequestAuditContext,
   SystemSessionConfigurationContext,
-} from "@open-base/core/system/identity/interface/ports/system-context"
+} from "@open-base/core/system/identity/lib/system-context"
 import { createFactory } from "hono/factory"
 
 type SystemInterfaceContext = Context &

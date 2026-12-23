@@ -1,7 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { IsOrderConfirmed } from "@open-base/core/commerce/order/interface/queries/is-order-confirmed"
-import { IsPurchaseReceived } from "@open-base/core/commerce/purchase/interface/queries/is-purchase-received"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
@@ -39,6 +37,9 @@ type InventoryEntryFilter = Readonly<{
   location_id?: string
 }>
 
+/** 入口が読んだ会社の今日と、購買と受注の状態。 */
+const facts = { today, isPurchaseReceived: true, isOrderConfirmed: true }
+
 function fake(
   ledger: ReturnType<typeof ledgerOf>,
   state: {
@@ -47,19 +48,11 @@ function fake(
       revision: number
     }
     existing?: ReturnType<typeof InventoryMovementRepository.revisionOf>
-    purchaseReceived?: boolean
-    orderConfirmed?: boolean
   } = {},
 ) {
   const saved: Array<{ movement: InventoryMovementEntity; entryCount: number }> = []
   const reads: InventoryEntryFilter[] = []
   const context = {
-    isPurchaseReceived: repositoryFake(IsPurchaseReceived, {
-      execute: async () => state.purchaseReceived ?? true,
-    }),
-    isOrderConfirmed: repositoryFake(IsOrderConfirmed, {
-      execute: async () => state.orderConfirmed ?? true,
-    }),
     inventoryMovementRepository: repositoryFake(InventoryMovementRepository, {
       load: async () => ({ replay: state.replay ?? null, existing: state.existing ?? null }),
       save: async (movement: InventoryMovementEntity, _key: string, entryCount: number) => {
@@ -96,7 +89,7 @@ test("触れる品目と置き場の組の増減を読み、読んだ数を保�
   const issue = issueOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 5 }])
   expect(
     await new RecordInventoryMovement(unitContext, context).execute({
-      today,
+      ...facts,
       ...issue,
       key: "key",
     }),
@@ -113,7 +106,7 @@ test("同じ冪等キーの再送は記録済みの入出庫を返し、内容�
   const replayed = fake(ledger, { replay: { snapshot: receipt, revision: 1 } })
   expect(
     await new RecordInventoryMovement(unitContext, replayed.context).execute({
-      today,
+      ...facts,
       ...receipt,
       key: "key",
     }),
@@ -123,7 +116,7 @@ test("同じ冪等キーの再送は記録済みの入出庫を返し、内容�
   })
   expectFailure(
     await new RecordInventoryMovement(unitContext, replayed.context).execute({
-      today,
+      ...facts,
       ...receipt,
       reason: "Other",
       key: "key",
@@ -134,7 +127,7 @@ test("同じ冪等キーの再送は記録済みの入出庫を返し、内容�
   const existing = fake(ledger, { existing: receipt })
   expectFailure(
     await new RecordInventoryMovement(unitContext, existing.context).execute({
-      today,
+      ...facts,
       ...receipt,
       key: "other",
     }),
@@ -150,7 +143,7 @@ test("負の在庫になる出庫は保存しない", async () => {
   const { context, saved } = fake(ledgerOf({ items: [item], locations: [main] }))
   expectFailure(
     await new RecordInventoryMovement(unitContext, context).execute({
-      today,
+      ...facts,
       ...issueOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
       key: "key",
     }),
@@ -166,7 +159,6 @@ test("受領の前の購買を指す入庫と、取り消した受注を指す�
   const received = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }])
   const { context, saved } = fake(
     ledgerOf({ items: [item], locations: [main], movements: [received] }),
-    { purchaseReceived: false, orderConfirmed: false },
   )
   const receipt = {
     ...receiptOf(main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
@@ -174,8 +166,9 @@ test("受領の前の購買を指す入庫と、取り消した受注を指す�
   }
   expectFailure(
     await new RecordInventoryMovement(unitContext, context).execute({
-      today,
+      ...facts,
       ...receipt,
+      isPurchaseReceived: false,
       key: "key",
     }),
     ConflictError,
@@ -187,8 +180,9 @@ test("受領の前の購買を指す入庫と、取り消した受注を指す�
   }
   expectFailure(
     await new RecordInventoryMovement(unitContext, context).execute({
-      today,
+      ...facts,
       ...issue,
+      isOrderConfirmed: false,
       key: "key",
     }),
     ConflictError,

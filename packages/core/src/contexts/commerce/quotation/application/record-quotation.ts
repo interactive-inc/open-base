@@ -2,18 +2,10 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AreOfferingsCurrent } from "@open-base/core/catalog/offering/interface/queries/are-offerings-current"
-import type { IsOpportunityQualified } from "@open-base/core/commerce/opportunity/interface/queries/is-opportunity-qualified"
-import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
-import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
 
 type Deps = Readonly<{
   quotationRepository: QuotationRepository
-  isPartyActive: IsPartyActive
-  isCustomerVersionCurrent: IsCustomerVersionCurrent
-  areOfferingsCurrent: AreOfferingsCurrent
-  isOpportunityQualified: IsOpportunityQualified
 }>
 
 type Props = Readonly<{
@@ -40,6 +32,14 @@ type Props = Readonly<{
   reason: string
   key: string
   today: string
+  /** 取引先が利用中で、顧客の役割が今日有効か。取り下げでは以下の四つを使わない。 */
+  isCustomerActive: boolean
+  /** 取引先の名前と版が最新か。 */
+  isCustomerCurrent: boolean
+  /** 全ての明細の品名と版が最新で、今日提供しているか。 */
+  areOfferingsCurrent: boolean
+  /** 商談が取引先のもので、見積を出せる段階か。 */
+  isOpportunityQualified: boolean
 }>
 
 export class RecordQuotation {
@@ -51,7 +51,15 @@ export class RecordQuotation {
   }
 
   async execute(props: Props) {
-    const change = omitKeys(props, ["key", "today"])
+    const change = omitKeys(props, [
+      "key",
+      "today",
+      "isCustomerActive",
+      "isCustomerCurrent",
+      "areOfferingsCurrent",
+      "isOpportunityQualified",
+    ])
+
     const loaded = await this.deps.quotationRepository.load(props.id, props.key)
 
     if (loaded.replay) {
@@ -80,41 +88,19 @@ export class RecordQuotation {
       return new ConflictError("quotation_expired")
     }
 
-    const isCustomerActive = await this.deps.isPartyActive.execute({
-      id: quotation.customerId,
-      role: "customer",
-      date: props.today,
-    })
-
-    if (!isCustomerActive) {
+    if (!props.isCustomerActive) {
       return new ConflictError("quotation_customer_inactive")
     }
 
-    const isCustomerCurrent = await this.deps.isCustomerVersionCurrent.execute({
-      id: quotation.customerId,
-      revision: quotation.customerRevision,
-      name: quotation.customerName,
-    })
-
-    if (!isCustomerCurrent) {
+    if (!props.isCustomerCurrent) {
       return new ConflictError("quotation_customer_outdated")
     }
 
-    const areOfferingsCurrent = await this.deps.areOfferingsCurrent.execute({
-      items: quotation.lines,
-      date: props.today,
-    })
-
-    if (!areOfferingsCurrent) {
+    if (!props.areOfferingsCurrent) {
       return new ConflictError("quotation_offering_outdated")
     }
 
-    const isOpportunityQualified = await this.deps.isOpportunityQualified.execute({
-      id: quotation.opportunityId,
-      customer: quotation.customerId,
-    })
-
-    if (!isOpportunityQualified) {
+    if (!props.isOpportunityQualified) {
       return new ConflictError("quotation_opportunity_not_qualified")
     }
 

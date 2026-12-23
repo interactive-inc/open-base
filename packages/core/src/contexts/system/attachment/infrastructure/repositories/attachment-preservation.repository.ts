@@ -7,7 +7,11 @@ import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operat
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 
-type OperationOptions = Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
+/** 入口が確かめた権限と再認証の証明。参照と保存のたびに、同じバッチで先に検査し直す。 */
+export type AttachmentPreservationAuthorization = Readonly<{
+  assertions: ReadonlyArray<D1PreparedStatement>
+}>
+
 const projection = sql`json_object('id', id, 'attachmentId', attachment_id, 'sha256', plaintext_sha256,
   'kind', kind, 'retainUntil', strftime('%Y-%m-%dT%H:%M:%fZ', retain_until / 1000.0, 'unixepoch'),
   'reason', reason, 'actorAccountId', created_by_account_id,
@@ -25,11 +29,11 @@ export class AttachmentPreservationRepository {
   }
 
   async find(
-    options: OperationOptions,
+    authorization: AttachmentPreservationAuthorization,
     id: string,
   ): Promise<AttachmentPreservationEntity | null | Error> {
     const rows = await this.read(
-      options,
+      authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT ${projection} FROM system_attachment_preservations WHERE id = ${id}`,
@@ -40,13 +44,13 @@ export class AttachmentPreservationRepository {
   }
 
   async findMany(
-    options: OperationOptions,
+    authorization: AttachmentPreservationAuthorization,
     attachmentId: string,
     afterId: string,
     limit: number,
   ): Promise<ReadonlyArray<AttachmentPreservationEntity> | Error> {
     return this.read(
-      options,
+      authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT ${projection} FROM system_attachment_preservations
@@ -56,17 +60,17 @@ export class AttachmentPreservationRepository {
   }
 
   private async read(
-    options: OperationOptions,
+    authorization: AttachmentPreservationAuthorization,
     statement: D1PreparedStatement,
   ): Promise<ReadonlyArray<AttachmentPreservationEntity> | Error> {
     try {
       const batch = await this.c.env.DB.batch<{ snapshot_json: string }>([
-        ...options.assertions,
+        ...authorization.assertions,
         statement,
       ])
 
       if (
-        batch.length !== options.assertions.length + 1 ||
+        batch.length !== authorization.assertions.length + 1 ||
         batch.some((result) => !result.success)
       ) {
         return new Error("preservation read failed")
@@ -91,7 +95,7 @@ export class AttachmentPreservationRepository {
   }
 
   prepareWrite(
-    options: OperationOptions,
+    authorization: AttachmentPreservationAuthorization,
     entity: Omit<AttachmentPreservationEntity, "audit" | "matchesCreation" | "lift">,
     audit: SystemAuditEventProps,
   ): ReadonlyArray<D1PreparedStatement> {
@@ -114,7 +118,7 @@ export class AttachmentPreservationRepository {
           )
 
     return [
-      ...options.assertions,
+      ...authorization.assertions,
       ...new SystemAuditWriter(this.c).prepareAppend(audit),
       statement,
       // 同じ保全への同時の書込みに負けた時は、対象が見つからない失敗と区別して競合として扱う。
@@ -126,12 +130,12 @@ export class AttachmentPreservationRepository {
   }
 
   async write(
-    options: OperationOptions,
+    authorization: AttachmentPreservationAuthorization,
     entity: AttachmentPreservationEntity,
     audit: SystemAuditEventProps,
   ): Promise<"written" | Error> {
     try {
-      const statements = [...this.prepareWrite(options, entity, audit)]
+      const statements = [...this.prepareWrite(authorization, entity, audit)]
       const results = await this.c.env.DB.batch(statements)
 
       return results.length === statements.length && results.every((result) => result.success)

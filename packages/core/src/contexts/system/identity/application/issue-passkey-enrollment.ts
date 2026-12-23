@@ -1,9 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { NotFoundError } from "@open-base/core/lib/errors"
-import type { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import type { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
+import { createPasskeyEnrollmentIssue } from "@open-base/core/system/identity/lib/create-passkey-enrollment-issue"
 import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
-type Deps = Readonly<{ enrollments: SystemPasskeyEnrollment }>
+type Deps = Readonly<{ enrollments: SystemPasskeyEnrollmentAdapter }>
 
 type Props = Readonly<{
   accountId: AccountId
@@ -34,7 +35,9 @@ export class IssuePasskeyEnrollment {
       return new NotFoundError("passkey identity not found", "passkey_identity_not_found")
     }
 
-    const prepared = await this.deps.enrollments.prepare({
+    const enrollment = await createPasskeyEnrollmentIssue({
+      auditEventId: this.c.var.uuid(),
+      id: this.c.var.uuid(),
       accountId: props.accountId,
       identityId: target.identityId,
       reason: props.reason,
@@ -43,23 +46,19 @@ export class IssuePasskeyEnrollment {
       lifetimeMilliseconds: props.lifetimeMilliseconds,
     })
 
-    if (prepared instanceof Error) {
-      return prepared
+    if (enrollment instanceof Error) {
+      return enrollment
     }
 
-    try {
-      const results = await this.c.env.DB.batch([...prepared.statements])
+    const issued = await this.deps.enrollments.issue(enrollment.issue)
 
-      if (results.some((result) => !result.success)) {
-        return new Error("passkey enrollment issuance did not succeed")
-      }
-    } catch (caught) {
-      return caught instanceof Error ? caught : new Error("failed to issue passkey enrollment")
+    if (issued instanceof Error) {
+      return issued
     }
 
     return Object.freeze({
-      token: prepared.token,
-      expiresAt: prepared.expiresAt,
+      token: enrollment.token,
+      expiresAt: enrollment.expiresAt,
       identityId: target.identityId,
     })
   }

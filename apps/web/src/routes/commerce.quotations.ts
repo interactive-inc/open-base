@@ -48,7 +48,8 @@ export const POST = factory.createHandlers(
       "quotation:read",
       "opportunity:read",
     )
-    if (command.status !== "withdrawn") {
+    const checksReferences = command.status !== "withdrawn"
+    if (checksReferences) {
       requireReadableFeature(c, actor, {
         key: "counterparty",
         message: "customer_reference_forbidden",
@@ -62,15 +63,35 @@ export const POST = factory.createHandlers(
     const repository = new QuotationRepository(context)
     const recordQuotation = new RecordQuotation(context, {
       quotationRepository: repository,
-      isPartyActive: new IsPartyActive(context),
-      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
-      areOfferingsCurrent: new AreOfferingsCurrent(context),
-      isOpportunityQualified: new IsOpportunityQualified(context),
     })
+    const today = actor.now.toISOString().slice(0, 10)
     const result = await recordQuotation.execute({
       ...command,
       key: key.data,
-      today: actor.now.toISOString().slice(0, 10),
+      today,
+      isCustomerActive:
+        checksReferences &&
+        (await new IsPartyActive(context).execute({
+          id: command.customer_id,
+          role: "customer",
+          date: today,
+        })),
+      isCustomerCurrent:
+        checksReferences &&
+        (await new IsCustomerVersionCurrent(context).execute({
+          id: command.customer_id,
+          revision: command.customer_revision,
+          name: command.customer_name,
+        })),
+      areOfferingsCurrent:
+        checksReferences &&
+        (await new AreOfferingsCurrent(context).execute({ items: command.lines, date: today })),
+      isOpportunityQualified:
+        checksReferences &&
+        (await new IsOpportunityQualified(context).execute({
+          id: command.opportunity_id,
+          customer: command.customer_id,
+        })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -1,6 +1,5 @@
 import { NotFoundError } from "@open-base/core/lib/errors"
-import { HasPersonRevision } from "@open-base/core/external/person/interface/queries/has-person-revision"
-import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
 import { RecordPrivacyAction } from "@open-base/core/compliance/privacy/application/record-privacy-action"
 import {
@@ -14,9 +13,11 @@ import {
   failureOf,
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
-const recorded = { isEmployeeRevisionRecorded: true, isInquiryCorrectionRecorded: true }
-const revisionOf = (known: boolean) =>
-  repositoryFake(HasPersonRevision, { execute: async () => known })
+const recorded = {
+  isPersonRevisionRecorded: true,
+  isEmployeeRevisionRecorded: true,
+  isInquiryCorrectionRecorded: true,
+}
 
 test("訂正は所有する業務の版が記録されていることを確かめ、参照だけを残す", async () => {
   const request = requestOf({ kind: "correction", status: "in_progress" })
@@ -34,7 +35,6 @@ test("訂正は所有する業務の版が記録されていることを確か�
   expect(
     await new RecordPrivacyAction(unitContext, {
       ...store,
-      hasPersonRevision: revisionOf(true),
     }).execute({ ...action, key: "key", ...recorded }),
   ).toEqual({ id: action.id, revision: 1 })
   expect(saved[0]).toMatchObject({ requestId: request.id, requestRevision: 1 })
@@ -42,8 +42,13 @@ test("訂正は所有する業務の版が記録されていることを確か�
     failureOf(
       await new RecordPrivacyAction(unitContext, {
         ...store,
-        hasPersonRevision: revisionOf(false),
-      }).execute({ ...action, id: nextId(), key: "key", ...recorded }),
+      }).execute({
+        ...action,
+        id: nextId(),
+        key: "key",
+        ...recorded,
+        isPersonRevisionRecorded: false,
+      }),
     ),
   ).toEqual([NotFoundError, "person_revision_not_found"])
 })
@@ -66,13 +71,13 @@ test("従業員の版と問い合わせの訂正が記録されていなけれ�
       failureOf(
         await new RecordPrivacyAction(unitContext, {
           ...store,
-          hasPersonRevision: revisionOf(true),
         }).execute({
           id: nextId(),
           expected_revision: 0,
           request_id: request.id,
           action: { kind: "correction", target, description: "Corrected" },
           key: "key",
+          isPersonRevisionRecorded: true,
           isEmployeeRevisionRecorded: false,
           isInquiryCorrectionRecorded: false,
         }),

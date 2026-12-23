@@ -3,7 +3,6 @@ import type { PrivacyRequestRepository } from "@open-base/core/compliance/privac
 import type { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { HasPersonRevision } from "@open-base/core/external/person/interface/queries/has-person-revision"
 import { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
 import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 
@@ -12,7 +11,6 @@ const isIdentityVerifiedService = new IsIdentityVerifiedService()
 type Deps = Readonly<{
   requestsRepository: PrivacyRequestRepository
   actionsRepository: PrivacyActionRepository
-  hasPersonRevision: HasPersonRevision
 }>
 
 type Props = Readonly<{
@@ -45,6 +43,8 @@ type Props = Readonly<{
         effective_on: string
       }
   key: string
+  /** 訂正が社外の人物を指すとき、その版が記録されているか。 */
+  isPersonRevisionRecorded: boolean
   /** 訂正が従業員を指すとき、その版が会社に記録されているか。 */
   isEmployeeRevisionRecorded: boolean
   /** 訂正が問い合わせの経過を指すとき、読める問い合わせの訂正の経過か。 */
@@ -67,6 +67,7 @@ export class RecordPrivacyAction {
   async execute(props: Props) {
     const command = omitKeys(props, [
       "key",
+      "isPersonRevisionRecorded",
       "isEmployeeRevisionRecorded",
       "isInquiryCorrectionRecorded",
     ])
@@ -107,13 +108,7 @@ export class RecordPrivacyAction {
 
     const target = props.action.kind === "correction" ? props.action.target : null
 
-    if (
-      target?.type === "person" &&
-      !(await this.deps.hasPersonRevision.execute({
-        id: target.person_id,
-        revision: target.revision,
-      }))
-    ) {
+    if (target?.type === "person" && !props.isPersonRevisionRecorded) {
       return new NotFoundError("person_revision_not_found")
     }
 

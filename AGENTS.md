@@ -29,7 +29,7 @@
 - `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
 - `packages/core/src/lib` と `apps/web/src/lib` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
 - `packages/core/src/contexts/talent/review` は `talent.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
-- 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、登録した順番で下に並ぶ業務の公開操作だけを直接importする。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
+- 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、登録した順番で下に並ぶ業務の公開操作だけをimportする。ユースケースは照会を呼ばず、入口が読んだ答えを受け取る。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
 - Account roleとtechnical permissionを会社上の判断資格の代用にしない。未定義、候補ゼロ、評価不能はfail closedにする。
 
 ## 構成と実装規約
@@ -44,10 +44,10 @@
 - 共通の技術部品はリクエスト開始時に `c.var` に用意し、同じ実行環境を渡す。台帳の操作には認可済みの主体と監査を設定した `c.var.revisions` を使う。
 - Entity と値オブジェクトのコンストラクタは同じファイルに定義した `props: Props` を受け取り、各項目を readonly で保持してインスタンスを凍結する。値を持たない検証や計算は所有する context の `lib` に置く。
 - Repository と Adapter は `Deps` の直下に実体の型で宣言する。業務固有の照会や承認処理も直接受け取り、`preparation` にまとめない。
-- Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置く。閲覧の監査だけを記録する処理も照会として扱う。
-- Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` を別名の変数に代入しない。
+- Application のユースケースは業務状態を変更する書き込みに限る。参照、集計、認可判定は `interface/queries` に置き、ユースケースだけが使う読み取りは `infrastructure/adapters` に置く。閲覧の監査だけを記録する処理も照会として扱う。
+- Applicationの各ユースケースは一クラスにし、実行入力を `async execute(props: Props)` で受け取る。同じファイルに `type Props` を定義し、ドメインのスキーマから推論しない。入力の項目は `Props` 直下に明記し、`input` で包まない。`props` や `props.scope` を別の変数に移し替えず、そのまま使う。
 - 照会、公開操作、Adapterの `execute` も同じく `props: Props` 一つを受け取る。引数が一つの値だけでも項目名を付ける。
-- `Deps` には依存するモジュール（Repository、Adapter、公開操作）だけを並べる。関数の型や値をその場に書かない。下の業務の公開操作はクラスのまま並べ、使う側に `interface` を作らない。上の業務に使われているかは、入口が照会した真偽を `Props` で受け取る。日時、主体、設定などの値は `Props` で渡す。
+- `Deps` には自分の業務の Repository と Adapter だけを並べる。関数の型や値をその場に書かない。ユースケースは `interface` をimportせず、ほかの業務に確かめることは入口が照会した答えを `Props` で受け取る。SystemとCompanyの承認の確認と監査だけは公開操作を並べてよい。日時、主体、設定などの値は `Props` で渡す。
 - HTTPとMCPの入力のスキーマは `apps/web/src/api/http/<分類>` に置く。Coreの `interface` の直下にファイルを置かない。
 - 型の `export` は、ほかのファイルが使うときだけ付ける。
 - `if` などの本体は一行でも `{}` で囲む。クラスのメソッドの中は、処理のまとまりの間を一行空ける。どちらも lint が検査し、`vp lint --fix` で直る。

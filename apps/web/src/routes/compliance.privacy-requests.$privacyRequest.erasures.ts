@@ -9,7 +9,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { PrivacyRecordOwnersGateway } from "@/api/http/compliance/privacy-record-owners"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
+import { PrivacyShareholderLinkAdapter } from "@open-base/core/compliance/privacy/infrastructure/adapters/privacy-shareholder-link.adapter"
 import { HandOffPrivacyErasure } from "@open-base/core/compliance/privacy/application/hand-off-privacy-erasure"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-action.repository"
@@ -53,7 +53,7 @@ export const POST = factory.createHandlers(
     const handOffPrivacyErasure = new HandOffPrivacyErasure(context, {
       requestsRepository,
       actionsRepository,
-      readShareholdersLinkedTo: new ReadShareholdersLinkedTo(context),
+      shareholderLinkAdapter: new PrivacyShareholderLinkAdapter(context),
       recordOwners: new PrivacyRecordOwnersGateway(c, actor, today),
     })
     const result = await handOffPrivacyErasure.execute({ ...command, key: key.data })

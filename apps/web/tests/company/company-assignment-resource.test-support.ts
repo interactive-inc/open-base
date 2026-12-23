@@ -186,7 +186,8 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     if (revisions instanceof Error) {
       throw revisions
     }
-    return createDirectPersonnelAction(context, []).execute({
+    return createDirectPersonnelAction(context).execute({
+      authorizationAssertions: [],
       session: {
         accountId: zAccountId.parse(base.creator.accountId),
         employeeId,

@@ -3,17 +3,14 @@ import type { FixedAssetRepository } from "@open-base/core/accounting/fixed-asse
 import type { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset-run.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
 import { summaryOf } from "@open-base/core/accounting/fixed-asset/lib/utils"
 import { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
 import { FixedAssetJournal } from "@open-base/core/accounting/fixed-asset/domain/services/fixed-asset-journal.service"
 import { FixedAssetRunEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
 
 type Deps = Readonly<{
   fixedAssetRunRepository: FixedAssetRunRepository
   fixedAssetRepository: FixedAssetRepository
-  readJournalDateClosure: ReadJournalDateClosure
 }>
 
 type Props = Readonly<{
@@ -23,6 +20,8 @@ type Props = Readonly<{
   through_month: string
   reason: string
   key: string
+  /** 記録する最後の月の末日を含む仕訳の月か年度を締めてあるか。 */
+  isPeriodClosed: boolean
   /** 作る仕訳の下書きの識別子と勘定科目。仕訳の勘定科目を設定していなければ null。 */
   journal: {
     entryId: string
@@ -51,7 +50,7 @@ export class RecordFixedAssetRun {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "journal"])
+    const command = omitKeys(props, ["key", "isPeriodClosed", "journal"])
     const loaded = await this.deps.fixedAssetRunRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -66,11 +65,7 @@ export class RecordFixedAssetRun {
       return new ConflictError("fixed_asset_run_revision_conflict")
     }
 
-    const closure = await this.deps.readJournalDateClosure.execute({
-      date: fixedAssetMonthRules.lastDayOf(props.through_month),
-    })
-
-    if (closure.closed_periods.length) {
+    if (props.isPeriodClosed) {
       return new ConflictError("fixed_asset_period_closed")
     }
 

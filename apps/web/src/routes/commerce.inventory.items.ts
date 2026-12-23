@@ -54,11 +54,14 @@ export const POST = factory.createHandlers(
     const recordInventoryItem = new RecordInventoryItem(context, {
       inventoryItemRepository,
       inventoryEntryAdapter: new InventoryEntryAdapter(context),
-      isProductRevisionRegistered: new IsProductRevisionRegistered(context),
     })
     const result = await recordInventoryItem.execute({
       ...command,
       key: key.data,
+      isOfferingRegistered: await new IsProductRevisionRegistered(context).execute({
+        id: command.offering.id,
+        revision: command.offering.revision,
+      }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

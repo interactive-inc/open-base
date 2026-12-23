@@ -1,6 +1,6 @@
 import { disclosurePolicyFields } from "@open-base/core/system/record/lib/preserved-record-disclosure-policy-fields"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
-import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
+import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
@@ -89,7 +89,8 @@ async function storeRecordContent(
   context: Awaited<ReturnType<typeof createAttachmentContext>>,
   props: Readonly<{ source: PreservedRecordSourceInput; content: Uint8Array; now: Date }>,
 ) {
-  const attachment = await new StoreEncryptedAttachment(context).run(context, {
+  const attachment = await new StoreEncryptedAttachmentAdapter(context).execute({
+    storage: context,
     ownerAccountId,
     fileName: "preserved-record.bin",
     contentType: RECORD_BINARY_CONTENT_TYPE,
@@ -145,7 +146,7 @@ describe("添付の保管と取り出し", () => {
     const plaintext = receiptBytes()
 
     const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachment(context),
+      writer: new StoreEncryptedAttachmentAdapter(context),
     }).execute({
       storage: context,
       ownerAccountId,
@@ -191,7 +192,7 @@ describe("添付の保管と取り出し", () => {
     const context = await createAttachmentContext(bucket)
 
     const rejectedType = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachment(context),
+      writer: new StoreEncryptedAttachmentAdapter(context),
     }).execute({
       storage: context,
       ownerAccountId,
@@ -204,7 +205,7 @@ describe("添付の保管と取り出し", () => {
     expect(rejectedType).toBeInstanceOf(Error)
 
     const rejectedSize = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachment(context),
+      writer: new StoreEncryptedAttachmentAdapter(context),
     }).execute({
       storage: context,
       ownerAccountId,
@@ -230,7 +231,7 @@ describe("添付の保管と取り出し", () => {
     }
 
     const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachment(context),
+      writer: new StoreEncryptedAttachmentAdapter(context),
     }).execute({
       storage: context,
       ownerAccountId,
@@ -382,7 +383,7 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
     expect(new TextDecoder().decode(decoded.subarray(0, 4))).toBe("RCP2")
     expect(restored.source.fields()).toEqual(source)
     const ordinaryUpload = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachment(context),
+      writer: new StoreEncryptedAttachmentAdapter(context),
     }).execute({
       storage: context,
       ownerAccountId,

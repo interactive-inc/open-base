@@ -54,16 +54,19 @@ export const POST = factory.createHandlers(
       message: "journal_reference_forbidden",
     })
     const context = withRevisionAccess(c, actor)
+    const closure = await new ReadJournalDateClosure(context).execute({
+      date: fixedAssetMonthRules.lastDayOf(command.through_month),
+    })
     const fixedAssetRunRepository = new FixedAssetRunRepository(context)
     const fixedAssetRepository = new FixedAssetRepository(context)
     const recordFixedAssetRun = new RecordFixedAssetRun(context, {
       fixedAssetRunRepository,
       fixedAssetRepository,
-      readJournalDateClosure: new ReadJournalDateClosure(context),
     })
     const result = await recordFixedAssetRun.execute({
       ...command,
       key: key.data,
+      isPeriodClosed: closure.closed_periods.length > 0,
       journal: readFixedAssetJournal(c),
     })
     if (result instanceof ApplicationError) {

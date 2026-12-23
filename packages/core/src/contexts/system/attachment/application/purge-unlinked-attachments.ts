@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import type { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@open-base/core/system/attachment/lib/unlinked-attachment-retention"
-import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
 
 /** 一回で回収する上限。残りは次の実行が拾う。 */
 const PURGE_LIMIT = 100

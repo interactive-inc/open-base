@@ -25,7 +25,7 @@ const ROUNDINGS = ["floor", "ceil", "half_up"] as const
  * 割り戻す。端数処理は領収書に書かれた税額を再現するものを選び、書かれていなければ切り捨てにする。
  * 登録の無い相手からの課税の仕入は、課税期間で上限を数えて割合を求める。
  */
-export class CalculateExpenseTax {
+export class ExpenseTaxAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

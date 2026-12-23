@@ -6,7 +6,7 @@ import { FingerprintPersonnelActionService } from "@open-base/core/company/perso
 import type { EmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-registration.adapter"
 import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
-import { FindCompletedEmployeeRegistration } from "@open-base/core/company/personnel/interface/queries/find-completed-employee-registration"
+import type { FindCompletedEmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-completed-employee-registration.adapter"
 import type { InitialAccountProfile } from "@open-base/core/company/profile/interface/operations/initial-account-profile"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
@@ -25,6 +25,7 @@ import type { SystemPasskeyEnrollment } from "@open-base/core/system/identity/in
 import { SystemPasswordHasher } from "@open-base/core/system/identity/interface/operations/system-password-hasher"
 
 type Deps = Readonly<{
+  completedRegistration: FindCompletedEmployeeRegistrationAdapter
   employees: CompanyEmployeeDirectory
   completion: PersonnelActionCompletionAdapter
   persistence: PersonnelActionPersistenceAdapter
@@ -349,7 +350,7 @@ export class HireEmployee {
     method: SignInMethod,
     payloadFingerprint: string,
   ): Promise<HiredEmployee | ApplicationError | null> {
-    const isCompleted = await new FindCompletedEmployeeRegistration(this.c).execute({
+    const isCompleted = await this.deps.completedRegistration.execute({
       idempotencyKey: props.idempotencyKey,
       payloadFingerprint,
       actorAccountId: props.session.accountId,

@@ -1,5 +1,4 @@
 /** /system/integration-exchanges/:exchangeId/reconciliations */
-import { OpenAuditedReconciliations } from "@open-base/core/system/integration/interface/operations/open-audited-reconciliations"
 import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import { ReconcileIntegrationExchange } from "@open-base/core/system/integration/application/reconcile-integration-exchange"
@@ -161,15 +160,14 @@ export const POST = systemFactory.createHandlers(
       throw new SystemIntegrationUnavailableError(event)
     }
     const auditRepository = new SystemAuditWriter(context)
+    const reconciliations = new SystemReconciliationRepository(context)
     const reconcileIntegrationExchange = new ReconcileIntegrationExchange(context, {
-      reconciliations: new OpenAuditedReconciliations(
-        context,
-        auditRepository.prepareAppend(event),
-      ),
+      reconciliations,
     })
     const result = await reconcileIntegrationExchange.execute({
       assertion: assertionInput,
       reconciliation: reconciliationInput,
+      auditStatements: auditRepository.prepareAppend(event),
     })
     if (result instanceof Error) {
       throw new SystemIntegrationInvalidError(result)

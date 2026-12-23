@@ -7,13 +7,11 @@ import {
   type LifecycleVersionMutation,
 } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import { type CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import type { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
-import type { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
-import type { OpenAuthorizedPersonnelActions } from "@open-base/core/company/personnel/interface/operations/open-authorized-personnel-actions"
 import type {
   PersonnelActionAdapter,
   PersonnelActionRecord,
 } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/lib/personnel-action-persistence-props"
 import { type ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import {
@@ -30,7 +28,7 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { ValidatePersonnelPositionReferenceService } from "@open-base/core/company/personnel/domain/services/validate-personnel-position-reference.service"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { ValidatePersonnelOrganizationChange } from "@open-base/core/company/personnel/interface/queries/validate-personnel-organization-change"
+import type { ValidatePersonnelOrganizationChangeAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/validate-personnel-organization-change.adapter"
 
 type PositionReference = {
   organizationId: string
@@ -132,12 +130,14 @@ type PersonnelChange =
   | { kind: "retired"; employeeCode: string; retirementOn: CalendarDate }
 
 type Deps = Readonly<{
-  organization: ReadOrganizationUnits
-  workforce: ReadOrganizationWorkforceSnapshot
   lifecycle: ReadEmployeeLifecycle
   actions: PersonnelActionAdapter
-  authorizedActions: OpenAuthorizedPersonnelActions
+  organizationChange: ValidatePersonnelOrganizationChangeAdapter
+  persistence: PersonnelActionPersistenceAdapter
 }>
+
+/** 保存と同じバッチの先頭で権限を確かめ直す文。中身は保存する側だけが知る。 */
+type AuthorizationAssertions = Parameters<PersonnelActionPersistenceAdapter["write"]>[1]
 
 type Execution = {
   session: CompanyPersonnelSession
@@ -146,6 +146,7 @@ type Execution = {
   expectedCompanyRevision?: number
   expectedEmployeeRevision: number
   expectedOrganizationRevision: number | null
+  authorizationAssertions: AuthorizationAssertions
 }
 
 type Props = Readonly<
@@ -192,22 +193,26 @@ export class ApplyDirectPersonnelAction {
   async execute(
     props: Props,
   ): Promise<{ action: PersonnelActionRecord; replayed: boolean } | CompanyOperationError> {
-    const result = await this.applyObserved({
-      input: omitKeys(props, [
-        "session",
-        "employeeId",
-        "idempotencyKey",
-        "expectedCompanyRevision",
-        "expectedEmployeeRevision",
-        "expectedOrganizationRevision",
-      ]),
-      session: props.session,
-      employeeId: props.employeeId,
-      idempotencyKey: props.idempotencyKey,
-      expectedCompanyRevision: props.expectedCompanyRevision,
-      expectedEmployeeRevision: props.expectedEmployeeRevision,
-      expectedOrganizationRevision: props.expectedOrganizationRevision,
-    })
+    const result = await this.applyObserved(
+      {
+        input: omitKeys(props, [
+          "session",
+          "employeeId",
+          "idempotencyKey",
+          "expectedCompanyRevision",
+          "expectedEmployeeRevision",
+          "expectedOrganizationRevision",
+          "authorizationAssertions",
+        ]),
+        session: props.session,
+        employeeId: props.employeeId,
+        idempotencyKey: props.idempotencyKey,
+        expectedCompanyRevision: props.expectedCompanyRevision,
+        expectedEmployeeRevision: props.expectedEmployeeRevision,
+        expectedOrganizationRevision: props.expectedOrganizationRevision,
+      },
+      props.authorizationAssertions,
+    )
 
     if (
       !(
@@ -245,6 +250,7 @@ export class ApplyDirectPersonnelAction {
 
   private async applyObserved(
     command: DirectPersonnelActionCommand,
+    authorizationAssertions: AuthorizationAssertions,
   ): Promise<{ action: PersonnelActionRecord; replayed: boolean } | CompanyOperationError> {
     if (!command.session.hasPermission("employee:lifecycle:apply")) {
       return new CompanyForbiddenError("人事発令を確定する権限がありません", "forbidden")
@@ -428,9 +434,7 @@ export class ApplyDirectPersonnelAction {
     }
 
     if (projected.affectsOrganization) {
-      const validation = await new ValidatePersonnelOrganizationChange(this.c).execute({
-        organization: this.deps.organization,
-        workforce: this.deps.workforce,
+      const validation = await this.deps.organizationChange.execute({
         actionId,
         employeeId: command.employeeId,
         expectedRevision: loadedRevisions.organizationRevision,
@@ -470,17 +474,20 @@ export class ApplyDirectPersonnelAction {
       summary: projected.summary,
     }
 
-    return this.persist({
-      command,
-      action,
-      projection: projected,
-      scheduleBefore: loadedSchedule,
-      businessDate,
-      employeeCodes: new Map(
-        loadedReferences.employees.map((employee) => [employee.id, employee.code]),
-      ),
-      revisions: loadedRevisions,
-    })
+    return this.persist(
+      {
+        command,
+        action,
+        projection: projected,
+        scheduleBefore: loadedSchedule,
+        businessDate,
+        employeeCodes: new Map(
+          loadedReferences.employees.map((employee) => [employee.id, employee.code]),
+        ),
+        revisions: loadedRevisions,
+      },
+      authorizationAssertions,
+    )
   }
 
   private classifyReplay(
@@ -506,8 +513,9 @@ export class ApplyDirectPersonnelAction {
 
   private async persist(
     props: PersonnelActionPersistenceProps,
+    authorizationAssertions: AuthorizationAssertions,
   ): Promise<{ action: PersonnelActionRecord; replayed: boolean } | CompanyOperationError> {
-    const writeResult = await this.deps.authorizedActions.write(props)
+    const writeResult = await this.deps.persistence.write(props, authorizationAssertions)
 
     if (!(writeResult instanceof CompanyOperationError)) {
       return { action: writeResult, replayed: false }

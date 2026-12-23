@@ -3,15 +3,11 @@ import type { ShareholderRepository } from "@open-base/core/governance/sharehold
 import type { ShareholderLinkRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-link.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { ShareholderLinkEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-link.entity"
 
 type Deps = Readonly<{
   shareholdersRepository: ShareholderRepository
   linksRepository: ShareholderLinkRepository
-  isKnownPerson: IsKnownPerson
-  isKnownOrganization: IsKnownOrganization
 }>
 
 type Props = Readonly<{
@@ -27,6 +23,8 @@ type Props = Readonly<{
   key: string
   /** 要求が人の本人から来たか。 */
   decidedByHuman: boolean
+  /** 結び付ける相手が記録されているか。相手の無い版では使わない。 */
+  isSubjectKnown: boolean
 }>
 
 /**
@@ -42,7 +40,7 @@ export class RecordShareholderLink {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "decidedByHuman"])
+    const command = omitKeys(props, ["key", "decidedByHuman", "isSubjectKnown"])
     const loaded = await this.deps.linksRepository.load(props.shareholder_id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -65,17 +63,11 @@ export class RecordShareholderLink {
       return link
     }
 
-    if (
-      link.subject?.type === "person" &&
-      !(await this.deps.isKnownPerson.execute({ id: link.subject.person_id }))
-    ) {
+    if (link.subject?.type === "person" && !props.isSubjectKnown) {
       return new NotFoundError("person_not_found")
     }
 
-    if (
-      link.subject?.type === "organization" &&
-      !(await this.deps.isKnownOrganization.execute({ id: link.subject.organization_id }))
-    ) {
+    if (link.subject?.type === "organization" && !props.isSubjectKnown) {
       return new NotFoundError("organization_not_found")
     }
 

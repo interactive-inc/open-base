@@ -2,9 +2,7 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReadDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
-import type { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
+import type { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
 import { CheckAffiliationPeriodsService } from "@open-base/core/external/affiliation/domain/services/check-affiliation-periods.service"
 
@@ -12,9 +10,6 @@ const checkAffiliationPeriodsService = new CheckAffiliationPeriodsService()
 
 type Deps = Readonly<{
   affiliationsRepository: AffiliationRepository
-  isKnownPerson: IsKnownPerson
-  isKnownOrganization: IsKnownOrganization
-  readDepartmentPeriods: ReadDepartmentPeriods
 }>
 
 type Props = Readonly<{
@@ -30,6 +25,12 @@ type Props = Readonly<{
   status: "active" | "voided"
   reason?: string | undefined
   key: string
+  /** 最初の版で、人物が記録されているか。 */
+  isPersonKnown: boolean
+  /** 最初の版で、組織が記録されているか。 */
+  isOrganizationKnown: boolean
+  /** 有効な所属が指す部署が存在した期間。部署を指さないか、その組織に部署が無ければ null。 */
+  departmentPeriods: ReadonlyArray<HalfOpenPeriod> | null
 }>
 
 /**
@@ -46,48 +47,45 @@ export class RecordAffiliation {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, [
+      "key",
+      "isPersonKnown",
+      "isOrganizationKnown",
+      "departmentPeriods",
+    ])
+
     const loaded = await this.deps.affiliationsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const affiliation = AffiliationEntity.change(latest, omitKeys(props, ["key"]))
+    const affiliation = AffiliationEntity.change(latest, command)
 
     if (affiliation instanceof ApplicationError) {
       return affiliation
     }
 
     if (!latest) {
-      if (!(await this.deps.isKnownPerson.execute({ id: props.person_id }))) {
+      if (!props.isPersonKnown) {
         return new NotFoundError("person_not_found")
       }
 
-      if (!(await this.deps.isKnownOrganization.execute({ id: props.organization_id }))) {
+      if (!props.isOrganizationKnown) {
         return new NotFoundError("organization_not_found")
       }
     }
 
     if (props.department_id !== null && props.status === "active") {
-      const department = await this.deps.readDepartmentPeriods.execute({
-        organizationId: props.organization_id,
-        id: props.department_id,
-      })
-
-      if (!department) {
+      if (!props.departmentPeriods) {
         return new NotFoundError("department_not_found")
       }
 
-      if (
-        !checkAffiliationPeriodsService.isWithinDepartment(
-          omitKeys(props, ["key"]),
-          department.periods,
-        )
-      ) {
+      if (!checkAffiliationPeriodsService.isWithinDepartment(command, props.departmentPeriods)) {
         return new ConflictError("affiliation_department_period_uncovered")
       }
     }
@@ -98,10 +96,7 @@ export class RecordAffiliation {
       return affiliations
     }
 
-    const failure = checkAffiliationPeriodsService.checkPersonAffiliations(
-      omitKeys(props, ["key"]),
-      affiliations,
-    )
+    const failure = checkAffiliationPeriodsService.checkPersonAffiliations(command, affiliations)
 
     if (failure) {
       return failure

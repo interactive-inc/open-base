@@ -267,6 +267,7 @@ describe("Company bootstrap through System authentication", () => {
       eventOn: CalendarDateValue.restore(f.observedOn),
       departmentCode: code,
       assignmentType: "primary",
+      authorizationAssertions: [],
     } satisfies Parameters<ApplyDirectPersonnelAction["execute"]>[0]
     const authorize = async () => {
       const tokenVersion = await f.database
@@ -289,21 +290,22 @@ describe("Company bootstrap through System authentication", () => {
       if (authorization === "forbidden") {
         throw new Error("bootstrap account cannot issue personnel action")
       }
-      return createDirectPersonnelAction(context, authorization.assertions)
+      return { ...command, authorizationAssertions: authorization.assertions }
     }
+    const applyAction = createDirectPersonnelAction(context)
     const stale = await authorize()
     const before = await f.state()
     await f.database
       .prepare("UPDATE system_accounts SET token_version = token_version + 1 WHERE id = ?1")
       .bind(created.account_id)
       .run()
-    expect(await stale.execute(command)).toBeInstanceOf(CompanyForbiddenError)
+    expect(await applyAction.execute(stale)).toBeInstanceOf(CompanyForbiddenError)
     expect(await f.state()).toEqual(before)
     const authorized = await authorize()
-    expect(await authorized.execute(command)).toMatchObject({
+    expect(await applyAction.execute(authorized)).toMatchObject({
       replayed: false,
     })
-    expect(await authorized.execute(command)).toMatchObject({
+    expect(await applyAction.execute(authorized)).toMatchObject({
       replayed: true,
     })
     expect(
@@ -695,7 +697,8 @@ async function responsibilityLifecycleFixture() {
     if (revisions instanceof Error) {
       throw revisions
     }
-    return createDirectPersonnelAction(context, []).execute({
+    return createDirectPersonnelAction(context).execute({
+      authorizationAssertions: [],
       session: {
         accountId: zAccountId.parse(created.account_id),
         employeeId,

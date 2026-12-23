@@ -51,12 +51,17 @@ export const POST = factory.createHandlers(
     const repository = new OpportunityRepository(context)
     const recordOpportunity = new RecordOpportunity(context, {
       opportunityRepository: repository,
-      isPartyActive: new IsPartyActive(context),
     })
     const result = await recordOpportunity.execute({
       ...command,
       key: key.data,
-      today: actor.now.toISOString().slice(0, 10),
+      isCustomerActive:
+        command.customer_id !== null &&
+        (await new IsPartyActive(context).execute({
+          id: command.customer_id,
+          role: "customer",
+          date: actor.now.toISOString().slice(0, 10),
+        })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

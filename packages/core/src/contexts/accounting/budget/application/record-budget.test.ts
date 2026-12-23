@@ -6,7 +6,6 @@ import {
 } from "@open-base/core/lib/database/context.test-support"
 import { BudgetRepository } from "@open-base/core/accounting/budget/infrastructure/repositories/budget.repository"
 import { expect, test } from "vitest"
-import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
 import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { RecordBudget } from "@open-base/core/accounting/budget/application/record-budget"
 import {
@@ -19,8 +18,6 @@ import {
   approver,
   draftOf,
   drafter,
-  sales,
-  supplies,
   unitId,
   unitOf,
 } from "@open-base/core/accounting/budget/test/budget.test-support"
@@ -32,6 +29,7 @@ const inputs = {
   accountId: approver,
   procedure: "budget_review@1",
   at: new Date("2027-03-22T00:00:00.000Z"),
+  areAccountsActive: true,
   organizationUnit: null,
 }
 
@@ -52,7 +50,6 @@ function fake(state: {
   latest?: BudgetSnapshot | null
   replay?: { snapshot: BudgetSnapshot; revision: number }
   others?: BudgetSnapshot[]
-  unavailable?: string[]
 }) {
   const saved: BudgetEntity[] = []
   const calls: string[] = []
@@ -84,20 +81,6 @@ function fake(state: {
         return { approval: approvalFor(payload, { number: props.number }), guard: unusedGuard }
       },
     }),
-    readJournalAccounts: repositoryFake(ReadJournalAccounts, {
-      execute: async (props) => {
-        const ids = [...new Set(props.accountIds)]
-        calls.push(`accounts:${ids.join(",")}`)
-        return ids.map((id) => ({
-          id,
-          revision: 1,
-          code: "400",
-          name: "Account",
-          normal_side: "credit" as const,
-          status: state.unavailable?.includes(id) ? ("voided" as const) : ("active" as const),
-        }))
-      },
-    }),
   }
   return { context, preparation, saved, calls }
 }
@@ -115,12 +98,12 @@ test("最初の下書きは重なる予算を探し、明細の科目を確か�
     id: command.id,
     revision: 1,
   })
-  expect(calls).toEqual(["overlap", `accounts:${sales},${supplies}`])
+  expect(calls).toEqual(["overlap"])
   expect(saved[0]?.draftedBy).toBe(approver)
 })
 
 test("無いか取り消した科目と、今日ない組織の単位では保存しない", async () => {
-  const missing = fake({ unavailable: [sales] })
+  const missing = fake({})
   expect(
     await new RecordBudget(unitContext, {
       ...missing.context,
@@ -128,6 +111,7 @@ test("無いか取り消した科目と、今日ない組織の単位では保�
     }).execute({
       ...draftOf(),
       ...inputs,
+      areAccountsActive: false,
       key: crypto.randomUUID(),
     }),
   ).toMatchObject({ constructor: ConflictError, code: "budget_account_unavailable" })
@@ -167,7 +151,7 @@ test("確定は下書きを記録した人と下書きの版の時刻で承認�
     id: command.id,
     revision: 2,
   })
-  expect(calls).toEqual([`authorize:7:${drafter}:${recordedAt}`, `accounts:${sales},${supplies}`])
+  expect(calls).toEqual([`authorize:7:${drafter}:${recordedAt}`])
   expect(saved[0]?.confirmation?.organization_unit).toEqual(unitOf())
 })
 

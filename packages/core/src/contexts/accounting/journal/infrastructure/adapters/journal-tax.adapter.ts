@@ -11,7 +11,7 @@ type Props = Readonly<{ entry: EntryChangeValue }>
  * 仕訳の課税の行の税額を計算する。借方と貸方の課税の行を、それぞれ一枚の請求書と同じく税率ごとに一回だけ
  * 端数処理する。端数処理を省いた仕訳は自社の登録情報の端数処理を使う。税の指定の無い仕訳は null。
  */
-export class CalculateJournalTax {
+export class JournalTaxAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

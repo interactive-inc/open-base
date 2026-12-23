@@ -48,9 +48,14 @@ export const POST = factory.createHandlers(
     const repository = new ActivityRepository(context)
     const recordActivity = new RecordActivity(context, {
       activityRepository: repository,
-      isOpportunityOpen: new IsOpportunityOpen(context),
     })
-    const result = await recordActivity.execute({ ...command, key: key.data })
+    const result = await recordActivity.execute({
+      ...command,
+      key: key.data,
+      isOpportunityOpen:
+        command.expected_revision === 0 &&
+        (await new IsOpportunityOpen(context).execute({ id: command.opportunity_id })),
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

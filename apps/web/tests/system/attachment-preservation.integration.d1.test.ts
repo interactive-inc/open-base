@@ -1,5 +1,5 @@
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
-import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
+import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
@@ -87,7 +87,7 @@ async function fixture() {
     sessionTtlMilliseconds: 604_800_000,
   })
   const attachment = await new StoreAttachment(createContext(db), {
-    writer: new StoreEncryptedAttachment(createContext(db)),
+    writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
   }).execute({
     storage: {
       env: {

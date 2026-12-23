@@ -7,9 +7,7 @@ import {
 import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
 import { expect, test } from "vitest"
 import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
-import { CalculateExpenseTax } from "@open-base/core/accounting/expense/interface/queries/calculate-expense-tax"
-import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
-import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { ExpenseTaxAdapter } from "@open-base/core/accounting/expense/infrastructure/adapters/expense-tax.adapter"
 import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import {
   type ExpenseCorrectedTarget,
@@ -45,6 +43,8 @@ const inputs = {
   procedure: "expense_review@1",
   at: new Date("2027-04-12T00:00:00Z"),
   taxPeriodStart: "04-01",
+  isSupplierActive: true,
+  isSupplierCurrent: true,
   journal: { entryId: crypto.randomUUID(), accounts },
 }
 
@@ -92,8 +92,6 @@ function preparation(
   state: {
     approval?: ReturnType<typeof approvalFor>
     tax?: ConflictError
-    inactive?: boolean
-    outdated?: boolean
   } = {},
 ) {
   const calls: unknown[][] = []
@@ -107,24 +105,12 @@ function preparation(
         return { approval: state.approval, guard: unusedGuard }
       },
     }),
-    calculateExpenseTax: repositoryFake(CalculateExpenseTax, {
+    expenseTaxAdapter: repositoryFake(ExpenseTaxAdapter, {
       execute: async (props) => {
         calls.push(["tax", props.taxPeriodStart])
         return (state.tax ?? taxingOf(props.expense)) as Awaited<
-          ReturnType<CalculateExpenseTax["execute"]>
+          ReturnType<ExpenseTaxAdapter["execute"]>
         >
-      },
-    }),
-    isPartyActive: repositoryFake(IsPartyActive, {
-      execute: async (props) => {
-        calls.push(["active", props.id, props.role, props.date])
-        return !state.inactive
-      },
-    }),
-    isCustomerVersionCurrent: repositoryFake(IsCustomerVersionCurrent, {
-      execute: async (props) => {
-        calls.push(["current", props.id])
-        return !state.outdated
       },
     }),
   }
@@ -161,12 +147,7 @@ test("下書きは税額と控除の割合を求め、支払先が有効で最�
     id: command.id,
     revision: 1,
   })
-  const supplier = command.payee.counterparty!.id
-  expect(calls).toEqual([
-    ["tax", "04-01"],
-    ["active", supplier, "supplier", command.spent_on],
-    ["current", supplier],
-  ])
+  expect(calls).toEqual([["tax", "04-01"]])
   expect(reads).toEqual([])
   expect(saved[0]?.entry).toBeNull()
 })
@@ -181,14 +162,15 @@ test("支払先が有効でない、名称か版が古い下書きは保存し�
     evidence: [evidenceOf()],
   })
   for (const [state, code] of [
-    [{ inactive: true, outdated: true }, "expense_supplier_inactive"],
-    [{ outdated: true }, "expense_supplier_outdated"],
+    [{ isSupplierActive: false, isSupplierCurrent: false }, "expense_supplier_inactive"],
+    [{ isSupplierCurrent: false }, "expense_supplier_outdated"],
   ] as const) {
     const { store, saved } = fake()
     expect(
-      await new RecordExpense(unitContext, { ...store, ...preparation(state).prepare }).execute({
+      await new RecordExpense(unitContext, { ...store, ...preparation().prepare }).execute({
         ...command,
         ...inputs,
+        ...state,
         key: crypto.randomUUID(),
       }),
     ).toMatchObject({ constructor: ConflictError, code })

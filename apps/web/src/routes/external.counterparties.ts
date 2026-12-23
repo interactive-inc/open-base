@@ -50,13 +50,17 @@ export const POST = factory.createHandlers(
       })
     }
     const context = withRevisionAccess(c, actor)
+    const isKnownSubject =
+      command.subject.type === "organization"
+        ? new IsKnownOrganization(context)
+        : new IsKnownPerson(context)
+    const isSubjectKnown =
+      command.expected_revision === 0 && (await isKnownSubject.execute({ id: command.subject.id }))
     const customersRepository = new CustomerRepository(context)
     const recordCustomer = new RecordCustomer(context, {
       customersRepository,
-      isKnownOrganization: new IsKnownOrganization(context),
-      isKnownPerson: new IsKnownPerson(context),
     })
-    const result = await recordCustomer.execute({ ...command, key: key.data })
+    const result = await recordCustomer.execute({ ...command, key: key.data, isSubjectKnown })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

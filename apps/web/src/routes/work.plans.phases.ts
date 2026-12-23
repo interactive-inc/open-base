@@ -48,9 +48,10 @@ export const POST = factory.createHandlers(
     const actor = await c.var.requireEmployedActor("plan:write")
     const context = withRevisionAccess(c, actor)
     const phasesRepository = new PlanPhaseRepository(context)
+    // 工程の案件は変えられないので、版があれば保存済みの版の案件を確かめる。
+    const latest = await phasesRepository.latest(command.id)
     const recordPlanPhase = new RecordPlanPhase(context, {
       phasesRepository,
-      isProjectOpen: new IsProjectOpen(context),
     })
     const result = await recordPlanPhase.execute({
       ...command,
@@ -61,6 +62,9 @@ export const POST = factory.createHandlers(
           [command.assignee_id],
           c.var.businessDateOf(actor.now.toISOString()),
         )),
+      isProjectOpen: await new IsProjectOpen(context).execute({
+        projectId: latest?.snapshot.project_id ?? command.project_id,
+      }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

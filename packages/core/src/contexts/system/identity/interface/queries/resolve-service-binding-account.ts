@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { ResolveExternalAccessTokenAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/resolve-external-access-token-account.adapter"
-import type { SystemExternalIdentityContext } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemExternalIdentityContext } from "@open-base/core/system/identity/lib/system-context"
 import {
   ResolveBearerAccount,
   type VerifiedExternalAccessTokenAccount,

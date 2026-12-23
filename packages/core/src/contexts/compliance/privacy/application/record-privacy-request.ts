@@ -7,7 +7,6 @@ import {
 import type { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
 import { IsIdentityVerifiedService } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
@@ -17,7 +16,6 @@ const isIdentityVerifiedService = new IsIdentityVerifiedService()
 type Deps = Readonly<{
   requestsRepository: PrivacyRequestRepository
   approval: VerifyApprovedSubmission
-  isKnownPerson: IsKnownPerson
 }>
 
 type Props = Readonly<{
@@ -78,6 +76,8 @@ type Props = Readonly<{
   decidedByHuman: boolean
   accountId: string
   procedure: string | undefined
+  /** 最初の版で請求者が社外の人物のとき、記録されているか。 */
+  isRequesterPersonKnown: boolean
   /** 請求者が従業員のとき、今日の名簿にいるか。 */
   isRequesterEmployeeKnown: boolean
 }>
@@ -102,6 +102,7 @@ export class RecordPrivacyRequest {
       "decidedByHuman",
       "accountId",
       "procedure",
+      "isRequesterPersonKnown",
       "isRequesterEmployeeKnown",
     ])
 
@@ -159,11 +160,7 @@ export class RecordPrivacyRequest {
       return request
     }
 
-    if (
-      !latest &&
-      props.requester.type === "person" &&
-      !(await this.deps.isKnownPerson.execute({ id: props.requester.person_id }))
-    ) {
+    if (!latest && props.requester.type === "person" && !props.isRequesterPersonKnown) {
       return new NotFoundError("person_not_found")
     }
 

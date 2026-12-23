@@ -1,8 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { OpenAuditedConnectors } from "@open-base/core/system/integration/interface/operations/open-audited-connectors"
+import { omitKeys } from "@open-base/core/lib/utils"
+import type { SystemConnectorRepository } from "@open-base/core/system/integration/infrastructure/repositories/system-connector.repository"
+import type { IntegrationAuditEffect } from "@open-base/core/system/integration/lib/integration-audit-effect"
 import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
 
-type Deps = Readonly<{ connectors: OpenAuditedConnectors }>
+type Deps = Readonly<{ connectors: SystemConnectorRepository }>
 
 type Props = Readonly<{
   id: string
@@ -14,6 +16,8 @@ type Props = Readonly<{
   revision: 1
   createdAt: Date
   updatedAt: Date
+  /** 記録と同じバッチで保存する監査。 */
+  auditStatements: ReadonlyArray<IntegrationAuditEffect>
 }>
 
 /** 検証済みConnector定義をidempotentに作成する。 */
@@ -26,12 +30,12 @@ export class CreateSystemConnector {
   }
 
   async execute(props: Props) {
-    const connector = SystemConnectorEntity.create(props)
+    const connector = SystemConnectorEntity.create(omitKeys(props, ["auditStatements"]))
 
     if (connector instanceof Error) {
       return connector
     }
 
-    return this.deps.connectors.write(connector)
+    return this.deps.connectors.write(connector, props.auditStatements)
   }
 }

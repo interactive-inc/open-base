@@ -2,18 +2,10 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { IsKnownAffiliation } from "@open-base/core/external/affiliation/interface/queries/read-known-affiliation"
-import type { ReadDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
-import type { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
-import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
 
 type Deps = Readonly<{
   contactsRepository: ContactRepository
-  isKnownPerson: IsKnownPerson
-  isKnownAffiliation: IsKnownAffiliation
-  isKnownOrganization: IsKnownOrganization
-  readDepartmentPeriods: ReadDepartmentPeriods
 }>
 
 type Props = Readonly<{
@@ -50,6 +42,8 @@ type Props = Readonly<{
   status: "active" | "voided"
   reason?: string | undefined
   key: string
+  /** 最初の版で、持ち主が記録されているか。 */
+  isOwnerKnown: boolean
 }>
 
 /**
@@ -65,47 +59,27 @@ export class RecordContact {
   }
 
   async execute(props: Props) {
+    const command = omitKeys(props, ["key", "isOwnerKnown"])
     const loaded = await this.deps.contactsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
 
     if (replay) {
-      return sameJson(replay.snapshot, omitKeys(props, ["key"]))
+      return sameJson(replay.snapshot, command)
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const contact = ContactEntity.change(latest, omitKeys(props, ["key"]))
+    const contact = ContactEntity.change(latest, command)
 
     if (contact instanceof ApplicationError) {
       return contact
     }
 
-    if (!latest && !(await this.isKnownOwner(props.owner))) {
+    if (!latest && !props.isOwnerKnown) {
       return new NotFoundError("contact_owner_not_found")
     }
 
     return this.deps.contactsRepository.save(contact, props.key)
-  }
-
-  private async isKnownOwner(owner: Props["owner"]) {
-    if (owner.type === "person") {
-      return this.deps.isKnownPerson.execute({ id: owner.person_id })
-    }
-
-    if (owner.type === "affiliation") {
-      return this.deps.isKnownAffiliation.execute({ id: owner.affiliation_id })
-    }
-
-    if (owner.type === "organization") {
-      return this.deps.isKnownOrganization.execute({ id: owner.organization_id })
-    }
-
-    const department = await this.deps.readDepartmentPeriods.execute({
-      organizationId: owner.organization_id,
-      id: owner.department_id,
-    })
-
-    return department !== null
   }
 }

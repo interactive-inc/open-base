@@ -67,11 +67,14 @@ export const POST = factory.createHandlers(
     const unit = (type === "correction_requested" ? (command.correction ?? command) : command)
       .organization_unit_id
     const context = withRevisionAccess(c, actor)
+    const closure =
+      type === "disposed" && command.disposal
+        ? await new ReadJournalDateClosure(context).execute({ date: command.disposal.on })
+        : null
     const fixedAssetRepository = new FixedAssetRepository(context)
     const recordFixedAsset = new RecordFixedAsset(context, {
       fixedAssetRepository,
       approval: new VerifyRequestApproval(c),
-      readJournalDateClosure: new ReadJournalDateClosure(context),
     })
     const result = await recordFixedAsset.execute({
       ...command,
@@ -86,6 +89,7 @@ export const POST = factory.createHandlers(
           unit,
           c.var.businessDateOf(actor.now.toISOString()),
         )),
+      isDisposalPeriodClosed: closure !== null && closure.closed_periods.length > 0,
       journal: type === "disposed" ? readFixedAssetJournal(c) : null,
     })
     if (result instanceof ApplicationError) {

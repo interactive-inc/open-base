@@ -9,7 +9,7 @@ import type { schema } from "@open-base/core/database/schema"
 import type {
   SystemEmailSender,
   SystemRequestAudit,
-} from "@open-base/core/system/identity/interface/ports/system-context"
+} from "@open-base/core/system/identity/lib/system-context"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"

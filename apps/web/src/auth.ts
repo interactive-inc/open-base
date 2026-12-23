@@ -313,13 +313,13 @@ async function passkeyEnrollmentCompletion(database: D1Database) {
   const { createContext } = await import("@open-base/core/lib/database/create-context")
   const { CompletePasskeyEnrollment } =
     await import("@open-base/core/system/identity/application/complete-passkey-enrollment")
-  const { SystemPasskeyEnrollment } =
-    await import("@open-base/core/system/identity/interface/operations/system-passkey-enrollment")
+  const { SystemPasskeyEnrollmentAdapter } =
+    await import("@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter")
   const { SystemAuditWriter } =
     await import("@open-base/core/system/audit/interface/operations/system-audit-writer")
   const c = createContext(database)
   return new CompletePasskeyEnrollment(c, {
-    enrollments: new SystemPasskeyEnrollment(c),
+    enrollments: new SystemPasskeyEnrollmentAdapter(c),
     auditWriter: new SystemAuditWriter(c),
   })
 }

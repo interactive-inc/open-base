@@ -84,14 +84,21 @@ export const POST = factory.createHandlers(
     const recordInquiryLink = new RecordInquiryLink(context, {
       inquiriesRepository,
       linksRepository,
-      isKnownPerson: new IsKnownPerson(context),
-      readOrganizationCorporateNumber: new ReadOrganizationCorporateNumber(context),
     })
     const result = await recordInquiryLink.execute({
       ...command,
       key: key.data,
       canReadEscalated: actor.permissionKeys.has("inquiry:escalated:read"),
       confirmedByHuman: c.var.resolveOperationPrincipal() === "human",
+      isKnownPerson:
+        command.target.type === "person" &&
+        (await new IsKnownPerson(context).execute({ id: command.target.person_id })),
+      organization:
+        command.target.type === "organization"
+          ? await new ReadOrganizationCorporateNumber(context).execute({
+              id: command.target.organization_id,
+            })
+          : null,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -65,11 +65,17 @@ export const POST = factory.createHandlers(
     const recordInvoicePayment = new RecordInvoicePayment(context, {
       invoicePaymentRepository,
       invoiceReceivableAdapter,
-      isCustomerVersionCurrent: new IsCustomerVersionCurrent(context),
     })
     const result = await recordInvoicePayment.execute({
       ...command,
       key: key.data,
+      isPayerCurrent:
+        recording &&
+        (await new IsCustomerVersionCurrent(context).execute({
+          id: command.counterparty.id,
+          revision: command.counterparty.revision,
+          name: command.counterparty.name,
+        })),
       journal: recording ? readInvoiceJournal(c) : null,
     })
     if (result instanceof ApplicationError) {

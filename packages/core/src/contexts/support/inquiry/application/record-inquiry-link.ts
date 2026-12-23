@@ -3,8 +3,6 @@ import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastr
 import type { InquiryLinkRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-link.repository"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ReadOrganizationCorporateNumber } from "@open-base/core/external/organization/interface/queries/read-organization-corporate-number"
-import type { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { InquiryLinkEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-link.entity"
 import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/services/is-inquiry-visible.service"
 
@@ -13,8 +11,6 @@ const isInquiryVisibleService = new IsInquiryVisibleService()
 type Deps = Readonly<{
   inquiriesRepository: InquiryRepository
   linksRepository: InquiryLinkRepository
-  isKnownPerson: IsKnownPerson
-  readOrganizationCorporateNumber: ReadOrganizationCorporateNumber
 }>
 
 type Props = Readonly<{
@@ -30,6 +26,10 @@ type Props = Readonly<{
   canReadEscalated: boolean
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   confirmedByHuman: boolean
+  /** 結び付け先が人物のとき、台帳にいるか。 */
+  isKnownPerson: boolean
+  /** 結び付け先が組織のとき、最新の版の法人番号。台帳に無い組織と、人物への結び付けでは null。 */
+  organization: { corporate_number: string | null } | null
 }>
 
 /**
@@ -45,7 +45,14 @@ export class RecordInquiryLink {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["key", "canReadEscalated", "confirmedByHuman"])
+    const command = omitKeys(props, [
+      "key",
+      "canReadEscalated",
+      "confirmedByHuman",
+      "isKnownPerson",
+      "organization",
+    ])
+
     const loaded = await this.deps.linksRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
@@ -66,27 +73,17 @@ export class RecordInquiryLink {
       return new ConflictError("inquiry_erased")
     }
 
-    if (
-      props.target.type === "person" &&
-      !(await this.deps.isKnownPerson.execute({ id: props.target.person_id }))
-    ) {
+    if (props.target.type === "person" && !props.isKnownPerson) {
       return new NotFoundError("person_not_found")
     }
 
-    const organization =
-      props.target.type === "organization"
-        ? await this.deps.readOrganizationCorporateNumber.execute({
-            id: props.target.organization_id,
-          })
-        : null
-
-    if (props.target.type === "organization" && !organization) {
+    if (props.target.type === "organization" && !props.organization) {
       return new NotFoundError("organization_not_found")
     }
 
     const link = InquiryLinkEntity.change(latest, command, state.inquiry, {
       confirmedByHuman: props.confirmedByHuman,
-      organizationCorporateNumber: organization?.corporate_number ?? null,
+      organizationCorporateNumber: props.organization?.corporate_number ?? null,
     })
 
     if (link instanceof ApplicationError) {

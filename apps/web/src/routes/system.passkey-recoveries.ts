@@ -6,7 +6,7 @@ import {
 } from "@/api/http/system/errors"
 import { ReadPasskeyAccountByEmail } from "@open-base/core/system/identity/interface/queries/read-passkey-account-by-email"
 import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
-import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-passkey-enrollment.adapter"
 import { NotFoundError } from "@open-base/core/lib/errors"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { timingSafeStringEqual } from "@open-base/core/system/identity/lib/timing-safe-string-equal"
@@ -56,7 +56,7 @@ export const POST = systemFactory.createHandlers(
       throw new SystemNotFoundError()
     }
     const issuePasskeyEnrollment = new IssuePasskeyEnrollment(context, {
-      enrollments: new SystemPasskeyEnrollment(context),
+      enrollments: new SystemPasskeyEnrollmentAdapter(context),
     })
     const enrollment = await issuePasskeyEnrollment.execute({
       accountId,

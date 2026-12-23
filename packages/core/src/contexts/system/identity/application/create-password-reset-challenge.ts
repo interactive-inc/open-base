@@ -8,7 +8,7 @@ import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/
 import type {
   SystemEmailContext,
   SystemRequestAudit,
-} from "@open-base/core/system/identity/interface/ports/system-context"
+} from "@open-base/core/system/identity/lib/system-context"
 
 type Recipient = Readonly<{
   accountId: string

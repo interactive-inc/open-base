@@ -1,7 +1,7 @@
 import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/interface/ports/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/lib/system-context"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 /** Company の重要操作を canonical System 監査イベントへ変換する。 */

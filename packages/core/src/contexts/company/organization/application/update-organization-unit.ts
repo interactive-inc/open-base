@@ -15,12 +15,12 @@ import {
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
+import type { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type Deps = Readonly<{
   organizationWorkforceChangeRepository: OrganizationWorkforceChangeRepository
-  validator: ValidateOrganizationChange
+  validator: ValidateOrganizationChangeAdapter
 }>
 
 type Props = Readonly<{

@@ -297,6 +297,7 @@ const publicLibraries = new Set([
   "system/identity/lib/identity-id",
   "system/identity/lib/identity-provider",
   "system/identity/lib/identity-subject",
+  "system/identity/lib/system-context",
   "system/identity/lib/system-read-authentication",
   "system/identity/lib/system-principal-secret-service",
   "system/workflow/lib/delegation-id",
@@ -310,6 +311,7 @@ const publicLibraries = new Set([
   "system/workflow/lib/system-case",
   "system/workflow/lib/system-case-reference",
   "system/workflow/lib/system-case-snapshot",
+  "system/workflow/lib/system-workflow-writer",
 ])
 
 const publicDomain = /^domain\/(?:errors$|(?:values|services)\/)/
@@ -436,6 +438,17 @@ export function inspectDependencies(sourcePath: string, source: string) {
       !(typeOnly && target.startsWith("interface/ports/"))
     ) {
       errors.push(file + " → " + fileName)
+      continue
+    }
+    // ユースケースは照会を呼ばない。ほかの業務に確かめることは入口が読んで Props で渡し、自分の部品は正しい層に置く。
+    // 読み込んだ内容で決まる承認と監査だけは、基盤の公開操作を使う。
+    if (
+      current.startsWith("application/") &&
+      !file.endsWith(".test.ts") &&
+      target.startsWith("interface/") &&
+      (from === to || !/^(?:system|company)\//.test(to))
+    ) {
+      errors.push(file + " ユースケースから interface を読めません → " + fileName)
       continue
     }
     if (to === "lib" || from === to) {

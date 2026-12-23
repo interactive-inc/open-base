@@ -4,6 +4,8 @@
 
 ## 未リリース
 
+- 互換性のない変更。ユースケースは、ほかの業務の照会を `Deps` で受け取らない。`RecordBudget` の `areAccountsActive`、`RecordInvoice` の `isCustomerActive` や `order` のように、確かめた答えを必須の項目として `execute` に渡す。APIとMCPの入力と応答は変わらない。
+- 互換性のない変更。自分の業務の中だけで使う部品を `interface` から外した。税額の計算（`CalculateInvoiceTax` など）、`StoreEncryptedAttachment`、人事の確認（`AuthorizePersonnelActionRequest` など）は `infrastructure/adapters` の `Adapter` で終わる名前になる。`system-context`、`attachment-content-scanner`、`system-workflow-writer`、`privacy-record-owners` は `interface/ports` から `lib` へ移した。`OpenAudited` と `OpenAuthorized` で始まるクラスはなくした。
 - 互換性のない変更。Core の業務のフォルダを種類までにし、話題ごとのフォルダをなくした。`accounting/tax/lib/consumption-tax/tax-rate.rule` は `accounting/tax/lib/tax-rate.rule`、`system/attachment/application/attachments/*` は `system/attachment/application/*` のように、間の一段を外した経路で読み込む。表の定義は、所有者のファイルが一つなら `database/schema/<分類>/<所有者>` になる（`.docs/decisions/018-flat-folders-and-no-unused-code.md`）。
 - 互換性のない変更。どこからも呼ばれない処理を Core とAPIの部品からなくした。旧いセッション、端末とブラウザのサインインのコード、TOTP、自前のOIDCの発行、MCPの許可、招待、操作の受領記録、記録を新しく保全する処理と撤去・凍結が対象で、表とデータは変えない。使えるAPIとMCPは変わらない。
 - 互換性のない変更。値オブジェクトの引数の型の別名（`WhistleblowingExclusion` など）と、クラスの `schema` の公開をやめた。HTTPとMCPの入力の形は `apps/web/src/api/http/<分類>`、保存の形は各 Repository が持つ。受け付ける入力と保存の内容は変わらない。

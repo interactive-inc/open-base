@@ -23,7 +23,7 @@
 
 ## 他のcontextとの連携
 
-商談、受注、会社目標は下に並ぶ業務なので、公開の照会を直接呼ぶ。Companyの状態は入口（`apps/web/src/routes/commerce.targets.ts`）が読み、真偽と識別子を `Props` で渡す。
+商談と受注は `infrastructure/adapters` が公開の照会で読む。会社目標とCompanyの状態は入口（`apps/web/src/routes/commerce.targets.ts`）が読み、真偽と識別子を `Props` で渡す。
 
 - 見込みは `commerce/opportunity` の `interface/queries/read-forecast-opportunities`、実績と受注した商談は `commerce/order` の `interface/queries/read-confirmed-order-totals` で、`infrastructure/adapters/target-sales.adapter` が読む。どちらも上限の件数を超えたことを返す。受注を確定した時刻は会社のタイムゾーンで日付に直し、読んだ受注の版を監査に残す。商談と受注を読む権限があるかは入口が `canReadSales` で渡し、無ければ読む前に403にする。
 - 対象の組織はCompanyの `read-organization-units` で、担当者、責任者、閲覧者の在籍は 名簿の公開操作で今日の状態を読む。

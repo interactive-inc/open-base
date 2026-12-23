@@ -34,7 +34,7 @@ type CompletedPersonnelActionRequest = Readonly<{
 }>
 
 /** 同じ冪等キーで作成済みの人事変更申請を返す。内容が違えば競合、無ければ null を返す。 */
-export class FindCompletedPersonnelActionRequest {
+export class FindCompletedPersonnelActionRequestAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

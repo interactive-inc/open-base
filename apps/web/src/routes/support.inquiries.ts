@@ -78,19 +78,33 @@ export const POST = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const inquiriesRepository = new InquiryRepository(context)
     const directory = new InquiryDirectoryAdapter(context)
+    const isKnownRequester =
+      command.expected_revision === 0 &&
+      ((requester.type === "person" &&
+        (await new IsKnownPerson(context).execute({ id: requester.person_id }))) ||
+        (requester.type === "organization" &&
+          (await new IsKnownOrganization(context).execute({ id: requester.organization_id }))) ||
+        (requester.type === "counterparty" &&
+          (await new IsKnownCounterparty(context).execute({ id: requester.counterparty_id }))))
+    const isRequesterContact =
+      command.expected_revision === 0 &&
+      requester.type === "person" &&
+      requester.contact_id !== null &&
+      (await new IsPersonContact(context).execute({
+        contactId: requester.contact_id,
+        personId: requester.person_id,
+      }))
     const recordInquiry = new RecordInquiry(context, {
       inquiriesRepository,
       directory,
-      isKnownPerson: new IsKnownPerson(context),
-      isPersonContact: new IsPersonContact(context),
-      isKnownOrganization: new IsKnownOrganization(context),
-      isKnownCounterparty: new IsKnownCounterparty(context),
     })
     const result = await recordInquiry.execute({
       ...command,
       key: key.data,
       now: actor.now,
       canReadEscalated: actor.permissionKeys.has("inquiry:escalated:read"),
+      isKnownRequester,
+      isRequesterContact,
       isKnownEmployee:
         requester.type === "employee" &&
         (await c.var.employees.exists(

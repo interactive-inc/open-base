@@ -55,16 +55,19 @@ export const POST = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const reportsRepository = new PlanReportRepository(context)
     const phasesRepository = new PlanPhaseRepository(context)
+    const phase = await phasesRepository.latest(command.phase_id)
     const recordPlanReport = new RecordPlanReport(context, {
       reportsRepository,
       phasesRepository,
-      isProjectOpen: new IsProjectOpen(context),
     })
     const result = await recordPlanReport.execute({
       ...command,
       key: key.data,
       employeeId: actor.employeeId,
       today: c.var.businessDateOf(actor.now.toISOString()),
+      isProjectOpen:
+        phase !== null &&
+        (await new IsProjectOpen(context).execute({ projectId: phase.snapshot.project_id })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -1,4 +1,3 @@
-import { OpenAuditedExchanges } from "@open-base/core/system/integration/interface/operations/open-audited-exchanges"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { UpdateIntegrationExchange } from "@open-base/core/system/integration/application/update-integration-exchange"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
@@ -181,7 +180,7 @@ function updateFromSnapshot(
     createContext(fixture.context.env.DB),
   ).prepareAppend(event)
   const service = new UpdateIntegrationExchange(createContext(fixture.database), {
-    exchanges: new OpenAuditedExchanges(createContext(fixture.context.env.DB), auditStatements),
+    exchanges: new SystemIntegrationExchangeRepository(createContext(fixture.context.env.DB)),
   })
   return service.execute({
     current: snapshot,
@@ -189,6 +188,7 @@ function updateFromSnapshot(
     at: transition.at,
     externalReference: null,
     errorCode: transition.status === "failed" ? "remote.failed" : null,
+    auditStatements,
   })
 }
 
