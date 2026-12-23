@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
-import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting/reporting-input-rules"
+import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting-input-rules"
 
 /** 送った相手。委員会や監督機関、影響を受けた本人、その他。 */
 const INCIDENT_RECIPIENTS = ["regulator", "affected_people", "other"] as const
@@ -48,7 +48,6 @@ type Props = Readonly<{
 }>
 
 export class IncidentReportChange {
-  static readonly schema = schema
   readonly id
   readonly expected_revision
   readonly incident_id

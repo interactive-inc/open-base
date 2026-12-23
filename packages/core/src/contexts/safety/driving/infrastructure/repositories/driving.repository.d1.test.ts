@@ -3,7 +3,7 @@ import { repositoryFake } from "@open-base/core/lib/database/context.test-suppor
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { RecordAlcoholCheck } from "@open-base/core/safety/driving/application/record-alcohol-check"
 import { RecordDetectorMaintenance } from "@open-base/core/safety/driving/application/record-detector-maintenance"
 import { RecordDrivingLog } from "@open-base/core/safety/driving/application/record-driving-log"

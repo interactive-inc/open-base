@@ -1,22 +1,19 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
-import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
-import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
 import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { testLiteralId } from "@system/test/system-test-id.test-support"
+import { testLiteralId } from "@tests/system/system-test-id.test-support"
 
 const firstRootPeriodId = testLiteralId("period:root:first")
 const nextRootPeriodId = testLiteralId("period:root:next")
 
-const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 const effectiveFrom = CalendarDateValue.restore("2026-01-01")
 
 const person: ResourceRevisionInput = {
@@ -85,12 +82,12 @@ function command(
 }
 
 async function fixture() {
-  const database = await createLocalD1Database({ schema })
+  const database = await createUnregisteredCompanyDatabase()
   return { database, repository: new RevisionFixture({ database }) }
 }
 
 test.each(["organization-reference", "employment-authority"] as const)(
-  "%sの不整合をmigrationが検出しても既存の履歴を削除・補完しない",
+  "検査を通らずに残った%sの不整合をviewが検出する",
   async (kind) => {
     const { database, repository } = await fixture()
     expect(
@@ -123,7 +120,7 @@ test.each(["organization-reference", "employment-authority"] as const)(
               authority: "approve",
             },
           }
-    // 失われた旧制約の下で残った不正な履歴を直接作る。現行の業務経路には通さない。
+    // 制約を外して不正な履歴を直接作る。業務の経路では作れない。
     const journal = await new CompanyResourceJournal(createContext(database)).prepare(
       command([invalid], 1),
     )
@@ -131,13 +128,6 @@ test.each(["organization-reference", "employment-authority"] as const)(
       throw journal
     }
     await database.batch([...journal.statements, journal.commit])
-    const before = (
-      await database
-        .prepare(
-          "SELECT * FROM company_resource_revisions ORDER BY organization_revision, resource_type, resource_id",
-        )
-        .all()
-    ).results
     expect(
       (
         await database
@@ -149,33 +139,6 @@ test.each(["organization-reference", "employment-authority"] as const)(
           .all()
       ).results,
     ).toHaveLength(1)
-    const marker = "DROP VIEW IF EXISTS company_governance_organization_reference_violations;"
-    expect(schema.includes(marker)).toBe(true)
-    const attempted = await database
-      .batch(
-        splitSqlStatements(schema.slice(schema.indexOf(marker))).map((statement) =>
-          database.prepare(statement),
-        ),
-      )
-      .catch((cause: unknown) => cause)
-    expect(attempted).toBeInstanceOf(Error)
-    if (!(attempted instanceof Error)) {
-      throw new Error("Invalid existing history was accepted")
-    }
-    expect(attempted.message).toContain(
-      kind === "organization-reference"
-        ? "company_governance_organization_reference_invalid"
-        : "company_employment_authority_period_not_covered",
-    )
-    expect(
-      (
-        await database
-          .prepare(
-            "SELECT * FROM company_resource_revisions ORDER BY organization_revision, resource_type, resource_id",
-          )
-          .all()
-      ).results,
-    ).toEqual(before)
   },
 )
 

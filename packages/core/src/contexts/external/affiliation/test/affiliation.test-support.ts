@@ -1,8 +1,6 @@
-import type {
-  AffiliationChangeValue,
-  AffiliationNoteCommand,
-  AffiliationRoleCommand,
-} from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import type { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import type { AffiliationNoteRecord } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
+import type { AffiliationRoleRecord } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
 
 export const personId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 export const organizationId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -39,8 +37,8 @@ export function affiliationOf(
 /** 名刺を根拠にした決裁の役割。 */
 export function roleOf(
   affiliationId: string,
-  extra: Partial<AffiliationRoleCommand> = {},
-): AffiliationRoleCommand {
+  extra: Partial<AffiliationRoleRecord> = {},
+): AffiliationRoleRecord {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -57,8 +55,8 @@ export function roleOf(
 /** 所属へのメモ。 */
 export function noteOf(
   affiliationId: string,
-  extra: Partial<AffiliationNoteCommand> = {},
-): AffiliationNoteCommand {
+  extra: Partial<AffiliationNoteRecord> = {},
+): AffiliationNoteRecord {
   return {
     id: nextId(),
     expected_revision: 0,

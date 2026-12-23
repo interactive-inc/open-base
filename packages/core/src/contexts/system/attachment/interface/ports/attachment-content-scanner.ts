@@ -1,5 +1,5 @@
-import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
-import type { AttachmentScanVerdict } from "@open-base/core/system/attachment/lib/attachments/attachment-scan"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
+import type { AttachmentScanVerdict } from "@open-base/core/system/attachment/lib/attachment-scan"
 
 export type AttachmentContentScanInput = Readonly<{
   attachmentId: string

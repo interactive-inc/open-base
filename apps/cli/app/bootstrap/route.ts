@@ -7,7 +7,7 @@ import { readJsonObjectFile } from "@/lib/input/read-json-file"
 import { factory } from "@/factory"
 import { ApiError, UsageError, InputError } from "@/lib/errors"
 
-export const help = `base bootstrap — Systemの初期アカウントと会社を初期化する
+const help = `base bootstrap — Systemの初期アカウントと会社を初期化する
 
 usage:
   base bootstrap --email <email> --company-data <confirmed-company.json> --idempotency-key <uuid> [--sign-in-method password|passkey|oidc] [--oidc-subject <subject>] [--token <token>] [--base-url <url>]

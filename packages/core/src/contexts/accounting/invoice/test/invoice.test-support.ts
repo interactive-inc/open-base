@@ -1,24 +1,22 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { InvoiceApprovalPayload } from "@open-base/core/accounting/invoice/lib/invoice-approval-rules"
-import type {
-  InvoiceLine,
-  InvoiceChangeValue,
-} from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
+import type { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/values/invoice-change.value"
 import {
   InvoiceEntity,
   type InvoiceContext,
-  type InvoiceIssuer,
   type InvoiceSnapshot,
 } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import type { InvoiceTaxResult } from "@open-base/core/accounting/invoice/lib/invoice-tax-rules"
+
+type InvoiceLine = InvoiceChangeValue["lines"][number]
 
 export const preparer = crypto.randomUUID()
 export const approver = crypto.randomUUID()
 export const customer = { id: crypto.randomUUID(), revision: 1, name: "Buyer" }
 
-export const issuer: InvoiceIssuer = {
+export const issuer = {
   name: "Seller",
   registration_number: "T0000000000000",
   profile: { id: crypto.randomUUID(), revision: 1 },

@@ -2,15 +2,29 @@ import { ApplicationError, UnprocessableError } from "@open-base/core/lib/errors
 import { z } from "zod"
 import { ReviewEvaluationPolicyValue } from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
 
+/** 評価制度は値オブジェクトが確かめる。省いたときは標準の制度になる。 */
+const policySchema = z
+  .unknown()
+  .optional()
+  .transform((value, context) => {
+    const policy = ReviewEvaluationPolicyValue.create(value)
+
+    if (policy instanceof ApplicationError) {
+      context.addIssue({ code: "custom", message: policy.code })
+
+      return z.NEVER
+    }
+
+    return policy
+  })
+
 const date = z.iso.date()
-export const cycleSchema = z.strictObject({
+const cycleSchema = z.strictObject({
   id: z.uuid().lowercase(),
   name: z.string().trim().min(1).max(200),
   starts_on: date,
   ends_on: date,
-  evaluation_policy: ReviewEvaluationPolicyValue.schema.default(() =>
-    structuredClone(ReviewEvaluationPolicyValue.standardReviewEvaluationPolicy),
-  ),
+  evaluation_policy: policySchema,
   goals_procedure_key: z.string().min(1),
   evaluation_procedure_key: z.string().min(1),
   created_by_account_id: z.uuid(),
@@ -63,20 +77,12 @@ export class ReviewCycleEntity {
       return new UnprocessableError("invalid_review_period")
     }
 
-    const policy = ReviewEvaluationPolicyValue.create(parsed.data.evaluation_policy)
-
-    if (policy instanceof ApplicationError) {
-      return policy
-    }
-
-    parsed.data.evaluation_policy = policy.terms()
-
     return new ReviewCycleEntity({
       id: parsed.data.id,
       name: parsed.data.name,
       startsOn: parsed.data.starts_on,
       endsOn: parsed.data.ends_on,
-      evaluationPolicy: parsed.data.evaluation_policy,
+      evaluationPolicy: parsed.data.evaluation_policy.terms(),
       goalsProcedureKey: parsed.data.goals_procedure_key,
       evaluationProcedureKey: parsed.data.evaluation_procedure_key,
       createdByAccountId: parsed.data.created_by_account_id,

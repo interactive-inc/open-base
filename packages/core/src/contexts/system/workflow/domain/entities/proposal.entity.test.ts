@@ -1,9 +1,9 @@
-import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
+import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
-import { proposalIdSchema } from "@open-base/core/system/workflow/lib/cases/proposal-id"
+import { proposalIdSchema } from "@open-base/core/system/workflow/lib/proposal-id"
 
 const accountId = zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")
 
@@ -71,7 +71,6 @@ describe("ProposalEntity", () => {
     expect(left.digest).not.toBe(right.digest)
     expect(left.bodyJson).toBe('{"__proto__":{"requested":"first"},"value":1}')
     expect(right.bodyJson).toBe('{"__proto__":{"requested":"second"},"value":1}')
-    expect(left.body).toEqual(JSON.parse(left.bodyJson))
     const stored = {
       id: left.id,
       seriesId: left.seriesId,

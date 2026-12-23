@@ -1,9 +1,9 @@
-import { consumeExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/consume-execution-authorization"
-import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
-import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
+import { consumeExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/consume-execution-authorization"
+import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/execution-authorization-snapshot"
+import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { ExecutionAuthorizationEntity } from "@open-base/core/system/workflow/domain/entities/execution-authorization.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { describe, expect, test } from "vitest"
 
 const GRANTED_AT = new Date("2026-08-16T00:00:00.000Z")

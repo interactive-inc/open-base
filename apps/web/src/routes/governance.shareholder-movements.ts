@@ -1,7 +1,7 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { parseShareholderCertificatesIssued } from "@/api/http/governance/parse-shareholder-certificates-issued"
-import { ShareholderMovementValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
+import { shareholderMovementInputSchema } from "@/api/http/governance/shareholder-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -43,7 +43,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と株主名簿の参照と異動の権限を検査し、人の本人だけが異動を根拠の書類とともに有効日の順に記録し、持株が負になる異動と、種類の持株の合計が有効日の発行済みの総数と合わない異動を拒み、読んだ異動の数を保存と同じバッチで確かめ、譲渡の承認や名義書換の可否は判定しない
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ShareholderMovementValue.schema),
+  zValidator("json", shareholderMovementInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

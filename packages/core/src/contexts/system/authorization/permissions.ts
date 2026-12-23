@@ -1,4 +1,4 @@
-import type { SystemFeaturePermissionKey } from "@open-base/core/system/authorization/lib/access/system-feature-permission-key"
+import type { SystemFeaturePermissionKey } from "@open-base/core/system/authorization/lib/system-feature-permission-key"
 
 type PermissionEntry = {
   key: SystemFeaturePermissionKey

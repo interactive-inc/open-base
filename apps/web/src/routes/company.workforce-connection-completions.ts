@@ -1,7 +1,7 @@
-import { CompleteWorkforceConnection } from "@open-base/core/company/workforce/application/employees/complete-workforce-connection"
+import { CompleteWorkforceConnection } from "@open-base/core/company/workforce/application/complete-workforce-connection"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { WorkforceConnectionCompletionRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/workforce-connection-completion.repository"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
+import { WorkforceConnectionCompletionRepository } from "@open-base/core/company/workforce/infrastructure/repositories/workforce-connection-completion.repository"
+import { toHttpException } from "@/api/http/company/to-http-exception"
 import {
   CompanyAuthenticationRequiredError,
   CompanyBodyInvalidError,
@@ -9,9 +9,9 @@ import {
   CompanyHeadersInvalidError,
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 

@@ -1,10 +1,10 @@
-import { executeSystemApplicationErasure } from "@/api/http/application-requests/lib/execute-system-application-erasure"
+import { executeSystemApplicationErasure } from "@/api/http/application-requests/execute-system-application-erasure"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { UnauthorizedError } from "@/lib/http/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
-import { validateIntParam } from "@/lib/http/validate-int-param"
+import { UnauthorizedError } from "@/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
+import { validateIntParam } from "@/lib/validate-int-param"
 
 /**
  * 最終承認者が消去権限を持たず、承認済みのまま残った消去案件を確定する。

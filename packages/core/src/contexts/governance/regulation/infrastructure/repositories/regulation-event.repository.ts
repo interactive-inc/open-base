@@ -5,7 +5,7 @@ import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   regulationEvents as events,
   regulationRevisions as regulations,
-} from "@open-base/core/database/schema/governance/regulation/regulations"
+} from "@open-base/core/database/schema/governance/regulation"
 import type {
   PlannedRegulationEvent,
   RegulationEvent,

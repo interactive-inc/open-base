@@ -1,7 +1,7 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingNoticeRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-notice.repository"
-import { type WhistleblowingNotice } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
+import { type WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
 import { expect, test } from "vitest"
 import { RecordWhistleblowingNotice } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-notice"
 import type { WhistleblowingNoticeEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-notice.entity"
@@ -11,7 +11,7 @@ import {
   failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
-function fake(current: WhistleblowingNotice | null = null) {
+function fake(current: Readonly<WhistleblowingNoticeValue> | null = null) {
   const saved: WhistleblowingNoticeEntity[] = []
   const notices = {
     load: async () => ({

@@ -1,20 +1,17 @@
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
   type ProposalDigest,
   proposalDigestSchema,
-} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+} from "@open-base/core/system/workflow/lib/system-case-reference"
 import {
   type ExecutionAuthorizationId,
   executionAuthorizationIdSchema,
-} from "@open-base/core/system/workflow/lib/cases/execution-authorization-id"
+} from "@open-base/core/system/workflow/lib/execution-authorization-id"
 import {
   type SystemCaseId,
   systemCaseIdSchema,
-} from "@open-base/core/system/workflow/lib/cases/system-case"
+} from "@open-base/core/system/workflow/lib/system-case"
 import { z } from "zod"
 
 const propsSchema = z

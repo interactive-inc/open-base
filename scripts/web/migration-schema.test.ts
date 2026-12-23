@@ -20,3 +20,11 @@ test("migration の trigger と view は存在する表だけを参照する", (
     database.exec("ALTER TABLE schema_probe RENAME TO schema_probe_renamed"),
   ).not.toThrow()
 })
+
+test("D1 が文の区切りと取り違えないように、migration の comment にセミコロンを書かない", () => {
+  for (const file of readdirSync(MIGRATIONS_ROOT).filter((name) => name.endsWith(".sql"))) {
+    const comments =
+      readFileSync(resolve(MIGRATIONS_ROOT, file), "utf8").match(/\/\*[\s\S]*?\*\/|--[^\n]*/g) ?? []
+    expect(comments.filter((comment) => comment.includes(";"))).toEqual([])
+  }
+})

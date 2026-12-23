@@ -5,11 +5,10 @@ import { IsPartyActive } from "@open-base/core/external/counterparty/interface/q
 import { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 import { expect, test } from "vitest"
 import { RecordContract } from "@open-base/core/commerce/contract/application/record-contract"
-import {
-  ContractEntity,
-  type ContractSnapshot,
-} from "@open-base/core/commerce/contract/domain/entities/contract.entity"
-import type { ContractCommand } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
+import type { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+
+type ContractSnapshot = ReturnType<typeof ContractRepository.revisionOf>
 
 function expectFailure(
   result: unknown,
@@ -20,7 +19,7 @@ function expectFailure(
   expect(result).toMatchObject({ code })
 }
 
-const command: ContractCommand = {
+const command: ContractChangeValue = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "License",

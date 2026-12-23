@@ -1,7 +1,5 @@
-import type {
-  CommitteeChangeValue,
-  CommitteeMeeting,
-} from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import type { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import type { CommitteeMeetingChangeValue } from "@open-base/core/safety/committee/domain/values/committee-meeting-change.value"
 
 export const today = "2027-04-10"
 export const chair = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1"
@@ -27,7 +25,9 @@ export function committeeOf(
   }
 }
 
-export function meetingOf(patch: Partial<CommitteeMeeting> = {}): CommitteeMeeting {
+export function meetingOf(
+  patch: Partial<CommitteeMeetingChangeValue> = {},
+): Readonly<CommitteeMeetingChangeValue> {
   return {
     id: "a4a4a4a4-a4a4-4a4a-8a4a-a4a4a4a4a4a4",
     expected_revision: 0,

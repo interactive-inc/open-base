@@ -3,10 +3,9 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
 import { expect, test } from "vitest"
 import { RecordTargetProbability } from "@open-base/core/commerce/target/application/record-target-probability"
-import type {
-  TargetProbabilityEntity,
-  TargetProbabilityRecord,
-} from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
+import type { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
+
+type TargetProbabilitySnapshot = ReturnType<typeof TargetProbabilityRepository.revisionOf>
 
 function expectFailure(
   result: unknown,
@@ -17,7 +16,7 @@ function expectFailure(
   expect(result).toMatchObject({ code })
 }
 
-const command: TargetProbabilityRecord = {
+const command: TargetProbabilitySnapshot = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   starts_on: "2027-04-01",
@@ -27,7 +26,7 @@ const command: TargetProbabilityRecord = {
   reason: "Sales plan",
 }
 
-function fake(state: { replay?: TargetProbabilityRecord; latest?: TargetProbabilityRecord }) {
+function fake(state: { replay?: TargetProbabilitySnapshot; latest?: TargetProbabilitySnapshot }) {
   const saved: TargetProbabilityEntity[] = []
   return {
     saved,

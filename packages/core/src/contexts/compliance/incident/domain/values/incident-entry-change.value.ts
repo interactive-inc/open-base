@@ -31,7 +31,6 @@ type Props = Readonly<{
 }>
 
 export class IncidentEntryChange {
-  static readonly schema = schema
   readonly id
   readonly expected_revision
   readonly incident_id

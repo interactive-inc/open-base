@@ -107,17 +107,20 @@ test("短時間か有期の求人だけが追加の明示事項を持ち、段�
       true,
     ],
   ] as const) {
-    expect(PostingChangeValue.schema.safeParse({ ...posting, conditions: value }).success).toBe(
-      valid,
-    )
+    const build = () => new PostingChangeValue({ ...posting, conditions: value })
+    if (valid) {
+      expect(build().conditions).toEqual(value)
+    } else {
+      expect(build).toThrow()
+    }
   }
   for (const invalid of [
     { stages: ["A", "A"] },
     { selectors: [selector, selector] },
     { selectors: [] },
-    { status: "closed" },
+    { status: "closed" as const },
   ]) {
-    expect(PostingChangeValue.schema.safeParse({ ...posting, ...invalid }).success).toBe(false)
+    expect(() => new PostingChangeValue({ ...posting, ...invalid })).toThrow()
   }
 })
 

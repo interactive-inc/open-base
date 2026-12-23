@@ -1,7 +1,7 @@
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
-import type { OperationPrincipalKind } from "@open-base/core/system/authorization/lib/access/operation-risk"
-import { requestChannel } from "@/lib/http/request-channel"
+import type { OperationPrincipalKind } from "@open-base/core/system/authorization/lib/operation-risk"
+import { requestChannel } from "@/lib/request-channel"
 
 /**
  * 認証middlewareが検証した値だけから、操作の主体の種類を決める。クライアントが名乗るヘッダーは使わない。

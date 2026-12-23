@@ -2,21 +2,74 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import {
-  projectRecords,
-  projectRevisions,
-} from "@open-base/core/database/schema/work/project/projects"
+import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { ClientProjectEntity } from "@open-base/core/work/project/domain/entities/client-project.entity"
-import {
-  ClientProjectChangeValue,
-  type ClientProjectChange,
-} from "@open-base/core/work/project/domain/values/client-project-change.value"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import { z } from "zod"
+
+const id = z.uuid()
+
+const name = z.string().trim().min(1).max(200)
+
+const minutes = z.number().int().min(0).max(60000000)
+
+const common = {
+  id: id,
+  expected_revision: z.number().int().min(0).max(2147483646),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(3000).optional(),
+}
+
+/** 保存した版の内容。参照先の台帳は別に持つ。 */
+const snapshotSchema = z.discriminatedUnion("kind", [
+  z
+    .strictObject({
+      ...common,
+      kind: z.literal("project"),
+      name: name,
+      customer_id: id,
+      allocation: z
+        .strictObject({
+          order_id: id,
+          line_number: z.number().int().min(1).max(50),
+          quantity: z.number().int().min(1).max(1000000),
+        })
+        .optional(),
+      offering_id: id.nullable().default(null),
+      objective: z
+        .strictObject({
+          id: id,
+          revision: z.number().int().min(1).max(2147483647),
+        })
+        .optional(),
+      owner_employee_id: id,
+      description: z.string().trim().max(3000),
+      status: z.enum(["planned", "active", "completed", "cancelled"]),
+      starts_on: z.iso.date().nullable(),
+      due_on: z.iso.date().nullable(),
+      planned_minutes: minutes.nullable(),
+      remaining_minutes: minutes.nullable(),
+    })
+    .refine(
+      (item) => item.starts_on === null || item.due_on === null || item.starts_on <= item.due_on,
+    ),
+  z.strictObject({
+    ...common,
+    kind: z.literal("effort"),
+    project_id: id,
+    worked_on: z.iso.date(),
+    minutes: z.number().int().min(1).max(1440),
+    status: z.enum(["recorded", "void"]),
+  }),
+])
+
+/** 版の内容。記録した版と、その版を足した依頼を比べるときに使う。 */
+export type ClientProjectSnapshot = z.infer<typeof snapshotSchema>
 
 type Query = Readonly<{
-  kind: ClientProjectChange["kind"]
+  kind: ClientProjectSnapshot["kind"]
   id?: string
   project_id?: string
   customer_id?: string
@@ -75,7 +128,7 @@ export class ClientProjectRepository {
     return result!.results.map((row) => this.present(row))
   }
 
-  async load(command: ClientProjectChange) {
+  async load(command: ClientProjectSnapshot) {
     if (command.expected_revision === 0) {
       return null
     }
@@ -181,7 +234,7 @@ export class ClientProjectRepository {
    * 案件か工数を全ての版ごと消し、記録の行も同じバッチで消す。誰の工数でも消せ、
    * 種類の違う記録は無いものとして扱う。工数が残る案件はtriggerが削除を拒否する。
    */
-  delete(kind: ClientProjectChange["kind"], command: RevisionToDelete) {
+  delete(kind: ClientProjectSnapshot["kind"], command: RevisionToDelete) {
     const db = this.c.env.DB
 
     return this.c.var.revisions.delete(
@@ -201,7 +254,7 @@ export class ClientProjectRepository {
     )
   }
 
-  async replay(key: string, command: ClientProjectChange) {
+  async replay(key: string, command: ClientProjectSnapshot) {
     const statement = toD1Statement(
       this.c.env.DB,
       sql`SELECT record_id AS id, revision, snapshot_json FROM ${projectRevisions} WHERE actor_account_id = ${this.c.var.revisions.access.accountId} AND idempotency_key = ${key}`,
@@ -274,7 +327,7 @@ export class ClientProjectRepository {
     }
   }
   private toFields(entity: ClientProjectEntity) {
-    return ClientProjectChangeValue.schema.parse(
+    return snapshotSchema.parse(
       entity.kind === "project"
         ? {
             kind: entity.kind,

@@ -7,7 +7,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CalculateJournalTax } from "@open-base/core/accounting/journal/interface/queries/calculate-journal-tax"
 import type { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
-import { planJournalEntry } from "@open-base/core/accounting/journal/lib/plan-journal-entry"
+import { PlanJournalEntry } from "@open-base/core/accounting/journal/interface/queries/plan-journal-entry"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 
 type Deps = Readonly<{
@@ -113,7 +113,7 @@ export class RecordJournalEntry {
       return new ConflictError("journal_approval_invalid", undefined, { cause: authorization })
     }
 
-    const entry = await planJournalEntry(this.deps, {
+    const entry = await new PlanJournalEntry(this.deps).execute({
       command,
       latest,
       approval: authorization?.approval ?? null,

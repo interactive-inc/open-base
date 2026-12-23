@@ -9,10 +9,8 @@ import {
 import { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 import { expect, test } from "vitest"
 import { RecordRegulation } from "@open-base/core/governance/regulation/application/record-regulation"
-import {
-  RegulationEntity,
-  type RegulationSnapshot,
-} from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import type { RegulationSnapshot } from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
 import type { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import {
   approvalFor,

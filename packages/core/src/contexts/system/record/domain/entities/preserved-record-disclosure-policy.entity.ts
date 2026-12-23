@@ -1,7 +1,7 @@
 import {
   preservedRecordDisclosurePolicySchema,
   preservedRecordSearchSchema,
-} from "@open-base/core/system/record/lib/preservation/record-preservation-input"
+} from "@open-base/core/system/record/lib/record-preservation-input"
 import { z } from "zod"
 
 const requestSchema = z

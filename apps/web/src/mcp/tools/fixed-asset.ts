@@ -1,4 +1,4 @@
-import { depreciationInputRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/depreciation-input-rules"
+import { depreciationInputRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation-input-rules"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { jsonResult } from "@/mcp/lib/json-result"
@@ -7,7 +7,7 @@ import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
 import { fixedAssetInputSchema } from "@/api/http/accounting/fixed-asset-input"
 import { fixedAssetRunInputSchema } from "@/api/http/accounting/fixed-asset-run-input"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
+import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
 
 /**
  * 固定資産の台帳、期間の償却、除却と売却、償却資産の申告の材料。承認の要る版は承認を受けてから記録し、このツールは

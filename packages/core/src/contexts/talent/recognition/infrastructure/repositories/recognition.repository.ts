@@ -1,19 +1,31 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { recognitionCatalogRevisions } from "@open-base/core/database/schema/talent/recognition/recognition"
-import {
-  recognitionSnapshotSchema,
-  type RecognitionSnapshot,
-  type RecognitionEntity,
-} from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
+import { z } from "zod"
+import { recognitionCatalogRevisions } from "@open-base/core/database/schema/talent/recognition"
+import type { RecognitionEntity } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: recognitionCatalogRevisions, target: null }
+
+const recordSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.union([z.literal(0), z.literal(1)]),
+  recipient_id: z.uuid().lowercase(),
+  points: z.number().int().min(1).max(100),
+  message: z.string().trim().min(1).max(1000),
+  status: z.enum(["given", "cancelled"]),
+  reason: z.string().trim().min(1).max(500).optional(),
+  sender_id: z.uuid(),
+  month: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
+})
+
+type RecognitionRecord = z.infer<typeof recordSchema>
+
 export class RecognitionRepository {
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<RecognitionSnapshot>(
+    return this.c.var.revisions.read<RecognitionRecord>(
       {
         ...storage,
         predicate: (search) =>
@@ -35,7 +47,7 @@ export class RecognitionRepository {
     const current = loaded.current
 
     const parse = (row: { snapshot_json: string }) =>
-      recognitionSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+      recordSchema.parse(JSON.parse(row.snapshot_json))
 
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,

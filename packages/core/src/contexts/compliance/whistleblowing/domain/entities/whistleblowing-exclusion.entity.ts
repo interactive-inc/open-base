@@ -1,8 +1,5 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  WhistleblowingExclusionValue,
-  type WhistleblowingExclusion,
-} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
+import { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 
 /** 合成側とリポジトリが確かめて渡す事実。 */
 export type WhistleblowingExclusionContext = Readonly<{
@@ -55,8 +52,8 @@ export class WhistleblowingExclusionEntity {
   }
 
   static change(
-    current: WhistleblowingExclusion | null,
-    input: WhistleblowingExclusion,
+    current: WhistleblowingExclusionValue | null,
+    input: WhistleblowingExclusionValue,
     context: WhistleblowingExclusionContext,
   ): WhistleblowingExclusionEntity | ApplicationError {
     const next = new WhistleblowingExclusionValue(input)

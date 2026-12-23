@@ -1,6 +1,6 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
 import { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
-import { AccidentReportDue } from "@open-base/core/safety/accident/lib/reporting/accident-report-due"
+import { AccidentReportDue } from "@open-base/core/safety/accident/lib/accident-report-due"
 
 type Props = Readonly<{
   id: string

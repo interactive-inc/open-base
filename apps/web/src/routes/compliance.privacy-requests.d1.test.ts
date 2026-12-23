@@ -4,7 +4,7 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/attachments/create-attachment-preservation"
+import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
 
 const root = "compliance/privacy-requests"
 const provisions = "compliance/privacy-provisions"

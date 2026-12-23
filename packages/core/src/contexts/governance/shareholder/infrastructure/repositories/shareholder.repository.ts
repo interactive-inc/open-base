@@ -1,7 +1,8 @@
-import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
+import { z } from "zod"
+import { shareholderFieldsRules } from "@open-base/core/governance/shareholder/lib/shareholder-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { shareholderRevisions as shareholders } from "@open-base/core/database/schema/governance/shareholder/shareholders"
+import { shareholderRevisions as shareholders } from "@open-base/core/database/schema/governance/shareholder"
 import type { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
 import {
   shareholderRegisterRules,
@@ -11,8 +12,21 @@ import { shareholderViewRules } from "@open-base/core/governance/shareholder/lib
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: shareholders, target: "shareholder" }
-const parse = (row: { snapshot_json: string }) =>
-  ShareholderChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+
+/** 名簿の記載の行に保存する記録の形。保存済みの行を読むための約束。 */
+const recordSchema = z.strictObject({
+  id: shareholderFieldsRules.id,
+  expected_revision: shareholderFieldsRules.revision,
+  kind: z.enum(["individual", "corporation"]),
+  name: shareholderFieldsRules.asGiven(300),
+  address: shareholderFieldsRules.asGiven(500),
+  effective_on: shareholderFieldsRules.date,
+  reason: shareholderFieldsRules.text(1000),
+})
+
+type ShareholderRecord = Readonly<z.infer<typeof recordSchema>>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む版の数。 */
 const PAGE = 500
@@ -35,7 +49,7 @@ export class ShareholderRepository {
     query: Readonly<{ id?: string; history: boolean; offset: number; limit: number }>,
     personal: boolean,
   ) {
-    const rows = await this.c.var.revisions.read<ShareholderChangeValue>(
+    const rows = await this.c.var.revisions.read<ShareholderRecord>(
       { ...storage, target: shareholderDisclosureTarget(personal), predicate: () => sql`0` },
       query,
     )
@@ -54,7 +68,7 @@ export class ShareholderRepository {
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
-        .read<ShareholderChangeValue>(
+        .read<ShareholderRecord>(
           { ...storage, predicate: () => sql`0` },
           { offset, limit: PAGE, history: true },
         )

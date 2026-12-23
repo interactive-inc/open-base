@@ -1,8 +1,8 @@
 import type { Bindings } from "@/bindings"
 import { app } from "@/api/app"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
+import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { withOrganizationSubject } from "@tests/external-subject"
 
 export async function employedApiFixture(

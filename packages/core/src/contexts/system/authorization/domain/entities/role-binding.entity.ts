@@ -1,18 +1,12 @@
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
-import {
-  type IamRoleId,
-  iamRoleIdSchema,
-} from "@open-base/core/system/authorization/lib/access/iam-role"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { type IamRoleId, iamRoleIdSchema } from "@open-base/core/system/authorization/lib/iam-role"
 import { InvalidRoleBindingError } from "@open-base/core/system/authorization/domain/errors"
 import {
   type RoleBindingId,
   type RoleBindingResource,
   roleBindingIdSchema,
   roleBindingResourceSchema,
-} from "@open-base/core/system/authorization/lib/access/role-binding"
+} from "@open-base/core/system/authorization/lib/role-binding"
 import { z } from "zod"
 
 const propsSchema = z
@@ -100,32 +94,5 @@ export class RoleBindingEntity {
     }
 
     return this.resource.type === resource.type && this.resource.id === resource.id
-  }
-
-  revoke(at: Date): RoleBindingEntity | InvalidRoleBindingError {
-    if (this.#revokedAtEpochMilliseconds !== null) {
-      if (!Number.isFinite(at.getTime())) {
-        return new InvalidRoleBindingError("invalid_shape")
-      }
-
-      if (at.getTime() < this.#revokedAtEpochMilliseconds) {
-        return new InvalidRoleBindingError("transition_before_last_update")
-      }
-
-      return this
-    }
-
-    return RoleBindingEntity.create({ ...this.toProps(), revokedAt: at })
-  }
-
-  private toProps(): Props {
-    return {
-      id: this.id,
-      accountId: this.accountId,
-      roleId: this.roleId,
-      resource: this.resource === null ? null : { ...this.resource },
-      createdAt: this.createdAt,
-      revokedAt: this.revokedAt,
-    }
   }
 }

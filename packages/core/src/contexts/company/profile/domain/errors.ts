@@ -1,14 +1,5 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-export class CompanyAccountNameManagedByEmployeeError extends DomainError {
-  readonly code = "account_name_managed_by_employee"
-
-  constructor(options?: ErrorOptions) {
-    super("account name is managed by the employee record", options)
-    this.name = "CompanyAccountNameManagedByEmployeeError"
-  }
-}
-
 type AccountEmployeeLinkResolutionCode =
   | "account_link_ambiguous"
   | "account_link_account_mismatch"

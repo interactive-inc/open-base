@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { objectiveMeasurementInputSchema } from "@/api/http/goal/objective-input"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ObjectiveMeasurementValue } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -45,7 +45,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と実績値の記録権限を検査し、閲覧の範囲に入る有効な目標に限り、範囲を版の追記と同じバッチで確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ObjectiveMeasurementValue.schema),
+  zValidator("json", objectiveMeasurementInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

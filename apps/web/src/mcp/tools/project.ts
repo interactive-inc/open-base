@@ -4,14 +4,14 @@ import { apiRequest } from "@/mcp/lib/api-request"
 import { destructive } from "@/mcp/lib/api-tool"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
-import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
+import { projectInputSchema, projectRecordKindSchema } from "@/api/http/work/project-input"
 
 export function registerProjectTools(server: McpServer) {
   server.tool(
     "project_records",
     "List client projects or effort. A project includes planned, actual, remaining, forecast, and variance minutes. Set history with a record ID to read its revisions.",
     {
-      kind: z.enum(ClientProjectChangeValue.recordKinds),
+      kind: projectRecordKindSchema,
       id: z.uuid().optional(),
       project_id: z.uuid().optional().describe("Filter effort by project"),
       customer_id: z.uuid().optional().describe("Filter projects by customer"),
@@ -34,7 +34,7 @@ export function registerProjectTools(server: McpServer) {
     "Create or revise a project record at the user's request. Include kind, UUID id, expected_revision (0 for creation) and the full record. The reason is optional. Only the recorder can change effort. Retry a failed request with the same body and key.",
     {
       idempotency_key: z.uuid(),
-      record: ClientProjectChangeValue.schema,
+      record: projectInputSchema,
     },
     async ({ idempotency_key, record }) => ({
       content: [
@@ -55,7 +55,7 @@ export function registerProjectTools(server: McpServer) {
     "project_delete",
     "Delete a client project or an effort record with all its versions only with explicit user intent, including a completed or cancelled project and a voided effort. Anyone who can record effort can delete any effort record. A project that still has effort, plan phases or daily reports is refused: delete those first. Pass the kind and the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     {
-      kind: z.enum(ClientProjectChangeValue.recordKinds),
+      kind: projectRecordKindSchema,
       id: z.uuid(),
       expected_revision: z.number().int().positive().max(2147483647),
     },

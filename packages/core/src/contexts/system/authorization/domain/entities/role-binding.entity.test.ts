@@ -40,18 +40,13 @@ describe("RoleBindingEntity", () => {
     expect(scoped.appliesTo({ type: "example:resource", id: "facility-a" })).toBe(false)
   })
 
-  test("作成・失効時刻からactive状態を導出し、revocationを冪等にする", () => {
+  test("作成・失効時刻からactive状態を導出する", () => {
     const binding = requireBinding(bindingProps())
-    const revoked = binding.revoke(REVOKED_AT)
-    expect(revoked).toBeInstanceOf(RoleBindingEntity)
-    if (revoked instanceof Error) {
-      throw revoked
-    }
+    const revoked = requireBinding(bindingProps({ revokedAt: REVOKED_AT }))
 
     expect(binding.isActiveAt(CREATED_AT)).toBe(true)
     expect(revoked.isActiveAt(new Date(REVOKED_AT.getTime() - 1))).toBe(true)
     expect(revoked.isActiveAt(REVOKED_AT)).toBe(false)
-    expect(revoked.revoke(new Date(REVOKED_AT.getTime() + 1))).toBe(revoked)
   })
 
   test("resourceとDateの可変参照を保持・公開しない", () => {

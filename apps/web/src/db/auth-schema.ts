@@ -1,6 +1,6 @@
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-export const userTable = sqliteTable("user", {
+const userTable = sqliteTable("user", {
   id: text("id").primaryKey().notNull(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
@@ -10,7 +10,7 @@ export const userTable = sqliteTable("user", {
   updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
 })
 
-export const sessionTable = sqliteTable(
+const sessionTable = sqliteTable(
   "session",
   {
     id: text("id").primaryKey().notNull(),
@@ -30,7 +30,7 @@ export const sessionTable = sqliteTable(
   (table) => [index("session_userId_idx").on(table["userId"])],
 )
 
-export const accountTable = sqliteTable(
+const accountTable = sqliteTable(
   "account",
   {
     id: text("id").primaryKey().notNull(),
@@ -52,7 +52,7 @@ export const accountTable = sqliteTable(
   (table) => [index("account_userId_idx").on(table["userId"])],
 )
 
-export const verificationTable = sqliteTable(
+const verificationTable = sqliteTable(
   "verification",
   {
     id: text("id").primaryKey().notNull(),
@@ -65,7 +65,7 @@ export const verificationTable = sqliteTable(
   (table) => [index("verification_identifier_idx").on(table["identifier"])],
 )
 
-export const deviceCodeTable = sqliteTable("deviceCode", {
+const deviceCodeTable = sqliteTable("deviceCode", {
   id: text("id").primaryKey().notNull(),
   deviceCode: text("deviceCode").notNull(),
   userCode: text("userCode").notNull(),
@@ -78,7 +78,7 @@ export const deviceCodeTable = sqliteTable("deviceCode", {
   scope: text("scope"),
 })
 
-export const passkeyTable = sqliteTable(
+const passkeyTable = sqliteTable(
   "passkey",
   {
     id: text("id").primaryKey().notNull(),
@@ -101,7 +101,7 @@ export const passkeyTable = sqliteTable(
   ],
 )
 
-export const rateLimitTable = sqliteTable("rateLimit", {
+const rateLimitTable = sqliteTable("rateLimit", {
   id: text("id").primaryKey().notNull(),
   key: text("key").notNull().unique(),
   count: integer("count").notNull(),

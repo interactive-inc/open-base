@@ -1,5 +1,6 @@
+import { organizationInputSchema } from "@/api/http/external/organization-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -7,7 +8,6 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
-import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import { RecordOrganization } from "@open-base/core/external/organization/application/record-organization"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 
@@ -32,7 +32,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と社外の組織の参照と変更の権限を検査し、法人番号が別の組織と重ならないことを保存の前に確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", OrganizationChangeValue.schema),
+  zValidator("json", organizationInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

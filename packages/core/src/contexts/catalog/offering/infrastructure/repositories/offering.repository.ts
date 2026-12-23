@@ -1,7 +1,7 @@
 import { offeringChange } from "@open-base/core/catalog/offering/lib/offering-constraints"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { offeringCatalogRevisions } from "@open-base/core/database/schema/catalog/offering/offerings"
+import { offeringCatalogRevisions } from "@open-base/core/database/schema/catalog/offering"
 import type { OfferingEntity } from "@open-base/core/catalog/offering/domain/entities/offering.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"

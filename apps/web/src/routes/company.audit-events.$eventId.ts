@@ -1,4 +1,4 @@
-import { createCompanyAuditEventAdapter } from "@/api/http/audit-events/create-company-audit-event-adapter"
+import { CompanyAuditEvents } from "@open-base/core/company/audit/interface/operations/company-audit-events"
 import { AuditTrail } from "@/api/http/audit/audit-trail"
 import { auditEventNotFound } from "@/api/http/audit/audit-event-not-found"
 import { throwAuditRouteError } from "@/api/http/audit/throw-audit-route-error"
@@ -16,7 +16,7 @@ export const GET = factory.createHandlers(
   async (c) => {
     const { eventId } = c.req.valid("param")
     try {
-      const detail = await createCompanyAuditEventAdapter(c).findByEventId(eventId)
+      const detail = await new CompanyAuditEvents(c).findByEventId(eventId)
       const auditTrail = new AuditTrail(c)
       if (detail === null) {
         await auditTrail.appendReadSucceeded(eventId, 0)

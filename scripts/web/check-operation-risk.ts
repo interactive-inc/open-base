@@ -34,7 +34,7 @@ import {
   type RiskLevel,
   RISK_LEVELS,
   RISK_LEVEL_LABELS,
-} from "@open-base/core/system/authorization/lib/access/operation-risk"
+} from "@open-base/core/system/authorization/lib/operation-risk"
 
 const ROOT = resolve(import.meta.dirname, "../..")
 const ROUTES = resolve(ROOT, "apps/web/src/routes")

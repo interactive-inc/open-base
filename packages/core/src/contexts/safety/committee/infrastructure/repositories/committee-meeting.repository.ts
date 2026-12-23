@@ -1,17 +1,51 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { committeeMeetingRevisions as meetings } from "@open-base/core/database/schema/safety/committee/committees"
-import {
-  CommitteeChangeValue,
-  type CommitteeMeeting,
-} from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import { z } from "zod"
+import { committeeMeetingRevisions as meetings } from "@open-base/core/database/schema/safety/committee"
 import type { CommitteeMeetingEntity } from "@open-base/core/safety/committee/domain/entities/committee-meeting.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: meetings, target: "committee_meeting" }
-const parse = (row: { snapshot_json: string }) =>
-  CommitteeChangeValue.committeeMeetingSchema.parse(JSON.parse(row.snapshot_json))
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(0).max(2147483646)
+
+const date = z.iso.date()
+
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/u, "sha256")
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+/** 保存した一つの版。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: revision,
+  committee_id: id,
+  held_on: date,
+  recorded_on: date,
+  attendee_employee_ids: z
+    .array(id)
+    .min(1)
+    .max(100)
+    .refine((values) => new Set(values).size === values.length, "duplicate"),
+  opinions_and_measures: text(10000),
+  important_matters: text(10000).nullable(),
+  minutes: z.strictObject({ attachment_id: id, sha256 }).nullable(),
+  notice: z
+    .strictObject({
+      informed_on: date,
+      method: z.enum(["posting", "document", "electronic"]),
+    })
+    .nullable(),
+  status: z.enum(["recorded", "voided"]),
+  reason: text(1000).nullable(),
+})
+
+type CommitteeMeetingRecord = z.infer<typeof recordSchema>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 委員会の開催と議事の記録の版。読んだ識別子と版をSystemの監査に残す。 */
 export class CommitteeMeetingRepository {
@@ -30,7 +64,7 @@ export class CommitteeMeetingRepository {
     const committeeId = query.committeeId
     const page = omitKeys(query, ["committeeId"])
 
-    return this.c.var.revisions.read<CommitteeMeeting>(
+    return this.c.var.revisions.read<CommitteeMeetingRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

@@ -1,3 +1,5 @@
+import { z } from "zod"
+import { externalLinksSchema } from "@open-base/core/lib/validation/external-link.schema"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -5,8 +7,7 @@ import {
   personHeads as heads,
   personLinks as links,
   personRevisions as people,
-} from "@open-base/core/database/schema/external/person/people"
-import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
+} from "@open-base/core/database/schema/external/person"
 import type { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 import type { PersonRegistrationEntity } from "@open-base/core/external/person/domain/entities/person-registration.entity"
 import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
@@ -15,9 +16,33 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const name = z.string().trim().min(1).max(200)
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: revision,
+  name,
+  kana: name.nullable(),
+  aliases: z
+    .array(name)
+    .max(20)
+    .refine((items) => new Set(items).size === items.length, "duplicate aliases")
+    .optional(),
+  links: externalLinksSchema.optional(),
+  status: z.enum(["active", "inactive"]),
+  reason,
+})
+
+type PersonRecord = z.infer<typeof recordSchema>
+
 const storage = { table: people, target: "person", head: heads }
-const parse = (row: { snapshot_json: string }) =>
-  PersonChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class PersonRepository {
   constructor(private readonly c: Context) {}
@@ -29,7 +54,7 @@ export class PersonRepository {
   list(query: CatalogQuery & { link?: ExternalLink }) {
     const link = query.link
 
-    return this.c.var.revisions.read<PersonChangeValue>(
+    return this.c.var.revisions.read<PersonRecord>(
       {
         ...storage,
         scope: link

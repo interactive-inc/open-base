@@ -1,14 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 import { expect, test } from "vitest"
-import {
-  ContractEntity,
-  type ContractSnapshot,
-} from "@open-base/core/commerce/contract/domain/entities/contract.entity"
-import {
-  type ContractCommand,
-  ContractChangeValue,
-} from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+import { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
+import { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+import { ZodError } from "zod"
 
 function expectFailure(
   result: unknown,
@@ -26,7 +21,7 @@ const document = {
   content_type: "application/pdf",
   byte_size: 100,
 }
-const concluded: ContractCommand = {
+const concluded: ContractChangeValue = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Maintenance",
@@ -54,7 +49,7 @@ const concluded: ContractCommand = {
   reason: "Signed",
 }
 
-function apply(previous: ContractSnapshot | null, command: ContractCommand) {
+function apply(previous: ContractChangeValue | null, command: ContractChangeValue) {
   const result = ContractEntity.change(previous, command)
   if (result instanceof ApplicationError) {
     throw result
@@ -99,7 +94,9 @@ test("一つの版の中の矛盾を拒否する", () => {
       termination: { notified_on: "2026-05-01", terminated_on: "2026-06-30", initiated_by: "self" },
     },
   ]) {
-    expect(ContractChangeValue.schema.safeParse({ ...concluded, ...invalid }).success).toBe(false)
+    expect(
+      () => new ContractChangeValue({ ...concluded, ...invalid } as ContractChangeValue),
+    ).toThrow(ZodError)
   }
 })
 

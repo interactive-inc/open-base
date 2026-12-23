@@ -5,7 +5,7 @@ import { factory } from "@/factory"
 import { UsageError } from "@/lib/errors"
 import { readSecretStdin } from "@/lib/input/read-secret-stdin"
 
-export const help = `base employees register --company-revision <n> --code <c> --name <n> --hire-on <YYYY-MM-DD> --employment-type <FULL_TIME|PART_TIME> --email <e> --role <r> [--password-stdin] [--idempotency-key <uuid>] [--department-code <c>] [--position-code <c>] [--manager-employee-code <c>]
+const help = `base employees register --company-revision <n> --code <c> --name <n> --hire-on <YYYY-MM-DD> --employment-type <FULL_TIME|PART_TIME> --email <e> --role <r> [--password-stdin] [--idempotency-key <uuid>] [--department-code <c>] [--position-code <c>] [--manager-employee-code <c>]
 
 役職は確認した会社版と入社日に有効な公開定義の code を指定してください（自由入力ではありません）。
 パスワードでサインインする配備では --password-stdin を付け、初期パスワードを標準入力から渡してください。

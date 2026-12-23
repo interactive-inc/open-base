@@ -1,9 +1,5 @@
 import { ConflictError, NotFoundError, UnprocessableError } from "@open-base/core/lib/errors"
-import {
-  InquiryEntryValue,
-  type InquiryEntryChange,
-  type StoredInquiryEntry,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
+import { InquiryEntryValue } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
 import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
 
@@ -11,7 +7,7 @@ import { individualNumberRules } from "@open-base/core/support/inquiry/lib/indiv
 type InquiryEntryContext = Readonly<{
   status: InquiryStatus
   /** 訂正する記録。訂正でなければ null、同じ問い合わせに無ければ undefined。 */
-  corrected: StoredInquiryEntry | null | undefined
+  corrected: Readonly<{ inquiry_id: string; kind: "response" | "note" }> | null | undefined
   /** 訂正する記録を、すでに別の記録が訂正しているか。 */
   alreadyCorrected: boolean
 }>
@@ -48,7 +44,7 @@ export class InquiryEntryEntity {
   }
 
   static append(
-    input: InquiryEntryChange,
+    input: InquiryEntryValue,
     context: InquiryEntryContext,
   ): InquiryEntryEntity | ConflictError | NotFoundError | UnprocessableError {
     const next = new InquiryEntryValue(input)

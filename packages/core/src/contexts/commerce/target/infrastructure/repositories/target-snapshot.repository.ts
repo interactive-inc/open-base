@@ -1,24 +1,38 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { targetSnapshotRevisions as snapshots } from "@open-base/core/database/schema/commerce/target/targets"
-import {
-  targetSnapshotRecordSchema,
-  type TargetSnapshotEntity,
-  type TargetSnapshotRecord,
-} from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
-import { TargetScopeSql } from "@open-base/core/commerce/target/infrastructure/repositories/lib/target-scope-sql"
+import { targetSnapshotRevisions as snapshots } from "@open-base/core/database/schema/commerce/target"
+import type { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
+import { TargetScopeSql } from "@open-base/core/commerce/target/infrastructure/lib/target-scope-sql"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import { z } from "zod"
+import { targetOutlookRules } from "@open-base/core/commerce/target/lib/target-outlook-rules"
+
+const id = z.uuid().lowercase()
+
+/** 保存した見込みの写し。 */
+const snapshotSchema = z.strictObject({
+  id,
+  target_id: id,
+  target_revision: z.number().int().min(1).max(2147483647),
+  reason: z.string().trim().min(1).max(1000).optional(),
+  expected_revision: z.literal(0),
+  /** 写しを取った人の従業員。 */
+  taken_by: z.uuid(),
+  outlook: targetOutlookRules.schema,
+})
+
+type StoredTargetSnapshot = z.infer<typeof snapshotSchema>
 
 const storage = { table: snapshots, target: null }
 const parse = (row: { snapshot_json: string }) =>
-  targetSnapshotRecordSchema.parse(JSON.parse(row.snapshot_json))
+  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 type TargetSnapshotQuery = CatalogQuery & Readonly<{ target_id?: string }>
 
 /** 見通しと比べる写しの上限。新しい順に読む。 */
-export const MAX_COMPARED_SNAPSHOTS = 20
+const MAX_COMPARED_SNAPSHOTS = 20
 
 export class TargetSnapshotRepository {
   static revisionOf(entity: TargetSnapshotEntity) {
@@ -45,7 +59,7 @@ export class TargetSnapshotRepository {
       conditions.push(sql`json_extract(current.snapshot_json, '$.target_id') = ${query.target_id}`)
     }
 
-    return this.c.var.revisions.read<TargetSnapshotRecord>(
+    return this.c.var.revisions.read<StoredTargetSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -70,7 +84,7 @@ export class TargetSnapshotRepository {
   }
 
   /** 目標の写しを新しい順に上限まで読む。 */
-  async forTarget(targetId: string): Promise<readonly TargetSnapshotRecord[]> {
+  async forTarget(targetId: string): Promise<readonly StoredTargetSnapshot[]> {
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(

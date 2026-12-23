@@ -1,15 +1,14 @@
 import { OrganizationChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-change.repository"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
-import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/organization/apply-organization-change"
+import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/apply-organization-change"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyEmploymentStartCorrectionTargetValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction-target.value"
 import {
   CompanySnapshotRevisionError,
   CompanyResourceValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { planEmploymentStartCorrection } from "@/lib/company/operations/plan-employment-start-correction"
-import { readEmploymentStartCorrectionHistory } from "@/lib/company/operations/read-employment-start-correction-history"
-import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
+import { ReadCompanyResourceRevisions } from "@open-base/core/company/revision/interface/queries/read-company-resource-revisions"
+import { PlanEmploymentStartCorrection } from "@open-base/core/company/workforce/interface/queries/plan-employment-start-correction"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -24,10 +23,10 @@ import {
   CompanyResourceConflictError,
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
-} from "@/lib/company/errors"
-import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
+} from "@/api/http/company/errors"
+import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
@@ -69,7 +68,7 @@ export const GET = companyFactory.createHandlers(
     }
     if (
       !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
-      !canReadCompanyResource(actor, "employment")
+      !actor.canReadResource("employment")
     ) {
       throw new CompanyAccessDeniedError()
     }
@@ -77,10 +76,14 @@ export const GET = companyFactory.createHandlers(
       throw new CompanyDatabaseUnavailableError()
     }
     const query = context.req.valid("query")
-    const history = await readEmploymentStartCorrectionHistory({
-      database: context.env.DB,
+    const readCompanyResourceRevisions = new ReadCompanyResourceRevisions({
+      env: { ...context.env, DB: context.env.DB },
+      var: context.var,
+    })
+    const history = await readCompanyResourceRevisions.execute({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-      employmentId: query.employment_id,
+      type: "employment",
+      resourceId: query.employment_id,
       throughRevision: query.organization_revision,
     })
     if (history === null) {
@@ -175,8 +178,8 @@ export const POST = companyFactory.createHandlers(
     }
 
     const recordedAt = resolveCompanyRecordedAt(context.var.companyClock)
-    const planned = await planEmploymentStartCorrection({
-      database,
+    const planEmploymentStartCorrection = new PlanEmploymentStartCorrection(c)
+    const planned = await planEmploymentStartCorrection.execute({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       employmentId: body.employmentId,
       expectedRevision,

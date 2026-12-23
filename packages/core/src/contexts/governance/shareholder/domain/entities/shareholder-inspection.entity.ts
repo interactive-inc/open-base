@@ -1,8 +1,5 @@
 import { type ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
-import {
-  ShareholderInspectionValue,
-  type ShareholderInspectionCommand,
-} from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
+import { ShareholderInspectionValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
 
 /** 請求の版を記録するときに読む、会社の今日と要求の主体。 */
 type ShareholderInspectionContext = Readonly<{
@@ -61,8 +58,8 @@ export class ShareholderInspectionEntity {
   }
 
   static change(
-    previous: ShareholderInspectionCommand | null,
-    input: ShareholderInspectionCommand,
+    previous: ShareholderInspectionValue | null,
+    input: ShareholderInspectionValue,
     context: ShareholderInspectionContext,
   ): ShareholderInspectionEntity | ApplicationError {
     const next = new ShareholderInspectionValue(input)

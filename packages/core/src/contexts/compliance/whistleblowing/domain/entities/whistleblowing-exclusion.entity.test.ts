@@ -1,5 +1,5 @@
 import { ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
-import { type WhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
+import { type WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 import { expect, test } from "vitest"
 import {
   WhistleblowingExclusionEntity,
@@ -12,7 +12,9 @@ import {
   failureOf,
 } from "@open-base/core/compliance/whistleblowing/test/whistleblowing.test-support"
 
-const exclusionOf = (patch: Partial<WhistleblowingExclusion> = {}): WhistleblowingExclusion => ({
+const exclusionOf = (
+  patch: Partial<WhistleblowingExclusionValue> = {},
+): Readonly<WhistleblowingExclusionValue> => ({
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   expected_revision: 0,
   report_id: reportId,

@@ -1,7 +1,8 @@
-import { readColumnNames, readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
-import { systemIntegrationSchema } from "@open-base/core/database/schema/system/integration/system-integration"
+import { readColumnNames } from "@open-base/core/lib/database/schema.test-support"
+import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
+import * as integrationTables from "@open-base/core/database/schema/system/integration/system-integration"
 import { describe, expect, test } from "vitest"
-import { DatabaseSync } from "node:sqlite"
+import type { DatabaseSync } from "node:sqlite"
 import { getTableConfig, SQLiteSyncDialect } from "drizzle-orm/sqlite-core"
 
 const CONNECTOR_ID = "6f1c2a0e-5b7d-4c3a-9e21-8a4d0b6c7e15"
@@ -12,19 +13,10 @@ const ITEM_ID = "9a1b3c5d-6e8f-4a0b-92c4-5d7e9f1a3b6c"
 const digestA = "a".repeat(64)
 const digestB = "b".repeat(64)
 
-const schemaSql = readSchemaSql("system-integration.sql")
-
-function createDatabase(): DatabaseSync {
-  const database = new DatabaseSync(":memory:")
-  database.exec("PRAGMA foreign_keys = ON")
-  database.exec(schemaSql)
-  return database
-}
-
 describe("System integration schema", () => {
-  test("Drizzle宣言とcanonical DDLのtable・columnを一致させる", () => {
-    using database = createDatabase()
-    const tables = Object.values(systemIntegrationSchema)
+  test("Drizzle宣言とcanonical DDLのtable・columnを一致させる", async () => {
+    using database = await openMigratedSqlite()
+    const tables = Object.values(integrationTables)
       .map((table) => getTableConfig(table))
       .sort((left, right) => left.name.localeCompare(right.name))
 
@@ -42,8 +34,8 @@ describe("System integration schema", () => {
     expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([])
   })
 
-  test("assertionと照合結果をappend-onlyに保つ", () => {
-    using database = createDatabase()
+  test("assertionと照合結果をappend-onlyに保つ", async () => {
+    using database = await openMigratedSqlite()
     insertRows(database, {
       connector: CONNECTOR_ID,
       exchange: EXCHANGE_ID,
@@ -78,7 +70,7 @@ describe("System integration schema", () => {
     ["run", "system_reconciliation_runs"],
     ["item", "system_reconciliation_items"],
   ] as const) {
-    test(`${target}の主キーはUUIDだけを保存する`, () => {
+    test(`${target}の主キーはUUIDだけを保存する`, async () => {
       const valid = {
         connector: CONNECTOR_ID,
         exchange: EXCHANGE_ID,
@@ -92,25 +84,23 @@ describe("System integration schema", () => {
         "00000000-0000-0000-0000-000000000000",
         "ffffffff-ffff-ffff-ffff-ffffffffffff",
       ]) {
-        using database = createDatabase()
+        using database = await openMigratedSqlite()
         expect(() => insertRows(database, { ...valid, [target]: invalid })).toThrow(
           "CHECK constraint failed",
         )
       }
 
-      using database = createDatabase()
+      using database = await openMigratedSqlite()
       insertRows(database, valid)
       expect(database.prepare(`SELECT id FROM ${table}`).all()).toEqual([{ id: valid[target] }])
     })
   }
 
-  test("Drizzle宣言とcanonical DDLの主キーのUUID制約を一致させる", () => {
-    using database = createDatabase()
+  test("Drizzle宣言とcanonical DDLの主キーのUUID制約を一致させる", async () => {
+    using database = await openMigratedSqlite()
     const dialect = new SQLiteSyncDialect()
 
-    for (const table of Object.values(systemIntegrationSchema).map((value) =>
-      getTableConfig(value),
-    )) {
+    for (const table of Object.values(integrationTables).map((value) => getTableConfig(value))) {
       const declared = table.checks.find((check) => check.name === `${table.name}_id_uuid`)
       const ddl = database
         .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?")

@@ -2,7 +2,7 @@ import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/inf
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
 /** 一度に返す資産の上限。超えたら `truncated` を立てる。 */
-export const MAX_PROPERTY_TAX_ASSETS = 1000
+const MAX_PROPERTY_TAX_ASSETS = 1000
 
 type Props = Readonly<{ year: number }>
 

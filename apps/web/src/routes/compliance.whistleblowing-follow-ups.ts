@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { whistleblowingFollowUpRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-follow-up-rules"
 import { zValidator } from "@hono/zod-validator"

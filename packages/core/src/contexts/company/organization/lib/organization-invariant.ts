@@ -4,7 +4,7 @@ export type OrganizationInvariantCode = (typeof organizationInvariantCodes)[numb
 
 export type OrganizationInvariantViolation = OrganizationInvariantViolationValue
 
-export const organizationInvariantCodes = [
+const organizationInvariantCodes = [
   "invalid_snapshot",
   "invalid_period",
   "duplicate_period",

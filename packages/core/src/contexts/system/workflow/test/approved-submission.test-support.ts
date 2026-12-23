@@ -1,5 +1,5 @@
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 
 /** `author` が提出し、代理を含む別の人が最終回で承認した申請の証跡。 */
 export function submissionEvidence(

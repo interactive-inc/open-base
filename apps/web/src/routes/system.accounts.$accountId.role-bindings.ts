@@ -1,7 +1,7 @@
 /** /system/accounts/:accountId/role-bindings */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { RoleBindingAssignmentService } from "@open-base/core/system/authorization/domain/services/role-binding-assignment.service"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -11,18 +11,18 @@ import {
   SystemRoleBindingInvalidError,
   SystemRoleNotFoundError,
   SystemSelfAssignmentForbiddenError,
-} from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
+} from "@/api/http/system/errors"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/iam-role"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
-import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
-import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-account-catalog.repository"
+import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
+import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-binding.repository"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

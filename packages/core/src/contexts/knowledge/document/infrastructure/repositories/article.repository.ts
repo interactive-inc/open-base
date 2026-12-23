@@ -1,18 +1,69 @@
+import { z } from "zod"
+import { articleRules } from "@open-base/core/knowledge/document/lib/article-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { documentCatalogRevisions } from "@open-base/core/database/schema/knowledge/document/documents"
+import { documentCatalogRevisions } from "@open-base/core/database/schema/knowledge/document"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import {
-  articleSnapshotSchema,
-  type ArticleEntity,
-  type ArticleSnapshot,
-} from "@open-base/core/knowledge/document/domain/entities/article.entity"
+import type { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
 import type { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+
+const text = z.string().trim().min(1).max(200)
+
+const contentSchema = z
+  .strictObject({
+    kind: z.enum([
+      "document",
+      "minutes",
+      "procedure",
+      "rule",
+      "decision",
+      "report",
+      "issue",
+      "proposal",
+      "summary",
+    ]),
+    name: text,
+    body: z.string().trim().min(1).max(12000),
+    origin: z.enum(["authored", "observation", "statement", "inference"]),
+    attribution: text,
+    subject: text,
+    effective_from: z.iso.date(),
+    effective_until: z.iso.date().nullable(),
+    readers: z.array(z.uuid().lowercase()).max(50),
+    sources: z
+      .array(
+        z.strictObject({
+          id: z.uuid().lowercase(),
+          revision: z.number().int().positive(),
+          locator: text,
+          relation: z.enum(["supports", "disputes", "answers", "replaces"]),
+        }),
+      )
+      .max(12),
+  })
+  .refine(articleRules.isWellFormedContent)
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.number().int().nonnegative(),
+  owner_id: z.uuid(),
+  action: z.enum(["draft", "publish", "verify", "dispute", "withdraw"]),
+  reason: z.string().optional(),
+  editor_id: z.uuid(),
+  content: contentSchema,
+  content_revision: z.number().int().positive(),
+  status: z.enum(["draft", "published", "withdrawn"]),
+  verification: z.enum(["unchecked", "verified", "disputed"]),
+  reviewer_id: z.uuid().nullable(),
+})
+
+type ArticleRecord = z.infer<typeof recordSchema>
 
 const storage = { table: documentCatalogRevisions, target: "article" }
 function audience(row: string, who: string) {
@@ -44,7 +95,7 @@ export class ArticleRepository {
     const who = this.c.var.revisions.employeeId
     const subject = query.subject ?? ""
 
-    const rows = await this.c.var.revisions.read<ArticleSnapshot>(
+    const rows = await this.c.var.revisions.read<ArticleRecord>(
       {
         ...storage,
         predicate: (search) =>
@@ -109,7 +160,7 @@ export class ArticleRepository {
       current = latest?.results[0]
 
     const parse = (row: { snapshot_json: string }) =>
-      articleSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+      recordSchema.parse(JSON.parse(row.snapshot_json))
 
     return {
       replay: saved ? { snapshot: parse(saved), revision: saved.revision } : null,
@@ -171,7 +222,7 @@ export class ArticleRepository {
     return row
       ? {
           revision: row.revision,
-          snapshot: articleSnapshotSchema.parse(JSON.parse(row.snapshot_json)),
+          snapshot: recordSchema.parse(JSON.parse(row.snapshot_json)),
         }
       : null
   }

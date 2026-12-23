@@ -1,11 +1,10 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
-import { zAccessTokenClaims } from "@open-base/core/system/identity/lib/authentication/access-token-claims"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
 
 test("機械資格のtokenはsidとの併用を入口で拒否する", () => {
   const claims = {
@@ -30,10 +29,7 @@ test("機械資格のtokenはsidとの併用を入口で拒否する", () => {
 })
 
 test("sidを持たない機械操作はSessionのlogout後も保存でき、機械資格の失効後は保存しない", async () => {
-  const database = await createLocalD1Database({ schema: "" })
-  for (const schema of ["system-core", "system-integration", "system-principal"]) {
-    await execSql(database, readSchemaSql(`${schema}.sql`))
-  }
+  const database = await createLocalD1Database()
 
   await execSql(
     database,

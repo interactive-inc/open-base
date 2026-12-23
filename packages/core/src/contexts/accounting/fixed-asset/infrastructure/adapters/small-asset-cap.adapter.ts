@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { fixedAssetDepreciations as depreciations } from "@open-base/core/database/schema/accounting/fixed-asset/fixed-assets"
+import { fixedAssetDepreciations as depreciations } from "@open-base/core/database/schema/accounting/fixed-asset"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
 type Props = Readonly<{

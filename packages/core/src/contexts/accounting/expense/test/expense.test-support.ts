@@ -1,10 +1,9 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { ExpenseApprovalPayload } from "@open-base/core/accounting/expense/lib/expense-approval-rules"
 import type {
   ExpenseEvidence,
-  ExpenseLine,
   ExpenseChangeValue,
 } from "@open-base/core/accounting/expense/domain/values/expense-change.value"
 import {
@@ -13,6 +12,8 @@ import {
   type ExpenseSnapshot,
 } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 import type { ExpenseTaxing } from "@open-base/core/accounting/expense/domain/services/reconcile-expense-tax.service"
+
+type ExpenseLine = ExpenseChangeValue["lines"][number]
 
 export const claimant = crypto.randomUUID()
 export const employee = crypto.randomUUID()

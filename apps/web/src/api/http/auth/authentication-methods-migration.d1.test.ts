@@ -1,9 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test } from "vitest"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { CORE_MIGRATIONS_DIRECTORY } from "@system/test/core-migrations-directory.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 
 const directory = CORE_MIGRATIONS_DIRECTORY
 const migrationName = "0006_authentication_methods.sql"

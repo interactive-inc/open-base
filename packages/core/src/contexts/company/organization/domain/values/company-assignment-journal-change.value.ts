@@ -2,7 +2,7 @@ import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type CreateProps = Readonly<{

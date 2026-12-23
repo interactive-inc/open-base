@@ -1,13 +1,13 @@
 import {
-  WrittenResolutionValue,
+  storedWrittenResolutionRules,
   type StoredWrittenResolutionCommand,
-} from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
+} from "@open-base/core/governance/resolution/lib/stored-written-resolution-rules"
 import { type MeetingBody } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { resolutionWrittenRevisions as proposals } from "@open-base/core/database/schema/governance/resolution/resolutions"
+import { resolutionWrittenRevisions as proposals } from "@open-base/core/database/schema/governance/resolution"
 import type {
   WrittenResolutionEntity,
   WrittenResolutionVersion,
@@ -16,7 +16,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: proposals, target: "resolution_written" }
 const parse = (row: { snapshot_json: string }) =>
-  WrittenResolutionValue.storedWrittenResolutionSchema.parse(JSON.parse(row.snapshot_json))
+  storedWrittenResolutionRules.schema.parse(JSON.parse(row.snapshot_json))
 
 export class WrittenResolutionRepository {
   constructor(private readonly c: Context) {}

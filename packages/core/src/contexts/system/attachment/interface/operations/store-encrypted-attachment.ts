@@ -2,18 +2,18 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   RECORD_BINARY_CONTENT_TYPE,
   RECORD_BINARY_MAX_SIZE,
-} from "@open-base/core/system/attachment/lib/attachments/record-payload-format"
-import { encryptAttachment } from "@open-base/core/system/attachment/lib/encryption/encrypt-attachment"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/encryption/attachment-kek-registry"
-import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
+} from "@open-base/core/system/attachment/lib/record-payload-format"
+import { encryptAttachment } from "@open-base/core/system/attachment/lib/encrypt-attachment"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/attachment-kek-registry"
+import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
+import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import {
   ATTACHMENT_MAX_BYTE_SIZE,
   ATTACHMENT_MAX_FILE_NAME_LENGTH,
-} from "@open-base/core/system/attachment/lib/attachments/attachment-content-constants"
-import type { AttachmentScanState } from "@open-base/core/system/attachment/lib/attachments/attachment-scan"
-import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachments/attachment-bytes.value"
-import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-scan.adapter"
+} from "@open-base/core/system/attachment/lib/attachment-content-constants"
+import type { AttachmentScanState } from "@open-base/core/system/attachment/lib/attachment-scan"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
+import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-scan.adapter"
 import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/services/attachment-scan.service"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"

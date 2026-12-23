@@ -125,7 +125,7 @@ test("物理スキーマへの依存は永続化の境界に限る", () => {
   expect(
     inspectDependencies(
       "company/employment/infrastructure/adapters/test.ts",
-      'import "@/database/statements/company/revision/journal-changes"',
+      'import "@/database/statements/company/revision"',
     ),
   ).toHaveLength(1)
 })
@@ -224,18 +224,15 @@ test("業務の値と入力を検証ライブラリ別のディレクトリに�
   expect(inspectDomainPlacement("accounting/budget/application/commands/example.ts")).toEqual([])
 })
 
-test("計算ライブラリは同じ業務の台帳や保存処理にも依存しない", () => {
-  const file = "accounting/tax/lib/consumption-tax/example.ts"
+test("lib の計算は同じ業務の保存処理にもユースケースにも依存しない", () => {
+  const file = "accounting/tax/lib/example.ts"
   expect(
-    inspectDependencies(
-      file,
-      'import "@open-base/core/accounting/tax/lib/consumption-tax/tax-rate.rule"',
-    ),
+    inspectDependencies(file, 'import "@open-base/core/accounting/tax/lib/tax-rate.rule"'),
   ).toEqual([])
   expect(
     inspectDependencies(
       file,
-      'import "@open-base/core/accounting/tax/domain/entities/example.entity"',
+      'import "@open-base/core/accounting/tax/infrastructure/repositories/example.repository"',
     ),
   ).toHaveLength(1)
   expect(
@@ -260,7 +257,7 @@ test("相対importと、行き先を確かめられない動的importを拒否�
 })
 
 test("業務のlibに置いた部品は保存処理と公開操作の実体に依存せず、公開境界の型だけを使える", () => {
-  const file = "company/workforce/lib/iam/example.ts"
+  const file = "company/workforce/lib/example.ts"
   for (const source of [
     'import "@open-base/core/company/workforce/infrastructure/adapters/example.adapter"',
     'import "@open-base/core/company/workforce/interface/queries/read"',

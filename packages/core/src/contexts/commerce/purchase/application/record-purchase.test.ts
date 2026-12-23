@@ -12,16 +12,15 @@ import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastruc
 import { expect, test } from "vitest"
 import { toSha256Hex } from "@open-base/core/lib/crypto/to-sha256-hex"
 import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
-import {
-  PurchaseEntity,
-  type PurchaseSnapshot,
-} from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
+import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import {
   approvalFor,
   ordered,
   requested,
   requester,
 } from "@open-base/core/commerce/purchase/test/purchase-command.test-support"
+
+type PurchaseSnapshot = ReturnType<typeof PurchaseRepository.revisionOf>
 
 function expectFailure(
   result: unknown,

@@ -1,5 +1,5 @@
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import type { SystemAuditEventInput } from "@open-base/core/system/audit/lib/events/audit-event"
+import type { SystemAuditEventInput } from "@open-base/core/system/audit/lib/audit-event"
 import { describe, expect, test } from "vitest"
 
 describe("SystemAuditEventEntity.create", () => {

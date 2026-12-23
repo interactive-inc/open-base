@@ -1,8 +1,5 @@
 import { type ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
-import {
-  ResolutionInspectionValue,
-  type ResolutionInspectionCommand,
-} from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
+import { ResolutionInspectionValue } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
 
 /** 請求の版を記録するときに読む、会社の今日と要求の主体。 */
 type ResolutionInspectionContext = Readonly<{ today: string; decidedByHuman: boolean }>
@@ -63,8 +60,8 @@ export class ResolutionInspectionEntity {
   }
 
   static change(
-    previous: ResolutionInspectionCommand | null,
-    input: ResolutionInspectionCommand,
+    previous: ResolutionInspectionValue | null,
+    input: ResolutionInspectionValue,
     context: ResolutionInspectionContext,
   ): ResolutionInspectionEntity | ApplicationError {
     const next = new ResolutionInspectionValue(input)
@@ -78,7 +75,7 @@ export class ResolutionInspectionEntity {
         return new ConflictError("resolution_inspection_closed")
       }
 
-      const fixed = (value: ResolutionInspectionCommand) =>
+      const fixed = (value: ResolutionInspectionValue) =>
         JSON.stringify([
           value.target,
           value.requester,

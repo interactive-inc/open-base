@@ -5,7 +5,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { incidentCalendar } from "@/api/http/compliance/incident-calendar"
 import { ListDueIncidentDeadlines } from "@open-base/core/compliance/incident/interface/queries/list-due-incident-deadlines"
-import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/reporting/incident-deadlines"
+import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/incident-deadlines"
 
 const querySchema = z.strictObject({
   within_days: z.coerce.number().int().min(0).max(90).default(3),

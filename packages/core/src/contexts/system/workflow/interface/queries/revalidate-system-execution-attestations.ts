@@ -5,7 +5,7 @@ import { SystemProposals } from "@open-base/core/system/workflow/interface/queri
 import {
   type SystemAttestationView,
   type SystemDecisionTaskView,
-} from "@open-base/core/system/workflow/domain/values/workflow/system-task-view.value"
+} from "@open-base/core/system/workflow/domain/values/system-task-view.value"
 
 /** 証言と候補は追記専用。可変のAccount・Principal・委任を実行まで固定する。 */
 

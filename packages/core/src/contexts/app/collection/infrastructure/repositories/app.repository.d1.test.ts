@@ -12,12 +12,12 @@ import { collectionRules } from "@open-base/core/app/collection/lib/collection-f
 import { appSearch } from "@open-base/core/app/collection/interface/queries/app-search"
 import { CompileRecordSearch } from "@open-base/core/app/collection/interface/queries/compile-record-search"
 import { InspectApplication } from "@open-base/core/app/collection/interface/queries/inspect-app"
-import { countLocalD1Queries } from "@system/test/local-d1/count-local-d1-queries.test-support"
+import { countLocalD1Queries } from "@tests/system/count-local-d1-queries.test-support"
 import { SearchRecords } from "@open-base/core/app/collection/interface/queries/search-records"
 import { test, expect } from "vitest"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import {
   type AppWriteAccess,
   AppRepository,

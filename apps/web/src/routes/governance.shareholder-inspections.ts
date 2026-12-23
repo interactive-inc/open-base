@@ -1,6 +1,9 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ShareholderInspectionValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
+import {
+  shareholderInspectionInputSchema,
+  shareholderInspectionStatusSchema,
+} from "@/api/http/governance/shareholder-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -12,7 +15,7 @@ import { ShareholderInspectionRepository } from "@open-base/core/governance/shar
 
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),
-  status: z.enum(ShareholderInspectionValue.SHAREHOLDER_INSPECTION_STATUSES).optional(),
+  status: shareholderInspectionStatusSchema.optional(),
   history: z.enum(["true", "false"]).optional(),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -43,7 +46,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と株主名簿の参照と請求の権限を検査し、請求者、種類、理由、受け付けた日を最初の版から変えずに版を足し、応じたか拒んだ請求には版を足さず、拒んだ記録は人の本人だけが会社法125条3項の事由を一つ選んで残す
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ShareholderInspectionValue.schema),
+  zValidator("json", shareholderInspectionInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

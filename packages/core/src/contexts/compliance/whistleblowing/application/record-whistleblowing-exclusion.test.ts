@@ -8,7 +8,7 @@ import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { WhistleblowingExclusionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-exclusion.repository"
-import { type WhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
+import { type WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 import { type WhistleblowingStatus } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import { expect, test } from "vitest"
@@ -32,7 +32,7 @@ type WhistleblowingReportState = Readonly<{
   revision: number
 }>
 
-const exclusion: WhistleblowingExclusion = {
+const exclusion: Readonly<WhistleblowingExclusionValue> = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   expected_revision: 0,
   report_id: reportId,
@@ -47,8 +47,8 @@ const human = { handler: handlerOf(proposer), decidedByHuman: true }
 function fake(
   state: {
     report?: WhistleblowingReportState | null
-    current?: { snapshot: WhistleblowingExclusion; revision: number } | null
-    replay?: { snapshot: WhistleblowingExclusion; revision: number }
+    current?: { snapshot: Readonly<WhistleblowingExclusionValue>; revision: number } | null
+    replay?: { snapshot: Readonly<WhistleblowingExclusionValue>; revision: number }
     open?: boolean
   } = {},
 ) {

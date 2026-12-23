@@ -1,6 +1,8 @@
-import { ObjectiveMeasurementValue } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
-import { ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
-import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
+import {
+  objectiveInputSchema,
+  objectiveIndicatorInputSchema,
+  objectiveMeasurementInputSchema,
+} from "@/api/http/goal/objective-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
@@ -33,7 +35,7 @@ export function registerObjectiveTools(server: McpServer) {
   server.tool(
     "objective_save",
     "Register, amend, close or cancel a company or organization objective only with explicit user intent. Expected revision 0 registers it and the caller becomes its registrant. Only the registrant or the current owner can change it. The responsible organization must exist today and the owner and newly named viewers must be active employees. Visibility defaults to the registrant and owner only; unpublished management targets should stay narrow. A parent must be an active objective the caller can see, at its latest revision, and only organization objectives can have one. Closing and cancelling keep the content and are final; to remove an objective entirely use objective_delete. The reason is optional. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: ObjectiveChangeValue.schema },
+    { idempotency_key: z.uuid(), record: objectiveInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -54,7 +56,7 @@ export function registerObjectiveTools(server: McpServer) {
   server.tool(
     "objective_indicator_save",
     "Define, revise or retire an indicator of an active objective only with explicit user intent. Only the objective's registrant or current owner can do this. Write the target as a decimal string with exactly scale digits after the point, never as a floating-point number. A revision keeps earlier measurements tied to the definition they were recorded with. Retiring keeps the content and is final; to remove an indicator entirely use objective_indicator_delete. The reason is optional. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: ObjectiveIndicatorValue.schema },
+    { idempotency_key: z.uuid(), record: objectiveIndicatorInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -83,7 +85,7 @@ export function registerObjectiveTools(server: McpServer) {
     "Record, correct or void a measured value of an indicator only with explicit user intent. The objective must be active and visible to the caller. Expected revision 0 records against the latest indicator revision; corrections and voids keep that revision. Write the value as a decimal string with exactly the indicator's scale digits after the point, dated no later than today, with a reference to the evidence. For a value taken from another system, set source to import with its origin and retrieval time. Voiding is final; to remove a value entirely use objective_measurement_delete. The reason is optional. Retry with the same body and key.",
     {
       idempotency_key: z.uuid(),
-      record: ObjectiveMeasurementValue.schema,
+      record: objectiveMeasurementInputSchema,
     },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

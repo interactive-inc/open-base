@@ -1,5 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { describe, expect, test } from "vitest"
+import { ZodError } from "zod"
 import {
   type JournalAccountSnapshot,
   JournalAccountEntity,
@@ -29,11 +30,11 @@ describe("勘定科目", () => {
     expect(AccountChangeValue.normalSideOf("liability")).toBe("credit")
     expect(AccountChangeValue.normalSideOf("equity")).toBe("credit")
     expect(AccountChangeValue.normalSideOf("revenue")).toBe("credit")
-    const parse = (extra: Partial<JournalAccountSnapshot>) =>
-      AccountChangeValue.schema.safeParse(accountOf("100", "asset", extra)).success
-    expect(parse({ valid_until: "2020-01-01" })).toBe(false)
-    expect(parse({ sub_accounts: [sub, sub] })).toBe(false)
-    expect(parse({ code: "-1" })).toBe(false)
+    const create = (extra: Partial<JournalAccountSnapshot>) => () =>
+      new AccountChangeValue(accountOf("100", "asset", extra))
+    expect(create({ valid_until: "2020-01-01" })).toThrow(ZodError)
+    expect(create({ sub_accounts: [sub, sub] })).toThrow(ZodError)
+    expect(create({ code: "-1" })).toThrow(ZodError)
   })
 
   test("番号と区分は変えず、補助科目は足すだけにし、取消は内容を変えず、取消の後は版を足さない", () => {

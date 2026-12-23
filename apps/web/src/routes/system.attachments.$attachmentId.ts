@@ -1,13 +1,13 @@
 /** /attachments/:attachmentId */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import { decryptAttachment } from "@open-base/core/system/attachment/lib/encryption/decrypt-attachment"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { decryptAttachment } from "@open-base/core/system/attachment/lib/decrypt-attachment"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import { toSha256Hex } from "@open-base/core/system/attachment/lib/encryption/to-sha256-hex"
-import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/encryption/attachment-kek-registry"
-import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
-import { AttachmentReadGuardAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-read-guard.adapter"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
+import { toSha256Hex } from "@open-base/core/system/attachment/lib/to-sha256-hex"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/attachment-kek-registry"
+import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
+import { AttachmentReadGuardAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-read-guard.adapter"
+import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import {
   SystemAttachmentInternalError,
@@ -16,9 +16,9 @@ import {
   SystemAttachmentReadError,
   SystemAttachmentUnavailableError,
   SystemInvalidSessionError,
-} from "@/lib/system/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+} from "@/api/http/system/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
 
 /**
  * 紐づけ前の添付を、預けた本人だけが取り出す。業務レコードへ紐づいた後の閲覧は

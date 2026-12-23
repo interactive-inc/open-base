@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { licenseRevisions } from "@open-base/core/database/schema/asset/license/licenses"
+import { licenseRevisions } from "@open-base/core/database/schema/asset/license"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{

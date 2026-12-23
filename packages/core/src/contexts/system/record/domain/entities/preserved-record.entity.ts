@@ -1,7 +1,7 @@
-import { type AttachmentPreservationSnapshot } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation-snapshot"
-import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
+import { type AttachmentPreservationSnapshot } from "@open-base/core/system/attachment/lib/attachment-preservation-snapshot"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/preserved-record-source.value"
 import type { z } from "zod"
-import { preservedRecordSnapshotSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
+import { preservedRecordSnapshotSchema } from "@open-base/core/system/record/lib/record-preservation-input"
 
 type Props = Omit<z.output<typeof preservedRecordSnapshotSchema>, "source"> &
   Readonly<{ source: PreservedRecordSourceValue }>

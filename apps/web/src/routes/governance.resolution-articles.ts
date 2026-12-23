@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
+import { resolutionArticlesInputSchema } from "@/api/http/governance/resolution-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -24,7 +24,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
 // @authorization permission - 在籍と株主総会と取締役会の参照と記録の権限を検査し、取締役会の決議の省略を定款で定めたかを、有効日を前の版より前にせず、定款の条の参照とともに版で足し、定款の解釈はしない
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ResolutionArticlesValue.schema),
+  zValidator("json", resolutionArticlesInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

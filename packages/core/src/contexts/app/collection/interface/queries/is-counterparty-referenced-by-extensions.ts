@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { collectionRecords as records } from "@open-base/core/database/schema/app/collection/collections"
+import { collectionRecords as records } from "@open-base/core/database/schema/app/collection"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{

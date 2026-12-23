@@ -16,7 +16,7 @@ export function toJournalAccountHead(row: {
   revision: number
   snapshot_json: string
 }): JournalAccountHead {
-  const snapshot = AccountChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+  const snapshot = new AccountChangeValue(JSON.parse(row.snapshot_json))
   return {
     id: row.id,
     revision: row.revision,

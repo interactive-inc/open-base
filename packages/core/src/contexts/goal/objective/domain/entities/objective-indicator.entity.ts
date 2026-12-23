@@ -1,20 +1,21 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  ObjectiveIndicatorValue,
-  type ObjectiveIndicatorCommand,
-} from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
-import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
+import { ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { z } from "zod"
 
-export const objectiveIndicatorSnapshotSchema =
-  ObjectiveIndicatorValue.objectiveIndicatorFieldsSchema
-    .extend({ status: z.enum(["active", "retired"]) })
-    .refine(
-      (value) => objectiveFieldsRules.decimalScale(value.target) === value.scale,
-      "target scale",
-    )
-export type ObjectiveIndicatorSnapshot = z.infer<typeof objectiveIndicatorSnapshotSchema>
+export type ObjectiveIndicatorSnapshot = Readonly<{
+  id: string
+  expected_revision: number
+  objective_id: string
+  name: string
+  definition: string
+  unit: string
+  method: string
+  scale: number
+  target: string
+  action: "define" | "revise" | "retire"
+  reason?: string | undefined
+  status: "active" | "retired"
+}>
 
 type Props = Readonly<{
   id: string
@@ -67,7 +68,7 @@ export class ObjectiveIndicatorEntity {
 
   static change(
     previous: ObjectiveIndicatorSnapshot | null,
-    input: ObjectiveIndicatorCommand,
+    input: ObjectiveIndicatorValue,
   ): ObjectiveIndicatorEntity | ApplicationError {
     const next = new ObjectiveIndicatorValue(input)
 

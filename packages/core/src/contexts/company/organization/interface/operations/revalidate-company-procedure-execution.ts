@@ -13,8 +13,8 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
 type Input = Readonly<{
   applicationId: number
@@ -39,13 +39,6 @@ export class RevalidateCompanyProcedureExecution {
 
   async prepare(input: Input): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
     return this.prepareEvidence(input, true)
-  }
-
-  /** 人間の承認資格だけを検査する。実行者の認証・操作権限はSystem側で別途要求する。 */
-  async prepareApprovedEvidence(
-    input: Omit<Input, "executorEmployeeId">,
-  ): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
-    return this.prepareEvidence(input, false)
   }
 
   private async prepareEvidence(

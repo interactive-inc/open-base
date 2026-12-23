@@ -9,7 +9,7 @@ import {
   collectionPublications,
   collectionRecords,
   collectionValues,
-} from "@open-base/core/database/schema/app/collection/collections"
+} from "@open-base/core/database/schema/app/collection"
 import { sql, type SQL } from "drizzle-orm"
 
 type SearchOptions = Readonly<{

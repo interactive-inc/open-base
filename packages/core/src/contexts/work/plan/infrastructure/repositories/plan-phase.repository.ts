@@ -4,21 +4,60 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
-import { planPhaseRevisions as phases } from "@open-base/core/database/schema/work/plan/plans"
+import { planPhaseRevisions as phases } from "@open-base/core/database/schema/work/plan"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import {
-  planPhaseSnapshotSchema,
-  type PlanPhaseEntity,
-  type PlanPhaseSnapshot,
-} from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
+import type { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
 import { PlanScheduleVarianceService } from "@open-base/core/work/plan/domain/services/plan-schedule-variance.service"
+import { z } from "zod"
 
 const planScheduleVarianceService = new PlanScheduleVarianceService()
 
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
+const id = z.uuid().lowercase()
+
+const expectedRevision = z.number().int().min(0).max(2147483646)
+
+const reason = z.string().trim().min(1).max(1000)
+
+const unique = (values: readonly string[]) => new Set(values).size === values.length
+
+/** 一つの工程が前に置ける工程の数の上限。 */
+const MAX_PLAN_DEPENDENCIES = 50
+
+/** 保存した工程の版。 */
+const snapshotSchema = z
+  .strictObject({
+    id: id,
+    expected_revision: expectedRevision,
+    project_id: id,
+    parent_id: id.nullable(),
+    kind: z.enum(["phase", "milestone"]),
+    name: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(3000),
+    assignee_id: id.nullable(),
+    starts_on: date,
+    ends_on: date,
+    depends_on: z
+      .array(id)
+      .max(MAX_PLAN_DEPENDENCIES)
+      .refine(unique, "duplicate dependency")
+      .default([]),
+    progress: z.enum(["not_started", "in_progress", "done"]),
+    action: z.enum(["register", "revise", "cancel"]),
+    reason: reason,
+    /** 木の中の段。親を持たない工程は1。登録した後は変えない。 */
+    depth: z.number().int().min(1).max(PlanPhaseChangeValue.MAX_PLAN_DEPTH),
+    status: z.enum(["active", "cancelled"]),
+  })
+  .refine(PlanPhaseChangeValue.isWellFormedPlanPhase, "invalid plan phase")
+
+type PlanPhaseSnapshot = z.infer<typeof snapshotSchema>
+
 const storage = { table: phases, target: null }
 const parse = (row: { snapshot_json: string }) =>
-  planPhaseSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 type PlanPhaseQuery = CatalogQuery & Readonly<{ project_id?: string; parent_id?: string }>
 

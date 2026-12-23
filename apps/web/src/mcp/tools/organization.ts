@@ -1,3 +1,8 @@
+import {
+  organizationInputSchema,
+  organizationDepartmentInputSchema,
+  organizationNoteInputSchema,
+} from "@/api/http/external/organization-input"
 import { organizationRegistrationSchema } from "@/api/http/external/organization-registration.schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -5,7 +10,6 @@ import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import {
   externalLinkIdSchema,
   externalLinkKindSchema,
@@ -40,7 +44,7 @@ export function registerOrganizationTools(server: McpServer) {
   server.tool(
     "external_organization_save",
     "Register or correct an external organization only with explicit user intent. Expected revision 0 registers it. A corporate number must be 13 digits with a valid check digit and not belong to another organization. Links are kind and ID pairs naming the same organization in another system; no other organization may hold the same link. Omit links to keep the previous version's links, or send an empty list to remove them all. Never merge organizations because their names match. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: OrganizationChangeValue.schema },
+    { idempotency_key: z.uuid(), record: organizationInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -72,7 +76,7 @@ export function registerOrganizationTools(server: McpServer) {
   server.tool(
     "external_organization_department_save",
     "Register or change a department of an external organization only with explicit user intent. Periods follow each other without gaps; a rename or a new parent starts a new period, and only the last period may stay open. Close or merge a department by ending its last period and setting ending. The parent and the merge target must be departments of the same organization; a child period must lie within its parent's periods, and the parent chain must never loop on any date. The organization never changes. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: OrganizationChangeValue.departmentCommandSchema },
+    { idempotency_key: z.uuid(), record: organizationDepartmentInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -102,7 +106,7 @@ export function registerOrganizationTools(server: McpServer) {
   server.tool(
     "external_organization_note_save",
     "Write, correct or retract a note on an external organization or its department only with explicit user intent. The subject never changes and a retracted note takes no further versions. Do not put personal numbers or sensitive personal data in notes. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: OrganizationChangeValue.organizationNoteCommandSchema },
+    { idempotency_key: z.uuid(), record: organizationNoteInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

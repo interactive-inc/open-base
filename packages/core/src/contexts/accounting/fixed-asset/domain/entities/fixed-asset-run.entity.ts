@@ -1,5 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { depreciationInputRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/depreciation-input-rules"
+import { depreciationInputRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation-input-rules"
 import { z } from "zod"
 import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
 import { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
@@ -9,13 +9,13 @@ import {
   depreciationLineRules,
 } from "@open-base/core/accounting/fixed-asset/lib/depreciation-line-rules"
 import { type FixedAssetSnapshot } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
-import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
+import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/resolve-fixed-asset-rule"
 import {
   type DepreciationState,
   DepreciationCalculator,
-} from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
-import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/depreciation/check-sme-cap"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
+} from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
+import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/check-sme-cap"
+import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
 
 const runLineSchema = depreciationLineRules.schema.extend({
   fixed_asset_id: z.uuid(),

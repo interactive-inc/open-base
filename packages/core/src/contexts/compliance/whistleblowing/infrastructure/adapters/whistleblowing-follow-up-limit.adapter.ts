@@ -1,10 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { whistleblowingFollowUpFailures as failures } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+import { whistleblowingFollowUpFailures as failures } from "@open-base/core/database/schema/compliance/whistleblowing"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 誤った確認の番号を数える窓。 */
-export const FOLLOW_UP_WINDOW_MILLISECONDS = 15 * 60 * 1000
+const FOLLOW_UP_WINDOW_MILLISECONDS = 15 * 60 * 1000
 /**
  * 窓の中で許す誤りの数。達すると窓が空くまで、正しい番号を含めてすべての確認を断る。番号は160ビットの乱数で
  * 総当たりは成り立たないので、上限は大量の試行を止めるためにあり、通報者を待たせないよう高めに置く。

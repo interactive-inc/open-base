@@ -2,11 +2,10 @@
 import { EmploymentChangeRepository } from "@open-base/core/company/employment/infrastructure/repositories/employment-change.repository"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
-import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
-import { CreateEmployments } from "@open-base/core/company/employment/application/employments/create-employments"
-import { DeleteEmployments } from "@open-base/core/company/employment/application/employments/delete-employments"
-import { UpdateEmployments } from "@open-base/core/company/employment/application/employments/update-employments"
+import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
+import { CreateEmployments } from "@open-base/core/company/employment/application/create-employments"
+import { DeleteEmployments } from "@open-base/core/company/employment/application/delete-employments"
+import { UpdateEmployments } from "@open-base/core/company/employment/application/update-employments"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -29,9 +28,9 @@ import {
   CompanyResourceOrganizationMismatchError,
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization service
@@ -147,7 +146,7 @@ export const GET = companyFactory.createHandlers(
     if (
       (!actor.organizationIds.includes(query.organizationId) &&
         !actor.organizationIds.includes("*")) ||
-      !canReadCompanyResource(actor, "employment")
+      !actor.canReadResource("employment")
     ) {
       throw new CompanyAccessDeniedError()
     }

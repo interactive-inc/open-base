@@ -1,10 +1,7 @@
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 
 export async function resolveSystemAccountIdsForEmployees(
   c: Context,

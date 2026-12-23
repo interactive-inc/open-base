@@ -1,8 +1,5 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  PrivacyVerificationValue,
-  type PrivacyVerificationChange,
-} from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
+import { PrivacyVerificationValue } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
 import { type PrivacyRequestStatus } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import { privacyTransitionRules } from "@open-base/core/compliance/privacy/lib/privacy-transition-rules"
 
@@ -59,7 +56,7 @@ export class PrivacyVerificationEntity {
   }
 
   static record(
-    input: PrivacyVerificationChange,
+    input: PrivacyVerificationValue,
     context: PrivacyVerificationContext,
   ): PrivacyVerificationEntity | ApplicationError {
     const next = new PrivacyVerificationValue(input)

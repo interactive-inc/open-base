@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation/affiliations"
+import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 const paths = {

@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
-import { applyOrganizationWorkforceChanges } from "@open-base/core/company/organization/lib/workforce/apply-organization-workforce-changes"
+import { applyOrganizationWorkforceChanges } from "@open-base/core/company/organization/lib/apply-organization-workforce-changes"
 import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
 import type {
   OrganizationChangeReadPorts,

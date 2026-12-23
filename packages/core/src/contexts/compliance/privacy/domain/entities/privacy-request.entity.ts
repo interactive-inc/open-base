@@ -2,7 +2,6 @@ import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base
 import {
   PrivacyRequestValue,
   type PrivacyNonComplianceStatus,
-  type PrivacyRequestChange,
   type PrivacyRequestStatus,
   type PrivacyRequestKind,
   type PrivacyRequester,
@@ -27,7 +26,7 @@ type PrivacyRequestDecisionContext = Readonly<{
 }>
 
 /** 版の形の規則。状態と、案と応答の組み合わせ。 */
-function shapeFailure(next: PrivacyRequestChange): ApplicationError | null {
+function shapeFailure(next: PrivacyRequestValue): ApplicationError | null {
   const final = privacyTransitionRules.isPrivacyRequestFinal(next.status)
   if (next.proposal !== null && final) {
     return new ConflictError("privacy_proposal_invalid")
@@ -138,8 +137,8 @@ export class PrivacyRequestEntity {
   }
 
   static change(
-    previous: PrivacyRequestChange | null,
-    input: PrivacyRequestChange,
+    previous: PrivacyRequestValue | null,
+    input: PrivacyRequestValue,
     context: PrivacyRequestDecisionContext,
   ): PrivacyRequestEntity | ApplicationError {
     const next = new PrivacyRequestValue(input)

@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { MeetingResolutionValue } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
+import { meetingResolutionInputSchema } from "@/api/http/governance/resolution-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -18,7 +18,7 @@ const params = z.strictObject({ meeting: z.uuid().lowercase() })
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
-  zValidator("json", MeetingResolutionValue.schema),
+  zValidator("json", meetingResolutionInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

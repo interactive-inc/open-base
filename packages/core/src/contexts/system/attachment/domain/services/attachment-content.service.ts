@@ -2,12 +2,12 @@ import {
   ATTACHMENT_CONTENT_TYPES,
   ATTACHMENT_MAX_BYTE_SIZE,
   ATTACHMENT_MAX_FILE_NAME_LENGTH,
-} from "@open-base/core/system/attachment/lib/attachments/attachment-content-constants"
+} from "@open-base/core/system/attachment/lib/attachment-content-constants"
 import type {
   AttachmentContentInput,
   AttachmentContentType,
   AttachmentContentViolation,
-} from "@open-base/core/system/attachment/domain/values/attachments/attachment-content.value"
+} from "@open-base/core/system/attachment/domain/values/attachment-content.value"
 
 export class AttachmentContentService {
   private isAttachmentContentType(value: string): value is AttachmentContentType {

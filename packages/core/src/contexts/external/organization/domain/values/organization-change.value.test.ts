@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
+import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
 import {
   departmentOf,
   organizationOf,
@@ -7,22 +8,25 @@ import {
 } from "@open-base/core/external/organization/test/organization.test-support"
 
 const id = "11111111-1111-4111-8111-111111111111"
-const valid = (value: unknown) =>
-  OrganizationChangeValue.departmentCommandSchema.safeParse(value).success
+const valid = (value: ReturnType<typeof departmentOf>) => {
+  try {
+    return DepartmentEntity.change(null, value) instanceof DepartmentEntity
+  } catch {
+    return false
+  }
+}
 
 test("法人番号は検査用数字の合う13桁か null だけを受け付け、別名は重ねない", () => {
-  expect(OrganizationChangeValue.schema.safeParse(organizationOf()).success).toBe(true)
+  expect(new OrganizationChangeValue(organizationOf()).corporate_number).toBe("9999999999990")
   expect(
-    OrganizationChangeValue.schema.safeParse(organizationOf({ corporate_number: null })).success,
-  ).toBe(true)
+    new OrganizationChangeValue(organizationOf({ corporate_number: null })).corporate_number,
+  ).toBeNull()
   expect(
-    OrganizationChangeValue.schema.safeParse(organizationOf({ corporate_number: "1999999999990" }))
-      .success,
-  ).toBe(false)
+    () => new OrganizationChangeValue(organizationOf({ corporate_number: "1999999999990" })),
+  ).toThrow("invalid corporate number")
   expect(
-    OrganizationChangeValue.schema.safeParse(organizationOf({ aliases: ["Example", "Example"] }))
-      .success,
-  ).toBe(false)
+    () => new OrganizationChangeValue(organizationOf({ aliases: ["Example", "Example"] })),
+  ).toThrow("duplicate aliases")
 })
 
 test("部署の期間は隙間なく続き、最後の期間だけが続いていられる", () => {

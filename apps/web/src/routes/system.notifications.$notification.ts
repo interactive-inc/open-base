@@ -4,14 +4,13 @@ import {
   SystemNotificationNotFoundError,
   SystemNotificationTransitionInvalidError,
   SystemNotificationUnavailableError,
-} from "@/lib/system/errors"
-import { DismissSystemNotification } from "@open-base/core/system/notification/application/notifications/dismiss-system-notification"
-import { MarkSystemNotificationRead } from "@open-base/core/system/notification/application/notifications/mark-system-notification-read"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { selectVisibleSystemNotificationDeliveryIds } from "@/lib/system/operations/select-visible-system-notification-delivery-ids"
+} from "@/api/http/system/errors"
+import { DismissSystemNotification } from "@open-base/core/system/notification/application/dismiss-system-notification"
+import { MarkSystemNotificationRead } from "@open-base/core/system/notification/application/mark-system-notification-read"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -28,18 +27,6 @@ export const GET = systemFactory.createHandlers(
       throw new SystemInvalidSessionError()
     }
     const deliveryId = context.req.valid("param").notification
-    const visibleDeliveryIds = await selectVisibleSystemNotificationDeliveryIds({
-      database: context.env.DB,
-      recipientAccountId: accountId.data,
-      visibility: context.var.systemNotificationVisibility,
-      deliveryId,
-    })
-    if (visibleDeliveryIds instanceof Error) {
-      throw new SystemNotificationUnavailableError()
-    }
-    if (visibleDeliveryIds !== null && !visibleDeliveryIds.includes(deliveryId)) {
-      throw new SystemNotificationNotFoundError()
-    }
     const systemNotificationRepository = new SystemNotificationRepository(context)
     const notification = await systemNotificationRepository.findByDeliveryIdForAccount(
       deliveryId,

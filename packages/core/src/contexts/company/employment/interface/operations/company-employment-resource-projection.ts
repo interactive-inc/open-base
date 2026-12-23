@@ -15,8 +15,8 @@ import type { ResourceRevisionValue } from "@open-base/core/company/revision/dom
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
 import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 

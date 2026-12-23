@@ -5,7 +5,7 @@ import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   inventoryEntries as entries,
   inventoryItemRevisions as items,
-} from "@open-base/core/database/schema/commerce/inventory/inventory"
+} from "@open-base/core/database/schema/commerce/inventory"
 import type { InventoryEntry } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"

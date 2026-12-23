@@ -1,11 +1,11 @@
-import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
+import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+} from "@/api/http/company/errors"
+import { companyFactory } from "@/api/http/company/factory"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization owner - 本人が現在所属するCompany組織単位だけを返す

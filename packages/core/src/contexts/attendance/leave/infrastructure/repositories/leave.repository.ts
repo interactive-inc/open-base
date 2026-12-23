@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { leaveCatalogRevisions } from "@open-base/core/database/schema/attendance/leave/leave"
+import { leaveCatalogRevisions } from "@open-base/core/database/schema/attendance/leave"
 import {
   leaveSnapshotSchema,
   type LeaveSnapshot,

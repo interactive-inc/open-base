@@ -1,18 +1,20 @@
-import type {
-  TargetScope,
-  TargetVisibility,
-} from "@open-base/core/commerce/target/domain/values/target-change.value"
-
-type Scoped = Readonly<{
+type Managed = Readonly<{
   created_by: string
   owner_id: string
-  scope: TargetScope
-  visibility: TargetVisibility
 }>
+
+type Scoped = Managed &
+  Readonly<{
+    scope:
+      | { kind: "company" }
+      | { kind: "organization"; organization_id: string }
+      | { kind: "employee"; employee_id: string }
+    visibility: Readonly<{ viewer_ids: readonly string[] }>
+  }>
 
 export class TargetVisibilityService {
   /** 目標を管理できるのは、登録した人と今の責任者だけ。変更の権限だけでは管理できない。 */
-  canManageTarget(target: Scoped, employeeId: string) {
+  canManageTarget(target: Managed, employeeId: string) {
     return target.created_by === employeeId || target.owner_id === employeeId
   }
 

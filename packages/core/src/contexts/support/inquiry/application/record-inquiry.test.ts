@@ -1,16 +1,16 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { IsPersonContact } from "@open-base/core/external/contact/interface/queries/is-person-contact"
 import { IsKnownCounterparty } from "@open-base/core/external/counterparty/interface/queries/read-known-counterparty"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
 import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
-import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import {
-  type StoredInquiry,
-  type InquiryChangeValue,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
+  InquiryRepository,
+  type InquiryRecord,
+} from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
+import type { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { expect, test } from "vitest"
 import { RecordInquiry } from "@open-base/core/support/inquiry/application/record-inquiry"
 import { stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
@@ -24,7 +24,7 @@ import {
 } from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
 type InquiryState = Readonly<{
-  inquiry: StoredInquiry
+  inquiry: InquiryRecord
   revision: number
   recordedAt: string
   escalated: boolean

@@ -1,5 +1,5 @@
 import type { WorkflowApproverSelector } from "@open-base/core/company/organization/lib/company-procedure-workflow"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 export type WorkflowApproverProvenance = Readonly<{

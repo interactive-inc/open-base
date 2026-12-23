@@ -1,8 +1,10 @@
-import { InquiryErasureValue } from "@open-base/core/support/inquiry/domain/values/inquiry-erasure.value"
-import { InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
-import { InquiryLinkValue } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
-import { InquiryEntryValue } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
-import { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
+import {
+  inquiryInputSchema,
+  inquiryEntryInputSchema,
+  inquiryLinkInputSchema,
+  inquiryHarassmentInputSchema,
+  inquiryErasureInputSchema,
+} from "@/api/http/support/inquiry-input"
 import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -43,7 +45,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_save",
     "Record an inquiry or a new version of it only with explicit user intent. Expected revision 0 records it with status new; subject, body, channel, received time and requester never change afterwards. Status moves new or reopened to in_progress, waiting_on_customer, resolved or closed; resolved or closed only to reopened, which continues the same inquiry. Assignee must be an active human or agent principal. Text containing a 12-digit personal number is rejected. Do not record whistleblowing reports here. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: InquiryChangeValue.schema },
+    { idempotency_key: z.uuid(), record: inquiryInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -61,7 +63,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_entry_append",
     "Append a response or an internal note to an inquiry only with explicit user intent. Entries are append-only: to correct one, append a new entry of the same kind with corrects_id; each entry can be corrected once. A response records what was answered and its channel; it is not sent from here. Marketing content does not belong in replies. Closed inquiries take no entries until reopened. Text containing a 12-digit personal number is rejected. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: InquiryEntryValue.schema },
+    { idempotency_key: z.uuid(), record: inquiryEntryInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -83,7 +85,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_link_save",
     "Propose, confirm, reject or withdraw a link from the unknown requester of an inquiry to a person or organization only with explicit user intent. Never link by a matching name or email alone. Confirmation needs either a person confirming in their own session (basis human_confirmed; agents can only propose) or an organization whose corporate number equals the one the requester gave (basis corporate_number_match). One confirmed link per inquiry; target and basis never change. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: InquiryLinkValue.schema },
+    { idempotency_key: z.uuid(), record: inquiryLinkInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -105,7 +107,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_harassment_save",
     "Flag customer harassment on an inquiry, or escalate the flagged case, only with explicit user intent. Expected revision 0 flags it with the date and the employee who raised it; revision 1 escalates it once to the role set by the deployment. Escalation is high risk and hides the inquiry from anyone without inquiry:escalated:read. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: InquiryHarassmentValue.schema },
+    { idempotency_key: z.uuid(), record: inquiryHarassmentInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -130,7 +132,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_erase",
     "Erase the text of an inquiry only with explicit user intent: subject, body, reasons, the unknown requester's name and address, entry bodies and link and harassment reasons become null, and a tombstone keeps the basis, actor and time. basis retention_expired needs a closed inquiry past the retention period set by the deployment; basis individual_number removes a personal number that slipped in, at any status. High risk and irreversible. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: InquiryErasureValue.schema },
+    { idempotency_key: z.uuid(), record: inquiryErasureInputSchema },
     destructive,
     async ({ idempotency_key, record }) =>
       jsonResult(

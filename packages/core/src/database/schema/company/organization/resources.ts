@@ -7,7 +7,7 @@ import {
   companyOrganizations,
   companyResourceHeads,
   companyCommandReceipts,
-} from "@open-base/core/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision"
 
 export const companyOrganizationResourceBindings = sqliteTable(
   "company_organization_resource_bindings",

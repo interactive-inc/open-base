@@ -1,16 +1,13 @@
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InvalidNotificationDeliveryError } from "@open-base/core/system/notification/domain/errors"
 import {
   type NotificationDeliveryId,
   notificationDeliveryIdSchema,
-} from "@open-base/core/system/notification/lib/notifications/notification-delivery-id"
+} from "@open-base/core/system/notification/lib/notification-delivery-id"
 import {
   type NotificationMessageId,
   notificationMessageIdSchema,
-} from "@open-base/core/system/notification/lib/notifications/notification-reference"
+} from "@open-base/core/system/notification/lib/notification-reference"
 import { z } from "zod"
 
 const propsSchema = z

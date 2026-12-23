@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
-import { taxProfileRevisions } from "@open-base/core/database/schema/accounting/tax/taxes"
+import { taxProfileRevisions } from "@open-base/core/database/schema/accounting/tax"
 import {
   taxProfileSnapshotSchema,
   type TaxProfileEntity,

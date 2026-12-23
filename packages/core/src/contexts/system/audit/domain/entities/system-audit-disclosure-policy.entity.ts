@@ -1,9 +1,9 @@
-import { auditDisclosurePolicyFields } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy-fields"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { auditDisclosurePolicyFields } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy-fields"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import {
   auditDisclosureCommandSchema,
   auditDisclosurePolicySchema,
-} from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
+} from "@open-base/core/system/audit/lib/system-audit-disclosure-policy"
 import type { z } from "zod"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"

@@ -3,7 +3,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { recordExternalOrganization } from "@tests/external-subject"
-import { requestChannel } from "@/lib/http/request-channel"
+import { requestChannel } from "@/lib/request-channel"
 import { ReadShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
 
 const classes = "governance/shareholder-classes"

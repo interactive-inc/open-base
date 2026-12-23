@@ -14,7 +14,13 @@ const customer = {
   reason: "Register",
 }
 
-const valid = (value: unknown) => CustomerChangeValue.schema.safeParse(value).success
+const valid = (value: unknown) => {
+  try {
+    return Reflect.construct(CustomerChangeValue, [value]) instanceof CustomerChangeValue
+  } catch {
+    return false
+  }
+}
 
 test("取引先は組織か人物を主体として必ず指し、取引形態と主体の種類をそろえる", () => {
   const { subject: _, ...without } = customer

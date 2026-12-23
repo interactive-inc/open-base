@@ -1,10 +1,10 @@
-import type { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
+import type { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/verify-preserved-record-content.adapter"
 import { omitKeys } from "@open-base/core/lib/utils"
-import type { DisclosePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
+import type { DisclosePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/disclose-preserved-record-persistence.adapter"
 import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
 import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 
@@ -67,7 +67,6 @@ export class DisclosePreservedRecordContent {
     const verified = await this.verifier.execute({
       options: { env: this.storage },
       record,
-      expectedStatus: "linked",
     })
 
     if (verified instanceof Error) {

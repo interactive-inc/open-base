@@ -1,7 +1,7 @@
+import { inquiryHarassmentInputSchema } from "@/api/http/support/inquiry-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
-import { InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -58,7 +58,7 @@ export const GET = factory.createHandlers(
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
-  zValidator("json", InquiryHarassmentValue.schema),
+  zValidator("json", inquiryHarassmentInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

@@ -1,4 +1,4 @@
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 
 type Decision = {
   taskKey: string

@@ -1,12 +1,13 @@
 import { observeTools } from "./observe-tools"
-import { requestChannel } from "@/lib/http/request-channel"
+import { requestChannel } from "@/lib/request-channel"
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
 import { decodeJwt } from "jose"
 import { createToolServer } from "@/mcp/server"
 import { buildRequest } from "@/mcp/lib/build-request"
 import { clients } from "@/mcp/lib/api-client"
-import { resolveSystemBearerPrincipal } from "@/lib/system/operations/resolve-system-bearer-principal"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import { ResolveBearerPrincipal } from "@open-base/core/system/authorization/interface/queries/resolve-bearer-principal"
+import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
 import type { Environment } from "./access"
 import { withSession } from "./session"
 
@@ -59,10 +60,11 @@ export async function remote(
     : await withSession(request, environment, true)
   const signedInSession = new SystemSignedInSessionChannel({ env }).read()
   const now = new Date()
-  const principal = await resolveSystemBearerPrincipal(
-    { env },
-    signedInSession ? { signedInSession, now } : { token, now },
-  )
+  const principal = await new ResolveBearerPrincipal(createContext({ env })).execute({
+    env,
+    credential: signedInSession ? { signedInSession } : { token },
+    now,
+  })
   if (principal.kind === "unavailable") {
     return new Response(null, { status: 503 })
   }

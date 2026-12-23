@@ -2,10 +2,7 @@ import { ApplicationError, ConflictError, UnavailableError } from "@open-base/co
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
-import {
-  reviewSheetRevisions,
-  reviewSheets,
-} from "@open-base/core/database/schema/talent/review/review"
+import { reviewSheetRevisions, reviewSheets } from "@open-base/core/database/schema/talent/review"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
 import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"

@@ -1,10 +1,10 @@
-import { type ShareholderInspectionCommand } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
+import { type ShareholderInspectionValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
 import {
-  type ShareholderMovementCommand,
+  type ShareholderMovementValue,
   type ShareholderMovementLine,
 } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
 import { type ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
-import { type ShareClassCommand } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
+import { type ShareClassValue } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
 import type {
   StoredShareClass,
   StoredShareholder,
@@ -22,7 +22,7 @@ export function nextId() {
 }
 
 /** 普通株式の種類の最初の版。 */
-export function shareClassOf(extra: Partial<ShareClassCommand> = {}): ShareClassCommand {
+export function shareClassOf(extra: Partial<ShareClassValue> = {}): Readonly<ShareClassValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -69,11 +69,11 @@ export function lineOf(
 
 /** 異動の記録。 */
 export function movementOf(
-  kind: ShareholderMovementCommand["kind"],
+  kind: ShareholderMovementValue["kind"],
   effectiveOn: string,
   lines: ShareholderMovementLine[],
-  extra: Partial<ShareholderMovementCommand> = {},
-): ShareholderMovementCommand {
+  extra: Partial<ShareholderMovementValue> = {},
+): Readonly<ShareholderMovementValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -89,8 +89,8 @@ export function movementOf(
 
 /** 閲覧の請求を受け付けた最初の版。 */
 export function inspectionOf(
-  extra: Partial<ShareholderInspectionCommand> = {},
-): ShareholderInspectionCommand {
+  extra: Partial<ShareholderInspectionValue> = {},
+): Readonly<ShareholderInspectionValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -118,9 +118,9 @@ export function stored<T extends { expected_revision: number }>(
 /** 記録済みの名簿。種類と記載は版の並び、異動は記録した順。 */
 export function registerOf(
   input: Readonly<{
-    classes?: ShareClassCommand[][]
+    classes?: ShareClassValue[][]
     shareholders?: ShareholderChangeValue[][]
-    movements?: ShareholderMovementCommand[]
+    movements?: ShareholderMovementValue[]
   }>,
 ) {
   const classes = new Map<string, StoredShareClass[]>()

@@ -53,7 +53,7 @@ test("訂正は同じ問い合わせの同じ種類の記録を一度だけ指�
   })
   const inquiryEntryCorrectionKindMismatch = InquiryEntryEntity.append(correction, {
     ...open,
-    corrected: { ...original, kind: "response", channel: "email" },
+    corrected: { ...original, kind: "response" },
   })
   expect(inquiryEntryCorrectionKindMismatch).toBeInstanceOf(ConflictError)
   expect(inquiryEntryCorrectionKindMismatch).toMatchObject({

@@ -3,7 +3,7 @@ import { check, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-co
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { companyOrganizations } from "@open-base/core/database/schema/company/revision/journal"
+import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
 
 /** 旧等級付与の元記録と、保全時の確認者・会社版。付与当時の判断者とは区別する。 */
 export const companyGradeAwardArchives = sqliteTable(

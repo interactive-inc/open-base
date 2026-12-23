@@ -1,4 +1,4 @@
-import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
+import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
 import { InvalidIdentityBindingError } from "@open-base/core/system/identity/domain/errors"
@@ -46,42 +46,19 @@ describe("IdentityBindingEntity", () => {
   })
 
   test("activationとrevocationから状態を導出し、履歴時点の有効性を判定する", () => {
-    const pending = requireBinding(bindingProps())
-    const active = pending.activate(ACTIVATED_AT)
-    expect(active).toBeInstanceOf(IdentityBindingEntity)
-    if (active instanceof Error) {
-      throw active
-    }
+    const active = requireBinding(bindingProps({ activatedAt: ACTIVATED_AT }))
 
     expect(active.state).toBe("active")
     expect(active.wasActiveAt(new Date(ACTIVATED_AT.getTime() - 1))).toBe(false)
     expect(active.wasActiveAt(ACTIVATED_AT)).toBe(true)
 
-    const revoked = active.revoke(REVOKED_AT)
-    expect(revoked).toBeInstanceOf(IdentityBindingEntity)
-    if (revoked instanceof Error) {
-      throw revoked
-    }
+    const revoked = requireBinding(
+      bindingProps({ activatedAt: ACTIVATED_AT, revokedAt: REVOKED_AT }),
+    )
 
     expect(revoked.state).toBe("revoked")
     expect(revoked.wasActiveAt(new Date(REVOKED_AT.getTime() - 1))).toBe(true)
     expect(revoked.wasActiveAt(REVOKED_AT)).toBe(false)
-    expect(revoked.activate(new Date(REVOKED_AT.getTime() + 1))).toEqual(
-      expect.objectContaining({ reason: "revoked_identity_activation" }),
-    )
-  })
-
-  test("同じtransitionの再実行は最初のlifecycle factを変えない", () => {
-    const active = requireBinding(bindingProps({ activatedAt: ACTIVATED_AT }))
-    const revoked = active.revoke(REVOKED_AT)
-    if (revoked instanceof Error) {
-      throw revoked
-    }
-
-    expect(active.activate(new Date(ACTIVATED_AT.getTime() + 60_000))).toBe(active)
-    expect(revoked.revoke(new Date(REVOKED_AT.getTime() + 60_000))).toBe(revoked)
-    expect(active.activatedAt).toEqual(ACTIVATED_AT)
-    expect(revoked.revokedAt).toEqual(REVOKED_AT)
   })
 
   test("入力とgetterのDateを変更してもaggregate内部の時刻は変わらない", () => {

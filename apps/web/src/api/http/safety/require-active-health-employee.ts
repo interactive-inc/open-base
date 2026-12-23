@@ -4,7 +4,7 @@ import type { HonoEnv } from "@/bindings"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 
 /**

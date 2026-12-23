@@ -1,16 +1,35 @@
-import { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
+import { z } from "zod"
+import { resolutionFieldsRules } from "@open-base/core/governance/resolution/lib/resolution-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { resolutionMinutesSignatures as signatures } from "@open-base/core/database/schema/governance/resolution/resolutions"
+import { resolutionMinutesSignatures as signatures } from "@open-base/core/database/schema/governance/resolution"
 import type { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
 import type { StoredMinutesSignature } from "@open-base/core/governance/resolution/lib/minutes-signatures-rules"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: signatures, target: "resolution_signature" }
-const parse = (row: { snapshot_json: string }) =>
-  MinutesSignatureValue.schema.parse(JSON.parse(row.snapshot_json))
+
+/** 議事録の署名の行に保存する記録の形。保存済みの行を読むための約束。 */
+const recordSchema = z.strictObject({
+  id: resolutionFieldsRules.id,
+  expected_revision: z.literal(0),
+  meeting_id: resolutionFieldsRules.id,
+  minutes_revision: z.number().int().min(1).max(2147483647),
+  attendee_id: resolutionFieldsRules.id,
+  method: z.enum(["signature", "name_and_seal", "electronic_signature"]),
+  verification: z.strictObject({
+    attachment_id: resolutionFieldsRules.id,
+    sha256: resolutionFieldsRules.sha256,
+    outcome: z.enum(["verified", "failed"]),
+    verifier: resolutionFieldsRules.text(200),
+    verified_at: resolutionFieldsRules.instant,
+  }),
+  note: resolutionFieldsRules.text(1000).nullable(),
+})
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一つの会議の署名の記録の上限。 */
 const LIMIT = 5000

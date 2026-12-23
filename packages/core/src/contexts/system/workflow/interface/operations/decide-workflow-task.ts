@@ -1,14 +1,14 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
-import { RejectSystemTask } from "@open-base/core/system/workflow/application/workflow/reject-system-task"
-import { ReturnSystemTask } from "@open-base/core/system/workflow/application/workflow/return-system-task"
+import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
+import { RejectSystemTask } from "@open-base/core/system/workflow/application/reject-system-task"
+import { ReturnSystemTask } from "@open-base/core/system/workflow/application/return-system-task"
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
-import type { SystemCaseId } from "@open-base/core/system/workflow/lib/cases/system-case"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
+import type { SystemCaseId } from "@open-base/core/system/workflow/lib/system-case"
 
-export type ApproveSystemTaskCommand = Readonly<{
+type ApproveSystemTaskCommand = Readonly<{
   caseId: SystemCaseId
   taskKey: string
   round: number

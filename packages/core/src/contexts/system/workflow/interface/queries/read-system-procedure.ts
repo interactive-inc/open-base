@@ -1,16 +1,23 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
-import type { ProcedureKey } from "@open-base/core/system/workflow/lib/cases/procedure-key"
+import type { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
+import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
+import { procedureKeySchema } from "@open-base/core/system/workflow/lib/procedure-key"
 
 type Props = Readonly<{
-  key: ProcedureKey
+  key: string
 }>
 
-/** 手続きの定義を、今の版で一つ読む。 */
+/** 手続きの定義を、今の版で一つ読む。キーの形式に合わない値は、無いものとして扱う。 */
 export class ReadSystemProcedure {
   constructor(private readonly c: Context) {}
 
-  execute(props: Props) {
-    return new SystemProcedureRepository(this.c).find(props.key)
+  async execute(props: Props): Promise<ProcedureDefinitionEntity | null | Error> {
+    const key = procedureKeySchema.safeParse(props.key)
+
+    if (!key.success) {
+      return null
+    }
+
+    return new SystemProcedureRepository(this.c).find(key.data)
   }
 }

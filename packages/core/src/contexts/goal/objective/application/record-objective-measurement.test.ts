@@ -3,7 +3,7 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { ObjectiveMeasurementRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-measurement.repository"
 import { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
-import { type ObjectiveMeasurementCommand } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
+import { type ObjectiveMeasurementValue } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 import { expect, test } from "vitest"
 import { RecordObjectiveMeasurement } from "@open-base/core/goal/objective/application/record-objective-measurement"
 import type { ObjectiveIndicatorSnapshot } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
@@ -46,7 +46,7 @@ const indicator: ObjectiveIndicatorSnapshot = {
   reason: "Action plan",
   status: "active",
 }
-const command: ObjectiveMeasurementCommand = {
+const command: Readonly<ObjectiveMeasurementValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   indicator_id: indicator.id,

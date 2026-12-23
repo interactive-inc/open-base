@@ -1,11 +1,5 @@
 import { describe, expect, test } from "vitest"
-import {
-  calendarDate,
-  escapeHtml,
-  omitKeys,
-  parentMapHasCycle,
-  sameJson,
-} from "@open-base/core/lib/utils"
+import { calendarDate, omitKeys, parentMapHasCycle, sameJson } from "@open-base/core/lib/utils"
 
 test("指定のキーだけを除いて、残したキーの順序と値を保つ", () => {
   const retained = Symbol("retained")
@@ -83,10 +77,4 @@ describe("parentMapHasCycle", () => {
 test("同じ時刻でも時間帯ごとの暦日を返す", () => {
   expect(calendarDate("2026-01-31T15:00:00.000Z", "Asia/Tokyo")).toBe("2026-02-01")
   expect(calendarDate("2026-01-31T15:00:00.000Z", "UTC")).toBe("2026-01-31")
-})
-
-test("HTMLの特殊文字を一度だけ実体参照へ変換する", () => {
-  expect(escapeHtml(`<a title="x">&'</a>`)).toBe(
-    "&lt;a title=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;",
-  )
 })

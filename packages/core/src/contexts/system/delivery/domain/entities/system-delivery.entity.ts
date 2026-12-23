@@ -1,5 +1,5 @@
 import { InvalidSystemDeliveryError } from "@open-base/core/system/delivery/domain/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { z } from "zod"
 
 const propsSchema = z

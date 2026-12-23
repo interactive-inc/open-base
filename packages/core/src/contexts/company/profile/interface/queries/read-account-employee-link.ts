@@ -3,7 +3,7 @@ import type {
   AccountEmployeeLinkQuery,
   AccountEmployeeLinkReadPort,
   AccountEmployeeLinkReadPortResult,
-} from "@open-base/core/company/profile/lib/workforce/resolve-account-employee-link"
+} from "@open-base/core/company/profile/interface/queries/resolve-account-employee-link"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 
 /** Company が所有する Account と Employee の対応だけを読み取る。 */

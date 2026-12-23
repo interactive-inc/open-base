@@ -1,3 +1,6 @@
+import { z } from "zod"
+import { corporateNumberRules } from "@open-base/core/external/organization/lib/corporate-number-rules"
+import { externalLinksSchema } from "@open-base/core/lib/validation/external-link.schema"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, ne, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
@@ -5,8 +8,7 @@ import {
   organizationHeads as heads,
   organizationLinks as links,
   organizationRevisions as organizations,
-} from "@open-base/core/database/schema/external/organization/organizations"
-import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
+} from "@open-base/core/database/schema/external/organization"
 import type { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 import type { OrganizationRegistrationEntity } from "@open-base/core/external/organization/domain/entities/organization-registration.entity"
 import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
@@ -16,9 +18,35 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const name = z.string().trim().min(1).max(200)
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: revision,
+  name,
+  aliases: z
+    .array(name)
+    .max(20)
+    .refine((items) => new Set(items).size === items.length, "duplicate aliases"),
+  links: externalLinksSchema.optional(),
+  corporate_number: z
+    .string()
+    .refine(corporateNumberRules.isCorporateNumber, "invalid corporate number")
+    .nullable(),
+  status: z.enum(["active", "inactive"]),
+  reason,
+})
+
+type OrganizationRecord = z.infer<typeof recordSchema>
+
 const storage = { table: organizations, target: "organization", head: heads }
-const parse = (row: { snapshot_json: string }) =>
-  OrganizationChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class OrganizationRepository {
   constructor(private readonly c: Context) {}
@@ -30,7 +58,7 @@ export class OrganizationRepository {
   list(query: CatalogQuery & { link?: ExternalLink }) {
     const link = query.link
 
-    return this.c.var.revisions.read<OrganizationChangeValue>(
+    return this.c.var.revisions.read<OrganizationRecord>(
       {
         ...storage,
         scope: link

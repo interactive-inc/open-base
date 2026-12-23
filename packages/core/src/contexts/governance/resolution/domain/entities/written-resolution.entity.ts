@@ -1,10 +1,13 @@
+import { writtenResolutionContentRules } from "@open-base/core/governance/resolution/lib/written-resolution-content-rules"
 import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import {
   WrittenResolutionValue,
   type WrittenTarget,
-  type StoredWrittenResolutionCommand,
-  type WrittenResolutionCommand,
 } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
+import {
+  storedWrittenResolutionRules,
+  type StoredWrittenResolutionCommand,
+} from "@open-base/core/governance/resolution/lib/stored-written-resolution-rules"
 import {
   frozenReferencesRules,
   type FrozenReferences,
@@ -34,7 +37,7 @@ type WrittenResolutionContext = Readonly<{
 }>
 
 /** 取り下げのほかは前の版と同じであることを確かめる内容。 */
-const content = (value: WrittenResolutionCommand | StoredWrittenResolutionCommand) =>
+const content = (value: WrittenResolutionValue | StoredWrittenResolutionCommand) =>
   JSON.stringify([
     value.proposed_on,
     value.proposer,
@@ -101,7 +104,7 @@ export class WrittenResolutionEntity {
   }
 
   /** 保存した版から、受け取った内容だけを取り出す。 */
-  static commandOf(stored: StoredWrittenResolutionCommand): WrittenResolutionCommand {
+  static commandOf(stored: StoredWrittenResolutionCommand): WrittenResolutionValue {
     const command = omitKeys(stored, ["frozen", "articles_revision"])
 
     return command
@@ -109,7 +112,7 @@ export class WrittenResolutionEntity {
 
   static change(
     previous: WrittenResolutionVersion | null,
-    input: WrittenResolutionCommand,
+    input: WrittenResolutionValue,
     context: WrittenResolutionContext,
   ): WrittenResolutionEntity | ApplicationError {
     const command = new WrittenResolutionValue(input)
@@ -170,13 +173,13 @@ export class WrittenResolutionEntity {
 
     if (
       frozenReferencesRules.duplicateOfficerHolders(context.frozen.officers, [
-        WrittenResolutionValue.PROPOSER_REFERENCE_ID,
+        writtenResolutionContentRules.PROPOSER_REFERENCE_ID,
       ]).length > 0
     ) {
       return new ConflictError("resolution_officer_holder_duplicate")
     }
 
-    const next = WrittenResolutionValue.storedWrittenResolutionSchema.parse({
+    const next = storedWrittenResolutionRules.schema.parse({
       id: command.id,
       expected_revision: command.expected_revision,
       body: command.body,

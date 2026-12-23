@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { shiftCatalogRevisions } from "@open-base/core/database/schema/attendance/shift/shifts"
+import { shiftCatalogRevisions } from "@open-base/core/database/schema/attendance/shift"
 import {
   shiftSnapshotSchema,
   type ShiftSnapshot,

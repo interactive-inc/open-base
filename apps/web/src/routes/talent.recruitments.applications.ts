@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -8,7 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
+import { recruitmentApplicationInputSchema } from "@/api/http/talent/recruitment-application-input"
 import { RecordApplication } from "@open-base/core/talent/recruitment/application/record-application"
 import { ApplicationRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/application.repository"
 import { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
@@ -35,7 +35,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と採用の変更権限を検査し、選考に関わる人であることを求人の版と同じバッチで照合する。内定はSystemの承認を確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ApplicationChangeValue.schema),
+  zValidator("json", recruitmentApplicationInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

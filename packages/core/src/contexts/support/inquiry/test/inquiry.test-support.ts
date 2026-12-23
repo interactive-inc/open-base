@@ -1,6 +1,6 @@
-import { type InquiryHarassmentChange } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
-import { type InquiryLinkChange } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
-import { type InquiryEntryChange } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
+import { type InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
+import { type InquiryLinkValue } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
+import { type InquiryEntryValue } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
 import { type InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 
 export const now = new Date("2027-04-10T01:00:00.000Z")
@@ -60,8 +60,8 @@ export function nextOf(
 /** 社内のメモ。 */
 export function entryOf(
   inquiryId: string,
-  extra: Partial<InquiryEntryChange> = {},
-): InquiryEntryChange {
+  extra: Partial<InquiryEntryValue> = {},
+): Readonly<InquiryEntryValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -77,8 +77,8 @@ export function entryOf(
 /** 人の確認による人物への結び付けの確定。 */
 export function linkOf(
   inquiryId: string,
-  extra: Partial<InquiryLinkChange> = {},
-): InquiryLinkChange {
+  extra: Partial<InquiryLinkValue> = {},
+): Readonly<InquiryLinkValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -95,8 +95,8 @@ export function linkOf(
 /** カスタマーハラスメントの申し出。 */
 export function harassmentOf(
   inquiryId: string,
-  extra: Partial<InquiryHarassmentChange> = {},
-): InquiryHarassmentChange {
+  extra: Partial<InquiryHarassmentValue> = {},
+): Readonly<InquiryHarassmentValue> {
   return {
     id: nextId(),
     expected_revision: 0,

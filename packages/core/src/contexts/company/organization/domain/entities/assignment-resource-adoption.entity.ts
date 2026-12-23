@@ -10,8 +10,8 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import type { AssignmentResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/assignment-resource-adoption-snapshot.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { AssignmentResourceConnectionValue } from "@open-base/core/company/organization/domain/values/assignment-resource-connection.value"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 

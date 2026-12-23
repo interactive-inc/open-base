@@ -1,11 +1,11 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { requireRoutinePermission } from "@/api/http/work/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 
 // @authorization permission - 実行の記録権限を要求し、訂正として参照されていない実行履歴を、誰の報告でも一件消す

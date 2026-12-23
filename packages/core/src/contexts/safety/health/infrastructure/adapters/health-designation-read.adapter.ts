@@ -4,7 +4,7 @@ import {
 } from "@open-base/core/safety/health/lib/health-designation-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { healthDesignationRevisions as designations } from "@open-base/core/database/schema/safety/health/health"
+import { healthDesignationRevisions as designations } from "@open-base/core/database/schema/safety/health"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 

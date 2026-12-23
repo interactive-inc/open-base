@@ -1,7 +1,6 @@
 import { z } from "zod"
 import { expenseFieldRules } from "@open-base/core/accounting/expense/lib/expense-field-rules"
 
-export type ExpenseLine = z.infer<typeof ExpenseChangeValue.lineSchema>
 export type ExpenseEvidence = z.infer<typeof ExpenseChangeValue.evidenceSchema>
 type ExpenseFields = z.infer<typeof ExpenseChangeValue.fieldsSchema>
 type Props = Readonly<{

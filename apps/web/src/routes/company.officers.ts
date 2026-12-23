@@ -5,8 +5,7 @@ import { UpdateOfficerTerms } from "@open-base/core/company/officer/application/
 import { DeleteOfficerTerms } from "@open-base/core/company/officer/application/delete-officer-terms"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
-import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
+import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -33,9 +32,9 @@ import {
   CompanyResourceOrganizationMismatchError,
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 const identifier = z.string().regex(/^\S{1,255}$/)
@@ -93,7 +92,7 @@ export const GET = companyFactory.createHandlers(
     if (!ResourceRevisionValue.isIdentifier(organizationId) || new Set(ids).size !== ids.length) {
       throw new CompanyQueryInvalidError(new CompanyResourceValidationError("invalid_query"))
     }
-    if (!actor.canAccessOrganization(organizationId) || !canReadCompanyResource(actor, "officer")) {
+    if (!actor.canAccessOrganization(organizationId) || !actor.canReadResource("officer")) {
       throw new CompanyAccessDeniedError()
     }
     const effectiveOn = query.effective_on ?? query.as_of

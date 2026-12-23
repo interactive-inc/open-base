@@ -32,7 +32,61 @@ type Props = Readonly<
     }
 >
 
-export type ClientProjectChange = Props
+const id = z.uuid()
+
+const name = z.string().trim().min(1).max(200)
+
+const minutes = z.number().int().min(0).max(60000000)
+
+const common = {
+  id: id,
+  expected_revision: z.number().int().min(0).max(2147483646),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(3000).optional(),
+}
+
+const schema = z.discriminatedUnion("kind", [
+  z
+    .strictObject({
+      ...common,
+      kind: z.literal("project"),
+      name: name,
+      customer_id: id,
+      allocation: z
+        .strictObject({
+          order_id: id,
+          line_number: z.number().int().min(1).max(50),
+          quantity: z.number().int().min(1).max(1000000),
+        })
+        .optional(),
+      offering_id: id.nullable().default(null),
+      /** 案件が貢献する上位の目標の版。目標の業務の公開操作で、閲覧できる有効な目標かを保存と同じバッチで確かめる。 */
+      objective: z
+        .strictObject({
+          id: id,
+          revision: z.number().int().min(1).max(2147483647),
+        })
+        .optional(),
+      owner_employee_id: id,
+      description: z.string().trim().max(3000),
+      status: z.enum(["planned", "active", "completed", "cancelled"]),
+      starts_on: z.iso.date().nullable(),
+      due_on: z.iso.date().nullable(),
+      planned_minutes: minutes.nullable(),
+      remaining_minutes: minutes.nullable(),
+    })
+    .refine(
+      (item) => item.starts_on === null || item.due_on === null || item.starts_on <= item.due_on,
+    ),
+  z.strictObject({
+    ...common,
+    kind: z.literal("effort"),
+    project_id: id,
+    worked_on: z.iso.date(),
+    minutes: z.number().int().min(1).max(1440),
+    status: z.enum(["recorded", "void"]),
+  }),
+])
 
 export class ClientProjectChangeValue {
   readonly id
@@ -47,7 +101,7 @@ export class ClientProjectChangeValue {
     Object.freeze(this)
   }
   static parse(input: unknown) {
-    return new ClientProjectChangeValue(ClientProjectChangeValue.schema.parse(input))
+    return new ClientProjectChangeValue(schema.parse(input))
   }
   follows(
     previous: Readonly<{ id: string; kind: "project" | "effort"; baseRevision: number }> | null,
@@ -62,62 +116,4 @@ export class ClientProjectChangeValue {
       previous.baseRevision + 1 === this.expected_revision
     )
   }
-
-  private static readonly id = z.uuid()
-
-  private static readonly name = z.string().trim().min(1).max(200)
-
-  private static readonly minutes = z.number().int().min(0).max(60000000)
-
-  static readonly recordKinds = ["project", "effort"] as const
-
-  private static readonly common = {
-    id: ClientProjectChangeValue.id,
-    expected_revision: z.number().int().min(0).max(2147483646),
-    /** 理由。省ける。書いたときは版に残す。 */
-    reason: z.string().trim().min(1).max(3000).optional(),
-  }
-
-  static readonly schema = z.discriminatedUnion("kind", [
-    z
-      .strictObject({
-        ...ClientProjectChangeValue.common,
-        kind: z.literal("project"),
-        name: ClientProjectChangeValue.name,
-        customer_id: ClientProjectChangeValue.id,
-        allocation: z
-          .strictObject({
-            order_id: ClientProjectChangeValue.id,
-            line_number: z.number().int().min(1).max(50),
-            quantity: z.number().int().min(1).max(1000000),
-          })
-          .optional(),
-        offering_id: ClientProjectChangeValue.id.nullable().default(null),
-        /** 案件が貢献する上位の目標の版。目標の業務の公開操作で、閲覧できる有効な目標かを保存と同じバッチで確かめる。 */
-        objective: z
-          .strictObject({
-            id: ClientProjectChangeValue.id,
-            revision: z.number().int().min(1).max(2147483647),
-          })
-          .optional(),
-        owner_employee_id: ClientProjectChangeValue.id,
-        description: z.string().trim().max(3000),
-        status: z.enum(["planned", "active", "completed", "cancelled"]),
-        starts_on: z.iso.date().nullable(),
-        due_on: z.iso.date().nullable(),
-        planned_minutes: ClientProjectChangeValue.minutes.nullable(),
-        remaining_minutes: ClientProjectChangeValue.minutes.nullable(),
-      })
-      .refine(
-        (item) => item.starts_on === null || item.due_on === null || item.starts_on <= item.due_on,
-      ),
-    z.strictObject({
-      ...ClientProjectChangeValue.common,
-      kind: z.literal("effort"),
-      project_id: ClientProjectChangeValue.id,
-      worked_on: z.iso.date(),
-      minutes: z.number().int().min(1).max(1440),
-      status: z.enum(["recorded", "void"]),
-    }),
-  ])
 }

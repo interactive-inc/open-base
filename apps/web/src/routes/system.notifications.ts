@@ -5,19 +5,18 @@ import {
   SystemNotificationInvalidError,
   SystemNotificationRecipientNotFoundError,
   SystemNotificationUnavailableError,
-} from "@/lib/system/errors"
-import { PublishSystemNotification } from "@open-base/core/system/notification/application/notifications/publish-system-notification"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { notificationSourceReferenceSchema } from "@open-base/core/system/notification/lib/notifications/notification-reference"
-import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
+} from "@/api/http/system/errors"
+import { PublishSystemNotification } from "@open-base/core/system/notification/application/publish-system-notification"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { notificationSourceReferenceSchema } from "@open-base/core/system/notification/lib/notification-reference"
+import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notification-delivery-batch.value"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
-import { SystemActiveAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-active-account.adapter"
-import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { selectVisibleSystemNotificationDeliveryIds } from "@/lib/system/operations/select-visible-system-notification-delivery-ids"
+import { SystemActiveAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-active-account.adapter"
+import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -38,22 +37,12 @@ export const GET = systemFactory.createHandlers(
       throw new SystemInvalidSessionError()
     }
     const query = context.req.valid("query")
-    const visibleDeliveryIds = await selectVisibleSystemNotificationDeliveryIds({
-      database: context.env.DB,
-      recipientAccountId: accountId.data,
-      visibility: context.var.systemNotificationVisibility,
-      ...(query.read === undefined ? {} : { read: query.read === "true" }),
-    })
-    if (visibleDeliveryIds instanceof Error) {
-      throw new SystemNotificationUnavailableError()
-    }
     const systemNotificationRepository = new SystemNotificationRepository(context)
     const page = await systemNotificationRepository.findMany({
       recipientAccountId: accountId.data,
       read: query.read === undefined ? null : query.read === "true",
       limit: query.limit,
       offset: query.offset,
-      visibleDeliveryIds,
     })
     if (page instanceof Error) {
       throw new SystemNotificationUnavailableError()

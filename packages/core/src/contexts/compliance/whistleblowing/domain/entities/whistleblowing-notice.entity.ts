@@ -1,8 +1,5 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  WhistleblowingNoticeValue,
-  type WhistleblowingNotice,
-} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
+import { WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
 
 type WhistleblowingNoticeContent =
   | { type: "attachment"; attachment_id: string; sha256: string }
@@ -50,8 +47,8 @@ export class WhistleblowingNoticeEntity {
   }
 
   static change(
-    current: WhistleblowingNotice | null,
-    input: WhistleblowingNotice,
+    current: WhistleblowingNoticeValue | null,
+    input: WhistleblowingNoticeValue,
     context: Readonly<{ today: string; decidedByHuman: boolean }>,
   ): WhistleblowingNoticeEntity | ApplicationError {
     const next = new WhistleblowingNoticeValue(input)

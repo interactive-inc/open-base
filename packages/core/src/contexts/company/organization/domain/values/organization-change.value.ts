@@ -13,7 +13,7 @@ import {
   type PersonnelActionId,
 } from "@open-base/core/company/kernel/lib/workforce-id"
 import { type OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
-import { type CompanyPermissionKey } from "@open-base/core/company/workforce/lib/iam/company-permission-key"
+import { type CompanyPermissionKey } from "@open-base/core/company/workforce/lib/company-permission-key"
 import { type CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import { type CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 

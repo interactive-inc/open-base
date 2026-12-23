@@ -7,7 +7,7 @@ type InvalidSystemProposalCode =
   | "invalid_shape"
   | "payload_too_large"
 
-export const invalidSystemWorkflowReasons = Object.freeze([
+const invalidSystemWorkflowReasons = Object.freeze([
   "invalid_shape",
   "invalid_chronology",
   "invalid_transition",
@@ -44,6 +44,17 @@ export class InvalidSystemWorkflowError extends DomainError {
   ) {
     super("invalid_system_workflow", { cause })
     this.name = "InvalidSystemWorkflowError"
+    Object.freeze(this)
+  }
+}
+
+/** 手続きの入力schemaに合わない本文。 */
+export class InvalidProcedurePayloadError extends DomainError {
+  readonly code = "invalid_procedure_payload" as const
+
+  constructor(message: string) {
+    super(message)
+    this.name = "InvalidProcedurePayloadError"
     Object.freeze(this)
   }
 }

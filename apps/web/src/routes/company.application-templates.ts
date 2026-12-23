@@ -1,19 +1,20 @@
-import { parseSystemProcedureInputSchema } from "@/api/http/application-templates/lib/parse-system-procedure-input-schema"
-import { publishSystemProcedure } from "@/api/http/application-templates/lib/publish-system-procedure"
-import { systemProcedureRepository } from "@/api/http/application-templates/lib/system-procedure-repository"
+import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
+import { publishSystemProcedure } from "@/api/http/application-templates/publish-system-procedure"
+import { ReadSystemProcedureNumber } from "@open-base/core/system/workflow/interface/queries/read-system-procedure-number"
+import { ReadSystemProcedures } from "@open-base/core/system/workflow/interface/queries/read-system-procedures"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
-import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
+import { jsonPayloadSchema } from "@/lib/json-payload-schema"
 import {
   DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
   MAX_LIST_OFFSET,
   toBoundedInt,
-} from "@/lib/http/to-bounded-int"
+} from "@/lib/to-bounded-int"
 import {
   zAppApplicationTemplateDetail,
   zAppApplicationTemplateList,
@@ -67,7 +68,7 @@ export const POST = factory.createHandlers(
     const approverRoles = body.approver_roles ?? []
     const unknownRoles = await findUnknownCompanyApproverRoles(c.env.DB, approverRoles)
     if (unknownRoles instanceof Error) {
-      throw new InternalError("failed to validate approver roles")
+      throw new InternalError("failed to validate approver roles", { cause: unknownRoles })
     }
     if (unknownRoles.length > 0) {
       throw toHttpException(
@@ -76,7 +77,7 @@ export const POST = factory.createHandlers(
     }
     const policy = CompanyProcedureDecisionValue.create({ approverRoles, workflow: null })
     if (policy instanceof Error) {
-      throw new InternalError("failed to create procedure policy")
+      throw new InternalError("failed to create procedure policy", { cause: policy })
     }
     const created = await publishSystemProcedure(c, {
       code: body.code,
@@ -96,17 +97,17 @@ export const POST = factory.createHandlers(
       )
     }
     if (created instanceof Error) {
-      throw new InternalError("failed to create template")
+      throw new InternalError("failed to create template", { cause: created })
     }
-    const repository = systemProcedureRepository(c)
-    const number = await repository.findNumber(created.key)
+    const readSystemProcedureNumber = new ReadSystemProcedureNumber(c)
+    const number = await readSystemProcedureNumber.execute({ key: created.key })
     if (number instanceof Error || number === null) {
       throw new InternalError("failed to load template number")
     }
 
-    const schema = parseSystemProcedureInputSchema(created)
+    const schema = parseJsonValue(created.inputSchemaJson)
     if (schema instanceof Error) {
-      throw new InternalError("invalid template data")
+      throw new InternalError("invalid template data", { cause: schema })
     }
 
     const responseBody = zAppApplicationTemplateDetail.parse({
@@ -158,14 +159,14 @@ export const GET = factory.createHandlers(
       max: MAX_LIST_OFFSET,
     })
 
-    const repository = systemProcedureRepository(c)
-    const result = await repository.findMany({
+    const readSystemProcedures = new ReadSystemProcedures(c)
+    const result = await readSystemProcedures.execute({
       category: query.category ?? null,
       limit,
       offset,
     })
     if (result instanceof Error) {
-      throw new InternalError("failed to list templates")
+      throw new InternalError("failed to list templates", { cause: result })
     }
 
     const responseBody = zAppApplicationTemplateList.parse({

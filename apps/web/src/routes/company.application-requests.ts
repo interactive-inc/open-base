@@ -1,10 +1,10 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { submitSystemApplication } from "@/api/http/application-requests/lib/submit-system-application"
-import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
-import { parseSystemApplicationBody } from "@/api/http/application-requests/lib/parse-system-application-body"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/lib/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/lib/to-application-status"
-import { toSystemStatuses } from "@/api/http/application-requests/lib/to-system-statuses"
+import { submitSystemApplication } from "@/api/http/application-requests/submit-system-application"
+import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
+import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
+import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
+import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
+import { toSystemStatuses } from "@/api/http/application-requests/to-system-statuses"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import {
@@ -12,21 +12,21 @@ import {
   InternalError,
   UnauthorizedError,
   UnprocessableEntityError,
-} from "@/lib/http/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+} from "@/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
-import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
-import { listDepartmentEmployeeIds } from "@/api/http/company-employees/list-department-employee-ids"
+import { jsonPayloadSchema } from "@/lib/json-payload-schema"
+import { ReadOrganizationUnitEmployeeIds } from "@open-base/core/company/organization/interface/queries/read-organization-unit-employee-ids"
 import {
   DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
   MAX_LIST_OFFSET,
   toBoundedInt,
-} from "@/lib/http/to-bounded-int"
+} from "@/lib/to-bounded-int"
 import { zAppApplication, zAppApplicationAdminList } from "@/api/http/company/response-schemas"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toApplicationDecisionTarget } from "@/api/http/application-requests/lib/to-application-decision-target"
+import { toApplicationDecisionTarget } from "@/api/http/application-requests/to-application-decision-target"
 import { codeSchema } from "@open-base/core/lib/validation/code.schema"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
@@ -68,9 +68,14 @@ export const GET = factory.createHandlers(
       if (departmentCode === null) {
         throw new UnprocessableEntityError("department_code is required for scope=department")
       }
-      const departmentEmployeeIds = await listDepartmentEmployeeIds({ c, departmentCode })
+      const readOrganizationUnitEmployeeIds = new ReadOrganizationUnitEmployeeIds(c)
+      const departmentEmployeeIds = await readOrganizationUnitEmployeeIds.execute({
+        organizationUnitCode: departmentCode,
+      })
       if (departmentEmployeeIds instanceof Error) {
-        throw new InternalError("failed to resolve department employees")
+        throw new InternalError("failed to resolve department employees", {
+          cause: departmentEmployeeIds,
+        })
       }
       employeeIds = departmentEmployeeIds
       const allowed =
@@ -85,7 +90,7 @@ export const GET = factory.createHandlers(
     }
     const accountIds = await resolveSystemAccountIdsForEmployees(c, employeeIds)
     if (accountIds instanceof Error) {
-      throw new InternalError("failed to resolve application owners")
+      throw new InternalError("failed to resolve application owners", { cause: accountIds })
     }
     const result = await systemProposalQuery(c).list({
       creatorAccountIds: accountIds,
@@ -101,14 +106,14 @@ export const GET = factory.createHandlers(
       at: new Date(c.env.NOW ?? Date.now()),
     })
     if (result instanceof Error) {
-      throw new InternalError("failed to list applications")
+      throw new InternalError("failed to list applications", { cause: result })
     }
     const participants = await resolveCompanyAccountParticipants(
       c,
       result.proposals.map((proposal) => proposal.createdByAccountId),
     )
     if (participants instanceof Error) {
-      throw new InternalError("failed to resolve application owners")
+      throw new InternalError("failed to resolve application owners", { cause: participants })
     }
     const participantByAccount = new Map(
       participants.map((participant) => [participant.accountId, participant]),
@@ -169,9 +174,9 @@ export const POST = factory.createHandlers(
       throw toHttpException(created)
     }
 
-    const payload = parseSystemApplicationBody(created.proposal)
+    const payload = parseJsonValue(created.proposal.bodyJson)
     if (payload instanceof Error) {
-      throw new InternalError("invalid application payload")
+      throw new InternalError("invalid application payload", { cause: payload })
     }
     const responseBody = zAppApplication.parse({
       id: created.proposal.number,

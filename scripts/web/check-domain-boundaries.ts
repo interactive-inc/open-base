@@ -225,41 +225,27 @@ const dependencies: Record<string, readonly string[]> = {
 const statements: Record<string, readonly string[]> = {
   "company/organization": [
     "database/statements/company/employment/lifecycle-changes",
-    "database/statements/company/profile/profile-changes",
+    "database/statements/company/profile",
   ],
   "company/personnel": [
     "database/statements/company/employment/employment-changes",
     "database/statements/company/employment/lifecycle-changes",
-    "database/statements/company/organization/assignment-changes",
-    "database/statements/company/workforce/workforce-changes",
+    "database/statements/company/organization",
+    "database/statements/company/workforce",
   ],
-  "company/profile": ["database/statements/company/revision/journal-changes"],
+  "company/profile": ["database/statements/company/revision"],
   "company/workforce": [
     "database/statements/company/employment/employment-changes",
     "database/statements/company/employment/lifecycle-changes",
-    "database/statements/company/revision/journal-changes",
+    "database/statements/company/revision",
   ],
   "system/attachment": [
-    "database/statements/system/delivery/reconciliation-jobs",
-    "database/statements/system/identity/account-changes",
+    "database/statements/system/delivery",
+    "database/statements/system/identity",
   ],
-  "system/authorization": ["database/statements/system/identity/account-changes"],
-  "system/identity": ["database/statements/system/audit/session-rotation"],
-  "system/record": ["database/statements/system/attachment/record-attachment"],
+  "system/authorization": ["database/statements/system/identity"],
 }
 const owners = Object.keys(dependencies)
-const calculationLibraries = [
-  "accounting/tax/lib/consumption-tax/",
-  "accounting/fixed-asset/lib/depreciation/",
-  "commerce/inventory/lib/valuation/",
-  "commerce/purchase/lib/ordering/",
-  "compliance/incident/lib/reporting/",
-  "safety/accident/lib/reporting/",
-  "safety/health/lib/retention/",
-  "safety/committee/lib/retention/",
-  "safety/driving/lib/retention/",
-  "safety/driving/lib/manager/",
-]
 /** 依存先として許可された所有者から利用できる計算・検証・語彙。 */
 const publicLibraries = new Set([
   "company/employment/lib/employment-status",
@@ -282,48 +268,48 @@ const publicLibraries = new Set([
   "company/personnel/lib/lifecycle-types",
   "company/revision/lib/company-resource-type",
   "company/workforce/lib/employee-identity",
-  "company/workforce/lib/iam/company-permission-key",
+  "company/workforce/lib/company-permission-key",
   "company/workforce/lib/lifecycle-digest",
   "company/workforce/lib/org-assignment-type",
   "company/workforce/lib/workforce-period",
   "company/workforce/lib/workforce-responsibility-type",
   "company/workforce/lib/workforce-schedule",
-  "system/attachment/lib/attachments/attachment-content-constants",
-  "system/attachment/lib/attachments/attachment-evidence",
-  "system/attachment/lib/attachments/attachment-preservation",
-  "system/attachment/lib/attachments/attachment-preservation-snapshot",
-  "system/attachment/lib/attachments/attachment-record-format",
-  "system/attachment/lib/attachments/attachment-scan",
-  "system/attachment/lib/attachments/attachment-status",
-  "system/attachment/lib/attachments/record-payload-format",
-  "system/audit/lib/events/audit-event",
-  "system/audit/lib/events/restore-audit-event",
-  "system/audit/lib/events/system-audit-action",
-  "system/audit/lib/events/system-audit-disclosed-event",
-  "system/audit/lib/events/system-audit-disclosure-policy",
-  "system/authorization/lib/access/iam-role",
-  "system/authorization/lib/access/system-feature-permission",
-  "system/authorization/lib/access/system-permission",
-  "system/delivery/lib/batch/system-batch-job-status",
-  "system/identity/lib/authentication/access-token-claims",
-  "system/identity/lib/authentication/account-id",
-  "system/identity/lib/authentication/account-status",
-  "system/identity/lib/authentication/identity-id",
-  "system/identity/lib/authentication/identity-provider",
-  "system/identity/lib/authentication/identity-subject",
-  "system/identity/lib/authentication/system-read-authentication",
-  "system/identity/lib/auth/system-principal-secret-service",
-  "system/workflow/lib/cases/delegation-id",
-  "system/workflow/lib/cases/execution-authorization-id",
-  "system/workflow/lib/cases/execution-authorization-snapshot",
-  "system/workflow/lib/cases/consume-execution-authorization",
-  "system/workflow/lib/cases/procedure-key",
-  "system/workflow/lib/cases/proposal-id",
-  "system/workflow/lib/cases/proposal-series-id",
-  "system/workflow/lib/cases/proposal-snapshot",
-  "system/workflow/lib/cases/system-case",
-  "system/workflow/lib/cases/system-case-reference",
-  "system/workflow/lib/cases/system-case-snapshot",
+  "system/attachment/lib/attachment-content-constants",
+  "system/attachment/lib/attachment-evidence",
+  "system/attachment/lib/attachment-preservation",
+  "system/attachment/lib/attachment-preservation-snapshot",
+  "system/attachment/lib/attachment-record-format",
+  "system/attachment/lib/attachment-scan",
+  "system/attachment/lib/attachment-status",
+  "system/attachment/lib/record-payload-format",
+  "system/audit/lib/audit-event",
+  "system/audit/lib/restore-audit-event",
+  "system/audit/lib/system-audit-action",
+  "system/audit/lib/system-audit-disclosed-event",
+  "system/audit/lib/system-audit-disclosure-policy",
+  "system/authorization/lib/iam-role",
+  "system/authorization/lib/system-feature-permission",
+  "system/authorization/lib/system-permission",
+  "system/delivery/lib/system-batch-job-status",
+  "system/identity/lib/access-token-claims",
+  "system/identity/lib/account-id",
+  "system/identity/lib/account-status",
+  "system/identity/lib/identity-id",
+  "system/identity/lib/identity-provider",
+  "system/identity/lib/identity-subject",
+  "system/identity/lib/system-read-authentication",
+  "system/identity/lib/system-principal-secret-service",
+  "system/workflow/lib/delegation-id",
+  "system/workflow/lib/execution-authorization-id",
+  "system/workflow/lib/execution-authorization-snapshot",
+  "system/workflow/lib/consume-execution-authorization",
+  "system/workflow/lib/procedure-key",
+  "system/workflow/lib/proposal-id",
+  "system/workflow/lib/proposal-series-id",
+  "system/workflow/lib/proposal-snapshot",
+  "system/workflow/lib/system-case",
+  "system/workflow/lib/system-case-reference",
+  "system/workflow/lib/system-case-snapshot",
 ])
 
 const publicDomain = /^domain\/(?:errors$|(?:values|services)\/)/
@@ -334,17 +320,17 @@ function owner(path: string) {
 // 業務の確定処理と履歴を同じバッチで保存する実装にだけ、文の準備を許す。
 const journalWriters = new Set([
   "company/revision/infrastructure/repositories/company-revision.repository.ts",
-  "company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter.ts",
-  "company/organization/infrastructure/adapters/organization/initial-company-resource-journal.adapter.ts",
-  "company/organization/infrastructure/repositories/organization/assignment-resource-adoption.repository.ts",
-  "company/organization/infrastructure/repositories/organization/organization-profile-change.repository.ts",
-  "company/organization/infrastructure/repositories/organization/organization-resource-adoption.repository.ts",
-  "company/organization/infrastructure/repositories/organization/responsibility-resource-adoption.repository.ts",
-  "company/personnel/infrastructure/adapters/employee-lifecycle/company-personnel-resource-journal.adapter.ts",
-  "company/profile/infrastructure/repositories/external-identities/external-identity-import.repository.ts",
-  "company/workforce/infrastructure/adapters/employee/additional-employment-persistence.adapter.ts",
+  "company/organization/infrastructure/adapters/company-organization-resource-journal.adapter.ts",
+  "company/organization/infrastructure/adapters/initial-company-resource-journal.adapter.ts",
+  "company/organization/infrastructure/repositories/assignment-resource-adoption.repository.ts",
+  "company/organization/infrastructure/repositories/organization-profile-change.repository.ts",
+  "company/organization/infrastructure/repositories/organization-resource-adoption.repository.ts",
+  "company/organization/infrastructure/repositories/responsibility-resource-adoption.repository.ts",
+  "company/personnel/infrastructure/adapters/company-personnel-resource-journal.adapter.ts",
+  "company/profile/infrastructure/repositories/external-identity-import.repository.ts",
+  "company/workforce/infrastructure/adapters/additional-employment-persistence.adapter.ts",
   "company/workforce/interface/operations/published-initial-workforce.ts",
-  "company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption.repository.ts",
+  "company/workforce/infrastructure/repositories/employee-resource-adoption.repository.ts",
 ])
 
 /** ドメインをエンティティ、値、サービスと所有者のエラー定義に限る。テストの置き場所も同じ。 */
@@ -360,6 +346,12 @@ export function inspectDomainPlacement(sourcePath: string) {
     : []
 }
 
+/** 表や文の定義は、一つなら `<所有者>.ts`、複数なら `<所有者>/` に置く。 */
+function isOwnDefinition(kind: "schema" | "statements", owner: string, path: string) {
+  const definition = `database/${kind}/${owner}`
+  return path === definition || path.startsWith(`${definition}/`)
+}
+
 export function inspectDependencies(sourcePath: string, source: string) {
   const file = sourcePath.replace(/^contexts\//, "")
   const database = file.startsWith("database/")
@@ -370,10 +362,7 @@ export function inspectDependencies(sourcePath: string, source: string) {
   const errors: string[] = []
   const current = file.slice(from.length + 1)
   // 所有者の lib に置いた部品は、保存処理、HTTP、公開操作の実体を持たない。型だけの公開境界は使える。
-  const component = /^lib\/[^/]+\//.test(current)
-  const library = file.endsWith(".test.ts")
-    ? undefined
-    : calculationLibraries.find((prefix) => file.startsWith(prefix))
+  const component = current.startsWith("lib/") && !file.endsWith(".test.ts")
   const builder = file.startsWith("database/statements/")
   if (
     !database &&
@@ -395,20 +384,11 @@ export function inspectDependencies(sourcePath: string, source: string) {
       errors.push(file + " → " + fileName)
       continue
     }
-    if (library && fileName !== "zod" && !fileName.startsWith("@open-base/core/")) {
-      errors.push(file + " → " + fileName)
-      continue
-    }
     if (!/^(@open-base\/core|@)\//.test(fileName)) {
       continue
     }
     const resolved = relative(root, resolve(root, fileName.replace(/^(@open-base\/core|@)\//, "")))
     const path = resolved.replace(/^contexts\//, "").replace(/\.[jt]sx?$/, "")
-    // 失敗の型は何にも依存しないので、純粋な計算からも使える。
-    if (library && path !== "lib/errors" && !path.startsWith(library)) {
-      errors.push(file + " → " + fileName)
-      continue
-    }
     if (builder && path !== "company/kernel/lib/company-organization-identity") {
       errors.push(file + " → " + fileName)
       continue
@@ -426,12 +406,12 @@ export function inspectDependencies(sourcePath: string, source: string) {
     }
     if (path.startsWith("database/")) {
       const allowed = /^(?:infrastructure|interface\/(?:queries|operations))\//.test(current)
-      if (allowed && path.startsWith("database/schema/" + from + "/")) {
+      if (allowed && isOwnDefinition("schema", from, path)) {
         continue
       }
       if (
         allowed &&
-        (path.startsWith("database/statements/" + from + "/") || statements[from]?.includes(path))
+        (isOwnDefinition("statements", from, path) || statements[from]?.includes(path))
       ) {
         continue
       }

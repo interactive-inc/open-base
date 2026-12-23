@@ -4,7 +4,7 @@ import type { OrganizationUnitPeriod } from "@open-base/core/company/organizatio
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+} from "@open-base/core/company/organization/lib/workforce-schedule-periods"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type {
   OrganizationUnitId,
@@ -15,8 +15,6 @@ type OrganizationUnitIdentity = Readonly<{
   id: OrganizationUnitId
   createdAt: number
 }>
-
-export type OrganizationWorkforceChangeProps = Props
 
 type Props = Readonly<{
   operationId: PersonnelActionId
@@ -76,7 +74,7 @@ export class OrganizationWorkforceChangeEntity {
   }
 
   static restore(
-    props: OrganizationWorkforceChangeProps,
+    props: Props,
   ): OrganizationWorkforceChangeEntity | OrganizationChangeValidationError {
     const periods = [...props.unitPeriods, ...props.assignments, ...props.responsibilities]
 

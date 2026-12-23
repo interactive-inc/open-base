@@ -11,7 +11,35 @@ type Props = Readonly<{
   loss_reason?: string | undefined
   reason?: string | undefined
 }>
-export type OpportunityCommand = Props
+
+const schema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().min(0).max(2147483646),
+    name: z.string().trim().min(1).max(200),
+    customer_id: z.uuid().nullable(),
+    stage: z.enum(["lead", "qualified", "negotiating", "lost", "cancelled"]),
+    expected_close_on: z.iso.date().nullable(),
+    /** 見込みの金額。円の整数。未定なら null。営業目標の見込みは、この額に段階ごとの確度を掛けて数える。 */
+    amount_yen: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(Number.MAX_SAFE_INTEGER)
+      .nullable()
+      .default(null),
+    loss_reason: z.string().trim().min(1).max(1000).optional(),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(3000).optional(),
+  })
+  .refine(
+    (item) => (item.stage === "lost") === (item.loss_reason !== undefined),
+    "provide a loss reason only when lost",
+  )
+  .refine(
+    (item) => item.customer_id !== null || !["qualified", "negotiating"].includes(item.stage),
+    "a qualified opportunity requires a customer",
+  )
 
 export class OpportunityChangeValue {
   readonly id
@@ -25,7 +53,7 @@ export class OpportunityChangeValue {
   readonly reason
 
   constructor(props: Props) {
-    const value = OpportunityChangeValue.schema.parse(props)
+    const value = schema.parse(props)
 
     this.id = value.id
     this.expected_revision = value.expected_revision
@@ -38,33 +66,4 @@ export class OpportunityChangeValue {
     this.reason = value.reason
     Object.freeze(this)
   }
-
-  static readonly schema = z
-    .strictObject({
-      id: z.uuid().lowercase(),
-      expected_revision: z.number().int().min(0).max(2147483646),
-      name: z.string().trim().min(1).max(200),
-      customer_id: z.uuid().nullable(),
-      stage: z.enum(["lead", "qualified", "negotiating", "lost", "cancelled"]),
-      expected_close_on: z.iso.date().nullable(),
-      /** 見込みの金額。円の整数。未定なら null。営業目標の見込みは、この額に段階ごとの確度を掛けて数える。 */
-      amount_yen: z
-        .number()
-        .int()
-        .nonnegative()
-        .max(Number.MAX_SAFE_INTEGER)
-        .nullable()
-        .default(null),
-      loss_reason: z.string().trim().min(1).max(1000).optional(),
-      /** 理由。省ける。書いたときは版に残す。 */
-      reason: z.string().trim().min(1).max(3000).optional(),
-    })
-    .refine(
-      (item) => (item.stage === "lost") === (item.loss_reason !== undefined),
-      "provide a loss reason only when lost",
-    )
-    .refine(
-      (item) => item.customer_id !== null || !["qualified", "negotiating"].includes(item.stage),
-      "a qualified opportunity requires a customer",
-    )
 }

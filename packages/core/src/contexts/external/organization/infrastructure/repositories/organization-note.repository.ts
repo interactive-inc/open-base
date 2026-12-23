@@ -1,17 +1,32 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { organizationNoteRevisions as notes } from "@open-base/core/database/schema/external/organization/organizations"
-import {
-  OrganizationChangeValue,
-  type OrganizationNoteCommand,
-} from "@open-base/core/external/organization/domain/values/organization-change.value"
+import { organizationNoteRevisions as notes } from "@open-base/core/database/schema/external/organization"
 import type { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: revision,
+  organization_id: id,
+  department_id: id.nullable(),
+  body: z.string().trim().min(1).max(10000),
+  status: z.enum(["active", "retracted"]),
+  reason,
+})
+
+export type OrganizationNoteRecord = z.infer<typeof recordSchema>
+
 const storage = { table: notes, target: "organization_note" }
-const parse = (row: { snapshot_json: string }) =>
-  OrganizationChangeValue.organizationNoteCommandSchema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type OrganizationNoteQuery = Omit<CatalogQuery, "search"> & Readonly<{ department_id?: string }>
 
@@ -25,7 +40,7 @@ export class OrganizationNoteRepository {
         ? sql``
         : sql` AND json_extract(current.snapshot_json, '$.department_id') = ${query.department_id}`
 
-    return this.c.var.revisions.read<OrganizationNoteCommand>(
+    return this.c.var.revisions.read<OrganizationNoteRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

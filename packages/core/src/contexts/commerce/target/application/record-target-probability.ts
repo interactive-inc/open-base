@@ -3,6 +3,7 @@ import type { TargetProbabilityRepository } from "@open-base/core/commerce/targe
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
+import { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
 
 type Deps = Readonly<{
   targetProbabilityRepository: TargetProbabilityRepository
@@ -42,7 +43,10 @@ export class RecordTargetProbability {
         : new ConflictError("idempotency_key_reused")
     }
 
-    const probability = TargetProbabilityEntity.change(latest, omitKeys(props, ["key"]))
+    const probability = TargetProbabilityEntity.change(
+      latest,
+      new TargetProbabilityChangeValue(omitKeys(props, ["key"])),
+    )
 
     if (probability instanceof ApplicationError) {
       return probability

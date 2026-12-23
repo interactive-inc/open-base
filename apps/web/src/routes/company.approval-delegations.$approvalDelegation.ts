@@ -1,6 +1,6 @@
-import { InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
-import { activeDelegations } from "@/api/http/approval-delegations/active-delegations"
-import { validateIntParam } from "@/lib/http/validate-int-param"
+import { InternalError, NotFoundError, UnauthorizedError } from "@/lib/errors"
+import { activeDelegations } from "@/api/http/application-requests/active-delegations"
+import { validateIntParam } from "@/lib/validate-int-param"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 
@@ -20,7 +20,7 @@ export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
     throw new NotFoundError("delegation not found")
   }
   if (result instanceof Error) {
-    throw new InternalError("failed to revoke delegation")
+    throw new InternalError("failed to revoke delegation", { cause: result })
   }
 
   return c.body(null, 204)

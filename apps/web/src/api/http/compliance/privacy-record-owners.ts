@@ -14,7 +14,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { parseInquiryRetentionDays } from "@/api/http/support/inquiry-retention-days"
-import { submitSystemAttachmentErasure } from "@/api/http/application-requests/lib/submit-system-attachment-erasure"
+import { submitSystemAttachmentErasure } from "@/api/http/application-requests/submit-system-attachment-erasure"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"

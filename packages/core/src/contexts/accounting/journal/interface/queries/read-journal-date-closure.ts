@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { journalPeriodRevisions as periods } from "@open-base/core/database/schema/accounting/journal/journals"
+import { journalPeriodRevisions as periods } from "@open-base/core/database/schema/accounting/journal"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 

@@ -1,9 +1,5 @@
 import { ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
-import {
-  InquiryChangeValue,
-  type StoredInquiry,
-  type InquiryRequester,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
+import { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import { InquiryTransitionService } from "@open-base/core/support/inquiry/domain/services/inquiry-transition.service"
 import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
@@ -19,6 +15,19 @@ function freeTexts(command: InquiryChangeValue) {
   return texts
 }
 
+/** 前の版のうち、次の版を決めるのに使う項目。消去した問い合わせでは件名と内容が null になる。 */
+type PreviousVersion = Readonly<{
+  id: string
+  expected_revision: number
+  subject: string | null
+  body: string | null
+  channel: string
+  received_at: string
+  requester: object
+  assignee_id: string | null
+  status: InquiryStatus
+}>
+
 type Props = Readonly<{
   id: string
   baseRevision: number
@@ -26,7 +35,12 @@ type Props = Readonly<{
   body: string
   channel: "other" | "email" | "in_person" | "phone" | "form" | "chat"
   receivedAt: string
-  requester: InquiryRequester
+  requester:
+    | { type: "person"; person_id: string; contact_id: string | null }
+    | { type: "organization"; organization_id: string }
+    | { type: "counterparty"; counterparty_id: string }
+    | { type: "employee"; employee_id: string }
+    | { type: "unknown"; name: string; address: string | null; corporate_number: string | null }
   customerType: "consumer" | "business" | null
   assigneeId: string | null
   status: InquiryStatus
@@ -70,7 +84,7 @@ export class InquiryEntity {
   }
 
   static change(
-    previous: StoredInquiry | null,
+    previous: PreviousVersion | null,
     input: InquiryChangeValue,
     now: Date,
   ): InquiryEntity | ConflictError | UnprocessableError {

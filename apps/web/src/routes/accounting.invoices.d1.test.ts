@@ -3,7 +3,7 @@ import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { recordExternalOrganization } from "@tests/external-subject"
-import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
+import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 
 const root = "accounting/invoices"
 const procedure = "invoice_review@1"

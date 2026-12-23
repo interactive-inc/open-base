@@ -1,22 +1,22 @@
 /** /system/accounts/:accountId/role-bindings/:bindingId */
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
   SystemInvalidSessionError,
   SystemLastRootBindingError,
   SystemRoleBindingNotFoundError,
-} from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/access/role-binding"
+} from "@/api/http/system/errors"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
+import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/role-binding"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
-import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
+import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-binding.repository"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
+import { systemFactory } from "@/api/http/system/system-factory"
 
 // @authorization permission iam:write - live権限・token失効・last-rootを同じ更新境界で検査する
 export const DELETE = systemFactory.createHandlers(

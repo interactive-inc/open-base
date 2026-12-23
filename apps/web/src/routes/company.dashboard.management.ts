@@ -1,8 +1,8 @@
-import { GetManagementDashboard } from "@/api/http/dashboard/management/get-management-dashboard"
+import { GetManagementDashboard } from "@/api/http/dashboard/get-management-dashboard"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { zAppManagementDashboard } from "@/api/http/company/response-schemas"
-import { toHttpException } from "@/lib/http/to-http-exception"
-import { ForbiddenError, UnauthorizedError } from "@/lib/http/errors"
+import { toHttpException } from "@/lib/to-http-exception"
+import { ForbiddenError, UnauthorizedError } from "@/lib/errors"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 

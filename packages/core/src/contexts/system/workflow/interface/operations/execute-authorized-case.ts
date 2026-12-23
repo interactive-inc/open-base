@@ -1,10 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { consumeExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/consume-execution-authorization"
+import { consumeExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/consume-execution-authorization"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/cases/execution-authorization-snapshot"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/lib/execution-authorization-snapshot"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
 
 type Props = Readonly<{
   authorization: ExecutionAuthorizationSnapshot

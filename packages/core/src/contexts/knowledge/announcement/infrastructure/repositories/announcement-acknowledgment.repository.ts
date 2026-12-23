@@ -5,7 +5,7 @@ import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import {
   announcementAcknowledgments,
   announcementRevisions,
-} from "@open-base/core/database/schema/knowledge/announcement/announcements"
+} from "@open-base/core/database/schema/knowledge/announcement"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 

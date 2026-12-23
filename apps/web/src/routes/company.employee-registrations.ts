@@ -1,15 +1,16 @@
-import { RegisterEmployee } from "@/lib/company/operations/register-employee"
+import { openEmployeeHire } from "@/api/http/company/open-employee-hire"
+import { readSignInMethod } from "@/api/http/auth/sign-in-method"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ApplicationError } from "@open-base/core/lib/errors"
+import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import {
   resolvePersonnelActionInput,
   wirePersonnelActionInputSchema,
-} from "@/lib/company/operations/resolve-personnel-action-input"
-import { toHttpException as toCompanyHttpException } from "@/lib/company/operations/to-http-exception"
-import { toHttpException } from "@/lib/http/to-http-exception"
-import { BadRequestError } from "@/lib/http/errors"
+} from "@/api/http/company/resolve-personnel-action-input"
+import { toHttpException as toCompanyHttpException } from "@/api/http/company/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
+import { BadRequestError } from "@/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -55,9 +56,16 @@ export const POST = factory.createHandlers(
     if (action.kind !== "hire") {
       throw new BadRequestError("hire action is required")
     }
+    const session = context.var.session
+    if (session === null) {
+      throw toHttpException(new ForbiddenError("認証が必要です", "forbidden"))
+    }
     const now = context.var.now()
-    const registerEmployee = RegisterEmployee.create(context, now)
-    const result = await registerEmployee.execute({
+    const hireEmployee = openEmployeeHire(context, now)
+    const result = await hireEmployee.execute({
+      session,
+      signInMethod: readSignInMethod(context.env),
+      passwordPepper: context.env.PEPPER_SECRET,
       action,
       expectedCompanyRevision: body.expected_company_revision,
       email: body.email,

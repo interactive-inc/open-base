@@ -1,6 +1,6 @@
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { CompanyPersonnelHistoryRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-history.repository"
+import { CompanyPersonnelHistoryRepository } from "@open-base/core/company/personnel/infrastructure/repositories/company-personnel-history.repository"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import {
   CompanyAuthenticationRequiredError,
@@ -8,8 +8,8 @@ import {
   CompanyQueryInvalidError,
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+} from "@/api/http/company/errors"
+import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"

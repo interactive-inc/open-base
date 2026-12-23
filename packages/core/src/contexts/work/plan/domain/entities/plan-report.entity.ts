@@ -1,16 +1,16 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
-import { z } from "zod"
 import type { PlanPhaseSnapshot } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
 
-export const planReportSnapshotSchema = PlanReportChangeValue.schema.extend({
-  /** 工程を置いた案件。記録した後は変えない。 */
-  project_id: z.uuid(),
-  /** 報告した従業員。記録した後は変えない。 */
-  reporter_id: z.uuid(),
-  status: z.enum(["recorded", "void"]),
-})
-export type PlanReportSnapshot = z.infer<typeof planReportSnapshotSchema>
+/** 記録した作業報告の版。案件、報告した人、状態は、版ごとに導いた項目。 */
+export type PlanReportSnapshot = PlanReportChangeValue &
+  Readonly<{
+    /** 工程を置いた案件。記録した後は変えない。 */
+    project_id: string
+    /** 報告した従業員。記録した後は変えない。 */
+    reporter_id: string
+    status: "recorded" | "void"
+  }>
 
 type PlanReportChangeContext = Readonly<{
   /** 記録する人の従業員。 */

@@ -1,9 +1,9 @@
 import { CompanyAuditRecordValue } from "@open-base/core/company/audit/domain/values/company-audit-record.value"
-import type { CompanyAuditEventFilters as AuditEventFilters } from "@/lib/company/operations/open-company-audit-events"
+import type { AuditEventFilters } from "@open-base/core/company/audit/interface/operations/company-audit-events"
 import { parseExactSecond } from "@/api/http/audit/parse-exact-second"
 import { ValidationError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 
 type Props = { filters: AuditEventFilters }
 

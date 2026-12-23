@@ -1,12 +1,21 @@
-import { type WrittenConsentCommand } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
-import { type StoredWrittenResolutionCommand } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
+import type { StoredWrittenResolutionCommand } from "@open-base/core/governance/resolution/lib/stored-written-resolution-rules"
 import {
   keepUntilRules,
   type RetentionEntry,
 } from "@open-base/core/governance/resolution/lib/keep-until-rules"
 
 /** 記録した意思表示。保存の順に並べる。 */
-export type StoredWrittenConsent = Omit<WrittenConsentCommand, "expected_revision">
+export type StoredWrittenConsent = Readonly<{
+  id: string
+  written_resolution_id: string
+  proposal_revision: number
+  target_id: string
+  kind: "consent" | "objection"
+  declared_at: string
+  form: "paper" | "electronic"
+  document: { attachment_id: string; sha256: string } | null
+  note: string | null
+}>
 
 /**
  * 決議の省略の状態。取り下げた、監査役が異議を述べた、同意を待っている、決議があったとみなされた。決議になるのは、

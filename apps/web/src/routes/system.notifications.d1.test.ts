@@ -1,8 +1,8 @@
-import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
-import { requireIssuedSystemSession } from "@system/test/require-issued-system-session.test-support"
-import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
+import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
+import { requireIssuedSystemSession } from "@tests/system/require-issued-system-session.test-support"
+import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import {
   DELETE as DELETE_ONE,
   GET as GET_ONE,
@@ -10,10 +10,10 @@ import {
 } from "@/routes/system.notifications.$notification"
 import { GET as GET_MANY, PATCH as PATCH_MANY, POST } from "@/routes/system.notifications"
 import { GET as GET_UNREAD_COUNT } from "@/routes/system.notifications.unread-count"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
-import { testAccountId } from "@system/test/system-test-id.test-support"
+import { testAccountId } from "@tests/system/system-test-id.test-support"
 
 const now = new Date("2026-01-01T00:00:00.000Z")
 const accountId = zAccountId.parse("bef4604e-c494-4c4b-a921-b479186557c2")

@@ -1,14 +1,16 @@
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
   SystemIdentityUnavailableError,
   SystemInvalidSessionError,
-} from "@/lib/system/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import { issueSystemPasskeyEnrollment } from "@/lib/system/operations/issue-system-passkey-enrollment"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+} from "@/api/http/system/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
+import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
+import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import { NotFoundError } from "@open-base/core/lib/errors"
+import { systemFactory } from "@/api/http/system/system-factory"
 
 // @authorization permission iam:write - 再認証した管理者が、パスキーを失くしたAccountへ招待を発行し直す
 export const POST = systemFactory.createHandlers(
@@ -31,15 +33,20 @@ export const POST = systemFactory.createHandlers(
       throw new SystemIdentityUnavailableError()
     }
 
-    const enrollment = await issueSystemPasskeyEnrollment(
-      { env: { DB: context.env.DB } },
-      { accountId: accountId.data, reason: "reissue", issuedByAccountId: actorAccountId.data, now },
-    )
+    const issuePasskeyEnrollment = new IssuePasskeyEnrollment(context, {
+      enrollments: new SystemPasskeyEnrollment(context),
+    })
+    const enrollment = await issuePasskeyEnrollment.execute({
+      accountId: accountId.data,
+      reason: "reissue",
+      issuedByAccountId: actorAccountId.data,
+      now,
+    })
+    if (enrollment instanceof NotFoundError) {
+      throw new SystemAccountNotFoundError()
+    }
     if (enrollment instanceof Error) {
       throw new SystemIdentityUnavailableError()
-    }
-    if (enrollment === "no_identity") {
-      throw new SystemAccountNotFoundError()
     }
 
     return context.json(

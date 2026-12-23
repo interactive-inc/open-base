@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 

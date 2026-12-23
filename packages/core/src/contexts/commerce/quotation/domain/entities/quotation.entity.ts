@@ -1,10 +1,7 @@
 import { omitKeys } from "@open-base/core/lib/utils"
-import {
-  type QuotationCommand,
-  QuotationChangeValue,
-} from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
+import { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
 
-function terms(quote: QuotationCommand) {
+function terms(quote: QuotationChangeValue) {
   const snapshot = omitKeys(quote, ["id", "expected_revision", "status", "reason"])
   return JSON.stringify(snapshot)
 }
@@ -66,7 +63,7 @@ export class QuotationEntity {
     this.reason = props.reason
     Object.freeze(this)
   }
-  static approvalPayload(quote: QuotationCommand) {
+  static approvalPayload(quote: QuotationChangeValue) {
     if (quote.status !== "submitted") {
       return null
     }
@@ -80,14 +77,14 @@ export class QuotationEntity {
     }
   }
   /** 記録した版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
-  static isSame(recorded: QuotationCommand, change: QuotationCommand): boolean {
+  static isSame(recorded: QuotationChangeValue, change: QuotationChangeValue): boolean {
     return (
       JSON.stringify(new QuotationChangeValue(recorded)) ===
       JSON.stringify(new QuotationChangeValue(change))
     )
   }
 
-  static change(previous: QuotationCommand | null, input: QuotationCommand) {
+  static change(previous: QuotationChangeValue | null, input: QuotationChangeValue) {
     const next = new QuotationChangeValue(input)
 
     if (!previous) {

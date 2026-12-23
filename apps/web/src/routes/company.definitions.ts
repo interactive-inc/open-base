@@ -2,10 +2,10 @@
 import { DefinitionChangeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/definition-change.repository"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
-import { CreateCompanyDefinitions } from "@open-base/core/company/workforce/application/company-definitions/create-company-definitions"
-import { DeleteCompanyDefinitions } from "@open-base/core/company/workforce/application/company-definitions/delete-company-definitions"
-import { UpdateCompanyDefinitions } from "@open-base/core/company/workforce/application/company-definitions/update-company-definitions"
+import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
+import { CreateCompanyDefinitions } from "@open-base/core/company/workforce/application/create-company-definitions"
+import { DeleteCompanyDefinitions } from "@open-base/core/company/workforce/application/delete-company-definitions"
+import { UpdateCompanyDefinitions } from "@open-base/core/company/workforce/application/update-company-definitions"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -28,9 +28,9 @@ import {
   CompanyResourceOrganizationMismatchError,
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization service

@@ -20,7 +20,7 @@ const schema = z
   .readonly()
 
 type Props = z.infer<typeof schema>
-export type CompanyEmploymentEffect = Readonly<{
+type CompanyEmploymentEffect = Readonly<{
   kind: "hire" | "rehire" | "retired"
   eventOn: string
   effectiveOn: string

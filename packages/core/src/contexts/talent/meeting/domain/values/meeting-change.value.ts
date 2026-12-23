@@ -13,6 +13,28 @@ type Props = Readonly<{
   reason?: string | undefined
 }>
 
+const label = z.string().trim().min(1).max(200)
+
+const schema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().nonnegative().max(2147483646),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(500).optional(),
+    name: label,
+    partner_id: z.uuid().lowercase(),
+    action: z.enum(["schedule", "reschedule", "record", "amend", "cancel"]),
+    starts_at: z.iso.datetime({ precision: 3 }),
+    ends_at: z.iso.datetime({ precision: 3 }),
+    notes: z.string().trim().min(1).max(5000).nullable(),
+    follow_up: z.iso.date().nullable(),
+  })
+  .refine(
+    (c) =>
+      c.starts_at < c.ends_at &&
+      (["record", "amend"].includes(c.action) ? !!c.notes : !c.notes && !c.follow_up),
+  )
+
 export class MeetingChangeValue {
   readonly id
   readonly expected_revision
@@ -26,7 +48,7 @@ export class MeetingChangeValue {
   declare readonly reason?: Props["reason"]
 
   constructor(props: Props) {
-    const value = MeetingChangeValue.schema.parse(props)
+    const value = schema.parse(props)
 
     this.id = value.id
     this.expected_revision = value.expected_revision
@@ -44,26 +66,4 @@ export class MeetingChangeValue {
 
     Object.freeze(this)
   }
-
-  private static readonly label = z.string().trim().min(1).max(200)
-
-  static readonly schema = z
-    .strictObject({
-      id: z.uuid().lowercase(),
-      expected_revision: z.number().int().nonnegative().max(2147483646),
-      /** 理由。省ける。書いたときは版に残す。 */
-      reason: z.string().trim().min(1).max(500).optional(),
-      name: MeetingChangeValue.label,
-      partner_id: z.uuid().lowercase(),
-      action: z.enum(["schedule", "reschedule", "record", "amend", "cancel"]),
-      starts_at: z.iso.datetime({ precision: 3 }),
-      ends_at: z.iso.datetime({ precision: 3 }),
-      notes: z.string().trim().min(1).max(5000).nullable(),
-      follow_up: z.iso.date().nullable(),
-    })
-    .refine(
-      (c) =>
-        c.starts_at < c.ends_at &&
-        (["record", "amend"].includes(c.action) ? !!c.notes : !c.notes && !c.follow_up),
-    )
 }

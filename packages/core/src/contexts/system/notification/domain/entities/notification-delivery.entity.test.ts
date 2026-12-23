@@ -1,4 +1,4 @@
-import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
+import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { InvalidNotificationDeliveryError } from "@open-base/core/system/notification/domain/errors"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { describe, expect, test } from "vitest"

@@ -1,22 +1,60 @@
 import { z } from "zod"
+import { articleRules } from "@open-base/core/knowledge/document/lib/article-rules"
 import { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
 
-export const articleSnapshotSchema = z.strictObject({
+const text = z.string().trim().min(1).max(200)
+
+const contentSchema = z
+  .strictObject({
+    kind: z.enum([
+      "document",
+      "minutes",
+      "procedure",
+      "rule",
+      "decision",
+      "report",
+      "issue",
+      "proposal",
+      "summary",
+    ]),
+    name: text,
+    body: z.string().trim().min(1).max(12000),
+    origin: z.enum(["authored", "observation", "statement", "inference"]),
+    attribution: text,
+    subject: text,
+    effective_from: z.iso.date(),
+    effective_until: z.iso.date().nullable(),
+    readers: z.array(z.uuid().lowercase()).max(50),
+    sources: z
+      .array(
+        z.strictObject({
+          id: z.uuid().lowercase(),
+          revision: z.number().int().positive(),
+          locator: text,
+          relation: z.enum(["supports", "disputes", "answers", "replaces"]),
+        }),
+      )
+      .max(12),
+  })
+  .refine(articleRules.isWellFormedContent)
+
+const snapshotSchema = z.strictObject({
   id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative(),
   owner_id: z.uuid(),
-  action: ArticleChangeValue.schema.shape.action,
+  action: z.enum(["draft", "publish", "verify", "dispute", "withdraw"]),
   reason: z.string().optional(),
   editor_id: z.uuid(),
-  content: ArticleChangeValue.articleContentSchema,
+  content: contentSchema,
   content_revision: z.number().int().positive(),
   status: z.enum(["draft", "published", "withdrawn"]),
   verification: z.enum(["unchecked", "verified", "disputed"]),
   reviewer_id: z.uuid().nullable(),
 })
-export type ArticleSnapshot = z.infer<typeof articleSnapshotSchema>
 
-type ArticleContent = z.infer<typeof ArticleChangeValue.articleContentSchema>
+type ArticleSnapshot = z.infer<typeof snapshotSchema>
+
+type ArticleContent = z.infer<typeof contentSchema>
 
 type Props = Readonly<{
   id: string
@@ -68,7 +106,7 @@ export class ArticleEntity {
   }
 
   private static fromVersion(fields: ArticleSnapshot) {
-    const version = articleSnapshotSchema.parse(fields)
+    const version = snapshotSchema.parse(fields)
 
     return new ArticleEntity({
       id: version.id,

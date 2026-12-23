@@ -6,7 +6,7 @@ import {
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
-import { whistleblowingDesignationRevisions as designations } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+import { whistleblowingDesignationRevisions as designations } from "@open-base/core/database/schema/compliance/whistleblowing"
 import type {
   WhistleblowingDesignationEntity,
   WhistleblowingDesignationState,

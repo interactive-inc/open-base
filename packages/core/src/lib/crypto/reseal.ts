@@ -1,5 +1,5 @@
 /** 一度に暗号化し直す行の上限。一行につき確かめる文と更新する文の二つをバッチに並べる。 */
-export const RESEAL_BATCH_LIMIT = 50
+const RESEAL_BATCH_LIMIT = 50
 
 /** 監査に残す一度の暗号化し直し。鍵の識別子と行の数だけを持つ。 */
 export type ResealSummary = Readonly<{ fromKeyId: number; toKeyId: number; rows: number }>

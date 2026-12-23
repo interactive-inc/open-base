@@ -1,10 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { EmployedActorAuditAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/employed-actor-audit.adapter"
+import { EmployedActorAuditAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employed-actor-audit.adapter"
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 
 type Props = Readonly<{

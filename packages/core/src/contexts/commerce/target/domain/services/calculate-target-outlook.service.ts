@@ -1,6 +1,4 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import type { TargetRecord } from "@open-base/core/commerce/target/domain/entities/target.entity"
-import type { TargetProbabilityRecord } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 import type { TargetOutlook } from "@open-base/core/commerce/target/lib/target-outlook-rules"
 import type { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 
@@ -22,9 +20,29 @@ type OutlookOrder = Readonly<{
   confirmed_on: string
 }>
 
+/** 見通しを計算する目標の内容。 */
+type OutlookTarget = Readonly<{
+  id: string
+  scope:
+    | { kind: "company" }
+    | { kind: "organization"; organization_id: string }
+    | { kind: "employee"; employee_id: string }
+  starts_on: string
+  ends_on: string
+  amount_yen: number
+}>
+
+/** 見通しの計算に使う確度の内容。 */
+type OutlookProbability = Readonly<{
+  id: string
+  starts_on: string
+  ends_on: string
+  rates: { lead: number; qualified: number; negotiating: number }
+}>
+
 type TargetOutlookInput = Readonly<{
-  target: Readonly<{ revision: number; record: TargetRecord }>
-  probability: Readonly<{ revision: number; record: TargetProbabilityRecord }>
+  target: Readonly<{ revision: number; record: OutlookTarget }>
+  probability: Readonly<{ revision: number; record: OutlookProbability }>
   asOf: string
   asOfDate: string
   opportunities: readonly OutlookOpportunity[]

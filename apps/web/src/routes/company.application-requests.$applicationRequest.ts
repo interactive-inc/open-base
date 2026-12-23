@@ -1,25 +1,24 @@
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
-import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import { reviseSystemApplication } from "@/api/http/application-requests/lib/revise-system-application"
-import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
-import { withdrawSystemApplication } from "@/api/http/application-requests/lib/withdraw-system-application"
-import { parseSystemApplicationBody } from "@/api/http/application-requests/lib/parse-system-application-body"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/lib/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/lib/to-application-status"
+import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
+import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
+import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
+import { withdrawSystemApplication } from "@/api/http/application-requests/withdraw-system-application"
+import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
+import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
 import { factory } from "@/api/http/factory"
-import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
+import { jsonPayloadSchema } from "@/lib/json-payload-schema"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
-import { validateIntParam } from "@/lib/http/validate-int-param"
+import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
+import { validateIntParam } from "@/lib/validate-int-param"
 import { zAppApplication, zAppApplicationUpdated } from "@/api/http/company/response-schemas"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { parseJsonValue } from "@/api/http/application-requests/lib/parse-json-value"
-import { toApplicationDecisionTarget } from "@/api/http/application-requests/lib/to-application-decision-target"
+import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
+import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
+import { toApplicationDecisionTarget } from "@/api/http/application-requests/to-application-decision-target"
 
 // @authorization service - System証拠とCompany主体を合成して所有者・候補者・監査者を判定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
@@ -31,19 +30,20 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const query = systemProposalQuery(c)
   const proposal = await query.findByNumber(number)
   if (proposal instanceof Error) {
-    throw new InternalError("failed to load application")
+    throw new InternalError("failed to load application", { cause: proposal })
   }
   if (proposal === null || proposal.status === "cancelled") {
     throw new NotFoundError("application not found")
   }
-  const actorAccountId = await resolveActiveSystemAccountId(c, session.accountId)
+  const requireActiveAccount = new RequireActiveAccount(c)
+  const actorAccountId = await requireActiveAccount.execute({ accountId: session.accountId })
   if (actorAccountId instanceof Error) {
-    throw new InternalError("failed to resolve canonical workflow actor")
+    throw new InternalError("failed to resolve canonical workflow actor", { cause: actorAccountId })
   }
   const owner = proposal.createdByAccountId === actorAccountId
   const attestations = await query.listAttestations(proposal.caseId)
   if (attestations instanceof Error) {
-    throw new InternalError("failed to load decisions")
+    throw new InternalError("failed to load decisions", { cause: attestations })
   }
   let participant = attestations.some(
     (attestation) =>
@@ -60,7 +60,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
       at: new Date(c.env.NOW ?? Date.now()),
     })
     if (candidates instanceof Error) {
-      throw new InternalError("failed to load decision candidates")
+      throw new InternalError("failed to load decision candidates", { cause: candidates })
     }
     currentCandidate = candidates.includes(actorAccountId)
     if (!currentCandidate) {
@@ -73,7 +73,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
         at: new Date(c.env.NOW ?? Date.now()),
       })
       if (delegation instanceof Error) {
-        throw new InternalError("failed to resolve delegation")
+        throw new InternalError("failed to resolve delegation", { cause: delegation })
       }
       currentCandidate = delegation !== null
       if (delegation !== null) {
@@ -98,23 +98,21 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   ])
   const decisionParticipants = await resolveCompanyAccountParticipants(c, accountIds)
   if (decisionParticipants instanceof Error) {
-    throw new InternalError("failed to resolve decision participants")
+    throw new InternalError("failed to resolve decision participants", {
+      cause: decisionParticipants,
+    })
   }
   const participantNames = new Map(
     decisionParticipants.map((value) => [value.accountId, value.employeeName]),
   )
-  const policyValue = parseJsonValue(proposal.decisionPolicyJson)
-  const policy =
-    policyValue instanceof Error
-      ? policyValue
-      : CompanyProcedureDecisionValue.parse(policyValue.value)
-  const payload = parseSystemApplicationBody(proposal)
+  const policy = parseSystemProcedurePolicy(proposal.decisionPolicyJson)
+  const payload = parseJsonValue(proposal.bodyJson)
   if (policy instanceof Error || payload instanceof Error) {
     throw new InternalError("invalid application data")
   }
   const tasks = await query.listTasks(proposal.caseId)
   if (tasks instanceof Error) {
-    throw new InternalError("failed to load workflow progress")
+    throw new InternalError("failed to load workflow progress", { cause: tasks })
   }
   const taskByKey = new Map(tasks.map((task) => [task.key, task]))
   const workflow =
@@ -212,9 +210,9 @@ export const PUT = factory.createHandlers(
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }
-    const payload = parseSystemApplicationBody(result.proposal)
+    const payload = parseJsonValue(result.proposal.bodyJson)
     if (payload instanceof Error) {
-      throw new InternalError("invalid application payload")
+      throw new InternalError("invalid application payload", { cause: payload })
     }
 
     return c.json(

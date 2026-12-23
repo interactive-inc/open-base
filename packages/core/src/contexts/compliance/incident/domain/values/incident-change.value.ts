@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
-import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting/reporting-input-rules"
+import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting-input-rules"
 
 /** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
 const asGiven = (max: number) =>
@@ -91,7 +91,6 @@ type Props = Readonly<{
 }>
 
 export class IncidentChange {
-  static readonly schema = schema
   readonly id
   readonly expected_revision
   readonly title

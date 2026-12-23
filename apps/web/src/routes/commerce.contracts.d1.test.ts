@@ -1,7 +1,7 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
+import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 
 async function setup() {
   const api = await employedApiFixture("/", "counterparty,organization,contract", [

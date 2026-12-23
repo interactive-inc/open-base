@@ -1,10 +1,8 @@
-import type {
-  PurchaseCommand,
-  PurchaseNotice,
-} from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
+import type { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 
-type Field = keyof PurchaseCommand
-type Status = PurchaseCommand["status"]
+type Field = keyof PurchaseChangeValue
+type Status = PurchaseChangeValue["status"]
+type Notice = NonNullable<PurchaseChangeValue["notice"]>
 
 export class PurchaseTransitionService {
   /** 版の記録の項目。内容の比較から外す。 */
@@ -36,10 +34,10 @@ export class PurchaseTransitionService {
   private static readonly same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
   /** 版の記録の項目と、変えてよい項目を除いて、内容が同じかを比べる。 */
-  sameTerms(a: PurchaseCommand, b: PurchaseCommand, allowed: readonly Field[] = []) {
+  sameTerms(a: PurchaseChangeValue, b: PurchaseChangeValue, allowed: readonly Field[] = []) {
     const omitted = new Set<string>([...PurchaseTransitionService.RECORD_FIELDS, ...allowed])
 
-    const terms = (value: PurchaseCommand) =>
+    const terms = (value: PurchaseChangeValue) =>
       JSON.stringify(Object.entries(value).filter((entry) => !omitted.has(entry[0])))
 
     return terms(a) === terms(b)
@@ -54,12 +52,12 @@ export class PurchaseTransitionService {
   }
 
   /** 受領のときに変えてよいのは、支払期日を早めるか、未定だった支払期日を決めることだけ。 */
-  private static advancesPaymentDue(previous: PurchaseNotice | null, next: PurchaseNotice | null) {
+  private static advancesPaymentDue(previous: Notice | null, next: Notice | null) {
     if (!previous || !next) {
       return previous === next
     }
 
-    const rest = (notice: PurchaseNotice) => ({
+    const rest = (notice: Notice) => ({
       ...notice,
       payment_due_on: null,
       pending: notice.pending.filter((entry) => entry.item !== "payment_due_on"),
@@ -79,7 +77,7 @@ export class PurchaseTransitionService {
   }
 
   /** 訂正では記録の件数と、検査の結果と、協議の応答の有無を変えない。 */
-  private static keepsShape(previous: PurchaseCommand, next: PurchaseCommand) {
+  private static keepsShape(previous: PurchaseChangeValue, next: PurchaseChangeValue) {
     return (
       previous.receipts.length === next.receipts.length &&
       PurchaseTransitionService.same(
@@ -96,7 +94,7 @@ export class PurchaseTransitionService {
     )
   }
 
-  private static respondsToLast(previous: PurchaseCommand, next: PurchaseCommand) {
+  private static respondsToLast(previous: PurchaseChangeValue, next: PurchaseChangeValue) {
     const open = previous.negotiations.at(-1)
     const answered = next.negotiations.at(-1)
 
@@ -119,7 +117,11 @@ export class PurchaseTransitionService {
    * 直前の版から次の版へ移れるか。依頼は最初の版だけで、取り消した購買には版を足せない。
    * `approvedTotal` は発注の承認を受けた総額で、変更でこれを超えられない。
    */
-  allowsTransition(previous: PurchaseCommand, next: PurchaseCommand, approvedTotal: number | null) {
+  allowsTransition(
+    previous: PurchaseChangeValue,
+    next: PurchaseChangeValue,
+    approvedTotal: number | null,
+  ) {
     const active = PurchaseTransitionService.IN_PROGRESS.includes(previous.status)
 
     switch (next.change.type) {
@@ -216,7 +218,7 @@ export class PurchaseTransitionService {
   }
 
   /** 取引先と契約を照合する版。新しく依頼するか発注する版だけが、利用中の取引先と契約を要する。 */
-  referenceCheck(next: PurchaseCommand) {
+  referenceCheck(next: PurchaseChangeValue) {
     const type = next.change.type
 
     return type === "requested" || type === "revised" || type === "ordered"

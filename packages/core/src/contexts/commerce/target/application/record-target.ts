@@ -4,6 +4,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/queries/is-objective-visible"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 
 type Deps = Readonly<{
   targetRepository: TargetRepository
@@ -74,7 +75,7 @@ export class RecordTarget {
         : new ConflictError("idempotency_key_reused")
     }
 
-    const target = TargetEntity.change(latest, command, {
+    const target = TargetEntity.change(latest, new TargetChangeValue(command), {
       employeeId: props.employeeId,
     })
 

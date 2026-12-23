@@ -1,8 +1,29 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  PersonChangeValue,
-  type PersonNoteCommand,
-} from "@open-base/core/external/person/domain/values/person-change.value"
+import { z } from "zod"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
+
+const schema = z.strictObject({
+  id,
+  expected_revision: revision,
+  person_id: id,
+  body: z.string().trim().min(1).max(10000),
+  status: z.enum(["active", "retracted"]),
+  reason,
+})
+
+type Version = Readonly<{
+  id: string
+  expected_revision: number
+  person_id: string
+  body: string
+  status: "active" | "retracted"
+  reason?: string | undefined
+}>
 
 type Props = Readonly<{
   id: string
@@ -32,11 +53,8 @@ export class PersonNoteEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: PersonNoteCommand | null,
-    input: PersonNoteCommand,
-  ): PersonNoteEntity | ConflictError {
-    const next = Object.freeze(PersonChangeValue.personNoteCommandSchema.parse(input))
+  static change(previous: Version | null, input: Version): PersonNoteEntity | ConflictError {
+    const next = Object.freeze(schema.parse(input))
 
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("person_note_revision_conflict")

@@ -1,13 +1,13 @@
 import {
-  MinutesChangeValue,
+  storedMinutesRules,
   type StoredMinutesCommand,
-} from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
+} from "@open-base/core/governance/resolution/lib/stored-minutes-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { desc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { z } from "zod"
-import { resolutionMinutesRevisions as minutes } from "@open-base/core/database/schema/governance/resolution/resolutions"
+import { resolutionMinutesRevisions as minutes } from "@open-base/core/database/schema/governance/resolution"
 import type {
   MinutesEntity,
   MinutesVersion,
@@ -15,7 +15,7 @@ import type {
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: minutes, target: "resolution_minutes" }
-const storedSchema = MinutesChangeValue.storedMinutesSchema.extend({ id: z.uuid() })
+const storedSchema = storedMinutesRules.schema.extend({ id: z.uuid() })
 
 /** 保存した版から、記録の識別子として足した会議の識別子を除く。 */
 const parse = (row: { snapshot_json: string }): StoredMinutesCommand => {

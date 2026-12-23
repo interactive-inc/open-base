@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
-import { requestChannel } from "@/lib/http/request-channel"
+import { requestChannel } from "@/lib/request-channel"
 
 const root = "compliance/incidents"
 const deadlines = "compliance/incident-deadlines"

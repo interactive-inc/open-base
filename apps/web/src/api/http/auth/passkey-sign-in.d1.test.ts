@@ -5,9 +5,11 @@ import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import defineAuth from "@/auth"
 import { schema } from "@/db/auth-schema"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { issueSystemPasskeyEnrollment } from "@/lib/system/operations/issue-system-passkey-enrollment"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
+import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SoftwareWebauthnAuthenticator } from "./software-webauthn-authenticator.test-support"
 
 const origin = "https://auth.example.test"
@@ -74,11 +76,10 @@ async function fixture() {
     return { call }
   }
   const invite = async () => {
-    const result = await issueSystemPasskeyEnrollment(
-      { env: { DB: database } },
-      { accountId, reason: "recovery", issuedByAccountId: null, now: new Date() },
-    )
-    if (result instanceof Error || result === "no_identity") {
+    const result = await new IssuePasskeyEnrollment(createContext(database), {
+      enrollments: new SystemPasskeyEnrollment(createContext(database)),
+    }).execute({ accountId, reason: "recovery", issuedByAccountId: null, now: new Date() })
+    if (result instanceof Error) {
       throw new Error("invitation failed")
     }
     return result.token

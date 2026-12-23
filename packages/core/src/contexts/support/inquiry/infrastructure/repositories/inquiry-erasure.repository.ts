@@ -8,7 +8,7 @@ import {
   inquiryHarassmentRevisions as harassment,
   inquiryLinkRevisions as links,
   inquiryRevisions as inquiries,
-} from "@open-base/core/database/schema/support/inquiry/inquiries"
+} from "@open-base/core/database/schema/support/inquiry"
 import type { InquiryErasureEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-erasure.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"

@@ -5,7 +5,7 @@ import {
   systemIdentityBindings,
 } from "@open-base/core/database/schema/system/identity/system-core"
 import { systemMachineCredentials } from "@open-base/core/database/schema/system/identity/system-principal"
-import { companyOrganizations } from "@open-base/core/database/schema/company/revision/journal"
+import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
 
 /** Company内でAccountを表示するときのプロフィール。認証主体のSystem Accountへ表示名を持たせない。 */
 export const companyAccountProfiles = sqliteTable(

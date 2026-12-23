@@ -1,20 +1,12 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
-import { readFileSync, readdirSync } from "node:fs"
-import { join } from "node:path"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { PublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/published-initial-workforce"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 
-const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
-  .filter((file) => file.endsWith(".sql"))
-  .sort()
-  .map((file) => readFileSync(join(COMPANY_TEST_MIGRATIONS_DIR, file), "utf8"))
-  .join("\n")
 const item = {
   employeeId: restoreOpaqueWorkforceId("employee", "8d0f7b9e-3c4a-4f1b-9e2d-6a5b4c3d2e10"),
   employmentId: restoreOpaqueWorkforceId("employment", "3e7a1c5d-9b2f-4d6e-8a1c-0f9e8d7c6b52"),
@@ -60,7 +52,7 @@ async function rows(database: D1Database) {
 }
 
 async function published() {
-  const database = await createLocalD1Database({ schema: schemaSql })
+  const database = await createLocalD1Database()
   const actionId = "f3b1c5a7-2d4e-4f60-8a9b-1c2d3e4f5a6b"
   const recordedAt = Math.floor(item.occurredAt.getTime() / 1000)
   const workforce = await new PublishedInitialWorkforce(createContext(database)).prepare({

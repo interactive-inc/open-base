@@ -1,8 +1,5 @@
-import {
-  ResolutionInspectionValue,
-  type ResolutionInspectionCommand,
-  type ResolutionInspectionStatus,
-} from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
+import { z } from "zod"
+import { resolutionFieldsRules } from "@open-base/core/governance/resolution/lib/resolution-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { eq, sql, type SQL } from "drizzle-orm"
@@ -11,13 +8,49 @@ import {
   resolutionInspectionRevisions as inspections,
   resolutionMinutesRevisions as minutes,
   resolutionWrittenRevisions as proposals,
-} from "@open-base/core/database/schema/governance/resolution/resolutions"
+} from "@open-base/core/database/schema/governance/resolution"
 import type { ResolutionInspectionEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-inspection.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: inspections, target: "resolution_inspection" }
-const parse = (row: { snapshot_json: string }) =>
-  ResolutionInspectionValue.schema.parse(JSON.parse(row.snapshot_json))
+
+/** 閲覧と謄写の請求の行に保存する記録の形。保存済みの行を読むための約束。 */
+const recordSchema = z
+  .strictObject({
+    id: resolutionFieldsRules.id,
+    expected_revision: resolutionFieldsRules.revision,
+    target: z.discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("minutes"), meeting_id: resolutionFieldsRules.id }),
+      z.strictObject({
+        type: z.literal("written_resolution"),
+        written_resolution_id: resolutionFieldsRules.id,
+      }),
+    ]),
+    requester: z.strictObject({
+      type: z.enum(["shareholder", "creditor", "parent_company_member", "other"]),
+      name: resolutionFieldsRules.asGiven(300),
+    }),
+    kinds: resolutionFieldsRules.distinct(z.enum(["inspection", "copy"]), 1, 2),
+    stated_reason: resolutionFieldsRules.text(3000),
+    received_on: resolutionFieldsRules.date,
+    court_permission: resolutionFieldsRules.text(500).nullable(),
+    status: z.enum(["received", "complied", "refused"]),
+    responded_on: resolutionFieldsRules.date.nullable(),
+    refusal_reason: resolutionFieldsRules.text(1000).nullable(),
+    note: resolutionFieldsRules.text(1000).nullable(),
+  })
+  .refine(
+    (value) => (value.status === "received") === (value.responded_on === null),
+    "a response has the responded date and a received request does not",
+  )
+  .refine(
+    (value) => (value.status === "refused") === (value.refusal_reason !== null),
+    "a refusal has a reason and other states have none",
+  )
+
+type ResolutionInspectionRecord = Readonly<z.infer<typeof recordSchema>>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class ResolutionInspectionRepository {
   constructor(private readonly c: Context) {}
@@ -30,7 +63,7 @@ export class ResolutionInspectionRepository {
   async list(
     query: Readonly<{
       id?: string
-      status?: ResolutionInspectionStatus
+      status?: ResolutionInspectionRecord["status"]
       history: boolean
       offset: number
       limit: number
@@ -43,7 +76,7 @@ export class ResolutionInspectionRepository {
     const filters: SQL[] =
       status === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.status') = ${status}`]
 
-    const rows = await this.c.var.revisions.read<ResolutionInspectionCommand>(
+    const rows = await this.c.var.revisions.read<ResolutionInspectionRecord>(
       {
         ...storage,
         target: personal ? "resolution_inspection_personal" : storage.target,
@@ -59,7 +92,7 @@ export class ResolutionInspectionRepository {
   }
 
   /** 請求の対象が記録されているか。議事録は版が一つでもあるもの、決議の省略は提案が記録されたもの。 */
-  async isKnownTarget(target: ResolutionInspectionCommand["target"]) {
+  async isKnownTarget(target: ResolutionInspectionRecord["target"]) {
     const query =
       target.type === "minutes"
         ? new QueryBuilder()

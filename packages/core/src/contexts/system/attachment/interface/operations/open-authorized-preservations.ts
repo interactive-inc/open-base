@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
+import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import type { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
 
 type Authorization = Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 

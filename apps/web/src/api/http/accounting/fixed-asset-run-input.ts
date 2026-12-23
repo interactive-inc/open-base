@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
+import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
 
 export const fixedAssetRunInputSchema = z
   .strictObject({

@@ -1,19 +1,13 @@
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import {
   type IdentityProvider,
   identityProviderSchema,
-} from "@open-base/core/system/identity/lib/authentication/identity-provider"
-import {
-  type IdentityId,
-  zIdentityId,
-} from "@open-base/core/system/identity/lib/authentication/identity-id"
+} from "@open-base/core/system/identity/lib/identity-provider"
+import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
 import {
   type IdentitySubject,
   identitySubjectSchema,
-} from "@open-base/core/system/identity/lib/authentication/identity-subject"
+} from "@open-base/core/system/identity/lib/identity-subject"
 import { InvalidIdentityBindingError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
@@ -107,26 +101,6 @@ export class IdentityBindingEntity {
       : new Date(this.#revokedAtEpochMilliseconds)
   }
 
-  activate(at: Date): IdentityBindingEntity | InvalidIdentityBindingError {
-    if (this.state === "revoked") {
-      return new InvalidIdentityBindingError("revoked_identity_activation")
-    }
-
-    if (this.state === "active") {
-      return this
-    }
-
-    return IdentityBindingEntity.create({ ...this.toProps(), activatedAt: at })
-  }
-
-  revoke(at: Date): IdentityBindingEntity | InvalidIdentityBindingError {
-    if (this.state === "revoked") {
-      return this
-    }
-
-    return IdentityBindingEntity.create({ ...this.toProps(), revokedAt: at })
-  }
-
   wasActiveAt(at: Date): boolean {
     const atEpochMilliseconds = at.getTime()
 
@@ -137,17 +111,5 @@ export class IdentityBindingEntity {
       (this.#revokedAtEpochMilliseconds === null ||
         atEpochMilliseconds < this.#revokedAtEpochMilliseconds)
     )
-  }
-
-  private toProps(): Props {
-    return {
-      id: this.id,
-      accountId: this.accountId,
-      provider: this.provider,
-      subject: this.subject,
-      createdAt: this.createdAt,
-      activatedAt: this.activatedAt,
-      revokedAt: this.revokedAt,
-    }
   }
 }

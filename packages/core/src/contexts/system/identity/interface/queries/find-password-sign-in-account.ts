@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { EmailValue } from "@open-base/core/system/identity/domain/values/identity/email.value"
-import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
-import type { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-password-credential.adapter"
+import { EmailValue } from "@open-base/core/system/identity/domain/values/email.value"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/identity-subject"
+import type { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-password-credential.adapter"
 
 type Props = Readonly<{ email: string }>
 /** 現時点で有効なサインイン資格だけを認証基盤へ渡す。 */

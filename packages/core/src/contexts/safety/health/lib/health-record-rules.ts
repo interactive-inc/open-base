@@ -1,4 +1,4 @@
-import { HealthRetention } from "@open-base/core/safety/health/lib/retention/health-retention"
+import { HealthRetention } from "@open-base/core/safety/health/lib/health-retention"
 import { z } from "zod"
 import { healthFieldsRules } from "@open-base/core/safety/health/lib/health-fields-rules"
 import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
@@ -8,14 +8,6 @@ import { healthInterviewRules } from "@open-base/core/safety/health/lib/health-i
 export type HealthRecord = z.infer<typeof schema>
 
 export type HealthRecordType = HealthRecord["type"]
-
-export type HealthCheckup = z.infer<typeof healthCheckupSchema>
-
-export type HealthInterview = z.infer<typeof healthInterviewSchema>
-
-export type StressCheckRound = z.infer<typeof stressCheckRoundSchema>
-
-export type StressCheckResult = z.infer<typeof stressCheckResultSchema>
 
 const recordBase = {
   id: healthFieldsRules.id,

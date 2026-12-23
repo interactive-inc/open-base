@@ -1,20 +1,15 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { z } from "zod"
-import {
-  type TargetCommand,
-  TargetChangeValue,
-} from "@open-base/core/commerce/target/domain/values/target-change.value"
+import type { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 import { TargetVisibilityService } from "@open-base/core/commerce/target/domain/services/target-visibility.service"
 
-export const targetRecordSchema = TargetChangeValue.fieldsSchema
-  .extend({
-    /** 登録した人の従業員。版を足しても変えない。 */
-    created_by: z.uuid(),
-    status: z.enum(["active", "cancelled"]),
-  })
-  .refine(TargetChangeValue.isWellFormed, "invalid target")
-export type TargetRecord = z.infer<typeof targetRecordSchema>
+/** 直前の版。登録した人と状態は、版ごとに導いた項目。 */
+type PreviousTarget = Omit<TargetChangeValue, "reason"> &
+  Readonly<{
+    reason?: string | undefined
+    created_by: string
+    status: "active" | "cancelled"
+  }>
 
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right)
 
@@ -89,12 +84,10 @@ export class TargetEntity {
   }
 
   static change(
-    previous: TargetRecord | null,
-    input: TargetCommand,
+    previous: PreviousTarget | null,
+    next: TargetChangeValue,
     context: Readonly<{ employeeId: string }>,
   ): TargetEntity | ConflictError {
-    const next = new TargetChangeValue(input)
-
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("target_revision_conflict")
     }
@@ -142,38 +135,21 @@ export class TargetEntity {
     const changing = next.action !== "cancel"
     const viewers = new Set(previous?.visibility.viewer_ids ?? [])
 
-    const fields: Readonly<TargetRecord> = Object.freeze({
+    return new TargetEntity({
       id: next.id,
-      expected_revision: next.expected_revision,
+      expectedRevision: next.expected_revision,
       title: next.title,
       scope: next.scope,
-      starts_on: next.starts_on,
-      ends_on: next.ends_on,
-      amount_yen: next.amount_yen,
-      owner_id: next.owner_id,
+      startsOn: next.starts_on,
+      endsOn: next.ends_on,
+      amountYen: next.amount_yen,
+      ownerId: next.owner_id,
       objective: next.objective,
       visibility: next.visibility,
       action: next.action,
-      reason: next.reason,
-      created_by: previous?.created_by ?? context.employeeId,
+      createdBy: previous?.created_by ?? context.employeeId,
       status: next.action === "cancel" ? "cancelled" : "active",
-    })
-
-    return new TargetEntity({
-      id: fields.id,
-      expectedRevision: fields.expected_revision,
-      title: fields.title,
-      scope: fields.scope,
-      startsOn: fields.starts_on,
-      endsOn: fields.ends_on,
-      amountYen: fields.amount_yen,
-      ownerId: fields.owner_id,
-      objective: fields.objective,
-      visibility: fields.visibility,
-      action: fields.action,
-      createdBy: fields.created_by,
-      status: fields.status,
-      reason: fields.reason,
+      reason: next.reason,
       checksScope: previous === null && next.scope.kind !== "company",
       checksOwner: changing && previous?.owner_id !== next.owner_id,
       addedViewers: changing

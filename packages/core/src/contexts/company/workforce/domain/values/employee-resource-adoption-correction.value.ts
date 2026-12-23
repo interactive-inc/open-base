@@ -15,7 +15,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import type { EmployeeResourceAdoptionSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 
 type CorrectionDetails = Omit<EmployeeResourceAdoptionInput, "resources" | "reuseExistingHistory"> &
   Readonly<{ actorAccountId: string; recordedAt: number }>

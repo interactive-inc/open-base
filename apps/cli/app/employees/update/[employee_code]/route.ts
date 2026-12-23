@@ -4,7 +4,7 @@ import { createClient } from "@/lib/http/hc-client"
 import { factory } from "@/factory"
 import { UsageError } from "@/lib/errors"
 
-export const help = `base employees update <code> --name <n> --employee-id <id> --company-revision <n> --person-revision <n> --effective-on <YYYY-MM-DD> --idempotency-key <uuid> --reason <text>
+const help = `base employees update <code> --name <n> --employee-id <id> --company-revision <n> --person-revision <n> --effective-on <YYYY-MM-DD> --idempotency-key <uuid> --reason <text>
 
 employees show の profile に含まれる人物ID・会社版・人物版・営業日を指定してください。
 同じ変更の再送では同じ冪等キーを使います。競合時は内容を確認し直してください。`

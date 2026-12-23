@@ -1,14 +1,30 @@
-import { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
+import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
+import { z } from "zod"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { incidentEntries as entries } from "@open-base/core/database/schema/compliance/incident/incidents"
+import { incidentEntries as entries } from "@open-base/core/database/schema/compliance/incident"
 import type { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: entries, target: "incident_entry" }
+
+/** 保存する経過の一件。 */
+const incidentEntryRecordSchema = z.strictObject({
+  id: incidentFields.id,
+  expected_revision: z.literal(0),
+  incident_id: incidentFields.id,
+  kind: z.enum(["investigation", "containment", "recovery", "prevention"]),
+  occurred_at: incidentFields.instant,
+  body: incidentFields.text(5000),
+  evidence: incidentFields.evidence,
+  corrects_id: incidentFields.id.nullable(),
+})
+
+type IncidentEntryRecord = z.infer<typeof incidentEntryRecordSchema>
+
 const parse = (row: { snapshot_json: string }) =>
-  IncidentEntryChange.schema.parse(JSON.parse(row.snapshot_json))
+  incidentEntryRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class IncidentEntryRepository {
   constructor(private readonly c: Context) {}
@@ -18,7 +34,7 @@ export class IncidentEntryRepository {
    * 読んだ記録の識別子だけを監査に残す。
    */
   list(incidentId: string, query: Readonly<{ offset: number; limit: number }>) {
-    return this.c.var.revisions.read<IncidentEntryChange>(
+    return this.c.var.revisions.read<IncidentEntryRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

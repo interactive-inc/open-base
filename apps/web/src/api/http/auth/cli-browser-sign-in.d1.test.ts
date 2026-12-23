@@ -6,7 +6,7 @@ import { drizzle } from "drizzle-orm/d1"
 import { exportJWK, generateKeyPair, SignJWT } from "jose"
 import { schema } from "@/db/auth-schema"
 import defineAuth from "@/auth"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 
 const origin = "https://auth.example.test"
 const audience = "https://base.example.test"

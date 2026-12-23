@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
 import { segment } from "@/mcp/lib/segment"
-import { positiveIntText } from "@/lib/http/validate-int-param"
+import { positiveIntText } from "@/lib/validate-int-param"
 import { intentNote, numericText } from "@/mcp/lib/tool-inputs"
 
 const applicationId = positiveIntText.describe("Application request number")

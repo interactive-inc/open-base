@@ -5,7 +5,7 @@ import { OrganizationDepartmentRepository } from "@open-base/core/external/organ
 import { expect, test } from "vitest"
 import { RecordOrganizationDepartment } from "@open-base/core/external/organization/application/record-organization-department"
 import type { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
-import type { DepartmentCommand } from "@open-base/core/external/organization/domain/values/organization-change.value"
+import type { DepartmentRecord } from "@open-base/core/external/organization/lib/department-record"
 import {
   departmentOf,
   organizationId,
@@ -17,8 +17,8 @@ const child = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 
 function fake(
   state: {
-    latest?: DepartmentCommand
-    tree?: DepartmentCommand[] | ConflictError
+    latest?: DepartmentRecord
+    tree?: DepartmentRecord[] | ConflictError
     revisions?: number
     organization?: boolean
   } = {},

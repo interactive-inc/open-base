@@ -1,4 +1,4 @@
-import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
+import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { DelegationEntity } from "@open-base/core/system/workflow/domain/entities/delegation.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import { describe, expect, test } from "vitest"

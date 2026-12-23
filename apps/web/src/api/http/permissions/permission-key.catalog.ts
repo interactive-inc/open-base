@@ -53,8 +53,8 @@ import { ACTIVITY_PERMISSION_KEYS } from "@open-base/core/commerce/activity/perm
 import { OPPORTUNITY_PERMISSION_KEYS } from "@open-base/core/commerce/opportunity/permissions"
 import { OFFERING_PERMISSION_KEYS } from "@open-base/core/catalog/offering/permissions"
 import { API_COMPOSITION_PERMISSION_KEYS } from "@/api/http/permissions/api-composition-permission-key.catalog"
-import { SYSTEM_FEATURE_PERMISSION_KEYS } from "@open-base/core/system/authorization/lib/access/system-feature-permission-key"
-import { SYSTEM_PERMISSION_KEYS } from "@open-base/core/system/authorization/lib/access/system-permission-key"
+import { SYSTEM_FEATURE_PERMISSION_KEYS } from "@open-base/core/system/authorization/lib/system-feature-permission-key"
+import { SYSTEM_PERMISSION_KEYS } from "@open-base/core/system/authorization/lib/system-permission-key"
 
 /** 各bounded contextが所有する権限語彙を、APIとDB投影のために合成する。 */
 const PERMISSION_KEYS = [

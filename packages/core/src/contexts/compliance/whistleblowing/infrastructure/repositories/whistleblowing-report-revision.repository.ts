@@ -1,8 +1,7 @@
+import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
+import { z } from "zod"
 import { UnavailableError } from "@open-base/core/lib/errors"
-import {
-  WhistleblowingReportRevisionValue,
-  type WhistleblowingStatus,
-} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
+import { type WhistleblowingStatus } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -13,7 +12,7 @@ import {
   whistleblowingReportRevisions as revisions,
   whistleblowingReporterMessages as messages,
   whistleblowingReports as reports,
-} from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+} from "@open-base/core/database/schema/compliance/whistleblowing"
 import type { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report-revision.entity"
 import {
   WhistleblowingAccessEventRepository,
@@ -31,6 +30,20 @@ import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 
 /** 担当者と、暗号化した項目を読み書きする鍵。 */
 export type WhistleblowingReportAccess = WhistleblowingHandler & Readonly<{ contents: JsonSealer }>
+
+/** 保存する通報の版。暗号化した項目を開いた後の形。 */
+const reportRevisionRecordSchema = z
+  .strictObject({
+    id: whistleblowingFieldsRules.id,
+    expected_revision: whistleblowingFieldsRules.revision,
+    status: z.enum(["investigating", "closed"]),
+    outcome: z.enum(["corrected", "no_violation_found", "not_investigated", "other"]).nullable(),
+    reason: whistleblowingFieldsRules.text(3000),
+  })
+  .refine((value) => (value.status === "closed") === (value.outcome !== null), {
+    message: "outcome only when closed",
+    path: ["outcome"],
+  })
 
 /** 平文で残す項目。状態の変化と集計に使う。理由は暗号化する。 */
 const PLAIN = ["id", "expected_revision", "status", "outcome"]
@@ -56,7 +69,7 @@ async function openRevision(
   if (opened instanceof Error) {
     return opened
   }
-  const parsed = WhistleblowingReportRevisionValue.schema.safeParse(opened)
+  const parsed = reportRevisionRecordSchema.safeParse(opened)
   return parsed.success ? parsed.data : new Error("whistleblowing_report_revision_invalid")
 }
 

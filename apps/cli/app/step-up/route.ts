@@ -5,7 +5,7 @@ import { ApiError, UsageError } from "@/lib/errors"
 import { api } from "@/lib/http/client"
 import { readSecretStdin } from "@/lib/input/read-secret-stdin"
 
-export const help = `base step-up — 高リスク操作の直前の本人確認（5分で失効）
+const help = `base step-up — 高リスク操作の直前の本人確認（5分で失効）
 
 usage:
   base step-up --password-stdin

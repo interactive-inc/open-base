@@ -7,7 +7,7 @@ import {
   whistleblowingReportRevisions as revisions,
   whistleblowingReporterMessages as messages,
   whistleblowingReports as reports,
-} from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+} from "@open-base/core/database/schema/compliance/whistleblowing"
 import { countSealedRows } from "@open-base/core/lib/d1/count-sealed-rows"
 import { resealSealedRows } from "@open-base/core/lib/d1/reseal-sealed-rows"
 import type { SealedRowsTarget } from "@open-base/core/lib/d1/sealed-rows-target"

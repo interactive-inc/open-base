@@ -5,7 +5,7 @@ import {
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { privacyRequestActions as actions } from "@open-base/core/database/schema/compliance/privacy/privacy"
+import { privacyRequestActions as actions } from "@open-base/core/database/schema/compliance/privacy"
 import type { PrivacyActionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-action.entity"
 import type { PrivacyRecordPage } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-verification.repository"
 

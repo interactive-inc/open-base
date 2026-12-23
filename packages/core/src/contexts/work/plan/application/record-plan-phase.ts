@@ -4,7 +4,7 @@ import type { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructu
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { IsProjectOpen } from "@open-base/core/work/project/interface/queries/is-project-open"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
-import { cycles } from "@open-base/core/work/plan/lib/phases/utils"
+import { cycles } from "@open-base/core/work/plan/lib/utils"
 import { PlanPhaseEntity } from "@open-base/core/work/plan/domain/entities/plan-phase.entity"
 
 type Deps = Readonly<{

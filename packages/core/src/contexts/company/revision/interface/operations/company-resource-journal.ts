@@ -2,8 +2,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompareCompanyResourcePersistenceService } from "@open-base/core/company/revision/domain/services/compare-company-resource-persistence.service"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { and, eq, sql } from "drizzle-orm"
 import type { BatchItem } from "drizzle-orm/batch"
 import {
@@ -11,7 +11,7 @@ import {
   companyCommandReceipts,
   companyResourceRevisions,
   companyResourceHeads,
-} from "@open-base/core/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 export type PreparedCompanyResourceJournal = Readonly<{

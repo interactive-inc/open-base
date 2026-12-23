@@ -1,19 +1,19 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
+import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/login-rate-limit.adapter"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-machine-credential.repository"
-import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
+import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-machine-credential.repository"
+import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/system-access-token-issuer"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
 import {
   SystemAuthenticationRateLimitedError,
   SystemCredentialsInvalidError,
   SystemPrincipalUnavailableError,
-} from "@/lib/system/errors"
+} from "@/api/http/system/errors"
 import { zValidator } from "@hono/zod-validator"
-import { machineSessionFactory } from "@/lib/system/request-environment/system-factory"
+import { machineSessionFactory } from "@/api/http/system/system-factory"
 import { z } from "zod"
 
 // @authorization public - bodyの機械credentialを検証して短命access tokenだけを発行する

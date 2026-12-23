@@ -1,4 +1,4 @@
-import { testDerivedId } from "@system/test/system-test-id.test-support"
+import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"

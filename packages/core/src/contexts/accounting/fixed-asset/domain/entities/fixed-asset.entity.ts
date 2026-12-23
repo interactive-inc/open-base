@@ -15,14 +15,14 @@ import {
 import {
   type FixedAssetRule,
   FixedAssetRuleResolver,
-} from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
+} from "@open-base/core/accounting/fixed-asset/lib/resolve-fixed-asset-rule"
 import {
   type DepreciationLine,
   type DepreciationState,
   DepreciationCalculator,
-} from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
-import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/depreciation/check-sme-cap"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
+} from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
+import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/check-sme-cap"
+import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
 
 /** 除却と売却で記録した結果。除却の月までの償却、償却累計額、帳簿価額、売却の益と損、仕訳の下書き。 */
 const disposalResultSchema = z.strictObject({

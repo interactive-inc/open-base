@@ -4,7 +4,7 @@ import type { RegulationRenewalAdapter } from "@open-base/core/governance/regula
 import type { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 import type { RegulationEventRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation-event.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sameEvent } from "@open-base/core/governance/regulation/lib/events/utils"
+import { sameEvent } from "@open-base/core/governance/regulation/lib/utils"
 import { regulationEventRules } from "@open-base/core/governance/regulation/lib/regulation-event-rules"
 
 type Deps = Readonly<{

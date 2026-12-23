@@ -13,6 +13,30 @@ type Props = Readonly<{
   reason?: string | undefined
 }>
 
+const label = z.string().trim().min(1).max(200)
+
+const schema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().nonnegative().max(2147483646),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(500).optional(),
+    name: label,
+    kind: z.enum(["skill", "qualification", "training"]),
+    action: z.enum(["record", "enroll", "complete", "amend", "withdraw"]),
+    on: z.iso.date(),
+    expires_on: z.iso.date().nullable(),
+    evidence: label.nullable(),
+    level: z.number().int().min(1).max(5).nullable(),
+  })
+  .refine(
+    (c) =>
+      (!c.expires_on || c.on < c.expires_on) &&
+      (c.kind === "qualification" || !c.expires_on) &&
+      (c.kind === "skill") === (c.level !== null) &&
+      (c.kind !== "qualification" || !!c.evidence),
+  )
+
 export class DevelopmentChangeValue {
   readonly id
   readonly expected_revision
@@ -26,7 +50,7 @@ export class DevelopmentChangeValue {
   declare readonly reason?: Props["reason"]
 
   constructor(props: Props) {
-    const value = DevelopmentChangeValue.schema.parse(props)
+    const value = schema.parse(props)
 
     this.id = value.id
     this.expected_revision = value.expected_revision
@@ -44,28 +68,4 @@ export class DevelopmentChangeValue {
 
     Object.freeze(this)
   }
-
-  private static readonly label = z.string().trim().min(1).max(200)
-
-  static readonly schema = z
-    .strictObject({
-      id: z.uuid().lowercase(),
-      expected_revision: z.number().int().nonnegative().max(2147483646),
-      /** 理由。省ける。書いたときは版に残す。 */
-      reason: z.string().trim().min(1).max(500).optional(),
-      name: DevelopmentChangeValue.label,
-      kind: z.enum(["skill", "qualification", "training"]),
-      action: z.enum(["record", "enroll", "complete", "amend", "withdraw"]),
-      on: z.iso.date(),
-      expires_on: z.iso.date().nullable(),
-      evidence: DevelopmentChangeValue.label.nullable(),
-      level: z.number().int().min(1).max(5).nullable(),
-    })
-    .refine(
-      (c) =>
-        (!c.expires_on || c.on < c.expires_on) &&
-        (c.kind === "qualification" || !c.expires_on) &&
-        (c.kind === "skill") === (c.level !== null) &&
-        (c.kind !== "qualification" || !!c.evidence),
-    )
 }

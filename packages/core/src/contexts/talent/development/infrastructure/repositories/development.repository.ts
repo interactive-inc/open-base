@@ -1,19 +1,54 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { developmentCatalogRevisions } from "@open-base/core/database/schema/talent/development/development"
-import {
-  developmentSnapshotSchema,
-  type DevelopmentSnapshot,
-  type DevelopmentEntity,
-} from "@open-base/core/talent/development/domain/entities/development.entity"
+import { z } from "zod"
+import { developmentCatalogRevisions } from "@open-base/core/database/schema/talent/development"
+import type { DevelopmentEntity } from "@open-base/core/talent/development/domain/entities/development.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: developmentCatalogRevisions, target: null }
+
+const label = z.string().trim().min(1).max(200)
+
+/** 版に残した依頼。 */
+const commandSchema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().nonnegative().max(2147483646),
+    reason: z.string().trim().min(1).max(500).optional(),
+    name: label,
+    kind: z.enum(["skill", "qualification", "training"]),
+    action: z.enum(["record", "enroll", "complete", "amend", "withdraw"]),
+    on: z.iso.date(),
+    expires_on: z.iso.date().nullable(),
+    evidence: label.nullable(),
+    level: z.number().int().min(1).max(5).nullable(),
+  })
+  .refine(
+    (c) =>
+      (!c.expires_on || c.on < c.expires_on) &&
+      (c.kind === "qualification" || !c.expires_on) &&
+      (c.kind === "skill") === (c.level !== null) &&
+      (c.kind !== "qualification" || !!c.evidence),
+  )
+
+/** 保存した一つの版。 */
+const recordSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.number().int().nonnegative(),
+  employee_id: z.uuid(),
+  command: commandSchema,
+  name: z.string(),
+  kind: z.enum(["skill", "qualification", "training"]),
+  status: z.enum(["recorded", "enrolled", "completed", "withdrawn"]),
+})
+
+type DevelopmentRecord = z.infer<typeof recordSchema>
+
 export class DevelopmentRepository {
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<DevelopmentSnapshot>(
+    return this.c.var.revisions.read<DevelopmentRecord>(
       {
         ...storage,
         predicate: (search) =>
@@ -29,7 +64,7 @@ export class DevelopmentRepository {
       this.c.var.revisions.employeeId,
       id,
       key,
-      (value) => developmentSnapshotSchema.parse(value),
+      (value) => recordSchema.parse(value),
     )
   }
   save(entity: DevelopmentEntity, key: string) {

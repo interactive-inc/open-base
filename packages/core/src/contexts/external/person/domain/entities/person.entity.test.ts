@@ -2,10 +2,7 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 import { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
-import {
-  PersonChangeValue,
-  type PersonNoteCommand,
-} from "@open-base/core/external/person/domain/values/person-change.value"
+import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 
 const person: Readonly<PersonChangeValue> = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -15,19 +12,19 @@ const person: Readonly<PersonChangeValue> = {
   status: "active",
   reason: "Exchanged cards",
 }
-const note: PersonNoteCommand = {
+const note = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   expected_revision: 0,
   person_id: person.id,
   body: "Prefers meetings in the morning.",
-  status: "active",
+  status: "active" as const,
   reason: "Meeting memo",
 }
 
 test("人物は連絡先を持たず、版は一つずつ足す", () => {
-  expect(PersonChangeValue.schema.safeParse({ ...person, email: "you@example.com" }).success).toBe(
-    false,
-  )
+  expect(() =>
+    Reflect.construct(PersonChangeValue, [{ ...person, email: "you@example.com" }]),
+  ).toThrow()
   const first = PersonEntity.change(null, person)
   if (first instanceof ApplicationError) {
     throw new Error(first.code)

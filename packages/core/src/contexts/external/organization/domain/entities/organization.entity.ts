@@ -10,7 +10,7 @@ import {
 
 /** 外部リンクを省いた版に、前の版の外部リンクを引き継ぐ。項目の並びは命令の形にそろえる。 */
 const carryLinks = (command: OrganizationChangeValue, previous: OrganizationChangeValue | null) =>
-  OrganizationChangeValue.schema.parse({
+  new OrganizationChangeValue({
     id: command.id,
     expected_revision: command.expected_revision,
     name: command.name,
@@ -67,7 +67,7 @@ export class OrganizationEntity {
     previous: OrganizationChangeValue | null,
     input: OrganizationChangeValue,
   ): OrganizationEntity | ConflictError {
-    const next = Object.freeze(carryLinks(new OrganizationChangeValue(input), previous))
+    const next = carryLinks(new OrganizationChangeValue(input), previous)
 
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("organization_revision_conflict")
@@ -98,7 +98,7 @@ export class OrganizationEntity {
 
   /** 登録で新しく作る組織の最初の版。利用中で、法人番号は持たない。 */
   static register(id: string, registration: OrganizationRegistration) {
-    const fields = OrganizationChangeValue.schema.parse({
+    const fields = new OrganizationChangeValue({
       id,
       expected_revision: 0,
       name: registration.name,
@@ -150,7 +150,7 @@ export class OrganizationEntity {
       return new ConflictError("organization_registration_limit_exceeded")
     }
 
-    const fields = OrganizationChangeValue.schema.parse({
+    const fields = new OrganizationChangeValue({
       id: current.id,
       name: current.name,
       corporate_number: current.corporate_number,

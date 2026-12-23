@@ -1,7 +1,7 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { objectiveInputSchema } from "@/api/http/goal/objective-input"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
-import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -41,7 +41,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と目標の変更権限を検査し、変更は登録した人か今の責任者に限り、担当の組織、責任者、閲覧者の今日の状態と、上位の目標の閲覧を確かめ、上位の目標の版を同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ObjectiveChangeValue.schema),
+  zValidator("json", objectiveInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

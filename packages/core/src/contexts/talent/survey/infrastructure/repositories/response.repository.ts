@@ -1,20 +1,43 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
+import { z } from "zod"
 import { surveyCatalogRevisions } from "@open-base/core/database/schema/talent/survey/surveys"
 import { surveyResponseCatalogRevisions } from "@open-base/core/database/schema/talent/survey/responses"
-import {
-  responseSnapshotSchema,
-  type ResponseSnapshot,
-  type ResponseEntity,
-} from "@open-base/core/talent/survey/domain/entities/response.entity"
+import type { ResponseEntity } from "@open-base/core/talent/survey/domain/entities/response.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: surveyResponseCatalogRevisions, target: null }
+
+/** 版に残した依頼。 */
+const commandSchema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().nonnegative().max(2147483646),
+    reason: z.string().trim().min(1).max(500).optional(),
+    survey_id: z.uuid().lowercase(),
+    survey_revision: z.number().int().positive(),
+    action: z.enum(["submit", "amend", "withdraw"]),
+    answers: z.array(z.string().trim().min(1).max(1200)).max(20),
+  })
+  .refine((c) => (c.action === "withdraw") === (c.answers.length === 0))
+
+/** 保存した一つの版。 */
+const recordSchema = z.strictObject({
+  id: z.uuid(),
+  expected_revision: z.number().int().nonnegative(),
+  employee_id: z.uuid(),
+  command: commandSchema,
+  survey_id: z.uuid(),
+  status: z.enum(["submitted", "withdrawn"]),
+})
+
+type ResponseRecord = z.infer<typeof recordSchema>
+
 export class ResponseRepository {
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<ResponseSnapshot>(
+    return this.c.var.revisions.read<ResponseRecord>(
       {
         ...storage,
         predicate: (search) =>
@@ -30,7 +53,7 @@ export class ResponseRepository {
       this.c.var.revisions.employeeId,
       id,
       key,
-      (value) => responseSnapshotSchema.parse(value),
+      (value) => recordSchema.parse(value),
     )
   }
   save(entity: ResponseEntity, key: string) {

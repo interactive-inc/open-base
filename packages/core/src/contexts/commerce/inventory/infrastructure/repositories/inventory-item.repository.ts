@@ -1,22 +1,44 @@
-import {
-  InventoryItemChangeValue,
-  type InventoryItemCommand,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
+import { InventoryValuationRules } from "@open-base/core/commerce/inventory/lib/inventory-valuation.rule"
+import { inventoryFieldsRules } from "@open-base/core/commerce/inventory/lib/inventory-fields-rules"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { inventoryItemRevisions as items } from "@open-base/core/database/schema/commerce/inventory/inventory"
+import { inventoryItemRevisions as items } from "@open-base/core/database/schema/commerce/inventory"
 import type { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
 import {
   type StoredInventoryItem,
   inventoryLedgerRules,
 } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import { z } from "zod"
+
+/** 保存した品目の版。 */
+const snapshotSchema = z.strictObject({
+  id: inventoryFieldsRules.id,
+  expected_revision: inventoryFieldsRules.revision,
+  /** 指す商品・サービスの識別子と、この版を決めたときに確かめた商品の版。 */
+  offering: z.strictObject({
+    id: inventoryFieldsRules.id,
+    revision: z.number().int().min(1).max(2147483647),
+  }),
+  /** 品目の名前。色や大きさなど、同じ商品の中で区別する名前を含めてよい。 */
+  name: inventoryFieldsRules.text(200),
+  code: inventoryFieldsRules.text(100).nullable(),
+  unit: inventoryFieldsRules.unitSchema,
+  negative_on_hand: z.enum(["reject", "allow"]).default("reject"),
+  valuation_method: z.enum(InventoryValuationRules.INVENTORY_VALUATION_METHODS).nullable(),
+  status: z.enum(["active", "discontinued"]),
+  effective_on: inventoryFieldsRules.date,
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: inventoryFieldsRules.text(1000).optional(),
+})
+
+type ItemSnapshot = z.infer<typeof snapshotSchema>
 
 const storage = { table: items, target: "inventory_item" }
 const parse = (row: { snapshot_json: string }) =>
-  InventoryItemChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む版の数。 */
 const PAGE = 500
@@ -54,7 +76,7 @@ export class InventoryItemRepository {
     const offering_id = query.offering_id
     const page = omitKeys(query, ["offering_id"])
 
-    return this.c.var.revisions.read<InventoryItemCommand>(
+    return this.c.var.revisions.read<ItemSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -84,7 +106,7 @@ export class InventoryItemRepository {
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
-        .read<InventoryItemCommand>(
+        .read<ItemSnapshot>(
           { ...storage, predicate: () => sql`0`, scope },
           { offset, limit: PAGE, history: true },
         )

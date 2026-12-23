@@ -13,7 +13,7 @@ import { WhistleblowingIntakeNoticeAdapter } from "@open-base/core/compliance/wh
 const LOOKBACK_DAYS = 7
 
 /** 知らせの文面。通報の種類、中身、識別子、日を載せない。 */
-export const WHISTLEBLOWING_INTAKE_NOTICE = {
+const WHISTLEBLOWING_INTAKE_NOTICE = {
   kind: "whistleblowing:intake_received",
   title: "新しい受付があります",
   body: "担当する窓口に、新しい通報か通報者からの情報の追加があります。base whistleblowing reports で確かめてください。",

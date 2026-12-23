@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { drivingManagerRevisions as managers } from "@open-base/core/database/schema/safety/driving/driving"
+import { drivingManagerRevisions as managers } from "@open-base/core/database/schema/safety/driving"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{

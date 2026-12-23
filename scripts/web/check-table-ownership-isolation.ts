@@ -1,4 +1,4 @@
-import { coreRoot, webRoot, composed, routeOwner, httpOwners } from "./ownership"
+import { coreRoot, webRoot, composed, routeOwner } from "./ownership"
 import { DatabaseSync } from "node:sqlite"
 import { z } from "zod"
 import { globSync, readdirSync, readFileSync } from "node:fs"
@@ -74,6 +74,31 @@ const AUTH_TABLES: ReadonlySet<string> = new Set([
   "user",
   "verification",
 ])
+/** SQLだけが読み書きし、Drizzleに定義の無い表の所有者。Drizzleに定義を足したら、ここから外す。 */
+const UNDECLARED_TABLE_OWNERS: Readonly<Record<string, readonly string[]>> = {
+  "company/organization": [
+    "company_assignment_period_bindings",
+    "company_assignment_resource_adoptions",
+    "company_assignment_resource_bindings",
+    "company_personnel_reporting_bindings",
+    "company_responsibility_period_bindings",
+    "company_responsibility_resource_adoptions",
+    "company_responsibility_resource_bindings",
+  ],
+  "company/profile": ["company_account_employee_resource_bindings"],
+  "system/record": [
+    "system_preserved_records",
+    "system_record_coverage_entries",
+    "system_record_coverage_pages",
+    "system_record_disclosure_policies",
+    "system_record_retirement_attachment_pins",
+    "system_record_retirement_plans",
+    "system_record_retirement_receipts",
+    "system_record_source_freezes",
+    "system_record_source_retirements",
+  ],
+}
+
 const SOFT_REFERENCE_COLUMN_PATTERN = /^([a-z][a-z0-9_]*)_(?:id|code|key|number)$/u
 
 function referencedTableNames(stem: string): string[] {
@@ -197,18 +222,16 @@ function listProductionSources() {
             ? "lib"
             : category === "database"
               ? name === "schema" || name === "statements"
-                ? file.split("/").slice(2, 4).join("/")
+                ? file.replace(/\.ts$/, "").split("/").slice(2, 4).join("/")
                 : API_COMPOSITION
               : file.split("/").slice(1, 3).join("/")
           : category === "routes"
             ? composed.has(name.replace(/\.ts$/, ""))
               ? API_COMPOSITION
               : routeOwner(name)
-            : category === "lib"
-              ? httpOwners[name]
-              : category === "api"
-                ? API_COMPOSITION
-                : null
+            : category === "api"
+              ? API_COMPOSITION
+              : null
       if (context) {
         sources.push({ context, path: resolve(root, file) })
       }
@@ -243,19 +266,23 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
     }
     declaredOwners.set(table, owner)
   }
-  for (const file of globSync("database/schema/*/*/*.sql", { cwd: coreRoot })) {
-    for (const match of readFileSync(resolve(coreRoot, file), "utf8").matchAll(
-      /\bCREATE TABLE (?:IF NOT EXISTS )?"?([a-z][a-z0-9_]*)/gi,
-    )) {
-      register(match[1], file.split("/").slice(2, 4).join("/"), file)
-    }
-  }
   for (const source of sources) {
     for (const match of readFileSync(source.path, "utf8").matchAll(TABLE_DECLARATION_PATTERN)) {
       const table = match[1]
       if (table !== undefined) {
         register(table, source.context, source.path)
       }
+    }
+  }
+  for (const [owner, tables] of Object.entries(UNDECLARED_TABLE_OWNERS)) {
+    for (const table of tables) {
+      if (declaredOwners.has(table)) {
+        violations.push({
+          file: import.meta.filename,
+          reason: `Drizzleに定義のある表が、定義の無い表の一覧に残っています: ${table}`,
+        })
+      }
+      register(table, owner, import.meta.filename)
     }
   }
 

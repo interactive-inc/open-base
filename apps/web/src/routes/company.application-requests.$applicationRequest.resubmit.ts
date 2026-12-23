@@ -1,11 +1,11 @@
-import { reviseSystemApplication } from "@/api/http/application-requests/lib/revise-system-application"
-import { parseSystemApplicationBody } from "@/api/http/application-requests/lib/parse-system-application-body"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/lib/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/lib/to-application-status"
-import { InternalError, UnauthorizedError } from "@/lib/http/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
-import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
-import { validateIntParam } from "@/lib/http/validate-int-param"
+import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
+import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
+import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
+import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
+import { InternalError, UnauthorizedError } from "@/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
+import { jsonPayloadSchema } from "@/lib/json-payload-schema"
+import { validateIntParam } from "@/lib/validate-int-param"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
 import { ApplicationError } from "@open-base/core/lib/errors"
@@ -34,9 +34,9 @@ export const POST = factory.createHandlers(
       throw toHttpException(result)
     }
 
-    const payload = parseSystemApplicationBody(result.proposal)
+    const payload = parseJsonValue(result.proposal.bodyJson)
     if (payload instanceof Error) {
-      throw new InternalError("invalid application payload")
+      throw new InternalError("invalid application payload", { cause: payload })
     }
     return c.json(
       {

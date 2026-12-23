@@ -1,11 +1,11 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-deduction-input-rules"
+import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/tax-deduction-input-rules"
 import { TaxCalculator } from "@open-base/core/accounting/tax/interface/operations/tax-calculator"
 import { TaxRegistrations } from "@open-base/core/accounting/tax/interface/operations/tax-registrations"
 

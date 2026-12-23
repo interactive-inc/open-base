@@ -2,7 +2,6 @@ import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/
 import type { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { ClientProjectChange } from "@open-base/core/work/project/domain/values/client-project-change.value"
 
 type Deps = Readonly<{
   clientProjectRepository: ClientProjectRepository
@@ -11,7 +10,7 @@ type Deps = Readonly<{
 type Props = Readonly<{
   readonly id: string
   readonly expected_revision: number
-  kind: ClientProjectChange["kind"]
+  kind: "project" | "effort"
   /** 工程か作業報告が案件を指しているか。どちらも案件を参照する側なので、入口が読んで渡す。 */
   isReferenced: boolean
 }>

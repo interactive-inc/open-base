@@ -7,7 +7,7 @@ import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   journalEntryRevisions as entries,
   journalPostings as postings,
-} from "@open-base/core/database/schema/accounting/journal/journals"
+} from "@open-base/core/database/schema/accounting/journal"
 import {
   journalEntrySnapshotSchema,
   type JournalEntrySnapshot,

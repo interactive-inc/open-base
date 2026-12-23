@@ -1,4 +1,4 @@
-import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering/ordering-input-rules"
+import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering-input-rules"
 import { z } from "zod"
 
 const text = z.string().trim().min(1).max(200)

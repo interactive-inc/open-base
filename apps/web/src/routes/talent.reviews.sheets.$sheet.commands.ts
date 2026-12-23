@@ -1,21 +1,20 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { requireBrowserDecision } from "@/api/http/decisions/require-browser-decision"
+import { requireBrowserDecision } from "@/api/http/auth/require-browser-decision"
 import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
 import { ChangeReviewSheet } from "@open-base/core/talent/review/application/change-review-sheet"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
-import { reviewCommandRules } from "@open-base/core/talent/review/lib/review-command-rules"
-import { reviewContext } from "@/lib/review/http/review-context"
-import { reviewCommand } from "@/lib/review/http/review-command"
-import { sheetParams } from "@/lib/review/http/review-input.schema"
+import { reviewContext } from "@/api/http/talent/review-context"
+import { reviewCommand } from "@/api/http/talent/review-command"
+import { reviewCommandSchema, sheetParams } from "@/api/http/talent/review-input.schema"
 
 // @authorization service - 本人の変更と会社上の判断資格をapplicationで合成する。判断はブラウザーのサインインに限る
 export const POST = factory.createHandlers(
   zValidator("param", sheetParams),
-  zValidator("json", reviewCommandRules.reviewCommandSchema),
+  zValidator("json", reviewCommandSchema),
   async (c) => {
     const input = c.req.valid("json"),
       { sheet: id } = c.req.valid("param")

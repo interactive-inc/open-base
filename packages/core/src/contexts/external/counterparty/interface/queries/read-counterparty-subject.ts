@@ -1,11 +1,14 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { counterpartyCatalogRevisions as counterparties } from "@open-base/core/database/schema/external/counterparty/counterparties"
+import { counterpartyCatalogRevisions as counterparties } from "@open-base/core/database/schema/external/counterparty"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import {
-  CustomerChangeValue,
-  type CounterpartySubject,
-} from "@open-base/core/external/counterparty/domain/values/customer-change.value"
+
+/** 版の `subject` に保存した主体。 */
+const subjectSchema = z.strictObject({
+  type: z.enum(["organization", "person"]),
+  id: z.uuid().lowercase(),
+})
 
 type Props = Readonly<{
   id: string
@@ -19,7 +22,7 @@ export class ReadCounterpartySubject {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
-  async execute(props: Props): Promise<CounterpartySubject | null> {
+  async execute(props: Props): Promise<z.infer<typeof subjectSchema> | null> {
     const result = (
       await this.c.env.DB.batch<{ subject: string | null }>([
         toD1Statement(
@@ -33,6 +36,6 @@ export class ReadCounterpartySubject {
 
     const subject = result?.results[0]?.subject
 
-    return subject ? CustomerChangeValue.counterpartySubjectSchema.parse(JSON.parse(subject)) : null
+    return subject ? subjectSchema.parse(JSON.parse(subject)) : null
   }
 }

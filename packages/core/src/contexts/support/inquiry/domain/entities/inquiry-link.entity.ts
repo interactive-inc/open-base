@@ -1,12 +1,8 @@
 import { ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
-import {
-  InquiryLinkValue,
-  type InquiryLinkChange,
-  type InquiryLinkStatus,
-  type StoredInquiryLink,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
-import { type StoredInquiry } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
+import { InquiryLinkValue } from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
 import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
+
+type InquiryLinkStatus = "proposed" | "confirmed" | "rejected" | "withdrawn"
 
 const NEXT: Readonly<Record<InquiryLinkStatus, ReadonlyArray<InquiryLinkStatus>>> = {
   proposed: ["confirmed", "rejected"],
@@ -22,6 +18,26 @@ type InquiryLinkEvidence = Readonly<{
   /** 結び付け先の組織の法人番号。組織でない、または法人番号の無い組織は null。 */
   organizationCorporateNumber: string | null
 }>
+
+/** 前の版のうち、次の版を決めるのに使う項目。 */
+type PreviousVersion = Readonly<{
+  id: string
+  expected_revision: number
+  inquiry_id: string
+  target: InquiryLinkTarget
+  basis: "human_confirmed" | "corporate_number_match"
+  evidence: "other" | "meeting" | "document" | "reply" | "call" | "corporate_number"
+  status: InquiryLinkStatus
+}>
+
+/** 結び付ける問い合わせ。台帳にいない相手だけが法人番号を名乗る。 */
+type LinkedInquiry = Readonly<{
+  id: string
+  requester:
+    | { type: "unknown"; corporate_number: string | null }
+    | { type: "person" | "organization" | "counterparty" | "employee" }
+}>
+
 type InquiryLinkTarget =
   | { type: "person"; person_id: string }
   | { type: "organization"; organization_id: string }
@@ -65,9 +81,9 @@ export class InquiryLinkEntity {
   }
 
   static change(
-    previous: StoredInquiryLink | null,
-    input: InquiryLinkChange,
-    inquiry: StoredInquiry,
+    previous: PreviousVersion | null,
+    input: InquiryLinkValue,
+    inquiry: LinkedInquiry,
     evidence: InquiryLinkEvidence,
   ): InquiryLinkEntity | ConflictError | UnprocessableError {
     const next = new InquiryLinkValue(input)

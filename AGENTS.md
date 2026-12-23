@@ -27,7 +27,7 @@
 - `packages/core/src/contexts/company` は法人、会社文脈、人、従業員、雇用、組織、所属、役職、等級、責任、会社上の判断資格とAccount対応を所有する。
 - `apps/web/src/api` は認証middleware、context登録、複数contextのread modelとHTTP合成だけを持つ。業務事実の正本を持たない。
 - `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
-- `packages/core/src/lib` と `apps/web/src/lib/http` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
+- `packages/core/src/lib` と `apps/web/src/lib` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
 - `packages/core/src/contexts/talent/review` は `talent.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
 - 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は、登録した順番で下に並ぶ業務の公開操作だけを直接importする。逆向きと循環、SystemとCompanyから業務contextへの依存は禁止する。規則は `packages/core/src/contexts/README.md` に従う。
 - Account roleとtechnical permissionを会社上の判断資格の代用にしない。未定義、候補ゼロ、評価不能はfail closedにする。
@@ -35,9 +35,11 @@
 ## 構成と実装規約
 
 - `apps/web` はHonoでAPI、リモートMCP、サインインと判断ページを提供する。`apps/cli` はサインイン、初期化、アカウントと従業員の管理だけを持つHTTPクライアント。業務のコマンドは足さない。業務用GUIは置かない。
-- `packages/core` は業務処理とDB定義を所有する。migrationの正本は `packages/core/migrations` に置き、npmの配布物にも含める。配布の形は `packages/core/README.md` に従う。HTTPの入口は `apps/web/src/routes`、補助処理は `apps/web/src/lib`、MCPツールは `apps/web/src/mcp`、接続方式と認証の合成は `apps/web/src/worker` に置く。CoreとHTTPは各パッケージの実ファイルで検査する。所有者の依存は `scripts/web/check-domain-boundaries.ts`、ファイルの役割と失敗の返し方は `scripts/web/check-code-structure.ts`、ルートの担当は `scripts/web/ownership.ts` で管理する。
+- `packages/core` は業務処理とDB定義を所有する。migrationの正本は `packages/core/migrations` に置き、npmの配布物にも含める。配布の形は `packages/core/README.md` に従う。HTTPの入口は `apps/web/src/routes`、入口の部品は `apps/web/src/api/http`、MCPツールは `apps/web/src/mcp`、接続方式と認証の合成は `apps/web/src/worker` に置く。CoreとHTTPは各パッケージの実ファイルで検査する。所有者の依存は `scripts/web/check-domain-boundaries.ts`、ファイルの役割と失敗の返し方は `scripts/web/check-code-structure.ts`、ルートの担当は `scripts/web/ownership.ts` で管理する。
 
-- contextの層はdomain / application / infrastructure / interface。編集前にルートから対象ディレクトリまでの各階層にある README.md を読み、該当する規約に従う。
+- contextの層はdomain / application / infrastructure / interface。種類はフォルダで、話題はファイル名で表し、話題ごとのフォルダを作らない。置ける階層は `packages/core/src/README.md` に書き、`scripts/web/check-context-boundaries.ts` が検査する。
+- 使われないコードを残さない。`scripts/web/check-unused-code.ts` が、起点からたどれないファイル、ほかから使われない公開の宣言、呼ばれないメソッドを検査する。試験だけが使うものも不要とみなす。入口の無い公開操作を残すときは、理由を付けて `scripts/web/published-operations.ts` に登録する。
+- 編集前にルートから対象ディレクトリまでの各階層にある README.md を読み、該当する規約に従う。
 - 全層で実行環境には `@open-base/core/lib/database/execution-context` の `Context` を使い、再定義しない。Infrastructure は `constructor(private readonly c: Context)` だけを使う。Application で追加の依存を受け取る場合だけ、同じファイルに非公開の `type Deps` を定義し、第2引数を `private readonly deps: Deps` にする。
 - 共通の技術部品はリクエスト開始時に `c.var` に用意し、同じ実行環境を渡す。台帳の操作には認可済みの主体と監査を設定した `c.var.revisions` を使う。
 - Entity と値オブジェクトのコンストラクタは同じファイルに定義した `props: Props` を受け取り、各項目を readonly で保持してインスタンスを凍結する。値を持たない検証や計算は所有する context の `lib` に置く。
@@ -50,12 +52,12 @@
 - 型の `export` は、ほかのファイルが使うときだけ付ける。
 - `if` などの本体は一行でも `{}` で囲む。クラスのメソッドの中は、処理のまとまりの間を一行空ける。どちらも lint が検査し、`vp lint --fix` で直る。
 - `packages/core/src/contexts` 配下の本番コードは全層で分割代入を使わない。
-- 他のクラスの引数の型（`Props`）を別名で公開しない。domainの外でEntityや値オブジェクトの `schema` を使わない。保存の形や入力の形は、使う側が自分で定義する。形が同じでも意味が違えば共有しない。未対応のファイルは `scripts/web/borrowed-shapes.ts` にあり、増やさない。
+- 他のクラスの引数の型（`Props`）を別名で公開しない。domainの外でEntityや値オブジェクトの `schema` を使わない。保存の形や入力の形は、使う側が自分で定義する。形が同じでも意味が違えば共有しない。例外の一覧は作らない。
 - 一つのファイルが公開する処理（関数とクラス）は一つにする。その処理の型、定数、スキーマは添えてよい。`errors.ts` と `utils.ts` は例外。計算や変換が対象のクラスに属するなら、そのクラスのメソッドにする。
 - `packages/core/src/lib` の直下に置けるフォルダとファイルは `scripts/web/check-context-boundaries.ts` に登録したものに限る。どの業務にも属さない小さな関数は `lib/utils.ts` に足し、関数一つのためにフォルダを作らない。利用箇所が一つなら利用元に置く。
 - ユースケースの失敗は文字列で返さず、`@open-base/core/lib/errors` の派生（`new ConflictError("invalid_order_transition")`）か所有者の `errors.ts` のErrorで返す。ドメイン、Repository、公開操作の失敗も同じ型にし、文字列からの対応表を作らない。原因は `cause` に残す。HTTPでは `if (result instanceof ApplicationError) throw toHttpException(result)` に揃える。
 - HTTPルートは `apps/web/src/routes` に置く。`work.tasks.$task.ts` は `/api/work/tasks/:task` に対応する。動的部分は対象名を単数形で表す。HTTP methodをexportする。
-- 複数contextの合成は `apps/web/src/api/http/<分類>` に置き、直下には業務に属さない共通の部品だけを置く。
+- 入口の部品と複数contextの合成は `apps/web/src/api/http/<話題>` に一段で置く。話題は業務の分類か、`scripts/web/ownership.ts` に登録した入口の仕組み（`auth`、`audit` など）。直下には業務に属さない共通の部品だけを置く。一つの業務で完結する照会と操作は、その業務のcoreに置く。
 - 生成、検査、運用のスクリプトは `scripts/web` に置く。
 - API route変更後は `pnpm --dir apps/web run gen:app`。生成されたapp、runtime-app を手で編集しない。
 - routeにはmethodごとに `@authorization` の方針を明記する。宣言の検査は実際の認可の代わりにならない。

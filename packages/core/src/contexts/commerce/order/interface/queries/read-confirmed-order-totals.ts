@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { orderCatalogRevisions as orders } from "@open-base/core/database/schema/commerce/order/orders"
+import { orderCatalogRevisions as orders } from "@open-base/core/database/schema/commerce/order"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 

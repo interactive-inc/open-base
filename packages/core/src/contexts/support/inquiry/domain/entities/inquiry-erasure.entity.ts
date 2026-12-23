@@ -1,8 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  InquiryErasureValue,
-  type InquiryErasureChange,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-erasure.value"
+import { InquiryErasureValue } from "@open-base/core/support/inquiry/domain/values/inquiry-erasure.value"
 import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 
 /** 消去を判断するときに読む、問い合わせの最新の版。 */
@@ -36,7 +33,7 @@ export class InquiryErasureEntity {
   }
 
   static plan(
-    input: InquiryErasureChange,
+    input: InquiryErasureValue,
     target: InquiryErasureTarget,
     today: string,
     retentionDays: number | null,

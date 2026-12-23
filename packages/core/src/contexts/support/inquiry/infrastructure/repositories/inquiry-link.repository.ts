@@ -1,17 +1,32 @@
-import {
-  InquiryLinkValue,
-  type StoredInquiryLink,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-link.value"
+import { z } from "zod"
+import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { inquiryLinkRevisions as links } from "@open-base/core/database/schema/support/inquiry/inquiries"
+import { inquiryLinkRevisions as links } from "@open-base/core/database/schema/support/inquiry"
 import type { InquiryLinkEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-link.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。消去した問い合わせでは理由が null になる。 */
+const recordSchema = z.strictObject({
+  id: inquiryFieldsRules.id,
+  expected_revision: inquiryFieldsRules.revision,
+  inquiry_id: inquiryFieldsRules.id,
+  target: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("person"), person_id: inquiryFieldsRules.id }),
+    z.strictObject({ type: z.literal("organization"), organization_id: inquiryFieldsRules.id }),
+  ]),
+  basis: z.enum(["human_confirmed", "corporate_number_match"]),
+  evidence: z.enum(["reply", "call", "document", "meeting", "corporate_number", "other"]),
+  status: z.enum(["proposed", "confirmed", "rejected", "withdrawn"]),
+  reason: z.string().nullable(),
+})
+
+type InquiryLinkRecord = z.infer<typeof recordSchema>
+
 const storage = { table: links, target: "inquiry_link" }
-const parse = (row: { snapshot_json: string }): StoredInquiryLink =>
-  InquiryLinkValue.storedInquiryLinkSchema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }): InquiryLinkRecord =>
+  recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type InquiryLinkQuery = Omit<CatalogQuery, "search">
 
@@ -20,7 +35,7 @@ export class InquiryLinkRepository {
 
   /** 問い合わせの結び付けの版を一覧する。読んだ識別子と版を監査に残す。 */
   list(inquiryId: string, query: InquiryLinkQuery) {
-    return this.c.var.revisions.read<StoredInquiryLink>(
+    return this.c.var.revisions.read<InquiryLinkRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

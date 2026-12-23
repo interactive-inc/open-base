@@ -4,7 +4,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { expenseRevisions as expenses } from "@open-base/core/database/schema/accounting/expense/expenses"
+import { expenseRevisions as expenses } from "@open-base/core/database/schema/accounting/expense"
 import {
   expenseSnapshotSchema,
   type ExpenseCorrectedTarget,

@@ -1,22 +1,52 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
+import { z } from "zod"
 import { surveyCatalogRevisions } from "@open-base/core/database/schema/talent/survey/surveys"
 import { surveyResponseCatalogRevisions } from "@open-base/core/database/schema/talent/survey/responses"
-import {
-  surveySnapshotSchema,
-  type SurveySnapshot,
-  type SurveyEntity,
-} from "@open-base/core/talent/survey/domain/entities/survey.entity"
+import type { SurveyEntity } from "@open-base/core/talent/survey/domain/entities/survey.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: surveyCatalogRevisions, target: null }
+
+const label = z.string().trim().min(1).max(200)
+
+/** 版に残した依頼。 */
+const commandSchema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().nonnegative().max(2147483646),
+    reason: z.string().trim().min(1).max(500).optional(),
+    name: label,
+    action: z.enum(["draft", "open", "close", "cancel"]),
+    questions: z.array(label).min(1).max(20),
+    participants: z.array(z.uuid().lowercase()).min(1).max(90),
+    deadline: z.iso.datetime({ precision: 3 }),
+  })
+  .refine(
+    (c) =>
+      new Set(c.questions).size === c.questions.length &&
+      new Set(c.participants).size === c.participants.length,
+  )
+
+/** 保存した一つの版。 */
+const recordSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.number().int().nonnegative(),
+  employee_id: z.uuid(),
+  command: commandSchema,
+  name: z.string(),
+  status: z.enum(["draft", "open", "closed", "cancelled"]),
+})
+
+type SurveyRecord = z.infer<typeof recordSchema>
+
 export class SurveyRepository {
   constructor(private readonly c: Context) {}
   async list(query: CatalogQuery) {
-    const rows = await this.c.var.revisions.read<SurveySnapshot>(
+    const rows = await this.c.var.revisions.read<SurveyRecord>(
       {
         ...storage,
         predicate: (search) =>
@@ -42,7 +72,7 @@ export class SurveyRepository {
       this.c.var.revisions.employeeId,
       id,
       key,
-      (value) => surveySnapshotSchema.parse(value),
+      (value) => recordSchema.parse(value),
     )
   }
   /** 最新の版。誰の調査でも読むので、呼び出し側が読める人かを確かめる。 */
@@ -64,7 +94,7 @@ export class SurveyRepository {
     return row
       ? {
           revision: row.revision,
-          snapshot: surveySnapshotSchema.parse(JSON.parse(row.snapshot_json)),
+          snapshot: recordSchema.parse(JSON.parse(row.snapshot_json)),
         }
       : null
   }

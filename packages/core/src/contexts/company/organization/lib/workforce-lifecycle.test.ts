@@ -1,4 +1,4 @@
-import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
+import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { workforceLifecycle } from "@open-base/core/company/organization/lib/workforce-lifecycle"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"

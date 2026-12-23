@@ -1,21 +1,33 @@
-import {
-  InventoryLocationChangeValue,
-  type InventoryLocationCommand,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
+import { inventoryFieldsRules } from "@open-base/core/commerce/inventory/lib/inventory-fields-rules"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { inventoryLocationRevisions as locations } from "@open-base/core/database/schema/commerce/inventory/inventory"
+import { inventoryLocationRevisions as locations } from "@open-base/core/database/schema/commerce/inventory"
 import type { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
 import {
   type StoredInventoryLocation,
   inventoryLedgerRules,
 } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import { z } from "zod"
+
+/** 保存した置き場の版。 */
+const snapshotSchema = z.strictObject({
+  id: inventoryFieldsRules.id,
+  expected_revision: inventoryFieldsRules.revision,
+  name: inventoryFieldsRules.text(200),
+  code: inventoryFieldsRules.text(50).nullable(),
+  status: z.enum(["active", "closed"]),
+  effective_on: inventoryFieldsRules.date,
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: inventoryFieldsRules.text(1000).optional(),
+})
+
+type LocationSnapshot = z.infer<typeof snapshotSchema>
 
 const storage = { table: locations, target: "inventory_location" }
 const parse = (row: { snapshot_json: string }) =>
-  InventoryLocationChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む版の数。 */
 const PAGE = 500
@@ -45,7 +57,7 @@ export class InventoryLocationRepository {
       limit: number
     }>,
   ) {
-    return this.c.var.revisions.read<InventoryLocationCommand>(
+    return this.c.var.revisions.read<LocationSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -71,7 +83,7 @@ export class InventoryLocationRepository {
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
-        .read<InventoryLocationCommand>(
+        .read<LocationSnapshot>(
           { ...storage, predicate: () => sql`0`, scope },
           { offset, limit: PAGE, history: true },
         )

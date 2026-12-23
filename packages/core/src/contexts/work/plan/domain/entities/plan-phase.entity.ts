@@ -1,18 +1,16 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
-import { z } from "zod"
 
-export const planPhaseSnapshotSchema = PlanPhaseChangeValue.planPhaseFieldsSchema
-  .extend({
+/** 記録した工程の版。段と状態は、版ごとに導いた項目。 */
+export type PlanPhaseSnapshot = PlanPhaseChangeValue &
+  Readonly<{
     /** 木の中の段。親を持たない工程は1。登録した後は変えない。 */
-    depth: z.number().int().min(1).max(PlanPhaseChangeValue.MAX_PLAN_DEPTH),
-    status: z.enum(["active", "cancelled"]),
-  })
-  .refine(PlanPhaseChangeValue.isWellFormedPlanPhase, "invalid plan phase")
-export type PlanPhaseSnapshot = z.infer<typeof planPhaseSnapshotSchema>
+    depth: number
+    status: "active" | "cancelled"
+  }>
 
 /** 取消で変えてはいけない内容。版の番号、操作、理由、段、状態を除く。 */
-const content = (value: PlanPhaseChangeValue | PlanPhaseSnapshot) => {
+const content = (value: PlanPhaseChangeValue) => {
   return JSON.stringify({
     id: value.id,
     project_id: value.project_id,

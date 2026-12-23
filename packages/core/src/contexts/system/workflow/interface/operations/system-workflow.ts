@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
 import type {
   SystemWorkflowDecisionPersistence,
   SystemWorkflowDecisionResult,

@@ -30,15 +30,25 @@ export const owners = domains.flatMap((domain) =>
     .map((e) => domain + "/" + e.name),
 )
 export const composed = new Set(composition.groups.flatMap((group) => group.routes))
-export const httpOwners: Readonly<Record<string, string>> = {
-  system: "system",
-  company: "company",
-  review: "talent/review",
-  journal: "accounting/journal",
-  project: "work/project",
-  task: "work/task",
-  routine: "work/routine",
-  collection: "app/collection",
+/** `api/http` に置ける話題。業務の分類のほかは、複数の分類にまたがる入口の仕組み。 */
+export const httpTopics: ReadonlySet<string> = new Set([
+  ...domains,
+  "accounts",
+  "application-requests",
+  "application-templates",
+  "audit",
+  "auth",
+  "dashboard",
+  "features",
+  "middlewares",
+  "notifications",
+  "permissions",
+  "risk",
+])
+
+/** 話題のフォルダの所有者。SystemとCompanyの入口の部品は、ほかの業務を読まない。 */
+export function httpOwner(topic: string | undefined) {
+  return topic === "system" || topic === "company" ? topic : null
 }
 
 /** 他の業務とHTTP合成から参照できるCompanyの語彙と純粋な検証・変換。 */
@@ -53,7 +63,7 @@ export const sharedCompanyLibraries: ReadonlySet<string> = new Set([
   "company/organization/lib/company-procedure-workflow",
   "company/personnel/lib/lifecycle-types",
   "company/workforce/lib/employee-identity",
-  "company/workforce/lib/iam/company-permission-key",
+  "company/workforce/lib/company-permission-key",
 ])
 
 const routes: Readonly<Record<string, readonly string[]>> = {
@@ -123,17 +133,9 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "accounts",
     "auth",
     "bootstrap",
-    "browser-login-codes",
-    "browser-sessions",
-    "cli-authorization-callback",
-    "cli-authorizations",
-    "cli-sessions",
     "health",
-    "identity-sessions",
     "machine-sessions",
-    "oauth",
     "passkey-recoveries",
-    "sessions",
     "step-up-grants",
   ],
   "system/integration": ["connectors", "integration-exchanges"],

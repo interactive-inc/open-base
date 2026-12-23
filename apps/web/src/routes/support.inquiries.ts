@@ -1,7 +1,7 @@
+import { inquiryInputSchema } from "@/api/http/support/inquiry-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
-import { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -51,7 +51,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と問い合わせの参照と変更の権限を検査し、相手を各所有者の公開操作で、担当者をSystemの主体で確かめ、状態の遷移と個人番号を拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", InquiryChangeValue.schema),
+  zValidator("json", inquiryInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

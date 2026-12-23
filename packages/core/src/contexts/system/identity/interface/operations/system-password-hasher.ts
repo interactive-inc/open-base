@@ -1,4 +1,4 @@
-import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
+import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
 
 /** 配備のpepperでパスワードをハッシュにする。計算の失敗は値で返す。 */
 export class SystemPasswordHasher {

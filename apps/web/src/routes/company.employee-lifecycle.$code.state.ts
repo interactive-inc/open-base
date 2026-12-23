@@ -1,7 +1,7 @@
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { GetLifecycleState } from "@/lib/company/operations/employee-lifecycle/get-lifecycle-state"
+import { ReadEmployeeLifecycleState } from "@open-base/core/company/personnel/interface/queries/read-employee-lifecycle-state"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
+import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -9,11 +9,11 @@ import {
   CompanyQueryInvalidError,
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
-import { toLifecycleAssignmentResponse } from "@/lib/company/operations/to-lifecycle-assignment-response"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
+} from "@/api/http/company/errors"
+import { toLifecycleAssignmentResponse } from "@/api/http/company/to-lifecycle-assignment-response"
+import { toHttpException } from "@/api/http/company/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization permission - 本人またはemployee:readで現在の人事状態を読む
@@ -58,8 +58,8 @@ export const GET = companyFactory.createHandlers(
     if (actor.employeeId !== employee.id && !actor.hasPermission("employee:read")) {
       throw new CompanyReadForbiddenError()
     }
-    const getLifecycleState = new GetLifecycleState(companyContext)
-    const state = await getLifecycleState.run({
+    const readEmployeeLifecycleState = new ReadEmployeeLifecycleState(companyContext)
+    const state = await readEmployeeLifecycleState.execute({
       employeeId: employee.id,
       asOf: context.req.valid("query").as_of,
     })

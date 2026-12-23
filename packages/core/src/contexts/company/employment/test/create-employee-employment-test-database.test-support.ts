@@ -1,4 +1,4 @@
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const schema = `

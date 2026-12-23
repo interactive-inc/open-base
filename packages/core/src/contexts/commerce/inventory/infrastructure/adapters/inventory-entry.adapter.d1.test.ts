@@ -11,15 +11,21 @@ import {
   receiptOf,
   transferOf,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
-import { ReadOnHandQuantities } from "@open-base/core/commerce/inventory/interface/queries/read-on-hand-quantities"
 import { setupInventory } from "@open-base/core/commerce/inventory/test/inventory-d1.test-support"
+import { InventoryItemChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
+import { InventoryLocationChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
+import { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
+import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 
 const key = () => crypto.randomUUID()
 
 /** 検査を通した入出庫をRepositoryで保存する。 */
 function saver(c: Awaited<ReturnType<typeof setupInventory>>, ledger: ReturnType<typeof ledgerOf>) {
-  return async (movement: Parameters<typeof InventoryMovementEntity.record>[0]) => {
-    const entity = InventoryMovementEntity.record(movement, { ...ledger, entries: [] })
+  return async (movement: ReturnType<typeof InventoryMovementRepository.revisionOf>) => {
+    const entity = InventoryMovementEntity.record(new InventoryMovementChangeValue(movement), {
+      ...ledger,
+      entries: [],
+    })
     if (entity instanceof ApplicationError) {
       throw entity
     }
@@ -39,21 +45,25 @@ function saver(c: Awaited<ReturnType<typeof setupInventory>>, ledger: ReturnType
   }
 }
 
-test("増減を範囲で読み、ある日の在庫を返し、公開の読み取りは数量だけを返す", async () => {
+test("増減を範囲で読み、ある日の在庫を返す", async () => {
   const c = await setupInventory()
   const item = itemOf({ negative_on_hand: "allow" })
   const other = itemOf({ negative_on_hand: "allow" })
   const main = locationOf()
   const shop = locationOf()
   for (const value of [item, other]) {
-    const entity = InventoryItemEntity.change(null, value, { entries: [] })
+    const entity = InventoryItemEntity.change(null, new InventoryItemChangeValue(value), {
+      entries: [],
+    })
     if (entity instanceof ApplicationError) {
       throw entity
     }
     await c.inventoryItemRepository.save(entity, key(), 0)
   }
   for (const value of [main, shop]) {
-    const entity = InventoryLocationEntity.change(null, value, { entries: [] })
+    const entity = InventoryLocationEntity.change(null, new InventoryLocationChangeValue(value), {
+      entries: [],
+    })
     if (entity instanceof ApplicationError) {
       throw entity
     }
@@ -95,15 +105,6 @@ test("増減を範囲で読み、ある日の在庫を返し、公開の読み�
     ),
   )
   expect(
-    await new ReadOnHandQuantities(c.context).execute({
-      item_ids: [item.id],
-      as_of: "2027-01-10",
-    }),
+    await c.inventoryEntryAdapter.readOnHand({ as_of: "2027-01-10", item_id: item.id }),
   ).toEqual([{ item_id: item.id, location_id: main.id, quantity: 6 }])
-  expect(
-    await new ReadOnHandQuantities(c.context).execute({
-      item_ids: [],
-      as_of: "2027-01-10",
-    }),
-  ).toEqual([])
 })

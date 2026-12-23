@@ -1,12 +1,12 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
-import { InquiryEntryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-entry.repository"
-import { type InquiryEntryChange } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
 import {
-  type StoredInquiry,
-  type InquiryChangeValue,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
+  InquiryRepository,
+  type InquiryRecord,
+} from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
+import { InquiryEntryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-entry.repository"
+import { type InquiryEntryValue } from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
+import type { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { expect, test } from "vitest"
 import { AppendInquiryEntry } from "@open-base/core/support/inquiry/application/append-inquiry-entry"
 import { stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
@@ -14,7 +14,7 @@ import type { InquiryEntryEntity } from "@open-base/core/support/inquiry/domain/
 import { entryOf, inquiryOf } from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
 type InquiryState = Readonly<{
-  inquiry: StoredInquiry
+  inquiry: InquiryRecord
   revision: number
   recordedAt: string
   escalated: boolean
@@ -27,9 +27,9 @@ function fake(
   state: {
     inquiry?: Readonly<InquiryChangeValue> | null
     current?: Partial<Omit<InquiryState, "inquiry">>
-    replay?: { snapshot: InquiryEntryChange; revision: number }
-    existing?: InquiryEntryChange
-    corrected?: InquiryEntryChange
+    replay?: { snapshot: Readonly<InquiryEntryValue>; revision: number }
+    existing?: Readonly<InquiryEntryValue>
+    corrected?: Readonly<InquiryEntryValue>
     alreadyCorrected?: boolean
   } = {},
 ) {

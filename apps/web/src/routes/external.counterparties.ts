@@ -1,5 +1,6 @@
+import { counterpartyInputSchema } from "@/api/http/external/counterparty-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { RecordCustomer } from "@open-base/core/external/counterparty/application/record-customer"
 import { zValidator } from "@hono/zod-validator"
@@ -10,7 +11,6 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
 import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
-import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
@@ -34,7 +34,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と顧客台帳の変更権限を検査し、最初の版では主体の組織か人物の機能と参照権限を検査して、主体が記録され別の取引先が指していないことを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", CustomerChangeValue.schema),
+  zValidator("json", counterpartyInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

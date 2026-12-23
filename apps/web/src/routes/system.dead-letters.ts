@@ -1,9 +1,9 @@
-import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
-import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
-import { SystemDeliveryUnavailableError, SystemForbiddenError } from "@/lib/system/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/system-delivery.repository"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
+import { authorizeSystemOperation } from "@/api/http/system/authorize-system-operation"
+import { SystemDeliveryUnavailableError, SystemForbiddenError } from "@/api/http/system/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
 
 // @authorization permission batch:view - dead letterと再実行状態を読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {

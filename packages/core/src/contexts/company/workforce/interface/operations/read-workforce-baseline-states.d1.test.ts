@@ -2,7 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { expect, test } from "vitest"
 import { ReadWorkforceBaselineStates } from "@open-base/core/company/workforce/interface/operations/read-workforce-baseline-states"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
 async function fixture(status: string) {

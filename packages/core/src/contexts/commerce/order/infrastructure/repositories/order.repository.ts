@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order/orders"
+import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
 import {
   type OrderRecord,

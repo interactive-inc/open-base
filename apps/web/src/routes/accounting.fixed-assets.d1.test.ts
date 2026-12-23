@@ -7,7 +7,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
+import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 
 const assets = "accounting/fixed-assets"
 const runs = "accounting/fixed-assets/runs"

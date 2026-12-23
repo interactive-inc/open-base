@@ -1,13 +1,17 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  InventoryItemChangeValue,
-  type InventoryItemCommand,
-  type InventoryItemInput,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
+import type { InventoryItemChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
 import {
   type InventoryEntry,
   inventoryLedgerRules,
 } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+
+/** 前の版のうち、次の版と照合する項目。 */
+type PreviousItem = Readonly<{
+  expected_revision: number
+  offering: Readonly<{ id: string }>
+  unit: string
+  effective_on: string
+}>
 
 type Props = Readonly<{
   id: string
@@ -57,12 +61,10 @@ export class InventoryItemEntity {
   }
 
   static change(
-    previous: InventoryItemCommand | null,
-    input: InventoryItemInput,
+    previous: PreviousItem | null,
+    next: InventoryItemChangeValue,
     context: Readonly<{ entries: readonly InventoryEntry[] }>,
   ): InventoryItemEntity | ConflictError {
-    const next = new InventoryItemChangeValue(input)
-
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("inventory_item_revision_conflict")
     }

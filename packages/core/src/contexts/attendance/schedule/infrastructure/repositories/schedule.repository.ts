@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { scheduleCatalogRevisions } from "@open-base/core/database/schema/attendance/schedule/schedules"
+import { scheduleCatalogRevisions } from "@open-base/core/database/schema/attendance/schedule"
 import {
   scheduleSnapshotSchema,
   type ScheduleSnapshot,

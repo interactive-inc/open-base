@@ -1,4 +1,4 @@
-import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
+import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { expect, test } from "vitest"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"

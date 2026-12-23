@@ -1,11 +1,18 @@
 import { expect, test } from "vitest"
 import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
 import {
   affiliationOf,
   roleOf,
 } from "@open-base/core/external/affiliation/test/affiliation.test-support"
 
-const valid = (value: unknown) => AffiliationChangeValue.schema.safeParse(value).success
+const valid = (value: unknown) => {
+  try {
+    return Reflect.construct(AffiliationChangeValue, [value]) instanceof AffiliationChangeValue
+  } catch {
+    return false
+  }
+}
 
 test("所属の終了日と終わり方は一緒に記録し、終了日は開始日より後にする", () => {
   expect(valid(affiliationOf())).toBe(true)
@@ -30,13 +37,9 @@ test("異動の次の所属に自分自身を指せない", () => {
 
 test("決裁の役割と根拠は決めた語彙だけを受け取る", () => {
   const role = roleOf(affiliationOf().id)
-  expect(AffiliationChangeValue.affiliationRoleCommandSchema.safeParse(role).success).toBe(true)
-  expect(
-    AffiliationChangeValue.affiliationRoleCommandSchema.safeParse({ ...role, role: "owner" })
-      .success,
-  ).toBe(false)
-  expect(
-    AffiliationChangeValue.affiliationRoleCommandSchema.safeParse({ ...role, evidence: "rumor" })
-      .success,
-  ).toBe(false)
+  const change = (extra: object) =>
+    AffiliationRoleEntity.change(null, { ...role, ...extra }, role.checked_on)
+  expect(change({})).toBeInstanceOf(AffiliationRoleEntity)
+  expect(() => change({ role: "owner" })).toThrow()
+  expect(() => change({ evidence: "rumor" })).toThrow()
 })

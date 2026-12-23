@@ -1,18 +1,51 @@
+import { z } from "zod"
+import { affiliationRules } from "@open-base/core/external/affiliation/lib/affiliation-rules"
+import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
-import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation/affiliations"
-import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation"
 import type { AffiliationEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z
+  .strictObject({
+    id,
+    expected_revision: revision,
+    person_id: id,
+    organization_id: id,
+    department_id: id.nullable(),
+    title: z.string().trim().min(1).max(200).nullable(),
+    starts_on: date,
+    ends_on: date.nullable(),
+    ending: z
+      .discriminatedUnion("type", [
+        z.strictObject({ type: z.literal("left") }),
+        z.strictObject({ type: z.literal("transferred"), next_id: id }),
+        z.strictObject({ type: z.literal("unknown") }),
+      ])
+      .nullable(),
+    status: z.enum(["active", "voided"]),
+    reason,
+  })
+  .refine(affiliationRules.isWellFormedAffiliation, "invalid affiliation period")
+
+type AffiliationRecord = z.infer<typeof recordSchema>
+
 const storage = { table: affiliations, target: "affiliation" }
-const parse = (row: { snapshot_json: string }) =>
-  AffiliationChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type AffiliationQuery = CatalogQuery &
   Readonly<{ person_id?: string; organization_id?: string; department_id?: string }>
@@ -39,7 +72,7 @@ export class AffiliationRepository {
         : [sql`json_extract(current.snapshot_json, '$.department_id') = ${department_id}`]),
     ]
 
-    return this.c.var.revisions.read<AffiliationChangeValue>(
+    return this.c.var.revisions.read<AffiliationRecord>(
       {
         ...storage,
         predicate: (search) =>

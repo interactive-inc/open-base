@@ -1,0 +1,26 @@
+/**
+ * 入口を持たず、配備を運用する人や導入先が直接呼ぶ公開操作。値は残す理由。
+ * 使われていないコードを残すための一覧ではない。使い方が文書にあり、代わりの手段が無いものだけを登録する。
+ */
+export const publishedOperations: ReadonlyMap<string, string> = new Map([
+  [
+    "packages/core/src/contexts/compliance/whistleblowing/interface/operations/whistleblowing-content-reseal.ts",
+    "通報の中身の鍵を替えるとき、配備を運用する人が呼ぶ",
+  ],
+  [
+    "packages/core/src/contexts/safety/health/interface/operations/health-record-reseal.ts",
+    "健康の記録の鍵を替えるとき、配備を運用する人が呼ぶ",
+  ],
+  [
+    "packages/core/src/contexts/safety/health/interface/operations/health-erasure.ts",
+    "保存の期間を過ぎた健康の記録を消す唯一の手段",
+  ],
+  [
+    "packages/core/src/contexts/system/attachment/application/scan-attachment.ts",
+    "検査器を後から構成した配備が、預かり済みの添付を検査し直す",
+  ],
+  [
+    "apps/web/src/worker/audit-archive.ts",
+    "監査の外部保管を、別の非公開のサービスとして配備するときの本体",
+  ],
+])

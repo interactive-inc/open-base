@@ -1,16 +1,16 @@
-import { InitializeCompany } from "@open-base/core/company/organization/application/organization/initialize-company"
-import { CompanyBootstrapRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/company-bootstrap.repository"
+import { InitializeCompany } from "@open-base/core/company/organization/application/initialize-company"
+import { CompanyBootstrapRepository } from "@open-base/core/company/organization/infrastructure/repositories/company-bootstrap.repository"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
+import { toHttpException } from "@/api/http/company/to-http-exception"
 import {
   CompanyAuthenticationRequiredError,
   CompanyBootstrapInputInvalidError,
   CompanyBootstrapUnavailableError,
   CompanyDatabaseUnavailableError,
   CompanyHeadersInvalidError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization service - 既定Companyの管理者が確認済み初期事実を保存する

@@ -1,5 +1,5 @@
 import { and, eq, sql, type SQL } from "drizzle-orm"
-import { contactRevisions as contacts } from "@open-base/core/database/schema/external/contact/contacts"
+import { contactRevisions as contacts } from "@open-base/core/database/schema/external/contact"
 
 /** 連絡先が記録されていて、持ち主が指定の人物か。持ち主は最初の版から変わらないので、最初の版を読む。 */
 export function personOwnership(contactId: string, personId: string) {

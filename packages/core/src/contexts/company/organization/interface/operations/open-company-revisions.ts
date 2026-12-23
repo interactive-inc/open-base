@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpenCompanyRevisionRepository } from "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
-import { OrganizationRevisionProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-revision-projection.adapter"
+import { OrganizationRevisionProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-revision-projection.adapter"
 
 export type CompanyRevisionStorage = Omit<
   ConstructorParameters<typeof OpenCompanyRevisionRepository>[1],

@@ -1,11 +1,11 @@
-import { SystemAttachmentEvidenceRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/system-attachment-evidence.repository"
+import { SystemAttachmentEvidenceRepository } from "@open-base/core/system/attachment/infrastructure/repositories/system-attachment-evidence.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   type AttachmentEvidence,
   attachmentEvidenceSchema,
-} from "@open-base/core/system/attachment/lib/attachments/attachment-evidence"
+} from "@open-base/core/system/attachment/lib/attachment-evidence"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import type { AttachmentScanState } from "@open-base/core/system/attachment/lib/attachments/attachment-scan"
+import type { AttachmentScanState } from "@open-base/core/system/attachment/lib/attachment-scan"
 import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/services/attachment-scan.service"
 import { z } from "zod"
 

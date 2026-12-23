@@ -1,3 +1,4 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
@@ -9,19 +10,61 @@ import {
   announcementAcknowledgments,
   announcementReminders,
   announcementRevisions,
-} from "@open-base/core/database/schema/knowledge/announcement/announcements"
-import {
-  announcementSnapshotSchema,
-  type AnnouncementEntity,
-  type AnnouncementSnapshot,
-} from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+} from "@open-base/core/database/schema/knowledge/announcement"
+import type { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
+const id = z.uuid().lowercase()
+const unique = (ids: readonly string[]) => new Set(ids).size === ids.length
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: z.number().int().min(0).max(2147483646),
+  /** 通知の題名にもなるため、改行などの制御文字を含めない。 */
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .regex(/^\P{Cc}+$/u, "control characters are not allowed"),
+  body: z.string().trim().min(1).max(10000),
+  audience: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("all") }),
+    z.strictObject({
+      type: z.literal("organization_units"),
+      organization_unit_ids: z.array(id).min(1).max(20).refine(unique, "duplicate unit"),
+    }),
+    z.strictObject({
+      type: z.literal("employees"),
+      employee_ids: z.array(id).min(1).max(200).refine(unique, "duplicate employee"),
+    }),
+  ]),
+  ends_on: z.iso.date().refine((value) => value >= "1900-01-01", "date out of range"),
+  requires_acknowledgment: z.boolean(),
+  change: z.strictObject({
+    type: z.enum(["drafted", "revised", "published", "amended", "withdrawn"]),
+  }),
+  /** 変えた理由。告知は危険度が低いので省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(1000).optional(),
+  status: z.enum(["draft", "published", "withdrawn"]),
+  /** 掲載した日（会社の暦日）。掲載の開始日で、後から変えない。 */
+  published_on: z.iso.date().nullable(),
+  /** 確認の対象になる本文の版。掲載と、題名か本文を変えた訂正の版。 */
+  content_revision: z.number().int().positive().nullable(),
+  recipients: z
+    .array(z.strictObject({ employee_id: z.uuid(), account_id: z.uuid().nullable() }))
+    .min(1)
+    .max(1000)
+    .nullable(),
+})
+
+type AnnouncementRecord = z.infer<typeof recordSchema>
+
 const storage = { table: announcementRevisions, target: null }
-const parse = (row: { snapshot_json: string }) =>
-  announcementSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一覧を読む人。告知を管理する人はすべての版を読み、それ以外は自分が対象者の掲載中の告知だけを読む。 */
 type AnnouncementViewer = Readonly<{ employeeId: string; manages: boolean; today: string }>
@@ -51,7 +94,7 @@ export class AnnouncementRepository {
         AND ${ack.contentRevision} = json_extract(${current.snapshotJson}, '$.content_revision')
         AND ${ack.employeeId} = ${viewer.employeeId}))`
 
-    const rows = await this.c.var.revisions.read<AnnouncementSnapshot>(
+    const rows = await this.c.var.revisions.read<AnnouncementRecord>(
       {
         ...storage,
         predicate: (search) =>

@@ -36,6 +36,19 @@ const decimalScale = (value: string) => {
   const dot = value.indexOf(".")
   return dot === -1 ? 0 : value.length - dot - 1
 }
+
+/** 期間は始まりの日から終わりの日まで。会社の目標は上位の目標を持たず、目標は自分を上位にできない。 */
+const isWellFormedObjective = (value: {
+  id: string
+  level: "company" | "organization"
+  starts_on: string
+  ends_on: string
+  parent: { id: string } | null
+}) =>
+  value.starts_on <= value.ends_on &&
+  (value.level === "organization" || value.parent === null) &&
+  value.parent?.id !== value.id
+
 export const objectiveFieldsRules = Object.freeze({
   date,
   id,
@@ -48,4 +61,5 @@ export const objectiveFieldsRules = Object.freeze({
   MAX_INDICATOR_SCALE,
   decimalSchema,
   decimalScale,
+  isWellFormedObjective,
 })

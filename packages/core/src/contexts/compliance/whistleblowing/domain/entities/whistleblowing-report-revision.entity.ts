@@ -1,7 +1,6 @@
 import { ConflictError, ForbiddenError, type ApplicationError } from "@open-base/core/lib/errors"
 import {
   WhistleblowingReportRevisionValue,
-  type WhistleblowingReportRevision,
   type WhistleblowingStatus,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 
@@ -35,7 +34,7 @@ export class WhistleblowingReportRevisionEntity {
 
   static change(
     current: WhistleblowingStatus,
-    input: WhistleblowingReportRevision,
+    input: WhistleblowingReportRevisionValue,
     context: Readonly<{ decidedByHuman: boolean }>,
   ): WhistleblowingReportRevisionEntity | ApplicationError {
     const next = new WhistleblowingReportRevisionValue(input)

@@ -1,13 +1,13 @@
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
-import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
+import { systemFactory } from "@/api/http/system/system-factory"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
-import { SystemWorkItemHttpError } from "@/lib/task/errors"
-import { systemWorkItemResponseSchema } from "@/lib/task/http/work-item-response-schemas"
-import { DeleteSystemWorkItem } from "@open-base/core/work/task/application/work/delete-system-work-item"
+import { SystemWorkItemHttpError } from "@/api/http/work/errors"
+import { systemWorkItemResponseSchema } from "@/api/http/work/work-item-response-schemas"
+import { DeleteSystemWorkItem } from "@open-base/core/work/task/application/delete-system-work-item"
 
 // @authorization service - 現在の参加者または管理者に作業の最新版を開示する
 export const GET = systemFactory.createHandlers(

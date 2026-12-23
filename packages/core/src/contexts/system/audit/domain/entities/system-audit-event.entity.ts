@@ -4,7 +4,7 @@ import type {
   SystemAuditOutcome,
   SystemAuditEventInput,
   SystemAuditEventProps,
-} from "@open-base/core/system/audit/lib/events/audit-event"
+} from "@open-base/core/system/audit/lib/audit-event"
 
 type Props<ActorAccountId extends SystemAuditIdentifier> = Readonly<{
   eventId: string

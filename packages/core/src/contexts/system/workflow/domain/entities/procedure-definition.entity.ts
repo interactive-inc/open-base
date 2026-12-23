@@ -1,13 +1,10 @@
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import {
   type ProcedureKey,
   procedureKeySchema,
-} from "@open-base/core/system/workflow/lib/cases/procedure-key"
+} from "@open-base/core/system/workflow/lib/procedure-key"
 import { z } from "zod"
 
 const propsSchema = z

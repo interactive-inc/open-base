@@ -1,0 +1,91 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { type ApplicationError, ConflictError, UnexpectedError } from "@open-base/core/lib/errors"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import {
+  CompanyConflictError,
+  CompanyOperationError,
+} from "@open-base/core/company/kernel/domain/errors"
+import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
+import type { PersonnelActionRequestStatus } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
+import { FindPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-personnel-action-request"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
+
+type Props = Readonly<{
+  session: CompanySessionValue
+  idempotencyKey: string
+  action: PersonnelActionInput
+  requesterId: EmployeeId
+  employeeCode: string
+  baseCompanyRevision?: number
+  baseEmployeeRevision: number
+  baseOrganizationRevision: number | null
+}>
+
+type CompletedPersonnelActionRequest = Readonly<{
+  id: string
+  applicationId: number
+  targetEmployeeId: EmployeeId | null
+  targetEmployeeCode: string
+  kind: string
+  status: PersonnelActionRequestStatus
+  currentStep: string | null
+  createdAt: string
+}>
+
+/** 同じ冪等キーで作成済みの人事変更申請を返す。内容が違えば競合、無ければ null を返す。 */
+export class FindCompletedPersonnelActionRequest {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props): Promise<CompletedPersonnelActionRequest | ApplicationError | null> {
+    const existing = await new FindPersonnelActionRequest(this.c).execute({
+      session: props.session,
+      id: props.idempotencyKey,
+    })
+
+    if (existing instanceof CompanyConflictError) {
+      return new ConflictError(existing.message, existing.code)
+    }
+
+    if (existing instanceof CompanyOperationError) {
+      return new UnexpectedError("完了済み人事変更申請を検証できません", { cause: existing })
+    }
+
+    if (existing === null) {
+      return null
+    }
+
+    const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
+      existing.targetEmployeeId ?? `prospective:${props.employeeCode}`,
+      props.action,
+      props.baseCompanyRevision,
+    )
+
+    if (
+      existing.payloadFingerprint !== fingerprint ||
+      existing.requestedByEmployeeId !== props.requesterId ||
+      existing.targetEmployeeCode !== props.employeeCode ||
+      existing.baseEmployeeRevision !== props.baseEmployeeRevision ||
+      existing.baseCompanyRevision !== (props.baseCompanyRevision ?? null) ||
+      existing.baseOrganizationRevision !== props.baseOrganizationRevision
+    ) {
+      return new ConflictError(
+        "Idempotency-Key is already used by another personnel action request",
+        "idempotency_conflict",
+      )
+    }
+
+    return {
+      id: existing.id,
+      applicationId: existing.applicationId,
+      targetEmployeeId: existing.targetEmployeeId,
+      targetEmployeeCode: existing.targetEmployeeCode,
+      kind: existing.kind,
+      status: existing.status,
+      currentStep: existing.currentStep,
+      createdAt: new Date(existing.createdAt * 1_000).toISOString(),
+    }
+  }
+}

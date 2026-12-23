@@ -1,6 +1,7 @@
-import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
-import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { POST } from "@/routes/system.bootstrap"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
@@ -11,6 +12,12 @@ const bootstrapToken = "system-bootstrap-test-token"
 describe("System Bootstrap HTTP", () => {
   test("single-use credentialでCompanyなしのroot Account一式を一度だけ作る", async () => {
     const fixture = await SystemSessionTestContext.create()
+    // root role を持たない System だけの構成から始める。migration が入れる管理 role を取り除く。
+    await execSql(
+      fixture.database,
+      `DELETE FROM system_iam_role_permissions;
+       DELETE FROM system_iam_roles;`,
+    )
     const app = systemFactory
       .createApp()
       .use("*", systemDatabaseMiddleware)

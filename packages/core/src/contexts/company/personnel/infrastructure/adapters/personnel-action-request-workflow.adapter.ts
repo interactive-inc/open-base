@@ -1,0 +1,97 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
+import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { PersonnelActionRequestRecordAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-record.adapter"
+import { CompanyRevisionGuard } from "@open-base/core/company/revision/interface/operations/company-revision-guard"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
+import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
+
+type PersonnelActionRequest = Readonly<{
+  id: string
+  systemProposalSeriesId: string
+  targetEmployeeId: EmployeeId | null
+  subjectSnapshotJson: string | null
+  targetDepartmentCode: string | null
+  kind: string
+  payloadJson: string
+  payloadFingerprint: string
+  requestedByEmployeeId: EmployeeId
+  baseEmployeeRevision: number
+  baseOrganizationRevision: number | null
+  baseCompanyRevision: number | null
+  createdAt: number
+}>
+
+/** Systemの提案と判断を保存するD1 batchに、人事変更申請、確認した会社版、監査を加える。 */
+export class PersonnelActionRequestWorkflowAdapter {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+
+  createWriter(
+    props: Readonly<{
+      request: PersonnelActionRequest
+      authorityGuards: ReadonlyArray<D1PreparedStatement>
+      audit: SystemAuditEventProps
+    }>,
+  ): SystemWorkflowWriter {
+    const workflow = new SystemWorkflow(this.c).withGuards({ startGuards: props.authorityGuards })
+
+    return {
+      start: async (input) => {
+        const systemStatements = workflow.prepareStartStatements(input)
+        const finalNumberRead = systemStatements.at(-1)
+
+        if (finalNumberRead === undefined) {
+          return new Error("System proposal number read is missing")
+        }
+
+        const companyRevisionGuards = this.prepareCompanyRevisionGuards(
+          props.request.baseCompanyRevision,
+        )
+
+        if (companyRevisionGuards instanceof Error) {
+          return companyRevisionGuards
+        }
+
+        try {
+          const results = await this.c.env.DB.batch<{ number: number }>([
+            ...companyRevisionGuards,
+            ...systemStatements.slice(0, -1),
+            new PersonnelActionRequestRecordAdapter(this.c).prepareInsert(props.request),
+            abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
+            ...new SystemAuditWriter(this.c).prepareAppend(props.audit),
+            finalNumberRead,
+          ])
+
+          return results.at(-1)?.results.at(0)?.number ?? new Error("proposal number is missing")
+        } catch (cause) {
+          return cause instanceof Error
+            ? cause
+            : new Error("failed to create personnel action request", { cause })
+        }
+      },
+      decide: (input) => workflow.decide(input),
+      cancel: (input) => workflow.cancel(input),
+      reassign: (input) => workflow.reassign(input),
+    }
+  }
+
+  private prepareCompanyRevisionGuards(
+    expectedRevision: number | null,
+  ): ReadonlyArray<D1PreparedStatement> | Error {
+    if (expectedRevision === null) {
+      return []
+    }
+
+    const guard = new CompanyRevisionGuard(this.c).statement({
+      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      expectedRevision,
+    })
+
+    return guard instanceof Error ? guard : [guard]
+  }
+}

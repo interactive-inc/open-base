@@ -4,7 +4,7 @@ import { expect } from "vitest"
 import type { employedApiFixture } from "@tests/employed-api"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
+import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 
 /** 承認に回す本文の項目。版の項目と金額は数で、それ以外は文字で受け取る。 */
 const fieldsOf = {

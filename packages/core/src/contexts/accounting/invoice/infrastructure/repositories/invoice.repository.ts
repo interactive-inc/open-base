@@ -6,7 +6,7 @@ import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   invoiceIssues as issues,
   invoiceRevisions as invoices,
-} from "@open-base/core/database/schema/accounting/invoice/invoices"
+} from "@open-base/core/database/schema/accounting/invoice"
 import {
   invoiceSnapshotSchema,
   type InvoiceSnapshot,

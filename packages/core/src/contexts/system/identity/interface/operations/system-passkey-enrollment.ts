@@ -2,20 +2,14 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
-import {
-  type IdentityId,
-  zIdentityId,
-} from "@open-base/core/system/identity/lib/authentication/identity-id"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
 
-export type SystemPasskeyEnrollmentReason = "bootstrap" | "provisioning" | "reissue" | "recovery"
+type SystemPasskeyEnrollmentReason = "bootstrap" | "provisioning" | "reissue" | "recovery"
 
 export type SystemPasskeyEnrollmentTarget = Readonly<{
   accountId: AccountId

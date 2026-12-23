@@ -2,7 +2,7 @@ import { DomainError } from "@open-base/core/lib/errors"
 
 type SystemAuditJsonErrorCode = "invalid_json" | "payload_too_large"
 
-export function toSystemAuditJsonErrorMessage(code: SystemAuditJsonErrorCode): string {
+function toSystemAuditJsonErrorMessage(code: SystemAuditJsonErrorCode): string {
   return code === "payload_too_large"
     ? "system audit JSON exceeds the 64 KiB limit"
     : "system audit JSON contains an unsupported value"

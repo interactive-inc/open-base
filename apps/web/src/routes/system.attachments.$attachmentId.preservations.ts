@@ -1,17 +1,17 @@
 import { OpenAuthorizedPreservations } from "@open-base/core/system/attachment/interface/operations/open-authorized-preservations"
-import { SystemAttachmentPreservationHttpError } from "@/lib/system/errors"
-import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/attachments/create-attachment-preservation"
-import { attachmentPreservationCommandSchema } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
-import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
-import { AttachmentPreservationAuthorizationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-preservation-authorization.adapter"
-import { toAttachmentPreservationHttpFailure } from "@/lib/system/attachments/to-attachment-preservation-http-failure"
+import { SystemAttachmentPreservationHttpError } from "@/api/http/system/errors"
+import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
+import { attachmentPreservationCommandSchema } from "@open-base/core/system/attachment/lib/attachment-preservation"
+import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
+import { AttachmentPreservationAuthorizationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-preservation-authorization.adapter"
+import { toAttachmentPreservationHttpFailure } from "@/api/http/system/to-attachment-preservation-http-failure"
 import {
   attachmentPreservationListResponseSchema,
   attachmentPreservationResponseSchema,
-} from "@/lib/system/http/attachment-preservation-response-schemas"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+} from "@/api/http/system/attachment-preservation-response-schemas"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

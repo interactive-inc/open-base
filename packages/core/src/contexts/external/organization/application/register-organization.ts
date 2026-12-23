@@ -3,7 +3,7 @@ import { OrganizationAmbiguousError } from "@open-base/core/external/organizatio
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import type { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { receiptOf } from "@open-base/core/external/organization/lib/registration/utils"
+import { receiptOf } from "@open-base/core/external/organization/lib/utils"
 import { type OrganizationRegistration } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 import { type OrganizationRegistrationOutcome } from "@open-base/core/external/organization/domain/entities/organization-registration.entity"

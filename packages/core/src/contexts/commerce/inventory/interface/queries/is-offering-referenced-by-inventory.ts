@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { inventoryItemRevisions as items } from "@open-base/core/database/schema/commerce/inventory/inventory"
+import { inventoryItemRevisions as items } from "@open-base/core/database/schema/commerce/inventory"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{

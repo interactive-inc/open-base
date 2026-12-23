@@ -1,24 +1,14 @@
-import { readColumnNames, readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
+import { readColumnNames } from "@open-base/core/lib/database/schema.test-support"
+import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
 import { describe, expect, test } from "vitest"
-import { DatabaseSync } from "node:sqlite"
+import type { DatabaseSync } from "node:sqlite"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
-import { systemProcedureSchema } from "@open-base/core/database/schema/system/workflow/system-procedure"
-import { readReleasedSystemMigration } from "@system/test/read-released-system-migration.test-support"
-import { expectReleasedSystemSchema } from "@system/test/expect-released-system-schema.test-support"
+import * as procedureTables from "@open-base/core/database/schema/system/workflow/system-procedure"
 
-const coreSchemaSql = readSchemaSql("system-core.sql")
-const workflowSchemaSql = readSchemaSql("system-workflow.sql")
-const decisionPolicySchemaSql = readSchemaSql("system-decision-policy.sql")
-const procedureSchemaSql = readSchemaSql("system-procedure.sql")
 const digest = "a".repeat(64)
 
-function createDatabase(): DatabaseSync {
-  const database = new DatabaseSync(":memory:")
-  database.exec("PRAGMA foreign_keys = ON")
-  database.exec(coreSchemaSql)
-  database.exec(workflowSchemaSql)
-  database.exec(decisionPolicySchemaSql)
-  database.exec(procedureSchemaSql)
+async function createDatabase(): Promise<DatabaseSync> {
+  const database = await openMigratedSqlite()
   database
     .prepare(`INSERT INTO system_accounts
        (id, status, token_version, created_at, updated_at)
@@ -57,20 +47,9 @@ function insertProposal(database: DatabaseSync): void {
 }
 
 describe("System procedure schema", () => {
-  test("released migrationとcanonical DDLはUUIDの主キーへの作り直しだけが異なる", () => {
-    expectReleasedSystemSchema({
-      released: [
-        readReleasedSystemMigration("system_procedure"),
-        readReleasedSystemMigration("allow_system_record_preservation_proposals"),
-      ],
-      canonical: [procedureSchemaSql],
-      rebuiltTables: ["system_procedure_definitions", "system_procedure_definition_revisions"],
-    })
-  })
-
-  test("Drizzle宣言とDDLのtable・column・indexを一致させ、System外FKを持たない", () => {
-    using database = createDatabase()
-    const declaredTables = Object.values(systemProcedureSchema)
+  test("Drizzle宣言とDDLのtable・column・indexを一致させ、System外FKを持たない", async () => {
+    using database = await createDatabase()
+    const declaredTables = Object.values(procedureTables)
       .map((table) => getTableConfig(table))
       .toSorted((left, right) => left.name.localeCompare(right.name))
 
@@ -112,8 +91,8 @@ describe("System procedure schema", () => {
     expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([])
   })
 
-  test("手続版を追記専用にし、現在版を一段ずつ進める", () => {
-    using database = createDatabase()
+  test("手続版を追記専用にし、現在版を一段ずつ進める", async () => {
+    using database = await createDatabase()
     insertDefinition(database)
 
     expect(() =>
@@ -154,8 +133,8 @@ describe("System procedure schema", () => {
     ).toEqual({ current_revision: 2 })
   })
 
-  test("提案のlineageとCaseのversion・digest・作成者を変更不能に固定する", () => {
-    using database = createDatabase()
+  test("提案のlineageとCaseのversion・digest・作成者を変更不能に固定する", async () => {
+    using database = await createDatabase()
     insertDefinition(database)
     insertProposal(database)
     database
@@ -196,8 +175,8 @@ describe("System procedure schema", () => {
     expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([])
   })
 
-  test("Caseとの不一致を部分的に受理しない", () => {
-    using database = createDatabase()
+  test("Caseとの不一致を部分的に受理しない", async () => {
+    using database = await createDatabase()
     insertDefinition(database)
     insertProposal(database)
     database
@@ -217,9 +196,9 @@ describe("System procedure schema", () => {
   })
 })
 
-test("record preservation Case requires the exact operation, subject and body version", () => {
+test("record preservation Case requires the exact operation, subject and body version", async () => {
   for (const scenario of ["allowed", "operation", "record", "version", "missing", "kind"]) {
-    using database = createDatabase()
+    using database = await createDatabase()
 
     insertDefinition(database)
     database

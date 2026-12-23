@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
@@ -6,12 +6,12 @@ import { CreateReviewCycle } from "@open-base/core/talent/review/application/cre
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
-import { reviewContext } from "@/lib/review/http/review-context"
-import { reviewCommand } from "@/lib/review/http/review-command"
+import { reviewContext } from "@/api/http/talent/review-context"
+import { reviewCommand } from "@/api/http/talent/review-command"
 import {
   reviewPaginationSchema,
   createReviewCycleSchema,
-} from "@/lib/review/http/review-input.schema"
+} from "@/api/http/talent/review-input.schema"
 
 // @authorization permission - 評価を読む操作能力と現在の在籍を検査する
 export const GET = factory.createHandlers(

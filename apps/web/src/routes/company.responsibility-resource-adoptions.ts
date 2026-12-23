@@ -1,10 +1,10 @@
-import { ApplyResponsibilityResourceAdoption } from "@open-base/core/company/organization/application/organization/apply-responsibility-resource-adoption"
+import { ApplyResponsibilityResourceAdoption } from "@open-base/core/company/organization/application/apply-responsibility-resource-adoption"
 import {
   CompanyNotFoundError,
   CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { ResponsibilityResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/responsibility-resource-adoption-snapshot.adapter"
-import { ResponsibilityResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/responsibility-resource-adoption.repository"
+import { ResponsibilityResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/responsibility-resource-adoption-snapshot.adapter"
+import { ResponsibilityResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/responsibility-resource-adoption.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
@@ -13,9 +13,9 @@ import {
   CompanyQueryInvalidError,
   CompanyBodyInvalidError,
   CompanyHeadersInvalidError,
-} from "@/lib/company/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+} from "@/api/http/company/errors"
+import { toHttpException } from "@/api/http/company/to-http-exception"
+import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"

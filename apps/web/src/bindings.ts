@@ -11,9 +11,9 @@ import type {
   SystemRequestAudit,
 } from "@open-base/core/system/identity/interface/ports/system-context"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/authentication/access-token-claims"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
 /** Workers のバインディング（wrangler の vars / secrets / D1）。 */
 export type Bindings = {

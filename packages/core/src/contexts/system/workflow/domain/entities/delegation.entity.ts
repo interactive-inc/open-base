@@ -1,16 +1,13 @@
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
   type SystemCaseReference,
   systemCaseReferenceSchema,
-} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+} from "@open-base/core/system/workflow/lib/system-case-reference"
 import {
   type DelegationId,
   delegationIdSchema,
-} from "@open-base/core/system/workflow/lib/cases/delegation-id"
+} from "@open-base/core/system/workflow/lib/delegation-id"
 import { z } from "zod"
 
 const propsSchema = z
@@ -36,7 +33,6 @@ export class DelegationEntity {
   readonly scope: SystemCaseReference | null
   readonly #startsAtEpochMilliseconds: number
   readonly #endsAtEpochMilliseconds: number
-  readonly #createdAtEpochMilliseconds: number
   readonly #revokedAtEpochMilliseconds: number | null
 
   private constructor(props: Props) {
@@ -46,7 +42,6 @@ export class DelegationEntity {
     this.scope = props.scope === null ? null : Object.freeze({ ...props.scope })
     this.#startsAtEpochMilliseconds = props.startsAt.getTime()
     this.#endsAtEpochMilliseconds = props.endsAt.getTime()
-    this.#createdAtEpochMilliseconds = props.createdAt.getTime()
     this.#revokedAtEpochMilliseconds = props.revokedAt?.getTime() ?? null
     Object.freeze(this)
   }
@@ -73,10 +68,6 @@ export class DelegationEntity {
     }
 
     return new DelegationEntity(parsed.data)
-  }
-
-  get createdAt(): Date {
-    return new Date(this.#createdAtEpochMilliseconds)
   }
 
   isActiveAt(at: Date, scope: SystemCaseReference): boolean {

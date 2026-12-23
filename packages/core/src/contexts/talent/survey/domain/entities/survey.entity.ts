@@ -1,15 +1,18 @@
-import { z } from "zod"
 import { SurveyChangeValue } from "@open-base/core/talent/survey/domain/values/survey-change.value"
 
-export const surveySnapshotSchema = z.strictObject({
-  id: z.uuid().lowercase(),
-  expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
-  command: SurveyChangeValue.schema,
-  name: z.string(),
-  status: z.enum(["draft", "open", "closed", "cancelled"]),
-})
-export type SurveySnapshot = z.infer<typeof surveySnapshotSchema>
+/** 直前の版のうち、次の版を確かめるのに使う項目。 */
+type Previous = Readonly<{
+  id: string
+  expected_revision: number
+  employee_id: string
+  status: "draft" | "open" | "closed" | "cancelled"
+  command: Readonly<{
+    name: string
+    questions: string[]
+    participants: string[]
+    deadline: string
+  }>
+}>
 
 type Props = Readonly<{
   id: string
@@ -50,7 +53,7 @@ export class SurveyEntity {
     Object.freeze(this)
   }
   static change(
-    previous: SurveySnapshot | null,
+    previous: Previous | null,
     input: SurveyChangeValue,
     employeeId: string,
     now: Date,

@@ -1,15 +1,15 @@
 import { ApplicationError, NotFoundError } from "@open-base/core/lib/errors"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
+import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/resolve-fixed-asset-rule"
 import {
   type DepreciationLine,
   DepreciationCalculator,
-} from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
+} from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
 import {
   type FiscalYear,
   fixedAssetMonthRules,
-} from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
+} from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
 
 /** 予定を計算する事業年度の数の上限。 */
 export const MAX_SCHEDULE_YEARS = 100

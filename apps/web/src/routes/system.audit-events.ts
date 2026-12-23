@@ -1,25 +1,38 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import { systemAuditPageBoundarySchema } from "@/lib/system/models/audit-page-boundary"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/system-audit-page-boundary.value"
 import { AuthorizeAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-audit-disclosure"
 import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
-import { auditReadFailure } from "@/lib/system/audit/audit-read-failure"
-import { systemAuditEventResponseSchema } from "@/lib/system/http/audit-disclosure-response-schemas"
+import { auditReadFailure } from "@/api/http/system/audit-read-failure"
+import { systemAuditEventResponseSchema } from "@/api/http/system/audit-disclosure-response-schemas"
 import {
   SystemAuditDisclosureHttpError,
   SystemAuditUnavailableError,
   SystemForbiddenError,
-} from "@/lib/system/errors"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+} from "@/api/http/system/errors"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditEventQuery } from "@open-base/core/system/audit/interface/queries/system-audit-event-query"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
 /** /system/audit-events */
+const systemAuditPageBoundarySchema = z
+  .string()
+  .max(64)
+  .transform((text, context) => {
+    const boundary = SystemAuditPageBoundaryValue.parse(text)
+
+    if (boundary instanceof Error) {
+      context.addIssue({ code: "custom", message: "boundary is invalid" })
+      return z.NEVER
+    }
+
+    return boundary
+  })
 
 // @authorization permission audit:read - append-only System監査台帳を固定上限で読む
 export const GET = systemFactory.createHandlers(

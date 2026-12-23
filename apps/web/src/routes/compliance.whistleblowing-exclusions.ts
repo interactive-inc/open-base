@@ -1,7 +1,7 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
-import { WhistleblowingExclusionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
+import { whistleblowingExclusionInputSchema } from "@/api/http/compliance/whistleblowing-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -46,7 +46,7 @@ export const GET = factory.createHandlers(
 // @authorization owner - 受諾した担当者の指定を持つ在籍の人の本人で、その通報から外されていない人だけが、自分を外すと申し出るか指定を持つほかの従業員を外し、ほかの担当者が記録した除外だけを外された本人でない人が取り消し、外した人、外された人、時刻を識別子だけで通報の監査に残す
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", WhistleblowingExclusionValue.schema),
+  zValidator("json", whistleblowingExclusionInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

@@ -1,6 +1,6 @@
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import { repositoryFake } from "@open-base/core/lib/database/context.test-support"
 import { IsProductRevisionRegistered } from "@open-base/core/catalog/offering/interface/queries/is-product-revision-registered"

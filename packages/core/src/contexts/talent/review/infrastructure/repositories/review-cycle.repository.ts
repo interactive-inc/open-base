@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, desc, eq } from "drizzle-orm"
-import { reviewCycles } from "@open-base/core/database/schema/talent/review/review"
+import { reviewCycles } from "@open-base/core/database/schema/talent/review"
 import type { ReviewCommand } from "@open-base/core/talent/review/lib/review-command"
 import { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"

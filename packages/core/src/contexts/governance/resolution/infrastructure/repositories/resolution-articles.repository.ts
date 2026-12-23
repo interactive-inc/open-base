@@ -1,33 +1,39 @@
-import {
-  ResolutionArticlesValue,
-  type ResolutionArticlesCommand,
-} from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
+import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
+import { resolutionFieldsRules } from "@open-base/core/governance/resolution/lib/resolution-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { z } from "zod"
-import { resolutionArticleRevisions as articles } from "@open-base/core/database/schema/governance/resolution/resolutions"
+import { resolutionArticleRevisions as articles } from "@open-base/core/database/schema/governance/resolution"
 import type { ResolutionArticlesEntity } from "@open-base/core/governance/resolution/domain/entities/resolution-articles.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: articles, target: "resolution_articles" }
-const storedSchema = ResolutionArticlesValue.schema.extend({
+
+/** 定款の定めの行に保存する記録の形。保存済みの行を読むための約束。 */
+const recordSchema = z.strictObject({
+  expected_revision: resolutionFieldsRules.revision,
+  board_written_resolution: z.boolean(),
+  effective_on: resolutionFieldsRules.date,
+  article_reference: resolutionFieldsRules.text(300),
+  document: resolutionFieldsRules.resolutionAttachmentSchema.nullable(),
+  reason: resolutionFieldsRules.text(1000),
   id: z.literal(ResolutionArticlesValue.RESOLUTION_ARTICLES_ID),
 })
 
+type ResolutionArticlesRecord = Readonly<z.infer<typeof recordSchema>>
+
 /** 保存した版から、会社に一つの記録の識別子を除く。 */
-const parse = (row: { snapshot_json: string }): ResolutionArticlesCommand => {
-  const command = omitKeys(storedSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
-  return command
-}
+const parse = (row: { snapshot_json: string }) =>
+  omitKeys(recordSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
 
 export class ResolutionArticlesRepository {
   constructor(private readonly c: Context) {}
 
   /** 定款の定めのすべての版を、記録した人と時刻とともに新しい順に返す。読んだ版を監査に残す。 */
   history() {
-    return this.c.var.revisions.read<ResolutionArticlesCommand & { id: string }>(
+    return this.c.var.revisions.read<ResolutionArticlesRecord>(
       { ...storage, predicate: () => sql`0` },
       { id: ResolutionArticlesValue.RESOLUTION_ARTICLES_ID, history: true, offset: 0, limit: 100 },
     )

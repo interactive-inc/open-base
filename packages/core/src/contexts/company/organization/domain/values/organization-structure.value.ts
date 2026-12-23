@@ -1,6 +1,6 @@
 import { parentMapHasCycle } from "@open-base/core/lib/utils"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
-import type { WorkforcePeriodVersion } from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+import type { WorkforcePeriodVersion } from "@open-base/core/company/organization/lib/workforce-schedule-periods"
 import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/lib/organization-invariant"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -204,15 +204,6 @@ export class OrganizationStructureValue {
           ]),
         ),
       ].sort(),
-    )
-  }
-
-  containsUnitForPeriod(
-    organizationUnitId: OrganizationUnitId,
-    period: WorkforcePeriodVersion,
-  ): boolean {
-    return new HalfOpenPeriod(period).isCoveredBy(
-      this.activePeriods.filter((unit) => unit.organizationUnitId === organizationUnitId),
     )
   }
 

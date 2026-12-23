@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import {
   type StartSystemProcedureTask,
   DecisionTaskService,
@@ -9,10 +9,10 @@ import {
   InvalidSystemWorkflowError,
 } from "@open-base/core/system/workflow/domain/errors"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
-import { createProposalId } from "@open-base/core/system/workflow/lib/cases/proposal-id"
-import type { SystemCaseReference } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import { createProposalId } from "@open-base/core/system/workflow/lib/proposal-id"
+import type { SystemCaseReference } from "@open-base/core/system/workflow/lib/system-case-reference"
 import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
-import { createSystemCaseId } from "@open-base/core/system/workflow/lib/cases/system-case"
+import { createSystemCaseId } from "@open-base/core/system/workflow/lib/system-case"
 import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/interface/ports/system-workflow-writer"
 
 const decisionTaskService = new DecisionTaskService()
@@ -31,8 +31,6 @@ type Props = Readonly<{
   firstTask: StartSystemProcedureTask
   subject?: SystemCaseReference
 }>
-
-export type StartSystemProcedureCommand = Props
 
 type StartedSystemProcedure = Readonly<{
   number: number

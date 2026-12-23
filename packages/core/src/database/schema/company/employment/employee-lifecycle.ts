@@ -4,7 +4,7 @@ import type {
   EmploymentId,
   PersonnelActionId,
 } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text, uniqueIndex, unique } from "drizzle-orm/sqlite-core"
 

@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { taxProfileRevisions as profiles } from "@open-base/core/database/schema/accounting/tax/taxes"
+import { taxProfileRevisions as profiles } from "@open-base/core/database/schema/accounting/tax"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{ id: string; revision: number }>

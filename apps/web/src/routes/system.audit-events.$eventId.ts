@@ -1,21 +1,21 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import { AuthorizeAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-audit-disclosure"
 import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
-import { auditReadFailure } from "@/lib/system/audit/audit-read-failure"
-import { systemAuditEventResponseSchema } from "@/lib/system/http/audit-disclosure-response-schemas"
+import { auditReadFailure } from "@/api/http/system/audit-read-failure"
+import { systemAuditEventResponseSchema } from "@/api/http/system/audit-disclosure-response-schemas"
 import {
   SystemAuditDisclosureHttpError,
   SystemAuditEventNotFoundError,
   SystemAuditUnavailableError,
   SystemForbiddenError,
-} from "@/lib/system/errors"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+} from "@/api/http/system/errors"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditEventQuery } from "@open-base/core/system/audit/interface/queries/system-audit-event-query"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

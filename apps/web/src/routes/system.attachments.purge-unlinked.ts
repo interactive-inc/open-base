@@ -1,10 +1,13 @@
-import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@open-base/core/system/attachment/lib/unlinked-attachment-retention"
+import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
+import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { PurgeUnlinkedAttachments } from "@open-base/core/system/attachment/application/purge-unlinked-attachments"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { SystemAttachmentPurgeUnavailableError, SystemForbiddenError } from "@/lib/system/errors"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import {
+  SystemAttachmentPurgeUnavailableError,
+  SystemForbiddenError,
+} from "@/api/http/system/errors"
+import { systemFactory } from "@/api/http/system/system-factory"
 
 /**
  * 紐づかないまま期限を過ぎた添付を掃除する。既存のバッチ同様、実行は HTTP から起こす
@@ -25,59 +28,18 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
     )
   }
 
-  const result = await (async () => {
-    const command = {
-      now: context.var.now(),
-    }
-
-    const threshold = new Date(command.now.getTime() - UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS)
-
-    const repository = new AttachmentAdapter(context)
-
-    const stale = await repository.listStaleUnlinked(threshold, 100, command.now)
-
-    if (stale instanceof Error) {
-      return stale
-    }
-
-    const attachmentObjectAdapter = new AttachmentObjectAdapter(context)
-    const store = attachmentObjectAdapter.forStorage(context)
-
-    let purgedCount = 0
-
-    for (const row of stale) {
-      const claimed = await repository.claimUnlinkedPurge(row.id, threshold, command.now)
-
-      if (claimed instanceof Error) {
-        return claimed
-      }
-      if (claimed === null) {
-        continue
-      }
-
-      const deleted = await store.delete(claimed.objectKey)
-
-      if (deleted instanceof Error) {
-        return deleted
-      }
-
-      const removed = await repository.deleteUnlinked(claimed.id)
-
-      if (removed instanceof Error) {
-        return removed
-      }
-
-      if (removed) {
-        purgedCount += 1
-      }
-    }
-
-    return { purgedCount }
-  })()
+  const purgeUnlinkedAttachments = new PurgeUnlinkedAttachments(context, {
+    attachments: new AttachmentAdapter(context),
+    objects: new AttachmentObjectAdapter(context),
+  })
+  const result = await purgeUnlinkedAttachments.execute({
+    storage: context.env,
+    now: context.var.now(),
+  })
 
   if (result instanceof Error) {
     throw new SystemAttachmentPurgeUnavailableError(result)
   }
 
-  return context.json({ purged_count: result.purgedCount }, 200)
+  return context.json({ purged_count: result.length }, 200)
 })

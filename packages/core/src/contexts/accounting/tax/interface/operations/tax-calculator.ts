@@ -1,9 +1,9 @@
 import { UnprocessableError } from "@open-base/core/lib/errors"
-import { InvoiceTaxCalculator } from "@open-base/core/accounting/tax/lib/consumption-tax/calculate-invoice-tax"
-import { TaxDeductionCalculator } from "@open-base/core/accounting/tax/lib/consumption-tax/determine-deduction"
-import { TaxRateResolver } from "@open-base/core/accounting/tax/lib/consumption-tax/resolve-tax-rate"
-import { taxLineRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-line-rules"
-import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-deduction-input-rules"
+import { InvoiceTaxCalculator } from "@open-base/core/accounting/tax/lib/calculate-invoice-tax"
+import { TaxDeductionCalculator } from "@open-base/core/accounting/tax/lib/determine-deduction"
+import { TaxRateResolver } from "@open-base/core/accounting/tax/lib/resolve-tax-rate"
+import { taxLineRules } from "@open-base/core/accounting/tax/lib/tax-line-rules"
+import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/tax-deduction-input-rules"
 
 /**
  * 請求と仕訳から使う税額の計算。DBを使わない純粋な計算で、入力を検証してから規則の版で計算する。

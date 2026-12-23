@@ -1,0 +1,19 @@
+import { describe, expect, test } from "vitest"
+import { EmailValue } from "@open-base/core/system/identity/domain/values/email.value"
+
+describe("EmailValue", () => {
+  test("前後空白を除去し小文字化する", () => {
+    const email = EmailValue.create("\t　YOU@Example.COM　\n")
+    expect(email instanceof EmailValue ? email.toString() : email).toBe("you@example.com")
+    expect(Object.isFrozen(email)).toBe(true)
+  })
+
+  test("途中の空白は正規化で消さない", () => {
+    expect(EmailValue.create("foo bar@example.com")).toBeInstanceOf(Error)
+  })
+
+  test("正規化した後にメールの形式を確かめる", () => {
+    expect(EmailValue.create("not-an-email")).toBeInstanceOf(Error)
+    expect(EmailValue.create("   ")).toBeInstanceOf(Error)
+  })
+})

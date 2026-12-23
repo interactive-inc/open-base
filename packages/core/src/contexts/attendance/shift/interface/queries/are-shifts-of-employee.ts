@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { shiftCatalogRevisions as shifts } from "@open-base/core/database/schema/attendance/shift/shifts"
+import { shiftCatalogRevisions as shifts } from "@open-base/core/database/schema/attendance/shift"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{

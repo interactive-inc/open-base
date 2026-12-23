@@ -1,18 +1,29 @@
+import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
+import { z } from "zod"
 import { UnavailableError } from "@open-base/core/lib/errors"
-import {
-  WhistleblowingEntryValue,
-  type WhistleblowingEntry,
-} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { whistleblowingEntries as entries } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+import { whistleblowingEntries as entries } from "@open-base/core/database/schema/compliance/whistleblowing"
 import type { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
 import type { WhistleblowingReportAccess } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { openRecord } from "@open-base/core/lib/crypto/open-record"
 import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+/** 保存する担当者の記録。暗号化した項目を開いた後の形。 */
+const entryRecordSchema = z.strictObject({
+  id: whistleblowingFieldsRules.id,
+  expected_revision: z.literal(0),
+  report_id: whistleblowingFieldsRules.id,
+  kind: z.enum(["investigation", "corrective_measure", "reporter_notice"]),
+  occurred_on: whistleblowingFieldsRules.date,
+  body: whistleblowingFieldsRules.asGiven(10000),
+  corrects_id: whistleblowingFieldsRules.id.nullable(),
+})
+
+type EntryRecord = z.infer<typeof entryRecordSchema>
 
 /** 平文で残す項目。通報者への通知の選び出し、訂正の結び付け、集計に使う。本文は暗号化する。 */
 const PLAIN = ["id", "expected_revision", "report_id", "kind", "occurred_on", "corrects_id"]
@@ -28,7 +39,7 @@ export class WhistleblowingEntryRepository {
   static async openEntry(
     contents: JsonSealer,
     row: Readonly<{ record_id: string; snapshot_json: string }>,
-  ): Promise<WhistleblowingEntry | Error> {
+  ): Promise<EntryRecord | Error> {
     const opened = await openRecord(
       contents,
       JSON.parse(row.snapshot_json),
@@ -39,7 +50,7 @@ export class WhistleblowingEntryRepository {
       return opened
     }
 
-    const parsed = WhistleblowingEntryValue.schema.safeParse(opened)
+    const parsed = entryRecordSchema.safeParse(opened)
 
     return parsed.success ? parsed.data : new Error("whistleblowing_entry_invalid")
   }
@@ -100,7 +111,7 @@ export class WhistleblowingEntryRepository {
     access: WhistleblowingReportAccess,
   ): Promise<
     | {
-        corrected: WhistleblowingEntry | undefined
+        corrected: EntryRecord | undefined
         alreadyCorrected: boolean
       }
     | UnavailableError

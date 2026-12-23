@@ -1,16 +1,12 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { isAuthorizationRejected } from "@open-base/core/system/authorization/interface/operations/utils"
-import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import { expect, test } from "vitest"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 
 async function fixture() {
-  const database = await createLocalD1Database({ schema: "" })
-  await execSql(database, readSchemaSql("system-core.sql"))
-  await execSql(database, readSchemaSql("system-integration.sql"))
-  await execSql(database, readSchemaSql("system-principal.sql"))
+  const database = await createLocalD1Database()
   await execSql(
     database,
     `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)

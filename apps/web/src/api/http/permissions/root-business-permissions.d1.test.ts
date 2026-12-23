@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 
 test("root role carries the opt-in business permissions so a sole admin can manage them", async () => {
   const database = await createLocalD1Database()

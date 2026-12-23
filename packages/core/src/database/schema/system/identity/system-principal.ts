@@ -104,9 +104,3 @@ export const systemStepUpGrants = sqliteTable(
     ),
   ],
 )
-
-export const systemPrincipalSchema = {
-  systemPrincipals,
-  systemMachineCredentials,
-  systemStepUpGrants,
-}

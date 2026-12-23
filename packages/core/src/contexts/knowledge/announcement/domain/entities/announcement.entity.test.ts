@@ -213,7 +213,7 @@ test("題名の制御文字と、対象の重複を拒否する", () => {
     { audience: { type: "organization_units", organization_unit_ids: [drafted.id, drafted.id] } },
     { audience: { type: "employees", employee_ids: [] } },
   ]) {
-    expect(AnnouncementChangeValue.schema.safeParse({ ...drafted, ...invalid }).success).toBe(false)
+    expect(() => Reflect.construct(AnnouncementChangeValue, [{ ...drafted, ...invalid }])).toThrow()
   }
 })
 

@@ -10,6 +10,17 @@ type Props = Readonly<{
   reason?: string | undefined
 }>
 
+const schema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.union([z.literal(0), z.literal(1)]),
+  recipient_id: z.uuid().lowercase(),
+  points: z.number().int().min(1).max(100),
+  message: z.string().trim().min(1).max(1000),
+  status: z.enum(["given", "cancelled"]),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(500).optional(),
+})
+
 export class RecognitionChangeValue {
   readonly id
   readonly expected_revision
@@ -20,7 +31,7 @@ export class RecognitionChangeValue {
   declare readonly reason?: Props["reason"]
 
   constructor(props: Props) {
-    const value = RecognitionChangeValue.schema.parse(props)
+    const value = schema.parse(props)
 
     this.id = value.id
     this.expected_revision = value.expected_revision
@@ -35,15 +46,4 @@ export class RecognitionChangeValue {
 
     Object.freeze(this)
   }
-
-  static readonly schema = z.strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: z.union([z.literal(0), z.literal(1)]),
-    recipient_id: z.uuid().lowercase(),
-    points: z.number().int().min(1).max(100),
-    message: z.string().trim().min(1).max(1000),
-    status: z.enum(["given", "cancelled"]),
-    /** 理由。省ける。書いたときは版に残す。 */
-    reason: z.string().trim().min(1).max(500).optional(),
-  })
 }

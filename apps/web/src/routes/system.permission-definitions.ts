@@ -1,8 +1,21 @@
 import { toEnabledPermissionEntries } from "@/api/http/permissions/to-enabled-permission-entries"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ForbiddenError, UnauthorizedError } from "@/lib/http/errors"
-import { zAppPermissionList } from "@/api/http/system/response-schemas"
+import { ForbiddenError, UnauthorizedError } from "@/lib/errors"
+import { z } from "zod"
+
+/** 権限カタログ 1 件のレスポンス。 */
+const zAppPermission = z.object({
+  key: z.string(),
+  description: z.string(),
+  category: z.string(),
+})
+
+/** 権限カタログ一覧のレスポンス。 */
+const zAppPermissionList = z.object({
+  data: z.array(zAppPermission),
+  total: z.number(),
+})
 
 // @authorization permission - 権限キーで判定する
 /**

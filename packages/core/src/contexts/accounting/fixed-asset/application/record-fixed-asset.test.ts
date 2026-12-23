@@ -14,7 +14,7 @@ import {
   FixedAssetEntity,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
 import type { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
-import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
+import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
 import {
   approvalFor,
   approver,

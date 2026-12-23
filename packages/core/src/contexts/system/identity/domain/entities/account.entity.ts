@@ -1,11 +1,8 @@
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import {
   type AccountStatus,
   accountStatusSchema,
-} from "@open-base/core/system/identity/lib/authentication/account-status"
+} from "@open-base/core/system/identity/lib/account-status"
 import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
@@ -96,10 +93,6 @@ export class AccountEntity {
     }
 
     return this.withStatus("locked", at)
-  }
-
-  invalidateSessions(at: Date): AccountEntity | InvalidAccountError {
-    return this.withSecurityChange(this.status, at)
   }
 
   private withStatus(status: AccountStatus, at: Date): AccountEntity | InvalidAccountError {

@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm"
 import {
   whistleblowingReporterMessages as messages,
   whistleblowingRequestKeys as keys,
-} from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+} from "@open-base/core/database/schema/compliance/whistleblowing"
 import { z } from "zod"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { WhistleblowingReportRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"

@@ -1,4 +1,3 @@
-import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import {
   CompanyAuthenticationRequiredError,
@@ -6,9 +5,9 @@ import {
   CompanyQueryInvalidError,
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization permission - employee:read または company:admin で従業員名簿を読む
@@ -33,7 +32,7 @@ export const GET = companyFactory.createHandlers(
     if (actor === undefined) {
       throw new CompanyAuthenticationRequiredError()
     }
-    if (!canReadCompanyResource(actor, "employee")) {
+    if (!actor.canReadResource("employee")) {
       throw new CompanyReadForbiddenError()
     }
     if (context.env.DB === undefined) {

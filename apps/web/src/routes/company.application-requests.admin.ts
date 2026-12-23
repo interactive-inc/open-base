@@ -3,21 +3,20 @@ import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { zValidator } from "@hono/zod-validator"
-import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
+import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
 import { zAppApplicationAdminList } from "@/api/http/company/response-schemas"
 import {
   DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
   MAX_LIST_OFFSET,
   toBoundedInt,
-} from "@/lib/http/to-bounded-int"
+} from "@/lib/to-bounded-int"
 import { z } from "zod"
 import { zEmployeeId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
-import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/lib/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/lib/to-application-status"
-import { toSystemStatuses } from "@/api/http/application-requests/lib/to-system-statuses"
-import { parseOptionalDate } from "@/api/http/application-requests/lib/parse-optional-date"
+import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
+import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
+import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
+import { toSystemStatuses } from "@/api/http/application-requests/to-system-statuses"
 
 // @authorization permission - application:read:all保持者だけに限定する
 export const GET = factory.createHandlers(
@@ -60,12 +59,12 @@ export const GET = factory.createHandlers(
     if (query.applicant_id !== undefined) {
       const resolved = await resolveSystemAccountIdsForEmployees(c, [query.applicant_id])
       if (resolved instanceof Error) {
-        throw new InternalError("failed to resolve application owner")
+        throw new InternalError("failed to resolve application owner", { cause: resolved })
       }
       creatorAccountIds = resolved
     }
-    const createdFrom = parseOptionalDate(query.from)
-    const createdTo = parseOptionalDate(query.to)
+    const createdFrom = new Date(query.from ?? "")
+    const createdTo = new Date(query.to ?? "")
     const result = await systemProposalQuery(c).list({
       creatorAccountIds,
       actorAccountId: null,
@@ -74,8 +73,9 @@ export const GET = factory.createHandlers(
         query.template_code === undefined || query.template_code === ""
           ? null
           : query.template_code,
-      createdFrom,
-      createdTo,
+      // 空値と読めない日時は、期間で絞らない。
+      createdFrom: Number.isFinite(createdFrom.getTime()) ? createdFrom : null,
+      createdTo: Number.isFinite(createdTo.getTime()) ? createdTo : null,
       includeCancelled: false,
       sort: query.sort === "created_at_asc" ? "created_at_asc" : "created_at_desc",
       limit,
@@ -83,14 +83,14 @@ export const GET = factory.createHandlers(
       at: new Date(c.env.NOW ?? Date.now()),
     })
     if (result instanceof Error) {
-      throw new InternalError("failed to list applications")
+      throw new InternalError("failed to list applications", { cause: result })
     }
     const participants = await resolveCompanyAccountParticipants(
       c,
       result.proposals.map((proposal) => proposal.createdByAccountId),
     )
     if (participants instanceof Error) {
-      throw new InternalError("failed to resolve application owners")
+      throw new InternalError("failed to resolve application owners", { cause: participants })
     }
     const participantByAccount = new Map(
       participants.map((participant) => [participant.accountId, participant]),

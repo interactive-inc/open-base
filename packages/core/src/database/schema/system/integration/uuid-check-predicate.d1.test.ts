@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 import { z } from "zod"
 import { uuidCheckPredicate } from "@open-base/core/database/schema/system/integration/uuid-check-predicate"
-import { type LocalD1, startLocalD1 } from "@system/test/local-d1/start-local-d1.test-support"
+import { type LocalD1, startLocalD1 } from "@tests/system/start-local-d1.test-support"
 
 /**
  * node:sqlite と D1 は同じ SQLite ではない。述語が D1 の CHECK として受理され、D1 上で

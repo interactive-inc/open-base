@@ -4,13 +4,13 @@ import { OrganizationChangeRepository } from "@open-base/core/company/organizati
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { describe, expect, test } from "vitest"
 import { toCompanyActorGrants } from "@/api/http/company/to-company-actor-grants"
-import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/organization/apply-organization-change"
-import { CreateAccountEmployeeLinks } from "@open-base/core/company/profile/application/account-employee-links/create-account-employee-links"
-import { CreateEmployees } from "@open-base/core/company/workforce/application/employees/create-employees"
+import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/apply-organization-change"
+import { CreateAccountEmployeeLinks } from "@open-base/core/company/profile/application/create-account-employee-links"
+import { CreateEmployees } from "@open-base/core/company/workforce/application/create-employees"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { toCompanyPersonnelSession } from "@/lib/company/operations/to-company-personnel-session"
+import { toCompanyPersonnelSession } from "@/api/http/company/to-company-personnel-session"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 
 const managerPermissions = [

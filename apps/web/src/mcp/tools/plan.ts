@@ -1,5 +1,4 @@
-import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
-import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
+import { planPhaseInputSchema, planReportInputSchema } from "@/api/http/work/plan-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
@@ -27,7 +26,7 @@ export function registerPlanTools(server: McpServer) {
   server.tool(
     "plan_phase_save",
     "Register, revise or cancel a phase or milestone of a client project only with explicit user intent. The project must be planned or active; completed and cancelled projects are read-only. Expected revision 0 registers it; its project, parent and kind never change afterwards. A milestone is a single day and cannot have children. A parent must be an active phase of the same project, and the tree is at most three levels deep. depends_on lists predecessor phases that finish before this one starts; newly added predecessors must be active phases of the same project, and any dependency cycle is rejected. A new assignee must be an active employee. Cancelling keeps the content, is final, and needs no active children; phases depending on it keep their records. To remove a phase entirely use plan_phase_delete. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: PlanPhaseChangeValue.schema },
+    { idempotency_key: z.uuid(), record: planPhaseInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -76,7 +75,7 @@ export function registerPlanTools(server: McpServer) {
   server.tool(
     "plan_report_save",
     "Record, correct or void the caller's daily work report on a phase only with explicit user intent. Only the phase's current assignee can record, for a day no later than today, and only one report per phase and day. Only the reporter can correct or void it; the day never changes. A correction may move the report to another active phase of the same project that the reporter is currently assigned to, if they have no other report on that phase and day. The project must be planned or active. minutes is a whole number of minutes and is not added to project effort. Voiding keeps the content and is final. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: PlanReportChangeValue.schema },
+    { idempotency_key: z.uuid(), record: planReportInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

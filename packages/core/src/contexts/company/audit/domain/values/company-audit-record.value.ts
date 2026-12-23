@@ -1,14 +1,11 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import type { SystemJsonValue } from "@open-base/core/system/audit/domain/values/audit/system-json-value.value"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import type { SystemJsonValue } from "@open-base/core/system/audit/domain/values/system-json-value.value"
 import {
   CompanyPayloadTooLargeError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { z } from "zod"
 
 export type AuditOutcome = z.infer<typeof CompanyAuditRecordValue.auditOutcomeSchema>

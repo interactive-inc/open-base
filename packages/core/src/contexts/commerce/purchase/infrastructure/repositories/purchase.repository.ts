@@ -1,17 +1,72 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase/purchases"
-import {
-  purchaseSnapshotSchema,
-  PurchaseEntity,
-  type PurchaseSnapshot,
-} from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
+import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase"
+import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
+import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
+import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering-input-rules"
+import { purchaseFields } from "@open-base/core/commerce/purchase/lib/purchase-fields"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { z } from "zod"
+
+/** 保存した購買の版。依頼の内容に、版ごとに導いた項目を足す。 */
+const snapshotSchema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().min(0).max(2147483646),
+    name: purchaseFields.text,
+    purpose: purchaseFields.note,
+    counterparty_id: z.uuid(),
+    counterparty_revision: z.number().int().min(1).max(2147483647),
+    counterparty_name: purchaseFields.text,
+    contract: z
+      .strictObject({ id: z.uuid(), revision: z.number().int().min(1).max(2147483647) })
+      .nullable(),
+    kind: z.enum(orderingInputRules.PURCHASE_KINDS),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    lines: z.array(purchaseFields.line).min(1).max(50),
+    total_minor: purchaseFields.money,
+    scale: purchaseFields.scale,
+    notice: purchaseFields.notice.nullable(),
+    receipts: z.array(purchaseFields.receipt).max(20),
+    inspections: z.array(purchaseFields.inspection).max(20),
+    nonconformities: z.array(purchaseFields.nonconformity).max(20),
+    negotiations: z.array(purchaseFields.negotiation).max(20),
+    payment: purchaseFields.payment.nullable(),
+    status: z.enum(["requested", "ordered", "received", "redo", "accepted", "cancelled"]),
+    change: purchaseFields.change,
+    reason: purchaseFields.note,
+    requested_by: z.uuid(),
+    approval: z
+      .strictObject({
+        application_number: z.number().int().positive(),
+        request_revision: z.number().int().positive(),
+        total_minor: z.number().int().nonnegative(),
+      })
+      .nullable(),
+    rule: z
+      .strictObject({
+        version: z.iso.date(),
+        subcontract_act: z.boolean(),
+        freelance_act: z.boolean(),
+        payment_limit_days: z.number().int().positive().nullable(),
+        required_items: z.array(z.enum(orderingInputRules.NOTICE_ITEMS)),
+      })
+      .nullable(),
+    payment_limit_on: z.iso.date().nullable(),
+    payment_deadline_on: z.iso.date().nullable(),
+    notice_digest: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .nullable(),
+  })
+  .refine(PurchaseChangeValue.isConsistent, "inconsistent purchase")
+
+type PurchaseSnapshot = z.infer<typeof snapshotSchema>
 
 const storage = { table: purchaseCatalogRevisions, target: "purchase" }
 const parse = (row: { snapshot_json: string }) =>
-  purchaseSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 export class PurchaseRepository {
   static revisionOf(entity: PurchaseEntity) {
@@ -79,7 +134,7 @@ export class PurchaseRepository {
       ])
 
       const command = PurchaseEntity.commandOf(
-        purchaseSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 }),
+        snapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 }),
       )
 
       return { ...row, approval_payload: PurchaseEntity.approvalPayload(command) }

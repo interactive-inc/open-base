@@ -8,7 +8,7 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import {
   type WhistleblowingStatus,
-  type WhistleblowingReportRevision,
+  type WhistleblowingReportRevisionValue,
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
 import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import { expect, test } from "vitest"
@@ -29,7 +29,7 @@ type WhistleblowingReportState = Readonly<{
   revision: number
 }>
 
-const revision: WhistleblowingReportRevision = {
+const revision: Readonly<WhistleblowingReportRevisionValue> = {
   id: reportId,
   expected_revision: 0,
   status: "investigating",
@@ -40,7 +40,7 @@ const revision: WhistleblowingReportRevision = {
 function fake(
   state: {
     current?: WhistleblowingReportState | null
-    replay?: { snapshot: WhistleblowingReportRevision; revision: number }
+    replay?: { snapshot: Readonly<WhistleblowingReportRevisionValue>; revision: number }
   } = {},
 ) {
   const saved: WhistleblowingReportRevisionEntity[] = []

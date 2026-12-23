@@ -1,4 +1,4 @@
-import { testDerivedId } from "@system/test/system-test-id.test-support"
+import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
 import { describe, expect, test } from "vitest"
 

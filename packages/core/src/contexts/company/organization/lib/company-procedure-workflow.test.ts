@@ -1,6 +1,5 @@
 import { expect, test } from "vitest"
 import {
-  parseCompanyProcedureWorkflow,
   zApplicationWorkflow,
   zWorkflowApproverSelector,
 } from "@open-base/core/company/organization/lib/company-procedure-workflow"
@@ -39,7 +38,6 @@ test.each([
       path: ["steps", 0, scenario.field, scenario.roleIndex, "type"],
     }),
   )
-  expect(parseCompanyProcedureWorkflow(workflow)).toBeInstanceOf(Error)
 
   const policy = CompanyProcedureDecisionValue.parse({
     schemaVersion: 1,
@@ -74,7 +72,7 @@ test.each([
 ])("accepts executable selectors in both candidate lists: %j", (input) => {
   const selector = zWorkflowApproverSelector.parse(input)
 
-  const workflow = parseCompanyProcedureWorkflow({
+  const workflow = zApplicationWorkflow.parse({
     version: 1,
     steps: [
       {
@@ -85,10 +83,6 @@ test.each([
       },
     ],
   })
-
-  if (workflow instanceof Error) {
-    throw workflow
-  }
 
   const policy = CompanyProcedureDecisionValue.create({ approverRoles: [], workflow })
 

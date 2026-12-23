@@ -1,17 +1,49 @@
-import {
-  ShareholderInspectionValue,
-  type ShareholderInspectionCommand,
-  type ShareholderInspectionStatus,
-} from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
+import { z } from "zod"
+import { shareholderFieldsRules } from "@open-base/core/governance/shareholder/lib/shareholder-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
-import { shareholderInspectionRevisions as inspections } from "@open-base/core/database/schema/governance/shareholder/shareholders"
+import { shareholderInspectionRevisions as inspections } from "@open-base/core/database/schema/governance/shareholder"
 import type { ShareholderInspectionEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-inspection.entity"
 
 const storage = { table: inspections, target: "shareholder_inspection" }
-const parse = (row: { snapshot_json: string }) =>
-  ShareholderInspectionValue.schema.parse(JSON.parse(row.snapshot_json))
+
+/** 閲覧と謄写の請求の行に保存する記録の形。保存済みの行を読むための約束。 */
+const recordSchema = z
+  .strictObject({
+    id: shareholderFieldsRules.id,
+    expected_revision: shareholderFieldsRules.revision,
+    requester: z.strictObject({
+      type: z.enum(["shareholder", "creditor", "other"]),
+      name: shareholderFieldsRules.asGiven(300),
+    }),
+    kinds: shareholderFieldsRules.distinct(z.enum(["inspection", "copy"]), 1, 2),
+    stated_reason: shareholderFieldsRules.text(3000),
+    received_on: shareholderFieldsRules.date,
+    status: z.enum(["received", "complied", "refused"]),
+    responded_on: shareholderFieldsRules.date.nullable(),
+    refusal_reason: z
+      .enum([
+        "purpose_other_than_rights",
+        "obstruction_or_common_interest",
+        "selling_information",
+        "sold_information_within_two_years",
+      ])
+      .nullable(),
+    note: shareholderFieldsRules.text(1000).nullable(),
+  })
+  .refine(
+    (value) => (value.status === "received") === (value.responded_on === null),
+    "a response has the responded date and a received request does not",
+  )
+  .refine(
+    (value) => (value.status === "refused") === (value.refusal_reason !== null),
+    "a refusal has one reason and other states have none",
+  )
+
+type ShareholderInspectionRecord = Readonly<z.infer<typeof recordSchema>>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class ShareholderInspectionRepository {
   constructor(private readonly c: Context) {}
@@ -23,7 +55,7 @@ export class ShareholderInspectionRepository {
   async list(
     query: Readonly<{
       id?: string
-      status?: ShareholderInspectionStatus
+      status?: ShareholderInspectionRecord["status"]
       history: boolean
       offset: number
       limit: number
@@ -36,7 +68,7 @@ export class ShareholderInspectionRepository {
     const filters: SQL[] =
       status === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.status') = ${status}`]
 
-    const rows = await this.c.var.revisions.read<ShareholderInspectionCommand>(
+    const rows = await this.c.var.revisions.read<ShareholderInspectionRecord>(
       {
         ...storage,
         target: personal ? "shareholder_inspection_personal" : storage.target,

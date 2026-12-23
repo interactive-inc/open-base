@@ -1,14 +1,60 @@
-import { DrivingManagerChangeValue } from "@open-base/core/safety/driving/domain/values/driving-manager-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { drivingManagerRevisions as records } from "@open-base/core/database/schema/safety/driving/driving"
+import { z } from "zod"
+import { drivingManagerRevisions as records } from "@open-base/core/database/schema/safety/driving"
 import type { DrivingManagerEntity } from "@open-base/core/safety/driving/domain/entities/driving-manager.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_manager" }
-const parse = (row: { snapshot_json: string }) =>
-  DrivingManagerChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(0).max(2147483646)
+
+const date = z.iso.date()
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+const reference = text(200)
+
+/** 保存した一つの版。 */
+const recordSchema = z
+  .strictObject({
+    id,
+    expected_revision: revision,
+    role: z.enum(["manager", "deputy"]),
+    employee_id: id,
+    home_base: text(200),
+    starts_on: date,
+    ends_on: date.nullable(),
+    appointment_notice: z
+      .strictObject({
+        notified_on: date,
+        reference,
+      })
+      .nullable(),
+    dismissal_notice: z
+      .strictObject({
+        notified_on: date,
+        reference,
+      })
+      .nullable(),
+    status: z.enum(["designated", "voided"]),
+    reason: text(1000).nullable(),
+  })
+  .refine((value) => value.ends_on === null || value.starts_on <= value.ends_on, {
+    message: "ends before start",
+    path: ["ends_on"],
+  })
+  .refine((value) => value.dismissal_notice === null || value.ends_on !== null, {
+    message: "dismissal notice without end",
+    path: ["dismissal_notice"],
+  })
+
+type DrivingManagerRecord = z.infer<typeof recordSchema>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 安全運転管理者と副安全運転管理者の選任の版。読んだ識別子と版をSystemの監査に残す。 */
 export class DrivingManagerRepository {
@@ -27,7 +73,7 @@ export class DrivingManagerRepository {
     const filter = query.employeeId
     const page = omitKeys(query, ["employeeId"])
 
-    return this.c.var.revisions.read<DrivingManagerChangeValue>(
+    return this.c.var.revisions.read<DrivingManagerRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

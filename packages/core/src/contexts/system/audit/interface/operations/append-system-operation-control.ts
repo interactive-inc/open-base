@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { SystemOperationControlRecord } from "@open-base/core/system/audit/domain/values/operation-control.value"
-import { SystemOperationControlRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-operation-control.repository"
+import { SystemOperationControlRepository } from "@open-base/core/system/audit/infrastructure/repositories/system-operation-control.repository"
 
 type Props = Readonly<{ record: SystemOperationControlRecord }>
 

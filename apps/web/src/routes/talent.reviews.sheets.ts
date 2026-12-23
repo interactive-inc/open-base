@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { ReviewInboxAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-inbox.adapter"
 import { factory } from "@/api/http/factory"
@@ -8,12 +8,12 @@ import { CreateReviewSheet } from "@open-base/core/talent/review/application/cre
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
-import { reviewContext } from "@/lib/review/http/review-context"
-import { reviewCommand } from "@/lib/review/http/review-command"
+import { reviewContext } from "@/api/http/talent/review-context"
+import { reviewCommand } from "@/api/http/talent/review-command"
 import {
   reviewPaginationSchema,
   createReviewSheetSchema,
-} from "@/lib/review/http/review-input.schema"
+} from "@/api/http/talent/review-input.schema"
 
 // @authorization owner - 通常は本人だけを一覧し、全社の閲覧には別の権限を要求する
 export const GET = factory.createHandlers(

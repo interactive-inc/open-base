@@ -1,9 +1,9 @@
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/identity-subject"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/iam-role"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
 
 const schema = z

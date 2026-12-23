@@ -4,7 +4,7 @@ import {
   privacyProvisionRevisions as provisions,
   privacyRequestActions as actions,
   privacyRequestRevisions as requests,
-} from "@open-base/core/database/schema/compliance/privacy/privacy"
+} from "@open-base/core/database/schema/compliance/privacy"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 const counterparty = {

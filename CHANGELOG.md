@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 互換性のない変更。Core の業務のフォルダを種類までにし、話題ごとのフォルダをなくした。`accounting/tax/lib/consumption-tax/tax-rate.rule` は `accounting/tax/lib/tax-rate.rule`、`system/attachment/application/attachments/*` は `system/attachment/application/*` のように、間の一段を外した経路で読み込む。表の定義は、所有者のファイルが一つなら `database/schema/<分類>/<所有者>` になる（`.docs/decisions/018-flat-folders-and-no-unused-code.md`）。
+- 互換性のない変更。どこからも呼ばれない処理を Core とAPIの部品からなくした。旧いセッション、端末とブラウザのサインインのコード、TOTP、自前のOIDCの発行、MCPの許可、招待、操作の受領記録、記録を新しく保全する処理と撤去・凍結が対象で、表とデータは変えない。使えるAPIとMCPは変わらない。
+- 互換性のない変更。値オブジェクトの引数の型の別名（`WhistleblowingExclusion` など）と、クラスの `schema` の公開をやめた。HTTPとMCPの入力の形は `apps/web/src/api/http/<分類>`、保存の形は各 Repository が持つ。受け付ける入力と保存の内容は変わらない。
+- 従業員の登録（`HireEmployee`）、人事変更の申請（`CreatePersonnelActionRequest`）、組織と人事の照会、パスキーの登録、配送の状態の変更、未接続の添付の削除を、HTTPの部品から Core へ移した。Core だけを使う導入先からも同じ処理を呼べる。URLと入力は変わらない。
+- APIが500で終わるときの記録に、元の原因を残すようにした。これまでは `failed to list delegations` のような説明だけが残っていた。
 - 互換性のない変更。CLIを、サインイン（`login`、`whoami`、`step-up`）、初期化（`bootstrap`）、アカウント（`accounts`）、従業員（`employees` の `search`、`show`、`register`、`update`、`state`、`timeline`）だけに絞った。ほかのコマンドは全てなくした。業務の操作はAPIかMCPを使う。APIとMCPは変わらない（`.docs/decisions/017-cli-manages-accounts-and-employees.md`）。
 - 在庫、社用車、安全運転、安全衛生の委員会、労働災害、健康の記録に、APIとMCPの入口を付けた。機能のキーは `inventory`、`vehicle`、`driving`、`committee`、`accident`、`health` で、`ENABLED_OPT_IN_APPS` に足すと使える。`0072_business_entry_permissions.sql` が `company:root` に権限を付ける。酒気帯びの確認は、選任中の安全運転管理者と新しい権限 `driving:read:all` を持つ人のほかには本人の分だけを返す。健康の記録の読み書きと担当者の指定は人の本人に限り、MCPには指定の参照だけを出す。担当者を指定するには `HEALTH_DESIGNATION_APPROVAL_PROCEDURE` を設定する。
 - 互換性のない変更。Core の `RecordInventoryItem` は `isProductRevisionRegistered`、`RecordInventoryMovement` は `isPurchaseReceived` と `isOrderConfirmed` を `Deps` に受け取り、参照先が無いか使えなければ409で断る。棚卸は数えている途中の版を先に残さないと確定できず、最初の版での確定は `inventory_stocktake_first_revision_invalid`（409）で断る。在庫の問い合わせの入力の形は Core から外した。

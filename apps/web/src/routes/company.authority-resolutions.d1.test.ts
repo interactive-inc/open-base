@@ -1,26 +1,20 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
 import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { CompanyHTTPException } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
+import { CompanyHTTPException } from "@/api/http/company/errors"
+import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { POST } from "@/routes/company.authority-resolutions"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-const systemSql = readSchemaSql("system-core.sql")
-const companySql = readSchemaSql("company.sql")
-const principalSql = ["system-integration.sql", "system-principal.sql"]
-  .map((name) => readSchemaSql(`${name}`))
-  .join("\n")
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
 const asOf = CalendarDateValue.restore("2026-01-01")
 const accountIds = {
@@ -35,9 +29,7 @@ const responsibilityId = companyId.generateCompanyId("responsibility", "approve"
 
 describe("Company authority resolution HTTP", () => {
   test("候補取得と期間照合の間の変更は409で拒否し、同じ照会を再試行できる", async () => {
-    const database = await createLocalD1Database({
-      schema: `${systemSql}\n${principalSql}\n${companySql}`,
-    })
+    const database = await createUnregisteredCompanyDatabase()
     await seed(database)
     const pending = new Set(["change"])
     const concurrent = new Proxy(database, {
@@ -107,9 +99,7 @@ describe("Company authority resolution HTTP", () => {
   })
 
   test("公開Account対応が期間台帳に接続していなければ承認候補を返さない", async () => {
-    const database = await createLocalD1Database({
-      schema: `${systemSql}\n${principalSql}\n${companySql}`,
-    })
+    const database = await createUnregisteredCompanyDatabase()
     await seed(database)
     await execSql(database, "DROP TRIGGER company_account_employee_resource_bindings_delete_guard")
     await execSql(
@@ -143,9 +133,7 @@ describe("Company authority resolution HTTP", () => {
     { kind: "human", accountCreatedAt: 1, principalCreatedAt: 4102444800000 },
     { kind: "human", accountCreatedAt: 4102444800000, principalCreatedAt: 4102444800000 },
   ])("人間でない主体・未登録・判定後に作られる主体を承認候補へ含めない: %s", async (principal) => {
-    const database = await createLocalD1Database({
-      schema: `${systemSql}\n${principalSql}\n${companySql}`,
-    })
+    const database = await createUnregisteredCompanyDatabase()
     await seed(database, principal)
     const response = await createApp().request(
       "/company/authority-resolutions",
@@ -168,9 +156,7 @@ describe("Company authority resolution HTTP", () => {
   })
 
   test("Company責務をliveなSystem Accountへ解決し、DB障害は候補なしへ畳まない", async () => {
-    const database = await createLocalD1Database({
-      schema: `${systemSql}\n${principalSql}\n${companySql}`,
-    })
+    const database = await createUnregisteredCompanyDatabase()
     await seed(database)
     const app = createApp()
     let requestDatabase = database

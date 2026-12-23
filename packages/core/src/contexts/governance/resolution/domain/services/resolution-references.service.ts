@@ -1,8 +1,6 @@
+import { writtenResolutionContentRules } from "@open-base/core/governance/resolution/lib/written-resolution-content-rules"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import {
-  WrittenResolutionValue,
-  type WrittenResolutionCommand,
-} from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
+import { type WrittenResolutionValue } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
 import {
   type FrozenReferences,
   type FrozenOfficer,
@@ -136,7 +134,7 @@ export class ResolutionReferencesService {
   }
 
   /** 提案から、版を固定する相手を取り出す。提案した人は `PROPOSER_REFERENCE_ID` で指す。 */
-  writtenReferences(command: WrittenResolutionCommand): ResolutionReferences {
+  writtenReferences(command: WrittenResolutionValue): ResolutionReferences {
     return {
       officers: [
         ...command.targets.flatMap((target) =>
@@ -152,7 +150,7 @@ export class ResolutionReferencesService {
         ...(command.proposer.kind === "director"
           ? [
               {
-                attendee_id: WrittenResolutionValue.PROPOSER_REFERENCE_ID,
+                attendee_id: writtenResolutionContentRules.PROPOSER_REFERENCE_ID,
                 officer_id: command.proposer.officer_id,
                 kind: "director" as const,
               },
@@ -168,7 +166,7 @@ export class ResolutionReferencesService {
         ...(command.proposer.kind === "shareholder"
           ? [
               {
-                attendee_id: WrittenResolutionValue.PROPOSER_REFERENCE_ID,
+                attendee_id: writtenResolutionContentRules.PROPOSER_REFERENCE_ID,
                 shareholder_id: command.proposer.shareholder_id,
               },
             ]

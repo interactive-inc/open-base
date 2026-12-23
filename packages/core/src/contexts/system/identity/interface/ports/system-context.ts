@@ -1,6 +1,6 @@
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
-import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/authentication/access-token-claims"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
+import type { AccessTokenClaims } from "@open-base/core/system/identity/lib/access-token-claims"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
 export type SystemAuthorizationContext = Readonly<{
   var: Readonly<{

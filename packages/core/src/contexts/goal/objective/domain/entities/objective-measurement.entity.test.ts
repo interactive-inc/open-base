@@ -1,5 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { type ObjectiveMeasurementCommand } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
+import { type ObjectiveMeasurementValue } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 import { expect, test } from "vitest"
 import { ObjectiveMeasurementEntity } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import type { ObjectiveIndicatorSnapshot } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
@@ -18,7 +18,7 @@ const indicator: ObjectiveIndicatorSnapshot = {
   reason: "Narrowed",
   status: "active",
 }
-const recorded: ObjectiveMeasurementCommand = {
+const recorded: Readonly<ObjectiveMeasurementValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   indicator_id: indicator.id,

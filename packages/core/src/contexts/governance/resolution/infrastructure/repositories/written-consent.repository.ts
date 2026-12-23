@@ -1,16 +1,31 @@
-import { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
+import { z } from "zod"
+import { resolutionFieldsRules } from "@open-base/core/governance/resolution/lib/resolution-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { asc, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { resolutionWrittenConsents as consents } from "@open-base/core/database/schema/governance/resolution/resolutions"
+import { resolutionWrittenConsents as consents } from "@open-base/core/database/schema/governance/resolution"
 import type { WrittenConsentEntity } from "@open-base/core/governance/resolution/domain/entities/written-consent.entity"
 import type { StoredWrittenConsent } from "@open-base/core/governance/resolution/lib/written-resolution-state-rules"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: consents, target: "resolution_consent" }
-const parse = (row: { snapshot_json: string }) =>
-  WrittenConsentValue.schema.parse(JSON.parse(row.snapshot_json))
+
+/** 決議の省略への意思表示の行に保存する記録の形。保存済みの行を読むための約束。 */
+const recordSchema = z.strictObject({
+  id: resolutionFieldsRules.id,
+  expected_revision: z.literal(0),
+  written_resolution_id: resolutionFieldsRules.id,
+  proposal_revision: z.number().int().min(1).max(2147483647),
+  target_id: resolutionFieldsRules.id,
+  kind: z.enum(["consent", "objection"]),
+  declared_at: resolutionFieldsRules.instant,
+  form: z.enum(["paper", "electronic"]),
+  document: resolutionFieldsRules.resolutionAttachmentSchema.nullable(),
+  note: resolutionFieldsRules.text(1000).nullable(),
+})
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一つの提案の意思表示の上限。対象者と監査役の数を超えない。 */
 const LIMIT = 1200

@@ -1,16 +1,16 @@
-import { CreatePersonnelActionRequest } from "@/lib/company/operations/create-personnel-action-request"
-import { ListPersonnelActionRequests } from "@/api/http/personnel-action-requests/list-personnel-action-requests"
+import { openPersonnelActionRequestCreation } from "@/api/http/company/open-personnel-action-request-creation"
+import { ReadPersonnelActionRequests } from "@open-base/core/company/personnel/interface/queries/read-personnel-action-requests"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { BadRequestError, UnauthorizedError } from "@/lib/http/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { BadRequestError, UnauthorizedError } from "@/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import {
   resolvePersonnelActionInput,
   wirePersonnelActionInputSchema,
-} from "@/lib/company/operations/resolve-personnel-action-input"
-import { toHttpException as toCompanyHttpException } from "@/lib/company/operations/to-http-exception"
+} from "@/api/http/company/resolve-personnel-action-input"
+import { toHttpException as toCompanyHttpException } from "@/api/http/company/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -38,14 +38,12 @@ export const GET = factory.createHandlers(
       throw new UnauthorizedError()
     }
     const query = context.req.valid("query")
-    const listPersonnelActionRequests = new ListPersonnelActionRequests(context)
-    const requests = await listPersonnelActionRequests.execute({
+    const readPersonnelActionRequests = new ReadPersonnelActionRequests(context)
+    const requests = await readPersonnelActionRequests.execute({
       session,
-      filters: {
-        targetEmployeeCode: query.target_employee_code,
-        status: query.status,
-        limit: query.limit,
-      },
+      targetEmployeeCode: query.target_employee_code,
+      status: query.status,
+      limit: query.limit,
     })
     if (requests instanceof ApplicationError) {
       throw toHttpException(requests)
@@ -97,10 +95,12 @@ export const POST = factory.createHandlers(
     if (input instanceof CompanyOperationError) {
       throw toCompanyHttpException(input)
     }
-    const createPersonnelActionRequest = CreatePersonnelActionRequest.create(context)
+    const createPersonnelActionRequest = openPersonnelActionRequestCreation(context)
     const result = await createPersonnelActionRequest.execute({
+      session,
+      auditContext: context.var.auditContext,
       idempotencyKey,
-      ...input,
+      action: input,
       baseCompanyRevision: body.base_company_revision,
       baseEmployeeRevision: body.base_employee_revision,
       baseOrganizationRevision: body.base_organization_revision,

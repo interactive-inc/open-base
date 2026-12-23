@@ -8,31 +8,41 @@ packages/core/src/contexts/<分類>/<context>/
     entities/      識別子を持つ対象とその状態遷移
     values/        金額や承認対象の内容など、値で区別するもの
     services/      予実比較など、複数の対象にまたがる業務判断と計算
-  application/
+  application/     状態を変えるユースケース
   infrastructure/
-  interface/       他のcontextに公開する操作
+    repositories/  Entityの保存
+    adapters/      照会、外部通信、通知など
+    lib/           上の二つが共有するSQLの断片
+  interface/       他のcontextに公開する本体
+    queries/
+    operations/
+    ports/         SystemとCompanyだけが使う型の接続点
+  lib/             DBもHTTPも使わない計算、規則、語彙
   permissions.ts   業務アプリの技術権限のキーと説明
   test/            テスト用データ、偽物、テスト専用の補助処理
 
+packages/core/src/database/schema/<分類>/<context>.ts
 apps/web/src/routes/<分類>.<resource>.$name.ts
-apps/web/src/lib/<context>/
-  test/
+apps/web/src/api/http/<話題>/
+apps/web/tests/<話題>/
 ```
 
+フォルダはここに書いた階層までにする。種類はフォルダで、話題はファイル名で表す。話題ごとのフォルダを足すと、ファイルが一つだけのフォルダが増え、置き場所の判断も人によって変わる。表の定義が複数のファイルに分かれる所有者だけは、`schema/<分類>/<context>/` に並べる。
+
 - `domain/values` と `domain/services` は、実装を公開する場合は1ファイル1クラスにする。型だけの定義は必要な型を公開する。値とサービスから別のサービスを読み込まない。共通の計算や規則は、それを所有する業務の `lib` に分ける。
-- 税率や報告期限などの規則は、適用する計算、入力値、直接のテストとともに 各contextの `lib` の業務別ディレクトリで管理する。
+- 税率や報告期限などの規則は、適用する計算、入力値、直接のテストとともに各contextの `lib` で管理する。
 - 公開操作と照会は `interface` のクラスで実装する。データ変換は利用箇所に近い `utils.ts` に置き、同じ場所の `utils.test.ts` で直接検証する。
-- 業務アプリの権限キーと説明は各context直下の `permissions.ts` にまとめ、Webで一覧にまとめる。SystemとCompanyが自身の認可や属性の書き込みの判定に使う権限定義は、`system/authorization/lib/access` と `company/workforce/lib/iam` に置く。
+- 業務アプリの権限キーと説明は各context直下の `permissions.ts` にまとめ、Webで一覧にまとめる。SystemとCompanyが自身の認可や属性の書き込みの判定に使う権限定義は、`system/authorization/lib` と `company/workforce/lib` に置く。
 - `system` 内の各所有者は他の分類へ依存しない。
 - `company` が他の分類から参照できるのは `system` だけ。分類内の業務判断は登録された依存順序を守る。
 - 業務コンテキストは `system`、`company` と、登録した順番で下に並ぶ業務の公開操作を直接利用できる。逆向きには依存しない。規則は `contexts/README.md` に従う。
-- 在籍と権限の照合はCompanyの `AuthorizeEmployedActor` がSystemの認可とCompanyの名簿で行う。HTTPでは `c.var.requireEmployedActor` から操作ごとに呼び出す。認可結果や複数の業務処理をまとめた `prepare*Actor` を作らない。
+- 在籍と権限の照合はCompanyの `EmployedActorAuthorization` がSystemの認可とCompanyの名簿で行う。HTTPでは `c.var.requireEmployedActor` から操作ごとに呼び出す。認可結果や複数の業務処理をまとめた `prepare*Actor` を作らない。
 - 業務規則は所有者のドメイン、処理の順序と依存先の呼び出しはアプリケーションに置く。SystemとCompanyは公開操作を通じて一方向に利用する。
 - 複数コンテキストの合成は `apps/web/src/api`、HTTP の入口は `apps/web/src/routes` が担い、コンテキストから API root へ逆依存しない。
 - `src/lib` はコンテキスト、API、DBに依存しない中立な共通処理だけを持つ。
 - Interface は Hono、Infrastructure は Drizzle・D1などの実装技術を利用してよい。
-- SQLはDrizzleのschemaの表と列から組み、`@/lib/d1/to-d1-statement` でD1の文に変えて `db.batch` に並べる。新しく書くSQLと触れたSQLは文字列で書かない（`.docs/decisions/005-drizzle-built-d1-statements.md`）。
-- Infrastructure 直下は `repositories/`、`adapters/` と必要な `errors.ts` に限定する。物理定義は `database/schema/<分類>/<所有者>` に、関連は `database/relations` に置く。Domain と Application はこれらに依存しない。
+- SQLはDrizzleのschemaの表と列から組み、`@open-base/core/lib/d1/to-d1-statement` でD1の文に変えて `db.batch` に並べる。新しく書くSQLと触れたSQLは文字列で書かない（`.docs/decisions/005-drizzle-built-d1-statements.md`）。
+- Infrastructure 直下は `repositories/`、`adapters/`、`lib/` と必要な `errors.ts` に限定する。物理定義は `database/schema/<分類>/<所有者>` に、関連は `database/relations` に置く。Domain と Application はこれらに依存しない。
 - `*.repository.ts` は集約ルートまたは Entity の永続化を担う、ファイル名と一致した単一の `XxxRepository` class だけに使う。照会、外部通信、通知、base64変換などは `adapters/` の単一 `XxxAdapter` class にする。
 - テスト専用の補助ファイル（`.test-support.ts`）は利用する層の数によらず各contextの `test/` に置く。単体テストは対象の隣に置く。
 - Entity と値オブジェクトのコンストラクタは同じファイルに定義した `props: Props` 一つを受け取り、呼び出し側は項目名を指定する。業務上の各項目を独立した readonly プロパティで保持する。入力命令や保存用のレコードを丸ごと保持しない。保存形式への変換は永続化側が担う。
@@ -47,12 +57,11 @@ apps/web/src/lib/<context>/
 - 業務時刻（`now`）、認証の有効期限判定などに使う実時刻（`wallTime`）、UUID 生成（`uuid`）、DB 接続など共通の技術部品はリクエスト開始時に `c.var` に用意し、同じ実行環境を渡す。台帳の操作には認可済みの主体と監査を設定した `c.var.revisions` を使う。
 - ユースケースごとに必要な Repository と Adapter を `Deps` にまとめる。Repository は `incidentsRepository: IncidentRepository` のように実体の型を直接指定し、操作の型を再定義したり `Pick` で切り出したりしない。Application から Infrastructure の Repository と Adapter への参照は `import type` に限る。組み立ては HTTP やバッチの入口が行う。業務判断のテストは Repository の操作を差し替え、DBなしで検証する。fakeは D1、Drizzle、SQLのAPIを模倣せず、Repositoryのmethodが返す Domain model と失敗だけを返す。SQLの意味（upsert、条件付き更新、制約、transaction）は Repository の `*.d1.test.ts` でローカルD1に対して検証する。
 - 型のためだけの `contracts` 層は作らず、型の所有レイヤーから `import type` する。
-- `lib` は利用する最小のresourceまで下げる。`interface/lib`、`application/lib`、`http/utils`のようにlayer全体を覆う汎用bucketは作らない。
-- context直下の各libraryはresource直下に`README.md`と直接テストを持ち、責務、対象外、公開入口、検証方法を固定する。配置だけを`lib`へ変えず、純粋な入力と出力、独立した変更理由、consumerが必要とする最小の公開面を維持する。
+- 業務の `lib` は純粋な入力と出力に限り、application、infrastructure、interface を読まない。責務はファイルの先頭のコメントに書く。
 - 失敗の符号は一つの型だけで返す。操作の対象が無ければ `NotFoundError("asset_not_found")`、参照先が無いか使えなければ `ConflictError("asset_unavailable")` とする。下の処理の失敗は符号の文字列ではなく `instanceof` で見分ける。`scripts/web/check-code-structure.ts` が検査する。
 - Error classと失敗型は所有単位の`errors.ts`にまとめる。`errors/`、`*.error.ts`、`*.errors.ts`は作らず、別ファイルからre-exportしない。
 - re-exportは禁止する。利用側は定義元を直接importする。
-- 単一層のテストは実装の隣、複数層を横断するテストはcontext直下の単数形 `test/` に置く。複数形 `tests/` は作らない。
+- 単一層のテストは実装の隣、複数層を横断するテストはcontext直下の `test/` に置く。HTTPを通すテストは `apps/web/tests/<話題>/` か、対象のrouteの隣に置く。
 
 削除時は公開操作の利用者、外部キー、履歴の保存、移行手順とAPI登録を確認する。別の所有者のテーブルへの更新は、`database/statements/<分類>/<所有者>` が準備する文を利用する。文の準備から実行や業務ロジックに逆依存しない。
 
@@ -79,7 +88,7 @@ apps/web/src/lib/<context>/
 - `safety/health` は健康診断、面接指導、ストレスチェックの記録、健康の情報の担当者の指定、閲覧の記録、保存期間を過ぎた記録の消去を所有する。担当者の在籍と指定の承認は合成側がCompanyとSystemの公開操作で確かめて渡し、勤務の記録は識別子だけで指して勤怠を読まない。`safety/committee` は衛生委員会と安全委員会の構成と議事の記録、`safety/accident` は労働災害と労働者死傷病報告の提出の記録を所有する。
 - `asset/vehicle` は社用車の台帳の版を所有する。他のcontextへは `interface/queries/is-vehicle-registered` で車両が台帳にあるかだけを答える。`safety/driving` は安全運転管理者と副安全運転管理者の選任、アルコール検知器と点検、酒気帯びの有無の確認、運転の日誌の版を所有する。従業員は入口がCompanyの名簿を読んで渡し、車両は社用車の公開操作で保存の前に確かめる。車両を消すときは、`safety/driving` の `interface/queries/is-vehicle-referenced-by-driving` を入口が読んで渡し、運転の記録が指す車両は消さない。
 - `asset/license` はソフトウェアの契約の席数と、従業員への割当と回収の版を所有する。担当者と割り当てる従業員の在籍は入口がCompanyの名簿を読んで渡し、参照する契約は契約の台帳の公開操作で保存の前に確かめる。契約と割当は危険度の低い記録として全ての版ごと消せ、割当が指す契約はtriggerが消さない。
-- `commerce/inventory` は在庫の品目と置き場の版、入出庫、棚卸の版を所有する。品目が指す商品、入庫が指す購買、出庫が指す受注は、入口を作るときに各所有者の公開操作で保存の前に確かめる。他のcontextへは `interface/queries/read-on-hand-quantities` で数量だけを渡す。
+- `commerce/inventory` は在庫の品目と置き場の版、入出庫、棚卸の版を所有する。品目が指す商品、入庫が指す購買、出庫が指す受注は、入口を作るときに各所有者の公開操作で保存の前に確かめる。他のcontextへは `interface/queries/is-offering-referenced-by-inventory` で、品目のどれかの版が商品を指しているかだけを答える。
 - `commerce/target` は期間の営業目標、段階ごとの確度、見込みの写しの版を所有する。見込みは商談の `interface/queries/read-forecast-opportunities`、実績は受注の `interface/queries/read-confirmed-order-totals` を直接呼び、見通しはドメインの純粋な関数で計算する。対象の組織と担当者、責任者、閲覧者はCompanyの公開操作、会社目標は目標の公開操作で確かめる。
 - `goal/objective` は会社と組織の目標、指標の定義と目標値、実績値の版と閲覧の範囲を所有する。担当の組織、責任者、閲覧者、読む人の主務の組織はCompanyの公開操作を合成側が呼んで渡す。他のcontextは、参照する目標が見えるかを `interface/queries/is-objective-visible` で保存の前に確かめる。目標を消すときは、案件と営業目標のどれかの版が指しているかを入口が読んで渡し、指していれば断る。
 - `knowledge/announcement` は社内告知の版、掲載した日に固定した対象者、確認と未確認の人に知らせた記録を所有する。告知のドメインが通知対象を決める。Companyの名簿とアカウント対応を読み、Systemの通知を掲載と同じバッチに並べる。

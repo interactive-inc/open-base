@@ -2,14 +2,8 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 import { expect, test } from "vitest"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  PurchaseEntity,
-  type PurchaseSnapshot,
-} from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
-import {
-  type PurchaseCommand,
-  PurchaseChangeValue,
-} from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
+import { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
+import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 import {
   approvalFor,
   approver,
@@ -18,6 +12,9 @@ import {
   requested,
   requester,
 } from "@open-base/core/commerce/purchase/test/purchase-command.test-support"
+import { ZodError } from "zod"
+
+type PurchaseSnapshot = ReturnType<typeof PurchaseRepository.revisionOf>
 
 function expectFailure(
   result: unknown,
@@ -32,7 +29,7 @@ const digest = "d".repeat(64)
 
 function change(
   previous: PurchaseSnapshot | null,
-  command: PurchaseCommand,
+  command: PurchaseChangeValue,
   approval: ApprovedSubmission | null = null,
   accountId = requester,
 ) {
@@ -45,7 +42,7 @@ function change(
 
 function apply(
   previous: PurchaseSnapshot | null,
-  command: PurchaseCommand,
+  command: PurchaseChangeValue,
   approval: ApprovedSubmission | null = null,
 ) {
   const result = change(previous, command, approval, previous ? approver : requester)
@@ -55,7 +52,10 @@ function apply(
   return PurchaseRepository.revisionOf(result)
 }
 
-function next(previous: PurchaseSnapshot, patch: Partial<PurchaseCommand>): PurchaseCommand {
+function next(
+  previous: PurchaseSnapshot,
+  patch: Partial<PurchaseChangeValue>,
+): PurchaseChangeValue {
   return {
     ...PurchaseEntity.commandOf(previous),
     expected_revision: previous.expected_revision + 1,
@@ -164,17 +164,19 @@ test("明示事項は値か未定の理由と予定の日が要り、手形は�
   }
   expect(typeof change(request, pending, approval)).toBe("object")
   expect(
-    PurchaseChangeValue.schema.safeParse({
-      ...ordered(),
-      notice: { ...notice, payment_method: "promissory_note" },
-    }).success,
-  ).toBe(false)
+    () =>
+      new PurchaseChangeValue({
+        ...ordered(),
+        notice: { ...notice, payment_method: "promissory_note" },
+      } as unknown as PurchaseChangeValue),
+  ).toThrow(ZodError)
   expect(
-    PurchaseChangeValue.schema.safeParse({
-      ...pending,
-      notice: { ...pending.notice, delivery_place: "Office" },
-    }).success,
-  ).toBe(false)
+    () =>
+      new PurchaseChangeValue({
+        ...pending,
+        notice: { ...pending.notice, delivery_place: "Office" },
+      }),
+  ).toThrow(ZodError)
   expectFailure(
     change(request, { ...ordered(), notice: { ...notice, ordered_on: "2025-12-31" } }),
     ConflictError,
@@ -286,14 +288,15 @@ test("検査で不合格ならやり直しになり、上限は最初の受領�
   )
   const rejected = { inspected_on: "2026-06-12", result: "rejected" as const, note: "Broken" }
   expect(
-    PurchaseChangeValue.schema.safeParse(
-      next(received, {
-        change: { type: "inspected" },
-        status: "redo",
-        inspections: [{ ...rejected, note: null }],
-      }),
-    ).success,
-  ).toBe(false)
+    () =>
+      new PurchaseChangeValue(
+        next(received, {
+          change: { type: "inspected" },
+          status: "redo",
+          inspections: [{ ...rejected, note: null }],
+        }),
+      ),
+  ).toThrow(ZodError)
   const redo = apply(
     received,
     next(received, { change: { type: "inspected" }, status: "redo", inspections: [rejected] }),
@@ -358,10 +361,11 @@ test("価格の協議は申し出と応答を順に記録し、支払いの事�
     next(order, { change: { type: "negotiation_requested" }, negotiations: [open] }),
   )
   expect(
-    PurchaseChangeValue.schema.safeParse(
-      next(asked, { change: { type: "negotiation_requested" }, negotiations: [open, open] }),
-    ).success,
-  ).toBe(false)
+    () =>
+      new PurchaseChangeValue(
+        next(asked, { change: { type: "negotiation_requested" }, negotiations: [open, open] }),
+      ),
+  ).toThrow(ZodError)
   const answer = {
     ...request,
     responded_on: "2026-06-08",

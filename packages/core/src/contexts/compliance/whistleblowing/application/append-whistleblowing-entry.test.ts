@@ -7,7 +7,7 @@ import {
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
-import { type WhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
+import { type WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
 import {
   handlerOf,
   testSealer,
@@ -23,9 +23,9 @@ import {
 function fake(
   state: {
     found?: boolean
-    existing?: WhistleblowingEntry
-    replay?: { snapshot: WhistleblowingEntry; revision: number }
-    corrected?: WhistleblowingEntry
+    existing?: Readonly<WhistleblowingEntryValue>
+    replay?: { snapshot: Readonly<WhistleblowingEntryValue>; revision: number }
+    corrected?: Readonly<WhistleblowingEntryValue>
   } = {},
 ) {
   const saved: WhistleblowingEntryEntity[] = []

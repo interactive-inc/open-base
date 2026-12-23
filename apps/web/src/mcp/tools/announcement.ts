@@ -1,3 +1,4 @@
+import { announcementInputSchema } from "@/api/http/knowledge/announcement-input"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
@@ -8,7 +9,6 @@ import {
   acknowledgmentCommandSchema,
   reminderCommandSchema,
 } from "@/api/http/knowledge/announcement-receipt"
-import { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 
 const path = (id: string, resource: "acknowledgments" | "reminders") =>
   `/knowledge/announcements/${segment(id)}/${resource}`
@@ -32,7 +32,7 @@ export function registerAnnouncementTools(server: McpServer) {
   server.tool(
     "announcement_save",
     "Draft, revise, publish, amend or withdraw a company announcement only with explicit user intent. Publishing starts the display today, fixes the recipients from today's active employees and primary organization units, and notifies them. After publishing only the title, body and end date can be amended; changing the title or body asks recipients to acknowledge again and notifies those who already did. Withdrawing is final; to remove an announcement entirely use announcement_delete. The reason is optional. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: AnnouncementChangeValue.schema },
+    { idempotency_key: z.uuid(), record: announcementInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

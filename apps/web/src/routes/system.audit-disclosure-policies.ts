@@ -1,17 +1,17 @@
 import { OpenAuthorizedDisclosurePolicies } from "@open-base/core/system/audit/interface/operations/open-authorized-disclosure-policies"
-import { PublishSystemAuditDisclosurePolicy } from "@open-base/core/system/audit/application/audit/publish-system-audit-disclosure-policy"
-import { auditDisclosureCommandSchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
-import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
+import { PublishSystemAuditDisclosurePolicy } from "@open-base/core/system/audit/application/publish-system-audit-disclosure-policy"
+import { auditDisclosureCommandSchema } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy"
+import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/system-audit-disclosure-policy.repository"
 import { AuthorizeAuditPolicy } from "@open-base/core/system/authorization/interface/queries/authorize-audit-policy"
-import { toAuditDisclosureHttpFailure } from "@/lib/system/audit/to-audit-disclosure-http-failure"
+import { toAuditDisclosureHttpFailure } from "@/api/http/system/to-audit-disclosure-http-failure"
 import {
   auditDisclosurePolicyResponseSchema,
   auditDisclosureCurrentPolicyResponseSchema,
-} from "@/lib/system/http/audit-disclosure-response-schemas"
-import { SystemAuditDisclosureHttpError } from "@/lib/system/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+} from "@/api/http/system/audit-disclosure-response-schemas"
+import { SystemAuditDisclosureHttpError } from "@/api/http/system/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

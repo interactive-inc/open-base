@@ -1,6 +1,6 @@
 import { factory } from "@/factory"
 
-export const help = `base employees — 社員関連
+const help = `base employees — 社員関連
 
 usage:
   base employees search [--q <kw>] [--dept <name>] [--status <status>]

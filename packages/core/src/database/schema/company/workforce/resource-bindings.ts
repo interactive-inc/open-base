@@ -14,7 +14,7 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 import {
   companyResourceHeads,
   companyCommandReceipts,
-} from "@open-base/core/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision"
 
 export const companyWorkforceResourceBindings = sqliteTable(
   "company_workforce_resource_bindings",

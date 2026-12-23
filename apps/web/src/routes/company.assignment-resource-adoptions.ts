@@ -1,10 +1,10 @@
-import { ApplyAssignmentResourceAdoption } from "@open-base/core/company/organization/application/organization/apply-assignment-resource-adoption"
+import { ApplyAssignmentResourceAdoption } from "@open-base/core/company/organization/application/apply-assignment-resource-adoption"
 import {
   CompanyNotFoundError,
   CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { AssignmentResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/assignment-resource-adoption-snapshot.adapter"
-import { AssignmentResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/assignment-resource-adoption.repository"
+import { AssignmentResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/assignment-resource-adoption-snapshot.adapter"
+import { AssignmentResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/assignment-resource-adoption.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
@@ -13,9 +13,9 @@ import {
   CompanyQueryInvalidError,
   CompanyBodyInvalidError,
   CompanyHeadersInvalidError,
-} from "@/lib/company/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+} from "@/api/http/company/errors"
+import { toHttpException } from "@/api/http/company/to-http-exception"
+import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"

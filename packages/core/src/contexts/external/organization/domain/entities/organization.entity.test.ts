@@ -3,7 +3,6 @@ import { expect, test } from "vitest"
 import { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
 import { OrganizationNoteEntity } from "@open-base/core/external/organization/domain/entities/organization-note.entity"
-import type { OrganizationNoteCommand } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import {
   departmentOf,
   organizationId,
@@ -68,13 +67,13 @@ test("部署の組織は最初の版から変えない", () => {
 })
 
 test("メモの対象は変えず、取り下げたメモには版を足さない", () => {
-  const note: OrganizationNoteCommand = {
+  const note = {
     id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     expected_revision: 0,
     organization_id: organizationId,
     department_id: null,
     body: "Decisions go through the purchasing manager.",
-    status: "active",
+    status: "active" as const,
     reason: "Meeting memo",
   }
   const first = OrganizationNoteEntity.change(null, note)

@@ -7,7 +7,7 @@ import {
   journalEntryRevisions as entries,
   journalLines as lines,
   journalPostings as postings,
-} from "@open-base/core/database/schema/accounting/journal/journals"
+} from "@open-base/core/database/schema/accounting/journal"
 import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -129,7 +129,7 @@ export class JournalBookAdapter {
       return new NotFoundError("journal_account_not_found")
     }
 
-    const snapshot = AccountChangeValue.schema.parse(JSON.parse(found.snapshot_json))
+    const snapshot = new AccountChangeValue(JSON.parse(found.snapshot_json))
     const normal = AccountChangeValue.normalSideOf(snapshot.category)
     const sign = normal === "debit" ? 1 : -1
     const sums = (totals?.results as { debit: string; credit: string }[] | undefined)?.[0]
@@ -209,7 +209,7 @@ export class JournalBookAdapter {
 
     const byCode = new Map(
       ((chart?.results ?? []) as AccountRow[]).map((row) => {
-        const snapshot = AccountChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+        const snapshot = new AccountChangeValue(JSON.parse(row.snapshot_json))
 
         return [snapshot.code, { row, snapshot }]
       }),

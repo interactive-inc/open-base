@@ -5,7 +5,7 @@ import {
   invoiceIssues as issues,
   invoicePaymentRevisions as payments,
   invoiceRevisions as invoices,
-} from "@open-base/core/database/schema/accounting/invoice/invoices"
+} from "@open-base/core/database/schema/accounting/invoice"
 import type { InvoiceReceivableTarget } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 

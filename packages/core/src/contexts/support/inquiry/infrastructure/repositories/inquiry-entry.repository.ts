@@ -1,21 +1,32 @@
-import {
-  InquiryEntryValue,
-  type StoredInquiryEntry,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-entry.value"
+import { z } from "zod"
+import { inquiryFieldsRules } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import {
   inquiryEntries as entries,
   inquiryRevisions as inquiries,
-} from "@open-base/core/database/schema/support/inquiry/inquiries"
+} from "@open-base/core/database/schema/support/inquiry"
 import type { InquiryEntryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry-entry.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+/** 保存した対応の経過。消去した問い合わせでは本文が null になる。 */
+const recordSchema = z.strictObject({
+  id: inquiryFieldsRules.id,
+  expected_revision: z.literal(0),
+  inquiry_id: inquiryFieldsRules.id,
+  kind: z.enum(["response", "note"]),
+  channel: z.enum(inquiryFieldsRules.INQUIRY_CHANNELS).nullable(),
+  corrects_id: inquiryFieldsRules.id.nullable(),
+  body: z.string().nullable(),
+})
+
+type InquiryEntryRecord = z.infer<typeof recordSchema>
+
 const storage = { table: entries, target: "inquiry_entry" }
-const parse = (row: { snapshot_json: string }): StoredInquiryEntry =>
-  InquiryEntryValue.storedInquiryEntrySchema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }): InquiryEntryRecord =>
+  recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type InquiryEntryQuery = Omit<CatalogQuery, "search" | "history" | "id">
 
@@ -27,7 +38,7 @@ export class InquiryEntryRepository {
    * 読んだ記録の識別子だけを監査に残す。
    */
   list(inquiryId: string, query: InquiryEntryQuery) {
-    return this.c.var.revisions.read<StoredInquiryEntry>(
+    return this.c.var.revisions.read<InquiryEntryRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

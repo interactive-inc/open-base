@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
+import { privacyProvisionInputSchema } from "@/api/http/compliance/privacy-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -50,7 +50,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と提供の記録の参照と変更の権限を検査し、相手と本人を各所有者の公開操作とCompanyの名簿で確かめ、記録の作り方と根拠を法の記録事項に照らし、保存の期限を計算して残す
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", PrivacyProvisionValue.schema),
+  zValidator("json", privacyProvisionInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

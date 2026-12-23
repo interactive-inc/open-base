@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -8,13 +8,13 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
+import { regulationInputSchema, regulationKindSchema } from "@/api/http/governance/regulation-input"
 import { RecordRegulation } from "@open-base/core/governance/regulation/application/record-regulation"
 import { RegulationRepository } from "@open-base/core/governance/regulation/infrastructure/repositories/regulation.repository"
 
 const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["draft", "established", "cancelled"]).optional(),
-  kind: RegulationChangeValue.regulationKindSchema.optional(),
+  kind: regulationKindSchema.optional(),
   expires_by: z.iso.date().optional(),
 })
 
@@ -40,7 +40,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と規程の参照と変更の権限を検査し、確定は下書きを記録した人以外のSystemの承認を求め、更新の担当者の在籍を確かめ、原本の添付を同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", RegulationChangeValue.schema),
+  zValidator("json", regulationInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

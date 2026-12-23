@@ -7,7 +7,7 @@ import { SettingsFile } from "@/lib/config/settings-file"
 import { createClient } from "@/lib/http/hc-client"
 import { factory } from "@/factory"
 
-export const help = `base login — ブラウザでサインインし直して承認し、トークンを取得
+const help = `base login — ブラウザでサインインし直して承認し、トークンを取得
 
 usage:
   base login [--base-url <url>] [--no-browser]

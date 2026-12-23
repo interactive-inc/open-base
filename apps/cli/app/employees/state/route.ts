@@ -4,7 +4,7 @@ import { createClient } from "@/lib/http/hc-client"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-export const help = `base employees state --code <code> [--as-of <YYYY-MM-DD>]`
+const help = `base employees state --code <code> [--as-of <YYYY-MM-DD>]`
 
 export default factory.createHandlers(
   zValidator(

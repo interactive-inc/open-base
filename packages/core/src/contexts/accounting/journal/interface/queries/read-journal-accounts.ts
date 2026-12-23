@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { journalAccountRevisions } from "@open-base/core/database/schema/accounting/journal/journals"
+import { journalAccountRevisions } from "@open-base/core/database/schema/accounting/journal"
 import { toJournalAccountHead } from "@open-base/core/accounting/journal/interface/queries/utils"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 

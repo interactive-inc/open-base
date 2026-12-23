@@ -1,10 +1,10 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { executionInput, executionQuery } from "@/api/http/work/routine-input"
-import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
+import { requireRoutinePermission } from "@/api/http/work/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 
 // @authorization permission - 業務実行台帳の参照権限を要求する

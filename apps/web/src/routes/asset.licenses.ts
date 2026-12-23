@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsContractActive } from "@open-base/core/commerce/contract/interface/queries/is-contract-active"

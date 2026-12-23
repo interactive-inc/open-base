@@ -1,7 +1,7 @@
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import type { CompanyAccountParticipant } from "@/api/http/accounts/resolve-company-account-participants"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
 export async function resolveActiveCompanyAccountParticipant(
   c: Context,

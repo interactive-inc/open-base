@@ -10,6 +10,7 @@ import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 
 type Deps = Readonly<{
   inventoryMovementRepository: InventoryMovementRepository
@@ -158,7 +159,7 @@ export class RecordInventoryMovement {
     const stocktakes = results[2]
     const entries = results[3]
 
-    const movement = InventoryMovementEntity.record(change, {
+    const movement = InventoryMovementEntity.record(new InventoryMovementChangeValue(change), {
       today: props.today,
       items,
       locations,

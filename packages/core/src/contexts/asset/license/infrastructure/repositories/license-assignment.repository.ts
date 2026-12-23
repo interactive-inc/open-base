@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm"
 import {
   licenseAssignmentRevisions as assignments,
   licenseRevisions as licenses,
-} from "@open-base/core/database/schema/asset/license/licenses"
+} from "@open-base/core/database/schema/asset/license"
 import { licenseSnapshotSchema } from "@open-base/core/asset/license/domain/entities/license.entity"
 import {
   licenseAssignmentSnapshotSchema,

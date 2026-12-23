@@ -1,6 +1,6 @@
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { UnauthorizedError } from "@/lib/http/errors"
+import { UnauthorizedError } from "@/lib/errors"
 import { zAppFeatureAvailability } from "@/api/http/company/response-schemas"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 

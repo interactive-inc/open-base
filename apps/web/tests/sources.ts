@@ -14,9 +14,9 @@ export function sourceText(file: string) {
 
 export function productionSources(category: "company" | "system") {
   return [
-    ...sourceFiles("packages/core/src/database/statements/" + category + "/*/*.ts"),
+    ...sourceFiles("packages/core/src/database/statements/" + category + "/**/*.ts"),
     ...sourceFiles("packages/core/src/contexts/" + category + "/*/**/*.ts"),
-    ...sourceFiles("apps/web/src/lib/" + category + "/**/*.ts"),
+    ...sourceFiles("apps/web/src/api/http/" + category + "/*.ts"),
     ...sourceFiles("apps/web/src/routes/" + category + ".*.ts"),
   ].filter((file) => !file.includes("/test/") && !/\.test(-support)?\.ts$/.test(file))
 }

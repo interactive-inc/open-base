@@ -1,5 +1,5 @@
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
-import type { AccountStatus } from "@open-base/core/system/identity/lib/authentication/account-status"
+import type { AccountStatus } from "@open-base/core/system/identity/lib/account-status"
 
 export class ChangeAccountAccessService {
   apply(current: Parameters<typeof AccountEntity.create>[0], status: AccountStatus, now: Date) {

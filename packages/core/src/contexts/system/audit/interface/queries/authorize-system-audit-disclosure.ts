@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { z } from "zod"
 import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-disclosure.value"
+import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 

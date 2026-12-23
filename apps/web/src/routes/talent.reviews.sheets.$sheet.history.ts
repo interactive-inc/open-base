@@ -1,12 +1,12 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
 import { HTTPException } from "hono/http-exception"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
-import { reviewContext } from "@/lib/review/http/review-context"
-import { sheetParams, reviewPaginationSchema } from "@/lib/review/http/review-input.schema"
+import { reviewContext } from "@/api/http/talent/review-context"
+import { sheetParams, reviewPaginationSchema } from "@/api/http/talent/review-input.schema"
 
 // @authorization service - 評価を現在閲覧できる主体だけに変更不能な履歴を開示する
 export const GET = factory.createHandlers(

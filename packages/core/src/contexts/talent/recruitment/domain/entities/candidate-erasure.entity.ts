@@ -1,8 +1,8 @@
 import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import {
-  ApplicationChangeValue,
+  applicationRules,
   type ApplicationStatus,
-} from "@open-base/core/talent/recruitment/domain/values/application-change.value"
+} from "@open-base/core/talent/recruitment/lib/application-rules"
 import { ErasureChangeValue } from "@open-base/core/talent/recruitment/domain/values/erasure-change.value"
 
 /** 消去を判断するときに読む、候補者の各応募の最新の版。 */
@@ -42,7 +42,7 @@ export class CandidateErasureEntity {
   static dueOn(targets: readonly ErasureTarget[]) {
     if (
       !targets.length ||
-      targets.some((target) => !ApplicationChangeValue.CLOSED_STATUSES.includes(target.status))
+      targets.some((target) => !applicationRules.CLOSED_STATUSES.includes(target.status))
     ) {
       return null
     }

@@ -3,21 +3,21 @@ import { URL } from "node:url"
 import { readFile as readLocalFile } from "node:fs/promises"
 import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
 import { appInputSchema } from "@/api/http/app/app-input"
-import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
+import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { remindReviews } from "@/lib/collection/remind-reviews"
+import { remindReviews } from "@/api/http/app/remind-reviews"
 import { AuditArchiveAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-archive.adapter"
 import { receiveAudit } from "./audit-archive"
-import { archivePort } from "@/lib/collection/archive-port"
-import { flushArchive } from "@/lib/collection/flush-archive"
-import { monitorArchive } from "@/lib/collection/monitor-archive"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
+import { archivePort } from "@/api/http/app/archive-port"
+import { flushArchive } from "@/api/http/app/flush-archive"
+import { monitorArchive } from "@/api/http/app/monitor-archive"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
 import { z } from "zod"
-import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
+import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { expect, test, vi } from "vitest"
-import { createSystemExternalAccessToken } from "@system/test/create-system-external-access-token.test-support"
-import { createSystemIdentityTestKey } from "@system/test/create-system-identity-test-key.test-support"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createSystemExternalAccessToken } from "@tests/system/create-system-external-access-token.test-support"
+import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { gateway } from "./gateway"
 import { withOrganizationSubject } from "@tests/external-subject"
 import type { Environment } from "./access"
@@ -690,7 +690,7 @@ test("監査記録の保管は受領証の消失後も再送でき、改変と�
     "offline",
   )
   expect(data.size).toBe(1)
-  expect(await adapter.verify(port, pair.publicKey)).toBe(0)
+  expect(await adapter.verifyNext(port, pair.publicKey)).toBe(0)
   await expectRejected(
     adapter.deliver(
       {
@@ -712,7 +712,7 @@ test("監査記録の保管は受領証の消失後も再送でき、改変と�
     })
   await Promise.all([flush(), flush()])
   expect(data.size).toBe(3)
-  expect(await adapter.verify(port, pair.publicKey)).toBe(3)
+  expect(await adapter.verifyNext(port, pair.publicKey)).toBe(3)
   await adapter.guard(0).all()
   await expectRejected(port.append(1, "0".repeat(64), "changed"))
   await expectRejected(port.append(3, "0".repeat(64), "gap"))
@@ -720,7 +720,7 @@ test("監査記録の保管は受領証の消失後も再送でき、改変と�
   expect(await adapter.verifyNext(port, pair.publicKey, 1)).toBe(1)
   const original = data.get("2")!
   data.set("2", JSON.stringify({ ...JSON.parse(original), envelope: "{}" }))
-  await expectRejected(adapter.verify(port, pair.publicKey), "Invalid archive entry")
+  await expectRejected(adapter.verifyNext(port, pair.publicKey), "Invalid archive entry")
   const notices: unknown[] = []
   env.APP_AUDIT_ARCHIVE = service
   env.APP_AUDIT_PUBLIC_KEY = JSON.stringify(await crypto.subtle.exportKey("jwk", pair.publicKey))
@@ -738,9 +738,10 @@ test("監査記録の保管は受領証の消失後も再送でき、改変と�
   await adapter.guard(900000).all()
   expect(await adapter.verifyNext(port, pair.publicKey, 1)).toBe(3)
   expect(await adapter.verifyNext(port, pair.publicKey, 1)).toBe(1)
+  expect(await adapter.verifyNext(port, pair.publicKey)).toBe(3)
   const head = data.get("1")!
   data.delete("1")
-  await expectRejected(adapter.verify(port, pair.publicKey), "Missing archive")
+  await expectRejected(adapter.verifyNext(port, pair.publicKey), "Missing archive")
   data.set("1", head)
   // 復元したローカル DB に末尾だけが欠けた状態を再現する。
   await DB.batch(
@@ -751,7 +752,7 @@ test("監査記録の保管は受領証の消失後も再送でき、改変と�
       "DELETE FROM collection_audit_queue WHERE sequence=3",
     ].map((sql) => DB.prepare(sql)),
   )
-  await expectRejected(adapter.verify(port, pair.publicKey), "Local audit tail missing")
+  await expectRejected(adapter.verifyNext(port, pair.publicKey), "Local audit tail missing")
 })
 
 async function testArchive() {

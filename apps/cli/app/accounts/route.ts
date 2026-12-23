@@ -1,5 +1,4 @@
 import { createApiCommandHandlers } from "@/lib/command/create-api-command-handlers"
-import { toApiCommandHelp } from "@/lib/command/to-api-command-help"
 import type { ApiCommandGroup } from "@/lib/command/types"
 
 const group: ApiCommandGroup = {
@@ -108,7 +107,5 @@ employee-links save のJSONには organizationId と expectedRevision と本文�
     },
   },
 }
-
-export const help = toApiCommandHelp(group)
 
 export default createApiCommandHandlers(group)

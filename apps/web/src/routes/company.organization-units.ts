@@ -1,8 +1,8 @@
 import { ValidateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
-import { CreateOrganizationUnit } from "@open-base/core/company/organization/application/organization/create-organization-unit"
+import { CreateOrganizationUnit } from "@open-base/core/company/organization/application/create-organization-unit"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
-import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
+import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
+import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyBodyInvalidError,
@@ -10,9 +10,9 @@ import {
   CompanyIdempotencyKeyRequiredError,
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+} from "@/api/http/company/errors"
+import { toHttpException } from "@/api/http/company/to-http-exception"
+import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"

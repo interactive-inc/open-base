@@ -1,21 +1,21 @@
-import { SystemWorkChangeValue } from "@open-base/core/work/task/domain/values/work/system-work-change.value"
+import { taskCreateInputSchema } from "@/api/http/work/task-input"
 import { z } from "zod"
-import { CreateSystemWorkItem } from "@open-base/core/work/task/application/work/create-system-work-item"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
-import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
+import { CreateSystemWorkItem } from "@open-base/core/work/task/application/create-system-work-item"
+import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import {
   systemWorkCommandResponseSchema,
   systemWorkListResponseSchema,
-} from "@/lib/task/http/work-item-response-schemas"
-import { SystemWorkItemHttpError } from "@/lib/task/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+} from "@/api/http/work/work-item-response-schemas"
+import { SystemWorkItemHttpError } from "@/api/http/work/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 
 // @authorization service - 作業の依頼と責任者を記録する。
 export const POST = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("json", SystemWorkChangeValue.createSystemWorkItemSchema.omit({ kind: true })),
+  zValidator("json", taskCreateInputSchema),
   async (context) => {
     context.header("Cache-Control", "no-store")
     const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)

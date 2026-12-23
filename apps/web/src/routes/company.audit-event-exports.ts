@@ -1,7 +1,4 @@
-import {
-  createCompanyAuditEventAdapter,
-  type CompanyAuditExportRows,
-} from "@/api/http/audit-events/create-company-audit-event-adapter"
+import { CompanyAuditEvents } from "@open-base/core/company/audit/interface/operations/company-audit-events"
 import { AuditTrail } from "@/api/http/audit/audit-trail"
 import { throwAuditRouteError } from "@/api/http/audit/throw-audit-route-error"
 import { auditExportPermission } from "@/api/http/middlewares/audit-export-permission"
@@ -19,10 +16,10 @@ export const POST = factory.createHandlers(
   auditExportValidation,
   async (c) => {
     const range = c.req.valid("json")
-    let rows: CompanyAuditExportRows
+    let rows: Awaited<ReturnType<CompanyAuditEvents["export"]>>
     let csv: string
     try {
-      rows = await createCompanyAuditEventAdapter(c).export({ filters: range.filters })
+      rows = await new CompanyAuditEvents(c).export({ filters: range.filters })
       csv = toAuditCsv(rows)
     } catch (error) {
       // 容量超過はCompanyの監査台帳（export）とAPI rootのCSV整形（toAuditCsv）の両方から届く。

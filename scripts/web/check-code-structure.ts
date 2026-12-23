@@ -3,7 +3,6 @@ import { basename, relative, resolve } from "node:path"
 import process from "node:process"
 import ts from "typescript"
 import { contextsRoot, coreRoot, webRoot } from "./ownership"
-import { borrowedShapes } from "./borrowed-shapes"
 
 const packageRoot = resolve(coreRoot, "..")
 const repositoryRoot = resolve(packageRoot, "../..")
@@ -178,23 +177,6 @@ export function inspectBorrowedShapes(file: string, text: string): StructureViol
     })
   }
   return violations
-}
-
-/** 未対応の一覧に無い違反と、直したのに一覧に残っているファイルを返す。一覧は減る方向にだけ動く。 */
-export function compareWithPending(
-  violations: readonly StructureViolation[],
-  pending: ReadonlySet<string>,
-): StructureViolation[] {
-  const found = new Set(violations.map((violation) => violation.file))
-  return [
-    ...violations.filter((violation) => !pending.has(violation.file)),
-    ...[...pending]
-      .filter((file) => !found.has(file))
-      .map((file) => ({
-        file,
-        reason: "型の借用は解消済みです。borrowed-shapes.ts から消してください",
-      })),
-  ]
 }
 
 /** モジュールではなく値を表す型。日時、主体、設定などは `Props` で受け取る。 */
@@ -530,10 +512,7 @@ function main(): void {
     ),
   ].map(read)
   const violations = [
-    ...compareWithPending(
-      shapes.flatMap((file) => inspectBorrowedShapes(file, readFileSync(file, "utf8"))),
-      new Set([...borrowedShapes].map((file) => resolve(repositoryRoot, file)).filter(selected)),
-    ),
+    ...shapes.flatMap((file) => inspectBorrowedShapes(file, readFileSync(file, "utf8"))),
     ...inspectUnusedTypes(typed, consumers),
     ...inspectFailureCodes(
       [...productionFiles("**/*.ts", coreRoot), ...productionFiles("**/*.ts", webRoot)].map(read),

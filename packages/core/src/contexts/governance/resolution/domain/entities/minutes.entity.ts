@@ -4,10 +4,11 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@open-base/core/lib/errors"
+import { MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
 import {
-  MinutesChangeValue,
+  storedMinutesRules,
   type StoredMinutesCommand,
-} from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
+} from "@open-base/core/governance/resolution/lib/stored-minutes-rules"
 import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
@@ -203,7 +204,7 @@ export class MinutesEntity {
       }
     }
 
-    const fields = MinutesChangeValue.storedMinutesSchema.parse({
+    const fields = storedMinutesRules.schema.parse({
       meeting_id: command.meeting_id,
       expected_revision: command.expected_revision,
       status: command.status,

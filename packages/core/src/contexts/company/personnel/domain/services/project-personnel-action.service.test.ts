@@ -2,7 +2,7 @@ import {
   CompanyConflictError,
   CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { testDerivedId } from "@system/test/system-test-id.test-support"
+import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/lib/organization-unit"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"

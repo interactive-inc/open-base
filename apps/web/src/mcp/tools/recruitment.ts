@@ -3,10 +3,10 @@ import { z } from "zod"
 import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
-import { ErasureChangeValue } from "@open-base/core/talent/recruitment/domain/values/erasure-change.value"
+import { recruitmentApplicationInputSchema } from "@/api/http/talent/recruitment-application-input"
+import { recruitmentErasureInputSchema } from "@/api/http/talent/recruitment-erasure-input"
 import { freeTextRules } from "@open-base/core/talent/recruitment/lib/free-text-rules"
-import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
+import { recruitmentPostingInputSchema } from "@/api/http/talent/recruitment-posting-input"
 
 const listQuery = {
   id: z.uuid().optional(),
@@ -28,7 +28,7 @@ export function registerRecruitmentTools(server: McpServer) {
   server.tool(
     "recruitment_posting_save",
     "Open, revise, correct, close or reopen a job posting only with explicit user intent. You must stay one of the selectors. Expected revision 0 opens a posting. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: PostingChangeValue.schema },
+    { idempotency_key: z.uuid(), record: recruitmentPostingInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -49,7 +49,7 @@ export function registerRecruitmentTools(server: McpServer) {
   server.tool(
     "recruitment_application_save",
     `Record an application step only with explicit user intent that states the decision. You may organize documents and schedules, but never decide to advance, reject or offer on your own. Make an offer only with an application number approved on the decision page for the listed approval_payload. Hand over only to an employee already registered in the company ledger. ${freeTextRules.FREE_TEXT_GUIDANCE} Retry with the same body and key.`,
-    { idempotency_key: z.uuid(), record: ApplicationChangeValue.schema },
+    { idempotency_key: z.uuid(), record: recruitmentApplicationInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -77,7 +77,7 @@ export function registerRecruitmentTools(server: McpServer) {
   server.tool(
     "recruitment_erasure_execute",
     "Permanently erase a candidate and all of their applications only with explicit user intent. Use retention_expired after the due date, or candidate_request when the candidate asked. Only the fact and identifiers remain. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: ErasureChangeValue.schema },
+    { idempotency_key: z.uuid(), record: recruitmentErasureInputSchema },
     { ...destructive, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

@@ -1,15 +1,13 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type {
   RegulationChangeValue,
   RegulationDocument,
 } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import type { RegulationApprovalPayload } from "@open-base/core/governance/regulation/lib/regulation-approval-rules"
-import {
-  RegulationEntity,
-  type RegulationSnapshot,
-} from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import type { RegulationSnapshot } from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
 
 export const drafter = crypto.randomUUID()
 export const approver = crypto.randomUUID()

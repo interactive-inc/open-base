@@ -1,4 +1,9 @@
-import { inspectImports, inspectWebSourceAlias } from "./check-context-boundaries"
+import {
+  inspectContextFolder,
+  inspectImports,
+  inspectWebFolder,
+  inspectWebSourceAlias,
+} from "./check-context-boundaries"
 import { checkApiCompositionRoutes } from "./check-api-composition-routes"
 import { toCoreSourceSpecifier } from "./core-specifier"
 import { inspectDependencies } from "./check-domain-boundaries"
@@ -18,15 +23,15 @@ test("package名の参照をcoreのsrcを写した別名へそろえる", () => 
     "@/lib/d1/to-d1-statement",
   )
   expect(toCoreSourceSpecifier("@open-base/core/database/schema")).toBe("@/database/schema")
-  expect(toCoreSourceSpecifier("@/lib/http/errors")).toBe("@/lib/http/errors")
+  expect(toCoreSourceSpecifier("@/lib/errors")).toBe("@/lib/errors")
   expect(toCoreSourceSpecifier("hono")).toBe("hono")
 })
 
 test("webとscriptsはwebのsrcに無い別名でcoreを参照できない", () => {
-  const web = new Set(["lib/http/errors", "routes/system.accounts"])
+  const web = new Set(["lib/errors", "routes/system.accounts"])
   const exists = (path: string) => web.has(path)
   const source = [
-    'import { a } from "@/lib/http/errors"',
+    'import { a } from "@/lib/errors"',
     'import { b } from "@open-base/core/system/audit/domain/x"',
     'import { c } from "@/contexts/system/audit/domain/x"',
     'type D = import("@/database/schema").D',
@@ -72,7 +77,7 @@ test("package名で書いた参照にもcore内の別名と同じ境界を適用
 
 test("Systemのwebはpackage名で書いても下位コンテキスト、全体schema、実行環境へ依存できない", () => {
   const reasons = (specifier: string) =>
-    inspectImports("src/lib/system/example.ts", `import "${specifier}"`, "system").map(
+    inspectImports("src/api/http/system/example.ts", `import "${specifier}"`, "system").map(
       ({ reason }) => reason,
     )
 
@@ -103,7 +108,7 @@ test("Systemはどの業務の分類にもpackage名で依存できない", () =
   for (const owner of owners.filter((name) => !name.startsWith("system/"))) {
     const source = `import "@open-base/core/${owner}/interface/queries/read"`
     expect(inspectDependencies("system/identity/application/example.ts", source)).toHaveLength(1)
-    expect(inspectImports("src/lib/system/example.ts", source, "system")).toHaveLength(1)
+    expect(inspectImports("src/api/http/system/example.ts", source, "system")).toHaveLength(1)
   }
 })
 
@@ -201,12 +206,12 @@ test("API compositionはpackage名の参照も宣言済みparticipantとInfrastr
 
 test("Systemのpackage名による参照は製品の識別子として扱わず、ほかの文字列の識別子は検出する", () => {
   const source = 'import { a } from "@open-base/core/system/audit/domain/x"'
-  expect(inspectSystemSource("src/lib/system/example.ts", source, new Set(["open-base"]))).toEqual(
-    [],
-  )
+  expect(
+    inspectSystemSource("src/api/http/system/example.ts", source, new Set(["open-base"])),
+  ).toEqual([])
   expect(
     inspectSystemSource(
-      "src/lib/system/example.ts",
+      "src/api/http/system/example.ts",
       'const name = "open-base"',
       new Set(["open-base"]),
     ),
@@ -218,4 +223,52 @@ test("Companyの公開済みの語彙だけをHTTP合成に許可する", () => 
   const internal = 'import "@open-base/core/company/kernel/lib/workforce-id-private"'
   expect(inspectImports("x.ts", shared, "api")).toEqual([])
   expect(inspectImports("x.ts", internal, "api")).toHaveLength(1)
+})
+
+test("業務のフォルダは決めた階層までで、話題ごとのフォルダを作らない", () => {
+  for (const path of [
+    "permissions.ts",
+    "domain/errors.ts",
+    "domain/values/order.value.ts",
+    "application/record-order.ts",
+    "infrastructure/lib/order-sql.ts",
+    "interface/queries/read-order.ts",
+    "lib/order-rules.ts",
+    "test/order.test-support.ts",
+  ]) {
+    expect(inspectContextFolder("x.ts", path)).toEqual([])
+  }
+  for (const path of [
+    "domain/order.ts",
+    "domain/values/orders/order.value.ts",
+    "application/orders/record-order.ts",
+    "infrastructure/repositories/lib/order-sql.ts",
+    "interface/order-input.ts",
+    "lib/orders/order-rules.ts",
+    "helpers/order.ts",
+  ]) {
+    expect(inspectContextFolder("x.ts", path)).toHaveLength(1)
+  }
+})
+
+test("webの入口の部品は登録した話題の一段だけに置き、libには直下だけに置く", () => {
+  for (const path of [
+    "lib/errors.ts",
+    "api/app.ts",
+    "api/scheduled/run.ts",
+    "api/http/factory.ts",
+    "api/http/commerce/order-input.ts",
+    "api/http/auth/verify-bearer.ts",
+  ]) {
+    expect(inspectWebFolder("x.ts", path)).toEqual([])
+  }
+  for (const path of [
+    "lib/company/read.ts",
+    "api/read.ts",
+    "api/company/read.ts",
+    "api/http/orders/read.ts",
+    "api/http/commerce/orders/read.ts",
+  ]) {
+    expect(inspectWebFolder("x.ts", path)).toHaveLength(1)
+  }
 })

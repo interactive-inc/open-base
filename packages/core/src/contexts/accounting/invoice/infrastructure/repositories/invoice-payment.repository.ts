@@ -2,7 +2,7 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { invoicePaymentRevisions as payments } from "@open-base/core/database/schema/accounting/invoice/invoices"
+import { invoicePaymentRevisions as payments } from "@open-base/core/database/schema/accounting/invoice"
 import {
   invoicePaymentSnapshotSchema,
   type InvoicePaymentEntity,

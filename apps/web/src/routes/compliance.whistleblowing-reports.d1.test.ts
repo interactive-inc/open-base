@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { app } from "@/api/app"
-import { requestChannel } from "@/lib/http/request-channel"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
+import { requestChannel } from "@/lib/request-channel"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
 import { FOLLOW_UP_MAX_FAILURES } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-follow-up-limit.adapter"
 import {
   accessEvents,

@@ -1,9 +1,10 @@
 import type { HonoEnv } from "@/bindings"
-import { UnauthorizedError } from "@/lib/http/errors"
-import { resolveSystemBearerPrincipal } from "@/lib/system/operations/resolve-system-bearer-principal"
-import { readBearerAuthorization } from "@/lib/system/operations/bearer-authorization"
-import { SystemServiceBindingAccountChannel } from "@/lib/system/request-environment/system-service-binding-account-channel"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { UnauthorizedError } from "@/lib/errors"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import { ResolveBearerPrincipal } from "@open-base/core/system/authorization/interface/queries/resolve-bearer-principal"
+import { readBearerAuthorization } from "@/api/http/system/bearer-authorization"
+import { SystemServiceBindingAccountChannel } from "@/api/http/system/system-service-binding-account-channel"
+import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
 import type { Context } from "hono"
 
 const INVALID_TOKEN_MESSAGE = "invalid token"
@@ -15,21 +16,27 @@ const INVALID_TOKEN_MESSAGE = "invalid token"
 async function resolvePrincipal(
   c: Context<HonoEnv>,
   now: Date,
-): Promise<Awaited<ReturnType<typeof resolveSystemBearerPrincipal>>> {
-  const serviceBindingAccount = new SystemServiceBindingAccountChannel({ env: c.env }).read()
+): ReturnType<ResolveBearerPrincipal["execute"]> {
+  const env = c.env
+  const principals = new ResolveBearerPrincipal(createContext({ env }))
+  const serviceBindingAccount = new SystemServiceBindingAccountChannel({ env }).read()
   if (serviceBindingAccount !== null) {
-    return await resolveSystemBearerPrincipal({ env: c.env }, { serviceBindingAccount, now })
+    return await principals.execute({ env, credential: { serviceBindingAccount }, now })
   }
-  const signedInSession = new SystemSignedInSessionChannel({ env: c.env }).read()
+  const signedInSession = new SystemSignedInSessionChannel({ env }).read()
   if (signedInSession !== null) {
-    return await resolveSystemBearerPrincipal({ env: c.env }, { signedInSession, now })
+    return await principals.execute({ env, credential: { signedInSession }, now })
   }
 
   const authorization = readBearerAuthorization(c.req.header("authorization"))
   if (authorization.kind !== "token") {
     throw new UnauthorizedError(INVALID_TOKEN_MESSAGE)
   }
-  return await resolveSystemBearerPrincipal({ env: c.env }, { token: authorization.token, now })
+  return await principals.execute({
+    env,
+    credential: { token: authorization.token },
+    now,
+  })
 }
 
 /**

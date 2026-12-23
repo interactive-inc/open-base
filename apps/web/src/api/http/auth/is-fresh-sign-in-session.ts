@@ -1,7 +1,7 @@
 import { readSessionAuthenticatedAt } from "./read-session-authenticated-at.ts"
 
 /** デバイスの承認や再認証など、直前の本人確認が必要な操作で受け付けるサインインの新しさ。 */
-export const FRESH_SIGN_IN_MILLISECONDS = 5 * 60 * 1_000
+const FRESH_SIGN_IN_MILLISECONDS = 5 * 60 * 1_000
 
 /** セッションが直前に人のサインイン（パスワード・パスキー・OIDC）で作られたものかを判定する。 */
 export function isFreshSignInSession(

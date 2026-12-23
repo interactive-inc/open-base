@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { invoiceRevisions as invoices } from "@open-base/core/database/schema/accounting/invoice/invoices"
+import { invoiceRevisions as invoices } from "@open-base/core/database/schema/accounting/invoice"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{

@@ -4,7 +4,7 @@ import type { IncidentRepository } from "@open-base/core/compliance/incident/inf
 import type { IncidentReportRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident-report.repository"
 import { calendarDate } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/reporting/incident-deadlines"
+import { IncidentDeadlines } from "@open-base/core/compliance/incident/lib/incident-deadlines"
 
 type Deps = Readonly<{
   directoryAdapter: IncidentDirectoryAdapter

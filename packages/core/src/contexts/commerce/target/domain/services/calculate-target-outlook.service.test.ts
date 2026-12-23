@@ -1,9 +1,12 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
 import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/domain/services/calculate-target-outlook.service"
-import type { TargetRecord } from "@open-base/core/commerce/target/domain/entities/target.entity"
-import type { TargetProbabilityRecord } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 import { targetOutlookRules } from "@open-base/core/commerce/target/lib/target-outlook-rules"
+import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
+import type { TargetProbabilityRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-probability.repository"
+
+type TargetSnapshot = ReturnType<typeof TargetRepository.revisionOf>
+type TargetProbabilitySnapshot = ReturnType<typeof TargetProbabilityRepository.revisionOf>
 
 function expectFailure(
   result: unknown,
@@ -15,7 +18,7 @@ function expectFailure(
 }
 
 const ids = Array.from({ length: 6 }, (_, index) => `0000000${index}-0000-4000-8000-000000000000`)
-const target: TargetRecord = {
+const target: TargetSnapshot = {
   id: crypto.randomUUID(),
   expected_revision: 1,
   title: "First half orders",
@@ -31,7 +34,7 @@ const target: TargetRecord = {
   created_by: crypto.randomUUID(),
   status: "active",
 }
-const probability: TargetProbabilityRecord = {
+const probability: TargetProbabilitySnapshot = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   starts_on: "2027-04-01",

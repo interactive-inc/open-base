@@ -7,9 +7,9 @@ import {
   type OperationRiskEntry,
 } from "@/api/http/risk/operation-risk.catalog"
 import { resolveOperationRisk } from "@/api/http/risk/resolve-operation-risk"
-import { requestControls } from "@/lib/http/request-controls"
-import { verifySystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import type { OperationEntry } from "@open-base/core/system/authorization/lib/access/operation-risk"
+import { requestControls } from "@/lib/request-controls"
+import { verifySystemStepUp } from "@/api/http/system/require-system-step-up"
+import type { OperationEntry } from "@open-base/core/system/authorization/lib/operation-risk"
 import { OperationRiskService } from "@open-base/core/system/authorization/domain/services/operation-risk.service"
 import type { SystemOperationControlRecord } from "@open-base/core/system/audit/domain/values/operation-control.value"
 import { AppendSystemOperationControl } from "@open-base/core/system/audit/interface/operations/append-system-operation-control"

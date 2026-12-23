@@ -1,6 +1,6 @@
 import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { expect, test } from "vitest"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
   ApplicationEntity,
@@ -136,14 +136,16 @@ test("法令が収集を禁じる項目の欄を持たず、自由記述の個�
     { gender: "Example" },
     { status: "offered" },
   ]) {
-    expect(ApplicationChangeValue.schema.safeParse({ ...applied, ...invalid }).success).toBe(false)
+    expect(
+      () => new ApplicationChangeValue({ ...applied, ...invalid } as ApplicationChangeValue),
+    ).toThrow()
   }
   expect(
-    ApplicationChangeValue.schema.safeParse({
+    new ApplicationChangeValue({
       ...applied,
       candidate: { ...applied.candidate, note: "Phone 090-1234-5678" },
-    }).success,
-  ).toBe(true)
+    }).candidate.note,
+  ).toBe("Phone 090-1234-5678")
 })
 
 test("評価は今の段階に評価した本人の名前で一件ずつ足し、段階は順に進める", () => {
@@ -308,10 +310,11 @@ test("内定を辞退した候補者は辞退の日を選考を終えた日に�
   )
   const response = { answer: "declined", responded_on: "2026-07-12" } as const
   expect(
-    ApplicationChangeValue.schema.safeParse(
-      next(made, { type: "responded" }, { status: "declined", response, closed_on: null }),
-    ).success,
-  ).toBe(false)
+    () =>
+      new ApplicationChangeValue(
+        next(made, { type: "responded" }, { status: "declined", response, closed_on: null }),
+      ),
+  ).toThrow()
   const declined = apply(
     made,
     next(made, { type: "responded" }, { status: "declined", response, closed_on: "2026-07-12" }),

@@ -3,7 +3,7 @@
  * 合成の入口はこの経路の要求から cookie と Authorization を外してセッションを読まず、要求の記録には経路も
  * 要求の識別子もIPアドレスも残さない。配備の基盤が残す記録は導入先が扱う（`.docs/features/compliance/whistleblowing.md`）。
  */
-export const ANONYMOUS_API_PATHS: ReadonlySet<string> = new Set([
+const ANONYMOUS_API_PATHS: ReadonlySet<string> = new Set([
   "/compliance/whistleblowing-submissions",
   "/compliance/whistleblowing-follow-ups",
 ])

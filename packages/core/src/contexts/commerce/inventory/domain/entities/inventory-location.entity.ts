@@ -1,8 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  InventoryLocationChangeValue,
-  type InventoryLocationCommand,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
+import type { InventoryLocationChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
 import {
   type InventoryEntry,
   inventoryLedgerRules,
@@ -43,12 +40,10 @@ export class InventoryLocationEntity {
   }
 
   static change(
-    previous: InventoryLocationCommand | null,
-    input: InventoryLocationCommand,
+    previous: Readonly<{ expected_revision: number; effective_on: string }> | null,
+    next: InventoryLocationChangeValue,
     context: Readonly<{ entries: readonly InventoryEntry[] }>,
   ): InventoryLocationEntity | ConflictError {
-    const next = new InventoryLocationChangeValue(input)
-
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("inventory_location_revision_conflict")
     }

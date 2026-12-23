@@ -1,7 +1,7 @@
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import type { HealthErasureRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { HealthRetention } from "@open-base/core/safety/health/lib/retention/health-retention"
+import { HealthRetention } from "@open-base/core/safety/health/lib/health-retention"
 
 type Deps = Readonly<{
   erasuresRepository: HealthErasureRepository

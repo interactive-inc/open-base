@@ -1,4 +1,4 @@
-import type { RoleBindingResource } from "@open-base/core/system/authorization/lib/access/role-binding"
+import type { RoleBindingResource } from "@open-base/core/system/authorization/lib/role-binding"
 
 export class SystemResourceScopeKeyService {
   /** Role Bindingのresource組を衝突しないcanonical scope keyへ変換する。 */

@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { taxLineRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-line-rules"
-import { taxRatioRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-ratio-rules"
+import { taxLineRules } from "@open-base/core/accounting/tax/lib/tax-line-rules"
+import { taxRatioRules } from "@open-base/core/accounting/tax/lib/tax-ratio-rules"
 
 type TaxProfileFields = z.infer<typeof TaxProfileChangeValue.fieldsSchema>
 type Props = Readonly<{

@@ -1,9 +1,9 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { ResolutionOfficerAdapter } from "@open-base/core/governance/resolution/infrastructure/adapters/resolution-officer.adapter"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { ReadShareholderRevisionsOn } from "@open-base/core/governance/shareholder/interface/queries/read-shareholder-revisions-on"
-import { MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
+import { meetingInputSchema } from "@/api/http/governance/resolution-input"
 import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -43,7 +43,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と株主総会と取締役会の参照と記録の権限を検査し、会議の版を会議体を変えずに足し、出席する取締役、監査役、会計参与はCompanyの役員等の任期を区分を確かめて、同じ人物を一度だけ、株主は株主名簿の機能と参照の権限を確かめて記載を、会議の日の版で固定する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", MeetingChangeValue.schema),
+  zValidator("json", meetingInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

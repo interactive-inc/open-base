@@ -1,6 +1,6 @@
 import { readSignedInSession } from "@/api/http/auth/read-signed-in-session"
 import { readSignInMethod } from "@/api/http/auth/sign-in-method"
-import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
 import type { Environment } from "./access"
 import { authentication } from "@/worker/authentication"
 

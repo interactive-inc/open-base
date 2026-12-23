@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
-import { healthRecordRevisions as records } from "@open-base/core/database/schema/safety/health/health"
+import { healthRecordRevisions as records } from "@open-base/core/database/schema/safety/health"
 import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import { countSealedRows } from "@open-base/core/lib/d1/count-sealed-rows"
 import { resealSealedRows } from "@open-base/core/lib/d1/reseal-sealed-rows"

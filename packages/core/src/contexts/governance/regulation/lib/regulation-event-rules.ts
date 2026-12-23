@@ -1,6 +1,6 @@
 import { type ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
-import type { RegulationSnapshot } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import { regulationContentRules } from "@open-base/core/governance/regulation/lib/regulation-content-rules"
+import type { RegulationSnapshot } from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
 
 /**
  * 規程の手続きの記録。確定の版の周知（notified）、届出（filed）、意見の聴取（consulted）、協定の更新の担当者に
@@ -132,7 +132,7 @@ function planRegulationEvent(
   if (command.kind === "reminded") {
     const renewal = target.renewal
     if (
-      !RegulationChangeValue.isAgreementKind(target.kind) ||
+      !regulationContentRules.isAgreementKind(target.kind) ||
       renewal === null ||
       target.effective_until === null ||
       head.established?.revision !== command.revision ||

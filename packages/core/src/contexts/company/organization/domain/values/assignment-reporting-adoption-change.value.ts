@@ -5,8 +5,8 @@ import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/o
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { companyId } from "@open-base/core/company/kernel/lib/company-id"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 
 type AssignmentReportingAdoptionScope = Readonly<{
   resourceId: string

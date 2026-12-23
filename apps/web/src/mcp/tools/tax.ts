@@ -3,8 +3,8 @@ import { z } from "zod"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { readOnly, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { taxLineRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-line-rules"
-import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-deduction-input-rules"
+import { taxLineRules } from "@open-base/core/accounting/tax/lib/tax-line-rules"
+import { taxDeductionInputRules } from "@open-base/core/accounting/tax/lib/tax-deduction-input-rules"
 import { taxProfileInputSchema } from "@/api/http/accounting/tax-profile-input"
 
 /** 消費税の規則、登録情報、税額と控除の割合の計算。申告書は作らず、特例の選択や課税区分の判定もしない。 */

@@ -4,17 +4,10 @@ import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-  WorkforcePeriodVersion,
   WorkforceLifecycleSchedule,
 } from "@open-base/core/company/workforce/lib/workforce-schedule"
-import { InvalidWorkforceStateError } from "@open-base/core/company/workforce/domain/errors"
-import { isValidOrgResponsibilityType } from "@open-base/core/company/kernel/lib/org-responsibility-type"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import {
-  type EmploymentStatus,
-  employmentStatuses,
-} from "@open-base/core/company/employment/lib/employment-status"
+import type { EmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
 import type { EmployeeId, EmploymentId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 export type WorkforceStateProps = Readonly<{
@@ -37,20 +30,6 @@ export class WorkforceStateValue {
   readonly primaryAssignment: OrgAssignmentPeriod | null
   readonly concurrentAssignments: ReadonlyArray<OrgAssignmentPeriod>
   readonly responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
-
-  private static isCanonicalPeriod(period: WorkforcePeriodVersion, asOf: CalendarDate): boolean {
-    return (
-      Number.isSafeInteger(period.revision) &&
-      period.revision >= 1 &&
-      Number.isSafeInteger(period.recordedAt) &&
-      period.recordedAt >= 0 &&
-      CalendarDateValue.isValid(period.startsOn) &&
-      (period.endsOn === null ||
-        (CalendarDateValue.isValid(period.endsOn) && period.startsOn < period.endsOn)) &&
-      !period.isVoid &&
-      new HalfOpenPeriod(period).containsDate(asOf)
-    )
-  }
 
   private static freezePeriod<TPeriod extends object>(period: TPeriod): Readonly<TPeriod> {
     return Object.freeze({ ...period })
@@ -76,60 +55,6 @@ export class WorkforceStateValue {
     )
 
     Object.freeze(this)
-  }
-
-  static restore(props: WorkforceStateProps): WorkforceStateValue | InvalidWorkforceStateError {
-    if (!CalendarDateValue.isValid(props.asOf) || !employmentStatuses.includes(props.status)) {
-      return new InvalidWorkforceStateError()
-    }
-
-    const assignments = [
-      ...(props.primaryAssignment === null ? [] : [props.primaryAssignment]),
-      ...props.concurrentAssignments,
-    ]
-
-    if (props.employmentId === null) {
-      return assignments.length === 0 && props.responsibilities.length === 0
-        ? new WorkforceStateValue(props)
-        : new InvalidWorkforceStateError()
-    }
-
-    const periodIds = new Set<string>()
-
-    for (const assignment of assignments) {
-      if (
-        assignment.employeeId !== props.employeeId ||
-        assignment.employmentId !== props.employmentId ||
-        !WorkforceStateValue.isCanonicalPeriod(assignment, props.asOf) ||
-        (assignment === props.primaryAssignment
-          ? assignment.assignmentType !== "PRIMARY"
-          : assignment.assignmentType !== "CONCURRENT") ||
-        periodIds.has(assignment.periodId)
-      ) {
-        return new InvalidWorkforceStateError()
-      }
-
-      periodIds.add(assignment.periodId)
-    }
-
-    for (const responsibility of props.responsibilities) {
-      if (
-        responsibility.employeeId !== props.employeeId ||
-        responsibility.employmentId !== props.employmentId ||
-        !WorkforceStateValue.isCanonicalPeriod(responsibility, props.asOf) ||
-        !isValidOrgResponsibilityType(responsibility.responsibilityType) ||
-        !assignments.some(
-          (assignment) => assignment.organizationUnitId === responsibility.organizationUnitId,
-        ) ||
-        periodIds.has(responsibility.periodId)
-      ) {
-        return new InvalidWorkforceStateError()
-      }
-
-      periodIds.add(responsibility.periodId)
-    }
-
-    return new WorkforceStateValue(props)
   }
 
   /** 正規化済みscheduleから、半開区間の基準日時点状態を決定的に解決する。 */
@@ -233,13 +158,5 @@ export class WorkforceStateValue {
       ...(state.primaryAssignment === null ? [] : [state.primaryAssignment]),
       ...state.concurrentAssignments,
     ]
-  }
-
-  get assignments(): ReadonlyArray<OrgAssignmentPeriod> {
-    return Object.freeze(WorkforceStateValue.assignments(this))
-  }
-
-  get isEligible(): boolean {
-    return WorkforceStateValue.isEligible(this)
   }
 }

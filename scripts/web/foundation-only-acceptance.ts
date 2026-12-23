@@ -5,13 +5,16 @@ import { app as productApp } from "@/api/app"
 import { Hono } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
-import { completeSystemPasskeyEnrollment } from "@/lib/system/operations/complete-system-passkey-enrollment"
-import { readSystemAccountTokenVersion } from "@/lib/system/operations/read-system-account-token-version"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
+import { CompletePasskeyEnrollment } from "@open-base/core/system/identity/application/complete-passkey-enrollment"
+import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import { ReadAccountTokenVersion } from "@open-base/core/system/identity/interface/queries/read-account-token-version"
 import {
   SystemSignedInSessionChannel,
   type SystemSignedInSession,
-} from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
-import { startLocalD1, stopLocalD1 } from "@system/test/local-d1/start-local-d1.test-support"
+} from "@open-base/core/system/identity/lib/system-signed-in-session-channel"
+import { startLocalD1, stopLocalD1 } from "@tests/system/start-local-d1.test-support"
 
 // 業務routeを除いた実際の基盤だけのrouterでも同じ認証middlewareを通す。
 const app = new Hono<HonoEnv>()
@@ -55,11 +58,9 @@ async function signIn(
   accountId: string,
   options: Readonly<{ method?: SystemSignedInSession["method"]; authenticatedAt?: Date }> = {},
 ): Promise<string | null> {
-  const tokenVersion = await readSystemAccountTokenVersion(
-    { env: { DB: env.DB as D1Database } },
-    accountId,
-    "passkey",
-  )
+  const tokenVersion = await new ReadAccountTokenVersion(
+    createContext(env.DB as D1Database),
+  ).execute({ accountId, provider: "passkey" })
   if (tokenVersion instanceof Error) {
     throw tokenVersion
   }
@@ -82,10 +83,11 @@ async function signIn(
 
 /** パスキーの登録の検証が済んだ後に、Better Authが招待を消費するのと同じ処理を行う。 */
 async function enrollPasskey(env: Env, enrollmentToken: string): Promise<string | null> {
-  const enrolled = await completeSystemPasskeyEnrollment(
-    { env: { DB: env.DB as D1Database } },
-    { token: enrollmentToken, now: new Date() },
-  )
+  const context = createContext(env.DB as D1Database)
+  const enrolled = await new CompletePasskeyEnrollment(context, {
+    enrollments: new SystemPasskeyEnrollment(context),
+    auditWriter: new SystemAuditWriter(context),
+  }).execute({ token: enrollmentToken, now: new Date() })
   if (enrolled instanceof Error) {
     throw enrolled
   }

@@ -7,10 +7,7 @@ import {
   CompanyAuditRecordValue,
 } from "@open-base/core/company/audit/domain/values/company-audit-record.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { zEmployeeId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
 import { z } from "zod"

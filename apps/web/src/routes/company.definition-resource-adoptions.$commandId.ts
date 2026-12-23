@@ -1,16 +1,16 @@
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { CompanyNotFoundError } from "@open-base/core/company/kernel/domain/errors"
-import { DefinitionResourceAdoptionReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/company-definitions/definition-resource-adoption-read.adapter"
+import { DefinitionResourceAdoptionReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/definition-resource-adoption-read.adapter"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
   CompanyDatabaseUnavailableError,
   CompanyQueryInvalidError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
+} from "@/api/http/company/errors"
+import { toHttpException } from "@/api/http/company/to-http-exception"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization service - Company管理者が旧台帳撤去後も定義の移行証跡を参照する

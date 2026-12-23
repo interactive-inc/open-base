@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { PrivacyRequestValue } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+import { privacyRequestInputSchema } from "@/api/http/compliance/privacy-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -25,8 +25,8 @@ const querySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(50),
     person_id: uuid,
     employee_id: uuid,
-    kind: z.enum(PrivacyRequestValue.PRIVACY_REQUEST_KINDS).optional(),
-    status: z.enum(PrivacyRequestValue.PRIVACY_REQUEST_STATUSES).optional(),
+    kind: privacyRequestInputSchema.shape.kind.optional(),
+    status: privacyRequestInputSchema.shape.status.optional(),
   })
   .refine((query) => !query.history || query.id !== undefined)
 
@@ -50,7 +50,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と個人情報の請求の参照と変更の権限を検査し、請求者を各所有者の公開操作で確かめ、終える版は人の本人に限り、対応済みは本人確認の後に、拒否と一部の対応はSystemの承認を照合して記録する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", PrivacyRequestValue.schema),
+  zValidator("json", privacyRequestInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

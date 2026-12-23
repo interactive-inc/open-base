@@ -1,8 +1,34 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  AffiliationChangeValue,
-  type AffiliationRoleCommand,
-} from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { z } from "zod"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
+
+const schema = z.strictObject({
+  id,
+  expected_revision: revision,
+  affiliation_id: id,
+  role: z.enum(["drafter", "approver", "influencer", "user"]),
+  evidence: z.enum(["business_card", "self_reported", "inferred", "meeting", "document", "other"]),
+  checked_on: date,
+  status: z.enum(["active", "retracted"]),
+  reason,
+})
+
+type Version = Readonly<{
+  id: string
+  expected_revision: number
+  affiliation_id: string
+  role: "drafter" | "approver" | "influencer" | "user"
+  evidence: "document" | "meeting" | "other" | "business_card" | "self_reported" | "inferred"
+  checked_on: string
+  status: "active" | "retracted"
+  reason?: string | undefined
+}>
 
 type Props = Readonly<{
   id: string
@@ -42,11 +68,11 @@ export class AffiliationRoleEntity {
   }
 
   static change(
-    previous: AffiliationRoleCommand | null,
-    input: AffiliationRoleCommand,
+    previous: Version | null,
+    input: Version,
     today: string,
   ): AffiliationRoleEntity | ConflictError {
-    const next = Object.freeze(AffiliationChangeValue.affiliationRoleCommandSchema.parse(input))
+    const next = Object.freeze(schema.parse(input))
 
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("affiliation_role_revision_conflict")

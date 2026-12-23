@@ -1,15 +1,12 @@
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import type {
-  PurchaseCommand,
-  PurchaseNotice,
-} from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
+import type { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 
 export const requester = crypto.randomUUID()
 export const approver = crypto.randomUUID()
 
 /** 委託の依頼。取引先は従業員のいる小さな会社と申告している。 */
-export const requested: PurchaseCommand = {
+export const requested: PurchaseChangeValue = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Website build",
@@ -44,7 +41,7 @@ export const requested: PurchaseCommand = {
   reason: "Need a new website",
 }
 
-export const notice: PurchaseNotice = {
+export const notice: NonNullable<PurchaseChangeValue["notice"]> = {
   ordered_on: "2026-06-01",
   buyer_name: "Example Buyer",
   delivery_due_on: "2026-06-30",
@@ -59,7 +56,7 @@ export const notice: PurchaseNotice = {
   notified_on: "2026-06-01",
 }
 
-export function ordered(application_number = 7): PurchaseCommand {
+export function ordered(application_number = 7): PurchaseChangeValue {
   return {
     ...requested,
     expected_revision: 1,

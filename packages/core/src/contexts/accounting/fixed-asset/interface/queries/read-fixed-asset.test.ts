@@ -4,7 +4,7 @@ import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/inf
 import { expect, test } from "vitest"
 import { ReadFixedAssetSchedule } from "@open-base/core/accounting/fixed-asset/interface/queries/read-fixed-asset-schedule"
 import { ReadPropertyTaxAssets } from "@open-base/core/accounting/fixed-asset/interface/queries/read-property-tax-assets"
-import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
+import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
 import {
   assetOf,
   fiscal2027,

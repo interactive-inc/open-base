@@ -2,8 +2,6 @@ import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core
 import type { WorkingConditions } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
 import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
 
-export const postingSnapshotSchema = PostingChangeValue.schema
-export type PostingSnapshot = PostingChangeValue
 const RECORD_FIELDS = new Set(["expected_revision", "change", "reason", "status"])
 
 /** 版の記録の項目と状態を除いて、求人の内容が同じか。 */
@@ -77,7 +75,7 @@ export class PostingEntity {
   }
 
   static change(
-    previous: PostingSnapshot | null,
+    previous: PostingChangeValue | null,
     input: PostingChangeValue,
     employeeId: string,
   ): PostingEntity | ApplicationError {

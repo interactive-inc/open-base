@@ -1,6 +1,6 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-export const invalidNotificationDeliveryBatchReasons = Object.freeze([
+const invalidNotificationDeliveryBatchReasons = Object.freeze([
   "duplicate_delivery_id",
   "duplicate_message_recipient",
   "invalid_shape",
@@ -9,7 +9,7 @@ export const invalidNotificationDeliveryBatchReasons = Object.freeze([
 type InvalidNotificationDeliveryBatchReason =
   (typeof invalidNotificationDeliveryBatchReasons)[number]
 
-export const invalidNotificationDeliveryReasons = Object.freeze([
+const invalidNotificationDeliveryReasons = Object.freeze([
   "invalid_shape",
   "read_before_delivery",
   "dismiss_before_delivery",
@@ -19,7 +19,7 @@ export const invalidNotificationDeliveryReasons = Object.freeze([
 
 export type InvalidNotificationDeliveryReason = (typeof invalidNotificationDeliveryReasons)[number]
 
-export const invalidNotificationMessageReasons = Object.freeze(["invalid_shape"] as const)
+const invalidNotificationMessageReasons = Object.freeze(["invalid_shape"] as const)
 
 type InvalidNotificationMessageReason = (typeof invalidNotificationMessageReasons)[number]
 

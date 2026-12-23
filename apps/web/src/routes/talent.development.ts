@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { RecordDevelopment } from "@open-base/core/talent/development/application/record-development"
@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { DevelopmentChangeValue } from "@open-base/core/talent/development/domain/values/development-change.value"
+import { developmentInputSchema } from "@/api/http/talent/development-input"
 import { DevelopmentRepository } from "@open-base/core/talent/development/infrastructure/repositories/development.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
@@ -33,7 +33,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と育成台帳の変更権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", DevelopmentChangeValue.schema),
+  zValidator("json", developmentInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

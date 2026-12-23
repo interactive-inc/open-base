@@ -9,7 +9,7 @@ import type {
   PlannedRegulationEvent,
   RegulationEvent,
 } from "@open-base/core/governance/regulation/lib/regulation-event-rules"
-import type { RegulationSnapshot } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import type { RegulationSnapshot } from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
 import {
   establishedOf,
   owner,

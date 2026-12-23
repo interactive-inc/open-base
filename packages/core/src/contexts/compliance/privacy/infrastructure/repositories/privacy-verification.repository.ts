@@ -1,17 +1,36 @@
-import {
-  PrivacyVerificationValue,
-  type PrivacyVerificationChange,
-} from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
+import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
+import { z } from "zod"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { privacyRequestVerifications as verifications } from "@open-base/core/database/schema/compliance/privacy/privacy"
+import { privacyRequestVerifications as verifications } from "@open-base/core/database/schema/compliance/privacy"
 import type { PrivacyVerificationEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-verification.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: verifications, target: "privacy_verification" }
+
+/** 保存する本人確認の記録。 */
+const privacyVerificationRecordSchema = z.strictObject({
+  id: privacyFieldsRules.id,
+  expected_revision: z.literal(0),
+  request_id: privacyFieldsRules.id,
+  subject: z.enum(["requester", "agent"]),
+  method: z.enum([
+    "in_person_document",
+    "mailed_document",
+    "registered_account",
+    "registered_phone_callback",
+    "other",
+  ]),
+  result: z.enum(["verified", "failed"]),
+  verified_at: z.iso.datetime({ offset: true }),
+  note: privacyFieldsRules.text(1000).nullable(),
+})
+
+type PrivacyVerificationRecord = z.infer<typeof privacyVerificationRecordSchema>
+
 const parse = (row: { snapshot_json: string }) =>
-  PrivacyVerificationValue.schema.parse(JSON.parse(row.snapshot_json))
+  privacyVerificationRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 export type PrivacyRecordPage = Omit<CatalogQuery, "search" | "history" | "id">
 
@@ -20,7 +39,7 @@ export class PrivacyVerificationRepository {
 
   /** 請求の本人確認を一覧する。読んだ識別子だけを監査に残す。 */
   list(requestId: string, page: PrivacyRecordPage) {
-    return this.c.var.revisions.read<PrivacyVerificationChange>(
+    return this.c.var.revisions.read<PrivacyVerificationRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

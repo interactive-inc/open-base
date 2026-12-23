@@ -1,5 +1,5 @@
 import type { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
-import type { PostingSnapshot } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
+import type { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
 
 type Field = keyof ApplicationChangeValue
 
@@ -74,7 +74,7 @@ export class ApplicationTransitionService {
   allowsApplicationTransition(
     previous: ApplicationChangeValue,
     next: ApplicationChangeValue,
-    posting: PostingSnapshot,
+    posting: PostingChangeValue,
     employeeId: string,
   ) {
     const from = (...statuses: ApplicationChangeValue["status"][]) =>

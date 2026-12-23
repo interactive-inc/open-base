@@ -1,11 +1,8 @@
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import type { ProcedureKey } from "@open-base/core/system/workflow/lib/cases/procedure-key"
-import type {
-  ProposalId,
-  ProposalSeriesId,
-} from "@open-base/core/system/workflow/lib/cases/proposal-id"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
-import type { SystemCaseId } from "@open-base/core/system/workflow/lib/cases/system-case"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { ProcedureKey } from "@open-base/core/system/workflow/lib/procedure-key"
+import type { ProposalId, ProposalSeriesId } from "@open-base/core/system/workflow/lib/proposal-id"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
+import type { SystemCaseId } from "@open-base/core/system/workflow/lib/system-case"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { systemCases } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { sql } from "drizzle-orm"
@@ -232,13 +229,3 @@ export const systemProposalCases = sqliteTable(
   },
   (table) => [uniqueIndex("system_proposal_cases_case_uniq").on(table.caseId)],
 )
-
-export const systemProcedureSchema = {
-  systemProcedureDefinitions,
-  systemProcedureNumbers,
-  systemProcedureDefinitionRevisions,
-  systemProposalSeries,
-  systemProposals,
-  systemProposalNumbers,
-  systemProposalCases,
-}

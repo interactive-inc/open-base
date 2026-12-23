@@ -4,7 +4,7 @@ import {
   type OperationPrincipalKind,
   type OperationRiskDeclaration,
   RISK_LEVELS,
-} from "@open-base/core/system/authorization/lib/access/operation-risk"
+} from "@open-base/core/system/authorization/lib/operation-risk"
 
 export class OperationRiskService {
   private readonly atLeast = (

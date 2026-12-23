@@ -4,17 +4,17 @@ import {
   InternalError,
   NotFoundError,
   UnauthorizedError,
-} from "@/lib/http/errors"
+} from "@/lib/errors"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
-import { activeDelegations } from "@/api/http/approval-delegations/active-delegations"
+import { activeDelegations } from "@/api/http/application-requests/active-delegations"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
-import { findEmployeeIdByCode } from "@/api/http/employees/find-employee-id-by-code"
-import { loadSystemProcedure } from "@/api/http/application-templates/lib/load-system-procedure"
+import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
+import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
 import { factory } from "@/api/http/factory"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -34,14 +34,14 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const delegations = await activeDelegations(c, session.accountId)
   const rows = await delegations.repository.list(delegations.accountId)
   if (rows instanceof Error) {
-    throw new InternalError("failed to list delegations")
+    throw new InternalError("failed to list delegations", { cause: rows })
   }
   const participants = await resolveCompanyAccountParticipants(
     c,
     rows.flatMap((row) => [row.delegatorAccountId, row.delegateAccountId]),
   )
   if (participants instanceof Error) {
-    throw new InternalError("failed to resolve delegation actors")
+    throw new InternalError("failed to resolve delegation actors", { cause: participants })
   }
   const byAccount = new Map(participants.map((participant) => [participant.accountId, participant]))
 
@@ -100,22 +100,25 @@ export const POST = factory.createHandlers(
     if (startsAt.getTime() < createdAt.getTime()) {
       throw new BadRequestError("starts_at must not be earlier than created_at")
     }
-    const delegateId = await findEmployeeIdByCode(c, body.delegate_employee_code)
-    if (delegateId === null) {
+    const delegate = await new CompanyEmployeeDirectory(c).findByCode(body.delegate_employee_code)
+    if (delegate instanceof Error) {
+      throw new InternalError("internal server error", { cause: delegate })
+    }
+    if (delegate === null) {
       throw new NotFoundError("active delegate employee not found")
     }
     const employeeAccess = new ResolveLiveEmployeeAccess(c)
-    const delegateAccess = await employeeAccess.resolveLiveEmployeeAccess(delegateId)
+    const delegateAccess = await employeeAccess.resolveLiveEmployeeAccess(delegate.id)
     if (delegateAccess instanceof ApplicationError) {
       throw toHttpException(delegateAccess)
     }
     if (delegateAccess === null) {
       throw new NotFoundError("active delegate employee not found")
     }
-    if (delegateId === session.employeeId) {
+    if (delegate.id === session.employeeId) {
       throw new BadRequestError("cannot delegate approval to yourself")
     }
-    const delegateAccountIds = await resolveSystemAccountIdsForEmployees(c, [delegateId])
+    const delegateAccountIds = await resolveSystemAccountIdsForEmployees(c, [delegate.id])
     if (delegateAccountIds instanceof Error || delegateAccountIds.length !== 1) {
       throw new NotFoundError("active delegate employee not found")
     }
@@ -126,9 +129,10 @@ export const POST = factory.createHandlers(
     const delegations = await activeDelegations(c, session.accountId)
     let procedureKey = null
     if (body.template_code !== null) {
-      const procedure = await loadSystemProcedure(c, body.template_code)
+      const readSystemProcedure = new ReadSystemProcedure(c)
+      const procedure = await readSystemProcedure.execute({ key: body.template_code })
       if (procedure instanceof Error) {
-        throw new InternalError("failed to load template")
+        throw new InternalError("failed to load template", { cause: procedure })
       }
       if (procedure === null) {
         throw new NotFoundError("application template not found")
@@ -147,7 +151,7 @@ export const POST = factory.createHandlers(
       throw new ConflictError("delegation period overlaps")
     }
     if (created instanceof Error) {
-      throw new InternalError("failed to create delegation")
+      throw new InternalError("failed to create delegation", { cause: created })
     }
 
     return c.json(

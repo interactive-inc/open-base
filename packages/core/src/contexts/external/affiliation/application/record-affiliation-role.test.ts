@@ -1,15 +1,17 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
-import { AffiliationNoteRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
-import { AffiliationRoleRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
+import {
+  AffiliationNoteRepository,
+  type AffiliationNoteRecord,
+} from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-note.repository"
+import {
+  AffiliationRoleRepository,
+  type AffiliationRoleRecord,
+} from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation-role.repository"
 import { expect, test } from "vitest"
 import { RecordAffiliationRole } from "@open-base/core/external/affiliation/application/record-affiliation-role"
 import { RecordAffiliationNote } from "@open-base/core/external/affiliation/application/record-affiliation-note"
-import type {
-  AffiliationNoteCommand,
-  AffiliationRoleCommand,
-} from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 import type { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
 import type { AffiliationNoteEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-note.entity"
 import {
@@ -24,9 +26,9 @@ const today = "2027-04-10"
 function fake(
   state: {
     status?: "active" | "voided" | null
-    latest?: AffiliationRoleCommand
+    latest?: AffiliationRoleRecord
     taken?: boolean
-    note?: AffiliationNoteCommand
+    note?: AffiliationNoteRecord
   } = {},
 ) {
   const saved: Array<AffiliationRoleEntity | AffiliationNoteEntity> = []

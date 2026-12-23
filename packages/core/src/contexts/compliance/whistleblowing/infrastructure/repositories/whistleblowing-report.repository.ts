@@ -1,10 +1,8 @@
+import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
+import { z } from "zod"
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { type WhistleblowingStatus } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
-import {
-  WhistleblowingSubmissionValue,
-  type WhistleblowingKind,
-  type WhistleblowingSubmission,
-} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -14,11 +12,40 @@ import {
   whistleblowingReportRevisions as revisions,
   whistleblowingReports as reports,
   whistleblowingRequestKeys as keys,
-} from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+} from "@open-base/core/database/schema/compliance/whistleblowing"
 import type { WhistleblowingReportEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
 import { WhistleblowingEntryRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-entry.repository"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+/** 保存する通報の中身。暗号化した項目を開いた後の形。 */
+const submissionRecordSchema = z.strictObject({
+  kind: z.enum([
+    "public_interest",
+    "power_harassment",
+    "sexual_harassment",
+    "maternity_harassment",
+    "customer_harassment",
+    "other",
+  ]),
+  identity: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("anonymous") }),
+    z.strictObject({
+      type: z.literal("named"),
+      name: whistleblowingFieldsRules.asGiven(200),
+      contact: whistleblowingFieldsRules.asGiven(500),
+    }),
+  ]),
+  relationship: z
+    .enum(["employee", "former_employee", "officer", "freelancer", "former_freelancer", "other"])
+    .nullable(),
+  subject: whistleblowingFieldsRules.text(200),
+  body: whistleblowingFieldsRules.asGiven(10000),
+  personnel_action_ids: whistleblowingFieldsRules.distinct(whistleblowingFieldsRules.id, 10),
+  sensitive_information_consent: z.boolean(),
+})
+
+type SubmissionRecord = z.infer<typeof submissionRecordSchema>
 
 /** 通報の暗号文を結び付ける行。通報は版を持たないので版は0。 */
 const bindingOf = (id: string) => ({ table: "whistleblowing_reports", id, revision: 0 })
@@ -27,11 +54,7 @@ const bindingOf = (id: string) => ({ table: "whistleblowing_reports", id, revisi
  * 保存する通報の中身。種類（受け持つ種類での絞り込みと集計）と名乗りの区分（担当者の一覧）だけを平文で持ち、名前、
  * 連絡先、立場、件名、本文、発令の識別子、同意の有無は暗号化する。
  */
-async function sealSubmission(
-  contents: JsonSealer,
-  id: string,
-  submission: WhistleblowingSubmission,
-) {
+async function sealSubmission(contents: JsonSealer, id: string, submission: SubmissionRecord) {
   const kind = submission.kind
   const secret = omitKeys(submission, ["kind"])
   const sealed = await contents.seal(secret, bindingOf(id))
@@ -71,7 +94,7 @@ export class WhistleblowingReportRepository {
     contents: JsonSealer,
     id: string,
     contentJson: string,
-  ): Promise<WhistleblowingSubmission | Error> {
+  ): Promise<SubmissionRecord | Error> {
     const stored = JSON.parse(contentJson) as {
       kind?: unknown
       identity_type?: unknown
@@ -84,7 +107,7 @@ export class WhistleblowingReportRepository {
       return secret
     }
 
-    const parsed = WhistleblowingSubmissionValue.schema.safeParse({
+    const parsed = submissionRecordSchema.safeParse({
       ...(typeof secret === "object" && secret !== null ? secret : {}),
       kind: stored.kind,
     })

@@ -4,8 +4,8 @@ import { sql } from "drizzle-orm"
 import {
   regulationEvents as events,
   regulationRevisions as regulations,
-} from "@open-base/core/database/schema/governance/regulation/regulations"
-import { regulationSnapshotSchema } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+} from "@open-base/core/database/schema/governance/regulation"
+import { storedRegulationRules } from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
 import type { RegulationKind } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import { SelectEffectiveRegulationsService } from "@open-base/core/governance/regulation/domain/services/select-effective-regulations.service"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -67,7 +67,7 @@ export class ReadEffectiveRegulations {
     return selectEffectiveRegulationsService.selectEffectiveRegulations(
       rows.map((row) => ({
         revision: row.revision,
-        snapshot: regulationSnapshotSchema.parse(JSON.parse(row.snapshot_json)),
+        snapshot: storedRegulationRules.schema.parse(JSON.parse(row.snapshot_json)),
         notified_on: row.notified_on,
       })),
       props.on,

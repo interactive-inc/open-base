@@ -1,15 +1,19 @@
-import type { InventoryStocktakeCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
-import type { InventoryMovementCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
-import type { InventoryLocationCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
-import type { InventoryItemCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
+import type { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
+import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
+import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
+import type { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
 import {
   type InventoryEntry,
   type StoredInventoryItem,
   type StoredInventoryLocation,
   type StoredInventoryStocktake,
-  type StoredVersion,
   inventoryLedgerRules,
 } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+
+type ItemSnapshot = ReturnType<typeof InventoryItemRepository.revisionOf>
+type LocationSnapshot = ReturnType<typeof InventoryLocationRepository.revisionOf>
+type MovementSnapshot = ReturnType<typeof InventoryMovementRepository.revisionOf>
+type StocktakeSnapshot = ReturnType<typeof InventoryStocktakeRepository.revisionOf>
 
 export const today = "2027-04-10"
 
@@ -22,9 +26,7 @@ export function nextId() {
 }
 
 /** 使用中の置き場の最初の版。 */
-export function locationOf(
-  extra: Partial<InventoryLocationCommand> = {},
-): InventoryLocationCommand {
+export function locationOf(extra: Partial<LocationSnapshot> = {}): LocationSnapshot {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -38,7 +40,7 @@ export function locationOf(
 }
 
 /** 個数で数える取扱中の品目の最初の版。負の在庫を拒み、移動平均法で評価する。 */
-export function itemOf(extra: Partial<InventoryItemCommand> = {}): InventoryItemCommand {
+export function itemOf(extra: Partial<ItemSnapshot> = {}): ItemSnapshot {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -67,7 +69,7 @@ export function receiptOf(
   locationId: string,
   effectiveOn: string,
   lines: Array<{ item_id: string; quantity: number; unit_cost_yen?: number | null }>,
-): Extract<InventoryMovementCommand, { kind: "receipt" }> {
+): Extract<MovementSnapshot, { kind: "receipt" }> {
   return {
     ...movementBase(effectiveOn),
     kind: "receipt",
@@ -86,7 +88,7 @@ export function issueOf(
   locationId: string,
   effectiveOn: string,
   lines: Array<{ item_id: string; quantity: number }>,
-): Extract<InventoryMovementCommand, { kind: "issue" }> {
+): Extract<MovementSnapshot, { kind: "issue" }> {
   return {
     ...movementBase(effectiveOn),
     kind: "issue",
@@ -101,7 +103,7 @@ export function transferOf(
   toLocationId: string,
   effectiveOn: string,
   lines: Array<{ item_id: string; quantity: number }>,
-): Extract<InventoryMovementCommand, { kind: "transfer" }> {
+): Extract<MovementSnapshot, { kind: "transfer" }> {
   return {
     ...movementBase(effectiveOn),
     kind: "transfer",
@@ -115,7 +117,7 @@ export function adjustmentOf(
   locationId: string,
   effectiveOn: string,
   lines: Array<{ item_id: string; quantity: number }>,
-): Extract<InventoryMovementCommand, { kind: "adjustment" }> {
+): Extract<MovementSnapshot, { kind: "adjustment" }> {
   return {
     ...movementBase(effectiveOn),
     kind: "adjustment",
@@ -130,8 +132,8 @@ export function stocktakeOf(
   locationId: string,
   countedOn: string,
   lines: Array<{ item_id: string; counted_quantity: number }>,
-  extra: Partial<InventoryStocktakeCommand> = {},
-): InventoryStocktakeCommand {
+  extra: Partial<StocktakeSnapshot> = {},
+): StocktakeSnapshot {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -149,18 +151,17 @@ export function stocktakeOf(
 export function stored<T extends { expected_revision: number }>(
   command: T,
   recordedAt = "2027-01-01T00:00:00.000Z",
-): StoredVersion<T> {
-  const { expected_revision, ...rest } = command
-  return { ...rest, revision: expected_revision + 1, recorded_at: recordedAt } as StoredVersion<T>
+) {
+  return { ...command, revision: command.expected_revision + 1, recorded_at: recordedAt }
 }
 
 /** 記録済みの台帳。版は記録した順に並べる。 */
 export function ledgerOf(
   input: Readonly<{
-    items?: InventoryItemCommand[]
-    locations?: InventoryLocationCommand[]
-    stocktakes?: InventoryStocktakeCommand[]
-    movements?: InventoryMovementCommand[]
+    items?: ItemSnapshot[]
+    locations?: LocationSnapshot[]
+    stocktakes?: StocktakeSnapshot[]
+    movements?: MovementSnapshot[]
   }>,
 ) {
   const entries: InventoryEntry[] = (input.movements ?? []).flatMap((movement, index) =>

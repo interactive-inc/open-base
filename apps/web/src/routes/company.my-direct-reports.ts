@@ -1,12 +1,12 @@
-import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
-import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
+import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
+import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/read-company-snapshot-employees.adapter"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+} from "@/api/http/company/errors"
+import { companyFactory } from "@/api/http/company/factory"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 // @authorization owner - 本人が現在管理する直属のCompany従業員だけを返す
@@ -38,10 +38,8 @@ export const GET = companyFactory.createHandlers(async (context) => {
     },
     var: context.var,
   }
-  const readCanonicalOrganizationStateAdapter = new ReadCanonicalOrganizationStateAdapter(
-    companyContext,
-  )
-  const organization = await readCanonicalOrganizationStateAdapter.readCanonicalOrganizationState()
+  const readCanonicalOrganizationState = new ReadCanonicalOrganizationState(companyContext)
+  const organization = await readCanonicalOrganizationState.execute()
   if (organization instanceof Error) {
     throw new CompanyReadUnavailableError(organization)
   }

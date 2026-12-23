@@ -417,13 +417,3 @@ export const systemExecutionAuthorizations = sqliteTable(
     ),
   ],
 )
-
-export const systemWorkflowSchema = {
-  systemCases,
-  systemDecisionTasks,
-  systemDecisionTaskCandidates,
-  systemDecisionTaskExclusions,
-  systemDelegations,
-  systemHumanAttestations,
-  systemExecutionAuthorizations,
-}

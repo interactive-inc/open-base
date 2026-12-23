@@ -1,16 +1,38 @@
 /** /company/capabilities */
-import {
-  COMPANY_API_VERSION,
-  COMPANY_CORE_CAPABILITIES,
-} from "@/lib/company/capabilities/company-capabilities"
 import { publicFactory } from "@/api/http/factory"
+
+const companyCoreCapabilities = [
+  "account-employee-link",
+  "authority-scope",
+  "collective-body",
+  "collective-body-membership",
+  "company-profile",
+  "employee",
+  "employment",
+  "grade",
+  "grade-assignment",
+  "job",
+  "legal-entity",
+  "organization",
+  "organizational-office",
+  "organizational-authority",
+  "office-assignment",
+  "officer",
+  "person",
+  "personnel-action",
+  "position",
+  "responsibility",
+  "responsibility-assignment",
+  "site",
+  "workplace",
+] as const
 
 // @authorization authenticated - capability catalog contains no company data
 export const GET = publicFactory.createHandlers((context) =>
   context.json(
     {
-      apiVersion: COMPANY_API_VERSION,
-      capabilities: COMPANY_CORE_CAPABILITIES,
+      apiVersion: "company/v1" as const,
+      capabilities: companyCoreCapabilities,
     },
     200,
   ),

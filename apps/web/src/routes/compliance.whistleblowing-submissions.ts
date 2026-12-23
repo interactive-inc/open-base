@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import { whistleblowingSubmissionInputSchema } from "@/api/http/compliance/whistleblowing-input"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
@@ -11,7 +11,7 @@ import { WhistleblowingReportRepository } from "@open-base/core/compliance/whist
 
 // @authorization public - 匿名でも記名でも受け付け、送った人のアカウント、主体、セッション、IPアドレスを読まず残さず、確認の番号はハッシュだけを残して応答で返す
 export const POST = factory.createHandlers(
-  zValidator("json", WhistleblowingSubmissionValue.schema),
+  zValidator("json", whistleblowingSubmissionInputSchema),
   async (c) => {
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
     if (!key.success) {

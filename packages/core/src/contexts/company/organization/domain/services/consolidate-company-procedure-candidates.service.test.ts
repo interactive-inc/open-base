@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/organization/domain/services/consolidate-company-procedure-candidates.service"
 import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/organization/domain/values/company-procedure-step-snapshot.value"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 
 const primary: WorkflowStepCandidateSnapshot = {
   employeeId: restoreOpaqueWorkforceId("employee", "employee:reviewer"),

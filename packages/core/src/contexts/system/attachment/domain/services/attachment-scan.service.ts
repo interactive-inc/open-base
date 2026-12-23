@@ -1,8 +1,8 @@
-import { ATTACHMENT_SCAN_REASON_CODE_PATTERN } from "@open-base/core/system/attachment/lib/attachments/attachment-scan-constants"
+import { ATTACHMENT_SCAN_REASON_CODE_PATTERN } from "@open-base/core/system/attachment/lib/attachment-scan-constants"
 import {
   type AttachmentScanState,
   ATTACHMENT_SCAN_STATES,
-} from "@open-base/core/system/attachment/lib/attachments/attachment-scan"
+} from "@open-base/core/system/attachment/lib/attachment-scan"
 
 /** 添付の内容の検査の状態の規則。 */
 export class AttachmentScanPolicy {

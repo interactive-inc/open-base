@@ -1,7 +1,7 @@
 import { OrganizationChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-change.repository"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
-import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
-import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/organization/apply-organization-change"
+import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
+import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/apply-organization-change"
 import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -17,9 +17,9 @@ import {
   CompanyResourceOrganizationMismatchError,
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization service

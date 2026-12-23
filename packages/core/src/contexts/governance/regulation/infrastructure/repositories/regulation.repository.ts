@@ -4,19 +4,19 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { regulationRevisions as regulations } from "@open-base/core/database/schema/governance/regulation/regulations"
+import { regulationRevisions as regulations } from "@open-base/core/database/schema/governance/regulation"
+import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 import {
-  regulationSnapshotSchema,
-  RegulationEntity,
+  storedRegulationRules,
   type RegulationSnapshot,
-} from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+} from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
 import type { RegulationKind } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: regulations, target: "regulation" }
 const parse = (row: { snapshot_json: string }) =>
-  regulationSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+  storedRegulationRules.schema.parse(JSON.parse(row.snapshot_json))
 
 type RegulationQuery = CatalogQuery &
   Readonly<{
@@ -68,7 +68,7 @@ export class RegulationRepository {
         "request_id",
       ])
 
-      const parsed = regulationSnapshotSchema.parse({
+      const parsed = storedRegulationRules.schema.parse({
         ...snapshot,
         expected_revision: revision - 1,
       })

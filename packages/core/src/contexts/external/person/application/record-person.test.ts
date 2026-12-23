@@ -1,16 +1,16 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
-import { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
+import {
+  PersonNoteRepository,
+  type PersonNoteRecord,
+} from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
 import { expect, test } from "vitest"
 import { RecordPerson } from "@open-base/core/external/person/application/record-person"
 import { RecordPersonNote } from "@open-base/core/external/person/application/record-person-note"
 import type { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 import type { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
-import type {
-  PersonChangeValue,
-  PersonNoteCommand,
-} from "@open-base/core/external/person/domain/values/person-change.value"
+import type { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 
 const person: Readonly<PersonChangeValue> = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -20,7 +20,7 @@ const person: Readonly<PersonChangeValue> = {
   status: "active",
   reason: "Exchanged cards",
 }
-const note: PersonNoteCommand = {
+const note: PersonNoteRecord = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   expected_revision: 0,
   person_id: person.id,
@@ -95,7 +95,7 @@ test("人物の版を足し、再送は保存済みの版を返し、内容が�
 test("メモの最初の版では人物の記録を確かめ、訂正では確かめ直さない", async () => {
   const asked: string[] = []
   const saved: PersonNoteEntity[] = []
-  const context = (exists: boolean, latest: PersonNoteCommand | null) => ({
+  const context = (exists: boolean, latest: PersonNoteRecord | null) => ({
     peopleRepository: repositoryFake(PersonRepository, {
       exists: async () => {
         asked.push("person")

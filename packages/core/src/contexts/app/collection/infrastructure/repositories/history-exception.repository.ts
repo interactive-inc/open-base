@@ -8,7 +8,7 @@ import {
   collectionHistoryExceptions,
   collectionMigrationRows,
   collectionRecords,
-} from "@open-base/core/database/schema/app/collection/collections"
+} from "@open-base/core/database/schema/app/collection"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 

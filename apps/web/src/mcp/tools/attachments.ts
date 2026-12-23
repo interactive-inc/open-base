@@ -3,7 +3,7 @@ import { z } from "zod"
 import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
 import { segment } from "@/mcp/lib/segment"
 import { intentNote, outputPath, stepUpNote, stepUpToken } from "@/mcp/lib/tool-inputs"
-import { attachmentPreservationCommandSchema } from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
+import { attachmentPreservationCommandSchema } from "@open-base/core/system/attachment/lib/attachment-preservation"
 
 const attachmentId = z
   .string()

@@ -10,7 +10,7 @@ import {
 
 /** 別名と外部リンクを省いた版に、前の版の値を引き継ぐ。項目の並びは命令の形にそろえる。 */
 const carry = (command: PersonChangeValue, previous: PersonChangeValue | null) =>
-  PersonChangeValue.schema.parse({
+  new PersonChangeValue({
     id: command.id,
     expected_revision: command.expected_revision,
     name: command.name,
@@ -68,7 +68,7 @@ export class PersonEntity {
     previous: PersonChangeValue | null,
     input: PersonChangeValue,
   ): PersonEntity | ConflictError {
-    const next = Object.freeze(carry(new PersonChangeValue(input), previous))
+    const next = carry(new PersonChangeValue(input), previous)
 
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("person_revision_conflict")
@@ -99,7 +99,7 @@ export class PersonEntity {
 
   /** 登録で新しく作る人物の最初の版。利用中。 */
   static register(id: string, registration: PersonRegistration) {
-    const fields = PersonChangeValue.schema.parse({
+    const fields = new PersonChangeValue({
       id,
       expected_revision: 0,
       name: registration.name,
@@ -156,7 +156,7 @@ export class PersonEntity {
       return new ConflictError("person_registration_limit_exceeded")
     }
 
-    const fields = PersonChangeValue.schema.parse({
+    const fields = new PersonChangeValue({
       id: current.id,
       name: current.name,
       kana: current.kana,

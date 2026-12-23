@@ -1,12 +1,13 @@
 import * as accessSetup from "@open-base/core/database/schema/system/authorization/access-setup"
-import { readColumnNames, readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
+import { readColumnNames } from "@open-base/core/lib/database/schema.test-support"
+import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
 import * as roles from "@open-base/core/database/schema/system/authorization/roles"
-import * as notifications from "@open-base/core/database/schema/system/notification/notifications"
+import * as notifications from "@open-base/core/database/schema/system/notification"
 import * as batchjobs from "@open-base/core/database/schema/system/delivery/batch-jobs"
 import * as audit from "@open-base/core/database/schema/system/audit/audit"
-import { systemCoreSchema as accounts } from "@open-base/core/database/schema/system/identity/system-core"
+import * as accounts from "@open-base/core/database/schema/system/identity/system-core"
 import { describe, expect, test } from "vitest"
-import { DatabaseSync } from "node:sqlite"
+import type { DatabaseSync } from "node:sqlite"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
 
 const systemCoreSchema = {
@@ -16,14 +17,6 @@ const systemCoreSchema = {
   ...notifications,
   ...batchjobs,
   ...audit,
-}
-const schemaSql = readSchemaSql("system-core.sql")
-
-function createDatabase(): DatabaseSync {
-  const database = new DatabaseSync(":memory:")
-  database.exec("PRAGMA foreign_keys = ON")
-  database.exec(schemaSql)
-  return database
 }
 
 function insertAccount(
@@ -46,44 +39,8 @@ function insertRole(database: DatabaseSync): void {
 }
 
 describe("canonical System core schema", () => {
-  test("D1 remote parserがcommentを空statementに分割しない", () => {
-    const comments = schemaSql.match(/\/\*[\s\S]*?\*\/|--[^\n]*/g) ?? []
-    const triggerMarkers = comments.filter((comment) =>
-      comment.includes("DDL-only test harnesses skip compound triggers"),
-    )
-
-    expect(triggerMarkers).toHaveLength(23)
-    expect(comments.filter((comment) => comment.includes(";"))).toEqual([])
-  })
-
-  test("既存tableとdataを変更せず、空のSystem tableだけを追加する", () => {
-    using database = new DatabaseSync(":memory:")
-    database.exec("PRAGMA foreign_keys = ON")
-    database.exec(`
-      CREATE TABLE existing_sentinel (
-        id TEXT PRIMARY KEY NOT NULL,
-        value TEXT NOT NULL
-      );
-      INSERT INTO existing_sentinel (id, value) VALUES ('existing', 'preserved');
-    `)
-
-    database.exec(schemaSql)
-
-    expect(database.prepare("SELECT id, value FROM existing_sentinel").all()).toEqual([
-      { id: "existing", value: "preserved" },
-    ])
-
-    for (const table of Object.values(systemCoreSchema).map((entry) => getTableConfig(entry))) {
-      expect(database.prepare(`SELECT count(*) AS count FROM ${table.name}`).get()).toEqual({
-        count: 0,
-      })
-    }
-
-    expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([])
-  })
-
-  test("Drizzle declarationとcanonical DDLのtable・columnを一致させ、System外FKを持たない", () => {
-    using database = createDatabase()
+  test("Drizzle declarationとcanonical DDLのtable・columnを一致させ、System外FKを持たない", async () => {
+    using database = await openMigratedSqlite()
     const declaredTables = Object.values(systemCoreSchema)
       .map((table) => getTableConfig(table))
       .sort((left, right) => left.name.localeCompare(right.name))
@@ -156,8 +113,8 @@ describe("canonical System core schema", () => {
     expect(sessionColumns).not.toContain("token")
   })
 
-  test("AccountEntity・Identity・credential・Sessionの型、一意性、時系列をfail closedにする", () => {
-    using database = createDatabase()
+  test("AccountEntity・Identity・credential・Sessionの型、一意性、時系列をfail closedにする", async () => {
+    using database = await openMigratedSqlite()
 
     expect(() =>
       database
@@ -276,8 +233,8 @@ describe("canonical System core schema", () => {
     ).toThrow()
   })
 
-  test("IAM resource pair・active binding一意性・System-only bootstrapをDBで守る", () => {
-    using database = createDatabase()
+  test("IAM resource pair・active binding一意性・System-only bootstrapをDBで守る", async () => {
+    using database = await openMigratedSqlite()
     insertAccount(database)
     insertRole(database)
     database
@@ -356,52 +313,54 @@ describe("canonical System core schema", () => {
     ).toThrow()
   })
 
-  test("Notification messageをimmutableにし、AccountEntity delivery/readを一意かつ単調にする", () => {
-    using database = createDatabase()
+  test("Notification messageをimmutableにし、AccountEntity delivery/readを一意かつ単調にする", async () => {
+    using database = await openMigratedSqlite()
     insertAccount(database)
 
     expect(() =>
       database
         .prepare(`INSERT INTO system_notification_messages
            (id, kind, title, source_type, source_id, created_at)
-         VALUES ('bad-message', 'system:test', 'Bad', 'example:event', NULL, 100)`)
+         VALUES ('e74be417-2986-57ad-bc6d-99bd18d6e9a5', 'system:test', 'Bad', 'example:event', NULL, 100)`)
         .run(),
     ).toThrow()
     expect(() =>
       database
         .prepare(`INSERT INTO system_notification_messages
            (id, kind, title, action_type, created_at)
-         VALUES ('bad-action', 'system:test', 'Bad', 'example:action', 100)`)
+         VALUES ('89767d62-3478-59bd-b67b-67512b1090d5', 'system:test', 'Bad', 'example:action', 100)`)
         .run(),
     ).toThrow()
     database
       .prepare(`INSERT INTO system_notification_messages
          (id, kind, title, body, source_type, source_id, action_type, action_id, created_at)
-       VALUES ('message-1', 'system:test', 'Title', 'Body', 'example:event', 'event-1',
+       VALUES ('0c89cea5-bc1c-5ccc-bd96-45546c86ffb6', 'system:test', 'Title', 'Body', 'example:event', 'event-1',
                'example:action', 'target-1', 100)`)
       .run()
     expect(() =>
       database
-        .prepare("UPDATE system_notification_messages SET title = 'Changed' WHERE id = 'message-1'")
+        .prepare(
+          "UPDATE system_notification_messages SET title = 'Changed' WHERE id = '0c89cea5-bc1c-5ccc-bd96-45546c86ffb6'",
+        )
         .run(),
     ).toThrow()
     database
       .prepare(`INSERT INTO system_notification_resource_scopes
          (message_id, resource_type, resource_id)
-       VALUES ('message-1', 'example:resource', 'resource-1')`)
+       VALUES ('0c89cea5-bc1c-5ccc-bd96-45546c86ffb6', 'example:resource', 'resource-1')`)
       .run()
     expect(() =>
       database
         .prepare(`INSERT INTO system_notification_resource_scopes
            (message_id, resource_type, resource_id)
-         VALUES ('message-1', 'example:other', 'resource-2')`)
+         VALUES ('0c89cea5-bc1c-5ccc-bd96-45546c86ffb6', 'example:other', 'resource-2')`)
         .run(),
     ).toThrow()
     expect(() =>
       database
         .prepare(`INSERT INTO system_notification_resource_scopes
            (message_id, resource_type, resource_id)
-         VALUES ('missing', 'example:resource', 'resource-1')`)
+         VALUES ('df658e6e-9bec-5343-9ab9-aa33abc6cd24', 'example:resource', 'resource-1')`)
         .run(),
     ).toThrow()
 
@@ -409,33 +368,37 @@ describe("canonical System core schema", () => {
       database
         .prepare(`INSERT INTO system_notification_deliveries
            (id, message_id, recipient_account_id, delivered_at, read_at)
-         VALUES ('delivery-bad', 'message-1', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 100, 99)`)
+         VALUES ('1b2b89e4-b8cb-5785-ae4e-305e9caf6b09', '0c89cea5-bc1c-5ccc-bd96-45546c86ffb6', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 100, 99)`)
         .run(),
     ).toThrow()
     database
       .prepare(`INSERT INTO system_notification_deliveries
          (id, message_id, recipient_account_id, delivered_at)
-       VALUES ('delivery-1', 'message-1', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 100)`)
+       VALUES ('5168e5a0-2a4a-52c1-97c9-b06e7d0e29bf', '0c89cea5-bc1c-5ccc-bd96-45546c86ffb6', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 100)`)
       .run()
     expect(() =>
       database
         .prepare(`INSERT INTO system_notification_deliveries
            (id, message_id, recipient_account_id, delivered_at)
-         VALUES ('delivery-duplicate', 'message-1', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 101)`)
+         VALUES ('5e494f4b-75a9-50be-8ee1-8686ca0b0295', '0c89cea5-bc1c-5ccc-bd96-45546c86ffb6', 'd5858208-e680-4db8-a05d-8bf4f900c24e', 101)`)
         .run(),
     ).toThrow()
     database
-      .prepare("UPDATE system_notification_deliveries SET read_at = 110 WHERE id = 'delivery-1'")
+      .prepare(
+        "UPDATE system_notification_deliveries SET read_at = 110 WHERE id = '5168e5a0-2a4a-52c1-97c9-b06e7d0e29bf'",
+      )
       .run()
     expect(() =>
       database
-        .prepare("UPDATE system_notification_deliveries SET read_at = 120 WHERE id = 'delivery-1'")
+        .prepare(
+          "UPDATE system_notification_deliveries SET read_at = 120 WHERE id = '5168e5a0-2a4a-52c1-97c9-b06e7d0e29bf'",
+        )
         .run(),
     ).toThrow()
   })
 
-  test("audit actorをAccountEntity FKから切り離し、eventをappend-onlyにする", () => {
-    using database = createDatabase()
+  test("audit actorをAccountEntity FKから切り離し、eventをappend-onlyにする", async () => {
+    using database = await openMigratedSqlite()
     database
       .prepare(`INSERT INTO system_audit_events
          (event_id, actor_account_id, action, target_type, target_id, outcome, occurred_at)

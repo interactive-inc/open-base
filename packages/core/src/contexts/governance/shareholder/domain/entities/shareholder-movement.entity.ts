@@ -6,7 +6,6 @@ import {
 } from "@open-base/core/lib/errors"
 import {
   ShareholderMovementValue,
-  type ShareholderMovementCommand,
   type ShareholderMovementKind,
   type ShareholderMovementLine,
 } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
@@ -109,7 +108,7 @@ export class ShareholderMovementEntity {
   }
 
   static record(
-    input: ShareholderMovementCommand,
+    input: ShareholderMovementValue,
     context: ShareholderMovementContext,
   ): ShareholderMovementEntity | ApplicationError {
     const next = new ShareholderMovementValue(input)

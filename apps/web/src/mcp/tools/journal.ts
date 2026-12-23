@@ -4,9 +4,9 @@ import { jsonResult } from "@/mcp/lib/json-result"
 import { readOnly, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-request"
 import { stepUpToken } from "@/mcp/lib/tool-inputs"
-import { journalAccountInputSchema } from "@/lib/journal/journal-account-input"
-import { journalEntryInputSchema } from "@/lib/journal/journal-entry-input"
-import { journalPeriodInputSchema } from "@/lib/journal/journal-period-input"
+import { journalAccountInputSchema } from "@/api/http/accounting/journal-account-input"
+import { journalEntryInputSchema } from "@/api/http/accounting/journal-entry-input"
+import { journalPeriodInputSchema } from "@/api/http/accounting/journal-period-input"
 
 const catalogQuery = {
   id: z.uuid().optional(),

@@ -1,9 +1,9 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { type ObjectiveIndicatorCommand } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
+import { type ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { expect, test } from "vitest"
 import { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
 
-const defined: ObjectiveIndicatorCommand = {
+const defined: Readonly<ObjectiveIndicatorValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   objective_id: crypto.randomUUID(),

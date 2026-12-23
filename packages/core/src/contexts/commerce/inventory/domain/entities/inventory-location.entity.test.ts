@@ -8,6 +8,7 @@ import {
   receiptOf,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
 import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
+import { InventoryLocationChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
 
 function expectFailure(
   result: unknown,
@@ -36,25 +37,35 @@ test("在庫が残る置き場と、閉鎖する日から後に増減のある�
     effective_on: effectiveOn,
   })
   expectFailure(
-    InventoryLocationEntity.change(main, close("2027-01-15"), { entries: receipt }),
+    InventoryLocationEntity.change(main, new InventoryLocationChangeValue(close("2027-01-15")), {
+      entries: receipt,
+    }),
     ConflictError,
     "inventory_location_not_empty",
   )
   expectFailure(
-    InventoryLocationEntity.change(main, close("2027-01-15"), { entries: [...receipt, ...issue] }),
+    InventoryLocationEntity.change(main, new InventoryLocationChangeValue(close("2027-01-15")), {
+      entries: [...receipt, ...issue],
+    }),
     ConflictError,
     "inventory_location_not_empty",
   )
   expect(
-    InventoryLocationEntity.change(main, close("2027-01-21"), { entries: [...receipt, ...issue] }),
+    InventoryLocationEntity.change(main, new InventoryLocationChangeValue(close("2027-01-21")), {
+      entries: [...receipt, ...issue],
+    }),
   ).toBeInstanceOf(InventoryLocationEntity)
   expectFailure(
-    InventoryLocationEntity.change(main, close("2026-12-31"), { entries: [] }),
+    InventoryLocationEntity.change(main, new InventoryLocationChangeValue(close("2026-12-31")), {
+      entries: [],
+    }),
     ConflictError,
     "inventory_location_effective_backward",
   )
   expectFailure(
-    InventoryLocationEntity.change(null, close("2027-01-21"), { entries: [] }),
+    InventoryLocationEntity.change(null, new InventoryLocationChangeValue(close("2027-01-21")), {
+      entries: [],
+    }),
     ConflictError,
     "inventory_location_revision_conflict",
   )

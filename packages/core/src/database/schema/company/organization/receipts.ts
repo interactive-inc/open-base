@@ -6,7 +6,7 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 import {
   companyOrganizations,
   companyCommandReceipts,
-} from "@open-base/core/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision"
 
 export const companyBootstrapReceipts = sqliteTable(
   "company_bootstrap_receipts",

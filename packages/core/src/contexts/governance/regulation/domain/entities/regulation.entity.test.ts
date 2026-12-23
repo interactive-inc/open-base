@@ -1,5 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { describe, expect, test } from "vitest"
+import { ZodError } from "zod"
 import { RegulationEntity } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 import {
@@ -15,36 +16,34 @@ const context = { accountId: drafter, approval: null }
 
 describe("一つの版の形", () => {
   test("時間外・休日労働の協定は終了日を持ち、上限の値と更新の担当者は協定だけが持つ", () => {
-    expect(RegulationChangeValue.schema.safeParse(draftOf()).success).toBe(true)
-    expect(RegulationChangeValue.schema.safeParse(draftOf({ effective_until: null })).success).toBe(
-      false,
-    )
+    expect(() => new RegulationChangeValue(draftOf())).not.toThrow()
+    expect(() => new RegulationChangeValue(draftOf({ effective_until: null }))).toThrow(ZodError)
     const rules = draftOf({ kind: "work_rules", effective_until: null, renewal: null })
-    expect(RegulationChangeValue.schema.safeParse(rules).success).toBe(false)
-    expect(RegulationChangeValue.schema.safeParse({ ...rules, limits: [] }).success).toBe(true)
+    expect(() => new RegulationChangeValue(rules)).toThrow(ZodError)
+    expect(() => new RegulationChangeValue({ ...rules, limits: [] })).not.toThrow()
     expect(
-      RegulationChangeValue.schema.safeParse({
-        ...rules,
-        limits: [],
-        renewal: { owner_employee_id: crypto.randomUUID(), notice_days: 10 },
-      }).success,
-    ).toBe(false)
+      () =>
+        new RegulationChangeValue({
+          ...rules,
+          limits: [],
+          renewal: { owner_employee_id: crypto.randomUUID(), notice_days: 10 },
+        }),
+    ).toThrow(ZodError)
   })
 
   test("終了日は施行日より前にできず、上限のキーと原本は重複できない", () => {
     expect(
-      RegulationChangeValue.schema.safeParse(
-        draftOf({ effective_from: "2027-04-01", effective_until: "2027-03-31" }),
-      ).success,
-    ).toBe(false)
+      () =>
+        new RegulationChangeValue(
+          draftOf({ effective_from: "2027-04-01", effective_until: "2027-03-31" }),
+        ),
+    ).toThrow(ZodError)
     const limit = { key: "monthly_overtime", label: "Monthly", value: 45, unit: "hours" } as const
-    expect(
-      RegulationChangeValue.schema.safeParse(draftOf({ limits: [limit, limit] })).success,
-    ).toBe(false)
+    expect(() => new RegulationChangeValue(draftOf({ limits: [limit, limit] }))).toThrow(ZodError)
     const document = documentOf()
-    expect(
-      RegulationChangeValue.schema.safeParse(draftOf({ documents: [document, document] })).success,
-    ).toBe(false)
+    expect(() => new RegulationChangeValue(draftOf({ documents: [document, document] }))).toThrow(
+      ZodError,
+    )
   })
 })
 

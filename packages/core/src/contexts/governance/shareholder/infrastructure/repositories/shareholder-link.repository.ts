@@ -1,29 +1,44 @@
-import {
-  ShareholderLinkValue,
-  type ShareholderLinkCommand,
-} from "@open-base/core/governance/shareholder/domain/values/shareholder-link.value"
+import { shareholderFieldsRules } from "@open-base/core/governance/shareholder/lib/shareholder-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { shareholderLinkRevisions as links } from "@open-base/core/database/schema/governance/shareholder/shareholders"
+import { shareholderLinkRevisions as links } from "@open-base/core/database/schema/governance/shareholder"
 import type { ShareholderLinkEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-link.entity"
 
 const storage = { table: links, target: "shareholder_link" }
-const storedSchema = ShareholderLinkValue.schema.extend({ id: z.uuid() })
+
+/** 結び付けの行に保存する記録の形。保存済みの行を読むための約束。 */
+const recordSchema = z.strictObject({
+  shareholder_id: shareholderFieldsRules.id,
+  expected_revision: shareholderFieldsRules.revision,
+  subject: z
+    .discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("person"), person_id: shareholderFieldsRules.id }),
+      z.strictObject({
+        type: z.literal("organization"),
+        organization_id: shareholderFieldsRules.id,
+      }),
+    ])
+    .nullable(),
+  evidence: z.enum(["document", "meeting", "call", "self_declared", "corporate_number", "other"]),
+  evidence_note: shareholderFieldsRules.text(500),
+  reason: shareholderFieldsRules.text(1000),
+  id: z.uuid(),
+})
+
+type ShareholderLinkRecord = Readonly<z.infer<typeof recordSchema>>
 
 /** 保存した版から、記録の識別子として足した株主の識別子を除く。 */
-const parse = (row: { snapshot_json: string }): ShareholderLinkCommand => {
-  const command = omitKeys(storedSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
-  return command
-}
+const parse = (row: { snapshot_json: string }) =>
+  omitKeys(recordSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
 
 export class ShareholderLinkRepository {
   constructor(private readonly c: Context) {}
 
   /** 一つの記載の結び付けのすべての版を、記録した人と時刻とともに返す。読んだ版を監査に残す。 */
   history(shareholderId: string) {
-    return this.c.var.revisions.read<ShareholderLinkCommand & { id: string }>(
+    return this.c.var.revisions.read<ShareholderLinkRecord>(
       { ...storage, predicate: () => sql`0` },
       { id: shareholderId, history: true, offset: 0, limit: 100 },
     )

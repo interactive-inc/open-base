@@ -1,4 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 export type WorkflowStepCandidateSnapshot = Readonly<{

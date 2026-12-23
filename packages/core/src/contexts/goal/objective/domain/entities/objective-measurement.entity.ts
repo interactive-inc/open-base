@@ -1,26 +1,33 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  ObjectiveMeasurementValue,
-  type ObjectiveMeasurementCommand,
-} from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
+import { ObjectiveMeasurementValue } from "@open-base/core/goal/objective/domain/values/objective-measurement.value"
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { z } from "zod"
-import type { ObjectiveIndicatorSnapshot } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
 
-export const objectiveMeasurementSnapshotSchema = ObjectiveMeasurementValue.schema.extend({
-  /** 測る目標。記録した時点の指標の版から写し、版を足しても変えない。 */
-  objective_id: z.uuid(),
-  /** この版を記録した人の従業員。 */
-  recorded_by: z.uuid(),
-  status: z.enum(["recorded", "void"]),
-})
-export type ObjectiveMeasurementSnapshot = z.infer<typeof objectiveMeasurementSnapshotSchema>
+export type ObjectiveMeasurementSnapshot = Readonly<{
+  id: string
+  expected_revision: number
+  indicator_id: string
+  indicator_revision: number
+  measured_on: string
+  value: string
+  evidence: string
+  source: { kind: "manual" } | { kind: "import"; origin: string; retrieved_at: string }
+  action: "void" | "record" | "correct"
+  reason?: string | undefined
+  objective_id: string
+  recorded_by: string
+  status: "recorded" | "void"
+}>
 
 /** 記録する時点の指標。合成側が読み、データベースのtriggerも同じ条件で確かめる。 */
-export type ObjectiveMeasurementDefinition = Readonly<{
+type ObjectiveMeasurementDefinition = Readonly<{
   /** 実績値が指す版の指標。 */
-  indicator: ObjectiveIndicatorSnapshot | null
+  indicator: Readonly<{
+    id: string
+    objective_id: string
+    scale: number
+    status: "active" | "retired"
+  }> | null
   /** 指標の最新の版の番号。 */
   latestRevision: number | null
 }>
@@ -86,7 +93,7 @@ export class ObjectiveMeasurementEntity {
 
   static change(
     previous: ObjectiveMeasurementSnapshot | null,
-    input: ObjectiveMeasurementCommand,
+    input: ObjectiveMeasurementValue,
     definition: ObjectiveMeasurementDefinition,
     context: ObjectiveMeasurementContext,
   ): ObjectiveMeasurementEntity | ApplicationError {

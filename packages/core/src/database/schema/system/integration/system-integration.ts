@@ -153,11 +153,3 @@ export const systemReconciliationItems = sqliteTable(
     ),
   ],
 )
-
-export const systemIntegrationSchema = {
-  systemConnectors,
-  systemIntegrationExchanges,
-  systemExternalAssertions,
-  systemReconciliationRuns,
-  systemReconciliationItems,
-}

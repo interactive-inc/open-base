@@ -3,7 +3,6 @@ import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infras
 import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
 import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-stocktake.repository"
-import type { InventoryStocktakeCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
 import { expect, test } from "vitest"
 import { RecordInventoryStocktake } from "@open-base/core/commerce/inventory/application/record-inventory-stocktake"
 import type { InventoryStocktakeEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-stocktake.entity"
@@ -17,7 +16,10 @@ import {
   today,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
 
-function fake(ledger: ReturnType<typeof ledgerOf>, latest: InventoryStocktakeCommand | null) {
+function fake(
+  ledger: ReturnType<typeof ledgerOf>,
+  latest: ReturnType<typeof InventoryStocktakeRepository.revisionOf> | null,
+) {
   const saved: Array<{ stocktake: InventoryStocktakeEntity; entryCount: number }> = []
   const context = {
     inventoryStocktakeRepository: repositoryFake(InventoryStocktakeRepository, {

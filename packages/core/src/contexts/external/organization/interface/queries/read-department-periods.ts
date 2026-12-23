@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { desc, eq } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { organizationDepartmentRevisions as departments } from "@open-base/core/database/schema/external/organization/organizations"
-import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
+import { organizationDepartmentRevisions as departments } from "@open-base/core/database/schema/external/organization"
+import { departmentRecordSchema } from "@open-base/core/external/organization/lib/department-record"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -43,9 +43,7 @@ export class ReadDepartmentPeriods {
       return null
     }
 
-    const department = OrganizationChangeValue.departmentCommandSchema.parse(
-      JSON.parse(row.snapshot_json),
-    )
+    const department = departmentRecordSchema.parse(JSON.parse(row.snapshot_json))
 
     if (department.organization_id !== props.organizationId) {
       return null

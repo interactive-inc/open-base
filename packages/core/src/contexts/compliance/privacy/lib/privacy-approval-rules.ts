@@ -1,6 +1,6 @@
 import {
   type PrivacyNonComplianceStatus,
-  type PrivacyRequestChange,
+  type PrivacyRequestKind,
 } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 
 /**
@@ -14,14 +14,20 @@ type PrivacyApprovalPayload = Readonly<{
   privacy_terms: string
 }>
 
+/** 申請の本文に写す、案を書いた版の項目。 */
+type PrivacyApprovalSource = Readonly<{
+  id: string
+  expected_revision: number
+  kind: PrivacyRequestKind
+  proposal: Readonly<{ status: PrivacyNonComplianceStatus; non_compliance_reason: string }> | null
+}>
+
 const ACTIONS: Readonly<
   Record<PrivacyNonComplianceStatus, PrivacyApprovalPayload["privacy_action"]>
 > = { refused: "refuse", partially_responded: "partially_respond" }
 
 /** 案を書いた版の承認の本文。案が無ければ null。 */
-function privacyApprovalPayloadOf(
-  request: Pick<PrivacyRequestChange, "id" | "expected_revision" | "kind" | "proposal">,
-): PrivacyApprovalPayload | null {
+function privacyApprovalPayloadOf(request: PrivacyApprovalSource): PrivacyApprovalPayload | null {
   const proposal = request.proposal
   if (proposal === null) {
     return null

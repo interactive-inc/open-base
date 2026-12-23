@@ -1,13 +1,9 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  PrivacyProvisionValue,
-  type PrivacyProvisionChange,
-  type StoredPrivacyProvision,
-} from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
+import { PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
 import { provisionRetentionRules } from "@open-base/core/compliance/privacy/lib/provision-retention-rules"
 
 /** 形の規則。法の記録の作り方と記録事項に合わない組み合わせを拒む。 */
-function shapeFailure(next: PrivacyProvisionChange, today: string): ApplicationError | null {
+function shapeFailure(next: PrivacyProvisionValue, today: string): ApplicationError | null {
   if (next.first_provided_on > next.last_provided_on) {
     return new ConflictError("privacy_provision_dates_invalid")
   }
@@ -39,6 +35,14 @@ function shapeFailure(next: PrivacyProvisionChange, today: string): ApplicationE
   }
   return null
 }
+
+/** 版を足すときに比べる、前の版の項目。 */
+type PreviousPrivacyProvision = Readonly<{
+  id: string
+  expected_revision: number
+  direction: "provided" | "received"
+}>
+
 type PrivacyProvisionCounterparty =
   | { type: "organization"; organization_id: string }
   | { type: "person"; person_id: string }
@@ -118,8 +122,8 @@ export class PrivacyProvisionEntity {
   }
 
   static change(
-    previous: StoredPrivacyProvision | null,
-    input: PrivacyProvisionChange,
+    previous: PreviousPrivacyProvision | null,
+    input: PrivacyProvisionValue,
     today: string,
   ): PrivacyProvisionEntity | ApplicationError {
     const next = new PrivacyProvisionValue(input)

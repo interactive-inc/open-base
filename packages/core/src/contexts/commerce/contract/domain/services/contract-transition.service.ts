@@ -1,7 +1,7 @@
-import type { ContractCommand } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+import type { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
 import { contractDateRules } from "@open-base/core/commerce/contract/lib/contract-date-rules"
 
-type Field = keyof ContractCommand
+type Field = keyof ContractChangeValue
 
 export class ContractTransitionService {
   private static readonly RECORD_FIELDS = new Set<string>([
@@ -40,16 +40,16 @@ export class ContractTransitionService {
   ]
 
   /** 版の記録の項目と、変えてよい項目を除いて、契約の内容が同じかを比べる。 */
-  sameTerms(a: ContractCommand, b: ContractCommand, allowed: readonly Field[] = []) {
+  sameTerms(a: ContractChangeValue, b: ContractChangeValue, allowed: readonly Field[] = []) {
     const omitted = new Set<string>([...ContractTransitionService.RECORD_FIELDS, ...allowed])
 
-    const terms = (value: ContractCommand) =>
+    const terms = (value: ContractChangeValue) =>
       JSON.stringify(Object.entries(value).filter((entry) => !omitted.has(entry[0])))
 
     return terms(a) === terms(b)
   }
 
-  private renews(previous: ContractCommand, next: ContractCommand) {
+  private renews(previous: ContractChangeValue, next: ContractChangeValue) {
     return (
       previous.status === "active" &&
       previous.renewal.type !== "none" &&
@@ -63,7 +63,7 @@ export class ContractTransitionService {
     )
   }
 
-  private terminates(previous: ContractCommand, next: ContractCommand) {
+  private terminates(previous: ContractChangeValue, next: ContractChangeValue) {
     const on = next.termination?.terminated_on
 
     return (
@@ -76,7 +76,7 @@ export class ContractTransitionService {
   }
 
   /** 直前の版から次の版へ移れるか。締結は最初の版だけで、取消した契約には版を足せない。 */
-  allowsTransition(previous: ContractCommand, next: ContractCommand) {
+  allowsTransition(previous: ContractChangeValue, next: ContractChangeValue) {
     const termination = JSON.stringify(previous.termination) === JSON.stringify(next.termination)
 
     switch (next.change.type) {
@@ -105,7 +105,7 @@ export class ContractTransitionService {
   }
 
   /** 取引先の台帳に照合する範囲。新しく合意する版は有効な取引先、取引先の版を直す訂正は版だけを照合する。 */
-  counterpartyCheck(previous: ContractCommand | null, next: ContractCommand) {
+  counterpartyCheck(previous: ContractChangeValue | null, next: ContractChangeValue) {
     const type = next.change.type
 
     if (type === "concluded" || type === "amended" || type === "renewed") {

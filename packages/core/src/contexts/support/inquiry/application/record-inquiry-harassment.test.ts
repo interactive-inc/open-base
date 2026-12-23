@@ -3,7 +3,7 @@ import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrast
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryHarassmentRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-harassment.repository"
-import { type InquiryHarassmentChange } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
+import { type InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
 import { expect, test } from "vitest"
 import { RecordInquiryHarassment } from "@open-base/core/support/inquiry/application/record-inquiry-harassment"
 import { stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
@@ -19,8 +19,8 @@ const role = "custom:harassment-desk"
 
 function fake(
   state: {
-    latest?: InquiryHarassmentChange
-    replay?: { snapshot: InquiryHarassmentChange; revision: number }
+    latest?: Readonly<InquiryHarassmentValue>
+    replay?: { snapshot: Readonly<InquiryHarassmentValue>; revision: number }
     otherCase?: boolean
     employeeMissing?: boolean
     roleValid?: boolean

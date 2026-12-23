@@ -2,7 +2,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { regulationAcknowledgments as acknowledgments } from "@open-base/core/database/schema/governance/regulation/regulations"
+import { regulationAcknowledgments as acknowledgments } from "@open-base/core/database/schema/governance/regulation"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type RegulationAcknowledgment = Readonly<{

@@ -2,11 +2,12 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
-import { organizationDepartmentRevisions as departments } from "@open-base/core/database/schema/external/organization/organizations"
+import { organizationDepartmentRevisions as departments } from "@open-base/core/database/schema/external/organization"
+import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import {
-  OrganizationChangeValue,
-  type DepartmentCommand,
-} from "@open-base/core/external/organization/domain/values/organization-change.value"
+  departmentRecordSchema,
+  type DepartmentRecord,
+} from "@open-base/core/external/organization/lib/department-record"
 import type { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
@@ -15,7 +16,7 @@ import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-t
 
 const storage = { table: departments, target: "organization_department" }
 const parse = (row: { snapshot_json: string }) =>
-  OrganizationChangeValue.departmentCommandSchema.parse(JSON.parse(row.snapshot_json))
+  departmentRecordSchema.parse(JSON.parse(row.snapshot_json))
 const ofOrganization = (table: typeof departments, organizationId: string) =>
   sql`json_extract(${table.snapshotJson}, '$.organization_id') = ${organizationId}`
 
@@ -24,7 +25,7 @@ export class OrganizationDepartmentRepository {
 
   /** 組織の部署の版を一覧する。検索語はどれかの期間の名称に一致させる。 */
   list(organizationId: string, query: CatalogQuery) {
-    return this.c.var.revisions.read<DepartmentCommand>(
+    return this.c.var.revisions.read<DepartmentRecord>(
       {
         ...storage,
         predicate: (search) =>

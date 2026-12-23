@@ -2,9 +2,9 @@ import { DecisionTaskCandidateEntity } from "@open-base/core/system/workflow/dom
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import type { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
-import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { ProposalDigest } from "@open-base/core/system/workflow/lib/system-case-reference"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
 
 type StartSystemProcedureTaskCandidate = Readonly<{
   accountId: AccountId

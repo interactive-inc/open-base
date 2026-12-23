@@ -1,19 +1,133 @@
-import {
-  InventoryMovementChangeValue,
-  type InventoryMovementCommand,
-  type InventoryMovementKind,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
+import { inventoryFieldsRules } from "@open-base/core/commerce/inventory/lib/inventory-fields-rules"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { inventoryMovements as movements } from "@open-base/core/database/schema/commerce/inventory/inventory"
+import { inventoryMovements as movements } from "@open-base/core/database/schema/commerce/inventory"
 import type { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { z } from "zod"
+
+/** 単価の上限（円）。数量と掛けた金額は整数の誤差なく扱える範囲を超えうるので、評価はBigIntで計算する。 */
+const MAX_UNIT_COST_YEN = 1_000_000_000_000
+
+/** 重なりの無い一覧。 */
+const distinct = <T extends z.ZodType>(item: T, min: number, max: number) =>
+  z
+    .array(item)
+    .min(min)
+    .max(max)
+    .refine(
+      (values) => new Set(values.map((value) => JSON.stringify(value))).size === values.length,
+      "duplicate",
+    )
+
+/** 根拠の書類。Systemの添付の識別子と内容のハッシュか、伝票などの書類の名前と所在の説明。 */
+const evidenceSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("attachment"),
+    attachment_id: inventoryFieldsRules.id,
+    sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+  }),
+  z.strictObject({ type: z.literal("document"), description: inventoryFieldsRules.text(500) }),
+])
+
+const quantity = z.number().int().min(1).max(inventoryFieldsRules.MAX_QUANTITY)
+
+const movementBase = {
+  id: inventoryFieldsRules.id,
+  expected_revision: z.literal(0),
+  effective_on: inventoryFieldsRules.date,
+  reason: inventoryFieldsRules.text(1000),
+  evidence: distinct(evidenceSchema, 0, 20),
+}
+
+/** 入庫の一行。単価は受け取ったとおりに円の整数で持ち、分からなければ null。 */
+const receiptLineSchema = z.strictObject({
+  item_id: inventoryFieldsRules.id,
+  quantity: quantity,
+  unit: inventoryFieldsRules.unitSchema,
+  unit_cost_yen: z.number().int().min(0).max(MAX_UNIT_COST_YEN).nullable(),
+})
+
+/** 出庫と移動の一行。 */
+const quantityLineSchema = z.strictObject({
+  item_id: inventoryFieldsRules.id,
+  quantity: quantity,
+  unit: inventoryFieldsRules.unitSchema,
+})
+
+/** 調整の一行。増やすときは正、減らすときは負の0でない整数。 */
+const adjustmentLineSchema = z.strictObject({
+  item_id: inventoryFieldsRules.id,
+  quantity: z
+    .number()
+    .int()
+    .min(-inventoryFieldsRules.MAX_QUANTITY)
+    .max(inventoryFieldsRules.MAX_QUANTITY)
+    .refine((value) => value !== 0, "zero"),
+  unit: inventoryFieldsRules.unitSchema,
+})
+
+/**
+ * 調整の理由の区分。棚卸の差異（`count_difference`）、破損（`damage`）、紛失（`loss`）、発見（`found`）、その他。
+ * 棚卸の差異は棚卸を確定するときだけ作り、棚卸の識別子と版を持つ。
+ */
+const ADJUSTMENT_CAUSES = ["count_difference", "damage", "loss", "found", "other"] as const
+
+/** 保存した入出庫。 */
+const snapshotSchema = z
+  .discriminatedUnion("kind", [
+    z.strictObject({
+      ...movementBase,
+      kind: z.literal("receipt"),
+      location_id: inventoryFieldsRules.id,
+      purchase_id: inventoryFieldsRules.id.nullable(),
+      lines: inventoryFieldsRules.oneLinePerItem(receiptLineSchema, 1),
+    }),
+    z.strictObject({
+      ...movementBase,
+      kind: z.literal("issue"),
+      location_id: inventoryFieldsRules.id,
+      order_id: inventoryFieldsRules.id.nullable(),
+      lines: inventoryFieldsRules.oneLinePerItem(quantityLineSchema, 1),
+    }),
+    z.strictObject({
+      ...movementBase,
+      kind: z.literal("transfer"),
+      from_location_id: inventoryFieldsRules.id,
+      to_location_id: inventoryFieldsRules.id,
+      lines: inventoryFieldsRules.oneLinePerItem(quantityLineSchema, 1),
+    }),
+    z.strictObject({
+      ...movementBase,
+      kind: z.literal("adjustment"),
+      location_id: inventoryFieldsRules.id,
+      cause: z.enum(ADJUSTMENT_CAUSES),
+      /** 棚卸の差異で作った調整が指す、棚卸の識別子と確定した版。 */
+      stocktake: z
+        .strictObject({ id: inventoryFieldsRules.id, revision: z.number().int().min(1) })
+        .nullable(),
+      lines: inventoryFieldsRules.oneLinePerItem(adjustmentLineSchema, 1),
+    }),
+  ])
+  .refine(
+    (movement) =>
+      movement.kind !== "transfer" || movement.from_location_id !== movement.to_location_id,
+    "a transfer moves between two locations",
+  )
+  .refine(
+    (movement) =>
+      movement.kind !== "adjustment" ||
+      (movement.cause === "count_difference") === (movement.stocktake !== null),
+    "a count difference points at its stocktake and other causes do not",
+  )
+
+type MovementSnapshot = z.infer<typeof snapshotSchema>
 
 const storage = { table: movements, target: "inventory_movement" }
 const parse = (row: { snapshot_json: string }) =>
-  InventoryMovementChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 export class InventoryMovementRepository {
   static revisionOf(entity: InventoryMovementEntity) {
@@ -65,7 +179,7 @@ export class InventoryMovementRepository {
       id?: string
       item_id?: string
       location_id?: string
-      kind?: InventoryMovementKind
+      kind?: MovementSnapshot["kind"]
       offset: number
       limit: number
     }>,
@@ -93,7 +207,7 @@ export class InventoryMovementRepository {
       ...(kind === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.kind') = ${kind}`]),
     ]
 
-    return this.c.var.revisions.read<InventoryMovementCommand>(
+    return this.c.var.revisions.read<MovementSnapshot>(
       {
         ...storage,
         predicate: () => sql`0`,

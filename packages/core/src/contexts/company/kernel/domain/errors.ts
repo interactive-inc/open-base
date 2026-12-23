@@ -79,13 +79,6 @@ export class CompanyUnexpectedError extends CompanyOperationError {
   }
 }
 
-export class CompanyUniqueConstraintError extends DomainError {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options)
-    this.name = "CompanyUniqueConstraintError"
-  }
-}
-
 export class CompanyValidationError extends CompanyOperationError {
   constructor(message: string, code: string, options?: ErrorOptions) {
     super(message, code, options)

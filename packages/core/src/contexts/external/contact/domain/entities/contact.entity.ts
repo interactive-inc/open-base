@@ -1,10 +1,7 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  ContactChangeValue,
-  type MarketingEmail,
-} from "@open-base/core/external/contact/domain/values/contact-change.value"
+import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 
-type MarketingEvent = NonNullable<MarketingEmail["consent"]>
+type MarketingEvent = Readonly<{ on: string }>
 
 /** 前の版の同意か拒否を消すか、日を前に戻すか。 */
 const regresses = (previous: MarketingEvent | null, next: MarketingEvent | null) =>

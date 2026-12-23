@@ -3,7 +3,7 @@ import { auditCheckpoint } from "@open-base/core/app/collection/lib/audit-checkp
 import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { AuditArchiveAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-archive.adapter"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
@@ -13,7 +13,7 @@ import type { AppActor } from "@open-base/core/app/collection/domain/values/app-
 import type { AppChangeEntity } from "@open-base/core/app/collection/domain/entities/app-change.entity"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/system-read-authentication"
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 

@@ -6,7 +6,7 @@ import {
   type AccountSessionRejection,
   AccountSessionService,
 } from "@open-base/core/system/identity/domain/services/account-session.service"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { ConnectorStatuses } from "@open-base/core/system/integration/interface/queries/connector-statuses"
 import {

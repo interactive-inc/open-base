@@ -1,24 +1,18 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
+import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import type { IamRoleId } from "@open-base/core/system/authorization/lib/access/iam-role"
-import type { IdentityProvider } from "@open-base/core/system/identity/lib/authentication/identity-provider"
-import {
-  type IdentityId,
-  zIdentityId,
-} from "@open-base/core/system/identity/lib/authentication/identity-id"
-import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
+import type { IamRoleId } from "@open-base/core/system/authorization/lib/iam-role"
+import type { IdentityProvider } from "@open-base/core/system/identity/lib/identity-provider"
+import { type IdentityId, zIdentityId } from "@open-base/core/system/identity/lib/identity-id"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/identity-subject"
 import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
-import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
 
 type PreparedSystemAccountProvisioning = Readonly<{
   accountId: AccountId

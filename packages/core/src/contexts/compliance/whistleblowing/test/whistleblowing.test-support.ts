@@ -1,9 +1,9 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { type WhistleblowingNotice } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
+import { type WhistleblowingNoticeValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-notice.value"
 import { type WhistleblowingDesignation } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-designation-rules"
-import { type WhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
-import { type WhistleblowingSubmission } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import { type WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
+import { type WhistleblowingSubmissionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-submission.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { WhistleblowingDesignationState } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 
@@ -14,8 +14,8 @@ export const reportId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 
 /** 匿名の通報。中身は架空の例。 */
 export function submissionOf(
-  patch: Partial<WhistleblowingSubmission> = {},
-): WhistleblowingSubmission {
+  patch: Partial<WhistleblowingSubmissionValue> = {},
+): Readonly<WhistleblowingSubmissionValue> {
   return {
     kind: "public_interest",
     identity: { type: "anonymous" },
@@ -28,7 +28,9 @@ export function submissionOf(
   }
 }
 
-export function entryOf(patch: Partial<WhistleblowingEntry> = {}): WhistleblowingEntry {
+export function entryOf(
+  patch: Partial<WhistleblowingEntryValue> = {},
+): Readonly<WhistleblowingEntryValue> {
   return {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -41,7 +43,9 @@ export function entryOf(patch: Partial<WhistleblowingEntry> = {}): Whistleblowin
   }
 }
 
-export function noticeOf(patch: Partial<WhistleblowingNotice> = {}): WhistleblowingNotice {
+export function noticeOf(
+  patch: Partial<WhistleblowingNoticeValue> = {},
+): Readonly<WhistleblowingNoticeValue> {
   return {
     id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     expected_revision: 0,

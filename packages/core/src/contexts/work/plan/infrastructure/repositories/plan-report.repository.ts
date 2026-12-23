@@ -1,18 +1,46 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
-import { planReportRevisions as reports } from "@open-base/core/database/schema/work/plan/plans"
+import { planReportRevisions as reports } from "@open-base/core/database/schema/work/plan"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import {
-  planReportSnapshotSchema,
-  type PlanReportEntity,
-  type PlanReportSnapshot,
-} from "@open-base/core/work/plan/domain/entities/plan-report.entity"
+import type { PlanReportEntity } from "@open-base/core/work/plan/domain/entities/plan-report.entity"
+import { z } from "zod"
+
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
+const id = z.uuid().lowercase()
+
+const expectedRevision = z.number().int().min(0).max(2147483646)
+
+const reason = z.string().trim().min(1).max(1000)
+
+/** 一日の作業報告に書ける時間の上限（分）。 */
+const MAX_PLAN_REPORT_MINUTES = 1440
+
+/** 保存した作業報告の版。 */
+const snapshotSchema = z.strictObject({
+  id: id,
+  expected_revision: expectedRevision,
+  phase_id: id,
+  reported_on: date,
+  minutes: z.number().int().min(0).max(MAX_PLAN_REPORT_MINUTES),
+  work: z.string().trim().min(1).max(3000),
+  issues: z.string().trim().max(3000),
+  action: z.enum(["record", "correct", "void"]),
+  reason: reason,
+  /** 工程を置いた案件。記録した後は変えない。 */
+  project_id: z.uuid(),
+  /** 報告した従業員。記録した後は変えない。 */
+  reporter_id: z.uuid(),
+  status: z.enum(["recorded", "void"]),
+})
+
+type PlanReportSnapshot = z.infer<typeof snapshotSchema>
 
 const storage = { table: reports, target: null }
 const parse = (row: { snapshot_json: string }) =>
-  planReportSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 作業報告の最新の版。`revision` は読んだ時点の最新の版。 */
 type PlanReportVersion = Readonly<{ revision: number; snapshot: PlanReportSnapshot }>

@@ -1,4 +1,4 @@
-import type { CompanyAuditEventPage as AuditEventPage } from "@/lib/company/operations/open-company-audit-events"
+import type { AuditEventPage } from "@open-base/core/company/audit/interface/operations/company-audit-events"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 import { toPublicAuditSummary } from "@/api/http/audit/to-public-audit-summary"
 import { zAppAuditEventPage } from "@/api/http/audit/response-schemas"

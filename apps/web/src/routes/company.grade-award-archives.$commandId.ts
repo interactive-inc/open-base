@@ -1,14 +1,14 @@
 import { CompanyNotFoundError } from "@open-base/core/company/kernel/domain/errors"
-import { GradeAwardArchiveReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/company-definitions/grade-award-archive-read.adapter"
+import { GradeAwardArchiveReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/grade-award-archive-read.adapter"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
   CompanyDatabaseUnavailableError,
   CompanyReadUnavailableError,
   CompanyQueryInvalidError,
-} from "@/lib/company/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+} from "@/api/http/company/errors"
+import { toHttpException } from "@/api/http/company/to-http-exception"
+import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"

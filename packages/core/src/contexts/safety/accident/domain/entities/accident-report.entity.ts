@@ -1,9 +1,7 @@
 import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  AccidentChangeValue,
-  type AccidentReport,
-} from "@open-base/core/safety/accident/domain/values/accident-change.value"
-import { AccidentReportDue } from "@open-base/core/safety/accident/lib/reporting/accident-report-due"
+import type { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
+import { AccidentReportChangeValue } from "@open-base/core/safety/accident/domain/values/accident-report-change.value"
+import { AccidentReportDue } from "@open-base/core/safety/accident/lib/accident-report-due"
 
 type Props = Readonly<{
   id: string
@@ -53,11 +51,11 @@ export class AccidentReportEntity {
   }
 
   static change(
-    previous: AccidentReport | null,
-    input: AccidentReport,
+    previous: AccidentReportChangeValue | null,
+    input: AccidentReportChangeValue,
     context: Readonly<{ today: string; accidents: ReadonlyArray<AccidentChangeValue> }>,
   ): AccidentReportEntity | ApplicationError {
-    const next = Object.freeze(AccidentChangeValue.accidentReportSchema.parse(input))
+    const next = new AccidentReportChangeValue(input)
 
     if (!previous && (next.status !== "recorded" || next.reason !== null)) {
       return new ConflictError("accident_report_first_revision_invalid")

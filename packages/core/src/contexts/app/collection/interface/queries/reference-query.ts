@@ -12,7 +12,7 @@ import {
   collectionRecordLinks,
   collectionRecords,
   collectionValues,
-} from "@open-base/core/database/schema/app/collection/collections"
+} from "@open-base/core/database/schema/app/collection"
 
 type Props = {
   definition: AppDefinition

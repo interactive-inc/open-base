@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
 
 type Json = Record<string, unknown>
 type Person = Awaited<ReturnType<typeof employedApiFixture>>["fixture"]["people"][number]

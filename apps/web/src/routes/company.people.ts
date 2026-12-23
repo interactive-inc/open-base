@@ -3,11 +3,10 @@ import { PersonChangeRepository } from "@open-base/core/company/workforce/infras
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
-import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
-import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
-import { CreatePeople } from "@open-base/core/company/workforce/application/people/create-people"
-import { DeletePeople } from "@open-base/core/company/workforce/application/people/delete-people"
-import { UpdatePeople } from "@open-base/core/company/workforce/application/people/update-people"
+import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
+import { CreatePeople } from "@open-base/core/company/workforce/application/create-people"
+import { DeletePeople } from "@open-base/core/company/workforce/application/delete-people"
+import { UpdatePeople } from "@open-base/core/company/workforce/application/update-people"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -30,9 +29,9 @@ import {
   CompanyResourceOrganizationMismatchError,
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization service
@@ -121,7 +120,7 @@ export const GET = companyFactory.createHandlers(
     if (
       (!actor.organizationIds.includes(query.organizationId) &&
         !actor.organizationIds.includes("*")) ||
-      !canReadCompanyResource(actor, "person")
+      !actor.canReadResource("person")
     ) {
       throw new CompanyAccessDeniedError()
     }

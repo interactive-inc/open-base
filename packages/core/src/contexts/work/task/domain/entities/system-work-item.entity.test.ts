@@ -1,10 +1,10 @@
-import { systemWorkItemRules } from "@open-base/core/work/task/lib/work/system-work-item-rules"
-import { type SystemWorkActor } from "@open-base/core/work/task/lib/work/system-work-actor-rules"
-import { testAccountId } from "@system/test/system-test-id.test-support"
+import { systemWorkItemRules } from "@open-base/core/work/task/lib/system-work-item-rules"
+import { type SystemWorkActor } from "@open-base/core/work/task/lib/system-work-actor-rules"
+import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 
 const auditEventId = "75ea1416-f64a-4d73-8187-4258629ec105"
 const owner = {

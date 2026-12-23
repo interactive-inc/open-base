@@ -1,7 +1,5 @@
-import type {
-  AccidentChangeValue,
-  AccidentReport,
-} from "@open-base/core/safety/accident/domain/values/accident-change.value"
+import type { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
+import type { AccidentReportChangeValue } from "@open-base/core/safety/accident/domain/values/accident-report-change.value"
 
 export const today = "2027-04-10"
 export const injured = "b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1"
@@ -28,7 +26,9 @@ export function accidentOf(
   }
 }
 
-export function reportOf(patch: Partial<AccidentReport> = {}): AccidentReport {
+export function reportOf(
+  patch: Partial<AccidentReportChangeValue> = {},
+): Readonly<AccidentReportChangeValue> {
   return {
     id: "b3b3b3b3-b3b3-4b3b-8b3b-b3b3b3b3b3b3",
     expected_revision: 0,

@@ -1,15 +1,22 @@
-import {
-  type OpportunityCommand,
-  OpportunityChangeValue,
-} from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
+import type { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
 
-const stages: Record<OpportunityCommand["stage"], readonly OpportunityCommand["stage"][]> = {
+type Stage = OpportunityChangeValue["stage"]
+
+const stages: Record<Stage, readonly Stage[]> = {
   lead: ["lead", "qualified", "lost", "cancelled"],
   qualified: ["qualified", "negotiating", "lost", "cancelled"],
   negotiating: ["negotiating", "lost", "cancelled"],
   lost: ["qualified", "cancelled"],
   cancelled: [],
 }
+
+/** 直前の版のうち、進めてよいかの判断に使う項目。 */
+type Previous = Readonly<{
+  id: string
+  expected_revision: number
+  stage: Stage
+  customer_id: string | null
+}>
 
 type Props = Readonly<{
   id: string
@@ -51,16 +58,11 @@ export class OpportunityEntity {
   }
 
   /** 記録した版が、その依頼を記録したものか。同じ依頼の再送を見分ける。 */
-  static isSame(recorded: OpportunityCommand, change: OpportunityCommand): boolean {
-    return (
-      JSON.stringify(new OpportunityChangeValue(recorded)) ===
-      JSON.stringify(new OpportunityChangeValue(change))
-    )
+  static isSame(recorded: OpportunityChangeValue, change: OpportunityChangeValue): boolean {
+    return JSON.stringify(recorded) === JSON.stringify(change)
   }
 
-  static change(previous: OpportunityCommand | null, input: OpportunityCommand) {
-    const next = new OpportunityChangeValue(input)
-
+  static change(previous: Previous | null, next: OpportunityChangeValue) {
     if (previous === null) {
       if (next.expected_revision !== 0 || next.stage !== "lead") {
         return null

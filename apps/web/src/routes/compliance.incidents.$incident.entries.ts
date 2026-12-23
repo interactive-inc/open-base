@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { IncidentEntryChange } from "@open-base/core/compliance/incident/domain/values/incident-entry-change.value"
+import { incidentEntryInputSchema } from "@/api/http/compliance/incident-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -47,7 +47,7 @@ export const GET = factory.createHandlers(
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
-  zValidator("json", IncidentEntryChange.schema),
+  zValidator("json", incidentEntryInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

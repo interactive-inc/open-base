@@ -1,5 +1,4 @@
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 import {
   systemIamRoles,
@@ -56,8 +55,6 @@ export const systemAccountInvitations = sqliteTable(
     ),
   ],
 )
-
-export type SystemAccountInvitationRow = InferSelectModel<typeof systemAccountInvitations>
 /** AccountEntity・Identity・global root Bindingだけで完結するsingle-use bootstrap marker。 */
 
 export const systemBootstrapState = sqliteTable(
@@ -76,6 +73,4 @@ export const systemBootstrapState = sqliteTable(
   },
   (table) => [check("system_bootstrap_state_singleton", sql`${table.singleton} = 1`)],
 )
-
-export type SystemBootstrapStateRow = InferSelectModel<typeof systemBootstrapState>
 /** パスキー招待。raw tokenは持たず、hashと有効期間だけを保存する。 */

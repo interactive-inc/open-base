@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import {
   inquiryLinkRevisions as links,
   inquiryRevisions as inquiries,
-} from "@open-base/core/database/schema/support/inquiry/inquiries"
+} from "@open-base/core/database/schema/support/inquiry"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 const requester = {

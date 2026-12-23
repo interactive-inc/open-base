@@ -1,7 +1,7 @@
 import { AreOfferingsCurrent } from "@open-base/core/catalog/offering/interface/queries/are-offerings-current"
 import { IsOpportunityQualified } from "@open-base/core/commerce/opportunity/interface/queries/is-opportunity-qualified"
 import { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
-import { quotationCatalogRevisions as quotations } from "@open-base/core/database/schema/commerce/quotation/quotations"
+import { quotationCatalogRevisions as quotations } from "@open-base/core/database/schema/commerce/quotation"
 import { IsCustomerVersionCurrent } from "@open-base/core/external/counterparty/interface/queries/is-customer-version-current"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"

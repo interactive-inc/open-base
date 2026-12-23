@@ -1,5 +1,5 @@
 import { readFile as readLocalFile } from "node:fs/promises"
-import { domains, httpOwners } from "./ownership"
+import { domains } from "./ownership"
 import { toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
 import { basename, dirname, resolve } from "node:path"
@@ -7,8 +7,8 @@ import { z } from "zod"
 
 const PROJECT_ROOT = resolve(import.meta.dirname, "../../apps/web")
 const AREAS = domains.join("|")
-/** 参照先の分類（`lib` はwebの所有者表で引く）。分類の一覧は所有者の表と同じものを使う。 */
-export const IMPORTED_CONTEXT = new RegExp(`^@\\/(?:contexts\\/)?(${AREAS}|lib)\\/([^/"']+)`)
+/** 参照先の分類。分類の一覧は所有者の表と同じものを使う。 */
+export const IMPORTED_CONTEXT = new RegExp(`^@\\/(?:contexts\\/|api\\/http\\/)?(${AREAS})\\/`)
 export const CONTEXT_INFRASTRUCTURE = new RegExp(
   `^(?:@\\/contexts\\/(?:${AREAS})\\/[^/]+\\/infrastructure\\/|@system\\/infrastructure\\/)`,
 )
@@ -112,9 +112,8 @@ export async function checkApiCompositionRoutes(
       if (match === null) {
         continue
       }
-      const context = match[1] === "lib" ? httpOwners[match[2] ?? ""] : match[1]
-      if (context) {
-        importedContexts.add(context.split("/")[0])
+      if (match[1] !== undefined) {
+        importedContexts.add(match[1])
       }
     }
     const participants = new Set(owner.participants)

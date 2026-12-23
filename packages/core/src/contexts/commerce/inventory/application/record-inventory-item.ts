@@ -5,6 +5,7 @@ import type { InventoryItemRepository } from "@open-base/core/commerce/inventory
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
+import { InventoryItemChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
 
 type Deps = Readonly<{
   inventoryItemRepository: InventoryItemRepository
@@ -69,7 +70,9 @@ export class RecordInventoryItem {
       ? await this.deps.inventoryEntryAdapter.readEntries({ item_id: command.id })
       : []
 
-    const item = InventoryItemEntity.change(latest, command, { entries })
+    const item = InventoryItemEntity.change(latest, new InventoryItemChangeValue(command), {
+      entries,
+    })
 
     if (item instanceof ApplicationError) {
       return item

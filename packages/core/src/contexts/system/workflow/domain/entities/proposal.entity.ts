@@ -1,24 +1,21 @@
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import {
   type ProcedureKey,
   procedureKeySchema,
-} from "@open-base/core/system/workflow/lib/cases/procedure-key"
+} from "@open-base/core/system/workflow/lib/procedure-key"
 import {
   type ProposalDigest,
   proposalDigestSchema,
-} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+} from "@open-base/core/system/workflow/lib/system-case-reference"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import {
   type ProposalId,
   type ProposalSeriesId,
   proposalIdSchema,
   proposalSeriesIdSchema,
-} from "@open-base/core/system/workflow/lib/cases/proposal-id"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+} from "@open-base/core/system/workflow/lib/proposal-id"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
 
 const propsSchema = z
@@ -151,9 +148,5 @@ export class ProposalEntity {
 
   get createdAt(): Date {
     return new Date(this.#createdAtEpochMilliseconds)
-  }
-
-  get body(): unknown {
-    return JSON.parse(this.bodyJson)
   }
 }

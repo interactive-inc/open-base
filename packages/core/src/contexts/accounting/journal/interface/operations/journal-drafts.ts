@@ -2,7 +2,7 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { z } from "zod"
 import { EntryChangeValue } from "@open-base/core/accounting/journal/domain/values/entry-change.value"
-import { planJournalEntry } from "@open-base/core/accounting/journal/lib/plan-journal-entry"
+import { PlanJournalEntry } from "@open-base/core/accounting/journal/interface/queries/plan-journal-entry"
 import { CalculateJournalTax } from "@open-base/core/accounting/journal/interface/queries/calculate-journal-tax"
 import { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import { sameJson } from "@open-base/core/lib/utils"
@@ -14,7 +14,7 @@ import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infr
  * 他のcontextの記録から起こす仕訳の下書き。元の記録（請求書、経費、固定資産の償却など）を
  * `source` に必ず持ち、最初の版として下書きにする。取消の仕訳と新しい仕訳はここから作らない。
  */
-export const journalDraftSchema = EntryChangeValue.fieldsSchema
+const journalDraftSchema = EntryChangeValue.fieldsSchema
   .extend({
     expected_revision: z.literal(0),
     source: EntryChangeValue.sourceSchema,
@@ -58,20 +58,17 @@ export class JournalDrafts {
       return new ConflictError("journal_entry_revision_conflict")
     }
 
-    const entry = await planJournalEntry(
-      {
-        journalEntryRepository: this.entries,
-        journalAccountRepository: new JournalAccountRepository(this.c),
-        journalPeriodRepository: new JournalPeriodRepository(this.c),
-        calculateJournalTax: new CalculateJournalTax(this.c),
-      },
-      {
-        command,
-        latest: null,
-        approval: null,
-        accountId: this.c.var.revisions.access.accountId,
-      },
-    )
+    const entry = await new PlanJournalEntry({
+      journalEntryRepository: this.entries,
+      journalAccountRepository: new JournalAccountRepository(this.c),
+      journalPeriodRepository: new JournalPeriodRepository(this.c),
+      calculateJournalTax: new CalculateJournalTax(this.c),
+    }).execute({
+      command,
+      latest: null,
+      approval: null,
+      accountId: this.c.var.revisions.access.accountId,
+    })
 
     return entry instanceof ApplicationError ? entry : { entry }
   }
@@ -98,20 +95,5 @@ export class JournalDrafts {
       revision: snapshot.expected_revision + 1,
       statements: this.entries.statements(planned.entry, key, []),
     }
-  }
-
-  /** 下書きだけを保存する。 */
-  async save(input: unknown, key: string) {
-    const planned = await this.plan(input, key)
-
-    if (planned instanceof ApplicationError) {
-      return planned
-    }
-
-    if ("replay" in planned) {
-      return planned.replay
-    }
-
-    return this.entries.save(planned.entry, key)
   }
 }

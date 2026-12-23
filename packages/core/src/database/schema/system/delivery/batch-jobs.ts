@@ -1,6 +1,5 @@
-import type { SystemBatchJobStatus } from "@open-base/core/system/delivery/lib/batch/system-batch-job-status"
+import type { SystemBatchJobStatus } from "@open-base/core/system/delivery/lib/system-batch-job-status"
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 /** 業務内容を解釈せず、非同期処理の実行状態だけを追跡する。 */
@@ -26,5 +25,3 @@ export const systemBatchJobs = sqliteTable(
     ),
   ],
 )
-
-export type SystemBatchJobRow = InferSelectModel<typeof systemBatchJobs>

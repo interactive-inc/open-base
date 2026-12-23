@@ -5,7 +5,7 @@ import {
   companyCommandReceipts,
   companyOrganizations,
   companyResourceHeads,
-} from "@open-base/core/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { type PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"

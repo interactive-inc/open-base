@@ -1,13 +1,13 @@
 import {
-  MeetingResolutionValue,
+  storedMeetingResolutionRules,
   type StoredMeetingResolutionCommand,
-} from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
+} from "@open-base/core/governance/resolution/lib/stored-meeting-resolution-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { z } from "zod"
-import { resolutionItemRevisions as items } from "@open-base/core/database/schema/governance/resolution/resolutions"
+import { resolutionItemRevisions as items } from "@open-base/core/database/schema/governance/resolution"
 import type {
   MeetingResolutionEntity,
   MeetingResolutionVersion,
@@ -15,7 +15,7 @@ import type {
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: items, target: "resolution_item" }
-const storedSchema = MeetingResolutionValue.storedMeetingResolutionSchema.extend({ id: z.uuid() })
+const storedSchema = storedMeetingResolutionRules.schema.extend({ id: z.uuid() })
 
 /** 保存した版から、記録の識別子として足した議題の識別子を除く。 */
 const parse = (row: { snapshot_json: string }): StoredMeetingResolutionCommand => {

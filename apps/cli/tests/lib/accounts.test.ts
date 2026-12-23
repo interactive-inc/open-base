@@ -1,4 +1,3 @@
-import { help } from "@/app/accounts/route"
 import { createCliFixtures } from "@/tests/support/create-cli-fixtures"
 import { describeApiCommands, STEP_UP_TOKEN } from "@/tests/support/describe-api-commands"
 
@@ -23,7 +22,6 @@ const stepUpHeader = { "x-system-step-up": STEP_UP_TOKEN }
 
 describeApiCommands({
   group: "accounts",
-  help,
   cases: [
     { name: "list", argv: ["accounts"], expected: { method: "GET", path: "/system/accounts" } },
     {

@@ -1,8 +1,7 @@
-import type { SystemAuditOutcome } from "@open-base/core/system/audit/lib/events/audit-event"
-import { auditDisclosurePolicySchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
+import type { SystemAuditOutcome } from "@open-base/core/system/audit/lib/audit-event"
+import { auditDisclosurePolicySchema } from "@open-base/core/system/audit/lib/system-audit-disclosure-policy"
 import type { z } from "zod"
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 
@@ -55,8 +54,6 @@ export const systemAuditEvents = sqliteTable(
     ),
   ],
 )
-
-export type SystemAuditEventRow = InferSelectModel<typeof systemAuditEvents>
 /** 監査の開示条件はscopeごとの変更不能な版を正本とする。 */
 export const systemAuditDisclosurePolicyRevisions = sqliteTable(
   "system_audit_disclosure_policy_revisions",

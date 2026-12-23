@@ -1,9 +1,9 @@
-import { UpdateOrganizationProfile } from "@open-base/core/company/organization/application/organization/update-organization-profile"
-import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
-import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
+import { UpdateOrganizationProfile } from "@open-base/core/company/organization/application/update-organization-profile"
+import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/d1-organization-profile.adapter"
+import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-profile-change.repository"
 import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
+import { toHttpException } from "@/api/http/company/to-http-exception"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -14,10 +14,10 @@ import {
   CompanyReadForbiddenError,
   CompanyHeadersInvalidError,
   CompanyOrganizationProfileWriteFailedError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 
 // @authorization permission - Company readと一つのorganization scopeで表示時点の情報を読む
 export const GET = companyFactory.createHandlers(async (context) => {

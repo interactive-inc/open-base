@@ -1,12 +1,20 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { parentMapHasCycle } from "@open-base/core/lib/utils"
-import type {
-  DepartmentCommand,
-  DepartmentPeriod,
-} from "@open-base/core/external/organization/domain/values/organization-change.value"
 
-type Department = Pick<DepartmentCommand, "id" | "organization_id" | "periods" | "ending">
+type DepartmentPeriod = Readonly<{
+  starts_on: string
+  ends_on: string | null
+  name: string
+  parent_id: string | null
+}>
+
+type Department = Readonly<{
+  id: string
+  organization_id: string
+  periods: readonly DepartmentPeriod[]
+  ending: { type: "closed" } | { type: "merged"; into_id: string } | null
+}>
 
 export class CheckDepartmentTreeService {
   private static readonly halfOpen = (period: DepartmentPeriod): HalfOpenPeriod =>

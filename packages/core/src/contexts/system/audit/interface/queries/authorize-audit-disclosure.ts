@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import type { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import type { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 

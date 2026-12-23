@@ -1,13 +1,41 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity/opportunities"
-import {
-  type OpportunityCommand,
-  OpportunityChangeValue,
-} from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
+import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity"
 import type { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import { z } from "zod"
+
+/** 保存した商談の版。 */
+const snapshotSchema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().min(0).max(2147483646),
+    name: z.string().trim().min(1).max(200),
+    customer_id: z.uuid().nullable(),
+    stage: z.enum(["lead", "qualified", "negotiating", "lost", "cancelled"]),
+    expected_close_on: z.iso.date().nullable(),
+    amount_yen: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(Number.MAX_SAFE_INTEGER)
+      .nullable()
+      .default(null),
+    loss_reason: z.string().trim().min(1).max(1000).optional(),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(3000).optional(),
+  })
+  .refine(
+    (item) => (item.stage === "lost") === (item.loss_reason !== undefined),
+    "provide a loss reason only when lost",
+  )
+  .refine(
+    (item) => item.customer_id !== null || !["qualified", "negotiating"].includes(item.stage),
+    "a qualified opportunity requires a customer",
+  )
+
+type OpportunitySnapshot = z.infer<typeof snapshotSchema>
 
 const storage = { table: opportunityCatalogRevisions, target: null }
 export class OpportunityRepository {
@@ -27,7 +55,7 @@ export class OpportunityRepository {
 
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<OpportunityCommand>(
+    return this.c.var.revisions.read<OpportunitySnapshot>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(snapshot_json,'$.customer_id')=${search}`,
@@ -68,7 +96,7 @@ export class OpportunityRepository {
     return this.c.var.revisions.delete(storage, command)
   }
 
-  private restore(json: string): OpportunityCommand {
-    return OpportunityChangeValue.schema.parse(JSON.parse(json))
+  private restore(json: string): OpportunitySnapshot {
+    return snapshotSchema.parse(JSON.parse(json))
   }
 }

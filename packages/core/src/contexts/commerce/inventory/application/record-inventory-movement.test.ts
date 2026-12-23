@@ -7,7 +7,6 @@ import { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory
 import { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
 import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
-import type { InventoryMovementCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 import { expect, test } from "vitest"
 import { RecordInventoryMovement } from "@open-base/core/commerce/inventory/application/record-inventory-movement"
 import type { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
@@ -43,8 +42,11 @@ type InventoryEntryFilter = Readonly<{
 function fake(
   ledger: ReturnType<typeof ledgerOf>,
   state: {
-    replay?: { snapshot: InventoryMovementCommand; revision: number }
-    existing?: InventoryMovementCommand
+    replay?: {
+      snapshot: ReturnType<typeof InventoryMovementRepository.revisionOf>
+      revision: number
+    }
+    existing?: ReturnType<typeof InventoryMovementRepository.revisionOf>
     purchaseReceived?: boolean
     orderConfirmed?: boolean
   } = {},

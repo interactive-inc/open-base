@@ -4,10 +4,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@open-base/core/lib/errors"
-import {
-  WrittenConsentValue,
-  type WrittenConsentCommand,
-} from "@open-base/core/governance/resolution/domain/values/written-consent.value"
+import { WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
 import type { WrittenResolutionVersion } from "@open-base/core/governance/resolution/domain/entities/written-resolution.entity"
 import {
   writtenResolutionStateRules,
@@ -66,7 +63,7 @@ export class WrittenConsentEntity {
   }
 
   static record(
-    input: WrittenConsentCommand,
+    input: WrittenConsentValue,
     context: WrittenConsentContext,
   ): WrittenConsentEntity | ApplicationError {
     const command = new WrittenConsentValue(input)

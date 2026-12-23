@@ -1,10 +1,23 @@
-import { type MinutesSignatureCommand } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
 import { type MinutesForm } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
 import { type StoredMeetingCommand } from "@open-base/core/governance/resolution/lib/stored-meeting-rules"
 import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
 
 /** 記録した署名。保存した順に並べる。 */
-export type StoredMinutesSignature = Omit<MinutesSignatureCommand, "expected_revision">
+export type StoredMinutesSignature = Readonly<{
+  id: string
+  meeting_id: string
+  minutes_revision: number
+  attendee_id: string
+  method: "signature" | "name_and_seal" | "electronic_signature"
+  verification: {
+    attachment_id: string
+    sha256: string
+    outcome: "verified" | "failed"
+    verifier: string
+    verified_at: string
+  }
+  note: string | null
+}>
 
 /** 議事録の形で使える署名の方法。電磁的記録は電子署名（施行規則225条）、書面は署名か記名押印（会社法369条3項）。 */
 function signatureMethodFits(form: MinutesForm, method: StoredMinutesSignature["method"]) {

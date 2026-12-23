@@ -4,7 +4,7 @@ import { TargetProbabilityRepository } from "@open-base/core/commerce/target/inf
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { TargetSalesAdapter } from "@open-base/core/commerce/target/infrastructure/adapters/target-sales.adapter"
-import { buildTargetOutlook } from "@open-base/core/commerce/target/lib/build-target-outlook"
+import { BuildTargetOutlook } from "@open-base/core/commerce/target/interface/queries/build-target-outlook"
 import { CompareTargetSnapshotService } from "@open-base/core/commerce/target/domain/services/compare-target-snapshot.service"
 
 type Props = Readonly<{
@@ -38,7 +38,15 @@ export class ReadTargetOutlook {
   }
 
   async execute(props: Props) {
-    const built = await buildTargetOutlook(this.sources, { ...props, access: "view" })
+    const built = await new BuildTargetOutlook(this.sources).execute({
+      targetId: props.targetId,
+      access: "view",
+      employeeId: props.employeeId,
+      asOf: props.asOf,
+      asOfDate: props.asOfDate,
+      timeZone: props.timeZone,
+      canReadSales: props.canReadSales,
+    })
 
     if (built instanceof ApplicationError) {
       return built

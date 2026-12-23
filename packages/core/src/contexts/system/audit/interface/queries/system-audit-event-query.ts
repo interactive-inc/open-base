@@ -1,11 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemAuditOutcome } from "@open-base/core/system/audit/lib/events/audit-event"
+import type { SystemAuditOutcome } from "@open-base/core/system/audit/lib/audit-event"
 import {
   type SystemAuditDisclosedEvent,
   systemAuditDisclosedEventSchema,
-} from "@open-base/core/system/audit/lib/events/system-audit-disclosed-event"
-import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-page-boundary.value"
-import { SystemAuditDisclosureSqlAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-disclosure-sql.adapter"
+} from "@open-base/core/system/audit/lib/system-audit-disclosed-event"
+import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/system-audit-page-boundary.value"
+import { SystemAuditDisclosureSqlAdapter } from "@open-base/core/system/audit/infrastructure/adapters/system-audit-disclosure-sql.adapter"
 import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { and, sql, type SQL } from "drizzle-orm"

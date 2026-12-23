@@ -1,15 +1,15 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import {
   type ProposalDigest,
   proposalDigestSchema,
-} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+} from "@open-base/core/system/workflow/lib/system-case-reference"
 import {
   type SystemCaseStatus,
   systemCaseStatusSchema,
-} from "@open-base/core/system/workflow/lib/cases/system-case"
+} from "@open-base/core/system/workflow/lib/system-case"
 
 type SystemWorkflowReference = Readonly<{
   number: number

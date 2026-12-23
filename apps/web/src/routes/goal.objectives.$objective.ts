@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { IsObjectiveReferencedByProjects } from "@open-base/core/work/project/interface/queries/is-objective-referenced-by-projects"
 import { IsObjectiveReferencedByTargets } from "@open-base/core/commerce/target/interface/queries/is-objective-referenced-by-targets"

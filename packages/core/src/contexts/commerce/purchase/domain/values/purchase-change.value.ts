@@ -1,8 +1,7 @@
 import { purchaseFields } from "@open-base/core/commerce/purchase/lib/purchase-fields"
-import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering/ordering-input-rules"
+import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering-input-rules"
 import { z } from "zod"
 
-type PurchaseFields = Props
 type Props = Readonly<{
   id: string
   expected_revision: number
@@ -106,8 +105,35 @@ type Props = Readonly<{
     | { type: "cancelled" }
   reason: string
 }>
-export type PurchaseCommand = Props
-export type PurchaseNotice = NonNullable<PurchaseCommand["notice"]>
+
+const schema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().min(0).max(2147483646),
+    name: purchaseFields.text,
+    purpose: purchaseFields.note,
+    counterparty_id: z.uuid(),
+    counterparty_revision: z.number().int().min(1).max(2147483647),
+    counterparty_name: purchaseFields.text,
+    contract: z
+      .strictObject({ id: z.uuid(), revision: z.number().int().min(1).max(2147483647) })
+      .nullable(),
+    kind: z.enum(orderingInputRules.PURCHASE_KINDS),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    lines: z.array(purchaseFields.line).min(1).max(50),
+    total_minor: purchaseFields.money,
+    scale: purchaseFields.scale,
+    notice: purchaseFields.notice.nullable(),
+    receipts: z.array(purchaseFields.receipt).max(20),
+    inspections: z.array(purchaseFields.inspection).max(20),
+    nonconformities: z.array(purchaseFields.nonconformity).max(20),
+    negotiations: z.array(purchaseFields.negotiation).max(20),
+    payment: purchaseFields.payment.nullable(),
+    status: z.enum(["requested", "ordered", "received", "redo", "accepted", "cancelled"]),
+    change: purchaseFields.change,
+    reason: purchaseFields.note,
+  })
+  .refine((value) => PurchaseChangeValue.isConsistent(value), "inconsistent purchase")
 
 export class PurchaseChangeValue {
   readonly id
@@ -134,7 +160,7 @@ export class PurchaseChangeValue {
   readonly reason
 
   constructor(props: Props) {
-    const value = PurchaseChangeValue.schema.parse(props)
+    const value = schema.parse(props)
 
     this.id = value.id
     this.expected_revision = value.expected_revision
@@ -161,35 +187,8 @@ export class PurchaseChangeValue {
     Object.freeze(this)
   }
 
-  static readonly fieldsSchema = z.strictObject({
-    id: z.uuid().lowercase(),
-    expected_revision: z.number().int().min(0).max(2147483646),
-    name: purchaseFields.text,
-    purpose: purchaseFields.note,
-    counterparty_id: z.uuid(),
-    counterparty_revision: z.number().int().min(1).max(2147483647),
-    counterparty_name: purchaseFields.text,
-    contract: z
-      .strictObject({ id: z.uuid(), revision: z.number().int().min(1).max(2147483647) })
-      .nullable(),
-    kind: z.enum(orderingInputRules.PURCHASE_KINDS),
-    currency: z.string().regex(/^[A-Z]{3}$/),
-    lines: z.array(purchaseFields.line).min(1).max(50),
-    total_minor: purchaseFields.money,
-    scale: purchaseFields.scale,
-    notice: purchaseFields.notice.nullable(),
-    receipts: z.array(purchaseFields.receipt).max(20),
-    inspections: z.array(purchaseFields.inspection).max(20),
-    nonconformities: z.array(purchaseFields.nonconformity).max(20),
-    negotiations: z.array(purchaseFields.negotiation).max(20),
-    payment: purchaseFields.payment.nullable(),
-    status: z.enum(["requested", "ordered", "received", "redo", "accepted", "cancelled"]),
-    change: purchaseFields.change,
-    reason: purchaseFields.note,
-  })
-
   /** 受領と検査の記録から決まる進み具合。 */
-  private static deliveryStatus(purchase: PurchaseFields) {
+  private static deliveryStatus(purchase: Props) {
     const receipts = purchase.receipts
     const inspections = purchase.inspections
 
@@ -208,7 +207,7 @@ export class PurchaseChangeValue {
     return inspections.at(-1)?.result === "accepted" ? "accepted" : "redo"
   }
 
-  private static deliveryInOrder(purchase: PurchaseFields) {
+  private static deliveryInOrder(purchase: Props) {
     const receipts = purchase.receipts
     const inspections = purchase.inspections
     const notice = purchase.notice
@@ -240,10 +239,10 @@ export class PurchaseChangeValue {
     paid: ["ordered", "received", "redo", "accepted"],
     corrected: ["ordered", "received", "redo", "accepted"],
     cancelled: ["cancelled"],
-  } as const satisfies Record<PurchaseFields["change"]["type"], readonly PurchaseFields["status"][]>
+  } as const satisfies Record<Props["change"]["type"], readonly Props["status"][]>
 
   /** 一つの版の中で成り立つ規則。版をまたぐ規則は `PurchaseEntity` が持つ。 */
-  static isConsistent(this: void, purchase: PurchaseFields) {
+  static isConsistent(this: void, purchase: Props) {
     const status = purchase.status
     const notice = purchase.notice
     const receipts = purchase.receipts
@@ -276,9 +275,4 @@ export class PurchaseChangeValue {
       purchase.negotiations.slice(0, -1).every((entry) => entry.responded_on !== null)
     )
   }
-
-  static readonly schema = PurchaseChangeValue.fieldsSchema.refine(
-    PurchaseChangeValue.isConsistent,
-    "inconsistent purchase",
-  )
 }

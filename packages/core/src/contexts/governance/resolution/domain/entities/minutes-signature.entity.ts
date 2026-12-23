@@ -1,8 +1,5 @@
 import { type ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import {
-  MinutesSignatureValue,
-  type MinutesSignatureCommand,
-} from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
+import { MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
 import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 import type { MinutesVersion } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
 import { minutesSignaturesRules } from "@open-base/core/governance/resolution/lib/minutes-signatures-rules"
@@ -57,7 +54,7 @@ export class MinutesSignatureEntity {
   }
 
   static record(
-    input: MinutesSignatureCommand,
+    input: MinutesSignatureValue,
     context: MinutesSignatureContext,
   ): MinutesSignatureEntity | ApplicationError {
     const command = new MinutesSignatureValue(input)

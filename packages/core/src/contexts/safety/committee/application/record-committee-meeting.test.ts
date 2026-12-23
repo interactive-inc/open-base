@@ -5,10 +5,8 @@ import { CommitteeMeetingRepository } from "@open-base/core/safety/committee/inf
 import { expect, test } from "vitest"
 import { RecordCommittee } from "@open-base/core/safety/committee/application/record-committee"
 import { RecordCommitteeMeeting } from "@open-base/core/safety/committee/application/record-committee-meeting"
-import type {
-  CommitteeChangeValue,
-  CommitteeMeeting,
-} from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import type { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import type { CommitteeMeetingChangeValue } from "@open-base/core/safety/committee/domain/values/committee-meeting-change.value"
 import type { CommitteeEntity } from "@open-base/core/safety/committee/domain/entities/committee.entity"
 import type { CommitteeMeetingEntity } from "@open-base/core/safety/committee/domain/entities/committee-meeting.entity"
 import {
@@ -19,7 +17,10 @@ import {
 } from "@open-base/core/safety/committee/test/committee.test-support"
 
 function fake(
-  state: { committee?: Readonly<CommitteeChangeValue>; meeting?: CommitteeMeeting } = {},
+  state: {
+    committee?: Readonly<CommitteeChangeValue>
+    meeting?: Readonly<CommitteeMeetingChangeValue>
+  } = {},
 ) {
   const saved: string[] = []
   const committees = {

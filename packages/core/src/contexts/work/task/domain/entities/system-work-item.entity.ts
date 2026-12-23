@@ -1,23 +1,20 @@
-import { systemWorkItemRules } from "@open-base/core/work/task/lib/work/system-work-item-rules"
-import {
-  SystemWorkChangeValue,
-  type SystemWorkChange,
-} from "@open-base/core/work/task/domain/values/work/system-work-change.value"
+import { systemWorkItemRules } from "@open-base/core/work/task/lib/system-work-item-rules"
+import { SystemWorkChangeValue } from "@open-base/core/work/task/domain/values/system-work-change.value"
 import {
   type SystemWorkResult,
   type SystemWorkHandover,
-} from "@open-base/core/work/task/lib/work/system-work-result-rules"
+} from "@open-base/core/work/task/lib/system-work-result-rules"
 import {
   systemWorkActorRules,
   type SystemWorkActor,
   type SystemWorkAuthentication,
   type SystemWorkHuman,
-} from "@open-base/core/work/task/lib/work/system-work-actor-rules"
-import { restoreAuditEvent } from "@open-base/core/system/audit/lib/events/restore-audit-event"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+} from "@open-base/core/work/task/lib/system-work-actor-rules"
+import { restoreAuditEvent } from "@open-base/core/system/audit/lib/restore-audit-event"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
-import { SystemWorkDigestValue } from "@open-base/core/work/task/domain/values/work/system-work-digest.value"
+import { SystemWorkDigestValue } from "@open-base/core/work/task/domain/values/system-work-digest.value"
 
 const systemWorkAuditActions = Object.freeze({
   create: SYSTEM_AUDIT_ACTIONS.systemWorkCreate,
@@ -49,7 +46,7 @@ function sameActor(left: SystemWorkActor, right: SystemWorkActor): boolean {
   )
 }
 
-function requiresStepUp(kind: SystemWorkChange["kind"]): boolean {
+function requiresStepUp(kind: SystemWorkChangeValue["action"]["kind"]): boolean {
   return kind !== "create" && kind !== "accept" && kind !== "submit"
 }
 
@@ -555,13 +552,13 @@ export class SystemWorkItemEntity {
   }
 
   async matches(command: unknown, actor: SystemWorkActor): Promise<boolean> {
-    const parsed = SystemWorkChangeValue.schema.safeParse(command)
+    const change = SystemWorkChangeValue.parse(command)
 
-    if (!parsed.success) {
+    if (!change) {
       return false
     }
 
-    const digest = await SystemWorkDigestValue.create({ command: parsed.data, actor })
+    const digest = await SystemWorkDigestValue.create({ command: change.toRecord(), actor })
 
     return digest instanceof SystemWorkDigestValue && digest.toString() === this.requestDigest
   }

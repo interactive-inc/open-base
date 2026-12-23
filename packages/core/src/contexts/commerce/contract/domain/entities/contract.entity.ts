@@ -1,21 +1,12 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { z } from "zod"
-import {
-  type ContractCommand,
-  type ContractDocument,
-  ContractChangeValue,
-} from "@open-base/core/commerce/contract/domain/values/contract-change.value"
+import { ContractChangeValue } from "@open-base/core/commerce/contract/domain/values/contract-change.value"
 import { ContractDeadlineService } from "@open-base/core/commerce/contract/domain/services/contract-deadline.service"
 import { ContractTransitionService } from "@open-base/core/commerce/contract/domain/services/contract-transition.service"
 
-export const contractSnapshotSchema = ContractChangeValue.fieldsSchema
-  .extend({ deadline_on: z.iso.date().nullable() })
-  .refine(ContractChangeValue.isConsistent, "inconsistent contract")
-export type ContractSnapshot = ContractCommand & { deadline_on: string | null }
 /** 一度に紐付ける原本の上限。添付の確認は一度に10件までを扱う。 */
 const MAX_ADDED_DOCUMENTS = 10
 
-function addedDocuments(previous: ContractCommand | null, next: ContractCommand) {
+function addedDocuments(previous: ContractChangeValue | null, next: ContractChangeValue) {
   const kept = previous?.documents ?? []
   const carried = next.documents.slice(0, kept.length)
   if (JSON.stringify(carried) !== JSON.stringify(kept)) {
@@ -93,7 +84,7 @@ type Props = Readonly<{
     | { type: "voided" }
   reason: string
   deadlineOn: string | null
-  addedDocuments: readonly ContractDocument[]
+  addedDocuments: readonly ContractChangeValue["documents"][number][]
   counterpartyCheck: "active" | "version" | "none"
 }>
 
@@ -161,8 +152,8 @@ export class ContractEntity {
   }
 
   static change(
-    previous: ContractSnapshot | null,
-    input: ContractCommand,
+    previous: ContractChangeValue | null,
+    input: ContractChangeValue,
   ): ContractEntity | ConflictError {
     const next = new ContractChangeValue(input)
 
@@ -191,25 +182,25 @@ export class ContractEntity {
       return new ConflictError("invalid_contract_transition")
     }
 
-    const snapshot = contractSnapshotSchema.parse({
+    return new ContractEntity({
       id: next.id,
-      expected_revision: next.expected_revision,
+      expectedRevision: next.expected_revision,
       name: next.name,
       reference: next.reference,
-      counterparty_id: next.counterparty_id,
-      counterparty_revision: next.counterparty_revision,
-      counterparty_name: next.counterparty_name,
-      counterparty_role: next.counterparty_role,
+      counterpartyId: next.counterparty_id,
+      counterpartyRevision: next.counterparty_revision,
+      counterpartyName: next.counterparty_name,
+      counterpartyRole: next.counterparty_role,
       kind: next.kind,
       consumer: next.consumer,
       formation: next.formation,
-      concluded_on: next.concluded_on,
-      starts_on: next.starts_on,
-      ends_on: next.ends_on,
+      concludedOn: next.concluded_on,
+      startsOn: next.starts_on,
+      endsOn: next.ends_on,
       renewal: next.renewal,
-      termination_notice_days: next.termination_notice_days,
+      terminationNoticeDays: next.termination_notice_days,
       pricing: next.pricing,
-      pricing_note: next.pricing_note,
+      pricingNote: next.pricing_note,
       obligations: next.obligations,
       terms: next.terms,
       documents: next.documents,
@@ -217,36 +208,7 @@ export class ContractEntity {
       termination: next.termination,
       change: next.change,
       reason: next.reason,
-      deadline_on: new ContractDeadlineService().contractDeadline(next),
-    })
-
-    return new ContractEntity({
-      id: snapshot.id,
-      expectedRevision: snapshot.expected_revision,
-      name: snapshot.name,
-      reference: snapshot.reference,
-      counterpartyId: snapshot.counterparty_id,
-      counterpartyRevision: snapshot.counterparty_revision,
-      counterpartyName: snapshot.counterparty_name,
-      counterpartyRole: snapshot.counterparty_role,
-      kind: snapshot.kind,
-      consumer: snapshot.consumer,
-      formation: snapshot.formation,
-      concludedOn: snapshot.concluded_on,
-      startsOn: snapshot.starts_on,
-      endsOn: snapshot.ends_on,
-      renewal: snapshot.renewal,
-      terminationNoticeDays: snapshot.termination_notice_days,
-      pricing: snapshot.pricing,
-      pricingNote: snapshot.pricing_note,
-      obligations: snapshot.obligations,
-      terms: snapshot.terms,
-      documents: snapshot.documents,
-      status: snapshot.status,
-      termination: snapshot.termination,
-      change: snapshot.change,
-      reason: snapshot.reason,
-      deadlineOn: snapshot.deadline_on,
+      deadlineOn: new ContractDeadlineService().contractDeadline(next),
       addedDocuments: added,
       counterpartyCheck: new ContractTransitionService().counterpartyCheck(previous, next),
     })

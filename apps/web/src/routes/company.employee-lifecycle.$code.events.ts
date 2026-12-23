@@ -1,6 +1,6 @@
-import { EmployeeLifecycleEventListAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-event-list.adapter"
+import { EmployeeLifecycleEventListAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle-event-list.adapter"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
+import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -8,10 +8,10 @@ import {
   CompanyQueryInvalidError,
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
+} from "@/api/http/company/errors"
+import { toHttpException } from "@/api/http/company/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization permission - 本人またはemployee:attributes:read・employee:writeで人事発令履歴を読む

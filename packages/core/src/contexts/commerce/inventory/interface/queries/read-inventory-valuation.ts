@@ -2,7 +2,7 @@ import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { InventoryEntryAdapter } from "@open-base/core/commerce/inventory/infrastructure/adapters/inventory-entry.adapter"
 import { InventoryItemRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-item.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { InventoryValuationCalculator } from "@open-base/core/commerce/inventory/lib/valuation/compute-inventory-valuation"
+import { InventoryValuationCalculator } from "@open-base/core/commerce/inventory/lib/compute-inventory-valuation"
 import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
 type Props = Readonly<{

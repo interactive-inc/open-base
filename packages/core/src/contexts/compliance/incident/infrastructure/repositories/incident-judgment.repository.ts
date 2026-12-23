@@ -1,27 +1,39 @@
-import { IncidentJudgmentChange } from "@open-base/core/compliance/incident/domain/values/incident-judgment-change.value"
+import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
 import { IncidentRepository } from "@open-base/core/compliance/incident/infrastructure/repositories/incident.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { incidentJudgmentRevisions as judgments } from "@open-base/core/database/schema/compliance/incident/incidents"
+import { incidentJudgmentRevisions as judgments } from "@open-base/core/database/schema/compliance/incident"
 import type { IncidentJudgmentEntity } from "@open-base/core/compliance/incident/domain/entities/incident-judgment.entity"
 
 const storage = { table: judgments, target: "incident_judgment" }
-const storedSchema = IncidentJudgmentChange.schema.extend({ id: z.uuid() })
+
+/** 保存する判定の版。記録の識別子に事故の識別子を使う。 */
+const incidentJudgmentRecordSchema = z.strictObject({
+  id: z.uuid(),
+  incident_id: incidentFields.id,
+  expected_revision: incidentFields.revision,
+  incident_revision: z.number().int().positive().max(2147483647),
+  result: z.enum(["reportable", "not_reportable"]),
+  judged_at: incidentFields.instant,
+  facts: incidentFields.text(5000),
+  evidence: incidentFields.evidence,
+  reason: incidentFields.text(3000).nullable(),
+})
+
+type IncidentJudgmentRecord = z.infer<typeof incidentJudgmentRecordSchema>
 
 /** 保存した版から、記録の識別子として足した事故の識別子を除く。 */
-const parse = (row: { snapshot_json: string }): IncidentJudgmentChange => {
-  const command = omitKeys(storedSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
-  return command
-}
+const parse = (row: { snapshot_json: string }) =>
+  omitKeys(incidentJudgmentRecordSchema.parse(JSON.parse(row.snapshot_json)), ["id"])
 
 export class IncidentJudgmentRepository {
   constructor(private readonly c: Context) {}
 
   /** 判定のすべての版を、判定した人（記録した人）と時刻とともに返す。読んだ版を監査に残す。 */
   history(incidentId: string) {
-    return this.c.var.revisions.read<IncidentJudgmentChange & { id: string }>(
+    return this.c.var.revisions.read<IncidentJudgmentRecord>(
       { ...storage, predicate: () => sql`0` },
       { id: incidentId, history: true, offset: 0, limit: 100 },
     )

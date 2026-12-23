@@ -1,11 +1,10 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { type ObjectiveReference } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { referencedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/referenced-objective-sql"
+import { referencedObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/referenced-objective-sql"
 
 type Props = Readonly<{
-  reference: ObjectiveReference
+  reference: Readonly<{ id: string; revision: number }>
   viewer: ObjectiveViewer
 }>
 

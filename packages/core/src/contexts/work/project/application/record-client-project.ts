@@ -11,6 +11,7 @@ import {
   ClientProjectEntity,
   type ReferenceSource,
 } from "@open-base/core/work/project/domain/entities/client-project.entity"
+import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 
 type Deps = Readonly<{
   clientProjectRepository: ClientProjectRepository
@@ -132,7 +133,7 @@ export class RecordClientProject {
 
     const line = added.allocation && order?.agreement.lines[added.allocation.line_number - 1]
 
-    const entity = ClientProjectEntity.change(previous, command, {
+    const entity = ClientProjectEntity.change(previous, ClientProjectChangeValue.parse(command), {
       customer: props.customerSource,
       offering: props.offeringSource,
       orderedQuantity: line?.quantity ?? null,

@@ -1,4 +1,4 @@
-import type { RegulationSnapshot } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
+import type { RegulationSnapshot } from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
 
 /** 確定の版と、指定の日までに記録した取り消していない周知の最初の日。 */
 type EstablishedRegulationVersion = Readonly<{

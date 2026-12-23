@@ -1,8 +1,5 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  InventoryMovementChangeValue,
-  type InventoryMovementCommand,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
+import type { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 import {
   type InventoryEntry,
   type StoredInventoryItem,
@@ -87,11 +84,9 @@ export class InventoryMovementEntity {
 
   /** 人やAIが記録する入出庫。棚卸の差異の調整は棚卸の確定だけが作る。 */
   static record(
-    input: InventoryMovementCommand,
+    next: InventoryMovementChangeValue,
     context: InventoryMovementContext,
   ): InventoryMovementEntity | ConflictError {
-    const next = new InventoryMovementChangeValue(input)
-
     if (next.movement.kind === "adjustment" && next.movement.stocktake !== null) {
       return new ConflictError("inventory_stocktake_adjustment_reserved")
     }
@@ -101,10 +96,10 @@ export class InventoryMovementEntity {
 
   /** 棚卸の確定が作る、棚卸の差異の調整。 */
   static fromStocktake(
-    input: InventoryMovementCommand,
+    next: InventoryMovementChangeValue,
     context: InventoryMovementContext,
   ): InventoryMovementEntity | ConflictError {
-    return InventoryMovementEntity.check(new InventoryMovementChangeValue(input), context)
+    return InventoryMovementEntity.check(next, context)
   }
 
   private static check(

@@ -3,13 +3,13 @@ import {
   type Checkpoint,
   auditCheckpoint,
 } from "@open-base/core/app/collection/lib/audit-checkpoint"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import {
   collectionAuditQueue,
   collectionAuditReceipts,
   collectionAuditVerification,
-} from "@open-base/core/database/schema/app/collection/collections"
+} from "@open-base/core/database/schema/app/collection"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm"
 
@@ -175,14 +175,6 @@ export class AuditArchiveAdapter {
       .orderBy(desc(collectionAuditReceipts.sequence))
       .limit(1)
       .get()
-  }
-
-  async verify(archive: ArchivePort, key: CryptoKey) {
-    const end = await this.tail(archive, key)
-
-    await this.verifyRange(archive, key, 0, end)
-
-    return end
   }
 
   // 一巡開始時の末尾を固定し、書き込みが続いても先頭から再検査できるようにする。

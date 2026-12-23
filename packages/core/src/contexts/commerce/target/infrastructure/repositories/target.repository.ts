@@ -3,20 +3,70 @@ import { sql, type SQL } from "drizzle-orm"
 import {
   targetRevisions as targets,
   targetSnapshotRevisions as snapshots,
-} from "@open-base/core/database/schema/commerce/target/targets"
-import {
-  targetRecordSchema,
-  type TargetEntity,
-  type TargetRecord,
-} from "@open-base/core/commerce/target/domain/entities/target.entity"
-import { TargetScopeSql } from "@open-base/core/commerce/target/infrastructure/repositories/lib/target-scope-sql"
+} from "@open-base/core/database/schema/commerce/target"
+import type { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import { TargetScopeSql } from "@open-base/core/commerce/target/infrastructure/lib/target-scope-sql"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import { z } from "zod"
+
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(1).max(2147483647)
+
+const expectedRevision = z.number().int().min(0).max(2147483646)
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(1000).optional()
+
+/** 円の整数。浮動小数点の端数を持たない。 */
+const yen = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+
+/** 一つの目標に指定できる閲覧者の上限。 */
+const MAX_TARGET_VIEWERS = 50
+
+const scope = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("company") }),
+  z.strictObject({ kind: z.literal("organization"), organization_id: id }),
+  z.strictObject({ kind: z.literal("employee"), employee_id: id }),
+])
+
+/** 保存した目標の版。 */
+const snapshotSchema = z
+  .strictObject({
+    id,
+    expected_revision: expectedRevision,
+    title: z.string().trim().min(1).max(200),
+    scope,
+    starts_on: date,
+    ends_on: date,
+    amount_yen: yen,
+    owner_id: id,
+    objective: z.strictObject({ id, revision }).nullable().default(null),
+    visibility: z
+      .strictObject({
+        viewer_ids: z
+          .array(id)
+          .max(MAX_TARGET_VIEWERS)
+          .refine((values) => new Set(values).size === values.length, "duplicate viewer"),
+      })
+      .default({ viewer_ids: [] }),
+    action: z.enum(["register", "amend", "cancel"]),
+    reason,
+    /** 登録した人の従業員。版を足しても変えない。 */
+    created_by: z.uuid(),
+    status: z.enum(["active", "cancelled"]),
+  })
+  .refine((value) => value.starts_on <= value.ends_on, "invalid target")
+
+type TargetSnapshot = z.infer<typeof snapshotSchema>
 
 const storage = { table: targets, target: null }
 const parse = (row: { snapshot_json: string }) =>
-  targetRecordSchema.parse(JSON.parse(row.snapshot_json))
+  snapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 type TargetQuery = CatalogQuery &
   Readonly<{
@@ -27,7 +77,7 @@ type TargetQuery = CatalogQuery &
   }>
 
 /** 目標の最新の版。 */
-type TargetLatest = Readonly<{ revision: number; record: TargetRecord }>
+type TargetLatest = Readonly<{ revision: number; record: TargetSnapshot }>
 
 export class TargetRepository {
   static revisionOf(entity: TargetEntity) {
@@ -79,7 +129,7 @@ export class TargetRepository {
         AND json_extract(current.snapshot_json, '$.ends_on') >= ${query.active_on}`)
     }
 
-    return this.c.var.revisions.read<TargetRecord>(
+    return this.c.var.revisions.read<TargetSnapshot>(
       {
         ...storage,
         predicate: (search) =>

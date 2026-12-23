@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { equipmentCatalogRevisions } from "@open-base/core/database/schema/asset/equipment/equipment"
+import { equipmentCatalogRevisions } from "@open-base/core/database/schema/asset/equipment"
 import {
   assetSnapshotSchema,
   type AssetEntity,

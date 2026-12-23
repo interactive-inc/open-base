@@ -1,4 +1,4 @@
-import { GetCurrentCompanyProfile } from "@/api/http/employees/get-current-company-profile"
+import { GetCurrentCompanyProfile } from "@/api/http/company/get-current-company-profile"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 

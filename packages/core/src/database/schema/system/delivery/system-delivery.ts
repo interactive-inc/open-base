@@ -156,10 +156,3 @@ export const systemDeadLetters = sqliteTable(
     ),
   ],
 )
-
-export const systemDeliverySchema = {
-  systemJobs,
-  systemOutboxMessages,
-  systemInboxMessages,
-  systemDeadLetters,
-}

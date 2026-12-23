@@ -3,7 +3,7 @@ import { PersonAmbiguousError } from "@open-base/core/external/person/domain/err
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 import type { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
-import { receiptOf } from "@open-base/core/external/person/lib/registration/utils"
+import { receiptOf } from "@open-base/core/external/person/lib/utils"
 import {
   type PersonChangeValue,
   type PersonRegistration,

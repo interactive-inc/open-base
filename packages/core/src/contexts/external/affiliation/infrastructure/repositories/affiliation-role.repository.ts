@@ -1,18 +1,35 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { affiliationRoleRevisions as roles } from "@open-base/core/database/schema/external/affiliation/affiliations"
-import {
-  AffiliationChangeValue,
-  type AffiliationRoleCommand,
-} from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { affiliationRoleRevisions as roles } from "@open-base/core/database/schema/external/affiliation"
 import type { AffiliationRoleEntity } from "@open-base/core/external/affiliation/domain/entities/affiliation-role.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: revision,
+  affiliation_id: id,
+  role: z.enum(["drafter", "approver", "influencer", "user"]),
+  evidence: z.enum(["business_card", "self_reported", "inferred", "meeting", "document", "other"]),
+  checked_on: date,
+  status: z.enum(["active", "retracted"]),
+  reason,
+})
+
+export type AffiliationRoleRecord = z.infer<typeof recordSchema>
+
 const storage = { table: roles, target: "affiliation_role" }
-const parse = (row: { snapshot_json: string }) =>
-  AffiliationChangeValue.affiliationRoleCommandSchema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type AffiliationRoleQuery = Omit<CatalogQuery, "search">
 
@@ -21,7 +38,7 @@ export class AffiliationRoleRepository {
 
   /** 所属の役割の版を一覧する。記録した人は各版の `actor_account_id` で返す。 */
   list(affiliationId: string, query: AffiliationRoleQuery) {
-    return this.c.var.revisions.read<AffiliationRoleCommand>(
+    return this.c.var.revisions.read<AffiliationRoleRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

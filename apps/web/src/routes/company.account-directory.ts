@@ -1,13 +1,13 @@
 import { AccountDirectoryReadAdapter } from "@/api/http/accounts/account-directory-read.adapter"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
+import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
 import {
   DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
   MAX_LIST_OFFSET,
   toBoundedInt,
-} from "@/lib/http/to-bounded-int"
+} from "@/lib/to-bounded-int"
 import { zAppAccountDirectoryList } from "@/api/http/company/response-schemas"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
@@ -48,7 +48,7 @@ export const GET = factory.createHandlers(
     const repository = new AccountDirectoryReadAdapter(context)
     const page = await repository.list({ status, limit, offset })
     if (page instanceof Error) {
-      throw new InternalError("failed to list account directory")
+      throw new InternalError("failed to list account directory", { cause: page })
     }
 
     return context.json(

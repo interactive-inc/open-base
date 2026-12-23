@@ -1,27 +1,17 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { and, eq, sql, type SQL } from "drizzle-orm"
+import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
-import type { PersistedEmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
-import type { EmploymentType } from "@open-base/core/company/employment/lib/employment-type"
-import type { DrizzleD1Database } from "drizzle-orm/d1"
-import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
-import { CompanyEmploymentStateTableSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-table-sql"
 import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/values/employee-directory-entry.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { companyEmployeeDirectorySql } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/company-employee-directory-sql"
-import { assertPublicEmployeeBindings } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/public-employee-binding"
-import { checkPublicEmployeeBindings } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/check-public-employee-bindings"
-import { publicEmployeeBindingStatement } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/public-employee-binding-statement"
+import { companyEmployeeDirectorySql } from "@open-base/core/company/workforce/infrastructure/lib/company-employee-directory-sql"
+import { checkPublicEmployeeBindings } from "@open-base/core/company/workforce/infrastructure/lib/check-public-employee-bindings"
+import { publicEmployeeBindingStatement } from "@open-base/core/company/workforce/infrastructure/lib/public-employee-binding-statement"
 import { z } from "zod"
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
-import { toEmployeeSearchKey } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/to-employee-search-key"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { toEmployeeSearchKey } from "@open-base/core/company/workforce/infrastructure/lib/to-employee-search-key"
 
 const employeeDirectoryRow = z.object({
   id: z.string(),
@@ -51,134 +41,10 @@ type CompanyAccountEmployeeDirectoryEntry = Readonly<{
   employee: CompanyEmployeeDirectoryEntry
 }>
 
-type DateQuery =
-  | Readonly<{ asOf: CalendarDate }>
-  | Readonly<{ now: string; timeZone: string | undefined }>
-
 /** 指定された暦日または会社営業日の期間履歴で、一覧と単体参照を揃える。 */
 export class CompanyEmployeeDirectory {
   constructor(private readonly c: Context) {
     Object.freeze(this)
-  }
-
-  /**
-   * 会社営業日の氏名・在籍状態・雇用区分を1文につき1回だけ計算する派生表。呼び出し側は `source` を
-   * `leftJoin(source, on(...))` で雇用行へ結合し、返された式を SELECT・WHERE・ORDER BY で使う。
-   * 同じ文で複数の日付を使う場合は `alias` を変える。
-   *
-   * `employmentType` は未接続の雇用で SQL エラーにする（fail closed）。WHERE では結合順によって
-   * 範囲外の行でも評価され得るため、絞り込みには未接続を通す `hasEmploymentType` / `isEmploymentType`
-   * を使い、失敗は SELECT や集計の `employmentType` で表面化させる。
-   */
-  static employmentStateTable(
-    c: DateQuery &
-      Readonly<{
-        alias: string
-      }>,
-  ) {
-    const asOf =
-      "asOf" in c
-        ? c.asOf
-        : new ResolveCompanyBusinessDateService().resolve({ now: c.now, timeZone: c.timeZone })
-
-    if (asOf instanceof Error) {
-      throw asOf
-    }
-
-    const alias = sql.identifier(c.alias)
-    const column = (name: string) => sql`${alias}.${sql.identifier(name)}`
-    const resolvedCount = column("resolved_count")
-    const bindingCount = column("binding_count")
-    const candidateType = column("employment_type")
-    const body = new CompanyEmploymentStateTableSql().execute({ businessDate: asOf })
-
-    const typeOrUnbound = (predicate: SQL) =>
-      sql<boolean>`(${resolvedCount} = 1 AND (${bindingCount} = 0
-        OR (${bindingCount} = 1 AND ${predicate})))`
-
-    return Object.freeze({
-      source: sql`(${body}) AS ${alias}`,
-      on: (columns: Readonly<{ employmentId: SQLiteColumn; employeeId: SQLiteColumn }>) =>
-        and(
-          eq(column("employment_id"), columns.employmentId),
-          eq(column("employee_id"), columns.employeeId),
-        ) ?? sql`0`,
-      officialName: sql<string | null>`${column("official_name")}`,
-      status: sql<PersistedEmploymentStatus | null>`${column("status")}`,
-      employmentType: sql<EmploymentType | null>`(CASE
-        WHEN ${resolvedCount} IS NOT 1 THEN NULL
-        WHEN ${bindingCount} = 0
-          THEN json_extract('unbound_company_employment:' || ${column("employment_id")}, '$')
-        WHEN ${bindingCount} != 1 THEN NULL
-        ELSE ${candidateType} END)`,
-      hasEmploymentType: typeOrUnbound(sql`${candidateType} IS NOT NULL`),
-      isEmploymentType: (employmentType: EmploymentType) =>
-        typeOrUnbound(sql`${candidateType} = ${employmentType}`),
-    })
-  }
-
-  /** 従業員名だけが必要な製品の参照も、同じ人物履歴へ揃える。 */
-  static async findNames(
-    c: Readonly<{
-      database: Pick<DrizzleD1Database, "select">
-      now: string
-      timeZone: string | undefined
-      employeeIds: ReadonlyArray<EmployeeId>
-    }>,
-  ): Promise<ReadonlyMap<EmployeeId, string> | Error> {
-    const employeeIds = c.employeeIds
-
-    if (employeeIds.length === 0) {
-      return new Map()
-    }
-
-    const asOf = new ResolveCompanyBusinessDateService().resolve({
-      now: c.now,
-      timeZone: c.timeZone,
-    })
-
-    if (asOf instanceof Error) {
-      return asOf
-    }
-
-    const bindingError = await assertPublicEmployeeBindings(c.database)
-
-    if (bindingError !== null) {
-      return bindingError
-    }
-
-    try {
-      const database = c.database
-      const history = new CompanyEmploymentStateSql().execute({ businessDate: asOf })
-
-      const rows = await database.select({
-        id: sql<string>`id`,
-        official_name: sql<string>`official_name`,
-      }).from(sql`(${history}
-        SELECT id, official_name FROM current_employees
-        WHERE id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(employeeIds)])}))
-        ORDER BY id) employee_names`)
-
-      const names = z
-        .array(z.object({ id: z.string(), official_name: z.string().min(1) }))
-        .parse(rows)
-
-      const nameById = new Map<EmployeeId, string>()
-
-      for (const row of names) {
-        const employeeId = restoreOpaqueWorkforceId("employee", row.id)
-
-        if (nameById.has(employeeId)) {
-          return new Error("Company employee identity is ambiguous")
-        }
-
-        nameById.set(employeeId, row.official_name)
-      }
-
-      return nameById
-    } catch (cause) {
-      return cause instanceof Error ? cause : new Error("failed to read Company employee names")
-    }
   }
 
   findById(

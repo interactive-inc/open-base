@@ -1,43 +1,43 @@
 import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
-import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
+import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
 import { POST as definitionsPOST } from "@/routes/company.definitions"
 import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
 import { POST as organizationChangesPOST } from "@/routes/company.organization-changes"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { CompanyResponsibilityResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-resource-projection.adapter"
-import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
-import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion.adapter"
+import { CompanyResponsibilityResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-responsibility-resource-projection.adapter"
+import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
+import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { CompanyHTTPException } from "@/lib/company/errors"
+import { CompanyHTTPException } from "@/api/http/company/errors"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
+import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { POST as companyBootstrapPOST } from "@/routes/company.bootstrap"
 import { GET as profileGET } from "@/routes/company.profile"
 import { GET as snapshotsGET } from "@/routes/company.organization-snapshots"
 import { GET as unitsGET, POST as unitsPOST } from "@/routes/company.organization-units"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
-import { SystemHTTPException } from "@/lib/system/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import type { SystemHonoEnv } from "@/lib/system/request-environment/system-factory"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-resource-adoption-snapshot.adapter"
+import { SystemHTTPException } from "@/api/http/system/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import type { SystemHonoEnv } from "@/api/http/system/system-factory"
 import { POST as systemBootstrapPOST } from "@/routes/system.bootstrap"
-import { POST as systemSessionPOST } from "@/routes/system.sessions"
+import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/system-access-token-issuer"
 import { describe, expect, vi, test } from "vitest"
 import { hc } from "hono/client"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import type { ApplyDirectPersonnelAction } from "@open-base/core/company/personnel/application/employee-lifecycle/apply-direct-personnel-action"
+import type { ApplyDirectPersonnelAction } from "@open-base/core/company/personnel/application/apply-direct-personnel-action"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /** 組織単位の作成要求の ID。 */
@@ -131,7 +131,6 @@ async function fixture() {
       await next()
     })
     .post("/system/bootstrap", ...systemBootstrapPOST)
-    .post("/system/sessions", ...systemSessionPOST)
     .use("/company/*", authenticateSystemAccessToken)
     .use("/company/*", async (context, next) => {
       context.set(
@@ -165,24 +164,24 @@ async function fixture() {
     init?: Parameters<typeof fetch>[1],
   ) => app.request(input, init, { ...environment, NOW: clock.now.toISOString() })
   const client = hc<typeof app>("http://company.test", { fetch: request })
-  expect(
-    Number(
-      (
-        await client.system.bootstrap.$post({
-          json: {
-            token: environment.BOOTSTRAP_TOKEN,
-            email: "root@example.com",
-            password: "correct horse battery staple",
-          },
-        })
-      ).status,
-    ),
-  ).toBe(201)
-  const session = await client.system.sessions.$post({
-    json: { subject: "root@example.com", password: "correct horse battery staple" },
+  const root = await client.system.bootstrap.$post({
+    json: {
+      token: environment.BOOTSTRAP_TOKEN,
+      email: "root@example.com",
+      password: "correct horse battery staple",
+    },
   })
-  expect(Number(session.status)).toBe(201)
-  const token = z.object({ access_token: z.string() }).parse(await session.json()).access_token
+  expect(Number(root.status)).toBe(201)
+  const token = await new SystemAccessTokenIssuer(environment.JWT_SECRET).issue({
+    accountId: zAccountId.parse(
+      z.object({ account_id: z.string() }).parse(await root.json()).account_id,
+    ),
+    tokenVersion: 0,
+    now: clock.now,
+  })
+  if (token instanceof Error) {
+    throw token
+  }
   const headers = { authorization: `Bearer ${token}` }
   const post = (body = declaration, key = "company:first") =>
     client.company.bootstrap.$post({ header: { "idempotency-key": key }, json: body }, { headers })

@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { contractCatalogRevisions as contracts } from "@open-base/core/database/schema/commerce/contract/contracts"
+import { contractCatalogRevisions as contracts } from "@open-base/core/database/schema/commerce/contract"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{

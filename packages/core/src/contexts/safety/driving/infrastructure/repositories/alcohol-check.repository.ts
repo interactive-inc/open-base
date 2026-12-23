@@ -1,14 +1,51 @@
-import { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { drivingAlcoholCheckRevisions as records } from "@open-base/core/database/schema/safety/driving/driving"
+import { z } from "zod"
+import { drivingAlcoholCheckRevisions as records } from "@open-base/core/database/schema/safety/driving"
 import type { AlcoholCheckEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-check.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_alcohol_check" }
-const parse = (row: { snapshot_json: string }) =>
-  AlcoholCheckChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(0).max(2147483646)
+
+const date = z.iso.date()
+
+const instant = z.iso.datetime({ offset: true })
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+/** 保存した一つの版。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: revision,
+  phase: z.enum(["before", "after"]),
+  driver_employee_id: id,
+  checker_employee_id: id,
+  vehicle_id: id,
+  checked_at: instant,
+  observation: z.strictObject({
+    method: z.enum(["in_person", "video", "voice", "other"]),
+    note: text(1000).nullable(),
+  }),
+  detector: z
+    .strictObject({
+      detector_id: id,
+      result: z.enum(["present", "absent"]),
+    })
+    .nullable(),
+  instruction: text(1000).nullable(),
+  recorded_on: date,
+  status: z.enum(["recorded", "voided"]),
+  reason: text(1000).nullable(),
+})
+
+type AlcoholCheckRecord = z.infer<typeof recordSchema>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 酒気帯びの有無の確認の版。読んだ識別子と版をSystemの監査に残す。 */
 export class AlcoholCheckRepository {
@@ -27,7 +64,7 @@ export class AlcoholCheckRepository {
     const filter = query.driverEmployeeId
     const page = omitKeys(query, ["driverEmployeeId"])
 
-    return this.c.var.revisions.read<AlcoholCheckChangeValue>(
+    return this.c.var.revisions.read<AlcoholCheckRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

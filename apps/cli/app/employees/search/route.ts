@@ -3,7 +3,7 @@ import { z } from "zod"
 import { createClient } from "@/lib/http/hc-client"
 import { factory } from "@/factory"
 
-export const help = `base employees search — 社員検索
+const help = `base employees search — 社員検索
 
 usage:
   base employees search [--q <キーワード>] [--dept <部署名>] [--status active|leave|retired]`

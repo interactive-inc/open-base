@@ -23,12 +23,13 @@
     "ops:attachments:erasure-ledger": "tsx --tsconfig tsconfig.json ../../scripts/web/attachment-erasure-ledger.ts",
     "lint:route-authorization": "tsx --tsconfig tsconfig.json ../../scripts/web/check-route-authorization.ts",
     "lint:operation-risk": "tsx --tsconfig tsconfig.json ../../scripts/web/check-operation-risk.ts",
+    "lint:unused": "tsx --tsconfig tsconfig.json ../../scripts/web/check-unused-code.ts",
     "lint:sql-bind-cast": "tsx --tsconfig tsconfig.json ../../scripts/web/check-sql-bind-cast.ts",
     "test": "pnpm run test:unit && pnpm run test:d1",
     "test:unit": "vitest run --exclude '**/*.d1.test.ts' --exclude '../../packages/core/src/**/*.d1.test.ts' --exclude '../../scripts/web/**/*.d1.test.ts'",
     "test:d1": "vitest run .d1.test.ts",
     "test:acceptance": "tsx --tsconfig tsconfig.json ../../scripts/web/foundation-only-acceptance.ts",
-    "check": "pnpm run gen:app:check && pnpm run lint:route-authorization && pnpm run lint:operation-risk && pnpm run lint:boundaries && pnpm run build:types && tsc --noEmit && tsc -p ../../scripts/web",
+    "check": "pnpm run gen:app:check && pnpm run lint:route-authorization && pnpm run lint:operation-risk && pnpm run lint:boundaries && pnpm run lint:unused && pnpm run build:types && tsc --noEmit && tsc -p ../../scripts/web",
     "lint:boundaries": "tsx --tsconfig tsconfig.json ../../scripts/web/check-domain-boundaries.ts && tsx --tsconfig tsconfig.json ../../scripts/web/check-context-boundaries.ts && tsx --tsconfig tsconfig.json ../../scripts/web/check-system-context-boundary.ts && tsx --tsconfig tsconfig.json ../../scripts/web/check-table-ownership-isolation.ts && tsx --tsconfig tsconfig.json ../../scripts/web/check-api-composition-routes.ts && tsx --tsconfig tsconfig.json ../../scripts/web/check-code-structure.ts"
   },
   "dependencies": {

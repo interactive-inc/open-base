@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { shareholderLinkRevisions as links } from "@open-base/core/database/schema/governance/shareholder/shareholders"
+import { shareholderLinkRevisions as links } from "@open-base/core/database/schema/governance/shareholder"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 const paths = { person: "$.subject.person_id", organization: "$.subject.organization_id" } as const

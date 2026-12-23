@@ -1,5 +1,6 @@
+import { affiliationInputSchema } from "@/api/http/external/affiliation-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -9,7 +10,6 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
 import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { ReadDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
-import { AffiliationChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
 import { RecordAffiliation } from "@open-base/core/external/affiliation/application/record-affiliation"
 import { AffiliationRepository } from "@open-base/core/external/affiliation/infrastructure/repositories/affiliation.repository"
 
@@ -55,7 +55,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と所属の変更、人物、組織の参照権限を検査し、人物と組織と部署の期間を公開操作で確かめ、同じ組織と部署の期間の重なりを拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", AffiliationChangeValue.schema),
+  zValidator("json", affiliationInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

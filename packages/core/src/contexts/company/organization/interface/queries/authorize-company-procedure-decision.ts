@@ -14,12 +14,12 @@ import { CompanyProcedureDecisionValue } from "@open-base/core/company/organizat
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
-import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-target.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
+import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/system-decision-target.value"
 import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
-import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/cases/system-case"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/lib/system-case"
 
 const decisionTaskService = new DecisionTaskService()
 

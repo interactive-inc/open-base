@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireHealthHandler } from "@/api/http/safety/require-health-handler"
-import { HealthRetention } from "@open-base/core/safety/health/lib/retention/health-retention"
+import { HealthRetention } from "@open-base/core/safety/health/lib/health-retention"
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
 
 const params = z.strictObject({ record: z.uuid().lowercase() })

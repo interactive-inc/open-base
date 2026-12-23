@@ -1,28 +1,63 @@
+import { z } from "zod"
 import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
-import { objectiveRevisions as objectives } from "@open-base/core/database/schema/goal/objective/objectives"
-import {
-  objectiveSnapshotSchema,
-  type ObjectiveEntity,
-  type ObjectiveSnapshot,
-} from "@open-base/core/goal/objective/domain/entities/objective.entity"
+import { objectiveRevisions as objectives } from "@open-base/core/database/schema/goal/objective"
+import type { ObjectiveEntity } from "@open-base/core/goal/objective/domain/entities/objective.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
+import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/visible-objective-sql"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z
+  .strictObject({
+    id: objectiveFieldsRules.id,
+    expected_revision: objectiveFieldsRules.expectedRevision,
+    /** 会社の目標か組織の目標か。登録した後は変えない。 */
+    level: z.enum(["company", "organization"]),
+    title: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(3000),
+    /** 担当の組織。 */
+    organization_id: objectiveFieldsRules.id,
+    /** 責任者の従業員。 */
+    owner_id: objectiveFieldsRules.id,
+    starts_on: objectiveFieldsRules.date,
+    ends_on: objectiveFieldsRules.date,
+    /** 上位の目標とその版。組織の目標だけが持てる。 */
+    parent: z
+      .strictObject({ id: objectiveFieldsRules.id, revision: objectiveFieldsRules.revision })
+      .nullable(),
+    /** 閲覧の範囲。省くと作成者と責任者だけが閲覧できる。 */
+    visibility: z
+      .strictObject({
+        organization: z.boolean(),
+        viewer_ids: z
+          .array(objectiveFieldsRules.id)
+          .max(objectiveFieldsRules.MAX_OBJECTIVE_VIEWERS)
+          .refine(objectiveFieldsRules.unique, "duplicate viewer"),
+      })
+      .default({ organization: false, viewer_ids: [] }),
+    action: z.enum(["register", "amend", "close", "cancel"]),
+    reason: objectiveFieldsRules.reason,
+    /** 登録した人の従業員。版を足しても変えない。 */
+    created_by: z.uuid(),
+    status: z.enum(["active", "closed", "cancelled"]),
+  })
+  .refine(objectiveFieldsRules.isWellFormedObjective, "invalid objective")
+
+type ObjectiveRecord = z.infer<typeof recordSchema>
+
 const storage = { table: objectives, target: null }
-const parse = (row: { snapshot_json: string }) =>
-  objectiveSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type ObjectiveQuery = CatalogQuery &
   Readonly<{ organization_id?: string; parent_id?: string; active_on?: string }>
 
 /** 上位の目標をたどった一段。`revision` はたどった時点の最新の版。 */
-type ObjectiveAncestor = Readonly<{ revision: number; snapshot: ObjectiveSnapshot }>
+type ObjectiveAncestor = Readonly<{ revision: number; snapshot: ObjectiveRecord }>
 
 export class ObjectiveRepository {
   constructor(private readonly c: Context) {}
@@ -49,7 +84,7 @@ export class ObjectiveRepository {
         AND json_extract(current.snapshot_json, '$.ends_on') >= ${query.active_on}`)
     }
 
-    return this.c.var.revisions.read<ObjectiveSnapshot>(
+    return this.c.var.revisions.read<ObjectiveRecord>(
       {
         ...storage,
         predicate: (search) =>

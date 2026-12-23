@@ -1,12 +1,10 @@
-import { type ResolutionInspectionCommand } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
-import { type WrittenConsentCommand } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
-import {
-  WrittenResolutionValue,
-  type WrittenResolutionCommand,
-} from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
-import { type MinutesSignatureCommand } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
+import { writtenResolutionContentRules } from "@open-base/core/governance/resolution/lib/written-resolution-content-rules"
+import { type ResolutionInspectionValue } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
+import { type WrittenConsentValue } from "@open-base/core/governance/resolution/domain/values/written-consent.value"
+import { type WrittenResolutionValue } from "@open-base/core/governance/resolution/domain/values/written-resolution.value"
+import { type MinutesSignatureValue } from "@open-base/core/governance/resolution/domain/values/minutes-signature.value"
 import { type MinutesChangeValue } from "@open-base/core/governance/resolution/domain/values/minutes-change.value"
-import { type MeetingResolutionCommand } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
+import { type MeetingResolutionValue } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
 import { type StoredMeetingCommand } from "@open-base/core/governance/resolution/lib/stored-meeting-rules"
 import {
   type FrozenOfficer,
@@ -163,8 +161,8 @@ export function meetingVersionOf(
 export function resolutionOf(
   meeting: Readonly<MeetingChangeValue>,
   index: number,
-  extra: Partial<MeetingResolutionCommand> = {},
-): MeetingResolutionCommand {
+  extra: Partial<MeetingResolutionValue> = {},
+): Readonly<MeetingResolutionValue> {
   const item = meeting.agenda[index]!
   return {
     agenda_item_id: item.id,
@@ -205,8 +203,8 @@ export function signatureOf(
   meeting: Readonly<MeetingChangeValue>,
   attendeeId: string,
   minutesRevision: number,
-  extra: Partial<MinutesSignatureCommand> = {},
-): MinutesSignatureCommand {
+  extra: Partial<MinutesSignatureValue> = {},
+): Readonly<MinutesSignatureValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -227,7 +225,9 @@ export function signatureOf(
 }
 
 /** 取締役会の決議の省略の提案。対象者は取締役二人、監査役一人。 */
-export function writtenOf(extra: Partial<WrittenResolutionCommand> = {}): WrittenResolutionCommand {
+export function writtenOf(
+  extra: Partial<WrittenResolutionValue> = {},
+): Readonly<WrittenResolutionValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -249,7 +249,7 @@ export function writtenOf(extra: Partial<WrittenResolutionCommand> = {}): Writte
 
 /** 提案に合わせて固定した版。 */
 export function writtenFrozenOf(
-  command: WrittenResolutionCommand,
+  command: WrittenResolutionValue,
   holders: FrozenHolders = {},
 ): FrozenReferences {
   const officers = [
@@ -264,7 +264,7 @@ export function writtenFrozenOf(
     ...(command.proposer.kind === "director"
       ? [
           frozenOfficerOf(
-            WrittenResolutionValue.PROPOSER_REFERENCE_ID,
+            writtenResolutionContentRules.PROPOSER_REFERENCE_ID,
             command.proposer.officer_id,
             "director",
             holders,
@@ -287,7 +287,7 @@ export function writtenFrozenOf(
     ...(command.proposer.kind === "shareholder"
       ? [
           {
-            attendee_id: WrittenResolutionValue.PROPOSER_REFERENCE_ID,
+            attendee_id: writtenResolutionContentRules.PROPOSER_REFERENCE_ID,
             shareholder_id: command.proposer.shareholder_id,
             shareholder_revision: 1,
           },
@@ -301,8 +301,8 @@ export function writtenFrozenOf(
 export function consentOf(
   proposalId: string,
   targetId: string,
-  extra: Partial<WrittenConsentCommand> = {},
-): WrittenConsentCommand {
+  extra: Partial<WrittenConsentValue> = {},
+): Readonly<WrittenConsentValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -321,8 +321,8 @@ export function consentOf(
 /** 議事録の閲覧の請求を受け付けた最初の版。 */
 export function inspectionOf(
   meetingId: string,
-  extra: Partial<ResolutionInspectionCommand> = {},
-): ResolutionInspectionCommand {
+  extra: Partial<ResolutionInspectionValue> = {},
+): Readonly<ResolutionInspectionValue> {
   return {
     id: nextId(),
     expected_revision: 0,

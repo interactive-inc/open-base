@@ -4,7 +4,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
+import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 
 const root = "accounting/journals"
@@ -901,12 +901,11 @@ test("他のcontextは公開操作で仕訳の下書きを自分のバッチに�
       crypto.randomUUID(),
     ),
   ).toMatchObject({ constructor: ConflictError, code: "journal_draft_invalid" })
-  expect(
-    await drafts.save(sale(3000, { source: draft.source }), crypto.randomUUID()),
-  ).toMatchObject({
-    constructor: ConflictError,
-    code: "journal_source_taken",
-  })
+  const taken = await drafts.prepare(sale(3000, { source: draft.source }), crypto.randomUUID())
+  if (taken instanceof ApplicationError) {
+    throw taken
+  }
+  await expect(db.batch([...taken.statements])).rejects.toThrow("journal_source_taken")
   const [saved] = (await read<{ data: Json[] }>("entries", `?id=${draft.id}`)).data
   expect(saved).toMatchObject({
     status: "draft",

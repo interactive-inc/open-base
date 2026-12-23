@@ -3,17 +3,17 @@ import {
   type CompanyAccountParticipant,
 } from "@/api/http/accounts/resolve-company-account-participants"
 import { factory } from "@/api/http/factory"
-import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
+import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import {
   DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
   MAX_LIST_OFFSET,
   toBoundedInt,
-} from "@/lib/http/to-bounded-int"
-import { canRepairWorkflow } from "@/api/http/application-requests/lib/can-repair-workflow"
-import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+} from "@/lib/to-bounded-int"
+import { canRepairWorkflow } from "@/api/http/application-requests/can-repair-workflow"
+import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -86,7 +86,7 @@ export const GET = factory.createHandlers(
       at: now,
     })
     if (pending instanceof Error) {
-      throw new InternalError("failed to inspect workflow tasks")
+      throw new InternalError("failed to inspect workflow tasks", { cause: pending })
     }
 
     // 1 周目: 案件ごとの task と候補者だけを読み、参加者解決に要る Account ID を集める。
@@ -139,7 +139,7 @@ export const GET = factory.createHandlers(
     // 候補者と申請者をまとめて 1 回で解決する。案件数に比例したクエリを出さない。
     const participants = await resolveCompanyAccountParticipants(c, accountIds)
     if (participants instanceof Error) {
-      throw new InternalError("failed to inspect workflow candidates")
+      throw new InternalError("failed to inspect workflow candidates", { cause: participants })
     }
 
     // 従業員リンクの無い Account は行が返らず Map から欠落する。

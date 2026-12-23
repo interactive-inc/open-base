@@ -6,7 +6,7 @@ import {
   organizationHeads as heads,
   organizationRegistrationReceipts as receipts,
   organizationRevisions as organizations,
-} from "@open-base/core/database/schema/external/organization/organizations"
+} from "@open-base/core/database/schema/external/organization"
 import { OrganizationRegistrationEntity } from "@open-base/core/external/organization/domain/entities/organization-registration.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"

@@ -1,8 +1,8 @@
 import { isEnabledAuthPath } from "./api/http/auth/auth-path-policy.ts"
 import { requiresCurrentSession } from "./api/http/auth/requires-current-session.ts"
 import { syncPasswordCredential } from "./api/http/auth/sync-password-credential.ts"
-import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
-import { verifyPassword } from "@open-base/core/system/identity/lib/auth/verify-password"
+import { hashPassword } from "@open-base/core/system/identity/lib/hash-password"
+import { verifyPassword } from "@open-base/core/system/identity/lib/verify-password"
 import { passkey } from "@better-auth/passkey"
 import { bearer, deviceAuthorization } from "better-auth/plugins"
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
@@ -78,16 +78,13 @@ export default function authOptions({
         if (requiresCurrentSession(ctx.path)) {
           const state = await getSessionFromCtx(ctx)
           if (state !== null) {
-            const { readSystemAccountTokenVersion } =
-              await import("@/lib/system/operations/read-system-account-token-version")
             const version =
               signInMethod === null
                 ? null
-                : await readSystemAccountTokenVersion(
-                    { env: { DB: database() } },
-                    state.session.userId,
-                    signInMethod,
-                  )
+                : await accountTokenVersion(database(), {
+                    accountId: state.session.userId,
+                    provider: signInMethod,
+                  })
             if (version instanceof Error) {
               throw APIError.from("SERVICE_UNAVAILABLE", {
                 code: "AUTH_UNAVAILABLE",
@@ -161,14 +158,11 @@ export default function authOptions({
             if (method !== "device" && method !== signInMethod) {
               return false
             }
-            const { readSystemAccountTokenVersion } =
-              await import("@/lib/system/operations/read-system-account-token-version")
             // デバイス認証のセッションは、承認した本人がこの配備の方式でサインインできるかで照合する。
-            const tokenVersion = await readSystemAccountTokenVersion(
-              { env: { DB: database() } },
-              session.userId,
-              signInMethod,
-            )
+            const tokenVersion = await accountTokenVersion(database(), {
+              accountId: session.userId,
+              provider: signInMethod,
+            })
             if (tokenVersion === null || tokenVersion instanceof Error) {
               return false
             }
@@ -227,12 +221,13 @@ export default function authOptions({
           // 招待tokenをcontextで受け取り、サインイン前のパスキー登録を許す。
           requireSession: false,
           resolveUser: async ({ context }) => {
-            const { findSystemPasskeyEnrollment } =
-              await import("@/lib/system/operations/find-system-passkey-enrollment")
-            const enrollment = await findSystemPasskeyEnrollment(
-              { env: { DB: database() } },
-              { token: context ?? "", now: new Date() },
-            )
+            const { createContext } = await import("@open-base/core/lib/database/create-context")
+            const { ReadPasskeyEnrollment } =
+              await import("@open-base/core/system/identity/interface/queries/read-passkey-enrollment")
+            const enrollment = await new ReadPasskeyEnrollment(createContext(database())).execute({
+              token: context ?? "",
+              now: new Date(),
+            })
             if (enrollment instanceof Error) {
               throw APIError.from("INTERNAL_SERVER_ERROR", unavailable)
             }
@@ -249,12 +244,8 @@ export default function authOptions({
             if (context === null || context === undefined) {
               return { userId: user.id }
             }
-            const { completeSystemPasskeyEnrollment } =
-              await import("@/lib/system/operations/complete-system-passkey-enrollment")
-            const enrollment = await completeSystemPasskeyEnrollment(
-              { env: { DB: database() } },
-              { token: context, now: new Date() },
-            )
+            const completion = await passkeyEnrollmentCompletion(database())
+            const enrollment = await completion.execute({ token: context, now: new Date() })
             if (enrollment instanceof Error) {
               throw APIError.from("INTERNAL_SERVER_ERROR", unavailable)
             }
@@ -300,10 +291,35 @@ function readDatabase(env: Record<string, unknown>): D1Database {
 async function passwordAccounts(database: D1Database) {
   const execution = await import("@open-base/core/lib/database/create-context")
   const credentialsModule =
-    await import("@open-base/core/system/identity/infrastructure/adapters/auth/system-password-credential.adapter")
+    await import("@open-base/core/system/identity/infrastructure/adapters/system-password-credential.adapter")
   const query =
     await import("@open-base/core/system/identity/interface/queries/find-password-sign-in-account")
   const c = execution.createContext(database)
   const credentials = new credentialsModule.SystemPasswordCredentialAdapter(c)
   return new query.FindPasswordSignInAccount(c, credentials)
+}
+
+async function accountTokenVersion(
+  database: D1Database,
+  input: Readonly<{ accountId: string; provider: "password" | "passkey" | "oidc" }>,
+) {
+  const { createContext } = await import("@open-base/core/lib/database/create-context")
+  const { ReadAccountTokenVersion } =
+    await import("@open-base/core/system/identity/interface/queries/read-account-token-version")
+  return await new ReadAccountTokenVersion(createContext(database)).execute(input)
+}
+
+async function passkeyEnrollmentCompletion(database: D1Database) {
+  const { createContext } = await import("@open-base/core/lib/database/create-context")
+  const { CompletePasskeyEnrollment } =
+    await import("@open-base/core/system/identity/application/complete-passkey-enrollment")
+  const { SystemPasskeyEnrollment } =
+    await import("@open-base/core/system/identity/interface/operations/system-passkey-enrollment")
+  const { SystemAuditWriter } =
+    await import("@open-base/core/system/audit/interface/operations/system-audit-writer")
+  const c = createContext(database)
+  return new CompletePasskeyEnrollment(c, {
+    enrollments: new SystemPasskeyEnrollment(c),
+    auditWriter: new SystemAuditWriter(c),
+  })
 }

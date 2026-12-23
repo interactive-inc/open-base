@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { quotationCatalogRevisions as quotations } from "@open-base/core/database/schema/commerce/quotation/quotations"
+import { quotationCatalogRevisions as quotations } from "@open-base/core/database/schema/commerce/quotation"
 import { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
 import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -36,7 +36,7 @@ export class ReadSubmittedQuotation {
       return null
     }
 
-    const quote = QuotationChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+    const quote = new QuotationChangeValue(JSON.parse(row.snapshot_json))
     const payload = QuotationEntity.approvalPayload(quote)
 
     if (!payload) {

@@ -1,4 +1,4 @@
-import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
+import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { describe, expect, test } from "vitest"
@@ -53,18 +53,6 @@ describe("AccountEntity", () => {
     expect(suspended).toMatchObject({ status: "suspended", tokenVersion: 4 })
     expect(active).toMatchObject({ status: "active", tokenVersion: 3 })
     expect(suspended.updatedAt).toEqual(CHANGED_AT)
-  })
-
-  test("明示的な全Session失効でも状態を変えずtokenVersionを増やす", () => {
-    const account = requireAccount(accountProps())
-    const invalidated = account.invalidateSessions(CHANGED_AT)
-    expect(invalidated).toBeInstanceOf(AccountEntity)
-    if (invalidated instanceof Error) {
-      throw invalidated
-    }
-
-    expect(invalidated).toMatchObject({ status: "active", tokenVersion: 4 })
-    expect(invalidated.updatedAt).toEqual(CHANGED_AT)
   })
 
   test("同じ状態への再適用は冪等でtokenVersionを消費しない", () => {
@@ -158,7 +146,7 @@ describe("AccountEntity", () => {
     expect(account.suspend(new Date(Number.NaN))).toEqual(
       expect.objectContaining({ reason: "invalid_shape" }),
     )
-    expect(exhausted.invalidateSessions(CHANGED_AT)).toEqual(
+    expect(exhausted.suspend(CHANGED_AT)).toEqual(
       expect.objectContaining({ reason: "token_version_exhausted" }),
     )
   })

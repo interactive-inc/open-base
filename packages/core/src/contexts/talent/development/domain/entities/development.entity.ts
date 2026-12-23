@@ -1,16 +1,20 @@
-import { z } from "zod"
 import { DevelopmentChangeValue } from "@open-base/core/talent/development/domain/values/development-change.value"
 
-export const developmentSnapshotSchema = z.strictObject({
-  id: z.uuid().lowercase(),
-  expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
-  command: DevelopmentChangeValue.schema,
-  name: z.string(),
-  kind: DevelopmentChangeValue.schema.shape.kind,
-  status: z.enum(["recorded", "enrolled", "completed", "withdrawn"]),
-})
-export type DevelopmentSnapshot = z.infer<typeof developmentSnapshotSchema>
+/** 直前の版のうち、次の版を確かめるのに使う項目。 */
+type Previous = Readonly<{
+  id: string
+  expected_revision: number
+  employee_id: string
+  name: string
+  kind: "skill" | "qualification" | "training"
+  status: "recorded" | "enrolled" | "completed" | "withdrawn"
+  command: Readonly<{
+    on: string
+    expires_on: string | null
+    evidence: string | null
+    level: number | null
+  }>
+}>
 
 type Props = Readonly<{
   id: string
@@ -57,7 +61,7 @@ export class DevelopmentEntity {
     Object.freeze(this)
   }
   static change(
-    previous: DevelopmentSnapshot | null,
+    previous: Previous | null,
     input: DevelopmentChangeValue,
     employeeId: string,
     today: string,

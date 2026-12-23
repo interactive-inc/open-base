@@ -1,9 +1,6 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  InventoryStocktakeChangeValue,
-  type InventoryStocktakeCommand,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
-import type { InventoryMovementCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
+import type { InventoryStocktakeChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
+import { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
 import {
   InventoryMovementEntity,
   type InventoryMovementContext,
@@ -12,6 +9,15 @@ import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inv
 
 /** 棚卸を確かめるときに読む記録。`entries` は置き場の記録済みのすべての増減、`stocktakes` は置き場のすべての棚卸。 */
 type InventoryStocktakeContext = InventoryMovementContext
+
+/** 前の版のうち、次の版と照合する項目。 */
+type PreviousStocktake = Readonly<{
+  expected_revision: number
+  location_id: string
+  counted_on: string
+  status: "counting" | "fixed"
+  adjustment_id: string | null
+}>
 
 type Props = Readonly<{
   id: string
@@ -56,12 +62,10 @@ export class InventoryStocktakeEntity {
   }
 
   static change(
-    previous: InventoryStocktakeCommand | null,
-    input: InventoryStocktakeCommand,
+    previous: PreviousStocktake | null,
+    next: InventoryStocktakeChangeValue,
     context: InventoryStocktakeContext,
   ): InventoryStocktakeEntity | ConflictError {
-    const next = new InventoryStocktakeChangeValue(input)
-
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("inventory_stocktake_revision_conflict")
     }
@@ -179,7 +183,7 @@ export class InventoryStocktakeEntity {
       })
     }
 
-    const command: InventoryMovementCommand = {
+    const change = new InventoryMovementChangeValue({
       id: next.adjustment_id ?? "",
       expected_revision: 0,
       kind: "adjustment",
@@ -190,9 +194,9 @@ export class InventoryStocktakeEntity {
       reason: next.reason,
       evidence: [],
       lines,
-    }
+    })
 
-    const adjustment = InventoryMovementEntity.fromStocktake(command, context)
+    const adjustment = InventoryMovementEntity.fromStocktake(change, context)
 
     if (adjustment instanceof ApplicationError) {
       return adjustment

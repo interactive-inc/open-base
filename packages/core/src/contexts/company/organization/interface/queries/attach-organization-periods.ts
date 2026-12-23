@@ -3,7 +3,7 @@ import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
   WorkforceScheduleProps,
-} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+} from "@open-base/core/company/organization/lib/workforce-schedule-periods"
 import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import {
   OrganizationPeriodProjection,

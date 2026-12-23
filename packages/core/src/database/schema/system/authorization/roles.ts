@@ -1,5 +1,4 @@
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import {
   check,
   index,
@@ -44,8 +43,6 @@ export const systemIamRoles = sqliteTable(
   ],
 )
 
-export type SystemIamRoleRow = InferSelectModel<typeof systemIamRoles>
-
 export const systemIamRolePermissions = sqliteTable(
   "system_iam_role_permissions",
   {
@@ -69,8 +66,6 @@ export const systemIamRolePermissions = sqliteTable(
     ),
   ],
 )
-
-export type SystemIamRolePermissionRow = InferSelectModel<typeof systemIamRolePermissions>
 /** AccountEntityへRoleをglobalまたはopaque resource単位で割り当てる。 */
 export const systemRoleBindings = sqliteTable(
   "system_role_bindings",
@@ -115,5 +110,3 @@ export const systemRoleBindings = sqliteTable(
     ),
   ],
 )
-
-export type SystemRoleBindingRow = InferSelectModel<typeof systemRoleBindings>

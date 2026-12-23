@@ -1,11 +1,13 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  type TargetProbabilityCommand,
-  TargetChangeValue,
-} from "@open-base/core/commerce/target/domain/values/target-change.value"
+import type { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
 
-export const targetProbabilityRecordSchema = TargetChangeValue.probabilityCommandSchema
-export type TargetProbabilityRecord = TargetProbabilityCommand
+/** 直前の版のうち、版を足せるかの判断に使う項目。 */
+type PreviousTargetProbability = Readonly<{
+  id: string
+  expected_revision: number
+  starts_on: string
+  ends_on: string
+}>
 
 type Props = Readonly<{
   id: string
@@ -39,11 +41,9 @@ export class TargetProbabilityEntity {
   }
 
   static change(
-    previous: TargetProbabilityRecord | null,
-    input: TargetProbabilityCommand,
+    previous: PreviousTargetProbability | null,
+    next: TargetProbabilityChangeValue,
   ): TargetProbabilityEntity | ConflictError {
-    const next = TargetChangeValue.probabilityCommandSchema.parse(input)
-
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("target_probability_revision_conflict")
     }
@@ -58,16 +58,14 @@ export class TargetProbabilityEntity {
       return new ConflictError("invalid_target_probability_transition")
     }
 
-    const fields: Readonly<TargetProbabilityRecord> = Object.freeze({ ...next })
-
     return new TargetProbabilityEntity({
-      id: fields.id,
-      expectedRevision: fields.expected_revision,
-      startsOn: fields.starts_on,
-      endsOn: fields.ends_on,
-      rates: fields.rates,
-      action: fields.action,
-      reason: fields.reason,
+      id: next.id,
+      expectedRevision: next.expected_revision,
+      startsOn: next.starts_on,
+      endsOn: next.ends_on,
+      rates: next.rates,
+      action: next.action,
+      reason: next.reason,
     })
   }
 }

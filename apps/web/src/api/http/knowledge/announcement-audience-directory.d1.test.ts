@@ -1,7 +1,7 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-audience.adapter"
 import { expect, test } from "vitest"
-import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
+import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 test("対象者を、掲載する日の主務の組織とアカウントの対応から Company の公開操作で解決する", async () => {

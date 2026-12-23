@@ -1,5 +1,5 @@
 import type { HonoEnv } from "@/bindings"
-import { CompanyHTTPException } from "@/lib/company/errors"
+import { CompanyHTTPException } from "@/api/http/company/errors"
 import { createMiddleware } from "hono/factory"
 import type { MiddlewareHandler } from "hono"
 

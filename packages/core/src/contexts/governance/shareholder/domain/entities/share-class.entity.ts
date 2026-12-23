@@ -1,8 +1,5 @@
 import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  ShareClassValue,
-  type ShareClassCommand,
-} from "@open-base/core/governance/shareholder/domain/values/share-class.value"
+import { ShareClassValue } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
 
 type Props = Readonly<{
   id: string
@@ -36,8 +33,8 @@ export class ShareClassEntity {
   }
 
   static change(
-    previous: ShareClassCommand | null,
-    input: ShareClassCommand,
+    previous: ShareClassValue | null,
+    input: ShareClassValue,
     context: Readonly<{ latestMovementOn: string | null }>,
   ): ShareClassEntity | ApplicationError {
     const next = new ShareClassValue(input)

@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ShareClassValue } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
+import { shareClassInputSchema } from "@/api/http/governance/shareholder-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -43,7 +43,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と株主名簿の参照と変更の権限を検査し、株式の種類の版を、有効日を前の版と記録済みの異動の最後の有効日より前にせずに足す
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ShareClassValue.schema),
+  zValidator("json", shareClassInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

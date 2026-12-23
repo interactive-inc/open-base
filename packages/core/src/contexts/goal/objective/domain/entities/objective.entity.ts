@@ -1,19 +1,27 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { ObjectiveChangeValue } from "@open-base/core/goal/objective/domain/values/objective-change.value"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { z } from "zod"
 import { ObjectiveVisibilityService } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
 
 const objectiveVisibilityService = new ObjectiveVisibilityService()
 
-export const objectiveSnapshotSchema = ObjectiveChangeValue.objectiveFieldsSchema
-  .extend({
-    /** 登録した人の従業員。版を足しても変えない。 */
-    created_by: z.uuid(),
-    status: z.enum(["active", "closed", "cancelled"]),
-  })
-  .refine(ObjectiveChangeValue.isWellFormedObjective, "invalid objective")
-export type ObjectiveSnapshot = z.infer<typeof objectiveSnapshotSchema>
+export type ObjectiveSnapshot = Readonly<{
+  id: string
+  expected_revision: number
+  level: "organization" | "company"
+  title: string
+  description: string
+  organization_id: string
+  owner_id: string
+  starts_on: string
+  ends_on: string
+  parent: { id: string; revision: number } | null
+  visibility: { organization: boolean; viewer_ids: string[] }
+  action: "register" | "amend" | "close" | "cancel"
+  reason?: string | undefined
+  created_by: string
+  status: "active" | "closed" | "cancelled"
+}>
 
 type ObjectiveChangeContext = Readonly<{
   /** 記録する人の従業員。 */

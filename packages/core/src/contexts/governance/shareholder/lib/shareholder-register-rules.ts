@@ -1,15 +1,52 @@
-import { type ShareholderMovementCommand } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
-import { type ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
-import { type ShareClassCommand } from "@open-base/core/governance/shareholder/domain/values/share-class.value"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 
-/** 保存した版。版の番号と記録した時刻を持つ。 */
-type StoredVersion<T> = Readonly<Omit<T, "expected_revision">> &
-  Readonly<{ revision: number; recorded_at: string }>
+/** 保存した株式の種類の版。版の番号と記録した時刻を持つ。 */
+export type StoredShareClass = Readonly<{
+  id: string
+  name: string
+  issued_shares: number
+  effective_on: string
+  reason: string
+  revision: number
+  recorded_at: string
+}>
 
-export type StoredShareClass = StoredVersion<ShareClassCommand>
-export type StoredShareholder = StoredVersion<ShareholderChangeValue>
-export type StoredShareholderMovement = StoredVersion<ShareholderMovementCommand>
+/** 保存した名簿の記載の版。版の番号と記録した時刻を持つ。 */
+export type StoredShareholder = Readonly<{
+  id: string
+  kind: "individual" | "corporation"
+  name: string
+  address: string
+  effective_on: string
+  reason: string
+  revision: number
+  recorded_at: string
+}>
+
+/** 異動の一行。株主と種類ごとの株式の数の増減。 */
+type StoredShareholderMovementLine = Readonly<{
+  shareholder_id: string
+  class_id: string
+  shares: number
+  acquired_on: string | null
+  certificate_numbers: readonly string[]
+}>
+
+/** 保存した異動。版の番号と記録した時刻を持つ。 */
+export type StoredShareholderMovement = Readonly<{
+  id: string
+  kind: "transfer" | "issuance" | "cancellation" | "split" | "consolidation" | "other"
+  effective_on: string
+  lines: readonly StoredShareholderMovementLine[]
+  evidence: ReadonlyArray<
+    | Readonly<{ type: "attachment"; attachment_id: string; sha256: string }>
+    | Readonly<{ type: "document"; description: string }>
+  >
+  decision: Readonly<{ decided_on: string; decided_by: string; reference: string }> | null
+  note: string | null
+  revision: number
+  recorded_at: string
+}>
 
 /** 株主と種類ごとの持株。取得した日は、持株が無い状態から最後に増えた行の取得した日。 */
 type ShareholderHolding = Readonly<{
@@ -85,7 +122,7 @@ function orderMovements<
  */
 function applyMovement(
   holdings: Map<string, MutableHolding>,
-  movement: Pick<ShareholderMovementCommand, "lines">,
+  movement: Readonly<{ lines: readonly StoredShareholderMovementLine[] }>,
 ) {
   const holdingOf = (key: string) => {
     const current = holdings.get(key)

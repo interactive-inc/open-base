@@ -1,8 +1,5 @@
 import { type ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import {
-  ResolutionArticlesValue,
-  type ResolutionArticlesCommand,
-} from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
+import { ResolutionArticlesValue } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
 
 type Props = Readonly<{
   baseRevision: number
@@ -39,7 +36,7 @@ export class ResolutionArticlesEntity {
   }
 
   /** ある日に有効な版。版の昇順に並んだ版から、その日までに有効になった最後の版を選ぶ。無ければ null。 */
-  static selectEffective<T extends Pick<ResolutionArticlesCommand, "effective_on">>(
+  static selectEffective<T extends Pick<ResolutionArticlesValue, "effective_on">>(
     versions: ReadonlyArray<T>,
     on: string,
   ) {
@@ -47,8 +44,8 @@ export class ResolutionArticlesEntity {
   }
 
   static change(
-    previous: ResolutionArticlesCommand | null,
-    input: ResolutionArticlesCommand,
+    previous: ResolutionArticlesValue | null,
+    input: ResolutionArticlesValue,
   ): ResolutionArticlesEntity | ApplicationError {
     const command = new ResolutionArticlesValue(input)
 

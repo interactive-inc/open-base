@@ -1,13 +1,10 @@
 import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  WhistleblowingEntryValue,
-  type WhistleblowingEntry,
-} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
+import { WhistleblowingEntryValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
 
 /** 訂正する記録を読んだ結果。 */
 type WhistleblowingCorrection = Readonly<{
   /** 訂正する記録。訂正でなければ null、見つからなければ undefined。 */
-  corrected: WhistleblowingEntry | null | undefined
+  corrected: WhistleblowingEntryValue | null | undefined
   /** 訂正する記録を、すでに別の記録が訂正しているか。 */
   alreadyCorrected: boolean
 }>
@@ -44,7 +41,7 @@ export class WhistleblowingEntryEntity {
   }
 
   static append(
-    input: WhistleblowingEntry,
+    input: WhistleblowingEntryValue,
     context: WhistleblowingCorrection & Readonly<{ today: string }>,
   ): WhistleblowingEntryEntity | ApplicationError {
     const next = new WhistleblowingEntryValue(input)

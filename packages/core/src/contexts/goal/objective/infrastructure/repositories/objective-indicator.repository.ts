@@ -1,16 +1,15 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
-import { objectiveIndicatorRevisions as indicators } from "@open-base/core/database/schema/goal/objective/objectives"
+import { objectiveIndicatorRevisions as indicators } from "@open-base/core/database/schema/goal/objective"
+import type { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
 import {
-  objectiveIndicatorSnapshotSchema,
-  type ObjectiveIndicatorEntity,
-  type ObjectiveIndicatorSnapshot,
-} from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
-import type { ObjectiveMeasurementDefinition } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
+  objectiveIndicatorRecordSchema,
+  type ObjectiveIndicatorRecord,
+} from "@open-base/core/goal/objective/lib/objective-indicator-record"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { latestObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/latest-objective-sql"
-import { objectiveManagerSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-manager-sql"
-import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
+import { latestObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/latest-objective-sql"
+import { objectiveManagerSql } from "@open-base/core/goal/objective/infrastructure/lib/objective-manager-sql"
+import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/visible-objective-sql"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -18,7 +17,7 @@ import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: indicators, target: null }
 const parse = (row: { snapshot_json: string }) =>
-  objectiveIndicatorSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+  objectiveIndicatorRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 export class ObjectiveIndicatorRepository {
   constructor(private readonly c: Context) {}
@@ -32,7 +31,7 @@ export class ObjectiveIndicatorRepository {
       conditions.push(sql`${objective} = ${query.objective_id}`)
     }
 
-    return this.c.var.revisions.read<ObjectiveIndicatorSnapshot>(
+    return this.c.var.revisions.read<ObjectiveIndicatorRecord>(
       {
         ...storage,
         predicate: (search) =>
@@ -60,7 +59,7 @@ export class ObjectiveIndicatorRepository {
   }
 
   /** 実績値が指す版の指標と、指標の最新の版の番号を一度に読む。 */
-  async definition(id: string, revision: number): Promise<ObjectiveMeasurementDefinition> {
+  async definition(id: string, revision: number) {
     const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(
         this.c.env.DB,

@@ -1,19 +1,52 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { meetingCatalogRevisions } from "@open-base/core/database/schema/talent/meeting/meetings"
-import {
-  meetingSnapshotSchema,
-  type MeetingSnapshot,
-  type MeetingEntity,
-} from "@open-base/core/talent/meeting/domain/entities/meeting.entity"
+import { z } from "zod"
+import { meetingCatalogRevisions } from "@open-base/core/database/schema/talent/meeting"
+import type { MeetingEntity } from "@open-base/core/talent/meeting/domain/entities/meeting.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: meetingCatalogRevisions, target: null }
+
+const label = z.string().trim().min(1).max(200)
+
+/** 版に残した依頼。 */
+const commandSchema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().nonnegative().max(2147483646),
+    reason: z.string().trim().min(1).max(500).optional(),
+    name: label,
+    partner_id: z.uuid().lowercase(),
+    action: z.enum(["schedule", "reschedule", "record", "amend", "cancel"]),
+    starts_at: z.iso.datetime({ precision: 3 }),
+    ends_at: z.iso.datetime({ precision: 3 }),
+    notes: z.string().trim().min(1).max(5000).nullable(),
+    follow_up: z.iso.date().nullable(),
+  })
+  .refine(
+    (c) =>
+      c.starts_at < c.ends_at &&
+      (["record", "amend"].includes(c.action) ? !!c.notes : !c.notes && !c.follow_up),
+  )
+
+/** 保存した一つの版。 */
+const recordSchema = z.strictObject({
+  id: z.uuid().lowercase(),
+  expected_revision: z.number().int().nonnegative(),
+  employee_id: z.uuid(),
+  command: commandSchema,
+  name: z.string(),
+  partner_id: z.uuid(),
+  status: z.enum(["scheduled", "recorded", "cancelled"]),
+})
+
+type MeetingRecord = z.infer<typeof recordSchema>
+
 export class MeetingRepository {
   constructor(private readonly c: Context) {}
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<MeetingSnapshot>(
+    return this.c.var.revisions.read<MeetingRecord>(
       {
         ...storage,
         predicate: (search) =>
@@ -29,7 +62,7 @@ export class MeetingRepository {
       this.c.var.revisions.employeeId,
       id,
       key,
-      (value) => meetingSnapshotSchema.parse(value),
+      (value) => recordSchema.parse(value),
     )
   }
   save(entity: MeetingEntity, key: string) {

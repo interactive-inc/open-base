@@ -6,16 +6,16 @@ import { z } from "zod"
 import {
   fixedAssetDepreciations as depreciations,
   fixedAssetRevisions as assets,
-} from "@open-base/core/database/schema/accounting/fixed-asset/fixed-assets"
+} from "@open-base/core/database/schema/accounting/fixed-asset"
 import {
   fixedAssetSnapshotSchema,
   type FixedAssetSnapshot,
   FixedAssetEntity,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
 import type { FixedAssetRunCandidate } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
-import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
-import type { FiscalYear } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
-import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/depreciation/check-sme-cap"
+import type { DepreciationState } from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
+import type { FiscalYear } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
+import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/check-sme-cap"
 import { SmallAssetCapAdapter } from "@open-base/core/accounting/fixed-asset/infrastructure/adapters/small-asset-cap.adapter"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"

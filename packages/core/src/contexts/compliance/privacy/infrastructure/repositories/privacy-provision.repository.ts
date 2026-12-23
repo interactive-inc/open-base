@@ -1,19 +1,60 @@
-import {
-  PrivacyProvisionValue,
-  type StoredPrivacyProvision,
-} from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
+import { z } from "zod"
 import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
-import { privacyProvisionRevisions as provisions } from "@open-base/core/database/schema/compliance/privacy/privacy"
+import { privacyProvisionRevisions as provisions } from "@open-base/core/database/schema/compliance/privacy"
 import type { PrivacyProvisionEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-provision.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: provisions, target: "privacy_provision" }
+
+/** 保存する提供か受領の記録の版。計算した保存の期限を持つ。 */
+const privacyProvisionRecordSchema = z.strictObject({
+  id: privacyFieldsRules.id,
+  expected_revision: privacyFieldsRules.revision,
+  direction: z.enum(["provided", "received"]),
+  counterparty: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("organization"), organization_id: privacyFieldsRules.id }),
+    z.strictObject({ type: z.literal("person"), person_id: privacyFieldsRules.id }),
+    z.strictObject({
+      type: z.literal("text"),
+      name: privacyFieldsRules.asGiven(200),
+      address: privacyFieldsRules.asGiven(500).nullable(),
+    }),
+  ]),
+  counterparty_representative: privacyFieldsRules.asGiven(200).nullable(),
+  country: z.string().regex(/^[A-Z]{2}$/u),
+  subjects: privacyFieldsRules.distinct(
+    z.discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("person"), person_id: privacyFieldsRules.id }),
+      z.strictObject({ type: z.literal("employee"), employee_id: privacyFieldsRules.id }),
+      z.strictObject({ type: z.literal("text"), description: privacyFieldsRules.asGiven(500) }),
+    ]),
+    100,
+  ),
+  data_items: privacyFieldsRules.distinct(privacyFieldsRules.text(200), 50),
+  legal_basis: z.enum(["consent", "opt_out", "statutory_exception", "other"]),
+  recording_method: z.enum(["each", "bulk", "contract"]),
+  contract_reference: privacyFieldsRules.text(500).nullable(),
+  first_provided_on: privacyFieldsRules.date,
+  last_provided_on: privacyFieldsRules.date,
+  acquisition: z
+    .strictObject({
+      method: z.enum(["declaration", "document", "other"]),
+      description: privacyFieldsRules.text(3000),
+    })
+    .nullable(),
+  opt_out_published: z.boolean().nullable(),
+  reason: privacyFieldsRules.reason,
+  retain_until: privacyFieldsRules.date,
+})
+
+type PrivacyProvisionRecord = z.infer<typeof privacyProvisionRecordSchema>
+
 const parse = (row: { snapshot_json: string }) =>
-  PrivacyProvisionValue.storedPrivacyProvisionSchema.parse(JSON.parse(row.snapshot_json))
+  privacyProvisionRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 記録の本人。社外の人物か従業員。 */
 type PrivacyProvisionSubject =
@@ -25,7 +66,7 @@ type PrivacyProvisionQuery = Omit<CatalogQuery, "search"> &
     person_id?: string
     employee_id?: string
     organization_id?: string
-    direction?: StoredPrivacyProvision["direction"]
+    direction?: PrivacyProvisionRecord["direction"]
   }>
 
 /** 本人を含む記録か。`snapshot` は表の別名の記録の列。 */
@@ -68,7 +109,7 @@ export class PrivacyProvisionRepository {
         : [sql`json_extract(current.snapshot_json, '$.direction') = ${direction}`]),
     ]
 
-    return this.c.var.revisions.read<StoredPrivacyProvision>(
+    return this.c.var.revisions.read<PrivacyProvisionRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

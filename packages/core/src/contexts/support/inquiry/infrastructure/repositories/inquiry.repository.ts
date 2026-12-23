@@ -1,8 +1,8 @@
+import { z } from "zod"
 import {
-  InquiryChangeValue,
-  type StoredInquiry,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
-import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
+  inquiryFieldsRules,
+  type InquiryStatus,
+} from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
@@ -10,14 +10,48 @@ import {
   inquiryErasures as erasures,
   inquiryHarassmentRevisions as harassment,
   inquiryRevisions as inquiries,
-} from "@open-base/core/database/schema/support/inquiry/inquiries"
+} from "@open-base/core/database/schema/support/inquiry"
 import type { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
+/**
+ * 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。消去した問い合わせでは、件名、内容、台帳にいない相手の
+ * 名前と住所、理由が null になる。
+ */
+const recordSchema = z.strictObject({
+  id: inquiryFieldsRules.id,
+  expected_revision: inquiryFieldsRules.revision,
+  subject: z.string().nullable(),
+  body: z.string().nullable(),
+  channel: z.enum(inquiryFieldsRules.INQUIRY_CHANNELS),
+  received_at: z.iso.datetime({ offset: true }),
+  requester: z.discriminatedUnion("type", [
+    z.strictObject({
+      type: z.literal("person"),
+      person_id: inquiryFieldsRules.id,
+      contact_id: inquiryFieldsRules.id.nullable(),
+    }),
+    z.strictObject({ type: z.literal("organization"), organization_id: inquiryFieldsRules.id }),
+    z.strictObject({ type: z.literal("counterparty"), counterparty_id: inquiryFieldsRules.id }),
+    z.strictObject({ type: z.literal("employee"), employee_id: inquiryFieldsRules.id }),
+    z.strictObject({
+      type: z.literal("unknown"),
+      name: z.string().nullable(),
+      address: z.string().nullable(),
+      corporate_number: z.string().nullable(),
+    }),
+  ]),
+  customer_type: z.enum(inquiryFieldsRules.CUSTOMER_TYPES).nullable(),
+  assignee_id: inquiryFieldsRules.id.nullable(),
+  status: z.enum(inquiryFieldsRules.INQUIRY_STATUSES),
+  reason: z.string().nullable(),
+})
+
+export type InquiryRecord = z.infer<typeof recordSchema>
+
 const storage = { table: inquiries, target: "inquiry" }
-const parse = (row: { snapshot_json: string }) =>
-  InquiryChangeValue.storedInquirySchema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 問い合わせを引き上げた事案があるか。`record` は問い合わせの識別子の列か値。 */
 function escalatedInquiry(record: SQL) {
@@ -38,7 +72,7 @@ type InquiryQuery = CatalogQuery &
 
 /** 書き込みと閲覧の前に読む、問い合わせの最新の版と、引き上げと消去の有無。 */
 type InquiryState = Readonly<{
-  inquiry: StoredInquiry
+  inquiry: InquiryRecord
   revision: number
   recordedAt: string
   escalated: boolean
@@ -82,7 +116,7 @@ export class InquiryRepository {
       ...(canReadEscalated ? [] : [sql`NOT ${escalatedInquiry(sql`current.record_id`)}`]),
     ]
 
-    return this.c.var.revisions.read<StoredInquiry>(
+    return this.c.var.revisions.read<InquiryRecord>(
       {
         ...storage,
         predicate: (search) =>

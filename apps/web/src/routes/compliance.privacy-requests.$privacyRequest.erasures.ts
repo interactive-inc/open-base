@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { privacyActionRules } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"

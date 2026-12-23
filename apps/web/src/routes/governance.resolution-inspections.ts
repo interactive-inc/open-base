@@ -1,6 +1,9 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ResolutionInspectionValue } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
+import {
+  resolutionInspectionInputSchema,
+  resolutionInspectionStatusSchema,
+} from "@/api/http/governance/resolution-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -12,7 +15,7 @@ import { ResolutionInspectionRepository } from "@open-base/core/governance/resol
 
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),
-  status: z.enum(ResolutionInspectionValue.RESOLUTION_INSPECTION_STATUSES).optional(),
+  status: resolutionInspectionStatusSchema.optional(),
   history: z.enum(["true", "false"]).optional(),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -43,7 +46,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と株主総会と取締役会の参照と請求の権限を検査し、記録された議事録か決議の省略の提案への請求の版を、対象、請求者、種類、理由、受け付けた日、裁判所の許可の参照を変えずに足し、応じたか拒んだ請求には版を足さず、拒んだ記録は人の本人だけが理由とともに残し、拒むかは判定しない
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ResolutionInspectionValue.schema),
+  zValidator("json", resolutionInspectionInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

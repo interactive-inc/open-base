@@ -1,11 +1,15 @@
 import { RecognitionChangeValue } from "@open-base/core/talent/recognition/domain/values/recognition-change.value"
-import { z } from "zod"
 
-export const recognitionSnapshotSchema = RecognitionChangeValue.schema.extend({
-  sender_id: z.uuid(),
-  month: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
-})
-export type RecognitionSnapshot = z.infer<typeof recognitionSnapshotSchema>
+/** 直前の版のうち、次の版を確かめるのに使う項目。 */
+type Previous = Readonly<{
+  id: string
+  sender_id: string
+  recipient_id: string
+  points: number
+  message: string
+  status: "given" | "cancelled"
+  month: string
+}>
 
 type Props = Readonly<{
   id: string
@@ -43,7 +47,7 @@ export class RecognitionEntity {
     Object.freeze(this)
   }
   static change(
-    previous: RecognitionSnapshot | null,
+    previous: Previous | null,
     input: RecognitionChangeValue,
     sender: string,
     now: Date,

@@ -1,5 +1,6 @@
+import { personInputSchema } from "@/api/http/external/person-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -8,7 +9,6 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
 import { readInternalEmails } from "@/api/http/external/read-internal-emails"
-import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 import { RecordPerson } from "@open-base/core/external/person/application/record-person"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 
@@ -32,7 +32,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、同名でも統合せずに版を足す。社内の人のメールアドレスは持たせない
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", PersonChangeValue.schema),
+  zValidator("json", personInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

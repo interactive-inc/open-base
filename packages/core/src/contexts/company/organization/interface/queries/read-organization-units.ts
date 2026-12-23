@@ -9,7 +9,7 @@ import {
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { InvalidOrganizationLifecycleStateError } from "@open-base/core/company/organization/domain/errors"
 import { WorkforceSnapshotChangedError } from "@open-base/core/company/workforce/domain/errors"
-import { projectOrganizationUnitSnapshot } from "@open-base/core/company/organization/lib/workforce/organization-unit-row.adapter"
+import { projectOrganizationUnitSnapshot } from "@open-base/core/company/organization/lib/organization-unit-row.adapter"
 import {
   organizationChangeOperations,
   organizationLifecycleStates,

@@ -1,5 +1,5 @@
 import { factory } from "@/api/http/factory"
-import { BadRequestError } from "@/lib/http/errors"
+import { BadRequestError } from "@/lib/errors"
 import { readSignInMethod } from "./sign-in-method"
 
 /** 初期アカウントを、その配備でサインインできない方式では作らない。 */

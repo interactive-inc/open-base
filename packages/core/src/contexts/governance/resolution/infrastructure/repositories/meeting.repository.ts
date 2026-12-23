@@ -7,7 +7,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { resolutionMeetingRevisions as meetings } from "@open-base/core/database/schema/governance/resolution/resolutions"
+import { resolutionMeetingRevisions as meetings } from "@open-base/core/database/schema/governance/resolution"
 import type {
   MeetingEntity,
   MeetingVersion,

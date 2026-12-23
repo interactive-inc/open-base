@@ -1,53 +1,17 @@
 # Company
 
-Company groups the contexts for the company's versioned records and workforce administration. It owns legal identity, people, employment,
-organization, definitions, account-to-employee links, and personnel actions. It does not own
-product-specific workflows or the System account implementation.
+会社の記録と従業員の管理を所有する。法人、人、従業員、雇用、組織、所属、役職、責任、会社上の判断資格、アカウントと従業員の対応、人事発令を扱う。業務ごとの流れと、Systemのアカウントの実装は持たない。
 
-## Dependency direction
+層の役割と書き方は [Contexts](../../README.md) に従う。ここにはCompanyだけの決まりを書く。
 
-```text
-interface -> application -> infrastructure
-     |             |              |
-     +-------------+------------> domain
-```
+## 所有者の間
 
-- 各所有者が自分のドメインを持つ。識別子、値、規則、定義を公開する場合も、別の所有者のエンティティや永続化実装を公開契約に含めない。
-- Application contains only write services that create or mutate Domain models before persistence.
-  Reads, queries, simple CRUD, and HTTP conversion stay directly in Hono route handlers.
-- Infrastructureの`repositories/`にはDomain Entityを永続化する`*.repository.ts`を置く。
-  資格解決や複数の保存先を接続する処理は`adapters/`の`*.adapter.ts`へ置く。
-  テーブル定義と対応するSQLや試験は `database/schema/company/<所有者>` に置く。RepositoryとAdapterはdatabase SDKを利用できる。
-- Repositoryは保存する集約の名前を使う。会社台帳の変更は所有者のDomainで検証し、`save` にその集約を渡す。参照には読み取り専用の操作を渡し、組織整合性の検査を省く経路を作らない。
-- Application must not contain Repository, Persistence, Gateway, or Port definition files.
-- Interface owns Hono, route-local Zod request schemas, and semantic HTTP exceptions. Only the API
-  root `onError` serializes those exceptions into response JSON.
-- The API root composes routes; the context never imports a product API root.
+- 各所有者が自分のドメインを持つ。識別子、値、規則を公開するときも、別の所有者のEntityや保存の実装を公開する形に含めない。
+- 会社台帳の変更は所有者のドメインで検証し、`save` にその集約を渡す。参照には読み取り専用の操作を渡し、組織の整合の検査を省く経路を作らない。
 
-## Explicit operations
+## 書き込みと参照
 
-Every URL has one concrete route file. When the same URL supports both read and write,
-that file exports both `GET` and `POST` so the complete HTTP contract is readable in one place.
-Zod schemas are written directly in each validator. A schema change therefore cannot silently
-change unrelated endpoints through a shared schema graph.
-
-Application classes exist only for writes that enforce Domain policy or invariants. 読み取りは所有者の照会用の公開操作やアダプタに置く。 A route handler performs its read authorization and query
-validation before calling a repository directly. Shared persistence consistency mechanisms such as
-revision conflicts, idempotency, canonical serialization, and the atomic audit/write transaction
-remain private to a repository.
-
-## HTTP contract
-
-Zod schemas in each route are the request contract. Hono validators expose those inferred inputs to
-`hono/client` so tests and consumers use typed path, method, header, query, and JSON values.
-Application and domain code do not depend on Hono. Domain definition files may use Zod to keep one
-runtime schema and its inferred type, while entities and policies remain transport-independent.
-
-## Safety
-
-- Organization access and capability checks fail closed before persistence.
-- Writes require an idempotency key and expected organization revision.
-- Resource revisions and organization revisions are enforced again by D1.
-- Organization changes validate hierarchy periods, unit references, primary assignment overlap,
-  management cycles, and authority scope before writing.
-- Reads at an effective date use immutable revisions rather than mutating history.
+- 組織への参照の資格と能力は保存の前に確かめ、分からなければ断る。
+- 書き込みには冪等キーと、読んだ時点の組織の版が要る。記録の版と組織の版はD1でも確かめる。
+- 組織の変更は、階層の期間、単位の参照、主務の重なり、管理の循環、権限の範囲を保存の前に確かめる。
+- ある日の状態は、変わらない版から読む。履歴を書き換えない。

@@ -1,8 +1,5 @@
 import { type ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
-import {
-  ShareholderLinkValue,
-  type ShareholderLinkCommand,
-} from "@open-base/core/governance/shareholder/domain/values/shareholder-link.value"
+import { ShareholderLinkValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-link.value"
 
 type Props = Readonly<{
   shareholderId: string
@@ -39,8 +36,8 @@ export class ShareholderLinkEntity {
   }
 
   static change(
-    previous: ShareholderLinkCommand | null,
-    input: ShareholderLinkCommand,
+    previous: ShareholderLinkValue | null,
+    input: ShareholderLinkValue,
     context: Readonly<{ decidedByHuman: boolean }>,
   ): ShareholderLinkEntity | ApplicationError {
     const next = new ShareholderLinkValue(input)

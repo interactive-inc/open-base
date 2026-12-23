@@ -1,25 +1,50 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { desc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { recruitmentPostingRevisions as postings } from "@open-base/core/database/schema/talent/recruitment/recruitments"
-import {
-  postingSnapshotSchema,
-  type PostingEntity,
-  type PostingSnapshot,
-} from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
+import { z } from "zod"
+import { recruitmentPostingRevisions as postings } from "@open-base/core/database/schema/talent/recruitment"
+import type { PostingEntity } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
+import { postingRules } from "@open-base/core/talent/recruitment/lib/posting-rules"
+import { workingConditionsRules } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: postings, target: "recruitment_posting" }
-const parse = (row: { snapshot_json: string }) =>
-  postingSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+const changeSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("opened") }),
+  z.strictObject({ type: z.literal("revised") }),
+  z.strictObject({ type: z.literal("corrected") }),
+  z.strictObject({ type: z.literal("closed") }),
+  z.strictObject({ type: z.literal("reopened") }),
+])
+
+/** 保存した一つの版。 */
+const recordSchema = z
+  .strictObject({
+    id: z.uuid().lowercase(),
+    expected_revision: z.number().int().min(0).max(2147483646),
+    name: z.string().trim().min(1).max(200),
+    conditions: workingConditionsRules.schema,
+    stages: z.array(z.string().trim().min(1).max(100)).min(1).max(10),
+    selectors: z.array(z.uuid().lowercase()).min(1).max(50),
+    retention_days: z.number().int().min(1).max(3650),
+    status: z.enum(["open", "closed"]),
+    change: changeSchema,
+    reason: z.string().trim().min(1).max(1000),
+  })
+  .refine(postingRules.isConsistentPosting, "inconsistent posting")
+
+type PostingRecord = z.infer<typeof recordSchema>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 求人の版の保存先。求人は候補者の個人情報を持たないため、採用の参照権限があれば一覧できる。 */
 export class PostingRepository {
   constructor(private readonly c: Context) {}
 
   list(query: CatalogQuery) {
-    return this.c.var.revisions.read<PostingSnapshot>(
+    return this.c.var.revisions.read<PostingRecord>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(current.snapshot_json,'$.status')=${search}`,
@@ -68,7 +93,7 @@ export class PostingRepository {
     }
 
     const shown = await this.c.var.revisions.snapshot(postings, { id, revision }, (value) =>
-      postingSnapshotSchema.parse(value),
+      recordSchema.parse(value),
     )
 
     return shown ? { latest: { snapshot: parse(row), revision: row.revision }, shown } : null

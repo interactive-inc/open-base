@@ -1,0 +1,163 @@
+import { ConflictError } from "@open-base/core/lib/errors"
+import { expect, test } from "vitest"
+import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/resolve-fixed-asset-rule"
+import { SmallAssetCap } from "@open-base/core/accounting/fixed-asset/lib/check-sme-cap"
+import type { FixedAssetContent } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
+import { assetOf } from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
+
+const contentOf = (extra: Partial<FixedAssetContent>) => assetOf(extra) as FixedAssetContent
+const small = (
+  method: "immediate" | "lump_sum" | "immediate_sme",
+  cost: number,
+  on = "2027-05-01",
+  extra: Partial<FixedAssetContent> = {},
+) =>
+  FixedAssetRuleResolver.resolveFixedAssetRule(
+    contentOf({
+      method,
+      useful_life_years: null,
+      acquisition_cost_yen: cost,
+      acquired_on: on,
+      service_started_on: on,
+      ...extra,
+    }),
+  )
+
+test("定額法の率は耐用年数から導き、備忘価額は1円にする", () => {
+  expect(FixedAssetRuleResolver.straightLineRate(5)).toBe(200)
+  expect(FixedAssetRuleResolver.straightLineRate(3)).toBe(334)
+  expect(FixedAssetRuleResolver.straightLineRate(7)).toBe(143)
+  expect(FixedAssetRuleResolver.resolveFixedAssetRule(contentOf({}))).toEqual({
+    version: "straight_line:2007-04-01",
+    residual_yen: 1,
+    rates: { rate: 200, revised: null, guarantee: null },
+    sme_annual_cap_yen: null,
+  })
+})
+
+test("200%定率法は耐用年数省令の別表第十の率を当てる", () => {
+  expect(
+    FixedAssetRuleResolver.resolveFixedAssetRule(
+      contentOf({ method: "declining_balance", useful_life_years: 21 }),
+    ),
+  ).toMatchObject({ rates: { rate: 95, revised: 100, guarantee: 3335 } })
+  expect(
+    FixedAssetRuleResolver.resolveFixedAssetRule(
+      contentOf({ method: "declining_balance", useful_life_years: 100 }),
+    ),
+  ).toMatchObject({ rates: { rate: 20, revised: 20, guarantee: 742 } })
+})
+
+test("版より前に取得した資産には率を当てない", () => {
+  expect(
+    FixedAssetRuleResolver.resolveFixedAssetRule(
+      contentOf({
+        method: "declining_balance",
+        acquired_on: "2012-03-31",
+        service_started_on: "2012-04-01",
+      }),
+    ),
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_rule_unavailable" })
+})
+
+test("少額の資産と一括償却資産は取得価額の上限未満に限り、備忘価額を残さない", () => {
+  expect(small("immediate", 99999)).toMatchObject({ version: "small:2022-04-01", residual_yen: 0 })
+  expect(small("immediate", 100000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
+  expect(small("lump_sum", 199999)).toMatchObject({ residual_yen: 0 })
+  expect(small("lump_sum", 200000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
+})
+
+test("2022年4月1日以後に取得し主要な事業でない貸付けに使う資産は、少額の資産、一括償却資産、特例にしない", () => {
+  const lent = { non_core_lending: true } as const
+  expect(small("immediate", 50000, "2022-04-01", lent)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_lending_excluded",
+  })
+  expect(small("lump_sum", 150000, "2027-05-01", lent)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_lending_excluded",
+  })
+  expect(small("immediate_sme", 350000, "2027-05-01", lent)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_lending_excluded",
+  })
+  expect(small("immediate_sme", 250000, "2022-04-01", lent)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_lending_excluded",
+  })
+  expect(small("immediate", 50000, "2022-03-31", lent)).toMatchObject({
+    version: "small:1998-04-01",
+  })
+  expect(small("immediate_sme", 250000, "2022-03-31", lent)).toMatchObject({
+    version: "sme:2006-04-01",
+  })
+  expect(small("lump_sum", 150000, "2022-03-31")).toMatchObject({ version: "small:1998-04-01" })
+  expect(small("immediate_sme", 250000, "2024-05-01")).toMatchObject({
+    version: "sme:2022-04-01",
+  })
+  expect(
+    FixedAssetRuleResolver.resolveFixedAssetRule(contentOf({ ...lent, acquired_on: "2027-05-01" })),
+  ).toMatchObject({
+    version: "straight_line:2007-04-01",
+  })
+})
+
+test("特例は少額の資産の上限以上で版の上限未満に限り、期限を過ぎて供用した資産には当てない", () => {
+  expect(small("immediate_sme", 399999)).toMatchObject({
+    version: "sme:2026-04-01",
+    sme_annual_cap_yen: 3000000,
+  })
+  expect(small("immediate_sme", 400000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
+  expect(small("immediate_sme", 99999)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
+  expect(small("immediate_sme", 350000, "2025-05-01")).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_cost_out_of_range",
+  })
+  expect(small("immediate_sme", 350000, "2029-04-01")).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_rule_unavailable",
+  })
+  expect(
+    FixedAssetRuleResolver.resolveFixedAssetRule(
+      contentOf({
+        method: "immediate_sme",
+        useful_life_years: null,
+        acquisition_cost_yen: 350000,
+        acquired_on: "2029-03-20",
+        service_started_on: "2029-04-02",
+      }),
+    ),
+  ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_rule_unavailable" })
+})
+
+test("特例の上限は事業年度が1年未満なら月割りにし、記録済みと合わせて超えれば拒否する", () => {
+  const year = { starts_on: "2027-04-01", ends_on: "2028-03-31" }
+  const short = { starts_on: "2027-04-01", ends_on: "2027-08-31" }
+  expect(SmallAssetCap.smeCapOf(3000000, short)).toBe(1250000)
+  const rule = { sme_annual_cap_yen: 3000000 }
+  expect(SmallAssetCap.checkSmeCap(rule, year, 2700000, 300000)).toBeNull()
+  expect(SmallAssetCap.checkSmeCap(rule, year, 2700001, 300000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_sme_cap_exceeded",
+  })
+  expect(SmallAssetCap.checkSmeCap(rule, short, 1000000, 300000)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_sme_cap_exceeded",
+  })
+  expect(SmallAssetCap.checkSmeCap({ sme_annual_cap_yen: null }, year, 0, 1)).toMatchObject({
+    constructor: ConflictError,
+    code: "fixed_asset_rule_unavailable",
+  })
+})

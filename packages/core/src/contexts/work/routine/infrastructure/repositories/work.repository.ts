@@ -2,10 +2,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import {
-  routineDefinitions,
-  routineRuns,
-} from "@open-base/core/database/schema/work/routine/routines"
+import { routineDefinitions, routineRuns } from "@open-base/core/database/schema/work/routine"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 

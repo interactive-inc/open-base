@@ -1,5 +1,7 @@
+import { reportingInputRules } from "@open-base/core/compliance/incident/lib/reporting-input-rules"
+import { incidentFields } from "@open-base/core/compliance/incident/lib/incident-fields"
+import { z } from "zod"
 import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
-import { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 import {
   IncidentNotificationAdapter,
   type IncidentReminder,
@@ -7,32 +9,75 @@ import {
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
-import { incidentRevisions as incidents } from "@open-base/core/database/schema/compliance/incident/incidents"
+import { incidentRevisions as incidents } from "@open-base/core/database/schema/compliance/incident"
 import type { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: incidents, target: "incident" }
+
+/** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
+const asGiven = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim().length > 0, "blank")
+
+/** 保存する事故の版。 */
+const incidentRecordSchema = z.strictObject({
+  id: incidentFields.id,
+  expected_revision: incidentFields.revision,
+  title: incidentFields.text(200),
+  summary: incidentFields.text(3000),
+  kind: z.enum(["leak", "loss", "damage", "unauthorized_access", "mis_sending", "other"]),
+  discovered_at: incidentFields.instant,
+  discoverer: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("principal"), principal_id: incidentFields.id }),
+    z.strictObject({ type: z.literal("text"), description: asGiven(500) }),
+  ]),
+  assignee_employee_id: incidentFields.id.nullable(),
+  affected_records: incidentFields.distinct(
+    z.strictObject({
+      owner: z.string().regex(/^[a-z][a-z0-9-]{0,49}(?:\/[a-z][a-z0-9-]{0,49})?$/u, "owner kind"),
+      id: z.string().min(1).max(200).regex(/^\S+$/u, "no whitespace"),
+      revision: z.number().int().positive().max(2147483647),
+    }),
+    200,
+  ),
+  affected_people: z
+    .strictObject({
+      estimate: z.number().int().min(0).max(1_000_000_000),
+      basis: incidentFields.text(1000),
+    })
+    .nullable(),
+  categories: reportingInputRules.incidentCategoriesSchema,
+  status: z.enum(["open", "closed"]),
+  reason: incidentFields.text(3000),
+})
+
+type IncidentRecord = z.infer<typeof incidentRecordSchema>
+
 const parse = (row: { snapshot_json: string }) =>
-  IncidentChange.schema.parse(JSON.parse(row.snapshot_json))
+  incidentRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一覧の絞り込み。名前や本文では検索しない。 */
 type IncidentQuery = Readonly<{
   id?: string
-  status?: IncidentChange["status"]
-  kind?: IncidentChange["kind"]
+  status?: IncidentRecord["status"]
+  kind?: IncidentRecord["kind"]
   offset: number
   limit: number
 }>
 
 /** 書き込みの前に読む、事故の最新の版。 */
 type IncidentState = Readonly<{
-  incident: IncidentChange
+  incident: IncidentRecord
   revision: number
   recordedAt: string
 }>
 
-type Row = Omit<IncidentChange, "expected_revision"> &
+type Row = Omit<IncidentRecord, "expected_revision"> &
   Readonly<{ record_id: string; revision: number; recorded_at: string; actor_account_id: string }>
 
 /** 一覧に返す項目。概要、発見者、影響を受けた記録、人数の見込みの根拠は詳細だけで返す。 */
@@ -81,7 +126,7 @@ export class IncidentRepository {
 
     const filters: SQL[] = [...field("$.status", status), ...field("$.kind", kind)]
 
-    return this.c.var.revisions.read<IncidentChange>(
+    return this.c.var.revisions.read<IncidentRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

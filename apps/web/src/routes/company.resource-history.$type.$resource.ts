@@ -1,11 +1,10 @@
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
-import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
-import { redactCompanyResourceReasons } from "@/lib/company/readers/redact-company-resource-reasons"
+import { RedactCompanyChangeReasons } from "@open-base/core/company/workforce/interface/queries/redact-company-change-reasons"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
-import { CompanyResourceHistoryRepository } from "@open-base/core/company/revision/infrastructure/repositories/core/company-resource-history.repository"
+import { CompanyResourceHistoryRepository } from "@open-base/core/company/revision/infrastructure/repositories/company-resource-history.repository"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -13,7 +12,7 @@ import {
   CompanyHeadersInvalidError,
   CompanyQueryInvalidError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 
 const revision = z
   .string()
@@ -64,17 +63,15 @@ export const GET = companyFactory.createHandlers(
     }
     const organizationId = context.req.valid("header")["x-company-organization-id"]
     const { type, resource: id } = context.req.valid("param")
-    if (!actor.canAccessOrganization(organizationId) || !canReadCompanyResource(actor, type)) {
+    if (!actor.canAccessOrganization(organizationId) || !actor.canReadResource(type)) {
       throw new CompanyAccessDeniedError()
     }
     if (context.env.DB === undefined) {
       throw new CompanyDatabaseUnavailableError()
     }
     const query = context.req.valid("query")
-    const companyResourceHistoryRepository = new CompanyResourceHistoryRepository({
-      env: { ...context.env, DB: context.env.DB },
-      var: context.var,
-    })
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
+    const companyResourceHistoryRepository = new CompanyResourceHistoryRepository(c)
     const page = await companyResourceHistoryRepository.list({
       organizationId,
       type,
@@ -89,8 +86,8 @@ export const GET = companyFactory.createHandlers(
     if (page instanceof Error) {
       throw new CompanyReadUnavailableError(page)
     }
-    const changes = await redactCompanyResourceReasons({
-      database: context.env.DB,
+    const redactCompanyChangeReasons = new RedactCompanyChangeReasons(c)
+    const changes = await redactCompanyChangeReasons.execute({
       organizationId,
       actor,
       changes: page.data.map((row) => row.change),

@@ -4,7 +4,7 @@ import {
   whistleblowingEntries as entries,
   whistleblowingReportRevisions as revisions,
   whistleblowingReports as reports,
-} from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+} from "@open-base/core/database/schema/compliance/whistleblowing"
 import type { WhistleblowingSummaryCounts } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
 import {
   WhistleblowingAccessEventRepository,

@@ -1,7 +1,7 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
-import { fixedAssetRunRevisions as runs } from "@open-base/core/database/schema/accounting/fixed-asset/fixed-assets"
+import { fixedAssetRunRevisions as runs } from "@open-base/core/database/schema/accounting/fixed-asset"
 import {
   fixedAssetRunSnapshotSchema,
   type FixedAssetRunEntity,

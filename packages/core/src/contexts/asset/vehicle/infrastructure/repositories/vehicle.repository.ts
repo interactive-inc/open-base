@@ -1,7 +1,7 @@
 import { vehicleChange } from "@open-base/core/asset/vehicle/lib/vehicle-constraints"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { vehicleRevisions as vehicles } from "@open-base/core/database/schema/asset/vehicle/vehicles"
+import { vehicleRevisions as vehicles } from "@open-base/core/database/schema/asset/vehicle"
 import type { VehicleEntity } from "@open-base/core/asset/vehicle/domain/entities/vehicle.entity"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"

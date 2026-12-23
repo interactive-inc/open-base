@@ -9,8 +9,7 @@
     "types": ["node", "@cloudflare/workers-types"],
     "paths": {
       "@/*": ["./src/*"],
-      "@tests/*": ["./tests/*"],
-      "@system/test/*": ["./src/lib/system/test/*"]
+      "@tests/*": ["./tests/*"]
     },
     "noEmit": true,
     "allowImportingTsExtensions": true

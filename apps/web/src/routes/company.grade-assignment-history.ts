@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
-import { GradeAssignmentHistoryRepository } from "@open-base/core/company/organization/infrastructure/repositories/grade-assignments/grade-assignment-history.repository"
+import { GradeAssignmentHistoryRepository } from "@open-base/core/company/organization/infrastructure/repositories/grade-assignment-history.repository"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -10,7 +10,7 @@ import {
   CompanyHeadersInvalidError,
   CompanyQueryInvalidError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 
 // @authorization permission - 会社へのアクセス資格を持つ本人または属性閲覧権限者が等級の全改訂を参照する
 export const GET = companyFactory.createHandlers(

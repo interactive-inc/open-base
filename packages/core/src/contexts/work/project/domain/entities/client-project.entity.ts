@@ -1,10 +1,7 @@
 import { type ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import { z } from "zod"
-import {
-  ClientProjectChangeValue,
-  type ClientProjectChange,
-} from "@open-base/core/work/project/domain/values/client-project-change.value"
+import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 
 const source = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("local") }),
@@ -28,6 +25,17 @@ type ClientProjectAllocation =
   | { order_id: string; line_number: number; quantity: number }
   | undefined
 type ClientProjectObjective = { id: string; revision: number } | undefined
+
+/** 参照先を指す項目。工数は案件のほかを指さない。 */
+type Referring =
+  | Readonly<{ kind: "effort" }>
+  | Readonly<{
+      kind: "project"
+      customer_id: string
+      offering_id: string | null
+      objective?: ClientProjectObjective
+      allocation?: ClientProjectAllocation
+    }>
 
 type Props = Readonly<{
   kind: "project" | "effort"
@@ -132,10 +140,7 @@ export class ClientProjectEntity {
   }
 
   /** 前の版から新しく指す参照。変えていない参照は、参照先が後で止まっていても確かめ直さない。 */
-  static addedReferences(
-    previous: ClientProjectEntity | null,
-    command: ClientProjectChange,
-  ): References {
+  static addedReferences(previous: ClientProjectEntity | null, command: Referring): References {
     if (command.kind === "effort") {
       return ClientProjectEntity.noReferences
     }
@@ -193,7 +198,7 @@ export class ClientProjectEntity {
   }
   static change(
     previous: ClientProjectEntity | null,
-    input: ClientProjectChange,
+    command: ClientProjectChangeValue,
     resolved: Readonly<{
       customer: ReferenceSource
       offering: ReferenceSource
@@ -201,7 +206,6 @@ export class ClientProjectEntity {
     }>,
   ): ClientProjectEntity | ApplicationError {
     const prior = previous
-    const command = ClientProjectChangeValue.parse(input)
 
     if (!command.follows(prior)) {
       return new ConflictError("client_project_write_conflict")

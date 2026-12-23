@@ -1,5 +1,5 @@
-import { restoreAuditEvent } from "@open-base/core/system/audit/lib/events/restore-audit-event"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { restoreAuditEvent } from "@open-base/core/system/audit/lib/restore-audit-event"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
 import { expect, test } from "vitest"
 
 test("監査の公開値は入力時の事実だけを保持し、復元時にも検証する", () => {

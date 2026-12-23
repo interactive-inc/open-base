@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
+import { recruitmentPostingInputSchema } from "@/api/http/talent/recruitment-posting-input"
 import { RecordPosting } from "@open-base/core/talent/recruitment/application/record-posting"
 import { PostingRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/posting.repository"
 
@@ -33,7 +33,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と採用の変更権限を検査し、変える人が前後の版で選考に関わる人であることを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", PostingChangeValue.schema),
+  zValidator("json", recruitmentPostingInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

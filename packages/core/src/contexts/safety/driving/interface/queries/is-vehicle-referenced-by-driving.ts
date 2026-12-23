@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import {
   drivingAlcoholCheckRevisions as checks,
   drivingLogRevisions as logs,
-} from "@open-base/core/database/schema/safety/driving/driving"
+} from "@open-base/core/database/schema/safety/driving"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{

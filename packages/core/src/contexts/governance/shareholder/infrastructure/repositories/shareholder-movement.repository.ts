@@ -1,19 +1,77 @@
-import {
-  ShareholderMovementValue,
-  type ShareholderMovementCommand,
-} from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
+import { z } from "zod"
+import { shareholderFieldsRules } from "@open-base/core/governance/shareholder/lib/shareholder-fields-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { shareholderMovements as movements } from "@open-base/core/database/schema/governance/shareholder/shareholders"
+import { shareholderMovements as movements } from "@open-base/core/database/schema/governance/shareholder"
 import type { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"
 import type { StoredShareholderMovement } from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: movements, target: "shareholder_movement" }
-const parse = (row: { snapshot_json: string }) =>
-  ShareholderMovementValue.schema.parse(JSON.parse(row.snapshot_json))
+
+const certificateNumberSchema = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z-]{0,39}$/u, "certificate")
+
+const lineSchema = z
+  .strictObject({
+    shareholder_id: shareholderFieldsRules.id,
+    class_id: shareholderFieldsRules.id,
+    shares: z
+      .number()
+      .int()
+      .min(-shareholderFieldsRules.MAX_SHARES)
+      .max(shareholderFieldsRules.MAX_SHARES)
+      .refine((value) => value !== 0, "zero"),
+    acquired_on: shareholderFieldsRules.date.nullable(),
+    certificate_numbers: shareholderFieldsRules.distinct(certificateNumberSchema, 0, 1000),
+  })
+  .refine(
+    (line) => line.shares > 0 === (line.acquired_on !== null),
+    "an increase has the acquired date and a decrease does not",
+  )
+
+const evidenceSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("attachment"),
+    attachment_id: shareholderFieldsRules.id,
+    sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+  }),
+  z.strictObject({ type: z.literal("document"), description: shareholderFieldsRules.text(500) }),
+])
+
+const decisionSchema = z.strictObject({
+  decided_on: shareholderFieldsRules.date,
+  decided_by: shareholderFieldsRules.text(200),
+  reference: shareholderFieldsRules.text(500),
+})
+
+/** 株式の異動の行に保存する記録の形。保存済みの行を読むための約束。 */
+const recordSchema = z
+  .strictObject({
+    id: shareholderFieldsRules.id,
+    expected_revision: z.literal(0),
+    kind: z.enum(["transfer", "issuance", "cancellation", "split", "consolidation", "other"]),
+    effective_on: shareholderFieldsRules.date,
+    lines: z.array(lineSchema).min(1).max(1000),
+    evidence: shareholderFieldsRules.distinct(evidenceSchema, 1, 20),
+    decision: decisionSchema.nullable(),
+    note: shareholderFieldsRules.text(1000).nullable(),
+  })
+  .refine(
+    (movement) =>
+      new Set(movement.lines.map((line) => `${line.shareholder_id}:${line.class_id}`)).size ===
+      movement.lines.length,
+    "one line per shareholder and class",
+  )
+  .refine(
+    (movement) => movement.lines.every((line) => (line.acquired_on ?? "") <= movement.effective_on),
+    "the acquired date is not after the effective date",
+  )
+
+type ShareholderMovementRecord = Readonly<z.infer<typeof recordSchema>>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一度に読む記録の数。 */
 const PAGE = 500
@@ -47,7 +105,7 @@ export class ShareholderMovementRepository {
 
     const filters = [...line("$.shareholder_id", shareholder_id), ...line("$.class_id", class_id)]
 
-    return this.c.var.revisions.read<ShareholderMovementCommand>(
+    return this.c.var.revisions.read<ShareholderMovementRecord>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -68,7 +126,7 @@ export class ShareholderMovementRepository {
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
-        .read<ShareholderMovementCommand>(
+        .read<ShareholderMovementRecord>(
           { ...storage, predicate: () => sql`0` },
           { offset, limit: PAGE, history: true },
         )

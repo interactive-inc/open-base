@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -6,13 +6,13 @@ import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { IsProjectReferencedByPlans } from "@open-base/core/work/plan/interface/queries/is-project-referenced-by-plans"
-import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
+import { projectRecordKindSchema } from "@/api/http/work/project-input"
 import { DeleteClientProject } from "@open-base/core/work/project/application/delete-client-project"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 
 const params = z.strictObject({ record: z.uuid().lowercase() })
 const query = z.strictObject({
-  kind: z.enum(ClientProjectChangeValue.recordKinds),
+  kind: projectRecordKindSchema,
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 

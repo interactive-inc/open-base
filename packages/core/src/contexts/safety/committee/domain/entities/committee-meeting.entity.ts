@@ -1,8 +1,6 @@
 import { ConflictError, NotFoundError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  CommitteeChangeValue,
-  type CommitteeMeeting,
-} from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import type { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import { CommitteeMeetingChangeValue } from "@open-base/core/safety/committee/domain/values/committee-meeting-change.value"
 
 type CommitteeMeetingNotice = {
   informed_on: string
@@ -59,11 +57,11 @@ export class CommitteeMeetingEntity {
   }
 
   static change(
-    previous: CommitteeMeeting | null,
-    input: CommitteeMeeting,
+    previous: CommitteeMeetingChangeValue | null,
+    input: CommitteeMeetingChangeValue,
     context: Readonly<{ today: string; committee: CommitteeChangeValue | null }>,
   ): CommitteeMeetingEntity | ApplicationError {
-    const next = Object.freeze(CommitteeChangeValue.committeeMeetingSchema.parse(input))
+    const next = new CommitteeMeetingChangeValue(input)
 
     if (!previous && (next.status !== "recorded" || next.reason !== null)) {
       return new ConflictError("committee_meeting_first_revision_invalid")

@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { ConflictError } from "@open-base/core/lib/errors"
 import { handleApiError } from "@/api/error-response/handle-api-error"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 
 afterEach(() => vi.restoreAllMocks())
 

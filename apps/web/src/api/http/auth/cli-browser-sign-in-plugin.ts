@@ -63,12 +63,12 @@ export function cliBrowserSignIn(options: Options) {
             throw APIError.from("UNAUTHORIZED", invalidToken)
           }
 
-          const { findSystemOidcSignInAccount } =
-            await import("@/lib/system/operations/find-system-oidc-sign-in-account")
-          const account = await findSystemOidcSignInAccount(
-            { env: { DB: options.database() } },
-            subject,
-          )
+          const { createContext } = await import("@open-base/core/lib/database/create-context")
+          const { ReadOidcSignInAccount } =
+            await import("@open-base/core/system/identity/interface/queries/read-oidc-sign-in-account")
+          const account = await new ReadOidcSignInAccount(
+            createContext(options.database()),
+          ).execute({ subject })
           if (account instanceof Error) {
             throw APIError.from("SERVICE_UNAVAILABLE", unavailable)
           }

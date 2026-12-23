@@ -3,7 +3,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyOrganizations,
   companyResourceRevisions,
-} from "@open-base/core/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision"
 import { sql, type SQL } from "drizzle-orm"
 import type { ReferencePeriod } from "@open-base/core/company/revision/domain/values/reference-period.value"
 import {

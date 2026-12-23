@@ -31,7 +31,7 @@ export const zWorkflowApproverSelector = z.discriminatedUnion("type", [
   z.object({ type: z.literal("management_chain") }),
 ])
 
-export const zWorkflowCondition = z.object({
+const zWorkflowCondition = z.object({
   source: z.enum(["payload", "applicant"]),
   field: z.string().min(1).max(200),
   operator: z.enum(["eq", "neq", "gt", "gte", "lt", "lte", "in", "exists"]),
@@ -99,9 +99,3 @@ export const zApplicationWorkflow = z
       seen.add(entry[1].key)
     }
   })
-
-export function parseCompanyProcedureWorkflow(value: unknown): ApplicationWorkflow | Error {
-  const parsed = zApplicationWorkflow.safeParse(value)
-
-  return parsed.success ? parsed.data : new Error(parsed.error.message)
-}

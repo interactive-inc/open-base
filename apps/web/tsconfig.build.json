@@ -10,7 +10,6 @@
     "paths": {
       "@/*": ["./src/*"],
       "@tests/*": ["./tests/*"],
-      "@system/test/*": ["./src/lib/system/test/*"],
       "@open-base/core/database/*": ["../../packages/core/src/database/*"],
       "@open-base/core/lib/*": ["../../packages/core/src/lib/*"],
       "@open-base/core/*": ["../../packages/core/src/contexts/*"]

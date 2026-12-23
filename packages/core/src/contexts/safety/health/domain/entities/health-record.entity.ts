@@ -13,7 +13,7 @@ import {
   type HealthMeasure,
   type HealthOpinion,
 } from "@open-base/core/safety/health/lib/health-opinion-rules"
-import { HealthRetention } from "@open-base/core/safety/health/lib/retention/health-retention"
+import { HealthRetention } from "@open-base/core/safety/health/lib/health-retention"
 
 /** 書き込みの前に読む、記録の最新の版。 */
 export type HealthRecordState = Readonly<{ record: HealthRecord; revision: number }>

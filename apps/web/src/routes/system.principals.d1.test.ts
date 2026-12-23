@@ -1,8 +1,8 @@
-import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/system-principal-secret-service"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { POST as machineSessionPOST } from "@/routes/system.machine-sessions"
 import { DELETE as credentialDELETE } from "@/routes/system.principals.$principalId.machine-credentials.$credentialId"
 import {
@@ -10,8 +10,8 @@ import {
   POST as credentialsPOST,
 } from "@/routes/system.principals.$principalId.machine-credentials"
 import { GET as principalsGET, POST as principalsPOST } from "@/routes/system.principals"
-import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
-import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
+import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
+import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 

@@ -1,51 +1,18 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
   RegulationChangeValue,
   type RegulationDocument,
 } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
+import {
+  storedRegulationRules,
+  type RegulationSnapshot,
+} from "@open-base/core/governance/regulation/lib/stored-regulation-rules"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { regulationApprovalRules } from "@open-base/core/governance/regulation/lib/regulation-approval-rules"
 
 /** 一度に紐付ける原本の上限。添付の確認は一度に10件までを扱う。 */
 const MAX_ADDED_DOCUMENTS = 10
-
-/** 最後に確定した版。改定の下書きを足しても、承認を受けて確定するまでこの版が最新の確定の版として残る。 */
-const establishedSchema = z.strictObject({
-  version: z.number().int().positive(),
-  revision: z.number().int().positive(),
-  application_number: RegulationChangeValue.regulationApplicationNumberSchema,
-  effective_from: z.iso.date(),
-  effective_until: z.iso.date().nullable(),
-})
-const derivedSchema = z.strictObject({
-  status: z.enum(["draft", "established", "cancelled"]),
-  /** 最後の下書きの版を記録した人のアカウント。確定の承認は、この人以外の判断を求める。 */
-  drafted_by: z.uuid(),
-  /** 確定の版の通し番号。確定の版だけが持ち、下書きと取消の版では null。 */
-  version: z.number().int().positive().nullable(),
-  established: establishedSchema.nullable(),
-})
-const DERIVED_KEYS = Object.keys(derivedSchema.shape)
-
-const STATUS_OF = { drafted: "draft", established: "established", cancelled: "cancelled" } as const
-
-export const regulationSnapshotSchema = RegulationChangeValue.regulationFieldsSchema
-  .extend(derivedSchema.shape)
-  .refine(RegulationChangeValue.isWellFormedRegulation, "invalid regulation")
-  .refine(
-    (value) =>
-      value.status === STATUS_OF[value.change.type] &&
-      (value.change.type === "established") === (value.version !== null) &&
-      (value.change.type !== "established" ||
-        (value.established?.revision === value.expected_revision + 1 &&
-          value.established.version === value.version &&
-          value.established.application_number === value.change.application_number &&
-          value.established.effective_from === value.effective_from &&
-          value.established.effective_until === value.effective_until)),
-    "inconsistent regulation",
-  )
-export type RegulationSnapshot = z.infer<typeof regulationSnapshotSchema>
 
 const contentOf = (value: RegulationChangeValue | RegulationSnapshot) =>
   JSON.stringify([
@@ -174,9 +141,7 @@ export class RegulationEntity {
 
   /** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
   static commandOf(snapshot: RegulationSnapshot): Readonly<RegulationChangeValue> {
-    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-
-    return RegulationChangeValue.schema.parse(Object.fromEntries(entries))
+    return omitKeys(snapshot, ["status", "drafted_by", "version", "established"])
   }
 
   /** 下書きの版を承認に回す本文。下書きでなければ無い。 */
@@ -267,7 +232,7 @@ export class RegulationEntity {
       return confirmed
     }
 
-    const fields = regulationSnapshotSchema.parse({
+    const fields = storedRegulationRules.schema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
       kind: next.kind,
@@ -281,7 +246,7 @@ export class RegulationEntity {
       amendment_summary: next.amendment_summary,
       change: next.change,
       reason: next.reason,
-      status: STATUS_OF[type],
+      status: storedRegulationRules.STATUS_OF[type],
       drafted_by: type === "drafted" ? context.accountId : previous?.drafted_by,
       version: type === "established" ? (confirmed?.version ?? null) : null,
       established: confirmed,

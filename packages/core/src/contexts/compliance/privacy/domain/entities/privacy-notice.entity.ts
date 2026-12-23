@@ -1,8 +1,5 @@
 import { ConflictError, type ApplicationError } from "@open-base/core/lib/errors"
-import {
-  PrivacyNoticeValue,
-  type PrivacyNoticeChange,
-} from "@open-base/core/compliance/privacy/domain/values/privacy-notice.value"
+import { PrivacyNoticeValue } from "@open-base/core/compliance/privacy/domain/values/privacy-notice.value"
 
 type Props = Readonly<{
   id: string
@@ -35,8 +32,8 @@ export class PrivacyNoticeEntity {
   }
 
   static change(
-    previous: PrivacyNoticeChange | null,
-    input: PrivacyNoticeChange,
+    previous: PrivacyNoticeValue | null,
+    input: PrivacyNoticeValue,
     today: string,
   ): PrivacyNoticeEntity | ApplicationError {
     const next = new PrivacyNoticeValue(input)

@@ -1,15 +1,14 @@
-import { z } from "zod"
 import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
 
-export const responseSnapshotSchema = z.strictObject({
-  id: z.uuid(),
-  expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
-  command: ResponseChangeValue.schema,
-  survey_id: z.uuid(),
-  status: z.enum(["submitted", "withdrawn"]),
-})
-export type ResponseSnapshot = z.infer<typeof responseSnapshotSchema>
+/** 直前の版のうち、次の版を確かめるのに使う項目。 */
+type Previous = Readonly<{
+  id: string
+  expected_revision: number
+  employee_id: string
+  survey_id: string
+  status: "submitted" | "withdrawn"
+  command: Readonly<{ survey_revision: number }>
+}>
 
 type Props = Readonly<{
   id: string
@@ -46,7 +45,7 @@ export class ResponseEntity {
     this.reason = props.reason
     Object.freeze(this)
   }
-  static change(previous: ResponseSnapshot | null, input: ResponseChangeValue, employeeId: string) {
+  static change(previous: Previous | null, input: ResponseChangeValue, employeeId: string) {
     const command = new ResponseChangeValue(input)
     const id = command.id
     const expected_revision = command.expected_revision

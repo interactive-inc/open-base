@@ -1,14 +1,46 @@
-import { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { drivingDetectorMaintenanceRevisions as records } from "@open-base/core/database/schema/safety/driving/driving"
+import { z } from "zod"
+import { drivingDetectorMaintenanceRevisions as records } from "@open-base/core/database/schema/safety/driving"
 import type { DetectorMaintenanceEntity } from "@open-base/core/safety/driving/domain/entities/detector-maintenance.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_detector_maintenance" }
-const parse = (row: { snapshot_json: string }) =>
-  DetectorMaintenanceChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(0).max(2147483646)
+
+const date = z.iso.date()
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+/** 保存した一つの版。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: revision,
+  detector_id: id,
+  performed_on: date,
+  performer_employee_id: id,
+  kind: z.enum([
+    "operation_check",
+    "negative_check",
+    "positive_check",
+    "repair",
+    "replacement",
+    "other",
+  ]),
+  result: z.enum(["working", "not_working"]),
+  note: text(1000).nullable(),
+  recorded_on: date,
+  status: z.enum(["recorded", "voided"]),
+  reason: text(1000).nullable(),
+})
+
+type DetectorMaintenanceRecord = z.infer<typeof recordSchema>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 検知器の点検と手入れの版。読んだ識別子と版をSystemの監査に残す。 */
 export class DetectorMaintenanceRepository {
@@ -27,7 +59,7 @@ export class DetectorMaintenanceRepository {
     const filter = query.detectorId
     const page = omitKeys(query, ["detectorId"])
 
-    return this.c.var.revisions.read<DetectorMaintenanceChangeValue>(
+    return this.c.var.revisions.read<DetectorMaintenanceRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

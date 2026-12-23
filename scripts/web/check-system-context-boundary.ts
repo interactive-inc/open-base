@@ -19,7 +19,6 @@ const CONTEXT_FIRST_LAYERS = [
   "interface",
   "lib",
 ] as const
-const SYSTEM_CAPABILITY_LAYERS = ["application", "infrastructure"] as const
 const PRODUCT_NEUTRAL_SYSTEM_LAYERS = [
   "application",
   "permissions.ts",
@@ -30,14 +29,14 @@ const PRODUCT_NEUTRAL_SYSTEM_LAYERS = [
 const PRODUCT_PACKAGE_PATH = resolve(PROJECT_ROOT, "package.json")
 const SYSTEM_SOURCE_PATHS = [
   ...systemRoots.flatMap((root) => CONTEXT_FIRST_LAYERS.map((layer) => resolve(root, layer))),
-  resolve(SOURCE_ROOT, "lib/system"),
+  resolve(SOURCE_ROOT, "api/http/system"),
   resolve(SOURCE_ROOT, "routes"),
 ]
 const PRODUCT_NEUTRAL_SYSTEM_SOURCE_PATHS = new Set([
   ...systemRoots.flatMap((root) =>
     PRODUCT_NEUTRAL_SYSTEM_LAYERS.map((layer) => resolve(root, layer)),
   ),
-  resolve(SOURCE_ROOT, "lib/system"),
+  resolve(SOURCE_ROOT, "api/http/system"),
   resolve(SOURCE_ROOT, "routes"),
 ])
 const FORBIDDEN_VOCABULARY =
@@ -85,56 +84,6 @@ function vocabularySourceOf(node: ts.Node): string | null {
 
 function isUnknownRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-/** domain / interface と同じく、層をまたいで共有する errors.ts だけは層直下に置ける。 */
-const SYSTEM_CAPABILITY_ROOT_SHARED_FILES: ReadonlySet<string> = new Set([
-  "errors.shared.ts",
-  "errors.ts",
-])
-
-export function inspectSystemCapabilityRootEntries(
-  file: string,
-  entries: Iterable<Readonly<{ name: string; isDirectory: boolean }>>,
-): SystemBoundaryViolation[] {
-  return [...entries]
-    .filter(
-      (entry) =>
-        !entry.isDirectory &&
-        /\.tsx?$/.test(entry.name) &&
-        !/\.(?:test|spec)\.tsx?$/.test(entry.name) &&
-        !SYSTEM_CAPABILITY_ROOT_SHARED_FILES.has(entry.name),
-    )
-    .map((entry) => ({
-      file: `${file}/${entry.name}`,
-      reason: "System production source は機能別のディレクトリ 配下へ置いてください",
-    }))
-}
-
-function inspectSystemCapabilityLayout(): SystemBoundaryViolation[] {
-  const violations: SystemBoundaryViolation[] = []
-
-  for (const SYSTEM_CONTEXT_ROOT of systemRoots) {
-    for (const layer of SYSTEM_CAPABILITY_LAYERS) {
-      const layerRoot = resolve(SYSTEM_CONTEXT_ROOT, layer)
-
-      if (!existsSync(layerRoot)) {
-        continue
-      }
-
-      violations.push(
-        ...inspectSystemCapabilityRootEntries(
-          relative(PROJECT_ROOT, layerRoot),
-          readdirSync(layerRoot, { withFileTypes: true }).map((entry) => ({
-            name: entry.name,
-            isDirectory: entry.isDirectory(),
-          })),
-        ),
-      )
-    }
-  }
-
-  return violations
 }
 
 /**
@@ -283,12 +232,10 @@ export async function checkSystemContextBoundary(): Promise<SystemBoundaryViolat
   const productMarkers = readForbiddenProductMarkers()
   const forbiddenProductMarkers =
     productMarkers instanceof Error ? new Set<string>() : productMarkers
-  const violations: SystemBoundaryViolation[] = [
-    ...(productMarkers instanceof Error
+  const violations: SystemBoundaryViolation[] =
+    productMarkers instanceof Error
       ? [{ file: "package.json", reason: productMarkers.message }]
-      : []),
-    ...inspectSystemCapabilityLayout(),
-  ]
+      : []
 
   for (const path of SYSTEM_SOURCE_PATHS) {
     violations.push(

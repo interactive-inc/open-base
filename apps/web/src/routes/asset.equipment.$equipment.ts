@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { IsFacilityReferencedByBookings } from "@open-base/core/asset/booking/interface/queries/is-facility-referenced-by-bookings"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"

@@ -2,8 +2,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SystemAuditAppendInvariantAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-append-invariant.adapter"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
+import { SystemAuditAppendInvariantAdapter } from "@open-base/core/system/audit/infrastructure/adapters/system-audit-append-invariant.adapter"
 import {
   DENIED_AUDIT_WINDOW_MILLISECONDS,
   DENIED_AUDIT_LIMIT_PER_WINDOW,

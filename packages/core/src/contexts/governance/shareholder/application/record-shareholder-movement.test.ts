@@ -3,7 +3,7 @@ import { repositoryFake, unitContext } from "@open-base/core/lib/database/contex
 import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 import { ShareClassRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/share-class.repository"
 import { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
-import { type ShareholderMovementCommand } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
+import { type ShareholderMovementValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-movement.value"
 import { expect, test } from "vitest"
 import { RecordShareholderMovement } from "@open-base/core/governance/shareholder/application/record-shareholder-movement"
 import type { ShareholderMovementEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder-movement.entity"
@@ -19,8 +19,8 @@ import {
 function fake(
   register: ReturnType<typeof registerOf>,
   state: {
-    replay?: { snapshot: ShareholderMovementCommand; revision: number }
-    existing?: ShareholderMovementCommand
+    replay?: { snapshot: ShareholderMovementValue; revision: number }
+    existing?: ShareholderMovementValue
   } = {},
 ) {
   const saved: ShareholderMovementEntity[] = []

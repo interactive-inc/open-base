@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ShareholderChangeValue } from "@open-base/core/governance/shareholder/domain/values/shareholder-change.value"
+import { shareholderInputSchema } from "@/api/http/governance/shareholder-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -41,7 +41,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と株主名簿の参照と変更の権限を検査し、記載の版を、氏名か名称と住所を受け取ったまま、区分を変えず、有効日を前の版より前にせずに足し、社外の人物や従業員とは結び付けない
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ShareholderChangeValue.schema),
+  zValidator("json", shareholderInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

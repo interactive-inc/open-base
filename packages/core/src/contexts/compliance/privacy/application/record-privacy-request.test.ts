@@ -7,7 +7,7 @@ import {
   unitContext,
 } from "@open-base/core/lib/database/context.test-support"
 import { PrivacyRequestRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-request.repository"
-import { type PrivacyRequestChange } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+import { type PrivacyRequestValue } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import type { PrivacyVerificationState } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
 import { expect, test } from "vitest"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
@@ -23,7 +23,7 @@ import {
 } from "@open-base/core/compliance/privacy/test/privacy.test-support"
 
 type PrivacyRequestState = Readonly<{
-  request: PrivacyRequestChange
+  request: Readonly<PrivacyRequestValue>
   revision: number
   recordedAt: string
   actorAccountId: string
@@ -41,7 +41,7 @@ const execution = {
 function fake(
   input: {
     state?: PrivacyRequestState
-    replay?: { snapshot: PrivacyRequestChange; revision: number }
+    replay?: { snapshot: Readonly<PrivacyRequestValue>; revision: number }
     known?: boolean
     refusal?: ConflictError | UnavailableError
   } = {},

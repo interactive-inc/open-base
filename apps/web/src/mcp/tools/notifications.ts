@@ -7,7 +7,7 @@ import { companyNotificationKindSchema } from "@/api/http/notifications/notifica
 import {
   notificationKindSchema,
   notificationSourceReferenceSchema,
-} from "@open-base/core/system/notification/lib/notifications/notification-reference"
+} from "@open-base/core/system/notification/lib/notification-reference"
 
 const notificationId = z
   .string()

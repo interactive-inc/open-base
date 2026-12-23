@@ -1,11 +1,13 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { ClientProjectEntity } from "@open-base/core/work/project/domain/entities/client-project.entity"
-import type { ClientProjectChange } from "@open-base/core/work/project/domain/values/client-project-change.value"
-import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
+import {
+  ClientProjectRepository,
+  type ClientProjectSnapshot,
+} from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 
 type Props = Readonly<{
-  command: ClientProjectChange
+  command: ClientProjectSnapshot
   key: string
 }>
 

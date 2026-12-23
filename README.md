@@ -8,14 +8,14 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 - `packages/core` に各contextの業務ルール、操作、Drizzleのスキーマと永続化処理、D1のmigrationをまとめています。npmで配布でき、別のWorkersのアプリからも使えます。使い方は `packages/core/README.md` にあります。
 - `apps/web` はHonoでHTTP API、リモートMCP、認証と人の判断に限ったページを提供します。
-- `system`、`company`、`talent`、`attendance`、`external`、`catalog`、`commerce`、`work`、`support`、`compliance`、`asset`、`knowledge`、`app` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/talent/review/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
+- `system`、`company`、`talent`、`attendance`、`external`、`catalog`、`goal`、`commerce`、`work`、`asset`、`accounting`、`support`、`compliance`、`governance`、`safety`、`knowledge`、`app` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/talent/review/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
 - `apps/cli` はサインイン、初期化、アカウントと従業員の管理をするコマンドです。ほかの業務はAPIかMCPを使います。Webのルート型を利用します。
 
 ## 機能を選ぶ
 
 [分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
 
-新規環境では `0052_whistleblowing.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`affiliation` は `person` と `organization`、`contact` は `person`、`organization`、`affiliation`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`budget` と `fixed-asset` は `journal`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。取引先を登録するには、主体にする `organization` か `person` も有効にし、その参照の権限を付けます。
+新規環境では `packages/core/migrations` のマイグレーションを番号順にすべて適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`affiliation` は `person` と `organization`、`contact` は `person`、`organization`、`affiliation`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`budget` と `fixed-asset` は `journal`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。取引先を登録するには、主体にする `organization` か `person` も有効にし、その参照の権限を付けます。
 
 | 業務                                                                      | 機能キー                                           | 主な操作                                                                         |
 | ------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -232,11 +232,11 @@ vp run test
 
 コードを整形するには `vp run format`、lintだけを実行するには `vp run lint` を使います。
 
-スキーマの整合性や制約、移行失敗時のロールバックは、Node.js標準の `node:sqlite` でメモリ上に空のDBを作って検証します。Drizzleを通す処理や一括更新の競合は `*.d1.test.ts` に置き、ローカルD1で検証します。
+試験のDBは `packages/core/migrations` を全て適用した結果の複製です。表の定義の写しは置きません。
+
+スキーマの整合性や制約、移行失敗時のロールバックは、Node.js標準の `node:sqlite` でその複製を開いて検証します。Drizzleを通す処理や一括更新の競合は `*.d1.test.ts` に置き、ローカルD1で検証します。
 
 新規DBにはSystem・Companyと評価contextのテーブル、view、制約、初期カタログを作成します。実データや社員の初期データは投入しません。ローカルD1の受入テストで初期化、認証、雇用、組織、判断資格、承認、通知、監査を検証します。
-
-`apps/web/tests/fixtures/released-migrations` は共有contextの過去のschema変換を検証するための固定fixtureです。業務テーブルの旧DDLも含みますが、実行時のmigrationや配備には使いません。実行時の正本は `packages/core/migrations` だけです。
 
 新規インストール用の基盤であり、他の製品の稼働DBへこのmigrationを適用しないでください。
 

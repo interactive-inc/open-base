@@ -2,7 +2,7 @@ import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
-import { requestControls } from "@/lib/http/request-controls"
+import { requestControls } from "@/lib/request-controls"
 
 type Props = Parameters<VerifyApprovedSubmission["execute"]>[0]
 

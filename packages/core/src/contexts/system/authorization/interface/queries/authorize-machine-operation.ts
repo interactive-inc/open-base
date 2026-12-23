@@ -2,10 +2,10 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { ReadAccessTokenState } from "@open-base/core/system/identity/interface/queries/read-access-token-state"
-import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
-import { roleBindingResourceSchema } from "@open-base/core/system/authorization/lib/access/role-binding"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-authorization.adapter"
+import { roleBindingResourceSchema } from "@open-base/core/system/authorization/lib/role-binding"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
 export type SystemMachineOperationActor = Readonly<{
   accountId: AccountId

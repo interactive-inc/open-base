@@ -2,10 +2,10 @@
 import { CompanyProfileChangeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/company-profile-change.repository"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
-import { CreateCompanyProfile } from "@open-base/core/company/workforce/application/profile/create-company-profile"
-import { DeleteCompanyProfile } from "@open-base/core/company/workforce/application/profile/delete-company-profile"
-import { UpdateCompanyProfile } from "@open-base/core/company/workforce/application/profile/update-company-profile"
+import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
+import { CreateCompanyProfile } from "@open-base/core/company/workforce/application/create-company-profile"
+import { DeleteCompanyProfile } from "@open-base/core/company/workforce/application/delete-company-profile"
+import { UpdateCompanyProfile } from "@open-base/core/company/workforce/application/update-company-profile"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -28,9 +28,9 @@ import {
   CompanyResourceOrganizationMismatchError,
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization service

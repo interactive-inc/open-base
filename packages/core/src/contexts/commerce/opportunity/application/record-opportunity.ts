@@ -4,6 +4,7 @@ import type { OpportunityRepository } from "@open-base/core/commerce/opportunity
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
+import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
 
 type Deps = Readonly<{
   opportunityRepository: OpportunityRepository
@@ -37,11 +38,15 @@ export class RecordOpportunity {
   }
 
   async execute(props: Props) {
-    const change = { ...omitKeys(props, ["key", "today"]), amount_yen: props.amount_yen ?? null }
+    const change = new OpportunityChangeValue({
+      ...omitKeys(props, ["key", "today"]),
+      amount_yen: props.amount_yen ?? null,
+    })
+
     const loaded = await this.deps.opportunityRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return OpportunityEntity.isSame(loaded.replay, change)
+      return OpportunityEntity.isSame(new OpportunityChangeValue(loaded.replay), change)
         ? { id: loaded.replay.id, revision: loaded.replay.expected_revision + 1 }
         : new ConflictError("idempotency_key_reused")
     }

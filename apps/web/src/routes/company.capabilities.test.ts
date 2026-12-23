@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest"
-import { COMPANY_CORE_CAPABILITIES } from "@/lib/company/capabilities/company-capabilities"
 import { Hono } from "hono"
 import { hc } from "hono/client"
 import { GET } from "./company.capabilities"
@@ -18,7 +17,31 @@ describe("GET /company/capabilities", () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
       apiVersion: "company/v1",
-      capabilities: COMPANY_CORE_CAPABILITIES,
+      capabilities: [
+        "account-employee-link",
+        "authority-scope",
+        "collective-body",
+        "collective-body-membership",
+        "company-profile",
+        "employee",
+        "employment",
+        "grade",
+        "grade-assignment",
+        "job",
+        "legal-entity",
+        "organization",
+        "organizational-office",
+        "organizational-authority",
+        "office-assignment",
+        "officer",
+        "person",
+        "personnel-action",
+        "position",
+        "responsibility",
+        "responsibility-assignment",
+        "site",
+        "workplace",
+      ],
     })
   })
 })

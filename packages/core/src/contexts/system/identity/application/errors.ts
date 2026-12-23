@@ -38,151 +38,15 @@ export class ApplicationError extends Error {
   }
 }
 
-export class ApplicationBadGatewayError extends ApplicationError {
-  constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
-    super(502, input, options)
-  }
-}
-
 export class ApplicationBadRequestError extends ApplicationError {
   constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
     super(400, input, options)
   }
 }
 
-export class ApplicationConflictError extends ApplicationError {
-  constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
-    super(409, input, options)
-  }
-}
-
-export class ApplicationForbiddenError extends ApplicationError {
-  constructor(
-    input: ApplicationErrorBody = {
-      error: "forbidden",
-      message: "この操作を行う権限がありません。",
-    },
-    options?: ApplicationErrorOptions,
-  ) {
-    super(403, input, options)
-  }
-}
-
-export class ApplicationInternalError extends ApplicationError {
+class ApplicationInternalError extends ApplicationError {
   constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
     super(500, input, options)
-  }
-}
-
-export class ApplicationLockedError extends ApplicationError {
-  constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
-    super(423, input, options)
-  }
-}
-
-export class ApplicationNotFoundError extends ApplicationError {
-  constructor(
-    input: ApplicationErrorBody = {
-      error: "not_found",
-      message: "対象のデータが見つかりません。削除または更新された可能性があります。",
-    },
-    options?: ApplicationErrorOptions,
-  ) {
-    super(404, input, options)
-  }
-}
-
-export class ApplicationPayloadTooLargeError extends ApplicationError {
-  constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
-    super(413, input, options)
-  }
-}
-
-export class ApplicationServiceUnavailableError extends ApplicationError {
-  constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
-    super(503, input, options)
-  }
-}
-
-export class ApplicationTooManyRequestsError extends ApplicationError {
-  constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
-    super(429, input, options)
-  }
-}
-
-export class ApplicationUnauthorizedError extends ApplicationError {
-  constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
-    super(401, input, options)
-  }
-}
-
-export class ApplicationUnprocessableEntityError extends ApplicationError {
-  constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
-    super(422, input, options)
-  }
-}
-
-export class ApplicationUnsupportedMediaTypeError extends ApplicationError {
-  constructor(input: ApplicationErrorBody, options?: ApplicationErrorOptions) {
-    super(415, input, options)
-  }
-}
-
-export class IamAccountNotFoundApplicationError extends ApplicationNotFoundError {
-  constructor(cause?: unknown) {
-    super(
-      {
-        error: "account.not_found",
-        message: "対象のアカウントが見つかりません。画面を更新してください。",
-        item: null,
-      },
-      { cause },
-    )
-  }
-}
-
-export class IamAssignmentNotFoundApplicationError extends ApplicationNotFoundError {
-  constructor(cause?: unknown) {
-    super(
-      {
-        error: "iam.assignment_not_found",
-        message: "対象のロール割当が見つかりません。画面を更新してください。",
-      },
-      { cause },
-    )
-  }
-}
-
-export class IamRoleNotFoundApplicationError extends ApplicationNotFoundError {
-  constructor(cause?: unknown) {
-    super(
-      {
-        error: "iam.role_not_found",
-        message: "対象のロールが見つかりません。ロールを選び直してください。",
-        item: null,
-      },
-      { cause },
-    )
-  }
-}
-
-export class InvalidIamAssignmentApplicationError extends ApplicationBadRequestError {
-  constructor(
-    error: string,
-    message: string,
-    cause?: unknown,
-    details: Readonly<Record<string, unknown>> = {},
-  ) {
-    super({ ...details, error, message, item: null }, { cause })
-  }
-}
-
-export class JwtSecretMissingApplicationError extends ApplicationInternalError {
-  constructor() {
-    super({
-      error: "jwt_secret_missing",
-      message: "ログイン機能の設定に問題があります。管理者にお問い合わせください。",
-    })
   }
 }
 

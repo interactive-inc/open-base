@@ -8,13 +8,14 @@ import {
   announcementAcknowledgments,
   announcementReminders,
   announcementRevisions,
-} from "@open-base/core/database/schema/knowledge/announcement/announcements"
+} from "@open-base/core/database/schema/knowledge/announcement"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import {
-  AnnouncementChangeValue,
-  type AnnouncementRecipient,
-} from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
+
+/** 知らせた相手の並びとして保存した形。 */
+const recipientsSchema = z.array(
+  z.strictObject({ employee_id: z.uuid(), account_id: z.uuid().nullable() }),
+)
 
 type AnnouncementReminder = Readonly<{
   id: string
@@ -22,7 +23,7 @@ type AnnouncementReminder = Readonly<{
   revision: number
   reason: string | null
   sent_at: string
-  recipients: readonly AnnouncementRecipient[]
+  recipients: Readonly<z.infer<typeof recipientsSchema>>
 }>
 
 type Row = Readonly<{
@@ -51,9 +52,7 @@ const toReminder = (row: Row): AnnouncementReminder => ({
   revision: row.content_revision,
   reason: row.reason,
   sent_at: row.sent_at,
-  recipients: z
-    .array(AnnouncementChangeValue.announcementRecipientSchema)
-    .parse(JSON.parse(row.recipients_json)),
+  recipients: recipientsSchema.parse(JSON.parse(row.recipients_json)),
 })
 
 /** 未確認の人に知らせた記録。誰が、どの版について、誰に、なぜ知らせたかを追記する。 */

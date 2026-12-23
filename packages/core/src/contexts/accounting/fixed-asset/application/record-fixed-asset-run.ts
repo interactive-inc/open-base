@@ -4,11 +4,11 @@ import type { FixedAssetRunRepository } from "@open-base/core/accounting/fixed-a
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ReadJournalDateClosure } from "@open-base/core/accounting/journal/interface/queries/read-journal-date-closure"
-import { summaryOf } from "@open-base/core/accounting/fixed-asset/lib/runs/utils"
+import { summaryOf } from "@open-base/core/accounting/fixed-asset/lib/utils"
 import { FixedAssetRunChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-run-change.value"
 import { FixedAssetJournal } from "@open-base/core/accounting/fixed-asset/domain/services/fixed-asset-journal.service"
 import { FixedAssetRunEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
+import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
 
 type Deps = Readonly<{
   fixedAssetRunRepository: FixedAssetRunRepository

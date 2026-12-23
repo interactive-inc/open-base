@@ -1,12 +1,12 @@
-import { SystemWorkChangeValue } from "@open-base/core/work/task/domain/values/work/system-work-change.value"
-import { DeclineSystemWorkHandover } from "@open-base/core/work/task/application/work/decline-system-work-handover"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
-import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
-import { systemWorkCommandResponseSchema } from "@/lib/task/http/work-item-response-schemas"
-import { SystemWorkItemHttpError } from "@/lib/task/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { taskHandoverAnswerInputSchema } from "@/api/http/work/task-input"
+import { DeclineSystemWorkHandover } from "@open-base/core/work/task/application/decline-system-work-handover"
+import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
+import { systemWorkCommandResponseSchema } from "@/api/http/work/work-item-response-schemas"
+import { SystemWorkItemHttpError } from "@/api/http/work/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -16,10 +16,7 @@ export const POST = systemFactory.createHandlers(
   zValidator("param", z.object({ task: z.uuid() })),
   requireSystemStepUp,
   zValidator("header", z.object({ "x-system-step-up": z.string().regex(/^[0-9a-f]{64}$/) })),
-  zValidator(
-    "json",
-    SystemWorkChangeValue.declineSystemWorkHandoverSchema.omit({ kind: true, id: true }),
-  ),
+  zValidator("json", taskHandoverAnswerInputSchema),
   async (context) => {
     context.header("Cache-Control", "no-store")
     const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)

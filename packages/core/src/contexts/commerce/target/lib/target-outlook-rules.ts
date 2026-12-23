@@ -7,6 +7,11 @@ const id = z.uuid()
 
 const revision = z.number().int().min(1).max(2147483647)
 
+/** 円の整数。浮動小数点の端数を持たない。 */
+const yen = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+
+const rate = z.number().int().min(0).max(100)
+
 const count = z.number().int().nonnegative()
 
 /**
@@ -19,19 +24,19 @@ const schema = z.strictObject({
     revision: revision,
     starts_on: z.iso.date(),
     ends_on: z.iso.date(),
-    amount_yen: TargetChangeValue.yenSchema,
+    amount_yen: yen,
   }),
   probability: z.strictObject({
     id: id,
     revision: revision,
-    rates: TargetChangeValue.ratesSchema,
+    rates: z.strictObject({ lead: rate, qualified: rate, negotiating: rate }),
   }),
   /** 商談と受注を読んだ時刻と、その会社の日付。 */
   as_of: z.iso.datetime(),
   as_of_date: z.iso.date(),
   forecast: z.strictObject({
     /** 各商談の重み付けした額の合計。 */
-    total_yen: TargetChangeValue.yenSchema,
+    total_yen: yen,
     /** 金額の無い商談の数。見込みには0円で数える。 */
     unpriced_count: count,
     /** 確定した受注を持つため見込みから外した商談の数。実績で数える。 */
@@ -42,15 +47,15 @@ const schema = z.strictObject({
         opportunity_revision: revision,
         stage: z.enum(TargetChangeValue.FORECAST_STAGES),
         expected_close_on: z.iso.date(),
-        amount_yen: TargetChangeValue.yenSchema.nullable(),
-        rate: z.number().int().min(0).max(100),
-        weighted_yen: TargetChangeValue.yenSchema,
+        amount_yen: yen.nullable(),
+        rate,
+        weighted_yen: yen,
       }),
     ),
   }),
   actual: z.strictObject({
     /** 期間に確定した円の受注の合意した総額の合計。 */
-    total_yen: TargetChangeValue.yenSchema,
+    total_yen: yen,
     /** 期間に確定した円以外の受注の数。実績に数えない。 */
     other_currency_count: count,
     orders: z.array(
@@ -59,12 +64,12 @@ const schema = z.strictObject({
         order_revision: z.literal(1),
         opportunity_id: id,
         confirmed_on: z.iso.date(),
-        total_yen: TargetChangeValue.yenSchema,
+        total_yen: yen,
       }),
     ),
   }),
   /** 実績と見込みの合計。 */
-  projected_yen: TargetChangeValue.yenSchema,
+  projected_yen: yen,
   /** 目標から実績と見込みの合計を引いた額。負なら目標を上回る見通し。 */
   gap_yen: z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER),
 })

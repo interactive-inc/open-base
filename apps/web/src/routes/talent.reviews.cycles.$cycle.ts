@@ -1,14 +1,14 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
 import { HTTPException } from "hono/http-exception"
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
-import { reviewContext } from "@/lib/review/http/review-context"
-import { cycleParams } from "@/lib/review/http/review-input.schema"
+import { reviewContext } from "@/api/http/talent/review-context"
+import { cycleParams } from "@/api/http/talent/review-input.schema"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
-import { procedureKeySchema } from "@open-base/core/system/workflow/lib/cases/procedure-key"
+import { procedureKeySchema } from "@open-base/core/system/workflow/lib/procedure-key"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 
 // @authorization permission - 現在の閲覧権限と在籍を確認し、固定した承認規程を開示する

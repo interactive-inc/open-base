@@ -1,4 +1,4 @@
-import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering/ordering-input-rules"
+import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering-input-rules"
 import { purchaseFields } from "@open-base/core/commerce/purchase/lib/purchase-fields"
 import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 import { z } from "zod"

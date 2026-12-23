@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { CompanyAuthoritySnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot.adapter"
+import { CompanyAuthoritySnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-authority-snapshot.adapter"
 import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
 type Props = Readonly<{
   approvalTask?: SystemTaskApprovalTarget

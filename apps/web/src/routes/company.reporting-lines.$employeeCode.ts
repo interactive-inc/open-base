@@ -1,6 +1,5 @@
-import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
-import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
-import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
+import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
+import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/read-company-snapshot-employees.adapter"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import {
   CompanyAuthenticationRequiredError,
@@ -9,9 +8,9 @@ import {
   CompanyQueryInvalidError,
   CompanyReadForbiddenError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
@@ -32,7 +31,7 @@ export const GET = companyFactory.createHandlers(
       throw new CompanyAuthenticationRequiredError()
     }
     if (
-      !canReadCompanyResource(actor, "employee") ||
+      !actor.canReadResource("employee") ||
       !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)
     ) {
       throw new CompanyReadForbiddenError()
@@ -51,11 +50,8 @@ export const GET = companyFactory.createHandlers(
       },
       var: context.var,
     }
-    const readCanonicalOrganizationStateAdapter = new ReadCanonicalOrganizationStateAdapter(
-      companyContext,
-    )
-    const organization =
-      await readCanonicalOrganizationStateAdapter.readCanonicalOrganizationState()
+    const readCanonicalOrganizationState = new ReadCanonicalOrganizationState(companyContext)
+    const organization = await readCanonicalOrganizationState.execute()
     if (organization instanceof Error) {
       throw new CompanyReadUnavailableError(organization)
     }

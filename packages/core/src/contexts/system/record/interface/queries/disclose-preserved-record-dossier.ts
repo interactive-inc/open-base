@@ -1,8 +1,8 @@
-import type { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
-import type { DisclosePreservedRecordDossierPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-dossier-persistence.adapter"
+import type { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/verify-preserved-record-content.adapter"
+import type { DisclosePreservedRecordDossierPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/disclose-preserved-record-dossier-persistence.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/interface/ports/system-context"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { z } from "zod"
@@ -36,7 +36,6 @@ export class DisclosePreservedRecordDossier {
     const verified = await this.verifier.execute({
       options: { env: this.storage },
       record: prepared.record,
-      expectedStatus: "linked",
     })
 
     if (verified instanceof Error) {

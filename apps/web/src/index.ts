@@ -1,4 +1,4 @@
-import { measure } from "@/lib/http/telemetry"
+import { measure } from "@/lib/telemetry"
 import { gateway } from "./worker/gateway"
 import type { Environment } from "./worker/access"
 import { runScheduledAttachmentPurge } from "@/api/scheduled/run-attachment-purge"
@@ -8,13 +8,13 @@ import {
   executeServiceBindingRequest,
   type ServiceBindingRequestInput,
   type ServiceBindingRequestResult,
-} from "@/api/http/service-binding/execute-service-binding-request"
+} from "@/api/http/auth/execute-service-binding-request"
 import { createRuntimeApp } from "@/api/runtime-app"
 import type { Bindings } from "@/bindings"
 import {
   resolveSystemServiceBindingWhoami,
   type SystemServiceBindingWhoamiResult,
-} from "@/lib/system/operations/resolve-system-service-binding-whoami"
+} from "@/api/http/system/resolve-system-service-binding-whoami"
 import { sentryOptions } from "@/api/error-response/sentry-options"
 import { setTag, withSentry } from "@sentry/cloudflare"
 import { WorkerEntrypoint } from "cloudflare:workers"
@@ -87,13 +87,13 @@ export default withSentry(sentryOptions, handler)
 
 async function scheduled(controller: ScheduledController, env: Environment) {
   if (controller.cron === "2-59/5 * * * *") {
-    const { monitorArchive } = await import("./lib/collection/monitor-archive")
+    const { monitorArchive } = await import("./api/http/app/monitor-archive")
     await monitorArchive(env, "verify")
     return
   }
   if (controller.cron === "*/5 * * * *") {
-    const { remindReviews } = await import("./lib/collection/remind-reviews")
-    const { monitorArchive } = await import("./lib/collection/monitor-archive")
+    const { remindReviews } = await import("./api/http/app/remind-reviews")
+    const { monitorArchive } = await import("./api/http/app/monitor-archive")
     await Promise.all([remindReviews(env), monitorArchive(env, "deliver")])
     return
   }

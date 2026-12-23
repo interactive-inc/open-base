@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { PlanPhaseChangeValue } from "@open-base/core/work/plan/domain/values/plan-phase-change.value"
+import { planPhaseInputSchema } from "@/api/http/work/plan-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -38,7 +38,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と工程の管理権限を検査し、案件が締められていないことと、担当者の今日の在籍をCompanyの名簿で照合し、依存の循環をドメインとtriggerの両方で拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", PlanPhaseChangeValue.schema),
+  zValidator("json", planPhaseInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

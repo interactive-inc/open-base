@@ -1,5 +1,5 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
-import type { InventoryMovementCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
+import type { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 import { expect, test } from "vitest"
 import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
 import {
@@ -13,6 +13,9 @@ import {
   transferOf,
   nextId,
 } from "@open-base/core/commerce/inventory/test/inventory.test-support"
+import { InventoryMovementChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
+
+type MovementSnapshot = ReturnType<typeof InventoryMovementRepository.revisionOf>
 
 function expectFailure(
   result: unknown,
@@ -35,8 +38,8 @@ test("在庫を超える出庫と、過去の日付で後の日の在庫を負�
   const { item, main, shop, receipt } = stocked()
   const later = issueOf(main.id, "2027-01-20", [{ item_id: item.id, quantity: 8 }])
   const ledger = ledgerOf({ items: [item], locations: [main, shop], movements: [receipt, later] })
-  const record = (movement: InventoryMovementCommand) =>
-    InventoryMovementEntity.record(movement, ledger)
+  const record = (movement: MovementSnapshot) =>
+    InventoryMovementEntity.record(new InventoryMovementChangeValue(movement), ledger)
   expectFailure(
     record(issueOf(main.id, "2027-01-21", [{ item_id: item.id, quantity: 3 }])),
     ConflictError,
@@ -62,7 +65,9 @@ test("負の在庫を許す品目は、在庫を超える出庫を受け付け�
   const ledger = ledgerOf({ items: [item], locations: [main] })
   expect(
     InventoryMovementEntity.record(
-      issueOf(main.id, "2027-01-05", [{ item_id: item.id, quantity: 1 }]),
+      new InventoryMovementChangeValue(
+        issueOf(main.id, "2027-01-05", [{ item_id: item.id, quantity: 1 }]),
+      ),
       ledger,
     ),
   ).toBeInstanceOf(InventoryMovementEntity)
@@ -72,7 +77,9 @@ test("移動は出す置き場の減と入れる置き場の増に分け、出�
   const { item, main, shop, receipt } = stocked()
   const ledger = ledgerOf({ items: [item], locations: [main, shop], movements: [receipt] })
   const moved = InventoryMovementEntity.record(
-    transferOf(main.id, shop.id, "2027-01-11", [{ item_id: item.id, quantity: 4 }]),
+    new InventoryMovementChangeValue(
+      transferOf(main.id, shop.id, "2027-01-11", [{ item_id: item.id, quantity: 4 }]),
+    ),
     ledger,
   )
   expect(moved).toBeInstanceOf(InventoryMovementEntity)
@@ -85,7 +92,9 @@ test("移動は出す置き場の減と入れる置き場の増に分け、出�
   ])
   expectFailure(
     InventoryMovementEntity.record(
-      transferOf(shop.id, main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
+      new InventoryMovementChangeValue(
+        transferOf(shop.id, main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
+      ),
       ledger,
     ),
     ConflictError,
@@ -93,7 +102,9 @@ test("移動は出す置き場の減と入れる置き場の増に分け、出�
   )
   expect(() =>
     InventoryMovementEntity.record(
-      transferOf(main.id, main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
+      new InventoryMovementChangeValue(
+        transferOf(main.id, main.id, "2027-01-11", [{ item_id: item.id, quantity: 1 }]),
+      ),
       ledger,
     ),
   ).toThrow()
@@ -114,8 +125,8 @@ test("未来の日付、知らない品目、単位の違い、閉鎖した置�
     effective_on: "2027-03-01",
   }
   const ledger = ledgerOf({ items: [item, ended], locations: [main, shop, closed] })
-  const record = (movement: InventoryMovementCommand) =>
-    InventoryMovementEntity.record(movement, ledger)
+  const record = (movement: MovementSnapshot) =>
+    InventoryMovementEntity.record(new InventoryMovementChangeValue(movement), ledger)
   expectFailure(
     record(receiptOf(main.id, "2027-04-11", [{ item_id: item.id, quantity: 1 }])),
     ConflictError,
@@ -169,8 +180,8 @@ test("確定した棚卸が数えた日までの増減は締め、後の日と�
     stocktakes: [counted, fixed],
     movements: [receipt],
   })
-  const record = (movement: InventoryMovementCommand) =>
-    InventoryMovementEntity.record(movement, ledger)
+  const record = (movement: MovementSnapshot) =>
+    InventoryMovementEntity.record(new InventoryMovementChangeValue(movement), ledger)
   expectFailure(
     record(receiptOf(main.id, "2027-01-31", [{ item_id: item.id, quantity: 1 }])),
     ConflictError,
@@ -193,10 +204,16 @@ test("棚卸の差異の調整は人やAIが直接記録できない", () => {
   const { item, main, receipt } = stocked()
   const ledger = ledgerOf({ items: [item], locations: [main], movements: [receipt] })
   const damage = adjustmentOf(main.id, "2027-01-12", [{ item_id: item.id, quantity: -2 }])
-  expect(InventoryMovementEntity.record(damage, ledger)).toBeInstanceOf(InventoryMovementEntity)
+  expect(
+    InventoryMovementEntity.record(new InventoryMovementChangeValue(damage), ledger),
+  ).toBeInstanceOf(InventoryMovementEntity)
   expectFailure(
     InventoryMovementEntity.record(
-      { ...damage, cause: "count_difference", stocktake: { id: nextId(), revision: 2 } },
+      new InventoryMovementChangeValue({
+        ...damage,
+        cause: "count_difference",
+        stocktake: { id: nextId(), revision: 2 },
+      }),
       ledger,
     ),
     ConflictError,

@@ -5,10 +5,7 @@ const webSource = resolve(import.meta.dirname, "src")
 
 export default defineConfig({
   resolve: {
-    alias: [
-      { find: "@system/test", replacement: resolve(import.meta.dirname, "src/lib/system/test") },
-      { find: "@tests", replacement: resolve(import.meta.dirname, "tests") },
-    ],
+    alias: [{ find: "@tests", replacement: resolve(import.meta.dirname, "tests") }],
   },
   plugins: [
     {
@@ -26,7 +23,7 @@ export default defineConfig({
   ],
   test: {
     include: [
-      "src/**/*.test.ts",
+      "{src,tests}/**/*.test.ts",
       "../../packages/core/src/**/*.test.ts",
       "../../scripts/web/**/*.test.ts",
     ],

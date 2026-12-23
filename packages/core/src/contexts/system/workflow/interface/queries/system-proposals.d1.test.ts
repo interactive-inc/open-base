@@ -1,9 +1,8 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { expect, test } from "vitest"
 
 const caseId = "4f1c2d3e-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
@@ -15,17 +14,7 @@ const at = new Date("2035-01-01T00:00:00Z")
 
 /** 候補 count 人のうち最後の 1 人が、判断する人へ委任している案件を作る。 */
 async function fixture(count: number) {
-  const schema = [
-    "system-core.sql",
-    "system-integration.sql",
-    "system-principal.sql",
-    "system-workflow.sql",
-    "system-procedure.sql",
-    "system-procedure-delegation.sql",
-  ]
-    .map((name) => readSchemaSql(`${name}`))
-    .join("\n")
-  const db = await createLocalD1Database({ schema })
+  const db = await createLocalD1Database()
   const delegator = zAccountId.parse(crypto.randomUUID())
   const candidates = [
     ...Array.from({ length: count - 1 }, () => zAccountId.parse(crypto.randomUUID())),

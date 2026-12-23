@@ -1,7 +1,7 @@
 import { activityFields } from "@open-base/core/commerce/activity/lib/activity-fields"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { activityCatalogRevisions } from "@open-base/core/database/schema/commerce/activity/activities"
+import { activityCatalogRevisions } from "@open-base/core/database/schema/commerce/activity"
 import { z } from "zod"
 import { ActivityEntity } from "@open-base/core/commerce/activity/domain/entities/activity.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"

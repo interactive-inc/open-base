@@ -3,7 +3,7 @@ import { InvalidOrganizationPeriodProjectionError } from "@open-base/core/compan
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+} from "@open-base/core/company/organization/lib/workforce-schedule-periods"
 import {
   type OrgAssignmentType,
   orgAssignmentTypes,

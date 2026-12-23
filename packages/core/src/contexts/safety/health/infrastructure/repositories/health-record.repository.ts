@@ -7,7 +7,7 @@ import {
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
-import { healthRecordRevisions as records } from "@open-base/core/database/schema/safety/health/health"
+import { healthRecordRevisions as records } from "@open-base/core/database/schema/safety/health"
 import type {
   HealthRecordEntity,
   HealthRecordState,

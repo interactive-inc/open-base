@@ -1,11 +1,11 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, vi, test } from "vitest"
-import { UpdateOrganizationProfile } from "@open-base/core/company/organization/application/organization/update-organization-profile"
+import { UpdateOrganizationProfile } from "@open-base/core/company/organization/application/update-organization-profile"
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-profile-change.repository"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("別organizationへのプロフィール変更を保存前に拒否する", async () => {

@@ -6,7 +6,7 @@ import {
   personHeads as heads,
   personRegistrationReceipts as receipts,
   personRevisions as people,
-} from "@open-base/core/database/schema/external/person/people"
+} from "@open-base/core/database/schema/external/person"
 import { PersonRegistrationEntity } from "@open-base/core/external/person/domain/entities/person-registration.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"

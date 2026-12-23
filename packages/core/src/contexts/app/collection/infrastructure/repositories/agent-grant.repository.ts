@@ -1,13 +1,13 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AgentGrantEntity } from "@open-base/core/app/collection/domain/entities/agent-grant.entity"
 import { grantFields } from "@open-base/core/app/collection/lib/grant-fields"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import {
   collectionAgentGrants,
   collectionAgentRevocations,
   collectionFields,
   collectionPublications,
-} from "@open-base/core/database/schema/app/collection/collections"
+} from "@open-base/core/database/schema/app/collection"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 

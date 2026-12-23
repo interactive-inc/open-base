@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
-import { shareholderLinkRevisions as links } from "@open-base/core/database/schema/governance/shareholder/shareholders"
+import { shareholderLinkRevisions as links } from "@open-base/core/database/schema/governance/shareholder"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 探す相手。社外の人物か組織。 */

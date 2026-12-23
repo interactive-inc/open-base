@@ -2,9 +2,9 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
 import { segment } from "@/mcp/lib/segment"
-import { positiveIntText } from "@/lib/http/validate-int-param"
+import { positiveIntText } from "@/lib/validate-int-param"
 import { intentNote, outputPath } from "@/mcp/lib/tool-inputs"
-import { preservedRecordSearchSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
+import { preservedRecordSearchSchema } from "@open-base/core/system/record/lib/record-preservation-input"
 
 const search = preservedRecordSearchSchema.shape
 const purpose = z.string().trim().min(1).max(255).describe("Why you read it; recorded in audit")

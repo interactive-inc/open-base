@@ -2,7 +2,13 @@ import { expect, test } from "vitest"
 import { ContactChangeValue } from "@open-base/core/external/contact/domain/values/contact-change.value"
 import { contactOf, eventOn } from "@open-base/core/external/contact/test/contact.test-support"
 
-const valid = (value: unknown) => ContactChangeValue.schema.safeParse(value).success
+const valid = (value: unknown) => {
+  try {
+    return Reflect.construct(ContactChangeValue, [value]) instanceof ContactChangeValue
+  } catch {
+    return false
+  }
+}
 
 test("連絡先は手段を一つだけ持ち、持ち主は人物、所属、組織、部署のどれか一つにする", () => {
   expect(valid(contactOf())).toBe(true)

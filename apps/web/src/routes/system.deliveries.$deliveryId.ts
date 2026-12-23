@@ -1,22 +1,24 @@
-import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
-import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
-import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
-import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
+import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/system-delivery.repository"
+import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-principal.repository"
+import { authorizeSystemOperation } from "@/api/http/system/authorize-system-operation"
 import {
   SystemDeliveryConflictError,
   SystemDeliveryNotFoundError,
   SystemDeliveryUnavailableError,
   SystemForbiddenError,
-} from "@/lib/system/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { transitionSystemDelivery } from "@/lib/system/operations/transition-system-delivery"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { systemDeliveryResponse } from "@/lib/system/responses/system-delivery-response"
+} from "@/api/http/system/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { ClaimSystemDelivery } from "@open-base/core/system/delivery/application/claim-system-delivery"
+import { HeartbeatSystemDelivery } from "@open-base/core/system/delivery/application/heartbeat-system-delivery"
+import { SucceedSystemDelivery } from "@open-base/core/system/delivery/application/succeed-system-delivery"
+import { FailSystemDelivery } from "@open-base/core/system/delivery/application/fail-system-delivery"
+import { RecoverSystemDelivery } from "@open-base/core/system/delivery/application/recover-system-delivery"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
+import { systemFactory } from "@/api/http/system/system-factory"
+import { systemDeliveryResponse } from "@/api/http/system/system-delivery-response"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -55,23 +57,6 @@ const body = z.discriminatedUnion("action", [
   z.object({ kind: z.enum(["job", "outbox"]), action: z.literal("recover") }).strict(),
 ])
 
-const systemDeliveryAuditActions = Object.freeze({
-  job: Object.freeze({
-    claim: SYSTEM_AUDIT_ACTIONS.systemJobClaim,
-    heartbeat: SYSTEM_AUDIT_ACTIONS.systemJobHeartbeat,
-    succeed: SYSTEM_AUDIT_ACTIONS.systemJobSucceed,
-    fail: SYSTEM_AUDIT_ACTIONS.systemJobFail,
-    recover: SYSTEM_AUDIT_ACTIONS.systemJobRecover,
-  }),
-  outbox: Object.freeze({
-    claim: SYSTEM_AUDIT_ACTIONS.systemOutboxClaim,
-    heartbeat: SYSTEM_AUDIT_ACTIONS.systemOutboxHeartbeat,
-    succeed: SYSTEM_AUDIT_ACTIONS.systemOutboxSucceed,
-    fail: SYSTEM_AUDIT_ACTIONS.systemOutboxFail,
-    recover: SYSTEM_AUDIT_ACTIONS.systemOutboxRecover,
-  }),
-})
-
 // @authorization permission batch:execute - 機械Principalのlease tokenでjob・outboxを単調遷移する
 export const PATCH = systemFactory.createHandlers(
   authenticateSystemAccessToken,
@@ -103,82 +88,79 @@ export const PATCH = systemFactory.createHandlers(
         throw new SystemForbiddenError()
       }
     }
-    const repository = new SystemDeliveryRepository(context)
-    const current = await repository.find(input.kind, context.req.valid("param").deliveryId)
-    if (current instanceof Error) {
-      throw new SystemDeliveryUnavailableError(current)
-    }
-    if (current === null) {
-      throw new SystemDeliveryNotFoundError()
-    }
-    if (current.handlerKey !== null) {
-      throw new SystemForbiddenError()
-    }
-    const material = new SystemPrincipalSecretService()
-    const rawLeaseToken = input.action === "claim" ? material.generateRawSecret() : null
-    if (rawLeaseToken instanceof Error) {
-      throw new SystemDeliveryUnavailableError(rawLeaseToken)
-    }
-    const rawToken =
-      input.action === "claim"
-        ? rawLeaseToken
-        : input.action === "recover"
-          ? null
-          : input.lease_token
-    const leaseTokenHash = rawToken === null ? null : await material.hashRawSecret(rawToken)
-    if (leaseTokenHash instanceof Error) {
-      throw new SystemDeliveryUnavailableError(leaseTokenHash)
-    }
-
-    const next = transitionSystemDelivery({
-      current,
-      input,
+    const result = await changeDelivery(context, {
+      id: context.req.valid("param").deliveryId,
+      body: input,
       accountId: accountId.data,
-      leaseTokenHash,
       now,
     })
-    if (next instanceof Error) {
+    if (result instanceof NotFoundError) {
+      throw new SystemDeliveryNotFoundError()
+    }
+    if (result instanceof ForbiddenError) {
+      throw new SystemForbiddenError()
+    }
+    if (result instanceof ConflictError) {
       throw new SystemDeliveryConflictError()
     }
-    const before = StableSystemAuditJsonValue.create(systemDeliveryResponse(current))
-    const after = StableSystemAuditJsonValue.create(systemDeliveryResponse(next))
-    if (before === null || after === null || before instanceof Error || after instanceof Error) {
-      throw new SystemDeliveryUnavailableError(
-        before === null || before instanceof Error ? before : after,
-      )
-    }
-    const event = createAuditEvent(context.var.uuid(), {
-      actorAccountId: accountId.data,
-      action: systemDeliveryAuditActions[input.kind][input.action],
-      targetType: input.kind === "job" ? "system:job" : "system:outbox_message",
-      targetId: current.id,
-      outcome: "succeeded",
-      reasonCode: input.action === "fail" ? input.error_code : null,
-      authorizationJson: null,
-      beforeJson: before.toString(),
-      afterJson: after.toString(),
-      metadataJson: null,
-      occurredAt: now,
-    })
-    if (event instanceof Error) {
-      throw new SystemDeliveryUnavailableError(event)
-    }
-    const auditRepository = new SystemAuditWriter(context)
-    const auditStatements = auditRepository.prepareAppend(event)
-    const update = await repository.update(current, next, auditStatements)
-    if (update instanceof Error) {
-      throw new SystemDeliveryUnavailableError(update)
-    }
-    if (update === "conflict") {
-      throw new SystemDeliveryConflictError()
+    if (result instanceof Error) {
+      throw new SystemDeliveryUnavailableError(result)
     }
 
     return context.json(
       {
-        delivery: systemDeliveryResponse(next),
-        ...(rawLeaseToken === null ? {} : { lease_token: rawLeaseToken }),
+        delivery: systemDeliveryResponse(result.delivery),
+        ...(result.leaseToken === null ? {} : { lease_token: result.leaseToken }),
       },
       200,
     )
   },
 )
+
+async function changeDelivery(
+  context: Context,
+  props: Readonly<{ id: string; body: z.output<typeof body>; accountId: AccountId; now: Date }>,
+) {
+  const deliveryRepository = new SystemDeliveryRepository(context)
+  const deps = { deliveryRepository, auditWriter: new SystemAuditWriter(context) }
+  const target = {
+    kind: props.body.kind,
+    id: props.id,
+    accountId: props.accountId,
+    now: props.now,
+  }
+  switch (props.body.action) {
+    case "claim": {
+      const claim = new ClaimSystemDelivery(context, deps)
+      return claim.execute({
+        ...target,
+        leaseMilliseconds: props.body.lease_seconds * 1_000,
+      })
+    }
+    case "heartbeat": {
+      const heartbeat = new HeartbeatSystemDelivery(context, deps)
+      return heartbeat.execute({
+        ...target,
+        leaseToken: props.body.lease_token,
+        leaseMilliseconds: props.body.lease_seconds * 1_000,
+      })
+    }
+    case "succeed": {
+      const succeed = new SucceedSystemDelivery(context, deps)
+      return succeed.execute({ ...target, leaseToken: props.body.lease_token })
+    }
+    case "fail": {
+      const fail = new FailSystemDelivery(context, deps)
+      return fail.execute({
+        ...target,
+        leaseToken: props.body.lease_token,
+        errorCode: props.body.error_code,
+        retryAt: new Date(props.body.retry_at),
+      })
+    }
+    case "recover": {
+      const recover = new RecoverSystemDelivery(context, deps)
+      return recover.execute(target)
+    }
+  }
+}

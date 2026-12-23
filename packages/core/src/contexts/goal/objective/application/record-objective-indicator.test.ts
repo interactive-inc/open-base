@@ -2,7 +2,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { ObjectiveIndicatorRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective-indicator.repository"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
-import { type ObjectiveIndicatorCommand } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
+import { type ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { expect, test } from "vitest"
 import { RecordObjectiveIndicator } from "@open-base/core/goal/objective/application/record-objective-indicator"
 import type { ObjectiveIndicatorEntity } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
@@ -27,7 +27,7 @@ const objective: ObjectiveSnapshot = {
   created_by: owner,
   status: "active",
 }
-const command: ObjectiveIndicatorCommand = {
+const command: Readonly<ObjectiveIndicatorValue> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   objective_id: objective.id,

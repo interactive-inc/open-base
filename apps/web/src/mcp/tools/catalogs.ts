@@ -3,24 +3,24 @@ import { segment } from "@/mcp/lib/segment"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
-import { SurveyChangeValue } from "@open-base/core/talent/survey/domain/values/survey-change.value"
-import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
-import { DevelopmentChangeValue } from "@open-base/core/talent/development/domain/values/development-change.value"
-import { ArticleChangeValue } from "@open-base/core/knowledge/document/domain/values/article-change.value"
+import { surveyResponseInputSchema } from "@/api/http/talent/survey-response-input"
+import { surveyInputSchema } from "@/api/http/talent/survey-input"
+import { meetingInputSchema } from "@/api/http/talent/meeting-input"
+import { developmentInputSchema } from "@/api/http/talent/development-input"
+import { documentInputSchema } from "@/api/http/knowledge/document-input"
 import { leaveInputSchema } from "@/api/http/attendance/leave-input"
 import { scheduleInputSchema } from "@/api/http/attendance/schedule-input"
 import { shiftInputSchema } from "@/api/http/attendance/shift-input"
 import { assetInputSchema } from "@/api/http/asset/asset-input"
 import { bookingInputSchema } from "@/api/http/asset/booking-input"
-import { RecognitionChangeValue } from "@open-base/core/talent/recognition/domain/values/recognition-change.value"
+import { recognitionInputSchema } from "@/api/http/talent/recognition-input"
 import { orderInputSchema } from "@/api/http/commerce/order-input"
 import { contractInputSchema } from "@/api/http/commerce/contract-input"
 import { purchaseInputSchema } from "@/api/http/commerce/purchase-input"
 import { quotationInputSchema } from "@/api/http/commerce/quotation-input"
 import { activityFields } from "@open-base/core/commerce/activity/lib/activity-fields"
 import { opportunityInputSchema } from "@/api/http/commerce/opportunity-input"
-import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
+import { counterpartyInputSchema } from "@/api/http/external/counterparty-input"
 import { offeringInputSchema } from "@/api/http/catalog/offering-input"
 
 /** 全ての版ごと消せる台帳と、消せる人と記録。 */
@@ -84,7 +84,7 @@ export function registerCatalogTools(server: McpServer) {
     ],
     [
       "recognition",
-      RecognitionChangeValue.schema,
+      recognitionInputSchema,
       "peer recognition points. Give up to 100 points per UTC month to other active employees. Only sender and recipient see messages. Sender may cancel.",
     ],
     [
@@ -114,32 +114,32 @@ export function registerCatalogTools(server: McpServer) {
     ],
     [
       "document",
-      ArticleChangeValue.schema,
+      documentInputSchema,
       "company documents, minutes, decisions and sourced notes. Draft before publishing. Source permissions apply to derived notes. Verification concerns accuracy only. The reason is optional except for decision records. A withdrawn document other than a decision record can be drafted again by its owner; a decision record stays a decision and its withdrawal is final.",
     ],
     [
       "development",
-      DevelopmentChangeValue.schema,
+      developmentInputSchema,
       "your skills, qualifications and training history. Evidence does not grant authority.",
     ],
     [
       "meeting",
-      MeetingChangeValue.schema,
+      meetingInputSchema,
       "one-on-one meetings. All notes are shared with the other participant. Only the creator can change it. The reason is optional.",
     ],
     [
       "survey",
-      SurveyChangeValue.schema,
+      surveyInputSchema,
       "named employee surveys. Only the author can change or close a survey. The reason is optional.",
     ],
     [
       "survey_response",
-      ResponseChangeValue.schema,
+      surveyResponseInputSchema,
       "named survey responses. The survey author can read submitted answers. The reason is optional.",
     ],
     [
       "counterparty",
-      CustomerChangeValue.schema,
+      counterpartyInputSchema,
       "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only",
     ],
     [

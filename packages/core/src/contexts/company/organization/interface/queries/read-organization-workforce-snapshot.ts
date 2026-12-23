@@ -19,7 +19,7 @@ import type {
   OrgResponsibilityProjectionRow,
 } from "@open-base/core/company/organization/interface/queries/utils"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { sql } from "drizzle-orm"
 import {

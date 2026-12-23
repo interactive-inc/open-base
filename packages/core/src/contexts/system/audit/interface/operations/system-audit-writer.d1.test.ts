@@ -1,8 +1,8 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
+import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
 
 describe("SystemAuditWriter", () => {

@@ -1,14 +1,15 @@
 import type {
-  CompanyAccountEligibility as AccountEligibilityPort,
-  CompanyAccountEligibilityResult as AccountEligibilityPortResult,
-} from "@/lib/company/operations/resolve-company-account-employee-link"
+  AccountEligibilityPort,
+  AccountEligibilityPortResult,
+} from "@open-base/core/company/profile/interface/queries/resolve-account-employee-link"
 import type { SystemAccountId } from "@open-base/core/company/kernel/lib/workforce-id"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import { readSystemAccountSnapshot } from "@/lib/system/operations/read-system-account-snapshot"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { IsAccountActive } from "@open-base/core/system/identity/interface/queries/is-account-active"
 
 /** API 合成層で System Account の利用可否を Company の抽象境界へ接続する。 */
 export class SystemAccountEligibilityAdapter implements AccountEligibilityPort {
-  constructor(private readonly database: D1Database) {
+  constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
@@ -19,12 +20,12 @@ export class SystemAccountEligibilityAdapter implements AccountEligibilityPort {
       return { ok: true, eligible: false }
     }
 
-    const account = await readSystemAccountSnapshot(this.database, parsed.data)
+    const active = await new IsAccountActive(this.c).execute({ accountId: parsed.data })
 
-    if (account instanceof Error) {
-      return { ok: false, cause: account }
+    if (active instanceof Error) {
+      return { ok: false, cause: active }
     }
 
-    return { ok: true, eligible: account?.status === "active" }
+    return { ok: true, eligible: active }
   }
 }

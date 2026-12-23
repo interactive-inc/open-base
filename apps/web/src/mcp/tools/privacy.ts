@@ -1,8 +1,10 @@
-import { PrivacyNoticeValue } from "@open-base/core/compliance/privacy/domain/values/privacy-notice.value"
-import { PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
+import {
+  privacyNoticeInputSchema,
+  privacyProvisionInputSchema,
+  privacyRequestInputSchema,
+  privacyVerificationInputSchema,
+} from "@/api/http/compliance/privacy-input"
 import { privacyActionRules } from "@open-base/core/compliance/privacy/lib/privacy-action-rules"
-import { PrivacyVerificationValue } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
-import { PrivacyRequestValue } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import { privacyDisclosureCommandSchema } from "@/api/http/compliance/privacy-disclosure-command"
 import { privacyActionCommandSchema } from "@/api/http/compliance/privacy-action-command"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
@@ -31,8 +33,8 @@ export function registerPrivacyTools(server: McpServer) {
       ...page,
       person_id: z.uuid().optional(),
       employee_id: z.uuid().optional(),
-      kind: z.enum(PrivacyRequestValue.PRIVACY_REQUEST_KINDS).optional(),
-      status: z.enum(PrivacyRequestValue.PRIVACY_REQUEST_STATUSES).optional(),
+      kind: privacyRequestInputSchema.shape.kind.optional(),
+      status: privacyRequestInputSchema.shape.status.optional(),
     },
     readOnly,
     async (query) => jsonResult(await apiRequest(root, { query })),
@@ -40,7 +42,7 @@ export function registerPrivacyTools(server: McpServer) {
   server.tool(
     "compliance_privacy_request_save",
     "Record a personal data request or a new version of it only with explicit user intent. Expected revision 0 records it as received; kind, requester, agent and received time never change. The due date is set by the user, not computed. responded and partially_responded need in_progress and a verified identity (and agent). Refusing or responding in part is a human decision: write the outcome and reason in proposal, have the person who recorded that version submit approval_payload as a System application, and after someone else approves it a person records refused or partially_responded with the application_number in their own session; agents cannot record the final outcome. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: PrivacyRequestValue.schema },
+    { idempotency_key: z.uuid(), record: privacyRequestInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) => jsonResult(await post(root, idempotency_key, record)),
   )
@@ -55,7 +57,7 @@ export function registerPrivacyTools(server: McpServer) {
   server.tool(
     "compliance_privacy_verification_record",
     "Record an identity verification of a personal data request only with explicit user intent. A person records it in their own session; agents are refused. The result is the person's judgement; document authenticity is not checked here. Verifying an agent needs a request with an agent. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: PrivacyVerificationValue.schema },
+    { idempotency_key: z.uuid(), record: privacyVerificationInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(path(record.request_id, "verifications"), idempotency_key, record)),
@@ -108,7 +110,7 @@ export function registerPrivacyTools(server: McpServer) {
   server.tool(
     "compliance_privacy_provision_save",
     "Record a third-party provision or receipt record, or a correcting version, only with explicit user intent. The direction never changes. A contract substitute needs consent and a contract reference and is kept 1 year after the last date; bulk records (not for opt-out) and per-provision records are kept 3 years. Receipts need how the provider obtained the data, and opt-out receipts whether the provider's notice is published. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: PrivacyProvisionValue.schema },
+    { idempotency_key: z.uuid(), record: privacyProvisionInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post("/compliance/privacy-provisions", idempotency_key, record)),
@@ -123,7 +125,7 @@ export function registerPrivacyTools(server: McpServer) {
   server.tool(
     "compliance_privacy_notice_save",
     "Record a new version of the published matters about retained personal data only with explicit user intent. Earlier versions stay; the published date cannot be in the future. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: PrivacyNoticeValue.schema },
+    { idempotency_key: z.uuid(), record: privacyNoticeInputSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post("/compliance/privacy-notices", idempotency_key, record)),

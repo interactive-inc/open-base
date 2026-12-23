@@ -1,20 +1,17 @@
-import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { CompanyHTTPException } from "@/lib/company/errors"
-import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
+import { CompanyHTTPException } from "@/api/http/company/errors"
+import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { GET } from "@/routes/company.resource-history.$type.$resource"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
-
 test("資源履歴は取消と訂正元・原資料を含み、会社版を固定して続きから読める", async () => {
-  const database = await createLocalD1Database({ schema })
+  const database = await createLocalD1Database()
   const repository = new RevisionFixture({ database })
   const person = {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,

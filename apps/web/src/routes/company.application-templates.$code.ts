@@ -1,15 +1,17 @@
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
-import { loadSystemProcedure } from "@/api/http/application-templates/lib/load-system-procedure"
-import { parseSystemProcedureInputSchema } from "@/api/http/application-templates/lib/parse-system-procedure-input-schema"
-import { parseSystemProcedurePolicy } from "@/api/http/application-templates/lib/parse-system-procedure-policy"
-import { publishSystemProcedure } from "@/api/http/application-templates/lib/publish-system-procedure"
-import { systemProcedureRepository } from "@/api/http/application-templates/lib/system-procedure-repository"
+import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
+import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
+import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
+import { publishSystemProcedure } from "@/api/http/application-templates/publish-system-procedure"
+import { ReadSystemProcedureNumber } from "@open-base/core/system/workflow/interface/queries/read-system-procedure-number"
+import { HasSystemProcedureProposals } from "@open-base/core/system/workflow/interface/queries/has-system-procedure-proposals"
+import { RetireSystemProcedure } from "@open-base/core/system/workflow/interface/operations/retire-system-procedure"
 import { factory } from "@/api/http/factory"
-import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
+import { jsonPayloadSchema } from "@/lib/json-payload-schema"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
 import {
   ConflictError as ApplicationConflictError,
   NotFoundError as ApplicationNotFoundError,
@@ -19,8 +21,8 @@ import {
   zAppApplicationTemplate,
   zAppApplicationTemplateDetail,
 } from "@/api/http/company/response-schemas"
-import { validateCodeParam } from "@/lib/http/validate-code-param"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { validateCodeParam } from "@/lib/validate-code-param"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -30,15 +32,16 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     throw new UnauthorizedError()
   }
   const code = validateCodeParam(c.req.param("code"), "application template")
-  const definition = await loadSystemProcedure(c, code)
+  const readSystemProcedure = new ReadSystemProcedure(c)
+  const definition = await readSystemProcedure.execute({ key: code })
   if (definition instanceof Error) {
-    throw new InternalError("failed to load template")
+    throw new InternalError("failed to load template", { cause: definition })
   }
   if (definition === null) {
     throw new NotFoundError("template not found")
   }
-  const schema = parseSystemProcedureInputSchema(definition)
-  const policy = parseSystemProcedurePolicy(definition)
+  const schema = parseJsonValue(definition.inputSchemaJson)
+  const policy = parseSystemProcedurePolicy(definition.decisionPolicyJson)
   if (schema instanceof Error || policy instanceof Error) {
     throw new InternalError("invalid template data")
   }
@@ -78,14 +81,15 @@ export const PUT = factory.createHandlers(
       throw new ForbiddenError()
     }
     const code = validateCodeParam(c.req.param("code"), "application template")
-    const current = await loadSystemProcedure(c, code)
+    const readSystemProcedure = new ReadSystemProcedure(c)
+    const current = await readSystemProcedure.execute({ key: code })
     if (current instanceof Error) {
-      throw new InternalError("failed to load template")
+      throw new InternalError("failed to load template", { cause: current })
     }
     if (current === null) {
       throw new NotFoundError("template not found")
     }
-    const currentSchema = parseSystemProcedureInputSchema(current)
+    const currentSchema = parseJsonValue(current.inputSchemaJson)
     if (
       ["ringi.request.authorize", "expense.request.authorize", "leave.request.authorize"].includes(
         current.completionOperationKey ?? "",
@@ -93,7 +97,7 @@ export const PUT = factory.createHandlers(
     ) {
       throw new ForbiddenError("対象業務の規程設定を使用してください")
     }
-    const currentPolicy = parseSystemProcedurePolicy(current)
+    const currentPolicy = parseSystemProcedurePolicy(current.decisionPolicyJson)
     if (currentSchema instanceof Error || currentPolicy instanceof Error) {
       throw new InternalError("invalid template data")
     }
@@ -101,7 +105,7 @@ export const PUT = factory.createHandlers(
     const approverRoles = body.approver_roles ?? []
     const unknownRoles = await findUnknownCompanyApproverRoles(c.env.DB, approverRoles)
     if (unknownRoles instanceof Error) {
-      throw new InternalError("failed to validate approver roles")
+      throw new InternalError("failed to validate approver roles", { cause: unknownRoles })
     }
     if (unknownRoles.length > 0) {
       throw toHttpException(
@@ -114,7 +118,7 @@ export const PUT = factory.createHandlers(
       workflowRevision: currentPolicy.workflowRevision,
     })
     if (policy instanceof Error) {
-      throw new InternalError("failed to create procedure policy")
+      throw new InternalError("failed to create procedure policy", { cause: policy })
     }
     const schemaJson = body.schema_json ?? {}
     const currentSchemaJson = CanonicalSystemJsonValue.create(currentSchema.value)
@@ -162,17 +166,17 @@ export const PUT = factory.createHandlers(
       )
     }
     if (updated instanceof Error) {
-      throw new InternalError("failed to update template")
+      throw new InternalError("failed to update template", { cause: updated })
     }
-    const repository = systemProcedureRepository(c)
-    const number = await repository.findNumber(updated.key)
+    const readSystemProcedureNumber = new ReadSystemProcedureNumber(c)
+    const number = await readSystemProcedureNumber.execute({ key: updated.key })
     if (number instanceof Error || number === null) {
       throw new InternalError("failed to load template number")
     }
 
-    const schema = parseSystemProcedureInputSchema(updated)
+    const schema = parseJsonValue(updated.inputSchemaJson)
     if (schema instanceof Error) {
-      throw new InternalError("invalid template data")
+      throw new InternalError("invalid template data", { cause: schema })
     }
 
     return c.json(
@@ -200,9 +204,10 @@ export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
     throw new ForbiddenError()
   }
   const code = validateCodeParam(c.req.param("code"), "application template")
-  const current = await loadSystemProcedure(c, code)
+  const readSystemProcedure = new ReadSystemProcedure(c)
+  const current = await readSystemProcedure.execute({ key: code })
   if (current instanceof Error) {
-    throw new InternalError("failed to load template")
+    throw new InternalError("failed to load template", { cause: current })
   }
   if (current === null) {
     throw new NotFoundError("template not found")
@@ -212,17 +217,18 @@ export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
       new ApplicationConflictError("system template cannot be deleted", "system_template_locked"),
     )
   }
-  const repository = systemProcedureRepository(c)
-  const inUse = await repository.hasProposals(current.key)
+  const hasSystemProcedureProposals = new HasSystemProcedureProposals(c)
+  const inUse = await hasSystemProcedureProposals.execute({ key: current.key })
   if (inUse instanceof Error) {
-    throw new InternalError("failed to inspect template use")
+    throw new InternalError("failed to inspect template use", { cause: inUse })
   }
   if (inUse) {
     throw toHttpException(
       new ApplicationConflictError("template is in use by applications", "template_in_use"),
     )
   }
-  const retired = await repository.retire({
+  const retireSystemProcedure = new RetireSystemProcedure(c)
+  const retired = await retireSystemProcedure.execute({
     key: current.key,
     expectedRevision: current.revision,
     retiredAt: new Date(c.env.NOW ?? Date.now()),
@@ -240,7 +246,7 @@ export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
     )
   }
   if (retired instanceof Error) {
-    throw new InternalError("failed to retire template")
+    throw new InternalError("failed to retire template", { cause: retired })
   }
 
   return c.body(null, 204)

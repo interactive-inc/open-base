@@ -5,7 +5,8 @@ import {
   owners,
   routeOwner,
   composed,
-  httpOwners,
+  httpOwner,
+  httpTopics,
   sharedCompanyLibraries,
 } from "./ownership"
 import { isCorePackageSpecifier, toCoreSourceSpecifier } from "./core-specifier"
@@ -18,7 +19,6 @@ import ts from "typescript"
 
 const PROJECT_ROOT = resolve(webRoot, "..")
 const GENERATED_DIRECTORIES = new Set(["node_modules", "dist", ".wrangler", "test-results"])
-const CONTEXT_LAYERS = ["domain", "application", "infrastructure", "interface"] as const
 /** webのsrc直下。所有者を隠すcompositionやplatform、layerだけのrootを作らない。 */
 const WEB_ROOT_ENTRIES = new Set([
   "api",
@@ -31,7 +31,7 @@ const WEB_ROOT_ENTRIES = new Set([
   "routes",
   "worker",
 ])
-const API_ROOT_DIRECTORIES = new Set(["error-response", "http", "routes", "scheduled"])
+const API_ROOT_DIRECTORIES = new Set(["error-response", "http", "scheduled"])
 const API_ROOT_FILES = new Set([
   "app-base.ts",
   "app.ts",
@@ -40,10 +40,10 @@ const API_ROOT_FILES = new Set([
   "runtime-app.ts",
 ])
 /**
- * src/lib直下で許可する技術責務。業務・System・Company・API compositionの語彙を持つ
+ * Coreの src/lib で許可する技術責務。業務・System・Company・API compositionの語彙を持つ
  * ディレクトリは依存を持たない純粋関数でも所有者があるため、所有contextかAPI rootへ置く。
  */
-const LIB_ROOT_DIRECTORIES = new Set(["crypto", "d1", "database", "http", "validation"])
+const LIB_ROOT_DIRECTORIES = new Set(["crypto", "d1", "database", "validation"])
 const LIB_ROOT_FILES = new Set([
   "errors.ts",
   "half-open-period.ts",
@@ -60,72 +60,21 @@ function isTestFile(file: string): boolean {
   return /\.(?:test|test-support|spec)\.tsx?$/.test(file)
 }
 
-export function inspectContextLibraryContract(
-  resourcePath: string,
-  hasDocumentation: boolean,
-  hasDirectTest: boolean,
-): ContextBoundaryViolation[] {
-  const violations: ContextBoundaryViolation[] = []
+/** 業務の中で許すフォルダ。種類はフォルダで、話題はファイル名で表す。話題ごとのフォルダは作らない。 */
+const CONTEXT_FILE =
+  /^(?:permissions\.ts|(?:domain|application|infrastructure)\/errors(?:\.test)?\.ts|(?:application|lib|test|domain\/(?:entities|values|services)|infrastructure\/(?:repositories|adapters|lib)|interface\/(?:queries|operations|ports))\/[^/]+)$/
 
-  if (!hasDocumentation) {
-    violations.push({
-      file: resourcePath,
-      reason: "context直下のlibraryはREADME.mdに責務・対象外・公開入口・検証方法を記載してください",
-    })
-  }
-
-  if (!hasDirectTest) {
-    violations.push({
-      file: resourcePath,
-      reason: "context直下のlibraryはlibraryを直接実行するテストを少なくとも1つ置いてください",
-    })
-  }
-
-  return violations
-}
-
-function containsDirectLibraryTest(directory: string): boolean {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = resolve(directory, entry.name)
-
-    if (entry.isDirectory() && containsDirectLibraryTest(path)) {
-      return true
-    }
-    if (entry.isFile() && isTestFile(entry.name)) {
-      return true
-    }
-  }
-
-  return false
-}
-
-function collectContextLibraryContractViolations(): ContextBoundaryViolation[] {
-  const violations: ContextBoundaryViolation[] = []
-
-  for (const name of owners) {
-    const libraryRoot = resolve(contextsRoot, name, "lib")
-    if (!existsSync(libraryRoot)) {
-      continue
-    }
-
-    for (const resourceEntry of readdirSync(libraryRoot, { withFileTypes: true })) {
-      if (!resourceEntry.isDirectory()) {
-        continue
-      }
-
-      const resourceDirectory = resolve(libraryRoot, resourceEntry.name)
-      const resourcePath = relative(PROJECT_ROOT, resourceDirectory)
-      violations.push(
-        ...inspectContextLibraryContract(
-          resourcePath,
-          existsSync(resolve(resourceDirectory, "README.md")),
-          containsDirectLibraryTest(resourceDirectory),
-        ),
-      )
-    }
-  }
-
-  return violations
+/** Coreの業務のファイルが、決めたフォルダの直下にあることを調べる。 */
+export function inspectContextFolder(file: string, local: string): ContextBoundaryViolation[] {
+  return CONTEXT_FILE.test(local)
+    ? []
+    : [
+        {
+          file,
+          reason:
+            "業務のフォルダは domain、application、infrastructure、interface、lib、test の決めた階層までです。話題ごとのフォルダを作らず、ファイル名で表してください",
+        },
+      ]
 }
 
 export function inspectSourceOrganization(
@@ -185,81 +134,44 @@ export function inspectSourceOrganization(
   return violations
 }
 
-export function inspectApiRootPath(file: string): ContextBoundaryViolation[] {
-  const normalized = file.replaceAll("\\", "/")
-  const match = normalized.match(/(?:^|\/)src\/api\/(.+)$/)
-
-  if (match === null) {
-    return []
-  }
-
-  const relativePath = match[1]
-  if (relativePath === undefined) {
-    return []
-  }
-
-  const segments = relativePath.split("/")
-  const rootEntry = segments[0]
-
-  if (segments.length === 1) {
-    return rootEntry !== undefined && API_ROOT_FILES.has(rootEntry)
+/** webの `api` と `lib` の置き場所を調べる。`api/http` は登録した話題のフォルダ一段だけに置く。 */
+export function inspectWebFolder(file: string, path: string): ContextBoundaryViolation[] {
+  const [root, ...rest] = path.split("/")
+  if (root === "lib") {
+    return rest.length === 1
       ? []
-      : [{ file, reason: `API root直下に配置できないファイルです: ${relativePath}` }]
+      : [{ file, reason: "lib には、どの業務にも属さない技術の部品を直下に置いてください" }]
   }
-
-  if (rootEntry === undefined || !API_ROOT_DIRECTORIES.has(rootEntry)) {
-    return [{ file, reason: `API rootの責務外ディレクトリです: ${rootEntry ?? relativePath}` }]
+  if (root !== "api") {
+    return []
   }
-
-  const dddLayer = segments
-    .slice(1, -1)
-    .find((segment) => CONTEXT_LAYERS.some((layer) => layer === segment))
-
-  return dddLayer === undefined
+  const [folder, topic] = rest
+  if (rest.length === 1) {
+    return API_ROOT_FILES.has(folder ?? "") ? [] : [{ file, reason: "api の直下には置けません" }]
+  }
+  if (!API_ROOT_DIRECTORIES.has(folder ?? "")) {
+    return [{ file, reason: `api に登録の無いフォルダです: ${folder}` }]
+  }
+  if (folder !== "http" || rest.length === 2) {
+    return rest.length === 2 ? [] : [{ file, reason: "話題のフォルダをさらに分けないでください" }]
+  }
+  if (rest.length > 3) {
+    return [{ file, reason: "話題のフォルダをさらに分けないでください" }]
+  }
+  return httpTopics.has(topic ?? "")
     ? []
-    : [
-        {
-          file,
-          reason: `API rootにDDD layer ${dddLayer} を作らず、所有contextへ配置してください`,
-        },
-      ]
+    : [{ file, reason: `api/http に登録の無い話題です: ${topic}` }]
 }
 
-export function inspectLibPath(file: string): ContextBoundaryViolation[] {
-  const normalized = file.replaceAll("\\", "/")
-  const match = normalized.match(/(?:^|\/)src\/lib\/(.+)$/)
-
-  if (match === null) {
-    return []
-  }
-
-  const relativePath = match[1]
-  if (relativePath === undefined) {
-    return []
-  }
-
-  const segments = relativePath.split("/")
-  const rootEntry = segments[0]
-
-  if (segments.length === 1) {
-    return rootEntry !== undefined && LIB_ROOT_FILES.has(rootEntry)
-      ? []
-      : [
-          {
-            file,
-            reason: `lib直下に配置できないファイルです。所有contextかAPI rootへ置いてください: ${relativePath}`,
-          },
-        ]
-  }
-
-  return rootEntry !== undefined && LIB_ROOT_DIRECTORIES.has(rootEntry)
-    ? []
-    : [
-        {
-          file,
-          reason: `lib の技術責務外ディレクトリです。所有contextかAPI rootへ置いてください: ${rootEntry ?? relativePath}`,
-        },
-      ]
+/** Coreの技術部品の置き場所。業務の語彙を持つものは、純粋な関数でも所有する業務に置く。 */
+export function inspectLibPath(file: string, path: string): ContextBoundaryViolation[] {
+  const segments = path.split("/")
+  const entry = segments[1] ?? ""
+  const placed =
+    segments.length === 2
+      ? LIB_ROOT_FILES.has(entry)
+      : segments.length === 3 && LIB_ROOT_DIRECTORIES.has(entry)
+  return placed ? [] : [{ file, reason: "lib に登録の無い置き場所です" }]
 }
 
 function canUse(source: string, target: string) {
@@ -328,8 +240,8 @@ export function inspectImports(file: string, text: string, owner: string | null)
       deny("HTTP合成への逆依存: " + ref)
     }
     const target =
-      category === "lib"
-        ? httpOwners[name]
+      category === "api" && name === "http"
+        ? httpOwner(layer)
         : category === "routes"
           ? routeOwner(name)
           : owners.find((o) => o === category + "/" + name)
@@ -431,10 +343,7 @@ function collectWebSourceAliasViolations(): ContextBoundaryViolation[] {
 }
 
 export function checkContextBoundaries() {
-  const issues = [
-    ...collectContextLibraryContractViolations(),
-    ...collectWebSourceAliasViolations(),
-  ]
+  const issues = [...collectWebSourceAliasViolations()]
 
   for (const root of [coreRoot, webRoot]) {
     const core = root === coreRoot
@@ -442,43 +351,35 @@ export function checkContextBoundaries() {
       const file = relative(PROJECT_ROOT, resolve(root, path))
       const text = readFileSync(resolve(root, path), "utf8")
       issues.push(...inspectSourceOrganization(file, text))
-      const logicalPath = core ? path.replace(/^contexts\//, "") : path
-      const [category, name, layer] = logicalPath.split("/")
-      if (core && category !== "lib" && category !== "database") {
-        const owner = category + "/" + name
-        if (
-          !path.startsWith("contexts/") ||
-          !owners.includes(owner) ||
-          (!["lib", "test", ...CONTEXT_LAYERS].includes(layer) &&
-            logicalPath !== owner + "/permissions.ts") ||
-          logicalPath.split("/").includes("configuration") ||
-          name === "request" ||
-          name.endsWith("-compatibility")
-        ) {
-          issues.push({ file, reason: "未定義の所有者または層" })
+      const [category, name] = path.split("/")
+      if (core) {
+        if (category === "lib") {
+          issues.push(...inspectLibPath(file, path))
+        } else if (category === "contexts") {
+          const [, domain, business, ...local] = path.split("/")
+          issues.push(
+            ...(owners.includes(`${domain}/${business}`)
+              ? inspectContextFolder(file, local.join("/"))
+              : [{ file, reason: "未定義の所有者です" }]),
+          )
+        } else if (category !== "database") {
+          issues.push({ file, reason: "所有者の下に配置してください" })
         }
         continue
       }
-      if (!core && !WEB_ROOT_ENTRIES.has(category)) {
+      if (!WEB_ROOT_ENTRIES.has(category)) {
         issues.push({ file, reason: "所有者の下に配置してください" })
       }
-      if (!core) {
-        issues.push(...inspectApiRootPath(file))
-      }
+      issues.push(...inspectWebFolder(file, path))
       if (isTestFile(path)) {
         continue
       }
-      if (category === "api") {
-        issues.push(...inspectImports(file, text, "api"))
-      }
       if (category === "lib") {
-        const owner = core ? null : (httpOwners[name] ?? null)
-        if (!owner) {
-          issues.push(...inspectLibPath(file))
-        }
-        if (!core) {
-          issues.push(...inspectImports(file, text, owner))
-        }
+        issues.push(...inspectImports(file, text, null))
+      }
+      if (category === "api") {
+        const owner = name === "http" ? httpOwner(path.split("/")[2]) : null
+        issues.push(...inspectImports(file, text, owner ?? "api"))
       }
       if (category === "routes") {
         const route = path.slice("routes/".length)

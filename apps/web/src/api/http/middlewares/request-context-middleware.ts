@@ -1,4 +1,4 @@
-import { logOperation } from "@/lib/http/operation-log"
+import { logOperation } from "@/lib/operation-log"
 import { factory } from "@/api/http/factory"
 import { isAnonymousApiPath } from "@/api/http/auth/anonymous-routes"
 

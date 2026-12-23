@@ -1,8 +1,7 @@
-import type { AccountStatus } from "@open-base/core/system/identity/lib/authentication/account-status"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import type { IdentityProvider } from "@open-base/core/system/identity/lib/authentication/identity-provider"
+import type { AccountStatus } from "@open-base/core/system/identity/lib/account-status"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
+import type { IdentityProvider } from "@open-base/core/system/identity/lib/identity-provider"
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 /** 上位contextを知らない、portableなSystem AccountEntity永続化契約。 */
@@ -29,8 +28,6 @@ export const systemAccounts = sqliteTable(
     check("system_accounts_chronology", sql`${table.updatedAt} >= ${table.createdAt}`),
   ],
 )
-
-export type SystemAccountRow = InferSelectModel<typeof systemAccounts>
 /** AccountEntityとprovider subjectのbinding。credential/contact projectionは別tableが所有する。 */
 
 export const systemIdentityBindings = sqliteTable(
@@ -71,8 +68,6 @@ export const systemIdentityBindings = sqliteTable(
     ),
   ],
 )
-
-export type SystemIdentityBindingRow = InferSelectModel<typeof systemIdentityBindings>
 /** providerが返す連絡先claim。Identityの同一性とcredentialから分離して更新できる。 */
 
 export const systemIdentityProfiles = sqliteTable(
@@ -95,8 +90,6 @@ export const systemIdentityProfiles = sqliteTable(
     ),
   ],
 )
-
-export type SystemIdentityProfileRow = InferSelectModel<typeof systemIdentityProfiles>
 /** password provider固有のsecret projection。encoded hashだけを保存する。 */
 
 export const systemPasswordCredentials = sqliteTable(
@@ -121,8 +114,6 @@ export const systemPasswordCredentials = sqliteTable(
     ),
   ],
 )
-
-export type SystemPasswordCredentialRow = InferSelectModel<typeof systemPasswordCredentials>
 /** raw tokenを保存しない、単回利用のpassword reset challenge。 */
 
 export const systemPasswordResetChallenges = sqliteTable(
@@ -159,8 +150,6 @@ export const systemPasswordResetChallenges = sqliteTable(
     ),
   ],
 )
-
-export type SystemPasswordResetChallengeRow = InferSelectModel<typeof systemPasswordResetChallenges>
 /** 全isolateが共有する認証試行。認証前の資源なのでAccountEntityへのFKを持たない。 */
 
 export const systemAuthenticationAttempts = sqliteTable(
@@ -188,8 +177,6 @@ export const systemAuthenticationAttempts = sqliteTable(
     ),
   ],
 )
-
-export type SystemAuthenticationAttemptRow = InferSelectModel<typeof systemAuthenticationAttempts>
 /** raw tokenを持たず、rotation/reuse detectionに必要なhashとfamilyだけを保持する。 */
 
 export const systemSessions = sqliteTable(
@@ -238,8 +225,6 @@ export const systemSessions = sqliteTable(
     ),
   ],
 )
-
-export type SystemSessionRow = InferSelectModel<typeof systemSessions>
 /** 外部Identity tokenとMCP grantのsingle-use jti。replay検知に必要な最小情報だけを保持する。 */
 
 export const systemIdentityLoginTokens = sqliteTable(
@@ -255,8 +240,6 @@ export const systemIdentityLoginTokens = sqliteTable(
     check("system_identity_login_tokens_expiration", sql`${table.expiresAt} > ${table.usedAt}`),
   ],
 )
-
-export type SystemIdentityLoginTokenRow = InferSelectModel<typeof systemIdentityLoginTokens>
 /** CLI login開始時のsingle-use state。brokerへCLI callback情報を直接露出しない。 */
 
 export const systemCliLoginStates = sqliteTable(
@@ -284,8 +267,6 @@ export const systemCliLoginStates = sqliteTable(
     check("system_cli_login_states_expiration", sql`${table.expiresAt} > ${table.createdAt}`),
   ],
 )
-
-export type SystemCliLoginStateRow = InferSelectModel<typeof systemCliLoginStates>
 /** CLI callbackからtoken交換へAccountと発行時のtoken versionを渡すhashed single-use code。 */
 
 export const systemCliLoginCodes = sqliteTable(
@@ -306,8 +287,6 @@ export const systemCliLoginCodes = sqliteTable(
     check("system_cli_login_codes_token_version", sql`${table.tokenVersion} >= 0`),
   ],
 )
-
-export type SystemCliLoginCodeRow = InferSelectModel<typeof systemCliLoginCodes>
 /** 発行元credentialのtoken versionとSession familyへ束縛し、Web browserのtoken交換へ渡すhashed single-use code。 */
 
 export const systemBrowserLoginCodes = sqliteTable(
@@ -336,8 +315,6 @@ export const systemBrowserLoginCodes = sqliteTable(
     ),
   ],
 )
-
-export type SystemBrowserLoginCodeRow = InferSelectModel<typeof systemBrowserLoginCodes>
 /** 認証アプリのワンタイムコードの秘密鍵（暗号化済み）と復旧コードのhash。Accountごとに1行。 */
 
 export const systemTotpCredentials = sqliteTable(
@@ -366,8 +343,6 @@ export const systemTotpCredentials = sqliteTable(
     ),
   ],
 )
-
-export type SystemTotpCredentialRow = InferSelectModel<typeof systemTotpCredentials>
 /** パスワードを確かめた後、ワンタイムコードを待つ間だけ有効なhashed challenge。 */
 
 export const systemTotpLoginChallenges = sqliteTable(
@@ -389,8 +364,6 @@ export const systemTotpLoginChallenges = sqliteTable(
     check("system_totp_login_challenges_expiration", sql`${table.expiresAt} > ${table.createdAt}`),
   ],
 )
-
-export type SystemTotpLoginChallengeRow = InferSelectModel<typeof systemTotpLoginChallenges>
 /** raw codeを保存せず、PKCE条件で一度だけ消費するOIDC authorization code。 */
 
 export const systemOidcAuthorizationCodes = sqliteTable(
@@ -422,8 +395,6 @@ export const systemOidcAuthorizationCodes = sqliteTable(
     ),
   ],
 )
-
-export type SystemOidcAuthorizationCodeRow = InferSelectModel<typeof systemOidcAuthorizationCodes>
 /** raw tokenを保存しない、短命なOIDC UserInfo access token。 */
 
 export const systemOidcAccessTokens = sqliteTable(
@@ -449,8 +420,6 @@ export const systemOidcAccessTokens = sqliteTable(
     check("system_oidc_access_tokens_expiration", sql`${table.expiresAt} > ${table.createdAt}`),
   ],
 )
-
-export type SystemOidcAccessTokenRow = InferSelectModel<typeof systemOidcAccessTokens>
 /** Accountの作成権限を一度だけ委譲するportableなSystem招待。業務payloadは下流contextが衛星化する。 */
 
 export const systemPasskeyEnrollments = sqliteTable(
@@ -488,24 +457,3 @@ export const systemPasskeyEnrollments = sqliteTable(
     ),
   ],
 )
-
-export type SystemPasskeyEnrollmentRow = InferSelectModel<typeof systemPasskeyEnrollments>
-
-export const systemCoreSchema = {
-  systemAccounts,
-  systemIdentityBindings,
-  systemIdentityProfiles,
-  systemPasswordCredentials,
-  systemPasswordResetChallenges,
-  systemAuthenticationAttempts,
-  systemSessions,
-  systemIdentityLoginTokens,
-  systemCliLoginStates,
-  systemCliLoginCodes,
-  systemBrowserLoginCodes,
-  systemTotpCredentials,
-  systemTotpLoginChallenges,
-  systemOidcAuthorizationCodes,
-  systemOidcAccessTokens,
-  systemPasskeyEnrollments,
-}

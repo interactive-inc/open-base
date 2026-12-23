@@ -1,12 +1,10 @@
+import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
+import { z } from "zod"
 import { UnavailableError } from "@open-base/core/lib/errors"
-import {
-  WhistleblowingExclusionValue,
-  type WhistleblowingExclusion,
-} from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-exclusion.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { whistleblowingExclusionRevisions as exclusions } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+import { whistleblowingExclusionRevisions as exclusions } from "@open-base/core/database/schema/compliance/whistleblowing"
 import type { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
 import type { WhistleblowingReportAccess } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 import { WhistleblowingAccessEventRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
@@ -15,6 +13,17 @@ import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/w
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { openRecord } from "@open-base/core/lib/crypto/open-record"
 import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
+
+/** 保存する除外の版。暗号化した項目を開いた後の形。 */
+const exclusionRecordSchema = z.strictObject({
+  id: whistleblowingFieldsRules.id,
+  expected_revision: whistleblowingFieldsRules.revision,
+  report_id: whistleblowingFieldsRules.id,
+  employee_id: whistleblowingFieldsRules.id,
+  basis: z.enum(["self_declared", "recorded"]),
+  status: z.enum(["excluded", "lifted"]),
+  reason: whistleblowingFieldsRules.text(1000),
+})
 
 /** 平文で残す項目。外された通報を除く問い合わせと、取り消しの確かめに使う。理由は暗号化する。 */
 const PLAIN = ["id", "expected_revision", "report_id", "employee_id", "basis", "status"]
@@ -52,7 +61,7 @@ export class WhistleblowingExclusionRepository {
       })
     }
 
-    const parsed = WhistleblowingExclusionValue.schema.safeParse(opened)
+    const parsed = exclusionRecordSchema.safeParse(opened)
 
     return parsed.success
       ? parsed.data
@@ -228,8 +237,7 @@ export class WhistleblowingExclusionRepository {
         return []
       }
 
-      const source: WhistleblowingExclusion = value
-      const snapshot = omitKeys(source, ["expected_revision"])
+      const snapshot = omitKeys(value, ["expected_revision"])
 
       return [{ ...snapshot, ...metadata }]
     })

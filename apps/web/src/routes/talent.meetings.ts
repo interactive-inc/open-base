@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { RecordMeeting } from "@open-base/core/talent/meeting/application/record-meeting"
@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
+import { meetingInputSchema } from "@/api/http/talent/meeting-input"
 import { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
@@ -33,7 +33,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と面談台帳の変更権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", MeetingChangeValue.schema),
+  zValidator("json", meetingInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

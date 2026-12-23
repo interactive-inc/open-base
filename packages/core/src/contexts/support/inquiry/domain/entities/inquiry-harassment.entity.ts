@@ -1,10 +1,16 @@
 import { ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
-import {
-  InquiryHarassmentValue,
-  type InquiryHarassmentChange,
-  type StoredInquiryHarassment,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
+import { InquiryHarassmentValue } from "@open-base/core/support/inquiry/domain/values/inquiry-harassment.value"
 import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
+
+/** 前の版のうち、次の版を決めるのに使う項目。 */
+type PreviousVersion = Readonly<{
+  id: string
+  expected_revision: number
+  inquiry_id: string
+  raised_on: string
+  raised_by_employee_id: string
+  action: "flagged" | "escalated"
+}>
 
 type Props = Readonly<{
   id: string
@@ -50,8 +56,8 @@ export class InquiryHarassmentEntity {
   }
 
   static change(
-    previous: StoredInquiryHarassment | null,
-    input: InquiryHarassmentChange,
+    previous: PreviousVersion | null,
+    input: InquiryHarassmentValue,
     today: string,
     escalationRole: string | null,
   ): InquiryHarassmentEntity | ConflictError | UnprocessableError {

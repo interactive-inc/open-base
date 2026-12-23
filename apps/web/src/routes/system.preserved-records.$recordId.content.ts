@@ -1,20 +1,20 @@
-import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
-import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
-import { AttachmentRecordContentValue } from "@open-base/core/system/record/domain/values/records/attachment-record-content.value"
-import { ATTACHMENT_RECORD_FORMAT_ID } from "@open-base/core/system/attachment/lib/attachments/attachment-record-format"
-import { DisclosePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
+import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/preserved-record-authorization.adapter"
+import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/verify-preserved-record-content.adapter"
+import { AttachmentRecordContentValue } from "@open-base/core/system/record/domain/values/attachment-record-content.value"
+import { ATTACHMENT_RECORD_FORMAT_ID } from "@open-base/core/system/attachment/lib/attachment-record-format"
+import { DisclosePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/disclose-preserved-record-persistence.adapter"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { DisclosePreservedRecordContent } from "@open-base/core/system/record/interface/queries/disclose-preserved-record-content"
 import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
 import {
   SystemForbiddenError,
   SystemPreservedRecordNotAttachmentError,
   SystemPreservedRecordUnavailableError,
-} from "@/lib/system/errors"
+} from "@/api/http/system/errors"
 
 // @authorization service - 現在の操作権限・個別開示設定・監査保存を満たす保全原文だけを返す
 export const GET = systemFactory.createHandlers(

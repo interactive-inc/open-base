@@ -1,12 +1,15 @@
-import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/preserved-record-authorization.adapter"
-import { DisclosePreservedRecordIndexPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-index-persistence.adapter"
+import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/preserved-record-authorization.adapter"
+import { DisclosePreservedRecordIndexPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/disclose-preserved-record-index-persistence.adapter"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { DisclosePreservedRecordIndex } from "@open-base/core/system/record/interface/queries/disclose-preserved-record-index"
-import { preservedRecordSearchSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
-import { SystemForbiddenError, SystemPreservedRecordUnavailableError } from "@/lib/system/errors"
+import { preservedRecordSearchSchema } from "@open-base/core/system/record/lib/record-preservation-input"
+import {
+  SystemForbiddenError,
+  SystemPreservedRecordUnavailableError,
+} from "@/api/http/system/errors"
 
 // @authorization service - 現在の参照・出力権限と個別開示条件を満たす保全記録だけを探す
 export const GET = systemFactory.createHandlers(

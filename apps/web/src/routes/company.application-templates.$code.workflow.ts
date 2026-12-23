@@ -1,24 +1,24 @@
 import { zApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import { loadSystemProcedure } from "@/api/http/application-templates/lib/load-system-procedure"
-import { parseSystemProcedureInputSchema } from "@/api/http/application-templates/lib/parse-system-procedure-input-schema"
-import { parseSystemProcedurePolicy } from "@/api/http/application-templates/lib/parse-system-procedure-policy"
-import { publishSystemProcedure } from "@/api/http/application-templates/lib/publish-system-procedure"
+import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
+import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
+import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
+import { publishSystemProcedure } from "@/api/http/application-templates/publish-system-procedure"
 import {
   ForbiddenError,
   InternalError,
   NotFoundError,
   UnauthorizedError,
   UnprocessableEntityError,
-} from "@/lib/http/errors"
-import { validateCodeParam } from "@/lib/http/validate-code-param"
+} from "@/lib/errors"
+import { validateCodeParam } from "@/lib/validate-code-param"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { factory } from "@/api/http/factory"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { ConflictError as ApplicationConflictError } from "@open-base/core/lib/errors"
-import { validateApplicationWorkflowReferences } from "@/api/http/procedure-workflows/validate-application-workflow-references"
+import { validateApplicationWorkflowReferences } from "@/api/http/application-templates/validate-application-workflow-references"
 
 // @authorization permission - 権限キーで判定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
@@ -30,16 +30,17 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     throw new ForbiddenError()
   }
   const code = validateCodeParam(c.req.param("code"), "template")
-  const definition = await loadSystemProcedure(c, code)
+  const readSystemProcedure = new ReadSystemProcedure(c)
+  const definition = await readSystemProcedure.execute({ key: code })
   if (definition instanceof Error) {
-    throw new InternalError("failed to load template")
+    throw new InternalError("failed to load template", { cause: definition })
   }
   if (definition === null) {
     throw new NotFoundError("template not found")
   }
-  const policy = parseSystemProcedurePolicy(definition)
+  const policy = parseSystemProcedurePolicy(definition.decisionPolicyJson)
   if (policy instanceof Error) {
-    throw new InternalError("invalid template policy")
+    throw new InternalError("invalid template policy", { cause: policy })
   }
 
   return c.json(
@@ -71,9 +72,10 @@ export const PUT = factory.createHandlers(
       throw new ForbiddenError()
     }
     const code = validateCodeParam(c.req.param("code"), "template")
-    const definition = await loadSystemProcedure(c, code)
+    const readSystemProcedure = new ReadSystemProcedure(c)
+    const definition = await readSystemProcedure.execute({ key: code })
     if (definition instanceof Error) {
-      throw new InternalError("failed to load template")
+      throw new InternalError("failed to load template", { cause: definition })
     }
     if (definition === null) {
       throw new NotFoundError("template not found")
@@ -85,8 +87,8 @@ export const PUT = factory.createHandlers(
     ) {
       throw new ForbiddenError("対象業務の規程設定を使用してください")
     }
-    const currentPolicy = parseSystemProcedurePolicy(definition)
-    const schema = parseSystemProcedureInputSchema(definition)
+    const currentPolicy = parseSystemProcedurePolicy(definition.decisionPolicyJson)
+    const schema = parseJsonValue(definition.inputSchemaJson)
     if (currentPolicy instanceof Error || schema instanceof Error) {
       throw new InternalError("invalid template data")
     }
@@ -115,7 +117,7 @@ export const PUT = factory.createHandlers(
       workflowRevision: body.expected_revision + 1,
     })
     if (policy instanceof Error) {
-      throw new InternalError("failed to create procedure policy")
+      throw new InternalError("failed to create procedure policy", { cause: policy })
     }
     const saved = await publishSystemProcedure(c, {
       code,
@@ -137,7 +139,7 @@ export const PUT = factory.createHandlers(
       )
     }
     if (saved instanceof Error) {
-      throw new InternalError("failed to save workflow")
+      throw new InternalError("failed to save workflow", { cause: saved })
     }
 
     return c.json(

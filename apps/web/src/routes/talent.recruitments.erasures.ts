@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
@@ -6,7 +6,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ErasureChangeValue } from "@open-base/core/talent/recruitment/domain/values/erasure-change.value"
+import { recruitmentErasureInputSchema } from "@/api/http/talent/recruitment-erasure-input"
 import { EraseCandidate } from "@open-base/core/talent/recruitment/application/erase-candidate"
 import { CandidateErasureRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/candidate-erasure.repository"
 
@@ -39,7 +39,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と消去の権限を検査し、全ての応募が選考を終えたことと期限を、消去と同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ErasureChangeValue.schema),
+  zValidator("json", recruitmentErasureInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

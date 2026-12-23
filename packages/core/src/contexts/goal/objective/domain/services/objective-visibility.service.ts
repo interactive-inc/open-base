@@ -1,5 +1,3 @@
-import { type ObjectiveVisibility } from "@open-base/core/goal/objective/domain/values/objective-change.value"
-
 /** 目標を読む人。主務の組織は合成側が Company の名簿で今日の所属から読む。 */
 export type ObjectiveViewer = Readonly<{
   employeeId: string
@@ -11,7 +9,7 @@ type Scoped = Readonly<{
   created_by: string
   owner_id: string
   organization_id: string
-  visibility: ObjectiveVisibility
+  visibility: { organization: boolean; viewer_ids: readonly string[] }
 }>
 
 export class ObjectiveVisibilityService {

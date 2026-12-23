@@ -1,19 +1,16 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
-import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/lib/system-case-reference"
 import type {
   SystemProposalStatus,
   SystemProposalView,
-} from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+} from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import type {
   SystemAttestationView,
   SystemDecisionTaskView,
-} from "@open-base/core/system/workflow/domain/values/workflow/system-task-view.value"
+} from "@open-base/core/system/workflow/domain/values/system-task-view.value"
 
 type SystemProposalList = Readonly<{
   proposals: ReadonlyArray<SystemProposalView>

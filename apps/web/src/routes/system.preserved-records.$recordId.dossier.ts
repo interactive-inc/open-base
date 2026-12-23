@@ -1,10 +1,13 @@
-import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { SystemForbiddenError, SystemPreservedRecordUnavailableError } from "@/lib/system/errors"
+import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/verify-preserved-record-content.adapter"
+import { systemFactory } from "@/api/http/system/system-factory"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import {
+  SystemForbiddenError,
+  SystemPreservedRecordUnavailableError,
+} from "@/api/http/system/errors"
 import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
 import { DisclosePreservedRecordDossier } from "@open-base/core/system/record/interface/queries/disclose-preserved-record-dossier"
-import { DisclosePreservedRecordDossierPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-dossier-persistence.adapter"
+import { DisclosePreservedRecordDossierPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/disclose-preserved-record-dossier-persistence.adapter"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

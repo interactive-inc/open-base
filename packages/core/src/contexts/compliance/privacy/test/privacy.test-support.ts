@@ -1,7 +1,7 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { type PrivacyProvisionChange } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
-import { type PrivacyVerificationChange } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
-import { type PrivacyRequestChange } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+import { type PrivacyProvisionValue } from "@open-base/core/compliance/privacy/domain/values/privacy-provision.value"
+import { type PrivacyVerificationValue } from "@open-base/core/compliance/privacy/domain/values/privacy-verification.value"
+import { type PrivacyRequestValue } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 
 export const now = new Date("2027-04-10T01:00:00.000Z")
 export const today = "2027-04-10"
@@ -18,7 +18,7 @@ export function nextId() {
 }
 
 /** 社外の人物からの、受け付けた開示の請求。 */
-export function requestOf(extra: Partial<PrivacyRequestChange> = {}): PrivacyRequestChange {
+export function requestOf(extra: Partial<PrivacyRequestValue> = {}): Readonly<PrivacyRequestValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -38,9 +38,9 @@ export function requestOf(extra: Partial<PrivacyRequestChange> = {}): PrivacyReq
 
 /** 前の版に続く版。 */
 export function nextOf(
-  previous: PrivacyRequestChange,
-  extra: Partial<PrivacyRequestChange>,
-): PrivacyRequestChange {
+  previous: Readonly<PrivacyRequestValue>,
+  extra: Partial<PrivacyRequestValue>,
+): Readonly<PrivacyRequestValue> {
   return {
     ...previous,
     expected_revision: previous.expected_revision + 1,
@@ -52,8 +52,8 @@ export function nextOf(
 /** 請求者の本人確認。 */
 export function verificationOf(
   requestId: string,
-  extra: Partial<PrivacyVerificationChange> = {},
-): PrivacyVerificationChange {
+  extra: Partial<PrivacyVerificationValue> = {},
+): Readonly<PrivacyVerificationValue> {
   return {
     id: nextId(),
     expected_revision: 0,
@@ -68,7 +68,9 @@ export function verificationOf(
 }
 
 /** 本人の同意による、提供のたびに作る第三者提供の記録。 */
-export function provisionOf(extra: Partial<PrivacyProvisionChange> = {}): PrivacyProvisionChange {
+export function provisionOf(
+  extra: Partial<PrivacyProvisionValue> = {},
+): Readonly<PrivacyProvisionValue> {
   return {
     id: nextId(),
     expected_revision: 0,

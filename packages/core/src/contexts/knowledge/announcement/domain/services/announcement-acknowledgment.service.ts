@@ -1,10 +1,19 @@
 import { type ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import type { AnnouncementSnapshot } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
 import type { AnnouncementRecipient } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
+
+/** 確認の可否を決めるのに使う、告知の最新の版の項目。 */
+type Announcement = Readonly<{
+  status: "draft" | "published" | "withdrawn"
+  published_on: string | null
+  ends_on: string
+  requires_acknowledgment: boolean
+  content_revision: number | null
+  recipients: readonly AnnouncementRecipient[] | null
+}>
 
 export class AnnouncementAcknowledgmentService {
   /** 掲載の期間の中か。開始日と終了日を含む。 */
-  isOnDisplay(announcement: AnnouncementSnapshot, today: string) {
+  isOnDisplay(announcement: Announcement, today: string) {
     return (
       announcement.status === "published" &&
       announcement.published_on !== null &&
@@ -18,7 +27,7 @@ export class AnnouncementAcknowledgmentService {
    * 確認するのは最新の本文の版で、訂正の後は前の版を確認しても記録しない。
    */
   acknowledgmentFailure(
-    latest: AnnouncementSnapshot | null,
+    latest: Announcement | null,
     input: Readonly<{ revision: number; employeeId: string; today: string }>,
   ): ApplicationError | null {
     if (
@@ -47,7 +56,7 @@ export class AnnouncementAcknowledgmentService {
    * 未確認の人へ知らせる相手。最新の本文の版を確認していない対象者のうち、通知を受けられるアカウントを持つ人。
    */
   pendingRecipients(
-    latest: AnnouncementSnapshot | null,
+    latest: Announcement | null,
     input: Readonly<{ revision: number; today: string; acknowledged: ReadonlySet<string> }>,
   ): AnnouncementRecipient[] | ApplicationError {
     if (latest?.status !== "published" || !latest.recipients) {

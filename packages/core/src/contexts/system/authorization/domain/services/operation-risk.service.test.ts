@@ -3,7 +3,7 @@ import type {
   OperationPrincipalKind,
   OperationRiskDeclaration,
   RiskLevel,
-} from "@open-base/core/system/authorization/lib/access/operation-risk"
+} from "@open-base/core/system/authorization/lib/operation-risk"
 import { OperationRiskService } from "@open-base/core/system/authorization/domain/services/operation-risk.service"
 
 const operationRiskService = new OperationRiskService()

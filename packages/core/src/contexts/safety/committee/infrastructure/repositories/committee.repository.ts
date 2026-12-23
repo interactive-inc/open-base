@@ -1,13 +1,54 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { committeeRevisions as committees } from "@open-base/core/database/schema/safety/committee/committees"
-import { CommitteeChangeValue } from "@open-base/core/safety/committee/domain/values/committee-change.value"
+import { z } from "zod"
+import { committeeRevisions as committees } from "@open-base/core/database/schema/safety/committee"
 import type { CommitteeEntity } from "@open-base/core/safety/committee/domain/entities/committee.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: committees, target: "committee" }
-const parse = (row: { snapshot_json: string }) =>
-  CommitteeChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(0).max(2147483646)
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+const committeeMemberSchema = z.strictObject({
+  employee_id: id,
+  seat: z.enum([
+    "chair",
+    "safety_manager",
+    "health_supervisor",
+    "occupational_physician",
+    "safety_experienced",
+    "health_experienced",
+    "measurement_expert",
+    "other",
+  ]),
+  recommended: z.boolean(),
+})
+
+/** 保存した一つの版。 */
+const recordSchema = z
+  .strictObject({
+    id,
+    expected_revision: revision,
+    kind: z.enum(["safety", "health", "safety_and_health"]),
+    name: text(200),
+    workplace: text(200),
+    members: z.array(committeeMemberSchema).min(1).max(100),
+    status: z.enum(["active", "dissolved"]),
+    reason: text(1000).nullable(),
+  })
+  .refine(
+    (value) =>
+      new Set(value.members.map((member) => member.employee_id)).size === value.members.length,
+    { message: "duplicate member", path: ["members"] },
+  )
+
+type CommitteeRecord = z.infer<typeof recordSchema>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 委員会の構成の版。読んだ識別子と版をSystemの監査に残す。 */
 export class CommitteeRepository {
@@ -23,7 +64,7 @@ export class CommitteeRepository {
       limit: number
     }>,
   ) {
-    return this.c.var.revisions.read<CommitteeChangeValue>(
+    return this.c.var.revisions.read<CommitteeRecord>(
       { ...storage, predicate: () => sql`0` },
       query,
     )

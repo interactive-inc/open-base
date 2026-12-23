@@ -1,9 +1,9 @@
 /** /system/batch-jobs */
-import { ReadSystemBatchJobsAdapter } from "@open-base/core/system/delivery/infrastructure/adapters/batch/read-system-batch-jobs.adapter"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
-import { SystemBatchUnavailableError, SystemForbiddenError } from "@/lib/system/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { ReadSystemBatchJobsAdapter } from "@open-base/core/system/delivery/infrastructure/adapters/read-system-batch-jobs.adapter"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/system-feature-permission"
+import { SystemBatchUnavailableError, SystemForbiddenError } from "@/api/http/system/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

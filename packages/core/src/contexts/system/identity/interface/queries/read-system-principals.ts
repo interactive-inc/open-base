@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-principal.repository"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
 type Props = Readonly<{
   accountIds: ReadonlyArray<AccountId>

@@ -1,13 +1,13 @@
-import {
-  type HealthCheckup,
-  type HealthInterview,
-  type StressCheckResult,
-  type StressCheckRound,
-} from "@open-base/core/safety/health/lib/health-record-rules"
+import type { HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
 import { type HealthDesignation } from "@open-base/core/safety/health/lib/health-designation-rules"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { HealthDesignationState } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
+
+type HealthCheckup = Extract<HealthRecord, { type: "checkup" }>
+type HealthInterview = Extract<HealthRecord, { type: "interview" }>
+type StressCheckRound = Extract<HealthRecord, { type: "stress_check_round" }>
+type StressCheckResult = Extract<HealthRecord, { type: "stress_check_result" }>
 
 export const today = "2027-04-10"
 export const designee = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"

@@ -1,5 +1,5 @@
-import type { ProcedureKey } from "@open-base/core/system/workflow/lib/cases/procedure-key"
-import type { DelegationId } from "@open-base/core/system/workflow/lib/cases/delegation-id"
+import type { ProcedureKey } from "@open-base/core/system/workflow/lib/procedure-key"
+import type { DelegationId } from "@open-base/core/system/workflow/lib/delegation-id"
 import { systemDelegations } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { systemProcedureDefinitions } from "@open-base/core/database/schema/system/workflow/system-procedure"
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
@@ -37,8 +37,3 @@ export const systemDelegationNumbers = sqliteTable(
   },
   (table) => [uniqueIndex("system_delegation_numbers_delegation_uniq").on(table.delegationId)],
 )
-
-export const systemProcedureDelegationSchema = {
-  systemDelegationNumbers,
-  systemDelegationProcedureScopes,
-}

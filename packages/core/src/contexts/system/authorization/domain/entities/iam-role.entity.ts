@@ -3,7 +3,7 @@ import {
   type IamRoleId,
   iamRoleIdSchema,
   iamRoleKeySchema,
-} from "@open-base/core/system/authorization/lib/access/iam-role"
+} from "@open-base/core/system/authorization/lib/iam-role"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 import { z } from "zod"
 
@@ -85,24 +85,8 @@ export class IamRoleEntity {
     return new Date(this.#updatedAtEpochMilliseconds)
   }
 
-  hasPermission(permissionKey: string): boolean {
-    return this.permissionKeys.includes(permissionKey)
-  }
-
   acceptsBindingResource(resourceType: string | null): boolean {
     return this.resourceType === resourceType
-  }
-
-  replacePermissions(
-    permissionKeys: ReadonlyArray<string>,
-    at: Date,
-  ): IamRoleEntity | InvalidIamRoleError {
-    return this.revise({
-      name: this.name,
-      description: this.description,
-      permissionKeys,
-      at,
-    })
   }
 
   revise(revision: Revision): IamRoleEntity | InvalidIamRoleError {

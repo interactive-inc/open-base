@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { VerifyRequestApproval } from "@/api/http/verify-request-approval"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"

@@ -1,5 +1,6 @@
+import { contactInputSchema } from "@/api/http/external/contact-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -10,10 +11,6 @@ import { IsKnownAffiliation } from "@open-base/core/external/affiliation/interfa
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
 import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { ReadDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
-import {
-  ContactChangeValue,
-  type ContactOwner,
-} from "@open-base/core/external/contact/domain/values/contact-change.value"
 import { RecordContact } from "@open-base/core/external/contact/application/record-contact"
 import { ContactRepository } from "@open-base/core/external/contact/infrastructure/repositories/contact.repository"
 
@@ -41,8 +38,14 @@ const querySchema = z
     "choose one owner",
   )
 
+type OwnerFilter =
+  | { type: "person"; person_id: string }
+  | { type: "affiliation"; affiliation_id: string }
+  | { type: "organization"; organization_id: string }
+  | { type: "department"; organization_id: string; department_id: string }
+
 /** 一覧の持ち主の指定。部署は組織と一緒に指定する。 */
-function ownerOf(query: z.infer<typeof querySchema>): ContactOwner | undefined {
+function ownerOf(query: z.infer<typeof querySchema>): OwnerFilter | undefined {
   if (query.person_id) {
     return { type: "person", person_id: query.person_id }
   }
@@ -94,7 +97,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と連絡先の変更、人物、組織、所属の参照権限を検査し、最初の版では持ち主が記録されていることを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ContactChangeValue.schema),
+  zValidator("json", contactInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

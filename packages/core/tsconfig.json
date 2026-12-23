@@ -11,7 +11,6 @@
     "types": ["node", "@cloudflare/workers-types"],
     "paths": {
       "@/*": ["../../apps/web/src/*"],
-      "@system/test/*": ["../../apps/web/src/lib/system/test/*"],
       "@tests/*": ["../../apps/web/tests/*"]
     }
   },

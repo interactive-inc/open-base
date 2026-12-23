@@ -1,4 +1,4 @@
-import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
+import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { EmployeeEntity } from "@open-base/core/company/workforce/domain/entities/employee.entity"
 import { InvalidEmployeeError } from "@open-base/core/company/workforce/domain/errors"
 import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"

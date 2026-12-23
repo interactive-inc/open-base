@@ -2,8 +2,9 @@ import { InvalidCompanyActorError } from "@open-base/core/company/workforce/doma
 import {
   type CompanyPermissionKey,
   COMPANY_PERMISSION_KEYS,
-} from "@open-base/core/company/workforce/lib/iam/company-permission-key"
+} from "@open-base/core/company/workforce/lib/company-permission-key"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 export type CompanyCapability = (typeof CompanyActorValue.companyCapabilities)[number]
@@ -98,5 +99,28 @@ export class CompanyActorValue {
 
   hasPermission(permission: CompanyPermissionKey): boolean {
     return this.hasCapability("company:admin") || this.permissions.includes(permission)
+  }
+
+  /** 資源の公開属性と履歴・変更理由を読む、会社共通の閲覧資格。 */
+  canReadResource(type: CompanyResourceType): boolean {
+    if (!this.hasCapability("company:read")) {
+      return false
+    }
+
+    if (type === "grade-assignment") {
+      return this.hasPermission("employee:attributes:read")
+    }
+
+    if (
+      type === "person" ||
+      type === "employee" ||
+      type === "employment" ||
+      type === "account-employee-link" ||
+      type === "personnel-action"
+    ) {
+      return this.hasPermission("employee:read")
+    }
+
+    return true
   }
 }

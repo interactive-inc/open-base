@@ -1,5 +1,5 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/account-id"
 
 /**
  * Company が理解する判断資格の条件。

@@ -2,9 +2,9 @@ import { sameJson } from "@open-base/core/lib/utils"
 import {
   type FixedAssetMethod,
   depreciationInputRules,
-} from "@open-base/core/accounting/fixed-asset/lib/depreciation/depreciation-input-rules"
+} from "@open-base/core/accounting/fixed-asset/lib/depreciation-input-rules"
 import { z } from "zod"
-import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
+import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/fixed-asset-month-rules"
 
 export type FixedAssetContent = z.infer<typeof FixedAssetChangeValue.contentSchema>
 type FixedAssetFields = z.infer<typeof FixedAssetChangeValue.fieldsSchema>

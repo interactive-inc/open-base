@@ -1,4 +1,4 @@
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import type { BudgetChangeValue } from "@open-base/core/accounting/budget/domain/values/budget-change.value"
 import type { BudgetApprovalPayload } from "@open-base/core/accounting/budget/lib/budget-approval-rules"

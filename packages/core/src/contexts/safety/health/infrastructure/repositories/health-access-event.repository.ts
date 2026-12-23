@@ -3,7 +3,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { healthAccessEvents as events } from "@open-base/core/database/schema/safety/health/health"
+import { healthAccessEvents as events } from "@open-base/core/database/schema/safety/health"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
 

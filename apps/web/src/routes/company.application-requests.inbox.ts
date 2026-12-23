@@ -1,4 +1,4 @@
-import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
+import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { factory } from "@/api/http/factory"
 import {
@@ -6,13 +6,13 @@ import {
   MAX_LIST_LIMIT,
   MAX_LIST_OFFSET,
   toBoundedInt,
-} from "@/lib/http/to-bounded-int"
+} from "@/lib/to-bounded-int"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { InternalError, UnauthorizedError } from "@/lib/http/errors"
+import { InternalError, UnauthorizedError } from "@/lib/errors"
 import { zAppApplicationInboxList } from "@/api/http/company/response-schemas"
-import { systemProposalQuery } from "@/api/http/application-requests/lib/system-proposal-query"
-import { toApplicationCurrentStep } from "@/api/http/application-requests/lib/to-application-current-step"
-import { toApplicationStatus } from "@/api/http/application-requests/lib/to-application-status"
+import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
+import { toApplicationCurrentStep } from "@/api/http/application-requests/to-application-current-step"
+import { toApplicationStatus } from "@/api/http/application-requests/to-application-status"
 
 // @authorization service - 固定済みSystem Task候補または有効な代理だけに限定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
@@ -32,9 +32,10 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     min: 0,
     max: MAX_LIST_OFFSET,
   })
-  const actorAccountId = await resolveActiveSystemAccountId(c, session.accountId)
+  const requireActiveAccount = new RequireActiveAccount(c)
+  const actorAccountId = await requireActiveAccount.execute({ accountId: session.accountId })
   if (actorAccountId instanceof Error) {
-    throw new InternalError("failed to resolve canonical workflow actor")
+    throw new InternalError("failed to resolve canonical workflow actor", { cause: actorAccountId })
   }
   const sort = c.req.query("sort") === "created_at_asc" ? "created_at_asc" : "created_at_desc"
   const result = await systemProposalQuery(c).list({
@@ -51,14 +52,14 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     at: new Date(c.env.NOW ?? Date.now()),
   })
   if (result instanceof Error) {
-    throw new InternalError("failed to list application inbox")
+    throw new InternalError("failed to list application inbox", { cause: result })
   }
   const participants = await resolveCompanyAccountParticipants(
     c,
     result.proposals.map((proposal) => proposal.createdByAccountId),
   )
   if (participants instanceof Error) {
-    throw new InternalError("failed to resolve application owners")
+    throw new InternalError("failed to resolve application owners", { cause: participants })
   }
   const names = new Map(
     participants.map((participant) => [participant.accountId, participant.employeeName]),

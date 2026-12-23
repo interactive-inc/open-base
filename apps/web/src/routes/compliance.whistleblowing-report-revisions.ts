@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { WhistleblowingReportRevisionValue } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-report-revision.value"
+import { whistleblowingReportRevisionInputSchema } from "@/api/http/compliance/whistleblowing-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -14,7 +14,7 @@ import { WhistleblowingReportRevisionRepository } from "@open-base/core/complian
 // @authorization owner - 受諾した担当者の指定を持つ在籍の人の本人だけが受け持つ種類の通報の状態の版を足し、読んだ版を同じバッチで確かめ、識別子と版を通報の監査に残す
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", WhistleblowingReportRevisionValue.schema),
+  zValidator("json", whistleblowingReportRevisionInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

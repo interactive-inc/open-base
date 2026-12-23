@@ -1,11 +1,11 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { testAccountId } from "@tests/system/system-test-id.test-support"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
-import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { describe, expect, vi, test } from "vitest"
 
 const schema = `

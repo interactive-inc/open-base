@@ -5,7 +5,7 @@ import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
+import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { ReadPostedAccountTotals } from "@open-base/core/accounting/journal/interface/queries/read-posted-account-totals"
 import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
 

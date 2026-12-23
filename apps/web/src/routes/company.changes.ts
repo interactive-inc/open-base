@@ -1,9 +1,8 @@
-import { CompanyChangeFeedRepository } from "@open-base/core/company/revision/infrastructure/repositories/core/company-change-feed.repository"
+import { CompanyChangeFeedRepository } from "@open-base/core/company/revision/infrastructure/repositories/company-change-feed.repository"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyChangeCursorValue } from "@open-base/core/company/revision/domain/values/company-change-cursor.value"
 import { companyResourceTypes } from "@open-base/core/company/revision/lib/company-resource-type"
-import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
-import { redactCompanyResourceReasons } from "@/lib/company/readers/redact-company-resource-reasons"
+import { RedactCompanyChangeReasons } from "@open-base/core/company/workforce/interface/queries/redact-company-change-reasons"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
@@ -11,8 +10,8 @@ import {
   CompanyHeadersInvalidError,
   CompanyQueryInvalidError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+} from "@/api/http/company/errors"
+import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -62,7 +61,7 @@ export const GET = companyFactory.createHandlers(
     const visibleTypes = companyResourceTypes.filter(
       (type) =>
         (query.resource_type === undefined || type === query.resource_type) &&
-        canReadCompanyResource(actor, type),
+        actor.canReadResource(type),
     )
     if (visibleTypes.length === 0) {
       throw new CompanyAccessDeniedError()
@@ -74,10 +73,8 @@ export const GET = companyFactory.createHandlers(
     if (cursor.type !== null && !visibleTypes.includes(cursor.type)) {
       throw new CompanyQueryInvalidError(new Error("Cursor resource type is not visible"))
     }
-    const companyChangeFeedRepository = new CompanyChangeFeedRepository({
-      env: { ...context.env, DB: context.env.DB },
-      var: context.var,
-    })
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
+    const companyChangeFeedRepository = new CompanyChangeFeedRepository(c)
     const page = await companyChangeFeedRepository.list({
       organizationId,
       visibleTypes,
@@ -94,8 +91,8 @@ export const GET = companyFactory.createHandlers(
     if (page instanceof Error) {
       throw new CompanyReadUnavailableError(page)
     }
-    const changes = await redactCompanyResourceReasons({
-      database: context.env.DB,
+    const redactCompanyChangeReasons = new RedactCompanyChangeReasons(c)
+    const changes = await redactCompanyChangeReasons.execute({
       organizationId,
       actor,
       changes: page.changes,

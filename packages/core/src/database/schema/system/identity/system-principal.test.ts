@@ -1,28 +1,15 @@
-import { readColumnNames, readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
-import { systemPrincipalSchema } from "@open-base/core/database/schema/system/identity/system-principal"
+import { readColumnNames } from "@open-base/core/lib/database/schema.test-support"
+import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
+import * as principalTables from "@open-base/core/database/schema/system/identity/system-principal"
 import { describe, expect, test } from "vitest"
-import { DatabaseSync } from "node:sqlite"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
 
 const RETAINED_MACHINE_ID = "a85ac8ae-2706-49ec-b35c-d3718a77bc20"
 
-const coreSql = readSchemaSql("system-core.sql")
-const integrationSql = readSchemaSql("system-integration.sql")
-const principalSql = readSchemaSql("system-principal.sql")
-
-function createDatabase(): DatabaseSync {
-  const database = new DatabaseSync(":memory:")
-  database.exec("PRAGMA foreign_keys = ON")
-  database.exec(coreSql)
-  database.exec(integrationSql)
-  database.exec(principalSql)
-  return database
-}
-
 describe("System principal schema", () => {
-  test("Drizzle宣言とcanonical DDLのtable・columnを一致させる", () => {
-    using database = createDatabase()
-    const tables = Object.values(systemPrincipalSchema)
+  test("Drizzle宣言とcanonical DDLのtable・columnを一致させる", async () => {
+    using database = await openMigratedSqlite()
+    const tables = Object.values(principalTables)
       .map((table) => getTableConfig(table))
       .sort((left, right) => left.name.localeCompare(right.name))
 
@@ -38,8 +25,8 @@ describe("System principal schema", () => {
     expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([])
   })
 
-  test("人間へ機械credentialを発行せず、credentialとstep-upを削除不能にする", () => {
-    using database = createDatabase()
+  test("人間へ機械credentialを発行せず、credentialとstep-upを削除不能にする", async () => {
+    using database = await openMigratedSqlite()
     database.exec(
       `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
        VALUES ('e6a43073-11e5-4a6a-970a-00d1517be641', 'active', 0, 1, 1), ('24bcd07d-9660-450b-9285-35ac93e4c27f', 'active', 0, 1, 1);

@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { PlanReportChangeValue } from "@open-base/core/work/plan/domain/values/plan-report-change.value"
+import { planReportInputSchema } from "@/api/http/work/plan-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -44,7 +44,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と作業報告の記録権限を検査し、記録と訂正で移す先は工程の今の担当者に、訂正と取消は報告した本人に限り、担当と案件が締められていないことを照合する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", PlanReportChangeValue.schema),
+  zValidator("json", planReportInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

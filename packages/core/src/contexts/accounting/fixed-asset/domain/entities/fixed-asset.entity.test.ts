@@ -4,8 +4,8 @@ import {
   type FixedAssetSnapshot,
   FixedAssetEntity,
 } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset.entity"
-import { DepreciationCalculator } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
-import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
+import { DepreciationCalculator } from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
+import { FixedAssetRuleResolver } from "@open-base/core/accounting/fixed-asset/lib/resolve-fixed-asset-rule"
 import type { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
 import {
   approvalFor,
@@ -16,8 +16,8 @@ import {
   requester,
   snapshotOf,
 } from "@open-base/core/accounting/fixed-asset/test/fixed-asset.test-support"
-import type { DepreciationLine } from "@open-base/core/accounting/fixed-asset/lib/depreciation/compute-depreciation"
-import type { FixedAssetRule } from "@open-base/core/accounting/fixed-asset/lib/depreciation/resolve-fixed-asset-rule"
+import type { DepreciationLine } from "@open-base/core/accounting/fixed-asset/lib/compute-depreciation"
+import type { FixedAssetRule } from "@open-base/core/accounting/fixed-asset/lib/resolve-fixed-asset-rule"
 
 const next = (
   snapshot: FixedAssetSnapshot,

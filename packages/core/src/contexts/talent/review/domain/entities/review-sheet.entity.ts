@@ -1,11 +1,24 @@
 import { ApplicationError, ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import {
-  ReviewEvaluationPolicyValue,
-  type ReviewEvaluationPolicyData,
-} from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
+import { ReviewEvaluationPolicyValue } from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
 
-export const goalSchema = z.strictObject({
+/** 評価制度は値オブジェクトが確かめる。省いたときは標準の制度になる。 */
+const policySchema = z
+  .unknown()
+  .optional()
+  .transform((value, context) => {
+    const policy = ReviewEvaluationPolicyValue.create(value)
+
+    if (policy instanceof ApplicationError) {
+      context.addIssue({ code: "custom", message: policy.code })
+
+      return z.NEVER
+    }
+
+    return policy
+  })
+
+const goalSchema = z.strictObject({
   id: z.uuid().lowercase(),
   title: z.string().trim().min(1).max(500),
   success_criteria: z.string().trim().min(1).max(3000),
@@ -15,15 +28,15 @@ export const goalSchema = z.strictObject({
     .regex(/^[a-z][a-z0-9_-]{0,49}$/)
     .default("mbo"),
 })
-export const assessmentSchema = z.strictObject({
+const assessmentSchema = z.strictObject({
   goal_id: z.uuid(),
   score: z.number().int().min(0).max(100),
   comment: z.string().trim().min(1).max(3000),
 })
-export const selfAssessmentSchema = assessmentSchema.extend({
+const selfAssessmentSchema = assessmentSchema.extend({
   actual: z.string().trim().min(1).max(3000),
 })
-export const sheetSchema = z.strictObject({
+const sheetSchema = z.strictObject({
   id: z.uuid().lowercase(),
   cycle_id: z.uuid(),
   owner_account_id: z.uuid(),
@@ -42,9 +55,7 @@ export const sheetSchema = z.strictObject({
     "cancelled",
   ]),
   goals: z.array(goalSchema).max(20),
-  evaluation_policy: ReviewEvaluationPolicyValue.schema.default(() =>
-    structuredClone(ReviewEvaluationPolicyValue.standardReviewEvaluationPolicy),
-  ),
+  evaluation_policy: policySchema,
   self_assessments: z.array(selfAssessmentSchema).max(20),
   approval: z
     .strictObject({
@@ -142,14 +153,7 @@ export class ReviewSheetEntity {
     }
 
     const data = parsed.data
-    const policy = ReviewEvaluationPolicyValue.create(data.evaluation_policy)
-
-    if (policy instanceof ApplicationError) {
-      return policy
-    }
-
-    data.evaluation_policy = policy.terms()
-
+    const policy = data.evaluation_policy
     const refused = policy.validateGoals(data.goals, false)
 
     if (refused) {
@@ -185,7 +189,7 @@ export class ReviewSheetEntity {
       revision: data.revision,
       status: data.status,
       goals: data.goals,
-      evaluationPolicy: data.evaluation_policy,
+      evaluationPolicy: policy.terms(),
       selfAssessments: data.self_assessments,
       approval: data.approval,
       createdAt: data.created_at,
@@ -196,7 +200,7 @@ export class ReviewSheetEntity {
   static create(
     input: Pick<ReviewSheetData, "id" | "cycle_id" | "owner_account_id" | "employee_id"> & {
       goals: ReviewGoal[]
-      evaluation_policy?: ReviewEvaluationPolicyData
+      evaluation_policy?: ReviewSheetEntity["evaluationPolicy"]
     },
     at: string,
   ) {

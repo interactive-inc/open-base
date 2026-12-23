@@ -1,5 +1,5 @@
 import type { HonoEnv } from "@/bindings"
-import { ForbiddenError } from "@/lib/http/errors"
+import { ForbiddenError } from "@/lib/errors"
 import { createMiddleware } from "hono/factory"
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"])

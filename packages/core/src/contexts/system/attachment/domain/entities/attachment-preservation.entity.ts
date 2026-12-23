@@ -1,11 +1,11 @@
-import { restoreAuditEvent } from "@open-base/core/system/audit/lib/events/restore-audit-event"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { restoreAuditEvent } from "@open-base/core/system/audit/lib/restore-audit-event"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/system-audit-action"
 import {
   attachmentPreservationCommandSchema,
   attachmentPreservationFields,
   attachmentPreservationSnapshotSchema,
-} from "@open-base/core/system/attachment/lib/attachments/attachment-preservation"
+} from "@open-base/core/system/attachment/lib/attachment-preservation"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { z } from "zod"
 

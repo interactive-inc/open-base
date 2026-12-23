@@ -3,7 +3,7 @@ import { z } from "zod"
 
 export type EmployeeLifecycleEventCursor = z.infer<typeof employeeLifecycleEventCursorSchema>
 
-export const employeeLifecycleEventCursorSchema = z.object({
+const employeeLifecycleEventCursorSchema = z.object({
   version: z.literal(1),
   employeeId: z.string().min(1),
   from: z.string().nullable(),

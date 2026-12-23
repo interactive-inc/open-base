@@ -4,6 +4,7 @@ import type { InventoryLocationRepository } from "@open-base/core/commerce/inven
 import { omitKeys, sameJson } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
+import { InventoryLocationChangeValue } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
 
 type Deps = Readonly<{
   inventoryLocationRepository: InventoryLocationRepository
@@ -50,7 +51,11 @@ export class RecordInventoryLocation {
       ? await this.deps.inventoryEntryAdapter.readEntries({ location_id: props.id })
       : []
 
-    const location = InventoryLocationEntity.change(latest, omitKeys(props, ["key"]), { entries })
+    const location = InventoryLocationEntity.change(
+      latest,
+      new InventoryLocationChangeValue(omitKeys(props, ["key"])),
+      { entries },
+    )
 
     if (location instanceof ApplicationError) {
       return location

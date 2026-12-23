@@ -40,15 +40,6 @@ export class InvalidOrganizationResponsibilityTypeError extends DomainError {
   }
 }
 
-export class InvalidWorkforceStateError extends DomainError {
-  readonly code = "invalid_workforce_state"
-
-  constructor() {
-    super("workforce state is not canonical")
-    this.name = "InvalidWorkforceStateError"
-  }
-}
-
 export class WorkforceSnapshotChangedError extends DomainError {
   readonly code = "workforce_snapshot_changed"
 

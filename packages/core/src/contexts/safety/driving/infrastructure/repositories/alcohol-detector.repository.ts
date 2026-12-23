@@ -1,14 +1,32 @@
-import { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { drivingDetectorRevisions as records } from "@open-base/core/database/schema/safety/driving/driving"
+import { z } from "zod"
+import { drivingDetectorRevisions as records } from "@open-base/core/database/schema/safety/driving"
 import type { AlcoholDetectorEntity } from "@open-base/core/safety/driving/domain/entities/alcohol-detector.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_detector" }
-const parse = (row: { snapshot_json: string }) =>
-  AlcoholDetectorChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(0).max(2147483646)
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+/** 保存した一つの版。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: revision,
+  label: text(100),
+  home_base: text(200),
+  status: z.enum(["in_use", "retired"]),
+  reason: text(1000).nullable(),
+})
+
+type AlcoholDetectorRecord = z.infer<typeof recordSchema>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** アルコール検知器の版。読んだ識別子と版をSystemの監査に残す。 */
 export class AlcoholDetectorRepository {
@@ -27,7 +45,7 @@ export class AlcoholDetectorRepository {
     const filter = query.homeBase
     const page = omitKeys(query, ["homeBase"])
 
-    return this.c.var.revisions.read<AlcoholDetectorChangeValue>(
+    return this.c.var.revisions.read<AlcoholDetectorRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

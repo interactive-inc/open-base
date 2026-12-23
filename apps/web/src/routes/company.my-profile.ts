@@ -1,11 +1,11 @@
 /** /company/my-profile */
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
-import { UpdateEmployeePhone } from "@open-base/core/company/workforce/application/employees/update-employee-phone"
+import { UpdateEmployeePhone } from "@open-base/core/company/workforce/application/update-employee-phone"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { EmployeeProfileRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee-profile.repository"
-import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
-import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
+import { EmployeeProfileRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-profile.repository"
+import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-profile-snapshot.adapter"
+import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyBodyInvalidError,
@@ -14,10 +14,10 @@ import {
   CompanyReadUnavailableError,
   CompanyEmployeeNotFoundError,
   CompanyDatabaseUnavailableError,
-} from "@/lib/company/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
+} from "@/api/http/company/errors"
+import { toHttpException } from "@/api/http/company/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 

@@ -2,7 +2,7 @@ import { zEmployeeId } from "@open-base/core/company/kernel/lib/workforce-id-val
 import { z } from "zod"
 
 /** 申請への承認/却下アクション 1 件。GET /application-requests/:applicationRequest の approvals[] に並ぶ。 */
-export const zAppApplicationApproval = z.object({
+const zAppApplicationApproval = z.object({
   id: z.number(),
   approver_name: z.string(),
   action: z.enum(["approve", "reject"]),
@@ -10,7 +10,7 @@ export const zAppApplicationApproval = z.object({
   created_at: z.string(),
 })
 
-export const zAppApplicationWorkflowApproval = z.object({
+const zAppApplicationWorkflowApproval = z.object({
   id: z.number(),
   step_key: z.string(),
   round: z.number(),
@@ -21,7 +21,7 @@ export const zAppApplicationWorkflowApproval = z.object({
   created_at: z.string(),
 })
 
-export const zAppApplicationWorkflowProgress = z.object({
+const zAppApplicationWorkflowProgress = z.object({
   current_step_key: z.string(),
   current_round: z.number(),
   started_at: z.string(),
@@ -72,7 +72,7 @@ export const zAppApplication = z.object({
 })
 
 /** 承認待ち一覧（GET /application-requests/inbox）の 1 件。applicant_name を含む。 */
-export const zAppApplicationInboxItem = z.object({
+const zAppApplicationInboxItem = z.object({
   id: z.number(),
   template_name: z.string(),
   applicant_name: z.string(),
@@ -88,7 +88,7 @@ export const zAppApplicationInboxList = z.object({
 })
 
 /** 全社申請一覧（GET /application-requests/admin）の 1 件。applicant_name と template_code を含む。 */
-export const zAppApplicationAdminItem = z.object({
+const zAppApplicationAdminItem = z.object({
   id: z.number(),
   template_code: z.string(),
   template_name: z.string(),
@@ -108,7 +108,7 @@ export const zAppApplicationAdminList = z.object({
 })
 
 /** 本人の申請一覧（GET /application-requests/me）の 1 件。template_id と payload を含む。 */
-export const zAppApplicationMineItem = z.object({
+const zAppApplicationMineItem = z.object({
   id: z.number().nullable(),
   template_id: z.number(),
   template_name: z.string(),
@@ -158,7 +158,7 @@ export const zAppApplicationTemplateDetail = z.object({
 })
 
 /** 申請テンプレート一覧（GET /templates）の 1 件。schema_json と approver_roles は含まない。 */
-export const zAppApplicationTemplateListItem = z.object({
+const zAppApplicationTemplateListItem = z.object({
   code: z.string(),
   name: z.string(),
   category: z.string(),
@@ -172,13 +172,13 @@ export const zAppApplicationTemplateList = z.object({
 })
 
 /** 部署別の在籍人数。 */
-export const zAppDepartmentHeadcount = z.object({
+const zAppDepartmentHeadcount = z.object({
   department_name: z.string().nullable(),
   headcount: z.number(),
 })
 
 /** 期間ごとの目標達成(done)率。done_rate は 0-1。 */
-export const zAppGoalDoneRate = z.object({
+const zAppGoalDoneRate = z.object({
   period: z.string(),
   total: z.number(),
   done: z.number(),
@@ -229,7 +229,7 @@ export const zAppAuthMe = z.object({
 })
 
 /** System Account と Company Employee を合成した管理用ディレクトリの行。 */
-export const zAppAccountDirectoryItem = z.object({
+const zAppAccountDirectoryItem = z.object({
   account_id: z.string().min(1).max(255),
   name: z.string().min(1),
   email: z.string().email().nullable(),

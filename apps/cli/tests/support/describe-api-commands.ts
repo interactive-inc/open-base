@@ -17,7 +17,6 @@ export type ApiCommandCase = {
 
 type Props = {
   group: string
-  help: string
   cases: ReadonlyArray<ApiCommandCase>
   /** 標準入力やファイルの保存など、別の試験で確かめるコマンド名。 */
   testedElsewhere?: ReadonlyArray<string>
@@ -29,9 +28,12 @@ type Props = {
  */
 export function describeApiCommands(props: Props) {
   describe(`base ${props.group}`, () => {
-    test("help の全コマンドに試験がある", () => {
+    test("help の全コマンドに試験がある", async () => {
+      const help = await runCliInProcess([props.group, "--help"])
       const names = [...props.cases.map((entry) => entry.name), ...(props.testedElsewhere ?? [])]
-      expect([...new Set(names)].toSorted()).toEqual(toHelpCommandNames(props).toSorted())
+      expect([...new Set(names)].toSorted()).toEqual(
+        toHelpCommandNames({ group: props.group, help: help.text }).toSorted(),
+      )
     })
 
     for (const entry of props.cases) {
@@ -70,7 +72,7 @@ export function describeApiCommands(props: Props) {
   })
 }
 
-function toHelpCommandNames(props: Props): Array<string> {
+function toHelpCommandNames(props: { group: string; help: string }): Array<string> {
   const prefix = `  base ${props.group} `
 
   return props.help

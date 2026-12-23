@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm"
 import {
   organizationHeads as heads,
   organizationRevisions as organizations,
-} from "@open-base/core/database/schema/external/organization/organizations"
+} from "@open-base/core/database/schema/external/organization"
 
 /** 組織の最新の版の法人番号を `corporate_number` として読む問い合わせ。 */
 export const latestCorporateNumber = (id: string) =>

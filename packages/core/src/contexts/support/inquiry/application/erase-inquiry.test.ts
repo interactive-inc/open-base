@@ -1,8 +1,10 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
+import {
+  InquiryRepository,
+  type InquiryRecord,
+} from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
-import { type StoredInquiry } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
 import { expect, test } from "vitest"
 import { EraseInquiry } from "@open-base/core/support/inquiry/application/erase-inquiry"
 import { stateOf } from "@open-base/core/support/inquiry/test/application.test-support"
@@ -18,7 +20,7 @@ type InquiryErasureRecord = {
 }
 
 type InquiryState = Readonly<{
-  inquiry: StoredInquiry
+  inquiry: InquiryRecord
   revision: number
   recordedAt: string
   escalated: boolean

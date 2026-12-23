@@ -53,5 +53,3 @@ export const systemOperationReceipts = sqliteTable(
     ),
   ],
 )
-
-export const systemOperationReceiptSchema = { systemOperationReceipts }

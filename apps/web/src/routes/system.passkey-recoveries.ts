@@ -1,13 +1,15 @@
-import { SystemBootstrapTokenValue } from "@open-base/core/system/identity/domain/values/auth/system-bootstrap-token.value"
+import { SystemBootstrapTokenValue } from "@open-base/core/system/identity/domain/values/system-bootstrap-token.value"
 import {
   SystemBootstrapCredentialInvalidError,
   SystemBootstrapUnavailableError,
   SystemNotFoundError,
-} from "@/lib/system/errors"
-import { findSystemPasskeyAccountByEmail } from "@/lib/system/operations/find-system-passkey-account-by-email"
-import { issueSystemPasskeyEnrollment } from "@/lib/system/operations/issue-system-passkey-enrollment"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { timingSafeStringEqual } from "@open-base/core/system/identity/lib/auth/timing-safe-string-equal"
+} from "@/api/http/system/errors"
+import { ReadPasskeyAccountByEmail } from "@open-base/core/system/identity/interface/queries/read-passkey-account-by-email"
+import { IssuePasskeyEnrollment } from "@open-base/core/system/identity/application/issue-passkey-enrollment"
+import { SystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/system-passkey-enrollment"
+import { NotFoundError } from "@open-base/core/lib/errors"
+import { systemFactory } from "@/api/http/system/system-factory"
+import { timingSafeStringEqual } from "@open-base/core/system/identity/lib/timing-safe-string-equal"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -45,25 +47,29 @@ export const POST = systemFactory.createHandlers(
       throw new SystemBootstrapUnavailableError()
     }
 
-    const accountId = await findSystemPasskeyAccountByEmail(context, body.email)
+    const readPasskeyAccountByEmail = new ReadPasskeyAccountByEmail(context)
+    const accountId = await readPasskeyAccountByEmail.execute({ email: body.email })
     if (accountId instanceof Error) {
       throw new SystemBootstrapUnavailableError()
     }
     if (accountId === null) {
       throw new SystemNotFoundError()
     }
-    const enrollment = await issueSystemPasskeyEnrollment(context, {
+    const issuePasskeyEnrollment = new IssuePasskeyEnrollment(context, {
+      enrollments: new SystemPasskeyEnrollment(context),
+    })
+    const enrollment = await issuePasskeyEnrollment.execute({
       accountId,
       reason: "recovery",
       issuedByAccountId: null,
       now,
       lifetimeMilliseconds: RECOVERY_LIFETIME_MILLISECONDS,
     })
+    if (enrollment instanceof NotFoundError) {
+      throw new SystemNotFoundError()
+    }
     if (enrollment instanceof Error) {
       throw new SystemBootstrapUnavailableError()
-    }
-    if (enrollment === "no_identity") {
-      throw new SystemNotFoundError()
     }
 
     return context.json(

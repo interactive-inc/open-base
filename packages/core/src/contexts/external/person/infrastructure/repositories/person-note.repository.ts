@@ -1,17 +1,31 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { personNoteRevisions as notes } from "@open-base/core/database/schema/external/person/people"
-import {
-  PersonChangeValue,
-  type PersonNoteCommand,
-} from "@open-base/core/external/person/domain/values/person-change.value"
+import { personNoteRevisions as notes } from "@open-base/core/database/schema/external/person"
 import type { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z.strictObject({
+  id,
+  expected_revision: revision,
+  person_id: id,
+  body: z.string().trim().min(1).max(10000),
+  status: z.enum(["active", "retracted"]),
+  reason,
+})
+
+export type PersonNoteRecord = z.infer<typeof recordSchema>
+
 const storage = { table: notes, target: "person_note" }
-const parse = (row: { snapshot_json: string }) =>
-  PersonChangeValue.personNoteCommandSchema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type PersonNoteQuery = Omit<CatalogQuery, "search">
 
@@ -20,7 +34,7 @@ export class PersonNoteRepository {
 
   /** 人物のメモを一覧する。本文で検索しない。読んだメモの識別子と版だけを監査に残す。 */
   list(personId: string, query: PersonNoteQuery) {
-    return this.c.var.revisions.read<PersonNoteCommand>(
+    return this.c.var.revisions.read<PersonNoteRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

@@ -1,14 +1,12 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { CompanyNotificationKind } from "@/api/http/notifications/notification-kind.definition"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { resolveCompanyAccountEmployeeLink } from "@/lib/company/operations/resolve-company-account-employee-link"
+import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
+import { ResolveAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/resolve-account-employee-link"
 import { employeeIdentity } from "@open-base/core/company/workforce/lib/employee-identity"
 import { SystemAccountEligibilityAdapter } from "@/api/http/accounts/system-account-eligibility.adapter"
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 
 type EmployeeNotification = Readonly<{
   recipientEmployeeId: EmployeeId
@@ -44,11 +42,15 @@ export class EmployeeNotificationAdapter {
     props: EmployeeNotification,
     options: Readonly<{ guards?: ReadonlyArray<D1PreparedStatement> }> = {},
   ): Promise<PublishedEmployeeNotification | Error> {
-    const resolved = await resolveCompanyAccountEmployeeLink(
-      this.c,
-      new SystemAccountEligibilityAdapter(this.c.env.DB),
-      { kind: "by_employee", employeeId: employeeIdentity.toEmployeeId(props.recipientEmployeeId) },
-    )
+    const resolved = await new ResolveAccountEmployeeLink(
+      new ReadAccountEmployeeLink(this.c),
+      new SystemAccountEligibilityAdapter(this.c),
+    ).execute({
+      query: {
+        kind: "by_employee",
+        employeeId: employeeIdentity.toEmployeeId(props.recipientEmployeeId),
+      },
+    })
 
     if (resolved.kind !== "found") {
       return new Error(`notification recipient account link is ${resolved.kind}`, {

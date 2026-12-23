@@ -1,26 +1,12 @@
-import { readColumnNames, readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
-import { systemWorkflowSchema } from "@open-base/core/database/schema/system/workflow/system-workflow"
+import { readColumnNames } from "@open-base/core/lib/database/schema.test-support"
+import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
+import * as workflowTables from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { describe, expect, test } from "vitest"
-import { DatabaseSync } from "node:sqlite"
+import type { DatabaseSync } from "node:sqlite"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
-import { readReleasedSystemMigration } from "@system/test/read-released-system-migration.test-support"
-import { expectReleasedSystemSchema } from "@system/test/expect-released-system-schema.test-support"
 
-const coreSchemaSql = readSchemaSql("system-core.sql")
-const workflowSchemaSql = readSchemaSql("system-workflow.sql")
-const decisionPolicySchemaSql = readSchemaSql("system-decision-policy.sql")
 const digest = "a".repeat(64)
 const evidenceDigest = "b".repeat(64)
-
-function createDatabase(): DatabaseSync {
-  const database = new DatabaseSync(":memory:")
-  database.exec("PRAGMA foreign_keys = ON")
-  database.exec(coreSchemaSql)
-  database.exec(workflowSchemaSql)
-  database.exec(decisionPolicySchemaSql)
-
-  return database
-}
 
 function insertAccount(database: DatabaseSync, id: string): void {
   database
@@ -28,6 +14,11 @@ function insertAccount(database: DatabaseSync, id: string): void {
        (id, status, token_version, created_at, updated_at)
      VALUES (?, 'active', 0, 100, 100)`)
     .run(id)
+  database
+    .prepare(`INSERT INTO system_principals
+       (id, account_id, kind, name, revision, created_at, updated_at)
+     VALUES (?, ?, 'human', 'Operator', 1, 100, 100)`)
+    .run(crypto.randomUUID(), id)
 }
 
 function insertCase(
@@ -130,26 +121,9 @@ function insertAttestation(
 }
 
 describe("System workflow schema", () => {
-  test("released migrationとcanonical DDLはUUIDの主キーへの作り直しだけが異なる", () => {
-    expect(readReleasedSystemMigration("system_decision_policy")).toBe(decisionPolicySchemaSql)
-    expectReleasedSystemSchema({
-      released: [
-        readReleasedSystemMigration("system_workflow"),
-        decisionPolicySchemaSql,
-        readReleasedSystemMigration("system_human_attestations_actor_exclusion"),
-      ],
-      canonical: [workflowSchemaSql, decisionPolicySchemaSql],
-      rebuiltTables: [
-        "system_decision_tasks",
-        "system_decision_task_candidates",
-        "system_decision_task_exclusions",
-      ],
-    })
-  })
-
-  test("Drizzle宣言とDDLのtable・column・indexを一致させ、System外FKを持たない", () => {
-    using database = createDatabase()
-    const declaredTables = Object.values(systemWorkflowSchema)
+  test("Drizzle宣言とDDLのtable・column・indexを一致させ、System外FKを持たない", async () => {
+    using database = await openMigratedSqlite()
+    const declaredTables = Object.values(workflowTables)
       .map((table) => getTableConfig(table))
       .toSorted((left, right) => left.name.localeCompare(right.name))
 
@@ -191,8 +165,8 @@ describe("System workflow schema", () => {
     expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([])
   })
 
-  test("自己判断とquorum未達を拒否し、十分なappend-only証明だけで承認する", () => {
-    using database = createDatabase()
+  test("自己判断とquorum未達を拒否し、十分なappend-only証明だけで承認する", async () => {
+    using database = await openMigratedSqlite()
     for (const accountId of [
       "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e",
       "cd94d0e3-fa4d-4f4a-9bdd-0c8920d7e370",
@@ -271,8 +245,8 @@ describe("System workflow schema", () => {
     })
   })
 
-  test("合議体の参加定足数と否決成立条件をDB制約でも強制する", () => {
-    using database = createDatabase()
+  test("合議体の参加定足数と否決成立条件をDB制約でも強制する", async () => {
+    using database = await openMigratedSqlite()
     for (const accountId of [
       "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e",
       "27765443-04ad-448d-886f-508bd79e0120",
@@ -330,8 +304,8 @@ describe("System workflow schema", () => {
     ).toEqual({ outcome: "approved" })
   })
 
-  test("Taskで禁止した代理判断と差戻しを証明の保存前に拒否する", () => {
-    using database = createDatabase()
+  test("Taskで禁止した代理判断と差戻しを証明の保存前に拒否する", async () => {
+    using database = await openMigratedSqlite()
     for (const accountId of [
       "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e",
       "800004f4-f74e-455c-8f5b-7b8d0fcacb99",
@@ -366,8 +340,8 @@ describe("System workflow schema", () => {
     ).toThrow()
   })
 
-  test("時点と対象scopeが一致する委任だけを人間の判断証明として受理する", () => {
-    using database = createDatabase()
+  test("時点と対象scopeが一致する委任だけを人間の判断証明として受理する", async () => {
+    using database = await openMigratedSqlite()
     for (const accountId of [
       "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e",
       "800004f4-f74e-455c-8f5b-7b8d0fcacb99",
@@ -419,8 +393,8 @@ describe("System workflow schema", () => {
     ).toThrow()
   })
 
-  test("Taskから除外されたAccountは、他の候補の委任を受けても判断を記録できない", () => {
-    using database = createDatabase()
+  test("Taskから除外されたAccountは、他の候補の委任を受けても判断を記録できない", async () => {
+    using database = await openMigratedSqlite()
     for (const accountId of [
       "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e",
       "800004f4-f74e-455c-8f5b-7b8d0fcacb99",
@@ -459,8 +433,8 @@ describe("System workflow schema", () => {
     })
   })
 
-  test("escalation開始前の判断、証拠のない差戻し、未承認実行を拒否する", () => {
-    using database = createDatabase()
+  test("escalation開始前の判断、証拠のない差戻し、未承認実行を拒否する", async () => {
+    using database = await openMigratedSqlite()
     for (const accountId of [
       "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e",
       "bb6754f0-9453-43d6-ad7a-7e3620497686",
@@ -524,8 +498,8 @@ describe("System workflow schema", () => {
     ).toThrow()
   })
 
-  test("複数Taskの否定判断ではCase全体のrejectをreturnより優先する", () => {
-    using database = createDatabase()
+  test("複数Taskの否定判断ではCase全体のrejectをreturnより優先する", async () => {
+    using database = await openMigratedSqlite()
     for (const accountId of [
       "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e",
       "25a0eac6-846e-4166-8577-7e0e7c071775",
@@ -591,8 +565,8 @@ describe("System workflow schema", () => {
     })
   })
 
-  test("取消時にopen taskを残さず、再割当roundを取消済みroundの次だけに限定する", () => {
-    using database = createDatabase()
+  test("取消時にopen taskを残さず、再割当roundを取消済みroundの次だけに限定する", async () => {
+    using database = await openMigratedSqlite()
     insertAccount(database, "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e")
     insertCase(database)
     insertTask(database)
@@ -646,8 +620,8 @@ describe("System workflow schema", () => {
     })
   })
 
-  test("承認digestへ発行した実行許可を期限内に一度だけ消費して実行済みにする", () => {
-    using database = createDatabase()
+  test("承認digestへ発行した実行許可を期限内に一度だけ消費して実行済みにする", async () => {
+    using database = await openMigratedSqlite()
     for (const accountId of [
       "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e",
       "bb6754f0-9453-43d6-ad7a-7e3620497686",

@@ -2,7 +2,6 @@ import { expect, test } from "vitest"
 import {
   inspectHttpRoot,
   inspectSingleRole,
-  compareWithPending,
   inspectBorrowedShapes,
   inspectDeps,
   inspectExecuteProps,
@@ -143,12 +142,4 @@ test("一つの符号を違う型で返すことと、型に合わない符号�
   )
   expect(inspectFailureCodes([conflict, conflict])).toEqual([])
   expect(inspectFailureCodes([conflict, invalid])).toHaveLength(2)
-})
-
-test("未対応の一覧は減る方向にだけ動く", () => {
-  const known = { file: "known.ts", reason: "" }
-  const added = { file: "added.ts", reason: "" }
-  expect(compareWithPending([known], new Set(["known.ts"]))).toEqual([])
-  expect(compareWithPending([known, added], new Set(["known.ts"]))).toEqual([added])
-  expect(compareWithPending([], new Set(["known.ts"]))).toMatchObject([{ file: "known.ts" }])
 })

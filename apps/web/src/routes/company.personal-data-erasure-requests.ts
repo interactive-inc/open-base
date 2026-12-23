@@ -1,11 +1,11 @@
-import { submitSystemAttachmentErasure } from "@/api/http/application-requests/lib/submit-system-attachment-erasure"
+import { submitSystemAttachmentErasure } from "@/api/http/application-requests/submit-system-attachment-erasure"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { InternalError, NotFoundError, UnauthorizedError } from "@/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -43,14 +43,14 @@ export const POST = factory.createHandlers(
       const openCompanyEmployeeDirectory = new CompanyEmployeeDirectory(context)
       const employee = await openCompanyEmployeeDirectory.findByCode(body.target.employee_code)
       if (employee instanceof Error) {
-        throw new InternalError("failed to find employee")
+        throw new InternalError("failed to find employee", { cause: employee })
       }
       if (employee === null) {
         throw new NotFoundError("employee not found")
       }
       const accountIds = await resolveSystemAccountIdsForEmployees(context, [employee.id])
       if (accountIds instanceof Error) {
-        throw new InternalError("failed to resolve employee account")
+        throw new InternalError("failed to resolve employee account", { cause: accountIds })
       }
       const accountId = accountIds[0]
       if (accountId === undefined || accountIds.length !== 1) {

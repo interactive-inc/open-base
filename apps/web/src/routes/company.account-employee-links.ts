@@ -2,11 +2,10 @@
 import { AccountLinkChangeRepository } from "@open-base/core/company/profile/infrastructure/repositories/account-link-change.repository"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
-import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
-import { CreateAccountEmployeeLinks } from "@open-base/core/company/profile/application/account-employee-links/create-account-employee-links"
-import { DeleteAccountEmployeeLinks } from "@open-base/core/company/profile/application/account-employee-links/delete-account-employee-links"
-import { UpdateAccountEmployeeLinks } from "@open-base/core/company/profile/application/account-employee-links/update-account-employee-links"
+import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
+import { CreateAccountEmployeeLinks } from "@open-base/core/company/profile/application/create-account-employee-links"
+import { DeleteAccountEmployeeLinks } from "@open-base/core/company/profile/application/delete-account-employee-links"
+import { UpdateAccountEmployeeLinks } from "@open-base/core/company/profile/application/update-account-employee-links"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
@@ -29,9 +28,9 @@ import {
   CompanyResourceOrganizationMismatchError,
   CompanyRevisionConflictError,
   CompanyWriteUnavailableError,
-} from "@/lib/company/errors"
+} from "@/api/http/company/errors"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
 // @authorization service
@@ -120,7 +119,7 @@ export const GET = companyFactory.createHandlers(
     if (
       (!actor.organizationIds.includes(query.organizationId) &&
         !actor.organizationIds.includes("*")) ||
-      !canReadCompanyResource(actor, "account-employee-link")
+      !actor.canReadResource("account-employee-link")
     ) {
       throw new CompanyAccessDeniedError()
     }

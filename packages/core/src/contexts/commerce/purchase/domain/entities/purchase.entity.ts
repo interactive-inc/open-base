@@ -1,15 +1,13 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering/ordering-input-rules"
+import { orderingInputRules } from "@open-base/core/commerce/purchase/lib/ordering-input-rules"
 import { z } from "zod"
+import { omitKeys } from "@open-base/core/lib/utils"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  type PurchaseCommand,
-  PurchaseChangeValue,
-} from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
+import { PurchaseChangeValue } from "@open-base/core/commerce/purchase/domain/values/purchase-change.value"
 import {
   type PurchaseRule,
   PurchaseConditions,
-} from "@open-base/core/commerce/purchase/lib/ordering/purchase-rule"
+} from "@open-base/core/commerce/purchase/lib/purchase-rule"
 import { PurchaseTransitionService } from "@open-base/core/commerce/purchase/domain/services/purchase-transition.service"
 
 const derivedSchema = z.strictObject({
@@ -38,17 +36,14 @@ const derivedSchema = z.strictObject({
     .nullable(),
 })
 type Derived = z.infer<typeof derivedSchema>
-const DERIVED_KEYS = Object.keys(derivedSchema.shape) as (keyof Derived)[]
 
-export const purchaseSnapshotSchema = PurchaseChangeValue.fieldsSchema
-  .extend(derivedSchema.shape)
-  .refine(PurchaseChangeValue.isConsistent, "inconsistent purchase")
-export type PurchaseSnapshot = PurchaseCommand & Derived
+/** 前の版。依頼の内容と、版ごとに導いた項目を持つ。 */
+type PreviousPurchase = PurchaseChangeValue & Derived
 
 /** 申請の本文の上限。承認の画面に一度に出せる大きさに抑える。 */
 const MAX_TERMS_LENGTH = 10000
 
-function paymentDeadline(next: PurchaseCommand, limit: string | null) {
+function paymentDeadline(next: PurchaseChangeValue, limit: string | null) {
   if (next.payment !== null || next.status === "requested" || next.status === "cancelled") {
     return null
   }
@@ -255,16 +250,21 @@ export class PurchaseEntity {
   }
 
   /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
-  static commandOf(snapshot: PurchaseSnapshot): PurchaseCommand {
-    const entries = Object.entries(snapshot).filter(
-      (entry) => !(DERIVED_KEYS as string[]).includes(entry[0]),
+  static commandOf(snapshot: PreviousPurchase): PurchaseChangeValue {
+    return new PurchaseChangeValue(
+      omitKeys(snapshot, [
+        "requested_by",
+        "approval",
+        "rule",
+        "payment_limit_on",
+        "payment_deadline_on",
+        "notice_digest",
+      ]),
     )
-
-    return PurchaseChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
   /** 取引先へ示す発注の内容。ハッシュを版に固定し、示した書面やデータと照合できるようにする。 */
-  static noticeDocument(purchase: PurchaseCommand) {
+  static noticeDocument(purchase: PurchaseChangeValue) {
     if (purchase.notice === null) {
       return null
     }
@@ -283,7 +283,7 @@ export class PurchaseEntity {
   }
 
   /** 申請の本文にする依頼の内容。依頼中の版だけが申請に回せる。 */
-  static approvalPayload(purchase: PurchaseCommand) {
+  static approvalPayload(purchase: PurchaseChangeValue) {
     if (purchase.status !== "requested") {
       return null
     }
@@ -307,8 +307,8 @@ export class PurchaseEntity {
   }
 
   static change(
-    previous: PurchaseSnapshot | null,
-    input: PurchaseCommand,
+    previous: PreviousPurchase | null,
+    input: PurchaseChangeValue,
     context: Readonly<{
       accountId: string
       approval: ApprovedSubmission | null
@@ -373,19 +373,28 @@ export class PurchaseEntity {
     const limit = PurchaseConditions.paymentLimitOn(next, rule)
     const requested = next.change.type === "requested" || next.change.type === "revised"
 
-    const snapshot = purchaseSnapshotSchema.parse({
+    const derived = derivedSchema.parse({
+      requested_by: requested ? context.accountId : previous?.requested_by,
+      approval,
+      rule,
+      payment_limit_on: limit,
+      payment_deadline_on: paymentDeadline(next, limit),
+      notice_digest: context.noticeDigest,
+    })
+
+    return new PurchaseEntity({
       id: next.id,
-      expected_revision: next.expected_revision,
+      expectedRevision: next.expected_revision,
       name: next.name,
       purpose: next.purpose,
-      counterparty_id: next.counterparty_id,
-      counterparty_revision: next.counterparty_revision,
-      counterparty_name: next.counterparty_name,
+      counterpartyId: next.counterparty_id,
+      counterpartyRevision: next.counterparty_revision,
+      counterpartyName: next.counterparty_name,
       contract: next.contract,
       kind: next.kind,
       currency: next.currency,
       lines: next.lines,
-      total_minor: next.total_minor,
+      totalMinor: next.total_minor,
       scale: next.scale,
       notice: next.notice,
       receipts: next.receipts,
@@ -396,51 +405,20 @@ export class PurchaseEntity {
       status: next.status,
       change: next.change,
       reason: next.reason,
-      requested_by: requested ? context.accountId : previous?.requested_by,
-      approval,
-      rule,
-      payment_limit_on: limit,
-      payment_deadline_on: paymentDeadline(next, limit),
-      notice_digest: context.noticeDigest,
-    })
-
-    return new PurchaseEntity({
-      id: snapshot.id,
-      expectedRevision: snapshot.expected_revision,
-      name: snapshot.name,
-      purpose: snapshot.purpose,
-      counterpartyId: snapshot.counterparty_id,
-      counterpartyRevision: snapshot.counterparty_revision,
-      counterpartyName: snapshot.counterparty_name,
-      contract: snapshot.contract,
-      kind: snapshot.kind,
-      currency: snapshot.currency,
-      lines: snapshot.lines,
-      totalMinor: snapshot.total_minor,
-      scale: snapshot.scale,
-      notice: snapshot.notice,
-      receipts: snapshot.receipts,
-      inspections: snapshot.inspections,
-      nonconformities: snapshot.nonconformities,
-      negotiations: snapshot.negotiations,
-      payment: snapshot.payment,
-      status: snapshot.status,
-      change: snapshot.change,
-      reason: snapshot.reason,
-      requestedBy: snapshot.requested_by,
-      approval: snapshot.approval,
-      rule: snapshot.rule,
-      paymentLimitOn: snapshot.payment_limit_on,
-      paymentDeadlineOn: snapshot.payment_deadline_on,
-      noticeDigest: snapshot.notice_digest,
+      requestedBy: derived.requested_by,
+      approval: derived.approval,
+      rule: derived.rule,
+      paymentLimitOn: derived.payment_limit_on,
+      paymentDeadlineOn: derived.payment_deadline_on,
+      noticeDigest: derived.notice_digest,
       checksReferences: new PurchaseTransitionService().referenceCheck(next),
     })
   }
 
   /** 発注の版では、直前の依頼の版を本文にした承認を確かめ、承認した総額を残す。 */
   private static approve(
-    previous: PurchaseSnapshot | null,
-    next: PurchaseCommand,
+    previous: PreviousPurchase | null,
+    next: PurchaseChangeValue,
     approval: ApprovedSubmission | null,
   ) {
     if (next.change.type !== "ordered") {

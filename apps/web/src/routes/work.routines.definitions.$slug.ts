@@ -1,12 +1,12 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { workSlug } from "@/api/http/work/routine-input"
-import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
+import { requireRoutinePermission } from "@/api/http/work/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 
 // @authorization permission - 人の管理権限を要求し、実行履歴のない定義を消す。with_runs を指定したときだけ実行履歴ごと消す

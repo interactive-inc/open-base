@@ -4,11 +4,10 @@ import { IsObjectiveVisible } from "@open-base/core/goal/objective/interface/que
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 import { expect, test } from "vitest"
 import { RecordTarget } from "@open-base/core/commerce/target/application/record-target"
-import type {
-  TargetEntity,
-  TargetRecord,
-} from "@open-base/core/commerce/target/domain/entities/target.entity"
-import type { TargetCommand } from "@open-base/core/commerce/target/domain/values/target-change.value"
+import type { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import type { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
+
+type TargetSnapshot = ReturnType<typeof TargetRepository.revisionOf>
 
 function expectFailure(
   result: unknown,
@@ -21,7 +20,7 @@ function expectFailure(
 
 const employeeId = crypto.randomUUID()
 const unit = crypto.randomUUID()
-const command: TargetCommand = {
+const command: TargetChangeValue = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   title: "First half orders",
@@ -46,7 +45,10 @@ const facts = {
 }
 
 function fake(
-  state: { replay?: { record: TargetRecord; revision: number }; isObjectiveVisible?: boolean } = {},
+  state: {
+    replay?: { record: TargetSnapshot; revision: number }
+    isObjectiveVisible?: boolean
+  } = {},
 ) {
   const saved: TargetEntity[] = []
   const objectives: unknown[] = []
@@ -119,7 +121,7 @@ test("今日ない組織、在籍しない人、閲覧できない会社目標�
 })
 
 test("同じ冪等キーの再送は、組織や人の状態が変わった後も保存済みの版を返し、内容が違えば拒否する", async () => {
-  const record: TargetRecord = { ...command, created_by: employeeId, status: "active" }
+  const record: TargetSnapshot = { ...command, created_by: employeeId, status: "active" }
   const { deps, saved, objectives } = fake({
     replay: { record, revision: 1 },
     isObjectiveVisible: false,

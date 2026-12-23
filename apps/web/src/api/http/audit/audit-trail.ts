@@ -1,11 +1,11 @@
-import { openCompanyAuditEvents } from "@/lib/company/operations/open-company-audit-events"
+import { CompanyAuditEvents } from "@open-base/core/company/audit/interface/operations/company-audit-events"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { AuditEventInput } from "@open-base/core/company/audit/domain/values/company-audit-event.value"
 import { CompanyAuditEventValue } from "@open-base/core/company/audit/domain/values/company-audit-event.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
-import type { CompanyAuditEventFilters as AuditEventFilters } from "@/lib/company/operations/open-company-audit-events"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import type { AuditEventFilters } from "@open-base/core/company/audit/interface/operations/company-audit-events"
+import { toHttpException } from "@/lib/to-http-exception"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 import { hashAuditFilters } from "@/api/http/audit/hash-audit-filters"
 import { resolveAuditNow } from "@/api/http/audit/resolve-audit-now"
@@ -159,7 +159,7 @@ export class AuditTrail {
         this.c.var.auditContext,
       )
 
-      await openCompanyAuditEvents(this.c).append(record)
+      await new CompanyAuditEvents(this.c).append(record)
     } catch (error) {
       throw auditUnavailable(error)
     }

@@ -2,8 +2,9 @@ import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
 import { expect, test } from "vitest"
 import { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
-import type { TargetRecord } from "@open-base/core/commerce/target/domain/entities/target.entity"
 import type { TargetOutlook } from "@open-base/core/commerce/target/lib/target-outlook-rules"
+import { TargetSnapshotRequestValue } from "@open-base/core/commerce/target/domain/values/target-snapshot-request.value"
+import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 
 function expectFailure(
   result: unknown,
@@ -15,7 +16,7 @@ function expectFailure(
 }
 
 const creator = crypto.randomUUID()
-const record: TargetRecord = {
+const record: ReturnType<typeof TargetRepository.revisionOf> = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   title: "First half orders",
@@ -60,7 +61,11 @@ const command = {
 
 test("写しは有効な目標を管理できる人が最新の版を指定したときだけ取れる", () => {
   const target = { revision: 1, record }
-  const taken = TargetSnapshotEntity.take(command, { employeeId: creator, target, outlook })
+  const taken = TargetSnapshotEntity.take(new TargetSnapshotRequestValue(command), {
+    employeeId: creator,
+    target,
+    outlook,
+  })
   if (taken instanceof ApplicationError) {
     throw taken
   }
@@ -70,22 +75,27 @@ test("写しは有効な目標を管理できる人が最新の版を指定し�
     outlook,
   })
   expectFailure(
-    TargetSnapshotEntity.take(command, { employeeId: crypto.randomUUID(), target, outlook }),
+    TargetSnapshotEntity.take(new TargetSnapshotRequestValue(command), {
+      employeeId: crypto.randomUUID(),
+      target,
+      outlook,
+    }),
     ConflictError,
     "target_manager_required",
   )
   expectFailure(
-    TargetSnapshotEntity.take(
-      { ...command, target_revision: 2 },
-      { employeeId: creator, target, outlook },
-    ),
+    TargetSnapshotEntity.take(new TargetSnapshotRequestValue({ ...command, target_revision: 2 }), {
+      employeeId: creator,
+      target,
+      outlook,
+    }),
     ConflictError,
     "target_revision_conflict",
   )
   expectFailure(
-    TargetSnapshotEntity.take(command, {
+    TargetSnapshotEntity.take(new TargetSnapshotRequestValue(command), {
       employeeId: creator,
-      target: { revision: 1, record: { ...record, status: "cancelled", action: "cancel" } },
+      target: { revision: 1, record: { ...record, status: "cancelled" } },
       outlook,
     }),
     ConflictError,

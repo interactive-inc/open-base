@@ -2,7 +2,7 @@ import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { SuppressWhistleblowingSummaryService } from "@open-base/core/compliance/whistleblowing/domain/services/suppress-whistleblowing-summary.service"
-import { readCompanyOrganizationProfile } from "@/lib/company/operations/read-company-organization-profile"
+import { ReadOrganizationProfile } from "@open-base/core/company/organization/interface/queries/read-organization-profile"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
@@ -19,8 +19,7 @@ export async function readWhistleblowingSummarySettings(c: Context<HonoEnv>, tod
   if (minimum instanceof Error) {
     throw new HTTPException(503, { message: "whistleblowing_summary_configuration_invalid" })
   }
-  const profile = await readCompanyOrganizationProfile({
-    database: c.env.DB,
+  const profile = await new ReadOrganizationProfile(c).execute({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     effectiveOn: CalendarDateValue.restore(today),
   })

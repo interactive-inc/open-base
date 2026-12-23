@@ -1,17 +1,64 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { accidentReportRevisions as reports } from "@open-base/core/database/schema/safety/accident/accidents"
-import {
-  AccidentChangeValue,
-  type AccidentReport,
-} from "@open-base/core/safety/accident/domain/values/accident-change.value"
+import { z } from "zod"
+import { accidentReportRevisions as reports } from "@open-base/core/database/schema/safety/accident"
 import type { AccidentReportEntity } from "@open-base/core/safety/accident/domain/entities/accident-report.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: reports, target: "accident_report" }
-const parse = (row: { snapshot_json: string }) =>
-  AccidentChangeValue.accidentReportSchema.parse(JSON.parse(row.snapshot_json))
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(0).max(2147483646)
+
+const date = z.iso.date()
+
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/u, "sha256")
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+const document = z.strictObject({
+  attachment_id: id,
+  sha256,
+})
+
+/** 保存した一つの版。 */
+const recordSchema = z
+  .strictObject({
+    id,
+    expected_revision: revision,
+    kind: z.enum(["without_delay", "quarterly"]),
+    accident_ids: z
+      .array(id)
+      .min(1)
+      .max(500)
+      .refine((values) => new Set(values).size === values.length, "duplicate"),
+    quarter: z
+      .strictObject({
+        year: z.number().int().min(1972).max(9999),
+        quarter: z.number().int().min(1).max(4),
+      })
+      .nullable(),
+    submitted_on: date,
+    reference: text(200),
+    document: document.nullable(),
+    recorded_on: date,
+    status: z.enum(["recorded", "voided"]),
+    reason: text(1000).nullable(),
+  })
+  .refine((value) => (value.kind === "quarterly") === (value.quarter !== null), {
+    message: "quarter only for quarterly",
+    path: ["quarter"],
+  })
+  .refine((value) => value.kind === "quarterly" || value.accident_ids.length === 1, {
+    message: "one accident",
+    path: ["accident_ids"],
+  })
+
+type AccidentReportRecord = z.infer<typeof recordSchema>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 労働者死傷病報告を出した記録の版。読んだ識別子と版をSystemの監査に残す。 */
 export class AccidentReportRepository {
@@ -30,7 +77,7 @@ export class AccidentReportRepository {
     const accidentId = query.accidentId
     const page = omitKeys(query, ["accidentId"])
 
-    return this.c.var.revisions.read<AccidentReport>(
+    return this.c.var.revisions.read<AccidentReportRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

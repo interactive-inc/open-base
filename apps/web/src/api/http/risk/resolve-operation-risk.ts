@@ -1,7 +1,7 @@
 import {
   type OperationRiskDeclaration,
   RISK_LEVELS,
-} from "@open-base/core/system/authorization/lib/access/operation-risk"
+} from "@open-base/core/system/authorization/lib/operation-risk"
 import type {
   OperationRiskEntry,
   OperationRiskVariant,

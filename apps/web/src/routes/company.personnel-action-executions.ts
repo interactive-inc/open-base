@@ -1,7 +1,7 @@
 /** /company/personnel-action-executions */
-import { createDirectPersonnelAction } from "@/lib/company/operations/create-direct-personnel-action"
+import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
+import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee.repository"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -11,15 +11,15 @@ import {
   CompanyEmployeeNotFoundError,
   CompanyIdempotencyKeyRequiredError,
   CompanyReadUnavailableError,
-} from "@/lib/company/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
+} from "@/api/http/company/errors"
+import { toHttpException } from "@/api/http/company/to-http-exception"
 import {
   resolvePersonnelActionInput,
   wirePersonnelActionInputSchema,
-} from "@/lib/company/operations/resolve-personnel-action-input"
-import { toCompanyPersonnelSession } from "@/lib/company/operations/to-company-personnel-session"
+} from "@/api/http/company/resolve-personnel-action-input"
+import { toCompanyPersonnelSession } from "@/api/http/company/to-company-personnel-session"
 import { zValidator } from "@hono/zod-validator"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"

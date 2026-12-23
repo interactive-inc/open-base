@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm"
 import {
   healthErasures as erasures,
   healthRecordRevisions as records,
-} from "@open-base/core/database/schema/safety/health/health"
+} from "@open-base/core/database/schema/safety/health"
 import { HealthAccessEventRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"

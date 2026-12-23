@@ -1,19 +1,64 @@
-import type { InventoryStocktakeCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-stocktake-change.value"
-import type {
-  InventoryMovementCommand,
-  InventoryMovementKind,
-} from "@open-base/core/commerce/inventory/domain/values/inventory-movement-change.value"
-import type { InventoryLocationCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-location-change.value"
-import type { InventoryItemCommand } from "@open-base/core/commerce/inventory/domain/values/inventory-item-change.value"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 
-/** 保存した版。版の番号と記録した時刻を持つ。 */
-export type StoredVersion<T> = Readonly<Omit<T, "expected_revision">> &
-  Readonly<{ revision: number; recorded_at: string }>
+/** 保存した置き場の版。 */
+export type StoredInventoryLocation = Readonly<{
+  id: string
+  revision: number
+  status: "active" | "closed"
+  effective_on: string
+}>
 
-export type StoredInventoryLocation = StoredVersion<InventoryLocationCommand>
-export type StoredInventoryItem = StoredVersion<InventoryItemCommand>
-export type StoredInventoryStocktake = StoredVersion<InventoryStocktakeCommand>
+/** 保存した品目の版。 */
+export type StoredInventoryItem = Readonly<{
+  id: string
+  revision: number
+  unit: string
+  negative_on_hand: "reject" | "allow"
+  valuation_method: "moving_average" | "total_average" | null
+  status: "active" | "discontinued"
+  effective_on: string
+}>
+
+/** 保存した棚卸の版。 */
+export type StoredInventoryStocktake = Readonly<{
+  id: string
+  revision: number
+  location_id: string
+  counted_on: string
+  status: "counting" | "fixed"
+}>
+
+/** 増減に分ける入出庫。 */
+type LedgerMovement = Readonly<{ id: string; effective_on: string }> &
+  (
+    | Readonly<{
+        kind: "receipt"
+        location_id: string
+        lines: readonly Readonly<{
+          item_id: string
+          quantity: number
+          unit: string
+          unit_cost_yen: number | null
+        }>[]
+      }>
+    | Readonly<{
+        kind: "issue"
+        location_id: string
+        lines: readonly Readonly<{ item_id: string; quantity: number; unit: string }>[]
+      }>
+    | Readonly<{
+        kind: "transfer"
+        from_location_id: string
+        to_location_id: string
+        lines: readonly Readonly<{ item_id: string; quantity: number; unit: string }>[]
+      }>
+    | Readonly<{
+        kind: "adjustment"
+        location_id: string
+        stocktake: Readonly<{ id: string }> | null
+        lines: readonly Readonly<{ item_id: string; quantity: number; unit: string }>[]
+      }>
+  )
 
 /**
  * 入出庫を品目と置き場ごとの増減に分けた一件。移動は出す置き場の減と入れる置き場の増の二件になる。データベースでは
@@ -22,7 +67,7 @@ export type StoredInventoryStocktake = StoredVersion<InventoryStocktakeCommand>
 export type InventoryEntry = Readonly<{
   movement_id: string
   line_index: number
-  kind: InventoryMovementKind
+  kind: LedgerMovement["kind"]
   item_id: string
   location_id: string
   effective_on: string
@@ -70,7 +115,7 @@ function groupVersions<T extends Readonly<{ id: string; revision: number }>>(
 }
 
 /** 入出庫を品目と置き場ごとの増減に分ける。 */
-function entriesOf(movement: InventoryMovementCommand, recordedAt: string): InventoryEntry[] {
+function entriesOf(movement: LedgerMovement, recordedAt: string): InventoryEntry[] {
   const base = {
     movement_id: movement.id,
     kind: movement.kind,

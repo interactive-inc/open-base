@@ -1,5 +1,5 @@
 import { describeError } from "@/api/error-response/describe-error"
-import { appOperation } from "@/lib/http/app-operation"
+import { appOperation } from "@/lib/app-operation"
 import { captureException } from "@sentry/cloudflare"
 import type { Context, Env } from "hono"
 

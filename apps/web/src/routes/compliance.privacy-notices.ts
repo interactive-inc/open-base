@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { PrivacyNoticeValue } from "@open-base/core/compliance/privacy/domain/values/privacy-notice.value"
+import { privacyNoticeInputSchema } from "@/api/http/compliance/privacy-input"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -31,7 +31,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と個人情報の請求の参照と公表事項の変更の権限を検査し、版を足して前の版を残し、公表した日を今日より後にしない
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", PrivacyNoticeValue.schema),
+  zValidator("json", privacyNoticeInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

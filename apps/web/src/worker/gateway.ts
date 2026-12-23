@@ -1,5 +1,5 @@
-import { rayId } from "@/lib/http/ray-id"
-import { measure } from "@/lib/http/telemetry"
+import { rayId } from "@/lib/ray-id"
+import { measure } from "@/lib/telemetry"
 import { Hono, type ExecutionContext } from "hono"
 import { bodyLimit } from "hono/body-limit"
 import { decodeJwt } from "jose"

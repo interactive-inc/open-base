@@ -1,6 +1,6 @@
 # 社外の所属
 
-社外の人物（`external/person`）が社外の組織（`external/organization`）に、任意で部署を添えて属することと、所属に付けた相手側の決裁の流れでの役割、所属へのメモを所有する。人物と組織の表は直接読まず、下に並ぶ業務として公開の照会（`external/person` と `external/organization` の `interface/queries`）を直接呼ぶ。期間の検査は `lib/period` の技術の部品を使う。
+社外の人物（`external/person`）が社外の組織（`external/organization`）に、任意で部署を添えて属することと、所属に付けた相手側の決裁の流れでの役割、所属へのメモを所有する。人物と組織の表は直接読まず、下に並ぶ業務として公開の照会（`external/person` と `external/organization` の `interface/queries`）を直接呼ぶ。期間の検査は `lib/half-open-period` の技術の部品を使う。
 
 ## 版と記録
 

@@ -1,4 +1,5 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { announcementInputSchema } from "@/api/http/knowledge/announcement-input"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { AnnouncementAudienceAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-audience.adapter"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
@@ -8,7 +9,6 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 import { RecordAnnouncement } from "@open-base/core/knowledge/announcement/application/record-announcement"
 import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement.repository"
 
@@ -43,7 +43,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と告知の管理権限を検査し、掲載するときは対象者を掲載した日の在籍と主務の組織で解決して版に固定し、通知を版の追記と同じバッチで送る
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", AnnouncementChangeValue.schema),
+  zValidator("json", announcementInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

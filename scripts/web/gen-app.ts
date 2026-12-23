@@ -34,16 +34,6 @@ import { domains } from "./ownership"
 import { routeUrls, routeFiles as listRoutes } from "./flat-routes"
 import { parseMethodDeclarations } from "./check-route-authorization"
 
-const excludedRoutes = new Set<string>([
-  "system.sessions.ts",
-  "system.browser-login-codes.ts",
-  "system.browser-sessions.ts",
-  "system.cli-authorizations.ts",
-  "system.cli-authorization-callback.ts",
-  "system.cli-sessions.ts",
-  "system.identity-sessions.ts",
-  "system.oauth.mcp-grants.ts",
-])
 const SOURCE_ROOT = resolve(import.meta.dirname, "../../apps/web/src")
 const APP_PATH = resolve(SOURCE_ROOT, "api/app.ts")
 const RUNTIME_APP_PATH = resolve(SOURCE_ROOT, "api/runtime-app.ts")
@@ -97,15 +87,7 @@ export async function collectRegistrations(): Promise<RouteRegistration[]> {
   const root = resolve(SOURCE_ROOT, "routes")
   const contexts = new Set<string>(domains)
   const files = listRoutes(root)
-  for (const file of excludedRoutes) {
-    if (!files.includes(file)) {
-      throw new Error("Missing excluded route: " + file)
-    }
-  }
   for (const [index, file] of files.entries()) {
-    if (excludedRoutes.has(file)) {
-      continue
-    }
     const source = readFileSync(resolve(root, file), "utf8")
     const methods = exportedMethods(source)
     if (!methods.length) {
@@ -317,15 +299,8 @@ export function renderApp(registrations: readonly RouteRegistration[]): string {
   flushCurrentPart()
   const partDefinitions = routeParts.map((part, index) => renderRoutePart(part, index)).join("\n\n")
   const appChain = routeParts.map((_, index) => `  .route("/", routePart${index})`).join("\n")
-  const clientPartTypes = routeParts
-    .map(
-      (_, index) => `type ApiClientPart${index} = ReturnType<typeof hc<typeof routePart${index}>>`,
-    )
-    .join("\n")
-  const clientType = routeParts.map((_, index) => `ApiClientPart${index}`).join(" &\n  ")
 
   return `${HEADER}
-import { hc } from "hono/client"
 import { createAppBase } from "@/api/app-base"
 import { createRouteApp } from "@/api/http/create-route-app"
 ${imports}
@@ -336,14 +311,6 @@ export const app = createAppBase()
 ${appChain}
 
 export type AppType = typeof app
-
-/**
- * routeを小さなHono appへ分割し、hc の型計算を再帰上限内で済ませた Client 型。
- * web/cli はこの型と AppType を type-only で import し、自前の hc<AppType>() に渡す。
- * 実行時に app 本体（全ルート）を消費側のバンドルへ引き込まないよう、ファクトリは置かない。
- */
-${clientPartTypes}
-export type ApiClient = ${clientType}
 `
 }
 

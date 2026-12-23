@@ -5,7 +5,7 @@ import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   whistleblowingAccessEvents as events,
   whistleblowingReports as reports,
-} from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+} from "@open-base/core/database/schema/compliance/whistleblowing"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"

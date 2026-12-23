@@ -1,26 +1,55 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import {
   objectiveIndicatorRevisions as indicators,
   objectiveMeasurementRevisions as measurements,
-} from "@open-base/core/database/schema/goal/objective/objectives"
-import { objectiveIndicatorSnapshotSchema } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
-import {
-  objectiveMeasurementSnapshotSchema,
-  type ObjectiveMeasurementEntity,
-  type ObjectiveMeasurementSnapshot,
-} from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
+} from "@open-base/core/database/schema/goal/objective"
+import { objectiveFieldsRules } from "@open-base/core/goal/objective/lib/objective-fields-rules"
+import { objectiveIndicatorRecordSchema } from "@open-base/core/goal/objective/lib/objective-indicator-record"
+import type { ObjectiveMeasurementEntity } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/services/objective-visibility.service"
-import { latestObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/latest-objective-sql"
-import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/visible-objective-sql"
+import { latestObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/latest-objective-sql"
+import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/lib/visible-objective-sql"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z.strictObject({
+  id: objectiveFieldsRules.id,
+  expected_revision: objectiveFieldsRules.expectedRevision,
+  indicator_id: objectiveFieldsRules.id,
+  /** 記録した時点の指標の版。訂正と取消でも変えない。 */
+  indicator_revision: objectiveFieldsRules.revision,
+  /** 実績の時点。 */
+  measured_on: objectiveFieldsRules.date,
+  value: objectiveFieldsRules.decimalSchema,
+  /** 根拠の参照先。文書の識別子やURLを書く。 */
+  evidence: z.string().trim().min(1).max(1000),
+  /** 人が入力した値か、取り込んだ値か。取り込んだ値は出所と取り込んだ時点を持つ。 */
+  source: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("manual") }),
+    z.strictObject({
+      kind: z.literal("import"),
+      origin: z.string().trim().min(1).max(200),
+      retrieved_at: z.iso.datetime(),
+    }),
+  ]),
+  action: z.enum(["record", "correct", "void"]),
+  reason: objectiveFieldsRules.reason,
+  /** 測る目標。記録した時点の指標の版から写し、版を足しても変えない。 */
+  objective_id: z.uuid(),
+  /** この版を記録した人の従業員。 */
+  recorded_by: z.uuid(),
+  status: z.enum(["recorded", "void"]),
+})
+
+type ObjectiveMeasurementRecord = z.infer<typeof recordSchema>
+
 const storage = { table: measurements, target: null }
-const parse = (row: { snapshot_json: string }) =>
-  objectiveMeasurementSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 type ObjectiveMeasurementQuery = CatalogQuery &
   Readonly<{ objective_id?: string; indicator_id?: string; from?: string; to?: string }>
@@ -66,7 +95,7 @@ export class ObjectiveMeasurementRepository {
       conditions.push(sql`${measuredOn} <= ${query.to}`)
     }
 
-    const rows = await this.c.var.revisions.read<ObjectiveMeasurementSnapshot>(
+    const rows = await this.c.var.revisions.read<ObjectiveMeasurementRecord>(
       {
         ...storage,
         predicate: (search) =>
@@ -111,7 +140,7 @@ export class ObjectiveMeasurementRepository {
 
     return new Map<string, Definition>(
       rows.map((row) => {
-        const indicator = objectiveIndicatorSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+        const indicator = objectiveIndicatorRecordSchema.parse(JSON.parse(row.snapshot_json))
 
         return [
           `${row.record_id}:${row.revision}`,

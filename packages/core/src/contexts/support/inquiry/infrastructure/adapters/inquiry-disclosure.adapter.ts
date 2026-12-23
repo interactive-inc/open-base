@@ -8,7 +8,7 @@ import {
   inquiryHarassmentRevisions as harassment,
   inquiryLinkRevisions as links,
   inquiryRevisions as inquiries,
-} from "@open-base/core/database/schema/support/inquiry/inquiries"
+} from "@open-base/core/database/schema/support/inquiry"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Row = Readonly<{

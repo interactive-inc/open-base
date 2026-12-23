@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { RecordClientProject } from "@open-base/core/work/project/application/record-client-project"
@@ -14,12 +14,12 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
+import { projectInputSchema, projectRecordKindSchema } from "@/api/http/work/project-input"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 
 const querySchema = z
   .strictObject({
-    kind: z.enum(ClientProjectChangeValue.recordKinds),
+    kind: projectRecordKindSchema,
     id: z.uuid().lowercase().optional(),
     project_id: z.uuid().optional(),
     customer_id: z.uuid().optional(),
@@ -56,7 +56,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 現在の在籍と操作権限を検査し、工数の変更は記録本人に限る。新しく指す取引先、商品、目標、受注は、それぞれの参照権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ClientProjectChangeValue.schema),
+  zValidator("json", projectInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

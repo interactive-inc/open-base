@@ -4,7 +4,7 @@ import { ApiError } from "@/lib/errors"
 import { apiUrl } from "@/lib/http/api-url"
 
 /** CLIがBetter Authのデバイス認証で名乗るclient ID。サーバーと同じ値にする。 */
-export const BASE_CLI_CLIENT_ID = "base-cli"
+const BASE_CLI_CLIENT_ID = "base-cli"
 
 const DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 

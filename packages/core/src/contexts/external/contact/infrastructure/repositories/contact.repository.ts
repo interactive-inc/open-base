@@ -1,23 +1,70 @@
+import { z } from "zod"
+import { contactRules } from "@open-base/core/external/contact/lib/contact-rules"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
-import { contactRevisions as contacts } from "@open-base/core/database/schema/external/contact/contacts"
-import {
-  ContactChangeValue,
-  type ContactOwner,
-} from "@open-base/core/external/contact/domain/values/contact-change.value"
+import { contactRevisions as contacts } from "@open-base/core/database/schema/external/contact"
 import type { ContactEntity } from "@open-base/core/external/contact/domain/entities/contact.entity"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-const storage = { table: contacts, target: "contact" }
-const parse = (row: { snapshot_json: string }) =>
-  ContactChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+const id = z.uuid().lowercase()
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 
-type ContactQuery = CatalogQuery & Readonly<{ owner?: ContactOwner }>
+/** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
+const marketingEvent = z.strictObject({
+  on: date,
+  evidence: z.strictObject({
+    kind: z.enum(["form", "document", "email", "verbal", "business_card", "other"]),
+    reference: z.string().trim().min(1).max(200).nullable(),
+  }),
+})
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const recordSchema = z
+  .strictObject({
+    id,
+    expected_revision: z.number().int().min(0).max(2147483646),
+    owner: z.discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("person"), person_id: id }),
+      z.strictObject({ type: z.literal("affiliation"), affiliation_id: id }),
+      z.strictObject({ type: z.literal("organization"), organization_id: id }),
+      z.strictObject({ type: z.literal("department"), organization_id: id, department_id: id }),
+    ]),
+    channel: z.discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("email"), address: z.email().max(254) }),
+      z.strictObject({ type: z.literal("phone"), number: z.string().trim().min(1).max(50) }),
+      z.strictObject({
+        type: z.literal("address"),
+        country: z
+          .string()
+          .regex(/^[A-Z]{2}$/)
+          .nullable(),
+        postal_code: z.string().trim().min(1).max(20).nullable(),
+        lines: z.array(z.string().trim().min(1).max(200)).min(1).max(4),
+      }),
+    ]),
+    purpose: z.enum(["general", "work", "billing", "shipping"]),
+    valid_from: date.nullable(),
+    valid_until: date.nullable(),
+    marketing_email: z
+      .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
+      .nullable(),
+    status: z.enum(["active", "voided"]),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(3000).optional(),
+  })
+  .refine(contactRules.isConsistentContact, "inconsistent contact")
+
+type ContactRecord = z.infer<typeof recordSchema>
+
+const storage = { table: contacts, target: "contact" }
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
+
+type ContactQuery = CatalogQuery & Readonly<{ owner?: ContactRecord["owner"] }>
 
 /** 持ち主の種類と識別子で絞る条件。部署は組織と部署の両方で照合する。 */
-function ownedBy(owner: ContactOwner): SQL {
+function ownedBy(owner: ContactRecord["owner"]): SQL {
   const at = (path: string) => sql`json_extract(current.snapshot_json, ${path})`
   const type = sql`${at("$.owner.type")} = ${owner.type}`
   switch (owner.type) {
@@ -43,7 +90,7 @@ export class ContactRepository {
     const owner = query.owner
     const page = omitKeys(query, ["owner"])
 
-    return this.c.var.revisions.read<ContactChangeValue>(
+    return this.c.var.revisions.read<ContactRecord>(
       {
         ...storage,
         predicate: (search) =>

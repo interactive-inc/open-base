@@ -1,4 +1,4 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
@@ -8,8 +8,8 @@ import {
   ReviewAccessAdapter,
   REVIEW_COMPLETION_KEYS,
 } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
-import { reviewContext } from "@/lib/review/http/review-context"
-import { sheetParams } from "@/lib/review/http/review-input.schema"
+import { reviewContext } from "@/api/http/talent/review-context"
+import { sheetParams } from "@/api/http/talent/review-input.schema"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 
 // @authorization service - 本人または現在の判断資格を持つ評価者にだけ開示する

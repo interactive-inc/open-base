@@ -4,11 +4,11 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@open-base/core/lib/errors"
+import { MeetingResolutionValue } from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
 import {
-  MeetingResolutionValue,
-  type MeetingResolutionCommand,
+  storedMeetingResolutionRules,
   type StoredMeetingResolutionCommand,
-} from "@open-base/core/governance/resolution/domain/values/meeting-resolution.value"
+} from "@open-base/core/governance/resolution/lib/stored-meeting-resolution-rules"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { MeetingVersion } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 
@@ -69,7 +69,7 @@ export class MeetingResolutionEntity {
   }
 
   /** 保存した版から、受け取った内容だけを取り出す。 */
-  static commandOf(stored: StoredMeetingResolutionCommand): MeetingResolutionCommand {
+  static commandOf(stored: StoredMeetingResolutionCommand): MeetingResolutionValue {
     const command = omitKeys(stored, ["meeting_revision"])
 
     return command
@@ -77,7 +77,7 @@ export class MeetingResolutionEntity {
 
   static change(
     previous: MeetingResolutionVersion | null,
-    input: MeetingResolutionCommand,
+    input: MeetingResolutionValue,
     context: MeetingResolutionContext,
   ): MeetingResolutionEntity | ApplicationError {
     const command = new MeetingResolutionValue(input)
@@ -132,7 +132,7 @@ export class MeetingResolutionEntity {
       return new ForbiddenError("resolution_human_decision_required")
     }
 
-    const fields = MeetingResolutionValue.storedMeetingResolutionSchema.parse({
+    const fields = storedMeetingResolutionRules.schema.parse({
       agenda_item_id: command.agenda_item_id,
       meeting_id: command.meeting_id,
       expected_revision: command.expected_revision,

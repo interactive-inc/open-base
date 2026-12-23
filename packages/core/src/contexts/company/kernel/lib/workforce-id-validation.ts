@@ -1,21 +1,12 @@
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import type {
-  EmployeeId,
-  OrganizationUnitId,
-  PersonnelActionId,
-} from "@open-base/core/company/kernel/lib/workforce-id"
+import type { EmployeeId, PersonnelActionId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { z } from "zod"
 
 /** HTTP・永続化境界の文字列をcanonical Employee IDへ復元する。 */
 export const zEmployeeId = z
   .uuid()
   .transform((value): EmployeeId => restoreOpaqueWorkforceId("employee", value))
-
-/** HTTP・永続化境界の文字列をcanonical Organization Unit IDへ復元する。 */
-export const zOrganizationUnitId = z
-  .uuid()
-  .transform((value): OrganizationUnitId => restoreOpaqueWorkforceId("organization_unit", value))
 
 /**
  * 組織単位の変更の操作IDを復元する。保存先の表が小文字の UUID（版1〜8）だけを受けるので、

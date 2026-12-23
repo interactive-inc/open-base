@@ -1,16 +1,12 @@
-import {
-  PrivacyRequestValue,
-  type PrivacyRequestChange,
-  type PrivacyRequestKind,
-  type PrivacyRequestStatus,
-} from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
+import { privacyFieldsRules } from "@open-base/core/compliance/privacy/lib/privacy-fields-rules"
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql, type SQL } from "drizzle-orm"
 import {
   privacyRequestRevisions as requests,
   privacyRequestVerifications as verifications,
-} from "@open-base/core/database/schema/compliance/privacy/privacy"
+} from "@open-base/core/database/schema/compliance/privacy"
 import { privacyApprovalRules } from "@open-base/core/compliance/privacy/lib/privacy-approval-rules"
 import type { PrivacyRequestEntity } from "@open-base/core/compliance/privacy/domain/entities/privacy-request.entity"
 import type { PrivacyVerificationState } from "@open-base/core/compliance/privacy/domain/services/is-identity-verified.service"
@@ -19,8 +15,86 @@ import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: requests, target: "privacy_request" }
+
+/** 保存する請求の版。 */
+const privacyRequestRecordSchema = z.strictObject({
+  id: privacyFieldsRules.id,
+  expected_revision: privacyFieldsRules.revision,
+  kind: z.enum([
+    "disclosure",
+    "correction",
+    "suspension",
+    "erasure",
+    "third_party_stop",
+    "provision_record_disclosure",
+  ]),
+  requester: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("person"), person_id: privacyFieldsRules.id }),
+    z.strictObject({ type: z.literal("employee"), employee_id: privacyFieldsRules.id }),
+    z.strictObject({
+      type: z.literal("unknown"),
+      name: privacyFieldsRules.asGiven(200),
+      contact: privacyFieldsRules.asGiven(500).nullable(),
+    }),
+  ]),
+  agent: z
+    .strictObject({
+      kind: z.enum(["legal_representative", "delegated_agent"]),
+      name: privacyFieldsRules.asGiven(200),
+      authority_evidence: z.enum([
+        "family_register",
+        "guardianship_registration",
+        "power_of_attorney",
+        "other",
+      ]),
+    })
+    .nullable(),
+  scope: z.strictObject({
+    description: privacyFieldsRules.text(3000),
+    categories: privacyFieldsRules.distinct(
+      z.enum([
+        "identity",
+        "contact",
+        "employment",
+        "inquiry",
+        "transaction",
+        "provision_record",
+        "other",
+      ]),
+      7,
+    ),
+  }),
+  received_at: z.iso.datetime({ offset: true }),
+  due_on: privacyFieldsRules.date.nullable(),
+  status: z.enum([
+    "received",
+    "verifying",
+    "in_progress",
+    "responded",
+    "partially_responded",
+    "refused",
+    "withdrawn",
+  ]),
+  proposal: z
+    .strictObject({
+      status: z.enum(["refused", "partially_responded"]),
+      non_compliance_reason: privacyFieldsRules.text(3000),
+    })
+    .nullable(),
+  response: z
+    .strictObject({
+      summary: privacyFieldsRules.text(3000),
+      non_compliance_reason: privacyFieldsRules.text(3000).nullable(),
+      application_number: z.number().int().positive().max(2147483647).nullable(),
+    })
+    .nullable(),
+  reason: privacyFieldsRules.reason,
+})
+
+type PrivacyRequestRecord = z.infer<typeof privacyRequestRecordSchema>
+
 const parse = (row: { snapshot_json: string }) =>
-  PrivacyRequestValue.schema.parse(JSON.parse(row.snapshot_json))
+  privacyRequestRecordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 請求の対象（請求者か代理人）の、最後の本人確認の結果。記録した順で最後のものを使う。 */
 function latestVerification(requestId: SQL, subject: "requester" | "agent") {
@@ -34,13 +108,13 @@ type PrivacyRequestQuery = Omit<CatalogQuery, "search"> &
   Readonly<{
     person_id?: string
     employee_id?: string
-    kind?: PrivacyRequestKind
-    status?: PrivacyRequestStatus
+    kind?: PrivacyRequestRecord["kind"]
+    status?: PrivacyRequestRecord["status"]
   }>
 
 /** 書き込みの前に読む、請求の最新の版と、記録した人と時刻と、本人確認の最後の結果。 */
 type PrivacyRequestState = Readonly<{
-  request: PrivacyRequestChange
+  request: PrivacyRequestRecord
   revision: number
   recordedAt: string
   actorAccountId: string
@@ -73,7 +147,7 @@ export class PrivacyRequestRepository {
       ...field("$.status", status),
     ]
 
-    const rows = await this.c.var.revisions.read<PrivacyRequestChange>(
+    const rows = await this.c.var.revisions.read<PrivacyRequestRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

@@ -1,16 +1,15 @@
-import { z } from "zod"
 import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
 
-export const meetingSnapshotSchema = z.strictObject({
-  id: z.uuid().lowercase(),
-  expected_revision: z.number().int().nonnegative(),
-  employee_id: z.uuid(),
-  command: MeetingChangeValue.schema,
-  name: z.string(),
-  partner_id: z.uuid(),
-  status: z.enum(["scheduled", "recorded", "cancelled"]),
-})
-export type MeetingSnapshot = z.infer<typeof meetingSnapshotSchema>
+/** 直前の版のうち、次の版を確かめるのに使う項目。 */
+type Previous = Readonly<{
+  id: string
+  expected_revision: number
+  employee_id: string
+  name: string
+  partner_id: string
+  status: "scheduled" | "recorded" | "cancelled"
+  command: Readonly<{ starts_at: string; ends_at: string }>
+}>
 
 type Props = Readonly<{
   id: string
@@ -57,7 +56,7 @@ export class MeetingEntity {
     Object.freeze(this)
   }
   static change(
-    previous: MeetingSnapshot | null,
+    previous: Previous | null,
     input: MeetingChangeValue,
     employeeId: string,
     now: Date,

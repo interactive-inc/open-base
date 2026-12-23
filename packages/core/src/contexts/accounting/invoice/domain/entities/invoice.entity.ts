@@ -23,12 +23,11 @@ import {
  * 適格請求書の発行者。自社の消費税の登録情報の名称と、交付の日に効力のある登録番号と、読んだ登録情報の版。
  * 交付するまで登録情報の版が変わっていないことを、交付と同じバッチで確かめる。
  */
-export const invoiceIssuerSchema = z.strictObject({
+const invoiceIssuerSchema = z.strictObject({
   name: invoiceFieldRules.textSchema,
   registration_number: z.string().regex(/^T\d{13}$/),
   profile: z.strictObject({ id: z.uuid(), revision: z.number().int().min(1) }),
 })
-export type InvoiceIssuer = z.infer<typeof invoiceIssuerSchema>
 
 /** 下書きと訂正の版で、消費税の公開操作で求めた発行者と税額。 */
 const draftingSchema = z.strictObject({

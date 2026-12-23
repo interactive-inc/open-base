@@ -1,6 +1,6 @@
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { objectiveIndicatorInputSchema } from "@/api/http/goal/objective-input"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError } from "@open-base/core/lib/errors"
-import { ObjectiveIndicatorValue } from "@open-base/core/goal/objective/domain/values/objective-indicator.value"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -38,7 +38,7 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と目標の変更権限を検査し、測る目標を登録した人か今の責任者に限り、目標が有効で管理できることを版の追記と同じバッチで確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", ObjectiveIndicatorValue.schema),
+  zValidator("json", objectiveIndicatorInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

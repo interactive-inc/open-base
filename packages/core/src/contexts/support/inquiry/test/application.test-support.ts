@@ -1,10 +1,8 @@
-import {
-  type StoredInquiry,
-  type InquiryChangeValue,
-} from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
+import type { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
+import type { InquiryRecord } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 
 type InquiryState = Readonly<{
-  inquiry: StoredInquiry
+  inquiry: InquiryRecord
   revision: number
   recordedAt: string
   escalated: boolean

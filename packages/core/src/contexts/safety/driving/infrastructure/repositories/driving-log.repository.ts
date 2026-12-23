@@ -1,14 +1,46 @@
-import { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { sql } from "drizzle-orm"
-import { drivingLogRevisions as records } from "@open-base/core/database/schema/safety/driving/driving"
+import { z } from "zod"
+import { drivingLogRevisions as records } from "@open-base/core/database/schema/safety/driving"
 import type { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_log" }
-const parse = (row: { snapshot_json: string }) =>
-  DrivingLogChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+
+const id = z.uuid().lowercase()
+
+const revision = z.number().int().min(0).max(2147483646)
+
+const date = z.iso.date()
+
+const instant = z.iso.datetime({ offset: true })
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+
+/** 保存した一つの版。 */
+const recordSchema = z
+  .strictObject({
+    id,
+    expected_revision: revision,
+    driver_employee_id: id,
+    vehicle_id: id,
+    started_at: instant,
+    ended_at: instant,
+    distance_km: z.number().min(0).max(100000).nullable(),
+    note: text(2000).nullable(),
+    recorded_on: date,
+    status: z.enum(["recorded", "voided"]),
+    reason: text(1000).nullable(),
+  })
+  .refine((value) => Date.parse(value.started_at) < Date.parse(value.ended_at), {
+    message: "ends before start",
+    path: ["ended_at"],
+  })
+
+type DrivingLogRecord = z.infer<typeof recordSchema>
+
+const parse = (row: { snapshot_json: string }) => recordSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 運転の日誌の版。読んだ識別子と版をSystemの監査に残す。 */
 export class DrivingLogRepository {
@@ -27,7 +59,7 @@ export class DrivingLogRepository {
     const filter = query.vehicleId
     const page = omitKeys(query, ["vehicleId"])
 
-    return this.c.var.revisions.read<DrivingLogChangeValue>(
+    return this.c.var.revisions.read<DrivingLogRecord>(
       {
         ...storage,
         predicate: () => sql`0`,

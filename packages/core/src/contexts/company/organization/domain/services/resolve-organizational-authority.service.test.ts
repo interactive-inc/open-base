@@ -1,4 +1,4 @@
-import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
+import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
 import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
@@ -15,7 +15,7 @@ import type {
   AccountEmployeeLink,
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+} from "@open-base/core/company/organization/lib/workforce-schedule-periods"
 import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type {
   EmployeeId,

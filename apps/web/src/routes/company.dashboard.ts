@@ -1,4 +1,4 @@
-import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
+import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { readDashboard } from "@/api/http/dashboard/read-dashboard"
@@ -18,7 +18,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
 
   const body = await readDashboard(c, c.env.NOW ?? new Date().toISOString())
   if (body instanceof Error) {
-    throw new InternalError("failed to read dashboard")
+    throw new InternalError("failed to read dashboard", { cause: body })
   }
 
   return c.json(body, 200)

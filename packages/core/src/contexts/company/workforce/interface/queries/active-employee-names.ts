@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { companyEmployeeDirectorySql } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/company-employee-directory-sql"
+import { companyEmployeeDirectorySql } from "@open-base/core/company/workforce/infrastructure/lib/company-employee-directory-sql"
 
 type Props = Readonly<{
   businessDate: string

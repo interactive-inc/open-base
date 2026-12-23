@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation/affiliations"
+import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Props = Readonly<{

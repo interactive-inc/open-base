@@ -32,7 +32,6 @@ describe("IamRoleEntity", () => {
     const role = requireRole(roleProps())
 
     expect(role.permissionKeys).toEqual(["iam:read", "system:admin"])
-    expect(role.hasPermission("iam:read")).toBe(true)
     expect(Object.isFrozen(role.permissionKeys)).toBe(true)
     expect("scope" in role).toBe(false)
     expect("organizationId" in role).toBe(false)
@@ -63,7 +62,12 @@ describe("IamRoleEntity", () => {
 
   test("custom Roleのpermissionをimmutableに置換する", () => {
     const role = requireRole(roleProps({ permissionKeys: ["iam:read"] }))
-    const updated = role.replacePermissions(["iam:read", "iam:write"], UPDATED_AT)
+    const updated = role.revise({
+      name: role.name,
+      description: role.description,
+      permissionKeys: ["iam:read", "iam:write"],
+      at: UPDATED_AT,
+    })
     expect(updated).toBeInstanceOf(IamRoleEntity)
     if (updated instanceof Error) {
       throw updated
@@ -77,17 +81,34 @@ describe("IamRoleEntity", () => {
   test("managed Roleのpermission変更を拒否する", () => {
     const role = requireRole(roleProps({ kind: "managed" }))
 
-    expect(role.replacePermissions(["iam:read"], UPDATED_AT)).toEqual(
-      expect.objectContaining({ reason: "managed_role_mutation" }),
-    )
+    expect(
+      role.revise({
+        name: role.name,
+        description: role.description,
+        permissionKeys: ["iam:read"],
+        at: UPDATED_AT,
+      }),
+    ).toEqual(expect.objectContaining({ reason: "managed_role_mutation" }))
   })
 
   test("同じpermission集合への再適用は冪等で、時刻逆行は拒否する", () => {
     const role = requireRole(roleProps())
 
-    expect(role.replacePermissions([...role.permissionKeys], UPDATED_AT)).toBe(role)
     expect(
-      role.replacePermissions([...role.permissionKeys], new Date(CREATED_AT.getTime() - 1)),
+      role.revise({
+        name: role.name,
+        description: role.description,
+        permissionKeys: [...role.permissionKeys],
+        at: UPDATED_AT,
+      }),
+    ).toBe(role)
+    expect(
+      role.revise({
+        name: role.name,
+        description: role.description,
+        permissionKeys: [...role.permissionKeys],
+        at: new Date(CREATED_AT.getTime() - 1),
+      }),
     ).toEqual(expect.objectContaining({ reason: "update_before_last_update" }))
   })
 

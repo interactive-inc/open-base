@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { contactRevisions as contacts } from "@open-base/core/database/schema/external/contact/contacts"
+import { contactRevisions as contacts } from "@open-base/core/database/schema/external/contact"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 const paths = {

@@ -11,7 +11,7 @@ import type {
   EmployeeStatusPeriod,
 } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 
 type CreateProps = Readonly<{
   organizationId: string

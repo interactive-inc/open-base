@@ -30,7 +30,7 @@ import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/q
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { BuildProcedurePublication } from "@open-base/core/system/workflow/interface/operations/build-procedure-publication"
-import { procedureKeySchema } from "@open-base/core/system/workflow/lib/cases/procedure-key"
+import { procedureKeySchema } from "@open-base/core/system/workflow/lib/procedure-key"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { zApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"

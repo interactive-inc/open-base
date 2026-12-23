@@ -1,5 +1,5 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { AttachmentReconciliationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-reconciliation.adapter"
+import { AttachmentReconciliationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-reconciliation.adapter"
 import type { Bindings } from "@/bindings"
 
 /** 一回の定期起動で確認する添付の量。残りはSystemに記録した位置から次回の起動が続ける。 */

@@ -1,5 +1,5 @@
 import { InvalidSystemPrincipalError } from "@open-base/core/system/identity/domain/errors"
-import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { z } from "zod"
 
 const propsSchema = z
@@ -54,15 +54,5 @@ export class SystemStepUpGrantEntity {
 
   get expiresAt(): Date {
     return new Date(this.#expiresAtEpochMilliseconds)
-  }
-
-  isUsableAt(at: Date): boolean {
-    const time = at.getTime()
-
-    return (
-      Number.isSafeInteger(time) &&
-      time >= this.#issuedAtEpochMilliseconds &&
-      time < this.#expiresAtEpochMilliseconds
-    )
   }
 }

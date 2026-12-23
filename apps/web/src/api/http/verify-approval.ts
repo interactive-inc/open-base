@@ -1,5 +1,5 @@
 import type { Context } from "hono"
-import { toHttpException } from "@/lib/http/to-http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { HonoEnv } from "@/bindings"
 import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"

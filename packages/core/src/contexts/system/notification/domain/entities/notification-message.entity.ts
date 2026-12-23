@@ -5,7 +5,7 @@ import {
   notificationKindSchema,
   notificationMessageIdSchema,
   notificationSourceReferenceSchema,
-} from "@open-base/core/system/notification/lib/notifications/notification-reference"
+} from "@open-base/core/system/notification/lib/notification-reference"
 import { z } from "zod"
 
 function hasTitleControlCharacter(value: string): boolean {

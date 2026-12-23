@@ -33,7 +33,6 @@ type Props = Readonly<{
 }>
 
 export class IncidentJudgmentChange {
-  static readonly schema = schema
   readonly incident_id
   readonly expected_revision
   readonly incident_revision

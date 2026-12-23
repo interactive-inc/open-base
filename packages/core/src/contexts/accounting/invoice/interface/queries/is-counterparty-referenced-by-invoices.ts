@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import {
   invoicePaymentRevisions as payments,
   invoiceRevisions as invoices,
-} from "@open-base/core/database/schema/accounting/invoice/invoices"
+} from "@open-base/core/database/schema/accounting/invoice"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
 type Props = Readonly<{

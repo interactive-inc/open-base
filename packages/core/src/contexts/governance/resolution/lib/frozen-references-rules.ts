@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { resolutionFieldsRules } from "@open-base/core/governance/resolution/lib/resolution-fields-rules"
 import { meetingBodyRules } from "@open-base/core/governance/resolution/lib/meeting-body-rules"
-import { MeetingChangeValue } from "@open-base/core/governance/resolution/domain/values/meeting-change.value"
+import { meetingContentRules } from "@open-base/core/governance/resolution/lib/meeting-content-rules"
 
 export type FrozenOfficer = z.infer<typeof frozenOfficerSchema>
 
@@ -84,7 +84,7 @@ const frozenShareholderSchema = z.strictObject({
 })
 
 const schema = z.strictObject({
-  officers: z.array(frozenOfficerSchema).max(MeetingChangeValue.MAX_MEETING_OFFICERS),
+  officers: z.array(frozenOfficerSchema).max(meetingContentRules.MAX_MEETING_OFFICERS),
   shareholders: z.array(frozenShareholderSchema).max(1000),
 })
 export const frozenReferencesRules = Object.freeze({

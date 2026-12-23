@@ -3,8 +3,6 @@ import { z } from "zod"
 export type CompanyOfficerKind = (typeof COMPANY_OFFICER_KINDS)[number]
 export type CompanyOfficerEndReason = (typeof COMPANY_OFFICER_END_REASONS)[number]
 
-export type CompanyOfficerAttributes = z.infer<typeof companyOfficerAttributesSchema>
-
 /**
  * 会社法上の役員等の区分。取締役（director）、代表取締役（representative-director）、監査役（auditor）、
  * 会計参与（accounting-advisor）、執行役（executive-officer）、代表執行役（representative-executive-officer）、
@@ -21,13 +19,10 @@ export const COMPANY_OFFICER_KINDS = [
 ] as const
 
 /** 社外の旨を記録できる区分。会社法2条15号の社外取締役と16号の社外監査役だけに定めがある。 */
-export const COMPANY_OUTSIDE_OFFICER_KINDS: ReadonlyArray<CompanyOfficerKind> = [
-  "director",
-  "auditor",
-]
+const COMPANY_OUTSIDE_OFFICER_KINDS: ReadonlyArray<CompanyOfficerKind> = ["director", "auditor"]
 
 /** 法人が就ける区分。会計参与は監査法人か税理士法人（333条1項）、会計監査人は監査法人（337条1項）がなれる。 */
-export const COMPANY_CORPORATE_OFFICER_KINDS: ReadonlyArray<CompanyOfficerKind> = [
+const COMPANY_CORPORATE_OFFICER_KINDS: ReadonlyArray<CompanyOfficerKind> = [
   "accounting-advisor",
   "accounting-auditor",
 ]

@@ -6,7 +6,7 @@ const standardReviewEvaluationPolicy = {
   scale: [1, 2, 3, 4, 5].map((value) => ({ value, label: String(value) })),
   sections: [{ key: "mbo", name: "目標", weight: 100 }],
 }
-const reviewEvaluationPolicySchema = z
+const schema = z
   .strictObject({
     version: z.literal(1),
     scale: z
@@ -56,8 +56,12 @@ const reviewEvaluationPolicySchema = z
       })
     }
   })
-export type ReviewEvaluationPolicyData = z.infer<typeof reviewEvaluationPolicySchema>
-type Props = Readonly<ReviewEvaluationPolicyData>
+
+type Props = Readonly<{
+  version: 1
+  scale: { value: number; label: string }[]
+  sections: { key: string; name: string; weight: number }[]
+}>
 
 type Goal = Readonly<{ id: string; section_key: string; weight: number }>
 type Assessment = Readonly<{ goal_id: string; score: number }>
@@ -78,7 +82,7 @@ export class ReviewEvaluationPolicyValue {
   static create(
     input: unknown = standardReviewEvaluationPolicy,
   ): ReviewEvaluationPolicyValue | UnprocessableError {
-    const parsed = reviewEvaluationPolicySchema.safeParse(input)
+    const parsed = schema.safeParse(input)
 
     if (!parsed.success) {
       return new UnprocessableError("invalid_evaluation_policy")
@@ -93,7 +97,7 @@ export class ReviewEvaluationPolicyValue {
   }
 
   /** 版と承認対象に固定する評価制度の項目。 */
-  terms(): Readonly<ReviewEvaluationPolicyData> {
+  terms(): Props {
     return Object.freeze({ version: this.version, scale: this.scale, sections: this.sections })
   }
 
@@ -186,7 +190,4 @@ export class ReviewEvaluationPolicyValue {
       sections,
     }
   }
-
-  static readonly standardReviewEvaluationPolicy = standardReviewEvaluationPolicy
-  static readonly schema = reviewEvaluationPolicySchema
 }

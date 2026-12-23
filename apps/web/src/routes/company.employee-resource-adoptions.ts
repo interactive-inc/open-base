@@ -1,7 +1,7 @@
-import { ApplyEmployeeResourceAdoption } from "@open-base/core/company/workforce/application/employees/apply-employee-resource-adoption"
+import { ApplyEmployeeResourceAdoption } from "@open-base/core/company/workforce/application/apply-employee-resource-adoption"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
-import { EmployeeResourceAdoptionRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption.repository"
+import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption-snapshot.adapter"
+import { EmployeeResourceAdoptionRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-resource-adoption.repository"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import {
   CompanyAuthenticationRequiredError,
@@ -12,9 +12,9 @@ import {
   CompanyQueryInvalidError,
   CompanyBodyInvalidError,
   CompanyHeadersInvalidError,
-} from "@/lib/company/errors"
-import { toHttpException } from "@/lib/company/operations/to-http-exception"
-import { companyFactory } from "@/lib/company/request-environment/factory"
+} from "@/api/http/company/errors"
+import { toHttpException } from "@/api/http/company/to-http-exception"
+import { companyFactory } from "@/api/http/company/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"

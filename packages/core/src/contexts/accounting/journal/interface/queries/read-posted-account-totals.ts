@@ -7,7 +7,7 @@ import {
   journalLines as lines,
   journalPeriodRevisions as periods,
   journalPostings as postings,
-} from "@open-base/core/database/schema/accounting/journal/journals"
+} from "@open-base/core/database/schema/accounting/journal"
 import { ReadJournalAccounts } from "@open-base/core/accounting/journal/interface/queries/read-journal-accounts"
 import {
   toYen,

@@ -24,7 +24,7 @@ export type ValidateWorkforceLifecycleScheduleProps = Readonly<{
   organizationUnitPeriods: ReadonlyArray<OrganizationUnitPeriod>
 }>
 
-export const workforceInvariantCodes = [
+const workforceInvariantCodes = [
   "invalid_employee",
   "invalid_period",
   "duplicate_period",

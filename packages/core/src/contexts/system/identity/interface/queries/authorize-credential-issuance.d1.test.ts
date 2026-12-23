@@ -1,8 +1,8 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { AuthorizeCredentialIssuance } from "@open-base/core/system/identity/interface/queries/authorize-credential-issuance"
-import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+import { SystemSessionTestContext } from "@tests/system/system-session-test-context.test-support"
 
 const actorAccountId = "11111111-1111-4111-8111-111111111111"
 const accountId = "22222222-2222-4222-8222-222222222222"

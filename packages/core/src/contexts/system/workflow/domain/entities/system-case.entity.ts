@@ -1,20 +1,17 @@
-import {
-  type AccountId,
-  zAccountId,
-} from "@open-base/core/system/identity/lib/authentication/account-id"
+import { type AccountId, zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
   type ProposalDigest,
   type SystemCaseReference,
   proposalDigestSchema,
   systemCaseReferenceSchema,
-} from "@open-base/core/system/workflow/lib/cases/system-case-reference"
+} from "@open-base/core/system/workflow/lib/system-case-reference"
 import {
   type SystemCaseId,
   type SystemCaseStatus,
   systemCaseIdSchema,
   systemCaseStatusSchema,
-} from "@open-base/core/system/workflow/lib/cases/system-case"
+} from "@open-base/core/system/workflow/lib/system-case"
 import { z } from "zod"
 
 const propsSchema = z
@@ -88,86 +85,5 @@ export class SystemCaseEntity {
 
   get updatedAt(): Date {
     return new Date(this.#updatedAtEpochMilliseconds)
-  }
-
-  decide(
-    status: "approved" | "rejected" | "returned",
-    proposalDigest: ProposalDigest,
-    at: Date,
-  ): SystemCaseEntity | InvalidSystemWorkflowError {
-    const validationError = this.getTransitionError(proposalDigest, at)
-
-    if (validationError !== null) {
-      return validationError
-    }
-
-    return SystemCaseEntity.create({ ...this.toProps(), status, updatedAt: at })
-  }
-
-  cancel(at: Date): SystemCaseEntity | InvalidSystemWorkflowError {
-    if (this.status !== "pending") {
-      return new InvalidSystemWorkflowError("invalid_transition")
-    }
-
-    if (!Number.isFinite(at.getTime()) || at.getTime() < this.#updatedAtEpochMilliseconds) {
-      return new InvalidSystemWorkflowError("invalid_chronology")
-    }
-
-    return SystemCaseEntity.create({ ...this.toProps(), status: "cancelled", updatedAt: at })
-  }
-
-  markExecuted(
-    proposalDigest: ProposalDigest,
-    at: Date,
-  ): SystemCaseEntity | InvalidSystemWorkflowError {
-    if (this.status !== "approved") {
-      return new InvalidSystemWorkflowError("invalid_transition")
-    }
-
-    const validationError = this.getDigestAndTimeError(proposalDigest, at)
-
-    if (validationError !== null) {
-      return validationError
-    }
-
-    return SystemCaseEntity.create({ ...this.toProps(), status: "executed", updatedAt: at })
-  }
-
-  private getTransitionError(
-    proposalDigest: ProposalDigest,
-    at: Date,
-  ): InvalidSystemWorkflowError | null {
-    if (this.status !== "pending") {
-      return new InvalidSystemWorkflowError("invalid_transition")
-    }
-
-    return this.getDigestAndTimeError(proposalDigest, at)
-  }
-
-  private getDigestAndTimeError(
-    proposalDigest: ProposalDigest,
-    at: Date,
-  ): InvalidSystemWorkflowError | null {
-    if (proposalDigest !== this.proposalDigest) {
-      return new InvalidSystemWorkflowError("proposal_digest_mismatch")
-    }
-
-    if (!Number.isFinite(at.getTime()) || at.getTime() < this.#updatedAtEpochMilliseconds) {
-      return new InvalidSystemWorkflowError("invalid_chronology")
-    }
-
-    return null
-  }
-
-  private toProps(): Props {
-    return {
-      id: this.id,
-      subject: { ...this.subject },
-      proposalDigest: this.proposalDigest,
-      createdByAccountId: this.createdByAccountId,
-      status: this.status,
-      createdAt: this.createdAt,
-      updatedAt: this.updatedAt,
-    }
   }
 }

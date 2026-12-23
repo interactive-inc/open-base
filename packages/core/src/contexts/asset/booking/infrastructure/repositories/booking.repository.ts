@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-import { bookingCatalogRevisions } from "@open-base/core/database/schema/asset/booking/bookings"
+import { bookingCatalogRevisions } from "@open-base/core/database/schema/asset/booking"
 import {
   bookingSnapshotSchema,
   type BookingEntity,

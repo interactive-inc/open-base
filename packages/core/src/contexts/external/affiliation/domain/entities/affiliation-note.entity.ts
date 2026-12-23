@@ -1,8 +1,29 @@
 import { ConflictError } from "@open-base/core/lib/errors"
-import {
-  AffiliationChangeValue,
-  type AffiliationNoteCommand,
-} from "@open-base/core/external/affiliation/domain/values/affiliation-change.value"
+import { z } from "zod"
+
+const id = z.uuid().lowercase()
+const revision = z.number().int().min(0).max(2147483646)
+
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
+
+const schema = z.strictObject({
+  id,
+  expected_revision: revision,
+  affiliation_id: id,
+  body: z.string().trim().min(1).max(10000),
+  status: z.enum(["active", "retracted"]),
+  reason,
+})
+
+type Version = Readonly<{
+  id: string
+  expected_revision: number
+  affiliation_id: string
+  body: string
+  status: "active" | "retracted"
+  reason?: string | undefined
+}>
 
 type Props = Readonly<{
   id: string
@@ -32,11 +53,8 @@ export class AffiliationNoteEntity {
     Object.freeze(this)
   }
 
-  static change(
-    previous: AffiliationNoteCommand | null,
-    input: AffiliationNoteCommand,
-  ): AffiliationNoteEntity | ConflictError {
-    const next = Object.freeze(AffiliationChangeValue.affiliationNoteCommandSchema.parse(input))
+  static change(previous: Version | null, input: Version): AffiliationNoteEntity | ConflictError {
+    const next = Object.freeze(schema.parse(input))
 
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("affiliation_note_revision_conflict")

@@ -1,15 +1,15 @@
 /** /attachments */
 import { StoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/store-encrypted-attachment"
-import { StoreAttachment } from "@open-base/core/system/attachment/application/attachments/store-attachment"
+import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
   SystemAttachmentFileRequiredError,
   SystemAttachmentInternalError,
   SystemAttachmentUnavailableError,
   SystemAttachmentValidationError,
-} from "@/lib/system/errors"
-import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { systemFactory } from "@/lib/system/request-environment/system-factory"
+} from "@/api/http/system/errors"
+import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
+import { systemFactory } from "@/api/http/system/system-factory"
 
 // @authorization authenticated - ログインしていれば自分の添付を預けられる。業務レコードへの紐づけは各業務contextが認可する
 /** POST /attachments — 添付を暗号化して預け、pending の attachment_id を返す */

@@ -1,16 +1,18 @@
 import { ApplicationError, ConflictError, ForbiddenError } from "@open-base/core/lib/errors"
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import {
-  ApplicationChangeValue,
-  type Offer,
-} from "@open-base/core/talent/recruitment/domain/values/application-change.value"
+import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import { ApplicationTransitionService } from "@open-base/core/talent/recruitment/domain/services/application-transition.service"
-import type { PostingSnapshot } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
-import { workingConditionsRules } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
+import type { PostingChangeValue } from "@open-base/core/talent/recruitment/domain/values/posting-change.value"
+import { applicationRules } from "@open-base/core/talent/recruitment/lib/application-rules"
+import {
+  workingConditionsRules,
+  type WorkingConditions,
+} from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
 
 const applicationTransitionService = new ApplicationTransitionService()
 
+/** 版ごとに導いて残す項目。 */
 const derivedSchema = z.strictObject({
   proposed_by: z.uuid().nullable(),
   approval: z
@@ -22,21 +24,16 @@ const derivedSchema = z.strictObject({
   condition_differences: z.array(z.string()).nullable(),
   erase_due_on: z.iso.date().nullable(),
 })
-type Derived = z.infer<typeof derivedSchema>
-const DERIVED_KEYS = Object.keys(derivedSchema.shape)
-
-export const applicationSnapshotSchema = ApplicationChangeValue.applicationFieldsSchema
-  .extend(derivedSchema.shape)
-  .refine(ApplicationChangeValue.isConsistentApplication, "inconsistent application")
-export type ApplicationSnapshot = ApplicationChangeValue & Derived
+/** 保存した一つの版。依頼の項目と、版ごとに導いた項目を持つ。 */
+export type ApplicationSnapshot = ApplicationChangeValue & z.infer<typeof derivedSchema>
 
 export type ApplicationContext = Readonly<{
   accountId: string
   employeeId: string
   /** 応募が属する求人の最新の版と、その版の番号。選考に関わる人と消去までの日数はここから読む。 */
-  posting: Readonly<{ snapshot: PostingSnapshot; revision: number }>
+  posting: Readonly<{ snapshot: PostingChangeValue; revision: number }>
   /** 応募した時に示していた求人の版。内定の条件との差を求める。 */
-  shown: PostingSnapshot
+  shown: PostingChangeValue
   approval: ApprovedSubmission | null
 }>
 
@@ -79,7 +76,11 @@ type Props = Readonly<{
     comment: string | null
     evaluated_on: string
   }[]
-  offer: Offer | null
+  offer: {
+    conditions: WorkingConditions
+    starts_on: string
+    response_due_on: string | null
+  } | null
   response: { answer: "accepted" | "declined"; responded_on: string } | null
   closedOn: string | null
   handover: { employee_id: string; handed_over_on: string } | null
@@ -216,23 +217,7 @@ export class ApplicationEntity {
       return approval
     }
 
-    const snapshot = applicationSnapshotSchema.parse({
-      id: next.id,
-      expected_revision: next.expected_revision,
-      posting_id: next.posting_id,
-      posting_revision: next.posting_revision,
-      candidate_id: next.candidate_id,
-      candidate: next.candidate,
-      applied_on: next.applied_on,
-      stage: next.stage,
-      status: next.status,
-      evaluations: next.evaluations,
-      offer: next.offer,
-      response: next.response,
-      closed_on: next.closed_on,
-      handover: next.handover,
-      change: next.change,
-      reason: next.reason,
+    const derived = derivedSchema.parse({
       proposed_by:
         next.change.type === "offer_proposed" ? context.accountId : (previous?.proposed_by ?? null),
       approval,
@@ -246,41 +231,56 @@ export class ApplicationEntity {
       erase_due_on: ApplicationEntity.eraseDueOn(previous, next, posting.snapshot.retention_days),
     })
 
-    const payload = ApplicationEntity.approvalPayload(snapshot)
+    const payload = ApplicationEntity.approvalPayload({ ...next, ...derived })
 
     if (payload && payload.offer_terms.length > MAX_TERMS_LENGTH) {
       return new ConflictError("recruitment_offer_terms_too_long")
     }
 
     return new ApplicationEntity({
-      id: snapshot.id,
-      baseRevision: snapshot.expected_revision,
-      postingId: snapshot.posting_id,
-      postingRevision: snapshot.posting_revision,
-      candidateId: snapshot.candidate_id,
-      candidate: snapshot.candidate,
-      appliedOn: snapshot.applied_on,
-      stage: snapshot.stage,
-      status: snapshot.status,
-      evaluations: snapshot.evaluations,
-      offer: snapshot.offer,
-      response: snapshot.response,
-      closedOn: snapshot.closed_on,
-      handover: snapshot.handover,
-      change: snapshot.change,
-      reason: snapshot.reason,
-      proposedBy: snapshot.proposed_by,
-      approval: snapshot.approval,
-      conditionDifferences: snapshot.condition_differences,
-      eraseDueOn: snapshot.erase_due_on,
+      id: next.id,
+      baseRevision: next.expected_revision,
+      postingId: next.posting_id,
+      postingRevision: next.posting_revision,
+      candidateId: next.candidate_id,
+      candidate: next.candidate,
+      appliedOn: next.applied_on,
+      stage: next.stage,
+      status: next.status,
+      evaluations: next.evaluations,
+      offer: next.offer,
+      response: next.response,
+      closedOn: next.closed_on,
+      handover: next.handover,
+      change: next.change,
+      reason: next.reason,
+      proposedBy: derived.proposed_by,
+      approval: derived.approval,
+      conditionDifferences: derived.condition_differences,
+      eraseDueOn: derived.erase_due_on,
     })
   }
 
   /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
   static commandOf(snapshot: ApplicationSnapshot): Readonly<ApplicationChangeValue> {
-    const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
-
-    return ApplicationChangeValue.schema.parse(Object.fromEntries(entries))
+    return new ApplicationChangeValue({
+      id: snapshot.id,
+      expected_revision: snapshot.expected_revision,
+      posting_id: snapshot.posting_id,
+      posting_revision: snapshot.posting_revision,
+      candidate_id: snapshot.candidate_id,
+      candidate: snapshot.candidate,
+      applied_on: snapshot.applied_on,
+      stage: snapshot.stage,
+      status: snapshot.status,
+      evaluations: snapshot.evaluations,
+      offer: snapshot.offer,
+      response: snapshot.response,
+      closed_on: snapshot.closed_on,
+      handover: snapshot.handover,
+      change: snapshot.change,
+      reason: snapshot.reason,
+    })
   }
 
   /**
@@ -335,7 +335,7 @@ export class ApplicationEntity {
     next: ApplicationChangeValue,
     retentionDays: number,
   ) {
-    if (!ApplicationChangeValue.CLOSED_STATUSES.includes(next.status) || next.closed_on === null) {
+    if (!applicationRules.CLOSED_STATUSES.includes(next.status) || next.closed_on === null) {
       return null
     }
 

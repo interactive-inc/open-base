@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/iam/company-permission-key"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/company-permission-key"
 import type { CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { canWriteCompanyDefinition } from "@open-base/core/company/workforce/lib/company-definition-access"

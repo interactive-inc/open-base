@@ -6,8 +6,8 @@ import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   recruitmentApplicationRevisions as applications,
   recruitmentErasures as erasures,
-} from "@open-base/core/database/schema/talent/recruitment/recruitments"
-import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
+} from "@open-base/core/database/schema/talent/recruitment"
+import { applicationRules } from "@open-base/core/talent/recruitment/lib/application-rules"
 import type {
   CandidateErasureEntity,
   ErasureTarget,
@@ -25,7 +25,7 @@ type ErasureRow = Readonly<{
 const targetSchema = z.strictObject({
   id: z.uuid(),
   revision: z.number().int().positive(),
-  status: z.enum(ApplicationChangeValue.APPLICATION_STATUSES),
+  status: z.enum(applicationRules.APPLICATION_STATUSES),
   erase_due_on: z.iso.date().nullable(),
 })
 const CLOSED = sql`('rejected', 'declined', 'withdrawn', 'cancelled')`
