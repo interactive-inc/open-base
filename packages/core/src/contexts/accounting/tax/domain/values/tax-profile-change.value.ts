@@ -43,7 +43,7 @@ export class TaxProfileChangeValue {
     z.strictObject({ type: z.literal("self") }),
     z.strictObject({
       type: z.literal("counterparty"),
-      counterparty_id: z.uuid(),
+      counterparty_id: z.uuid().lowercase(),
       counterparty_revision: z.number().int().min(1).max(2147483647),
       counterparty_name: TaxProfileChangeValue.text,
     }),

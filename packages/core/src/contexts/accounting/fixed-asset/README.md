@@ -7,7 +7,7 @@
 - `fixed_asset_revisions` に資産の版を追記する。登録の下書き（drafted）、登録（registered）、訂正の申請（correction_requested）と訂正（corrected）、除却と売却の申請（disposal_requested）と記録（disposed）、申請の取り下げ（withdrawn）を `change` で区別し、状態（`status`）、承認を待つ申請（`pending`）、最後に申請か直接の記録をした人（`requested_by`）、今の内容を有効にした版（`basis`）、当てた規則の版（`rule_version`）、備忘価額（`residual_yen`）、除却の結果（`disposal_result`）をドメインが導いて版に持つ。
 - `fixed_asset_run_revisions` に期間の償却の記録を一度だけの版で追記する。資産ごとの行、合計、仕訳の下書きの日付と識別子、上限を超えて残った資産があるかを持つ。
 - `fixed_asset_depreciations` は償却の記録と除却の記録の版からtriggerが導く。資産と月が主キーで、前の記録の次の月から始まり、償却累計額が前の記録に足した額と一致し、資産の最新の版が使用中であることをtriggerが確かめる。直接は書かない。
-- 状態の遷移、内容の固定、償却を記録した後の取得日、供用の日、方法、期首の状態の固定は、ドメインとtriggerの両方で確かめる。更新と削除もtriggerが拒否する。
+- 状態の遷移、内容の固定、償却を記録した後の取得日、供用の日、方法、期首の状態の固定は、ドメインとtriggerの両方で確かめる。更新と削除もtriggerが拒否する。償却を記録した後の取得価額が、償却累計額に備忘価額を足した額より低くならないことは、ドメインだけが確かめる。
 
 ## 規則の版と計算
 

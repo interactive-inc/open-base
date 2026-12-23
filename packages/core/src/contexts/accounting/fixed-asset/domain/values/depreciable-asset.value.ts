@@ -130,6 +130,11 @@ export class DepreciableAssetValue {
     return lines
   }
 
+  /** 記録した償却累計額が、取得価額から備忘価額を除いた額に収まるか。 */
+  covers(accumulatedYen: number) {
+    return accumulatedYen <= this.content.acquisition_cost_yen - this.rule.residual_yen
+  }
+
   private isFinishedAt(line: DepreciationLineValue | null) {
     return line !== null && line.book_after_yen <= this.rule.residual_yen
   }

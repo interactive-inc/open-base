@@ -270,6 +270,34 @@ describe("訂正", () => {
       ),
     ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_basis_fixed" })
   })
+
+  test("取得価額は、記録した償却累計額に備忘価額を足した額より低く訂正しない", () => {
+    const asset = registered()
+    const last = throughSeptember(asset)
+    const costing = (acquisition_cost_yen: number) => ({
+      ...asset.version.content,
+      acquisition_cost_yen,
+    })
+    for (const change of [
+      { correction: costing(100000), change: { type: "correction_requested" as const } },
+      { ...costing(100000), change: { type: "corrected" as const, application_number: null } },
+    ]) {
+      expect(changed(asset, next(asset, change), contextOf({ last }))).toMatchObject({
+        constructor: ConflictError,
+        code: "fixed_asset_cost_below_depreciation",
+      })
+    }
+    expect(
+      changed(
+        asset,
+        next(asset, {
+          ...costing(100001),
+          change: { type: "corrected", application_number: null },
+        }),
+        contextOf({ last }),
+      ),
+    ).toMatchObject({ version: { acquisition_cost_yen: 100001 } })
+  })
 })
 
 describe("除却と売却", () => {
@@ -396,6 +424,35 @@ describe("除却と売却", () => {
         contextOf({ last, approval: approvalFor(payload, { number: 9 }) }),
       ),
     ).toMatchObject({ constructor: ConflictError, code: "invalid_fixed_asset_transition" })
+  })
+
+  test("取得価額が償却累計額より低い版が残る資産の除却は、例外にせず断る", () => {
+    const asset = registered()
+    const last = throughSeptember(asset)
+    const low = recorded(
+      asset,
+      next(asset, {
+        acquisition_cost_yen: 99999,
+        change: { type: "corrected", application_number: null },
+      }),
+      contextOf(),
+    )
+    const requested = recorded(
+      low,
+      next(low, { disposal, change: { type: "disposal_requested" } }),
+      contextOf({ last }),
+    )
+    expect(
+      changed(
+        requested,
+        next(requested, { change: { type: "disposed", application_number: 9 } }),
+        contextOf({
+          accountId: approver,
+          last,
+          approval: approvalFor(requested.approvalPayload!, { number: 9 }),
+        }),
+      ),
+    ).toMatchObject({ constructor: ConflictError, code: "fixed_asset_cost_below_depreciation" })
   })
 
   test("一括償却資産は除却しても償却を締めず、売却額を益にする", () => {

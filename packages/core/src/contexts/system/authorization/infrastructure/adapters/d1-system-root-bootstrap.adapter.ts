@@ -73,16 +73,6 @@ export class D1SystemRootBootstrapAdapter {
       return existing ?? new Error("unreachable")
     }
 
-    const accountExists = await this.hasAnyAccount()
-
-    if (accountExists instanceof Error) {
-      return accountExists
-    }
-
-    if (accountExists) {
-      return this.accountExistsWithoutBootstrapState()
-    }
-
     const role = await this.resolveRootRole()
 
     if (role instanceof Error) {
@@ -207,16 +197,6 @@ export class D1SystemRootBootstrapAdapter {
         return raced ?? new Error("unreachable")
       }
 
-      const racedAccount = await this.hasAnyAccount()
-
-      if (racedAccount instanceof Error) {
-        return racedAccount
-      }
-
-      if (racedAccount) {
-        return this.accountExistsWithoutBootstrapState()
-      }
-
       return caught instanceof Error ? caught : new Error("System root bootstrap failed")
     }
 
@@ -261,11 +241,16 @@ export class D1SystemRootBootstrapAdapter {
     }
   }
 
+  /**
+   * 初期化の記録と、Accountが一つでもあるか。別々に読むと、間に確定した初期化を「記録の無いAccountがある」と
+   * 取り違えるので、同じ時点で読む。
+   */
   private async readExistingState(): Promise<SystemRootBootstrapAdapterResult | null | Error> {
     try {
-      const result = await toD1Statement(
-        this.c.env.DB,
-        sql`SELECT state.completed_by_account_id AS account_id,
+      const batch = await this.c.env.DB.batch<CompletedBootstrapRow | Readonly<{ id: string }>>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT state.completed_by_account_id AS account_id,
                 state.root_binding_id AS root_binding_id,
                 identity.id AS identity_id,
                 profile.email AS email
@@ -280,17 +265,23 @@ export class D1SystemRootBootstrapAdapter {
          WHERE state.singleton = 1
          ORDER BY identity.created_at, identity.id
          LIMIT 1`,
-      ).all<CompletedBootstrapRow>()
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT id FROM system_accounts WHERE id <> 'system:migration' LIMIT 1`,
+        ),
+      ])
 
-      if (!result.success) {
+      if (batch.length !== 2 || batch.some((result) => !result.success)) {
         return new Error("failed to read System bootstrap state")
       }
 
-      if (result.results.length === 0) {
-        return null
+      const row = batch[0]?.results[0]
+
+      if (row === undefined || !("account_id" in row)) {
+        return batch[1]?.results.length === 0 ? null : this.accountExistsWithoutBootstrapState()
       }
 
-      const row = result.results[0]!
       const accountId = zAccountId.safeParse(row.account_id)
       const identityId = zIdentityId.safeParse(row.identity_id)
       const rootBindingId = roleBindingIdSchema.safeParse(row.root_binding_id)
@@ -309,21 +300,6 @@ export class D1SystemRootBootstrapAdapter {
       })
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to read System bootstrap state")
-    }
-  }
-
-  private async hasAnyAccount(): Promise<boolean | Error> {
-    try {
-      const accountId = await toD1Statement(
-        this.c.env.DB,
-        sql`SELECT id FROM system_accounts WHERE id <> 'system:migration' LIMIT 1`,
-      ).first<string>("id")
-
-      return accountId !== null
-    } catch (caught) {
-      return caught instanceof Error
-        ? caught
-        : new Error("failed to read System AccountEntity state")
     }
   }
 

@@ -35,12 +35,12 @@ const rowSchema = z.strictObject({
 export class SurveyRepository {
   constructor(private readonly c: Context) {}
 
+  /** 検索語は名称のほか、状態に一致させる。 */
   async list(query: CatalogQuery) {
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
-        predicate: (search) =>
-          sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.survey_id')=${search}`,
+        predicate: (search) => sql`json_extract(snapshot_json,'$.status')=${search}`,
         scope: sql`(json_extract(snapshot_json,'$.employee_id')=${this.c.var.revisions.employeeId} OR (json_extract(snapshot_json,'$.status') IN ('open','closed') AND EXISTS(SELECT 1 FROM json_each(snapshot_json,'$.command.participants') p WHERE p.value=${this.c.var.revisions.employeeId}) AND NOT EXISTS(SELECT 1 FROM ${surveyCatalogRevisions} cancelled WHERE cancelled.record_id=current.record_id AND json_extract(cancelled.snapshot_json,'$.status')='cancelled')))`,
       },
       query,

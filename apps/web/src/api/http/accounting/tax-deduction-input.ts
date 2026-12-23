@@ -21,7 +21,7 @@ export const taxDeductionInputSchema = z.strictObject({
   records_kept: z.boolean(),
   period: z.strictObject({ starts_on: date, prior_inclusive_minor: money }).nullable(),
   supplier: z.union([
-    z.strictObject({ counterparty_id: z.uuid() }),
+    z.strictObject({ counterparty_id: z.uuid().lowercase() }),
     z.enum(["registered", "unregistered"]),
   ]),
 })

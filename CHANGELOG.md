@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 固定資産の取得価額を、記録した償却累計額に備忘価額を足した額より低く訂正する要求を、409の `fixed_asset_cost_below_depreciation` で断る。これまでは訂正でき、後の除却と売却が500になった。既にそう訂正した資産は、取得価額を訂正し直すと除却できる。
+- 税の登録情報と仕入の控除の `counterparty_id` は、小文字のUUIDだけを受け付け、それ以外を400で断る。大文字のUUIDは、登録情報では500になり、仕入の控除では登録のある取引先を未登録として計算していた。
+- 面談を相手の従業員の識別子で検索できるようにした。これまでは何も見つからなかった。
+- 初期管理者の作成を同時に行ったとき、後の要求が、初期化の済んだ状態の代わりに `account_exists_without_bootstrap_state` を返すことがあった誤りを直した。
+
 - 互換性のない変更。公開履歴へ接続していない従業員、所属、責務への人事発令を、422の `unconnected_employee` で断る（`.docs/decisions/021-personnel-actions-require-connected-records.md`）。移行を終えていない導入先は、更新の前に前の版で接続を済ませる。未接続の従業員は `company_employees` のうち `company_workforce_resource_bindings` に `resource_type = 'employee'` の行が無いもので、所属と責務は `company_assignment_period_bindings` と `company_responsibility_period_bindings` で確かめる。人事発令の監査の記録は `managerEmployeeCode` を持たない。
 - 互換性のない変更。ファイルは目的の一つだけを公開する（`.docs/decisions/020-export-only-the-purpose.md`）。APIとMCPの入力、応答、エラーの符号、保存する記録の形は変わらない。
   - 業務の `lib` と `infrastructure/lib` をなくした。`@open-base/core/<分類>/<所有者>/lib/*` をimportしている箇所は、同じ所有者の `domain/values` のクラスのメソッドに替える。例えば `budgetMonthRules.list(year)` は `new BudgetFiscalYearValue(year).months` になる。

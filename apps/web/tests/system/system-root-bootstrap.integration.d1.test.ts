@@ -30,6 +30,42 @@ async function createFixture(): Promise<{
   }
 }
 
+/** 最初のDB操作の結果を返す直前に、一度だけ `interrupt` を終わらせるDB。 */
+function interruptedDatabase(database: D1Database, interrupt: () => Promise<unknown>) {
+  let interrupted = false
+  const afterFirst = async <T>(result: Promise<T>) => {
+    const value = await result
+    if (!interrupted) {
+      interrupted = true
+      await interrupt()
+    }
+    return value
+  }
+  const statement = (inner: D1PreparedStatement): D1PreparedStatement =>
+    new Proxy(inner, {
+      get(target, property, receiver) {
+        if (property === "bind") {
+          return (...values: unknown[]) => statement(target.bind(...values))
+        }
+        if (property === "all") {
+          return () => afterFirst(target.all())
+        }
+        return Reflect.get(target, property, receiver)
+      },
+    })
+  return new Proxy(database, {
+    get(target, property, receiver) {
+      if (property === "prepare") {
+        return (query: string) => statement(target.prepare(query))
+      }
+      if (property === "batch") {
+        return (statements: D1PreparedStatement[]) => afterFirst(target.batch(statements))
+      }
+      return Reflect.get(target, property, receiver)
+    },
+  })
+}
+
 async function count(database: D1Database, table: string): Promise<number> {
   const row = await database
     .prepare(`SELECT COUNT(*) AS count FROM ${table}`)
@@ -219,6 +255,30 @@ describe("System root bootstrap", () => {
     expect(await count(database, "system_identity_bindings")).toBe(1)
     expect(await count(database, "system_role_bindings")).toBe(1)
     expect(await count(database, "system_audit_events")).toBe(1)
+  })
+
+  test("初期化の有無を読んだ直後に他方が確定しても、同じ完了状態を返す", async () => {
+    const { application, database } = await createFixture()
+    const command = {
+      email: "root@example.com",
+      password: "correct horse battery staple",
+      passwordPepper,
+      now,
+    }
+    const context = createContext(
+      interruptedDatabase(database, async () => {
+        expect(await application.execute(command)).toMatchObject({ kind: "created" })
+      }),
+    )
+    const late = new BootstrapSystemRoot(context, {
+      rootBootstrapAdapter: new D1SystemRootBootstrapAdapter(context),
+    })
+
+    expect(await late.execute(command)).toMatchObject({
+      kind: "already_initialized",
+      state: "complete",
+    })
+    expect(await count(database, "system_accounts")).toBe(1)
   })
 
   test("System監査が保存できなければbootstrap全体と新規root roleをrollbackする", async () => {

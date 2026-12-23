@@ -53,8 +53,9 @@ type Props = Readonly<{
 /**
  * 固定資産の版。登録は下書きを何度でも直せ、承認の要る取得価額では直前の下書きの版を本文にした本人以外の承認で
  * 登録の版を足す。訂正は新しい版で、償却の計算が依る項目を変え承認が要るときは訂正の申請の版を足してから承認を
- * 受けて訂正の版を足す。償却を記録した後は取得日、供用の日、方法、期首の状態を変えない。除却と売却はいつも承認を
- * 受け、除却の月までの償却と売却の益と損を記録の版に固定する。除却、売却、登録の取り下げの後は版を足さない。
+ * 受けて訂正の版を足す。償却を記録した後は取得日、供用の日、方法、期首の状態を変えず、取得価額を償却累計額に
+ * 備忘価額を足した額より低くしない。除却と売却はいつも承認を受け、除却の月までの償却と売却の益と損を記録の版に
+ * 固定する。除却、売却、登録の取り下げの後は版を足さない。
  */
 export class FixedAssetEntity {
   readonly version
@@ -195,6 +196,13 @@ export class FixedAssetEntity {
       return depreciable
     }
 
+    if (
+      FixedAssetEntity.isCorrection(command) &&
+      !depreciable.covers(context.last?.accumulated_yen ?? 0)
+    ) {
+      return new ConflictError("fixed_asset_cost_below_depreciation")
+    }
+
     const approval = this.approve(command, context)
 
     if (approval instanceof ApplicationError) {
@@ -288,7 +296,7 @@ export class FixedAssetEntity {
     content: FixedAssetContentValue,
     context: References,
   ) {
-    if (command.change.type !== "correction_requested" && command.change.type !== "corrected") {
+    if (!FixedAssetEntity.isCorrection(command)) {
       return null
     }
 
@@ -299,6 +307,10 @@ export class FixedAssetEntity {
     return context.last !== null && content.hasOtherRecordedTerms(this.version.content)
       ? new ConflictError("fixed_asset_basis_fixed")
       : null
+  }
+
+  private static isCorrection(command: FixedAssetChangeValue) {
+    return command.change.type === "correction_requested" || command.change.type === "corrected"
   }
 
   private nextStatus(command: FixedAssetChangeValue) {
@@ -317,7 +329,7 @@ export class FixedAssetEntity {
     }
   }
 
-  /** 取得価額を償却累計額より低く訂正した資産では帳簿価額が負になる。負の額は記録しない。 */
+  /** 除却の結果の額が、どれも0円以上の整数か。 */
   private static isSettled(result: NonNullable<Props["disposalResult"]>) {
     return [result.accumulated_yen, result.book_value_yen, result.gain_yen, result.loss_yen].every(
       (amount) => Number.isSafeInteger(amount) && amount >= 0,
@@ -427,6 +439,12 @@ export class FixedAssetEntity {
 
     const proceeds = command.disposal.proceeds_yen
     const book = command.acquisition_cost_yen - accumulated
+
+    // 取得価額が償却累計額より低い版が残る資産は、取得価額を訂正してから除却する。
+    if (book < 0) {
+      return new ConflictError("fixed_asset_cost_below_depreciation")
+    }
+
     const gain = lump ? proceeds : Math.max(0, proceeds - book)
 
     return {

@@ -35,12 +35,13 @@ const rowSchema = z.strictObject({
 export class MeetingRepository {
   constructor(private readonly c: Context) {}
 
+  /** 検索語は名称のほか、状態と相手の従業員の識別子に一致させる。 */
   list(query: CatalogQuery) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
-          sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.survey_id')=${search}`,
+          sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.partner_id')=${search}`,
         scope: sql`(json_extract(snapshot_json,'$.employee_id')=${this.c.var.revisions.employeeId} OR json_extract(snapshot_json,'$.partner_id')=${this.c.var.revisions.employeeId})`,
       },
       query,

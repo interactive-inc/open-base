@@ -104,6 +104,8 @@ test("面談記録は当事者だけが閲覧し、作成者だけが訂正す�
   expect(await save("meetings", { ...meeting, partner_id: people[0]!.employeeId })).toBe(409)
   expect(await save("meetings", meeting)).toBe(200)
   expect(await read("meetings", 1)).toMatchObject([{ command: { notes: "Shared" } }])
+  expect(await read("meetings?search=" + meeting.partner_id)).toMatchObject([{ id: meeting.id }])
+  expect(await read("meetings?search=" + people[2]!.employeeId)).toEqual([])
   expect(await read("meetings?id=" + meeting.id + "&history=true", 2)).toEqual([])
   const change = { ...meeting, action: "amend", expected_revision: 1, notes: "Edited" }
   expect(await save("meetings", change, 1)).toBe(409)
@@ -129,6 +131,8 @@ test("公開後の設問、招待者と回答の閲覧範囲を固定し、締�
   expect(visible).toHaveLength(1)
   expect(visible[0]).not.toHaveProperty("command.participants")
   expect(await read("surveys", 3)).toEqual([])
+  expect(await read("surveys?search=open", 1)).toMatchObject([{ id: draft.id }])
+  expect(await read("surveys?search=closed", 1)).toEqual([])
   const answer = {
     ...first,
     id: crypto.randomUUID(),

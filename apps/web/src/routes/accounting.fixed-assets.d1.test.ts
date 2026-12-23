@@ -163,10 +163,11 @@ async function setup(
     expect(closed.status).toBe(200)
   }
   /** 除却か売却を申請し、承認を受けて記録する。 */
-  const dispose = async (record: Json, disposal: Json) => {
+  const dispose = async (record: Json & { expected_revision: number }, disposal: Json) => {
+    const revision = Math.max(record.expected_revision, 1)
     const requested = {
       ...record,
-      expected_revision: 1,
+      expected_revision: revision,
       disposal,
       change: { type: "disposal_requested" },
       reason: "Request disposal",
@@ -174,7 +175,7 @@ async function setup(
     expect((await send(assets, requested)).status).toBe(200)
     return send(assets, {
       ...requested,
-      expected_revision: 2,
+      expected_revision: revision + 1,
       change: { type: "disposed", application_number: await approved(record.id as string) },
       reason: "Approved",
     })
@@ -443,6 +444,35 @@ test("確かめた後に期間を締めるか特例の上限に達したら、�
   await close("2027-10")
   expect(await repository.save(plan, crypto.randomUUID(), null)).toBeInstanceOf(ConflictError)
   expect(await saved()).toBe(1)
+})
+
+test("償却を記録した資産の取得価額は、償却累計額と備忘価額を下回らない額にだけ訂正し、その後も除却できる", async () => {
+  const { send, listed, register, dispose } = await setup()
+  await register()
+  const rack = asset()
+  expect((await send(assets, rack)).status).toBe(200)
+  expect((await send(runs, run("2027-09"))).status).toBe(200)
+  const corrected = { ...rack, expected_revision: 1, change: { ...rack.change, type: "corrected" } }
+  const low = await send(assets, { ...corrected, acquisition_cost_yen: 40000 })
+  expect(low.status).toBe(409)
+  expect(await low.text()).toContain("fixed_asset_cost_below_depreciation")
+  const lowest = { ...corrected, acquisition_cost_yen: 40001 }
+  expect((await send(assets, lowest)).status).toBe(200)
+  const disposed = await dispose(
+    { ...lowest, expected_revision: 2 },
+    {
+      kind: "disposed",
+      on: "2027-12-10",
+      fiscal_year: fiscal2027,
+      proceeds_yen: 0,
+      reason: "Broken",
+    },
+  )
+  expect(disposed.status).toBe(200)
+  expect(await listed(rack.id)).toMatchObject({
+    status: "disposed",
+    disposal_result: { accumulated_yen: 40000, book_value_yen: 1, loss_yen: 1 },
+  })
 })
 
 test("除却と売却は承認を受けて記録し、除却の月までの償却、売却の益と仕訳の下書きを固定し、締めた期間には記録しない", async () => {

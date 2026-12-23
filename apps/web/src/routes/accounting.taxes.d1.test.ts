@@ -111,6 +111,8 @@ test("取引先の登録情報は取引先の機能と権限、版と名称を�
   }
   expect((await call(profiles, { ...supplier, invoice_rounding: "floor" })).status).toBe(400)
   expect((await call(profiles, { ...supplier, confirmation: null })).status).toBe(400)
+  const uppercase = { ...supplier.subject, counterparty_id: party.id.toUpperCase() }
+  expect((await call(profiles, { ...supplier, subject: uppercase })).status).toBe(400)
   expect((await call(profiles, supplier)).status).toBe(200)
   const found: { data: unknown[] } = await (await call(profiles + "?search=T9876543210987")).json()
   expect(found.data).toMatchObject([{ id: supplier.id, subject_key: `counterparty:${party.id}` }])
@@ -279,6 +281,9 @@ test("仕入の控除の割合は、取引先の登録の期間で取引の日�
     portions: [{ ratio: { numerator: 70, denominator: 100 } }],
     registration: { registration: null, profile: { id: supplier.id } },
   })
+  // 大文字の識別子は登録情報と一致しない。未登録とみなして控除を減らさず、断る。
+  const uppercase = { ...purchase, supplier: { counterparty_id: party.id.toUpperCase() } }
+  expect((await call(path, uppercase)).status).toBe(400)
   const unknown = { ...purchase, supplier: { counterparty_id: crypto.randomUUID() } }
   expect(await (await call(path, unknown)).json()).toMatchObject({
     supplier: "unregistered",
