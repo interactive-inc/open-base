@@ -15,7 +15,6 @@ import { GET as GET_1 } from "@/routes/company.employees"
 import { GET as GET_2 } from "@/routes/company.employments"
 import { GET as GET_3 } from "@/routes/company.profile"
 import { GET as GET_4 } from "@/routes/company.account-employee-links"
-import { GET as GET_5 } from "@/routes/company.legacy-personnel-action-records"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 test("会社の各台帳は同じ会社版で取得でき、遡及更新後も旧版の内容と有効期間を保つ", async () => {
@@ -24,8 +23,6 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
     database,
     "INSERT INTO system_accounts (id, status, created_at, updated_at) VALUES ('f1c2f755-e201-42b2-a586-2d79c0d8bbca', 'active', 0, 0)",
   )
-  // 旧来の人事発令は新規に記録できない。以前に残った記録の読取を確かめるため、記録を止める trigger だけを外す。
-  await execSql(database, "DROP TRIGGER company_legacy_personnel_action_write_guard")
   const repository = new RevisionFixture({ database })
   const specifications: Pick<ResourceRevisionInput, "type" | "id" | "attributes">[] = [
     { type: "person", id: "person:test", attributes: { officialName: "Person" } },
@@ -61,7 +58,6 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
         accountId: "f1c2f755-e201-42b2-a586-2d79c0d8bbca",
       },
     },
-    { type: "personnel-action", id: "action:test", attributes: { actionType: "HIRE" } },
   ]
   for (const revision of [1, 2]) {
     const command = CompanyChangeValue.create({
@@ -121,15 +117,7 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
   app.get("/employments", ...GET_2)
   app.get("/profile", ...GET_3)
   app.get("/account-employee-links", ...GET_4)
-  app.get("/legacy-personnel-action-records", ...GET_5)
-  for (const path of [
-    "people",
-    "employees",
-    "employments",
-    "profile",
-    "account-employee-links",
-    "legacy-personnel-action-records",
-  ]) {
+  for (const path of ["people", "employees", "employments", "profile", "account-employee-links"]) {
     const headers = {
       "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
     }
@@ -180,13 +168,7 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
     "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
   }
   state.employeeRead = false
-  for (const path of [
-    "people",
-    "employees",
-    "employments",
-    "account-employee-links",
-    "legacy-personnel-action-records",
-  ]) {
+  for (const path of ["people", "employees", "employments", "account-employee-links"]) {
     expect(
       (await app.request(`/${path}`, { headers }, { DB: database, COMPANY_TIME_ZONE: "UTC" }))
         .status,

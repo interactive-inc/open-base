@@ -63,38 +63,6 @@ export const companyAdminCases: ReadonlyArray<ToolCase> = [
     body: organizationProfile,
   },
   {
-    tool: "workforce_connection_completions_list",
-    args: {},
-    method: "GET",
-    path: "/company/workforce-connection-completions",
-  },
-  {
-    tool: "workforce_connection_completions_create",
-    args: { idempotency_key: "workforce-1", reason: "Every employee is connected" },
-    method: "POST",
-    path: "/company/workforce-connection-completions",
-    headers: { "idempotency-key": "workforce-1" },
-    body: { reason: "Every employee is connected" },
-  },
-  {
-    tool: "definition_resource_adoptions_show",
-    args: { command_id: "command-1" },
-    method: "GET",
-    path: "/company/definition-resource-adoptions/command-1",
-  },
-  {
-    tool: "grade_award_archives_show",
-    args: { command_id: "command-1" },
-    method: "GET",
-    path: "/company/grade-award-archives/command-1",
-  },
-  {
-    tool: "grade_award_archives_by_employee",
-    args: { employee_id: "employee-1" },
-    method: "GET",
-    path: "/company/grade-award-archives/by-employee/employee-1",
-  },
-  {
     tool: "personnel_action_events_list",
     args: { after_sequence: 10, limit: 5 },
     method: "GET",

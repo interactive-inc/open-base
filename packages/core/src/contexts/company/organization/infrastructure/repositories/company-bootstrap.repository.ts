@@ -11,7 +11,7 @@ import {
   type CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { InitialCompanyResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/initial-company-resource-journal.adapter"
-import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-resource-adoption-snapshot.adapter"
+import { CompanyBootstrapRootSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-bootstrap-root-snapshot.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
@@ -130,7 +130,7 @@ export class CompanyBootstrapRepository {
       return this.conflict()
     }
 
-    const snapshots = new OrganizationResourceAdoptionSnapshotAdapter(this.c)
+    const snapshots = new CompanyBootstrapRootSnapshotAdapter(this.c)
     const snapshot = await snapshots.find(rootId)
 
     if (snapshot instanceof Error) {

@@ -2,15 +2,15 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import {
-  createEmployeeAdoptionFixture,
-  adoptionEmployeeId,
-} from "@tests/company/employee-resource-adoption.test-support"
+  createUnpublishedEmployeeFixture,
+  unpublishedEmployeeId,
+} from "@tests/company/unpublished-employee.test-support"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 async function fixture() {
-  const f = await createEmployeeAdoptionFixture()
+  const f = await createUnpublishedEmployeeFixture()
   const root = await f.database
     .prepare(
       "SELECT period_id AS periodId, organization_unit_id AS unitId, code, official_name AS name, starts_on AS startsOn FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
@@ -18,7 +18,7 @@ async function fixture() {
     .first<{ periodId: string; unitId: string; code: string; name: string; startsOn: string }>()
   const employmentId = await f.database
     .prepare("SELECT id FROM company_employments WHERE employee_id = ?1")
-    .bind(adoptionEmployeeId)
+    .bind(unpublishedEmployeeId)
     .first<string>("id")
   const accountId = f.actors.current?.accountId
   if (root === null || employmentId === null || accountId === undefined) {
@@ -97,7 +97,7 @@ async function fixture() {
         input.periodId,
         input.revision,
         input.employmentId ?? employmentId,
-        input.employeeId ?? adoptionEmployeeId,
+        input.employeeId ?? unpublishedEmployeeId,
         root.unitId,
         input.startsOn,
         input.endsOn ?? null,
@@ -108,7 +108,7 @@ async function fixture() {
       .prepare(
         "INSERT INTO company_organization_responsibility_period_versions (period_id, revision, employment_id, employee_id, organization_unit_id, responsibility_type, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at) VALUES ('responsibility:coverage', 1, ?1, ?2, ?3, 'MANAGER', '2020-01-01', NULL, 0, ?4, 0)",
       )
-      .bind(employmentId, adoptionEmployeeId, root.unitId, id)
+      .bind(employmentId, unpublishedEmployeeId, root.unitId, id)
   const splitRoot = (gap: boolean) =>
     operation((id) => [
       unit(id, { revision: 2, endsOn: "2026-08-01" }),

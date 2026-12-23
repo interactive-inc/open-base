@@ -1,8 +1,4 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  RECORD_BINARY_CONTENT_TYPE,
-  RECORD_BINARY_MAX_SIZE,
-} from "@open-base/core/system/attachment/lib/record-payload-format"
 import { encryptAttachment } from "@open-base/core/system/attachment/lib/encrypt-attachment"
 import { AttachmentKekRegistry } from "@open-base/core/system/attachment/lib/attachment-kek-registry"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
@@ -54,10 +50,7 @@ export class StoreEncryptedAttachmentAdapter {
   async execute(props: Props): Promise<StoredAttachment | Error> {
     if (
       props.content.byteLength <= 0 ||
-      props.content.byteLength >
-        (props.contentType === RECORD_BINARY_CONTENT_TYPE
-          ? RECORD_BINARY_MAX_SIZE
-          : ATTACHMENT_MAX_BYTE_SIZE) ||
+      props.content.byteLength > ATTACHMENT_MAX_BYTE_SIZE ||
       props.fileName.trim().length === 0 ||
       props.fileName.trim().length > ATTACHMENT_MAX_FILE_NAME_LENGTH ||
       props.ownerAccountId.trim().length === 0 ||

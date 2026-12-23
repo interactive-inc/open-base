@@ -11,7 +11,6 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { GET } from "@/routes/company.personnel-actions"
-import { GET as LEGACY_GET } from "@/routes/company.legacy-personnel-action-records"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 async function fixture() {
@@ -37,7 +36,6 @@ async function fixture() {
       return c.json({ code: error.code, ...error.metadata }, error.status)
     })
     .get("/actions", ...GET)
-    .get("/legacy", ...LEGACY_GET)
   return {
     ...f,
     app,
@@ -196,7 +194,7 @@ test("会社台帳の読取権限だけ・別organization・未認証では発�
   ).toBe(404)
 })
 
-test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込を止める", async () => {
+test("旧記録は保全して発令の一覧に混ぜず、APIとDBの新規書込を止める", async () => {
   const f = await fixture()
   const guard = await f.database
     .prepare(
@@ -245,17 +243,11 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
     f.context.env,
   )
   expect(retired.status).toBe(404)
-  const legacy = await f.app.request(
-    "/legacy",
-    {
-      headers: {
-        "x-company-organization-id": COMPANY_DEFAULT_ORGANIZATION_ID,
-      },
-    },
-    f.context.env,
-  )
-  expect(legacy.status).toBe(200)
-  expect(await legacy.json()).toMatchObject({
+  const preserved = await new RevisionFixture({ database: f.database }).findMany({
+    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    types: ["personnel-action"],
+  })
+  expect(preserved).toMatchObject({
     resources: [{ id: "legacy:1", attributes: { actionType: "transfer" } }],
   })
   expect(

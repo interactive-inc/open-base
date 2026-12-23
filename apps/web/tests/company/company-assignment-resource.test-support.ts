@@ -10,7 +10,6 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import * as adoptions from "@/routes/company.organization-resource-adoptions"
 import * as changes from "@/routes/company.organization-changes"
 import * as executions from "@/routes/company.personnel-action-executions"
 import * as employments from "@/routes/company.employments"
@@ -20,7 +19,7 @@ import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib
 import { zAccountId } from "@open-base/core/system/identity/lib/account-id"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import * as assignmentAdoptions from "@/routes/company.assignment-resource-adoptions"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
@@ -60,56 +59,22 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     return context.json({ code: error.code }, error.status)
   })
   const routes = app
-    .get("/adoptions", ...adoptions.GET)
-    .post("/adoptions", ...adoptions.POST)
     .post("/changes", ...changes.POST)
     .post("/employees", ...employees.POST)
     .post("/executions", ...executions.POST)
     .post("/employments", ...employments.POST)
-    .get("/assignment-adoptions", ...assignmentAdoptions.GET)
-    .post("/assignment-adoptions", ...assignmentAdoptions.POST)
   const client = hc<typeof routes>("http://localhost", {
     fetch: async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
       routes.request(input, init, base.context.env),
   })
-  const root = await base.database
-    .prepare(
-      "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-    )
-    .first<{ id: string }>()
-  if (root === null) {
-    throw new Error("root missing")
+  const root = {
+    id: (
+      await publishCompanyRoot(base.database, {
+        actorAccountId: base.creator.accountId,
+        recordedAt: base.at.getTime(),
+      })
+    ).organizationUnitId,
   }
-  const preview = await client.adoptions.$get({ query: { organization_unit_id: root.id } })
-  expect(Number(preview.status)).toBe(200)
-  const body = z
-    .object({ expectedRevision: z.number(), snapshotDigest: z.string(), observedOn: z.string() })
-    .parse(await preview.json())
-  expect(
-    Number(
-      (
-        await client.adoptions.$post({
-          header: { "idempotency-key": "assignment-root" },
-          json: {
-            ...body,
-            organizationUnitId: root.id,
-            reason: "Confirm organization history",
-            initializationConfirmation: {
-              startsOn: "2020-01-01",
-              evidenceReferences: [
-                {
-                  context: "company",
-                  kind: "confirmed-test-history",
-                  id: "root-start",
-                  version: "1",
-                },
-              ],
-            },
-          },
-        })
-      ).status,
-    ),
-  ).toBe(201)
   const employeeId = base.people[0]!.employeeId
   const employment = await base.database
     .prepare("SELECT id FROM company_employments WHERE employee_id = ?")

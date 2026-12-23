@@ -23,7 +23,7 @@ import { GET as profileGET } from "@/routes/company.profile"
 import { GET as snapshotsGET } from "@/routes/company.organization-snapshots"
 import { GET as unitsGET, POST as unitsPOST } from "@/routes/company.organization-units"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-resource-adoption-snapshot.adapter"
+import { CompanyBootstrapRootSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-bootstrap-root-snapshot.adapter"
 import { SystemHTTPException } from "@/api/http/system/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import type { SystemHonoEnv } from "@/api/http/system/system-factory"
@@ -632,10 +632,10 @@ describe("Company bootstrap through System authentication", () => {
 
   test.each(["organization", "profile"])("確認直後の%s変更も同じbatchで検出する", async (kind) => {
     const f = await fixture()
-    const adapter = new OrganizationResourceAdoptionSnapshotAdapter(createContext(f.database))
+    const adapter = new CompanyBootstrapRootSnapshotAdapter(createContext(f.database))
     const prepare = adapter.prepareGuard.bind(adapter)
     const interception = vi
-      .spyOn(OrganizationResourceAdoptionSnapshotAdapter.prototype, "prepareGuard")
+      .spyOn(CompanyBootstrapRootSnapshotAdapter.prototype, "prepareGuard")
       .mockImplementationOnce((snapshot) => {
         const guard = prepare(snapshot)
         const batch = f.database.batch.bind(f.database)

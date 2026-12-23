@@ -23,7 +23,7 @@
 
 分類の下に業務ごとの境界を置く。分類自体に共通の業務モデルを作らない。依存方向は 業務context → Company → System の一方向。Systemは会社の語彙を知らず、Companyは業務アプリを知らない。
 
-- `packages/core/src/contexts/system` はPrincipal、Account、Identity、認証、認可、汎用手続き、案件、判断、委任、承認、実行許可、監査、証跡、通知、非同期処理、添付、外部接続、運用診断を所有する。
+- `packages/core/src/contexts/system` はPrincipal、Account、Identity、認証、認可、汎用手続き、案件、判断、委任、承認、実行許可、監査、証跡、通知、定期処理の実行記録、添付、外部接続、運用診断を所有する。
 - `packages/core/src/contexts/company` は法人、会社文脈、人、従業員、雇用、組織、所属、役職、等級、責任、会社上の判断資格とAccount対応を所有する。
 - `apps/web/src/api` は認証middleware、context登録、複数contextのread modelとHTTP合成だけを持つ。業務事実の正本を持たない。
 - `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。

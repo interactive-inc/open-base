@@ -1,11 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { readOnly, registerApiTool, write } from "@/mcp/lib/api-tool"
-import { segment } from "@/mcp/lib/segment"
-import { idempotencyKey, intentNote, pathId } from "@/mcp/lib/tool-inputs"
+import { idempotencyKey, intentNote } from "@/mcp/lib/tool-inputs"
 import { organizationProfileVersionSchema } from "@open-base/core/company/organization/lib/organization-profile-version"
 
-/** 会社の基本情報、接続の完了、移行・保全の記録、人事発令の読み取りを扱う。 */
+/** 会社の基本情報と人事発令の読み取りを扱う。 */
 export function registerCompanyAdminTools(server: McpServer) {
   registerApiTool(server, {
     name: "organization_profile_show",
@@ -34,56 +33,6 @@ export function registerCompanyAdminTools(server: McpServer) {
       method: "PUT",
       json: body,
       idempotencyKey: idempotency_key,
-    }),
-  })
-  registerApiTool(server, {
-    name: "workforce_connection_completions_list",
-    description:
-      "Read whether every employee is connected to an Account and the completion record. Requires Company administration.",
-    annotations: readOnly,
-    input: {},
-    request: () => ({ path: "/company/workforce-connection-completions" }),
-  })
-  registerApiTool(server, {
-    name: "workforce_connection_completions_create",
-    description: `Record once that every employee is connected to an Account. The API rechecks every connection. Requires Company administration. ${intentNote} Reuse idempotency_key when retrying.`,
-    annotations: write,
-    input: { idempotency_key: idempotencyKey, reason: z.string().trim().min(1).max(2000) },
-    request: ({ idempotency_key, reason }) => ({
-      path: "/company/workforce-connection-completions",
-      method: "POST",
-      json: { reason },
-      idempotencyKey: idempotency_key,
-    }),
-  })
-  registerApiTool(server, {
-    name: "definition_resource_adoptions_show",
-    description:
-      "Read the migration evidence of a definition adoption command. Requires Company administration.",
-    annotations: readOnly,
-    input: { command_id: pathId },
-    request: ({ command_id }) => ({
-      path: `/company/definition-resource-adoptions/${segment(command_id)}`,
-    }),
-  })
-  registerApiTool(server, {
-    name: "grade_award_archives_show",
-    description:
-      "Read a preserved original grade award record and who preserved it. Requires Company administration.",
-    annotations: readOnly,
-    input: { command_id: pathId },
-    request: ({ command_id }) => ({
-      path: `/company/grade-award-archives/${segment(command_id)}`,
-    }),
-  })
-  registerApiTool(server, {
-    name: "grade_award_archives_by_employee",
-    description:
-      "List preserved original grade award records of an employee. Allowed for the employee or readers of employee attributes.",
-    annotations: readOnly,
-    input: { employee_id: pathId },
-    request: ({ employee_id }) => ({
-      path: `/company/grade-award-archives/by-employee/${segment(employee_id)}`,
     }),
   })
   registerApiTool(server, {

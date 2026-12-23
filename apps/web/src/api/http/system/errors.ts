@@ -328,30 +328,6 @@ export class SystemStepUpRequiredError extends SystemHTTPException {
   }
 }
 
-export class SystemDeliveryConflictError extends SystemHTTPException {
-  constructor() {
-    super({ status: 409, code: "delivery_conflict", detail: "delivery conflict" })
-  }
-}
-
-export class SystemDeliveryInvalidError extends SystemHTTPException {
-  constructor(cause?: unknown) {
-    super({ status: 400, code: "delivery_invalid", detail: "delivery input is invalid", cause })
-  }
-}
-
-export class SystemDeliveryNotFoundError extends SystemHTTPException {
-  constructor() {
-    super({ status: 404, code: "delivery_not_found", detail: "delivery not found" })
-  }
-}
-
-export class SystemDeliveryUnavailableError extends SystemHTTPException {
-  constructor(cause?: unknown) {
-    super({ status: 503, code: "delivery_unavailable", detail: "delivery unavailable", cause })
-  }
-}
-
 export class SystemInternalServerError extends SystemHTTPException {
   constructor(cause: unknown) {
     super({
@@ -524,26 +500,6 @@ export class SystemSessionUnavailableError extends SystemHTTPException {
       code: "session_unavailable",
       detail: "session service unavailable",
       ...(cause === undefined ? {} : { cause }),
-    })
-  }
-}
-
-export class SystemPreservedRecordNotAttachmentError extends SystemHTTPException {
-  constructor() {
-    super({
-      status: 400,
-      code: "record_is_not_attachment",
-      detail: "The preserved record is not an attachment",
-    })
-  }
-}
-
-export class SystemPreservedRecordUnavailableError extends SystemHTTPException {
-  constructor() {
-    super({
-      status: 503,
-      code: "preserved_record_unavailable",
-      detail: "保全記録の整合性・閲覧資格・開示監査を確認できません",
     })
   }
 }

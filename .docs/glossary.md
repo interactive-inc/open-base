@@ -78,29 +78,21 @@ AI に任せる操作の範囲と期限。[[features/system/ai-authority|AIの�
 
 誰が、誰の代理で、何に対して、何をして、どうなったかの記録。追記だけで、変更しない。[[features/system/audit|監査と証跡]]
 
-## 保全された記録 - PreservedRecord
-
-判断や反映の根拠を、後から変わらない形で写し取った記録。開示は方針に従って制限する。
-
 ## 添付の保全 - AttachmentPreservation
 
 証拠として使う添付を、消去や置換から守る指定。
 
 ## 通知 - NotificationMessage
 
-宛先に伝える内容。配信の成否は配信として別に記録する。
+宛先に伝える内容。宛先ごとに届いた記録は配信として別に持つ。
 
 ## 配信 - NotificationDelivery
 
-通知を一つの宛先へ届ける試み。失敗は再試行し、尽きたものは保留に回す。
+通知を一つの宛先へ届けた記録。届いた日時、既読、非表示を持つ。
 
 ## 外部接続 - SystemConnector
 
-webhook などで外部に事実を渡す接続点の定義。[[features/system/notifications-and-integrations|通知と外部連携]]
-
-## 外部連携の交換 - IntegrationExchange
-
-外部とやりとりした一回分の記録。重複、順序の逆転、部分失敗を照合で検出する。
+APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/notifications-and-integrations|通知と外部連携]]
 
 ## 会社の版 - CompanyRevision
 

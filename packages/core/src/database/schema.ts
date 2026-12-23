@@ -207,12 +207,7 @@ import {
   organizationAssignmentPeriodVersions,
   organizationResponsibilityPeriodVersions,
 } from "@open-base/core/database/schema/company/organization/organization"
-import {
-  companyOrganizationResourceBindings,
-  companyOrganizationResourceAdoptions,
-  companyResponsibilitySourceAdoptions,
-  companyResponsibilitySourceCutovers,
-} from "@open-base/core/database/schema/company/organization/resources"
+import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import {
   personnelActions,
   employeeStatusPeriodVersions,
@@ -222,7 +217,6 @@ import {
   personnelActionRequests,
   lifecycleOutbox,
 } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
-import { companyGradeAwardArchives } from "@open-base/core/database/schema/company/personnel/grade-awards"
 import { personnelAnnotations } from "@open-base/core/database/schema/company/personnel/personnel-annotation"
 import { accountEmployeeLinks } from "@open-base/core/database/schema/company/profile/account-employee-links"
 import {
@@ -246,11 +240,7 @@ import {
   companyResourceRevisions,
   companyCommandReceipts,
 } from "@open-base/core/database/schema/company/revision"
-import {
-  companyWorkforceResourceBindings,
-  companyEmployeeResourceAdoptions,
-  companyDefinitionResourceAdoptions,
-} from "@open-base/core/database/schema/company/workforce/resource-bindings"
+import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import {
   companyBootstrapReceipts,
   companyProfileChangeReceipts,
@@ -273,13 +263,6 @@ import {
   systemRoleBindings,
 } from "@open-base/core/database/schema/system/authorization/roles"
 import { systemBatchJobs } from "@open-base/core/database/schema/system/delivery/batch-jobs"
-import {
-  systemJobs,
-  systemOutboxMessages,
-  systemInboxMessages,
-  systemDeadLetters,
-} from "@open-base/core/database/schema/system/delivery/system-delivery"
-import { systemOperationReceipts } from "@open-base/core/database/schema/system/delivery/system-operation-receipt"
 import {
   systemAccounts,
   systemIdentityBindings,
@@ -307,13 +290,7 @@ import {
   systemMachineCredentials,
   systemStepUpGrants,
 } from "@open-base/core/database/schema/system/identity/system-principal"
-import {
-  systemConnectors,
-  systemIntegrationExchanges,
-  systemExternalAssertions,
-  systemReconciliationRuns,
-  systemReconciliationItems,
-} from "@open-base/core/database/schema/system/integration/system-integration"
+import { systemConnectors } from "@open-base/core/database/schema/system/integration/system-integration"
 import {
   systemNotificationMessages,
   systemNotificationResourceScopes,
@@ -500,15 +477,11 @@ export const schema = {
   organizationAssignmentPeriodVersions,
   organizationResponsibilityPeriodVersions,
   companyOrganizationResourceBindings,
-  companyOrganizationResourceAdoptions,
-  companyResponsibilitySourceAdoptions,
-  companyResponsibilitySourceCutovers,
   personnelActions,
   employeeStatusPeriodVersions,
   employeeLifecycleRevisions,
   personnelActionRequests,
   lifecycleOutbox,
-  companyGradeAwardArchives,
   personnelAnnotations,
   accountEmployeeLinks,
   companyAccountProfiles,
@@ -525,10 +498,8 @@ export const schema = {
   companyResourceRevisions,
   companyCommandReceipts,
   companyWorkforceResourceBindings,
-  companyEmployeeResourceAdoptions,
   companyBootstrapReceipts,
   companyProfileChangeReceipts,
-  companyDefinitionResourceAdoptions,
   employees,
   tasks,
   taskRevisions,
@@ -543,11 +514,6 @@ export const schema = {
   systemIamRolePermissions,
   systemRoleBindings,
   systemBatchJobs,
-  systemJobs,
-  systemOutboxMessages,
-  systemInboxMessages,
-  systemDeadLetters,
-  systemOperationReceipts,
   systemAccounts,
   systemIdentityBindings,
   systemIdentityProfiles,
@@ -570,10 +536,6 @@ export const schema = {
   systemMachineCredentials,
   systemStepUpGrants,
   systemConnectors,
-  systemIntegrationExchanges,
-  systemExternalAssertions,
-  systemReconciliationRuns,
-  systemReconciliationItems,
   systemNotificationMessages,
   systemNotificationResourceScopes,
   systemNotificationDeliveries,

@@ -287,37 +287,10 @@ test("組織番号・名称の変更と上長を同日予約しても主務・�
   }
 })
 
-test("既存所属の上長を公開関係へ移行した後も人事状態と組織参照が一致する", async () => {
+test("公開履歴へ未接続の所属でも、上長は人事状態と組織参照で一致する", async () => {
   const f = await createContext(true)
   await f.check("2030-06-01", ["MANAGER-001"])
-  const preview = await f.client["assignment-adoptions"].$get({
-    query: { employee_id: f.people[0]!.employeeId },
-  })
-  expect(Number(preview.status)).toBe(200)
-  const input = z
-    .object({
-      expectedRevision: z.number(),
-      snapshotDigest: z.string(),
-      observedOn: z.string(),
-    })
-    .parse(await preview.json())
-  expect(
-    Number(
-      (
-        await f.client["assignment-adoptions"].$post({
-          header: { "idempotency-key": "assignment:adopt" },
-          json: {
-            ...input,
-            employeeId: f.people[0]!.employeeId,
-            reason: "Confirm original history",
-          },
-        })
-      ).status,
-    ),
-  ).toBe(201)
-  expect(await f.publicAssignments("2030-06-01")).toHaveLength(1)
-  expect(await f.publicReporting("2030-06-01")).toHaveLength(1)
-  await f.check("2030-06-01", ["MANAGER-001"])
+  expect(await f.publicAssignments("2030-06-01")).toEqual([])
 })
 
 test("上長の登録・変更・終了と主務・兼務を同じ基準日で解決する", async () => {

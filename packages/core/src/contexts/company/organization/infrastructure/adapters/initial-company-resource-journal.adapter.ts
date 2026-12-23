@@ -7,7 +7,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { CompanyBootstrapEntity } from "@open-base/core/company/organization/domain/entities/company-bootstrap.entity"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import type { OrganizationResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-resource-adoption-snapshot.value"
+import type { CompanyBootstrapRootSnapshotValue } from "@open-base/core/company/organization/domain/values/company-bootstrap-root-snapshot.value"
 import {
   CompanyConflictError,
   CompanyValidationError,
@@ -25,7 +25,7 @@ export class InitialCompanyResourceJournalAdapter {
   }
   async prepare(
     command: CompanyBootstrapEntity,
-    snapshot: OrganizationResourceAdoptionSnapshotValue,
+    snapshot: CompanyBootstrapRootSnapshotValue,
     fingerprint: string,
     workforce: Readonly<{ employeeId: string; employmentId: string; assignmentPeriodId: string }>,
   ) {

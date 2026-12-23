@@ -30,7 +30,11 @@ export async function withdrawSystemApplication(
   if (participant === null || participant.employeeId !== input.applicantId) {
     return new ForbiddenError("not the applicant", "not_applicant")
   }
-  if (current.completionOperationKey !== null) {
+  // 廃止した記録の保全の申請は専用の経路を持たないため、ここで取り下げる。
+  if (
+    current.completionOperationKey !== null &&
+    current.completionOperationKey !== "system.record.preserve"
+  ) {
     return new ConflictError(
       "system application must use its dedicated withdrawal route",
       "system_template_requires_dedicated_route",

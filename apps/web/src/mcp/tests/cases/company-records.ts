@@ -216,5 +216,4 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
     query: { employee_id: "employee-1", organization_revision: "7" },
     headers: organization,
   },
-  listCase("legacy_personnel_action_records_list", "/company/legacy-personnel-action-records"),
 ]

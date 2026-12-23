@@ -76,28 +76,6 @@ export const recordCases: ReadonlyArray<ToolCase> = [
     path: "/company/personal-data-erasure-requests/12/execute",
   },
   {
-    tool: "preserved_records_list",
-    args: { action: "read", purpose: "investigation", owner_context: "company" },
-    method: "GET",
-    path: "/system/preserved-records",
-    query: { action: "read", purpose: "investigation", owner_context: "company" },
-  },
-  {
-    tool: "preserved_records_content",
-    args: { record_id: ids.a, action: "export", purpose: "investigation", format: "package" },
-    method: "GET",
-    path: `/system/preserved-records/${ids.a}/content`,
-    query: { action: "export", purpose: "investigation", format: "package" },
-    download: true,
-  },
-  {
-    tool: "preserved_records_dossier",
-    args: { record_id: ids.a, purpose: "investigation" },
-    method: "GET",
-    path: `/system/preserved-records/${ids.a}/dossier`,
-    query: { purpose: "investigation" },
-  },
-  {
     tool: "proposal_versions_show",
     args: { number: 3, version: 2 },
     method: "GET",

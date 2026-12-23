@@ -12,7 +12,7 @@ import {
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
-import { createEmployeeAdoptionFixture } from "@tests/company/employee-resource-adoption.test-support"
+import { createUnpublishedEmployeeFixture } from "@tests/company/unpublished-employee.test-support"
 import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
@@ -23,11 +23,8 @@ const observedSchema = z.object({
 })
 
 async function fixture() {
-  const base = await createEmployeeAdoptionFixture()
-  const adoption = await base.post(await base.input(), "observed-edit-employee-adoption")
-  if (adoption.status !== 200) {
-    throw new Error(`employee adoption failed: ${adoption.status}`)
-  }
+  const base = await createUnpublishedEmployeeFixture()
+  await base.publish()
   const company: Context = {
     env: base.environment,
     var: {

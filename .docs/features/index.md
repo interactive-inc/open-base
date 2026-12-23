@@ -15,7 +15,7 @@
 - [[ai-authority|AIの代理実行と例外権限]] (ai-authority) — 一部、危険度重大。本人、人の代理をするAI、独立して動くAIのどれが操作しても、同じ規則で許否を決め、誰が誰の権限で何をしたかを後から検証できるようにする。
 - [[approvals|申請と承認]] (approvals) — 実装済、危険度高。業務の対象を版として固定し、決められた判断者が専用の画面で承認、却下、差し戻しをする。
 - [[audit|監査と証跡]] (audit) — 実装済、危険度重大。誰が、どの資格で、何を見て、何を変えたかを記録し、後から別の担当者が再構成できるようにする。
-- [[notifications-and-integrations|通知と外部連携]] (notifications-and-integrations) — 実装済、危険度中。社内への通知、外部への配信、外部システムとの受け渡しと照合を扱う。
+- [[notifications-and-integrations|通知と外部連携]] (notifications-and-integrations) — 実装済、危険度中。社内への通知、外部システムへの接続先の登録、定期処理の実行の記録を扱う。
 - [[connection-profiles|接続方式]] (connection-profiles) — 実装済、危険度重大。配備ごとに、APIとMCPへの入口と、それを守る認証の組み立てを選ぶ。
 - [[observability|運用監視]] (observability) — 実装済、危険度中。認証、MCP、内部API、検索の負荷を運用ログと集計で調べ、業務監査と照合する。
 - [[risk-levels|危険度]] (risk-levels) — 一部、危険度重大。機能と操作ごとに、誤ったときの影響の大きさを四段階で宣言し、段階に応じた統制をサーバーが強制する。

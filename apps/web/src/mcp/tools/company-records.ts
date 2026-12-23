@@ -306,15 +306,4 @@ export function registerCompanyRecordTools(server: McpServer) {
       organizationId: organization_id,
     }),
   })
-  registerApiTool(server, {
-    name: "legacy_personnel_action_records_list",
-    description: "List personnel action records migrated from the legacy records.",
-    annotations: readOnly,
-    input: { organization_id: organizationId, ...companyListQuery },
-    request: ({ organization_id, id, ...query }) => ({
-      path: withIds("/company/legacy-personnel-action-records", id),
-      query,
-      organizationId: organization_id,
-    }),
-  })
 }

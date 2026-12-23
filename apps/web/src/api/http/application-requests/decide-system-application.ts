@@ -3,8 +3,6 @@ import { FindPersonnelActionRequest } from "@open-base/core/company/personnel/in
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
-import { IsApprovalReplayed } from "@open-base/core/system/workflow/interface/queries/is-approval-replayed"
-import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/record-preservation-proposal.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
@@ -86,41 +84,12 @@ export async function decideSystemApplication(
   ) {
     return new ConflictError("application decision target changed", "decision_target_changed")
   }
-  if (
-    proposal.completionOperationKey === "system.record.preserve" &&
-    input.action === "approve" &&
-    (proposal.status === "pending" ||
-      proposal.status === "approved" ||
-      proposal.status === "executed")
-  ) {
-    const session = c.var.session
-    const authentication = c.var.bearerReadAuthentication
-    if (
-      session === null ||
-      session.employeeId !== input.actorEmployeeId ||
-      authentication === undefined ||
-      authentication.accountId !== session.accountId ||
-      authentication.machineCredentialId !== null
-    ) {
-      return new ForbiddenError("cannot replay another employee's decision", "forbidden")
-    }
-    const isReplayed = await new IsApprovalReplayed(c).execute({
-      proposal,
-      authentication,
-      taskKey: input.decisionTarget.taskKey,
-      taskRound: input.decisionTarget.taskRound,
-      comment: input.comment,
-      decidedAt: input.decidedAt,
-    })
-    if (isReplayed instanceof ApplicationError) {
-      return isReplayed
-    }
-    if (isReplayed) {
-      return { status: proposal.status === "pending" ? "pending" : "approved" }
-    }
-    if (proposal.status !== "pending") {
-      return new ForbiddenError("original approval does not belong to this actor", "forbidden")
-    }
+  // 記録の保全は廃止した。承認しても実行する操作が無いので、却下と取り下げだけを受け付ける。
+  if (proposal.completionOperationKey === "system.record.preserve" && input.action === "approve") {
+    return new ConflictError(
+      "record preservation is no longer available",
+      "completion_operation_unavailable",
+    )
   }
   if (current instanceof Error || !expected.equals(current)) {
     return new ConflictError("application decision target changed", "decision_target_changed")
@@ -249,17 +218,10 @@ export async function decideSystemApplication(
   let authoritySubjectEmployeeId: EmployeeId | null | undefined
   let targetDepartmentCode: string | null | undefined
   let excludedEmployeeIds: ReadonlySet<EmployeeId> | undefined
-  if (proposal.completionOperationKey === "system.record.preserve") {
-    const intent = await RecordPreservationProposalValue.restore(payload.value)
-    if (intent instanceof Error) {
-      return new UnexpectedError("invalid record preservation proposal", { cause: intent })
-    }
-    authoritySubjectEmployeeId = null
-    targetDepartmentCode = null
-  }
   if (
+    proposal.completionOperationKey === "system.record.preserve" ||
     proposal.completionOperationKey ===
-    AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
+      AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
   ) {
     authoritySubjectEmployeeId = null
     targetDepartmentCode = null
@@ -453,10 +415,6 @@ async function completeSystemApplicationIfRequired(
       : executed instanceof ApplicationError
         ? executed
         : true
-  }
-  // 保全実行には原記録の再検査が必要なため、承認後は専用の実行操作へ進む。
-  if (proposal.completionOperationKey === "system.record.preserve") {
-    return true
   }
   if (proposal.completionOperationKey !== "company.personnel-action.apply") {
     return new UnexpectedError("unknown System completion operation")

@@ -23,7 +23,7 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import * as organizationChanges from "@/routes/company.organization-changes"
-import * as organizationAdoptions from "@/routes/company.organization-resource-adoptions"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import * as organizationSnapshots from "@/routes/company.organization-snapshots"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
@@ -71,8 +71,6 @@ async function fixture() {
     return context.json({ code: error.code }, error.status)
   })
   const routes = app
-    .get("/organization-resource-adoptions", ...organizationAdoptions.GET)
-    .post("/organization-resource-adoptions", ...organizationAdoptions.POST)
     .post("/organization-changes", ...organizationChanges.POST)
     .get("/organization-snapshots", ...organizationSnapshots.GET)
     .get("/my-direct-reports", ...myDirectReports.GET)
@@ -81,36 +79,10 @@ async function fixture() {
     fetch: async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
       routes.request(input, init, base.context.env),
   })
-  const root = await base.database
-    .prepare(
-      "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-    )
-    .first<{ id: string }>()
-  if (root === null) {
-    throw new Error("organization root missing")
-  }
-  const previewResponse = await client["organization-resource-adoptions"].$get({
-    query: { organization_unit_id: root.id },
+  const root = await publishCompanyRoot(base.database, {
+    actorAccountId: base.creator.accountId,
+    recordedAt: base.at.getTime(),
   })
-  expect(Number(previewResponse.status)).toBe(200)
-  const preview = z
-    .object({ expectedRevision: z.number(), snapshotDigest: z.string(), observedOn: z.string() })
-    .parse(await previewResponse.json())
-  const connected = await client["organization-resource-adoptions"].$post({
-    header: { "idempotency-key": "connect-root" },
-    json: {
-      ...preview,
-      organizationUnitId: root.id,
-      reason: "Confirm organization history",
-      initializationConfirmation: {
-        startsOn: "2020-01-01",
-        evidenceReferences: [
-          { context: "company", kind: "confirmed-test-history", id: "root-start", version: "1" },
-        ],
-      },
-    },
-  })
-  expect(Number(connected.status)).toBe(201)
   const revision = await base.database
     .prepare(
       `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
@@ -146,7 +118,7 @@ async function fixture() {
     attributes: {
       employeeId: employee(employeeIndex),
       managerEmployeeId: employee(managerIndex),
-      organizationUnitId: root.id,
+      organizationUnitId: root.organizationUnitId,
     },
   })
   const persisted = () =>

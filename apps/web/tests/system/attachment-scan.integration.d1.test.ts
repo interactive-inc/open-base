@@ -9,7 +9,6 @@ import { StoreAttachment } from "@open-base/core/system/attachment/application/s
 import { ScanAttachment } from "@open-base/core/system/attachment/application/scan-attachment"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-scan.adapter"
-import { RequireAttachmentContent } from "@open-base/core/system/attachment/interface/queries/require-attachment-content"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 import { StaticAttachmentContentScannerAdapter } from "@open-base/core/system/attachment/test/static-attachment-content-scanner.test-support"
 import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/lib/system-context"
@@ -99,7 +98,7 @@ describe("添付の内容の検査", () => {
     expect(row instanceof Error ? row : row?.status).toBe("linked")
   })
 
-  test("infected と failed の添付は紐付けも内容の読み取りも拒否する", async () => {
+  test("infected と failed の添付は紐付けを拒否する", async () => {
     for (const [result, state] of [
       [{ verdict: "infected", reasonCode: "signature" }, "infected"],
       [new Error("timeout"), "failed"],
@@ -124,22 +123,6 @@ describe("添付の内容の検査", () => {
           .bind(later.getTime(), stored.id)
           .run(),
       ).rejects.toThrow(/attachment_scan_not_accepted/)
-
-      // 検査を通らない添付が紐付いていても、内容は読ませない。
-      await context.env.DB.prepare("DROP TRIGGER system_attachment_scans_link_guard").run()
-      await context.env.DB.prepare(
-        "UPDATE system_attachments SET status = 'linked', linked_at = ? WHERE id = ?",
-      )
-        .bind(later.getTime(), stored.id)
-        .run()
-      const row = await new AttachmentAdapter(context).findById(stored.id)
-      if (row instanceof Error || row === null) {
-        throw new Error("行が無い")
-      }
-      expect(row.status).toBe("linked")
-      await expect(
-        new RequireAttachmentContent(context).prepare(row, later).first(),
-      ).rejects.toThrow(/attachment_read_content_changed/)
     }
   })
 

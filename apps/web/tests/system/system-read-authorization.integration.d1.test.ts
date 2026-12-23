@@ -1,4 +1,3 @@
-import { PreservedRecordAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/preserved-record-authorization.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
@@ -239,30 +238,3 @@ test("外部認証は確認したidentityを固定し、別Accountのidentityと
   expect(await f.db.batch([...assertions]).catch((error: unknown) => error)).toBeInstanceOf(Error)
   expect(await f.adapter.execute({ authentication, at })).toBeNull()
 })
-
-test.each(["human", "agent", "service", "connector"] as const)(
-  "%s requires the explicit record operation permission",
-  async (kind) => {
-    const f = await fixture(kind)
-    const authorization = new PreservedRecordAuthorizationAdapter(createContext(f.db))
-    const input = { authentication: f.authentication, action: "read" as const, at }
-    expect(await authorization.authorize(input)).toBeNull()
-    await execSql(
-      f.db,
-      "DELETE FROM system_iam_role_permissions; INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES ('04635707-bd54-47ea-81d4-38426e3ce8a2', 'system:record:read')",
-    )
-    const proof = await authorization.authorize(input)
-    if (proof === null || proof instanceof Error) {
-      throw new Error("missing explicit read permission")
-    }
-    expect(await authorization.authorize({ ...input, action: "export" })).toBeNull()
-    const assertions = proof.assertions(at)
-    if (assertions instanceof Error) {
-      throw assertions
-    }
-    await f.db.batch([...assertions])
-    await execSql(f.db, "DELETE FROM system_iam_role_permissions")
-    expect(await f.db.batch([...assertions]).catch((cause: unknown) => cause)).toBeInstanceOf(Error)
-    expect(await authorization.authorize(input)).toBeNull()
-  },
-)

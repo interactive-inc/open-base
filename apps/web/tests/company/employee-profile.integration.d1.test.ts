@@ -1,10 +1,8 @@
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { OrganizationResourceAdoptionEntity } from "@open-base/core/company/organization/domain/entities/organization-resource-adoption.entity"
-import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-resource-adoption-snapshot.adapter"
-import { OrganizationResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-resource-adoption.repository"
 import * as employeeText from "@open-base/core/company/kernel/lib/employee-text"
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { POST as POST_PEOPLE } from "@/routes/company.people"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
@@ -24,10 +22,7 @@ import { GET as GET_PHONE, PUT as PUT_PHONE } from "@/routes/company.my-profile"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import {
-  COMPANY_DEFAULT_ORGANIZATION_ID,
-  COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-} from "@open-base/core/company/kernel/lib/company-organization-identity"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 const employeeId = "ac40a5a7-eb38-4dde-bd13-dfc0a5613148"
 const responseSchema = z.object({
@@ -877,42 +872,14 @@ async function readOrganization(context: Awaited<ReturnType<typeof fixture>>) {
 
 test("過去に保存された不正な電話番号は、有効な新しい人物の版で訂正して組織の参照を復旧できる", async () => {
   const context = await fixture()
-  const rootSnapshot = await new OrganizationResourceAdoptionSnapshotAdapter(
-    createContext(context.database),
-  ).find(COMPANY_ROOT_ORGANIZATION_UNIT_ID)
-  if (rootSnapshot === null || rootSnapshot instanceof Error) {
-    throw new Error("missing root snapshot")
-  }
-  const adoption = OrganizationResourceAdoptionEntity.create({
-    commandId: "profile:root",
-    organizationUnitId: COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-    expectedRevision: 1,
-    snapshotDigest: rootSnapshot.digest,
-    observedOn: "2026-06-02",
-    reason: "Confirmed organization history",
+  const root = await publishCompanyRoot(context.database, {
     actorAccountId: context.actor.accountId,
     recordedAt: context.clock.now.getTime(),
-    initializationConfirmation: {
-      startsOn: "2020-01-01",
-      evidenceReferences: [
-        { context: "company", kind: "confirmed-test-history", id: "root-start", version: "1" },
-      ],
-    },
   })
-  if (adoption instanceof Error) {
-    throw adoption
-  }
-  const adopted = await new OrganizationResourceAdoptionRepository({
-    ...createContext(context.database),
-    env: context.environment,
-  }).adopt(adoption)
-  if (adopted instanceof Error) {
-    throw adopted
-  }
   const otherEmployeeId = "a05c2a5c-f2b1-45e2-9f8e-1f567f660f24"
   const other = CompanyChangeValue.create({
     commandId: "profile:other",
-    expectedRevision: adopted.organizationRevision,
+    expectedRevision: 2,
     actorAccountId: context.actor.accountId,
     reason: "Confirmed other employee",
     recordedAt: context.clock.now.getTime(),
@@ -960,7 +927,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
           code: "OTHER",
           officialName: "Other Unit",
           kind: "DEPARTMENT",
-          parentOrganizationUnitId: COMPANY_ROOT_ORGANIZATION_UNIT_ID,
+          parentOrganizationUnitId: root.organizationUnitId,
         },
       },
       {

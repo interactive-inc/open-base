@@ -1,9 +1,6 @@
-import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
-import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-resource-adoption-snapshot.adapter"
-import { OrganizationResourceAdoptionEntity } from "@open-base/core/company/organization/domain/entities/organization-resource-adoption.entity"
-import { OrganizationResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-resource-adoption.repository"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-governance-task.adapter"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
@@ -101,51 +98,10 @@ describe("公開Companyから業務Taskへの接続", () => {
         if (employmentId === null) {
           throw new Error("employment fixture is missing")
         }
-        const rootId = await c.database
-          .prepare(
-            "SELECT organization_unit_id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-          )
-          .first<string>("organization_unit_id")
-        if (rootId === null) {
-          throw new Error("company root fixture missing")
-        }
-        const snapshot = await new OrganizationResourceAdoptionSnapshotAdapter(
-          createContext(c.database),
-        ).find(rootId)
-        if (snapshot === null || snapshot instanceof Error) {
-          throw new Error("root snapshot missing")
-        }
-        const adoption = OrganizationResourceAdoptionEntity.create({
-          commandId: "governance-root-adoption",
-          organizationUnitId: rootId,
-          expectedRevision: snapshot.value.organizationRevision ?? 0,
-          snapshotDigest: snapshot.digest,
-          observedOn: assignment.effectiveFrom,
-          reason: "Confirmed company root history",
-          initializationConfirmation: {
-            startsOn: "2020-01-01",
-            evidenceReferences: [
-              {
-                context: "company",
-                kind: "confirmed-test-history",
-                id: "root-start",
-                version: "1",
-              },
-            ],
-          },
+        const root = await publishCompanyRoot(c.database, {
           actorAccountId: person.accountId,
           recordedAt: c.at.getTime(),
         })
-        if (adoption instanceof Error) {
-          throw adoption
-        }
-        const adopted = await new OrganizationResourceAdoptionRepository({
-          ...createContext(c.database),
-          env: c.context.env,
-        }).adopt(adoption)
-        if (adopted instanceof Error) {
-          throw adopted
-        }
         changes.push(
           {
             ...assignment,
@@ -157,7 +113,7 @@ describe("公開Companyから業務Taskへの接続", () => {
               code: "REVIEW",
               officialName: "Review",
               kind: "DEPARTMENT",
-              parentOrganizationUnitId: rootId,
+              parentOrganizationUnitId: root.organizationUnitId,
             },
           },
           {

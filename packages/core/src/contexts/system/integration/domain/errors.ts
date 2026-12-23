@@ -1,9 +1,7 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
 type InvalidSystemIntegrationReason =
-  | "duplicate_item"
   | "invalid_shape"
-  | "invalid_transition"
   | "update_before_creation"
   | "update_before_last_update"
 

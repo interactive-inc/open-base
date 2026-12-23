@@ -17,7 +17,6 @@ const invalidSystemWorkflowReasons = Object.freeze([
   "duplicate_attestation",
   "ineligible_decider",
   "decision_pending",
-  "delegation_to_self",
   "authorization_expired",
   "authorization_already_used",
   "proposal_digest_mismatch",
