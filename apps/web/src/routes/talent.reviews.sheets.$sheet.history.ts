@@ -11,7 +11,7 @@ import { reviewContext } from "@/api/http/talent/review-context"
 import { reviewPaginationSchema } from "@/api/http/talent/review-page-query"
 import { z } from "zod"
 
-const sheetParams = z.strictObject({ sheet: z.uuid() })
+const sheetParams = z.strictObject({ sheet: z.uuid().lowercase() })
 
 // @authorization service - 評価を現在閲覧できる主体だけに変更不能な履歴を開示する
 export const GET = factory.createHandlers(

@@ -16,7 +16,7 @@ const range = {
   offset: z.number().int().min(0).optional(),
   limit: z.number().int().min(1).max(100).optional(),
 }
-const page = { id: z.uuid().optional(), history: z.boolean().optional(), ...range }
+const page = { id: z.uuid().lowercase().optional(), history: z.boolean().optional(), ...range }
 
 /**
  * 問い合わせと対応の経過、台帳にいない相手の結び付け、カスタマーハラスメントの事案、本人の情報の開示と内容の消去。
@@ -29,11 +29,11 @@ export function registerInquiryTools(server: McpServer) {
     {
       ...page,
       search: z.string().trim().min(1).max(200).optional(),
-      person_id: z.uuid().optional(),
-      organization_id: z.uuid().optional(),
-      counterparty_id: z.uuid().optional(),
-      employee_id: z.uuid().optional(),
-      assignee_id: z.uuid().optional(),
+      person_id: z.uuid().lowercase().optional(),
+      organization_id: z.uuid().lowercase().optional(),
+      counterparty_id: z.uuid().lowercase().optional(),
+      employee_id: z.uuid().lowercase().optional(),
+      assignee_id: z.uuid().lowercase().optional(),
       status: z
         .enum(["new", "in_progress", "waiting_on_customer", "resolved", "closed", "reopened"])
         .optional(),
@@ -44,7 +44,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_save",
     "Record an inquiry or a new version of it only with explicit user intent. Expected revision 0 records it with status new; subject, body, channel, received time and requester never change afterwards. Status moves new or reopened to in_progress, waiting_on_customer, resolved or closed; resolved or closed only to reopened, which continues the same inquiry. Assignee must be an active human or agent principal. Text containing a 12-digit personal number is rejected. Do not record whistleblowing reports here. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: inquiryInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: inquiryInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -54,7 +54,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_entries",
     "Read the responses and internal notes of an inquiry in the order they were recorded. A correction is a new entry pointing at the corrected one (corrects_id); the original stays. Reads record the entry IDs in the audit, never the text.",
-    { inquiry_id: z.uuid(), ...range },
+    { inquiry_id: z.uuid().lowercase(), ...range },
     toolAnnotations.readOnly,
     async ({ inquiry_id, ...query }) =>
       jsonResult(await apiRequest(path(inquiry_id, "entries"), { query })),
@@ -62,7 +62,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_entry_append",
     "Append a response or an internal note to an inquiry only with explicit user intent. Entries are append-only: to correct one, append a new entry of the same kind with corrects_id; each entry can be corrected once. A response records what was answered and its channel; it is not sent from here. Marketing content does not belong in replies. Closed inquiries take no entries until reopened. Text containing a 12-digit personal number is rejected. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: inquiryEntryInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: inquiryEntryInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -76,7 +76,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_links",
     "List proposals and confirmations linking the unknown requester of an inquiry to an external person or organization, with the basis, evidence and status (proposed, confirmed, rejected, withdrawn).",
-    { inquiry_id: z.uuid(), ...page },
+    { inquiry_id: z.uuid().lowercase(), ...page },
     toolAnnotations.readOnly,
     async ({ inquiry_id, ...query }) =>
       jsonResult(await apiRequest(path(inquiry_id, "links"), { query })),
@@ -84,7 +84,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_link_save",
     "Propose, confirm, reject or withdraw a link from the unknown requester of an inquiry to a person or organization only with explicit user intent. Never link by a matching name or email alone. Confirmation needs either a person confirming in their own session (basis human_confirmed; agents can only propose) or an organization whose corporate number equals the one the requester gave (basis corporate_number_match). One confirmed link per inquiry; target and basis never change. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: inquiryLinkInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: inquiryLinkInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -98,7 +98,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_harassment",
     "Read the customer harassment case of an inquiry: the date it was raised, the employee who raised it, and whether and to which role it was escalated. Escalated cases are visible only with inquiry:escalated:read.",
-    { inquiry_id: z.uuid(), history: z.boolean().optional(), ...range },
+    { inquiry_id: z.uuid().lowercase(), history: z.boolean().optional(), ...range },
     toolAnnotations.readOnly,
     async ({ inquiry_id, ...query }) =>
       jsonResult(await apiRequest(path(inquiry_id, "harassment"), { query })),
@@ -106,7 +106,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_harassment_save",
     "Flag customer harassment on an inquiry, or escalate the flagged case, only with explicit user intent. Expected revision 0 flags it with the date and the employee who raised it; revision 1 escalates it once to the role set by the deployment. Escalation is high risk and hides the inquiry from anyone without inquiry:escalated:read. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: inquiryHarassmentInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: inquiryHarassmentInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -121,7 +121,7 @@ export function registerInquiryTools(server: McpServer) {
     "support_inquiry_disclosure",
     `Export every inquiry of one external person for a disclosure request: inquiries they made and inquiries whose unknown requester was confirmed as them, with all versions, entries, links, harassment cases and erasure tombstones. Up to 50 inquiries per page; escalated cases you cannot read are counted in withheld_escalated. The export is recorded in the audit.`,
     {
-      person_id: z.uuid(),
+      person_id: z.uuid().lowercase(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(50).optional(),
     },
@@ -131,7 +131,7 @@ export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_erase",
     "Erase the text of an inquiry only with explicit user intent: subject, body, reasons, the unknown requester's name and address, entry bodies and link and harassment reasons become null, and a tombstone keeps the basis, actor and time. basis retention_expired needs a closed inquiry past the retention period set by the deployment; basis individual_number removes a personal number that slipped in, at any status. High risk and irreversible. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: inquiryErasureInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: inquiryErasureInputSchema },
     toolAnnotations.destructive,
     async ({ idempotency_key, record }) =>
       jsonResult(

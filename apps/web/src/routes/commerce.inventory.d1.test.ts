@@ -198,6 +198,37 @@ test("棚卸の確定は差の調整を足して期間を締め、直接の棚�
   expect((await call(movements, forged)).status).toBe(400)
 })
 
+test("帳簿の数との差が1兆を超える棚卸は409で断り、ちょうど1兆の差は確定する", async () => {
+  const { save, item, main, receipt } = await stocked()
+  for (let i = 0; i < 2; i++) {
+    expect((await save(movements, receipt(600_000_000_000, 1))).status).toBe(200)
+  }
+  const counting = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    location_id: main.id,
+    counted_on: "2020-02-28",
+    status: "counting",
+    lines: [{ item_id: item.id, counted_quantity: 0, unit: "piece" }],
+    adjustment_id: null,
+    reason: "Month end",
+  }
+  expect((await save(stocktakes, counting)).status).toBe(200)
+  const fix = (counted_quantity: number) =>
+    save(stocktakes, {
+      ...counting,
+      expected_revision: 1,
+      status: "fixed",
+      lines: [{ item_id: item.id, counted_quantity, unit: "piece" }],
+      adjustment_id: crypto.randomUUID(),
+    })
+  expect(await fix(199_999_999_999)).toMatchObject({
+    status: 409,
+    text: expect.stringContaining("inventory_stocktake_difference_out_of_range"),
+  })
+  expect((await fix(200_000_000_000)).status).toBe(200)
+})
+
 test("商品、購買、受注の参照を確かめ、使っている品目と置き場は消さない", async () => {
   const { save, call, remove, list, db, item, main, shelf, receipt, issue, grant } = await stocked()
   const unknown = { ...item, id: crypto.randomUUID(), offering: { id: item.id, revision: 1 } }

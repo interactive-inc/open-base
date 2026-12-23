@@ -31,6 +31,8 @@ import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
+const date = z.string().refine((value): boolean => CalendarDateValue.isValid(value))
+
 // @authorization service
 export const GET = companyFactory.createHandlers(
   zValidator(
@@ -59,8 +61,8 @@ export const GET = companyFactory.createHandlers(
         .transform(Number)
         .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
         .optional(),
-      effective_on: z.string().date().optional(),
-      as_of: z.string().date().optional(),
+      effective_on: date.optional(),
+      as_of: date.optional(),
       include_ended: z
         .enum(["true", "false"])
         .transform((value) => value === "true")
@@ -198,11 +200,13 @@ export const POST = companyFactory.createHandlers(
           z.object({
             organizationId: z.string().regex(/^\S{1,255}$/),
             type: z.literal("employment"),
-            id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+            id: z
+              .string()
+              .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
             revision: z.number().int().min(1),
             state: z.enum(["active", "void"]),
-            effectiveFrom: z.string().date(),
-            effectiveTo: z.string().date().nullable(),
+            effectiveFrom: date,
+            effectiveTo: date.nullable(),
             attributes: z
               .object({
                 employeeId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
@@ -213,14 +217,14 @@ export const POST = companyFactory.createHandlers(
                     z
                       .object({
                         kind: z.literal("FIXED_TERM"),
-                        startsOn: z.string().date(),
-                        endsBefore: z.string().date(),
+                        startsOn: date,
+                        endsBefore: date,
                       })
                       .strict(),
                     z
                       .object({
                         kind: z.literal("INDEFINITE"),
-                        startsOn: z.string().date(),
+                        startsOn: date,
                       })
                       .strict(),
                   ])

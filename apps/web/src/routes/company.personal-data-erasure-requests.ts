@@ -10,7 +10,9 @@ import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
 const requestSchema = z.strictObject({
-  request_id: z.uuid(),
+  request_id: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
   template_code: z.string().trim().min(1).max(100),
   reason: z.string().trim().min(1).max(1_000),
   target: z.discriminatedUnion("kind", [

@@ -1,4 +1,3 @@
-import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
@@ -92,25 +91,18 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   if (!owner && !participant && !session.hasPermission("application:read:all")) {
     throw new ForbiddenError()
   }
-  const ownerParticipant = await resolveActiveCompanyAccountParticipant(
-    c,
+  const participants = await resolveCompanyAccountParticipants(c, [
     proposal.createdByAccountId,
-  )
-  if (ownerParticipant instanceof Error || ownerParticipant === null) {
-    throw new InternalError("failed to resolve application owner")
-  }
-  const accountIds = attestations.flatMap((attestation) => [
-    attestation.actorAccountId,
-    attestation.representedAccountId,
+    ...attestations.flatMap((attestation) => [
+      attestation.actorAccountId,
+      attestation.representedAccountId,
+    ]),
   ])
-  const decisionParticipants = await resolveCompanyAccountParticipants(c, accountIds)
-  if (decisionParticipants instanceof Error) {
-    throw new InternalError("failed to resolve decision participants", {
-      cause: decisionParticipants,
-    })
+  if (participants instanceof Error) {
+    throw new InternalError("failed to resolve application participants", { cause: participants })
   }
   const participantNames = new Map(
-    decisionParticipants.map((value) => [value.accountId, value.employeeName]),
+    participants.map((value) => [value.accountId, value.employeeName]),
   )
   const policy = parseSystemProcedurePolicy(proposal.decisionPolicyJson)
   const payload = parseJsonValue(proposal.bodyJson)
@@ -172,7 +164,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
         ),
       template_code: proposal.procedureKey,
       template_name: proposal.title,
-      applicant_name: ownerParticipant.employeeName,
+      applicant_name: participantNames.get(proposal.createdByAccountId) ?? "",
       subject: null,
       target_department: null,
       status: toApplicationStatus(proposal.status),

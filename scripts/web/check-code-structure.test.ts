@@ -13,6 +13,7 @@ import {
   inspectRelays,
   inspectPointlessAliases,
   inspectUnusedTypes,
+  inspectUuidCase,
 } from "./check-code-structure"
 
 const owned = "/packages/core/src/contexts/a/b/domain/values/order.value.ts"
@@ -73,6 +74,15 @@ test("静的なメンバーだけのクラスを断り、値を持つクラス�
 test("HTTPの合成の直下には、登録した共通の部品だけを置く", () => {
   expect(inspectHttpRoot(["api/http/factory.ts"])).toEqual([])
   expect(inspectHttpRoot(["api/http/example-references.ts"])).toHaveLength(1)
+})
+
+test("入口のUUIDは小文字に限り、新しい識別子を作る呼び出しは数えない", () => {
+  for (const text of ["z.uuid()", "z.uuid().optional()", "z.string().uuid()", "z\n  .uuid()"]) {
+    expect(inspectUuidCase("a.ts", text)).toHaveLength(1)
+  }
+  for (const text of ["z.uuid().lowercase()", "z\n  .uuid()\n  .lowercase()", "c.var.uuid()"]) {
+    expect(inspectUuidCase("a.ts", text)).toEqual([])
+  }
 })
 
 test("引数の型の公開と、domainの外でのクラスのschemaの利用を拒否する", () => {

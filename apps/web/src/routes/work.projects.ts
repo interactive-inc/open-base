@@ -26,8 +26,8 @@ const querySchema = z
   .strictObject({
     kind: projectRecordKindSchema,
     id: z.uuid().lowercase().optional(),
-    project_id: z.uuid().optional(),
-    customer_id: z.uuid().optional(),
+    project_id: z.uuid().lowercase().optional(),
+    customer_id: z.uuid().lowercase().optional(),
     search: z.string().trim().min(1).max(200).optional(),
     history: z
       .enum(["true", "false"])

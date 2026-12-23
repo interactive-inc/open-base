@@ -8,8 +8,8 @@ import { z } from "zod"
 
 const target = z.object({
   appId: applicationIdSchema,
-  exceptionId: z.uuid().optional(),
-  grantId: z.uuid().optional(),
+  exceptionId: z.uuid().lowercase().optional(),
+  grantId: z.uuid().lowercase().optional(),
   action: appKeySchema.optional(),
   view: appKeySchema.optional(),
 })

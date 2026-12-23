@@ -16,7 +16,7 @@ import { InventoryStocktakeRepository } from "@open-base/core/commerce/inventory
 /** 記録の識別子と置き場で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     location_id: z.uuid().lowercase().optional(),
     history: z
       .enum(["true", "false"])

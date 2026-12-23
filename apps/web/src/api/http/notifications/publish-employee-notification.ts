@@ -3,7 +3,14 @@ import type { CompanySessionValue } from "@open-base/core/company/workforce/doma
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { EmployeeNotificationAdapter } from "@/api/http/notifications/employee-notification.adapter"
 import type { companyNotificationKindSchema } from "@/api/http/notifications/notification-kind.definition"
-import { ForbiddenError, NotFoundError, UnexpectedError } from "@open-base/core/lib/errors"
+import {
+  ApplicationError,
+  ForbiddenError,
+  NotFoundError,
+  UnexpectedError,
+  ValidationError,
+} from "@open-base/core/lib/errors"
+import { InvalidNotificationMessageError } from "@open-base/core/system/notification/domain/errors"
 import type { z } from "zod"
 
 type Command = {
@@ -49,6 +56,16 @@ export class PublishEmployeeNotification {
       sourceId: command.sourceId,
       createdAt: command.createdAt,
     })
+
+    if (created instanceof ApplicationError) {
+      return created
+    }
+
+    if (created instanceof InvalidNotificationMessageError) {
+      return new ValidationError("notification title or body is invalid", "invalid_notification", {
+        cause: created,
+      })
+    }
 
     if (created instanceof Error) {
       return new UnexpectedError("failed to create notification", { cause: created })

@@ -20,7 +20,7 @@ const expectedRevision = z
   .max(Number.MAX_SAFE_INTEGER - 1)
   .describe("Company organization revision you read before writing (sent as if-match)")
 
-const accountId = z.uuid().describe("System Account ID")
+const accountId = z.uuid().lowercase().describe("System Account ID")
 const email = z.string().trim().toLowerCase().email().min(3).max(254)
 const resourceType = z
   .string()
@@ -82,7 +82,7 @@ export function registerAccountTools(server: McpServer) {
     name: "account_identities_show",
     description: "Read one sign-in identity bound to an Account. Requires iam:read.",
     annotations: toolAnnotations.readOnly,
-    input: { account_id: accountId, identity_id: z.uuid() },
+    input: { account_id: accountId, identity_id: z.uuid().lowercase() },
     request: ({ account_id, identity_id }) => ({
       path: `/system/accounts/${segment(account_id)}/identities/${segment(identity_id)}`,
     }),
@@ -119,7 +119,7 @@ export function registerAccountTools(server: McpServer) {
     name: "account_identities_delete",
     description: `Remove a sign-in identity from an Account. The last active identity and the last root are protected. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.destructive,
-    input: { account_id: accountId, identity_id: z.uuid(), step_up_token: stepUpToken },
+    input: { account_id: accountId, identity_id: z.uuid().lowercase(), step_up_token: stepUpToken },
     request: ({ account_id, identity_id, step_up_token }) => ({
       path: `/system/accounts/${segment(account_id)}/identities/${segment(identity_id)}`,
       method: "DELETE",
@@ -170,7 +170,7 @@ export function registerAccountTools(server: McpServer) {
     name: "account_role_bindings_delete",
     description: `Revoke a System Role binding from an Account. The last root is protected. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.destructive,
-    input: { account_id: accountId, binding_id: z.uuid(), step_up_token: stepUpToken },
+    input: { account_id: accountId, binding_id: z.uuid().lowercase(), step_up_token: stepUpToken },
     request: ({ account_id, binding_id, step_up_token }) => ({
       path: `/system/accounts/${segment(account_id)}/role-bindings/${segment(binding_id)}`,
       method: "DELETE",

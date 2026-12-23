@@ -74,7 +74,7 @@
 - 作成、参照、変更、取消、失敗、競合、訂正、再試行を定義する。
 - technical permissionと会社上のauthorityを合成し、評価不能時は拒否する。
 - 外部キー、一意制約、transaction、冪等性を持つ。同じ記録の同時編集は版の番号で防ぐ。
-- 参照先の有無や状態、承認は、保存の前に `if` で確かめ、理由ごとのエラーを返す。再送の判定はその前に行う。Repositoryの `save` にはEntityと冪等キーだけを渡す。保存と同時に確かめるのは在庫、消し込み、締めた期間など、ずれが実害になるものに限る。線引きは `.docs/decisions/016-check-with-if-before-save.md` に従う。
+- 参照先の有無や状態、承認は、保存の前に `if` で確かめ、理由ごとのエラーを返す。再送の判定はその前に行う。同じ要求が同時に届いたときの後の要求は、入口が一度だけ実行し直して再送と判定するので、ユースケースとRepositoryに読み直しを足さない（`.docs/decisions/022-rerun-refused-writes-once.md`）。Repositoryの `save` にはEntityと冪等キーだけを渡す。保存と同時に確かめるのは在庫、消し込み、締めた期間など、ずれが実害になるものに限る。線引きは `.docs/decisions/016-check-with-if-before-save.md` に従う。
 - 重要な変更に監査、actor chain、理由、証拠、再構成可能な履歴を持つ。
 - 業務の操作はAPIが全て備える。どの入口でも同じapplication ruleを適用する。
 - 書き込み（作成、変更、取消など）はAPIとMCPで行う。CLIの範囲は `.docs/decisions/017-cli-manages-accounts-and-employees.md` に従う。業務用の一覧・編集画面は持たない。

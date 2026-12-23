@@ -13,7 +13,7 @@ export function registerLicenseTools(server: McpServer) {
     "license_records",
     "List software and service subscriptions with their seats, unit, renewal date, owner and the number of seats currently assigned. Set renews_by to list subscriptions not yet ended whose renewal date is on or before that date. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),
       renews_by: z.iso.date().optional(),
@@ -26,7 +26,7 @@ export function registerLicenseTools(server: McpServer) {
   server.tool(
     "license_save",
     "Register, amend or end a software subscription only with explicit user intent. Expected revision 0 registers it. The owner must be an active employee. A referenced contract must be active today with the given counterparty. Seats cannot go below the seats currently assigned, and a subscription can only be ended after every assignment is revoked. Ending is final; to remove a subscription entirely use license_delete. The reason is optional. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: licenseInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: licenseInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -41,9 +41,9 @@ export function registerLicenseTools(server: McpServer) {
     "license_assignment_records",
     "List seat assignments of subscriptions to employees. Filter by license_id or employee_id, and set active to list only assignments not yet revoked. Each unrevoked assignment shows holder_employment, active or inactive on as_of (default today), so assignments of employees who left, are on leave, or are scheduled to be by that date can be found. Inactive assignments are never revoked automatically.",
     {
-      id: z.uuid().optional(),
-      license_id: z.uuid().optional(),
-      employee_id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
+      license_id: z.uuid().lowercase().optional(),
+      employee_id: z.uuid().lowercase().optional(),
       active: z.boolean().optional(),
       as_of: z.iso.date().optional(),
       history: z.boolean().optional(),
@@ -56,7 +56,7 @@ export function registerLicenseTools(server: McpServer) {
   server.tool(
     "license_assignment_save",
     "Assign a seat of an active subscription to an active employee, or revoke an assignment, only with explicit user intent. Expected revision 0 assigns, with an assignment date not after today; expected revision 1 revokes with the revocation date, keeping the assignment unchanged. To remove a mistaken assignment entirely use license_assignment_delete. The reason is optional. Assignments beyond the seats or a second unrevoked assignment for the same employee are rejected. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: licenseAssignmentInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: licenseAssignmentInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -70,7 +70,7 @@ export function registerLicenseTools(server: McpServer) {
   server.tool(
     "license_delete",
     "Delete a software subscription with all its versions only with explicit user intent, including an ended one. A subscription that any assignment, revoked or not, still refers to is refused: delete those assignments first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. This tool never touches accounts in the external service.",
-    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(
@@ -83,7 +83,7 @@ export function registerLicenseTools(server: McpServer) {
   server.tool(
     "license_assignment_delete",
     "Delete a seat assignment with all its versions only with explicit user intent, including a revoked one. Deleting an unrevoked assignment frees its seat. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. This tool never touches accounts in the external service.",
-    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(

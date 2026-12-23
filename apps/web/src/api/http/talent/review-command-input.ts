@@ -12,7 +12,7 @@ const goalSchema = z.strictObject({
 })
 
 const assessmentSchema = z.strictObject({
-  goal_id: z.uuid(),
+  goal_id: z.uuid().lowercase(),
   score: z.number().int().min(0).max(100),
   comment: z.string().trim().min(1).max(3000),
 })

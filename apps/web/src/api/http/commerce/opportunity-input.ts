@@ -5,7 +5,7 @@ export const opportunityInputSchema = z
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: z.string().trim().min(1).max(200),
-    customer_id: z.uuid().nullable(),
+    customer_id: z.uuid().lowercase().nullable(),
     stage: z.enum(["lead", "qualified", "negotiating", "lost", "cancelled"]),
     expected_close_on: z.iso.date().nullable(),
     /** 見込みの金額。円の整数。未定なら null。営業目標の見込みは、この額に段階ごとの確度を掛けて数える。 */

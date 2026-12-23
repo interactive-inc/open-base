@@ -19,7 +19,7 @@ export const GET = factory.createHandlers(
   zValidator(
     "query",
     reviewPaginationSchema.extend({
-      cycle_id: z.uuid().optional(),
+      cycle_id: z.uuid().lowercase().optional(),
       scope: z.enum(["mine", "all", "inbox"]).default("mine"),
     }),
   ),

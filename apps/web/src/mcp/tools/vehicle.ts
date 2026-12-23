@@ -12,7 +12,7 @@ export function registerVehicleTools(server: McpServer) {
     "vehicle_records",
     "List company vehicles with their registration number, kind, capacity, home base, holding, status and the expiry dates of the inspection and insurances. Expiry dates are recorded facts; this tool does not judge whether a vehicle may be used. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
@@ -24,7 +24,7 @@ export function registerVehicleTools(server: McpServer) {
   server.tool(
     "vehicle_save",
     "Register or amend a company vehicle only with explicit user intent. Expected revision 0 registers it. The kind cannot change after registration, two vehicles not disposed of cannot share a registration number, and a disposed vehicle accepts no more versions. A leased or other vehicle needs a holding reference. The reason is optional. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: vehicleInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: vehicleInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -38,7 +38,7 @@ export function registerVehicleTools(server: McpServer) {
   server.tool(
     "vehicle_delete",
     "Delete a company vehicle with all its versions only with explicit user intent. A vehicle that any alcohol check or driving log refers to is refused; record it as disposed instead. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
-    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
       jsonResult(

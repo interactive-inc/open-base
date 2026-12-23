@@ -14,7 +14,7 @@ import { AccidentReportRepository } from "@open-base/core/safety/accident/infras
 /** 記録の識別子と災害で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     accident_id: z.uuid().lowercase().optional(),
     history: z
       .enum(["true", "false"])

@@ -9,7 +9,7 @@ import { pathId } from "@/mcp/lib/path-id"
 import { stepUpNote } from "@/mcp/lib/step-up-note"
 import { stepUpToken } from "@/mcp/lib/step-up-token"
 
-const roleId = z.uuid().describe("System Role ID")
+const roleId = z.uuid().lowercase().describe("System Role ID")
 const permissionKeys = z
   .array(
     z
@@ -170,7 +170,7 @@ export function registerIamTools(server: McpServer) {
         z.strictObject({
           kind: z.literal("connector"),
           name: principalName,
-          connector_id: z.uuid(),
+          connector_id: z.uuid().lowercase(),
         }),
       ]),
       step_up_token: stepUpToken,

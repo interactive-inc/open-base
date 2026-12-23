@@ -31,6 +31,8 @@ import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
+const date = z.string().refine((value): boolean => CalendarDateValue.isValid(value))
+
 // @authorization service
 export const GET = companyFactory.createHandlers(
   zValidator(
@@ -57,8 +59,8 @@ export const GET = companyFactory.createHandlers(
         .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
         .optional(),
       type: z.enum(["grade", "position"]).optional(),
-      effective_on: z.string().date().optional(),
-      as_of: z.string().date().optional(),
+      effective_on: date.optional(),
+      as_of: date.optional(),
     }),
     (validation) => {
       if (!validation.success) {
@@ -192,8 +194,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   code: z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/),
@@ -211,8 +213,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   code: z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/),
@@ -233,8 +235,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   code: z.string().trim().min(1).max(255),
@@ -248,8 +250,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   code: z.string().trim().min(1).max(255),
@@ -270,8 +272,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   code: z.string().trim().min(1).max(255),
@@ -287,8 +289,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   code: z.string().trim().min(1).max(255),
@@ -304,8 +306,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   code: z.string().trim().min(1).max(255),
@@ -319,8 +321,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z.discriminatedUnion("scopeType", [
                 z
                   .object({
@@ -374,8 +376,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   code: z.string().trim().min(1).max(255),

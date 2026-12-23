@@ -1,8 +1,9 @@
 import { z } from "zod"
 
+/** 日時。会社の時間帯の日付にしても、年が4桁に収まる範囲に限る。 */
 const instant = z.iso
   .datetime({ precision: 3 })
-  .refine((value) => new Date(value).toISOString() === value)
+  .refine((value) => value >= "1900-01-01" && value < "9999-12-31", "date out of range")
 const timelineSchema = z.strictObject({
   starts_at: instant,
   ends_at: instant,

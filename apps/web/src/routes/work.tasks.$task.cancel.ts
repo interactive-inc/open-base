@@ -13,7 +13,7 @@ import { z } from "zod"
 // @authorization service - 責任者が作業の中止を記録する。
 export const POST = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ task: z.uuid() })),
+  zValidator("param", z.object({ task: z.uuid().lowercase() })),
   requireSystemStepUp,
   zValidator("header", z.object({ "x-system-step-up": z.string().regex(/^[0-9a-f]{64}$/) })),
   zValidator("json", taskCancelInputSchema),

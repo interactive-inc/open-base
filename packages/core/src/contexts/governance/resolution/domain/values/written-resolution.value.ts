@@ -24,7 +24,9 @@ type Props = Readonly<{
 /** 一つの版の中で成り立つ規則を確かめるときに見る内容。 */
 type Content = Readonly<{
   body: string
-  proposer: Readonly<{ kind: string }>
+  proposer:
+    | Readonly<{ kind: "director"; officer_id: string }>
+    | Readonly<{ kind: "shareholder"; shareholder_id: string }>
   targets: ReadonlyArray<
     | Readonly<{ id: string; kind: "director"; officer_id: string }>
     | Readonly<{ id: string; kind: "shareholder"; shareholder_id: string }>
@@ -38,7 +40,7 @@ type Content = Readonly<{
  * 提案は取り下げのほかに版を足さない。取締役会の提案は、提案した日に有効な定款の定めを求める。
  */
 export class WrittenResolutionValue {
-  /** 一つの提案で任期を指せる役員等の上限。Companyの役員等の任期は一度に100件まで読む。 */
+  /** 一つの提案で任期を指せる役員等の上限。提案した人も数える。Companyの役員等の任期は一度に100件まで読む。 */
   private static readonly MAX_OFFICERS = 100
 
   /** 固定した版の中で、提案した人を指す識別子。対象者と監査役には使わせない。 */
@@ -169,7 +171,11 @@ export class WrittenResolutionValue {
         problems.push("a director proposes to the board")
       }
 
-      if (props.targets.length + props.auditors.length > WrittenResolutionValue.MAX_OFFICERS) {
+      const officerIds = [...props.targets, ...props.auditors, props.proposer].flatMap((person) =>
+        "officer_id" in person ? [person.officer_id] : [],
+      )
+
+      if (new Set(officerIds).size > WrittenResolutionValue.MAX_OFFICERS) {
         problems.push("too many officers")
       }
 

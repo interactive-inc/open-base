@@ -17,7 +17,7 @@ const workHistoryResponseSchema = z.strictObject({
 // @authorization service - 現在の参加者または管理者に変更不能な作業履歴を開示する
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ task: z.uuid() })),
+  zValidator("param", z.object({ task: z.uuid().lowercase() })),
   zValidator(
     "query",
     z

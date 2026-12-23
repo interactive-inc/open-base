@@ -10,7 +10,7 @@ export function registerHealthTools(server: McpServer) {
     "health_designation_records",
     "List who is designated to handle health information, with the approval payload of a proposed designation. This never returns health records: health records and changes to designations are handled only by a person signed in, never through MCP. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
       status: z.enum(["proposed", "withdrawn", "designated", "released"]).optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),

@@ -40,7 +40,7 @@ const source = z.strictObject({
 })
 
 const evidence = z.strictObject({
-  attachment_id: z.uuid(),
+  attachment_id: z.uuid().lowercase(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   file_name: z.string().min(1).max(255),
   content_type: z.string().min(1).max(255),
@@ -79,7 +79,7 @@ export const journalEntryInputSchema = z
       .nullable(),
     source: source.nullable(),
     corrects: z
-      .strictObject({ entry_id: z.uuid(), kind: z.enum(["reversal", "replacement"]) })
+      .strictObject({ entry_id: z.uuid().lowercase(), kind: z.enum(["reversal", "replacement"]) })
       .nullable(),
     evidence: z.array(evidence).max(50),
     status: z.enum(["draft", "posted", "discarded"]),

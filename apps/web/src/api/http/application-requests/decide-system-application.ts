@@ -204,16 +204,18 @@ export async function decideSystemApplication(
     c,
     proposal.createdByAccountId,
   )
-  if (applicantParticipant instanceof Error || applicantParticipant === null) {
+  if (applicantParticipant instanceof Error) {
     return new UnexpectedError("failed to resolve workflow applicant", {
-      cause: applicantParticipant instanceof Error ? applicantParticipant : undefined,
+      cause: applicantParticipant,
     })
   }
-  const applicant = await new CompanyEmployeeDirectory(c).findById(applicantParticipant.employeeId)
-  if (applicant instanceof Error || applicant === null) {
-    return new UnexpectedError("failed to load workflow applicant", {
-      cause: applicant instanceof Error ? applicant : undefined,
-    })
+  // 申請者が退職したか、アカウントと従業員の対応が外れていれば null になる。
+  const applicant =
+    applicantParticipant === null
+      ? null
+      : await new CompanyEmployeeDirectory(c).findById(applicantParticipant.employeeId)
+  if (applicant instanceof Error) {
+    return new UnexpectedError("failed to load workflow applicant", { cause: applicant })
   }
   let authoritySubjectEmployeeId: EmployeeId | null | undefined
   let targetDepartmentCode: string | null | undefined
@@ -258,20 +260,32 @@ export async function decideSystemApplication(
   ) {
     return new ForbiddenError("excluded from deciding this application", "forbidden")
   }
-  const hasCurrentAuthority = await new RevalidateCompanyProcedureAuthority(c).revalidate({
-    step,
-    payload: payload.value,
-    task: decisionTask,
-    representedAccountId,
-    subjectEmployeeId:
-      authoritySubjectEmployeeId === undefined
-        ? applicantParticipant.employeeId
-        : authoritySubjectEmployeeId,
-    targetDepartmentCode: targetDepartmentCode ?? null,
-    excludedEmployeeIds: excludedEmployeeIds ?? new Set(),
-    dueAt: proposal.currentTaskDueAt,
-    decidedAt: input.decidedAt,
-  })
+  // 上長のように申請者から決まる資格は、申請者が居ないと確かめ直せない。その申請は承認できず、却下して片付けるだけに
+  // なるので、提出した時に固定した判断者の却下を認める。
+  const hasCurrentAuthority =
+    (applicant === null && authoritySubjectEmployeeId === undefined) ||
+    (await new RevalidateCompanyProcedureAuthority(c).revalidate({
+      step,
+      payload: payload.value,
+      task: decisionTask,
+      representedAccountId,
+      subjectEmployeeId:
+        authoritySubjectEmployeeId === undefined
+          ? (applicant?.id ?? null)
+          : authoritySubjectEmployeeId,
+      targetDepartmentCode: targetDepartmentCode ?? null,
+      excludedEmployeeIds: excludedEmployeeIds ?? new Set(),
+      dueAt: proposal.currentTaskDueAt,
+      decidedAt: input.decidedAt,
+    }))
+  if (
+    hasCurrentAuthority instanceof CompanyConflictError &&
+    hasCurrentAuthority.code === "organization_revision_conflict"
+  ) {
+    return new ConflictError("decision authority changed during approval", "authority_changed", {
+      cause: hasCurrentAuthority,
+    })
+  }
   if (hasCurrentAuthority instanceof Error) {
     return new ForbiddenError("decision authority cannot be revalidated", "forbidden", {
       cause: hasCurrentAuthority,
@@ -280,14 +294,20 @@ export async function decideSystemApplication(
   if (!hasCurrentAuthority) {
     return new ForbiddenError("decision authority no longer applies", "forbidden")
   }
+  // 申請者が居ない申請を差し戻すと、直して出し直す人が居ないまま残る。
   const systemAction =
-    input.action === "reject" && step?.rejection_behavior === "return" ? "return" : input.action
+    input.action === "reject" && step.rejection_behavior === "return" && applicant !== null
+      ? "return"
+      : input.action
   if (systemAction === "return" && decisionTask.returnPolicy === "forbidden") {
     return new ForbiddenError("this decision cannot be returned", "forbidden")
   }
   let nextTaskGuards: ReadonlyArray<D1PreparedStatement> = []
   let nextTask = null
   if (systemAction === "approve") {
+    if (applicant === null) {
+      return new ConflictError("application owner is no longer an employee", "applicant_inactive")
+    }
     const next = await new ResolveCompanyProcedureTask(c).resolveCompanyProcedureTask({
       policy,
       payload: payload.value,
@@ -307,7 +327,7 @@ export async function decideSystemApplication(
     }
     if (next !== null) {
       nextTaskGuards = next.guards
-      const caseId = z.uuid().brand<"SystemCaseId">().safeParse(proposal.caseId)
+      const caseId = z.uuid().lowercase().brand<"SystemCaseId">().safeParse(proposal.caseId)
       if (!caseId.success) {
         return new UnexpectedError("invalid System Case ID")
       }
@@ -323,7 +343,7 @@ export async function decideSystemApplication(
       nextTask = persistence
     }
   }
-  const caseId = z.uuid().brand<"SystemCaseId">().safeParse(proposal.caseId)
+  const caseId = z.uuid().lowercase().brand<"SystemCaseId">().safeParse(proposal.caseId)
   if (!caseId.success) {
     return new UnexpectedError("invalid System Case ID")
   }

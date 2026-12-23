@@ -24,7 +24,7 @@ const line = z
   )
 
 const evidence = z.strictObject({
-  attachment_id: z.uuid(),
+  attachment_id: z.uuid().lowercase(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   file_name: z.string().min(1).max(255),
   content_type: z.string().min(1).max(255),
@@ -39,7 +39,7 @@ const payee = z.strictObject({
     .string()
     .regex(/^T\d{13}$/)
     .nullable(),
-  counterparty: z.strictObject({ id: z.uuid(), revision, name: text }).nullable(),
+  counterparty: z.strictObject({ id: z.uuid().lowercase(), revision, name: text }).nullable(),
 })
 
 const change = z.discriminatedUnion("type", [
@@ -75,7 +75,7 @@ export const expenseInputSchema = z
       .nullable(),
     lines: z.array(line).min(1).max(20),
     evidence: z.array(evidence).min(1).max(10),
-    corrects: z.strictObject({ expense_id: z.uuid() }).nullable(),
+    corrects: z.strictObject({ expense_id: z.uuid().lowercase() }).nullable(),
     note: note.nullable(),
     status: z.enum(["draft", "approved", "reimbursed", "voided", "discarded"]),
     change,

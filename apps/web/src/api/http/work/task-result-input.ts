@@ -29,7 +29,7 @@ const evidence = z
 
 /** 作業の成果を出す依頼。 */
 export const taskResultInputSchema = z.strictObject({
-  commandId: z.uuid(),
+  commandId: z.uuid().lowercase(),
   expectedRevision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   reason: z.string().trim().min(1).max(1000),
   result: z.strictObject({ summary: content, evidence }),

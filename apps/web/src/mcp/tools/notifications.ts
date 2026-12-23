@@ -84,7 +84,7 @@ export function registerNotificationTools(server: McpServer) {
     description: `Deliver a notification to up to 100 active System Accounts. Kinds and source types are namespaced (for example example:reminder). Requires notification:send. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
-      recipient_account_ids: z.array(z.uuid()).min(1).max(100),
+      recipient_account_ids: z.array(z.uuid().lowercase()).min(1).max(100),
       kind: notificationKindInputSchema,
       title: z.string().min(1).max(200),
       body: z.string().min(1).max(10_000).nullable().optional(),

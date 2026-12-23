@@ -8,7 +8,7 @@ import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-sy
 import { systemFactory } from "@/api/http/system/system-factory"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization authenticated - 自分のAccount Deliveryだけを集計する
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {

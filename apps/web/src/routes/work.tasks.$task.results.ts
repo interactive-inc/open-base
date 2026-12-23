@@ -12,7 +12,7 @@ import { z } from "zod"
 // @authorization service - 担当者が確認対象の成果を提出する。
 export const POST = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ task: z.uuid() })),
+  zValidator("param", z.object({ task: z.uuid().lowercase() })),
   zValidator("json", taskResultInputSchema),
   async (context) => {
     context.header("Cache-Control", "no-store")

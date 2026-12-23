@@ -43,7 +43,7 @@ const obligation = z.strictObject({
   due_on: date.nullable(),
 })
 const original = z.strictObject({
-  attachment_id: z.uuid(),
+  attachment_id: z.uuid().lowercase(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   file_name: z.string().min(1).max(255),
   content_type: z.string().min(1).max(255),
@@ -76,7 +76,7 @@ export const contractInputSchema = z
     expected_revision: z.number().int().min(0).max(2147483646),
     name: text,
     reference: z.string().trim().min(1).max(100).nullable(),
-    counterparty_id: z.uuid(),
+    counterparty_id: z.uuid().lowercase(),
     counterparty_revision: z.number().int().min(1).max(2147483647),
     counterparty_name: text,
     counterparty_role: z.enum(["customer", "supplier", "partner"]),

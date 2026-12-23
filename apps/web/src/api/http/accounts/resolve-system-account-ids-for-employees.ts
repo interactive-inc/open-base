@@ -4,7 +4,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AccountId } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 export async function resolveSystemAccountIdsForEmployees(
   c: Context,

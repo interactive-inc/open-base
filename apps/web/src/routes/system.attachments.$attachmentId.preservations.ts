@@ -18,7 +18,7 @@ const attachmentPreservationResponseSchema = z.strictObject({
 
 const attachmentPreservationListResponseSchema = z.strictObject({
   preservations: z.array(attachmentPreservationSchema).max(100),
-  next_cursor: z.uuid().nullable(),
+  next_cursor: z.uuid().lowercase().nullable(),
 })
 
 const parameters = z.strictObject({ attachmentId: z.string().min(1).max(64) })
@@ -30,7 +30,7 @@ export const GET = systemFactory.createHandlers(
   zValidator(
     "query",
     z.strictObject({
-      cursor: z.uuid().optional(),
+      cursor: z.uuid().lowercase().optional(),
       limit: z.coerce.number().int().min(1).max(100).default(50),
     }),
   ),

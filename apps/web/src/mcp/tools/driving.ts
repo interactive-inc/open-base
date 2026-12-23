@@ -15,8 +15,8 @@ export function registerDrivingTools(server: McpServer) {
     "driving_manager_records",
     "List appointments of safe driving managers and deputies with guideline due dates for notifying the authority. Filter by employee_id. The due dates are guidance; this tool does not judge whether a notice was filed. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
-      employee_id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
+      employee_id: z.uuid().lowercase().optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -27,7 +27,7 @@ export function registerDrivingTools(server: McpServer) {
   server.tool(
     "driving_manager_save",
     "Record the appointment or dismissal of a safe driving manager or deputy only with explicit user intent. This only records the fact; it files no notice with the authority. An appointed manager in term can read the alcohol checks of every driver. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: drivingManagerInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: drivingManagerInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -42,7 +42,7 @@ export function registerDrivingTools(server: McpServer) {
     "driving_detector_records",
     "List alcohol detectors. Filter by the exact home_base. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
       home_base: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
@@ -54,7 +54,7 @@ export function registerDrivingTools(server: McpServer) {
   server.tool(
     "driving_detector_save",
     "Register, amend or retire an alcohol detector only with explicit user intent. Expected revision 0 registers it with a null reason; later versions need a reason. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: alcoholDetectorInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: alcoholDetectorInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -69,8 +69,8 @@ export function registerDrivingTools(server: McpServer) {
     "driving_detector_maintenance_records",
     "List inspections and maintenance of alcohol detectors. Filter by detector_id. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
-      detector_id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
+      detector_id: z.uuid().lowercase().optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -81,7 +81,7 @@ export function registerDrivingTools(server: McpServer) {
   server.tool(
     "driving_detector_maintenance_save",
     "Record an inspection or maintenance of an alcohol detector only with explicit user intent. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: detectorMaintenanceInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: detectorMaintenanceInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -96,8 +96,8 @@ export function registerDrivingTools(server: McpServer) {
     "driving_alcohol_check_records",
     "List alcohol checks before and after driving, with the last date each record must be kept. Only an appointed manager in term or a holder of driving:read:all sees every driver; anyone else sees only their own checks. Filter by driver_employee_id. Treat the results as sensitive. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
-      driver_employee_id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
+      driver_employee_id: z.uuid().lowercase().optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -108,7 +108,7 @@ export function registerDrivingTools(server: McpServer) {
   server.tool(
     "driving_alcohol_check_save",
     "Record an alcohol check that a person actually performed, only with explicit user intent. Never invent or infer a result; use a null detector when none was used. This tool does not decide whether the driver may drive. The vehicle must be registered. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: alcoholCheckInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: alcoholCheckInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -123,8 +123,8 @@ export function registerDrivingTools(server: McpServer) {
     "driving_log_records",
     "List driving logs. Filter by vehicle_id. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
-      vehicle_id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
+      vehicle_id: z.uuid().lowercase().optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -135,7 +135,7 @@ export function registerDrivingTools(server: McpServer) {
   server.tool(
     "driving_log_save",
     "Record a driving log only with explicit user intent. The vehicle must be registered and the times must not be in the future. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: drivingLogInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: drivingLogInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

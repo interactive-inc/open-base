@@ -186,7 +186,8 @@ export class SystemAccountProvisioning {
         accountChanges.provisionHumanPrincipal({
           principalId: this.c.var.uuid(),
           accountId: accountId.data,
-          name: input.email,
+          // 主体の名前の上限は、メールアドレスの上限より短い。
+          name: input.email.slice(0, 200),
           at: input.now.getTime(),
         }),
       ),

@@ -173,7 +173,7 @@ export function registerCatalogTools(server: McpServer) {
       `${catalog}_records`,
       `List ${description}. Set history with an ID to inspect revisions.`,
       {
-        id: z.uuid().optional(),
+        id: z.uuid().lowercase().optional(),
         search: z.string().trim().min(1).max(200).optional(),
         history: z.boolean().optional(),
         ...(catalog === "document"
@@ -216,7 +216,7 @@ export function registerCatalogTools(server: McpServer) {
       `${catalog}_save`,
       `Create or revise ${description} only with explicit user intent. Expected revision 0 creates a record. Retry with the same body and key.`,
       {
-        idempotency_key: z.uuid(),
+        idempotency_key: z.uuid().lowercase(),
         record: schema,
       },
       { ...toolAnnotations.destructive, idempotentHint: true },
@@ -240,7 +240,10 @@ export function registerCatalogTools(server: McpServer) {
       server.tool(
         `${catalog}_delete`,
         `${deletion} Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.`,
-        { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+        {
+          id: z.uuid().lowercase(),
+          expected_revision: z.number().int().positive().max(2147483647),
+        },
         toolAnnotations.destructive,
         async ({ id, expected_revision }) => ({
           content: [

@@ -6,7 +6,7 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { InvoiceReceivableAdapter } from "@open-base/core/accounting/invoice/infrastructure/adapters/invoice-receivable.adapter"
 
 const querySchema = z.strictObject({
-  counterparty_id: z.uuid().optional(),
+  counterparty_id: z.uuid().lowercase().optional(),
   overdue_on: z.iso.date().optional(),
   offset: z.coerce.number().int().min(0).max(100000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),

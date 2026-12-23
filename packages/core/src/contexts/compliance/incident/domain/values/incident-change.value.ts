@@ -2,7 +2,9 @@ import { z } from "zod"
 
 const id = z.uuid().lowercase()
 const revision = z.number().int().min(0).max(2147483646)
-const instant = z.iso.datetime({ offset: true })
+const instant = z.iso
+  .datetime({ offset: true })
+  .refine((value) => value >= "1900-01-01", "date out of range")
 const text = (max: number) => z.string().trim().min(1).max(max)
 
 /** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */

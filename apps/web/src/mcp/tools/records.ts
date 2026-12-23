@@ -13,7 +13,7 @@ export function registerRecordTools(server: McpServer) {
     description: `Request erasure of an attachment or of an employee's personal data through an approval template. The erasure runs only after a person approves it in the browser. Requires personal_data:erase or system:admin. ${intentNote}`,
     annotations: toolAnnotations.write,
     input: {
-      request_id: z.uuid().describe("New UUID; reuse it when retrying"),
+      request_id: z.uuid().lowercase().describe("New UUID; reuse it when retrying"),
       template_code: z.string().trim().min(1).max(100),
       reason: z.string().trim().min(1).max(1_000),
       target: z.discriminatedUnion("kind", [

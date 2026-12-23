@@ -10,7 +10,7 @@ import { stepUpToken } from "@/mcp/lib/step-up-token"
 const outcome = z.enum(["succeeded", "denied", "failed"])
 const exactSecond = z.iso.datetime({ offset: true, precision: 0 })
 const companyFilters = {
-  actor_account_id: z.uuid().optional(),
+  actor_account_id: z.uuid().lowercase().optional(),
   action: z.string().min(1).max(200).optional(),
   target_type: z.string().min(1).max(200).optional(),
   target_id: z.string().max(512).optional(),
@@ -38,7 +38,7 @@ export function registerAuditTools(server: McpServer) {
     name: "company_audit_events_show",
     description: "Read one Company audit event. Reading is itself audited.",
     annotations: toolAnnotations.readOnly,
-    input: { event_id: z.uuid() },
+    input: { event_id: z.uuid().lowercase() },
     request: ({ event_id }) => ({ path: `/company/audit-events/${segment(event_id)}` }),
   })
   registerApiTool(server, {
@@ -73,7 +73,10 @@ export function registerAuditTools(server: McpServer) {
     description:
       "Read one System audit event under the disclosure policy. Reading is itself audited.",
     annotations: toolAnnotations.readOnly,
-    input: { event_id: z.uuid(), purpose: z.string().trim().min(1).max(100).optional() },
+    input: {
+      event_id: z.uuid().lowercase(),
+      purpose: z.string().trim().min(1).max(100).optional(),
+    },
     request: ({ event_id, purpose }) => ({
       path: `/system/audit-events/${segment(event_id)}`,
       query: { purpose },
@@ -84,7 +87,7 @@ export function registerAuditTools(server: McpServer) {
     description:
       "Read the current audit disclosure policy for every Account (*) or one Account. Requires system:admin.",
     annotations: toolAnnotations.readOnly,
-    input: { scope: z.union([z.literal("*"), z.uuid()]) },
+    input: { scope: z.union([z.literal("*"), z.uuid().lowercase()]) },
     request: (query) => ({ path: "/system/audit-disclosure-policies", query }),
   })
   registerApiTool(server, {
@@ -92,8 +95,8 @@ export function registerAuditTools(server: McpServer) {
     description: `Publish a new revision of the audit disclosure policy: which fields, target types and purposes may be disclosed, until when. Requires system:admin. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: {
-      scope: z.union([z.literal("*"), z.uuid()]),
-      commandId: z.uuid(),
+      scope: z.union([z.literal("*"), z.uuid().lowercase()]),
+      commandId: z.uuid().lowercase(),
       expectedRevision: z.number().int().nonnegative(),
       enabled: z.boolean(),
       allowedFields: z

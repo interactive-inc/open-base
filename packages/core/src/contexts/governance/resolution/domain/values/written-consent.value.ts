@@ -35,7 +35,9 @@ export class WrittenConsentValue {
     /** 意思表示の種類。対象者の同意と、監査役の異議。 */
     kind: z.enum(["consent", "objection"]),
     /** 意思表示が届いた日時。 */
-    declared_at: z.iso.datetime({ offset: true }),
+    declared_at: z.iso
+      .datetime({ offset: true })
+      .refine((value) => value >= "1900-01-01", "date out of range"),
     form: z.enum(["paper", "electronic"]),
     document: WrittenConsentValue.attachmentSchema.nullable(),
     note: z.string().trim().min(1).max(1000).nullable(),

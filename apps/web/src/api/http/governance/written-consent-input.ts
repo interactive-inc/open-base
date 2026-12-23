@@ -2,7 +2,9 @@ import { z } from "zod"
 
 const idSchema = z.uuid().lowercase()
 
-const instantSchema = z.iso.datetime({ offset: true })
+const instantSchema = z.iso
+  .datetime({ offset: true })
+  .refine((value) => value >= "1900-01-01", "date out of range")
 
 const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/u)
 

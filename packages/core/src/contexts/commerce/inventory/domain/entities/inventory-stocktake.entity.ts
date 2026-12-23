@@ -10,6 +10,9 @@ type Props = Readonly<{
   adjustment: InventoryMovementEntity | null
 }>
 
+/** 調整の一行の数量の上限。 */
+const MAX_QUANTITY = 1_000_000_000_000
+
 /**
  * 置き場と日ごとの棚卸の版。置き場と数えた日は最初の版から変えず、同じ置き場と日の棚卸は一つだけ。確定した棚卸には
  * 確定の版だけを足す。確定する版は、数えた日が今日より後でなく、同じ置き場で後の日に確定した棚卸が無いときだけ足せる。
@@ -134,6 +137,10 @@ export class InventoryStocktakeEntity {
 
     if (lines.length === 0) {
       return null
+    }
+
+    if (lines.some((line) => Math.abs(line.quantity) > MAX_QUANTITY)) {
+      return new ConflictError("inventory_stocktake_difference_out_of_range")
     }
 
     return InventoryMovementEntity.fromStocktake(

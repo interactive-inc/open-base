@@ -18,7 +18,7 @@ import { systemPrincipalResponse } from "@/api/http/system/system-principal-resp
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const createBody = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("agent"), name: z.string().trim().min(1).max(200) }).strict(),

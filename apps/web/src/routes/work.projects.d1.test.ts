@@ -79,13 +79,15 @@ test("外部台帳は登録済みの接続先で確認し、停止時に新し�
       .bind(connector)
       .run()
   }
-  expect((await call(path, change)).status).toBe(409)
+  // 保存は409で断られ、入口が実行し直した時には接続先が停止している。
   expect((await call(path, change)).status).toBe(503)
+  expect((await call(path, change)).status).toBe(503)
+  const asked = requests.length
   expect((await call(path, project, key)).status).toBe(200)
   expect((await call(path, { ...project, expected_revision: 1, status: "completed" })).status).toBe(
     200,
   )
-  expect(requests).toHaveLength(4)
+  expect(requests).toHaveLength(asked)
   const source = {
     kind: "external",
     connector_id: connector,

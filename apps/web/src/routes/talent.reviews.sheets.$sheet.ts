@@ -11,7 +11,7 @@ import { reviewContext } from "@/api/http/talent/review-context"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { z } from "zod"
 
-const sheetParams = z.strictObject({ sheet: z.uuid() })
+const sheetParams = z.strictObject({ sheet: z.uuid().lowercase() })
 
 // @authorization service - 本人または現在の判断資格を持つ評価者にだけ開示する
 export const GET = factory.createHandlers(zValidator("param", sheetParams), async (c) => {

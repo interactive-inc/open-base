@@ -13,7 +13,7 @@
 ## 担当者の側
 
 - `domain/services/resolve-whistleblowing-handler.service` が担当者かを決める。人の本人で、機械用資格情報でなく、在籍し、受諾して解除していない指定を持つことだけを見て、権限の一覧を受け取らない。
-- 担当者の判定（`requireWhistleblowingHandler`）は、資格と指定を確かめる文を持つ主体と、担当者の従業員、受け持つ種類、会社の今日を返す。リポジトリはその主体の実行環境で作り、通報の監査の一行を `WhistleblowingAccessEventRepository` の `prepareAccess` で作る。読み取りは監査の一行を残してから返し、書き込みは同じバッチで残す。
+- 担当者の判定（`requireWhistleblowingHandler`）は、資格と指定を確かめる文を持つ主体と、担当者の従業員、受け持つ種類、会社の今日を返す。リポジトリはその主体の実行環境で作り、通報の監査の一行を `WhistleblowingAccessEventRepository` の `prepareAccess` で作る。読み取りは監査の一行を残してから返し、書き込みは同じバッチで残す。一行に残せる参照は1000件までなので、それを超える通報の読み取りは行を分けて残す。
 - `whistleblowing_report_revisions` は状態の版、`whistleblowing_entries` は調査の経過、是正の措置、通報者への通知を追記する。訂正は同じ通報の同じ種類の記録を一度だけ指す。
 - `whistleblowing_exclusion_revisions` は通報ごとに担当者を外す記録の版で、`domain/entities/whistleblowing-exclusion.entity` が根拠（本人の申し出かほかの担当者の記録か）と取り消しを決める。本人の申し出と、外された本人による取り消しは拒否する。`infrastructure/adapters/whistleblowing-exclusion-read.adapter` の `excludedReportIds` が外された通報を選び、担当者の一覧、中身、監査、集計、知らせのどれもこれで除く。通報を指す要求では、合成側が外されていないかを読み、同じバッチの文でも確かめる。
 - `domain/services/suppress-whistleblowing-summary.service` が年度の区切り、件数を伏せる下限の設定、伏せ方を決め、`infrastructure/adapters/whistleblowing-summary.adapter` が受け付けた年度ごとに今の状態で数える。

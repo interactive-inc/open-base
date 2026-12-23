@@ -11,8 +11,8 @@ import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastruc
 // @authorization permission - 実行の記録権限を要求し、訂正として参照されていない実行履歴を、誰の報告でも一件消す
 export const DELETE = factory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.strictObject({ run: z.uuid() })),
-  zValidator("query", z.strictObject({ reporter_account_id: z.uuid() })),
+  zValidator("param", z.strictObject({ run: z.uuid().lowercase() })),
+  zValidator("query", z.strictObject({ reporter_account_id: z.uuid().lowercase() })),
   requireRoutinePermission("routine:record"),
   async (c) => {
     const access = c.var.routineAccess

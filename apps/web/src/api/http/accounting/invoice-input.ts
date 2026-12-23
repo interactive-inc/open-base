@@ -34,10 +34,10 @@ const line = z
   )
 
 const basis = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("order"), order_id: z.uuid() }),
+  z.strictObject({ type: z.literal("order"), order_id: z.uuid().lowercase() }),
   z.strictObject({
     type: z.literal("contract"),
-    contract_id: z.uuid(),
+    contract_id: z.uuid().lowercase(),
     contract_revision: revision,
     period: z
       .strictObject({
@@ -72,9 +72,9 @@ export const invoiceInputSchema = z
     id: z.uuid().lowercase(),
     expected_revision: expectedRevision,
     kind: z.enum(["invoice", "return"]),
-    original: z.strictObject({ invoice_id: z.uuid() }).nullable(),
+    original: z.strictObject({ invoice_id: z.uuid().lowercase() }).nullable(),
     basis: basis.nullable(),
-    counterparty: z.strictObject({ id: z.uuid(), revision, name: text }),
+    counterparty: z.strictObject({ id: z.uuid().lowercase(), revision, name: text }),
     /** 以前の版は持たないため、省いたときは連絡先を指さない。 */
     contact: contact.nullable().default(null),
     issued_on: date,

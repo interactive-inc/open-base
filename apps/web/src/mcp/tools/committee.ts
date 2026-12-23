@@ -12,7 +12,7 @@ export function registerCommitteeTools(server: McpServer) {
     "committee_records",
     "List safety and health committees with their members. This tool does not judge whether the composition meets the law. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
@@ -24,7 +24,7 @@ export function registerCommitteeTools(server: McpServer) {
   server.tool(
     "committee_save",
     "Register, amend or dissolve a safety and health committee only with explicit user intent. Every member must be an active employee. Expected revision 0 registers it with a null reason; later versions need a reason. Dissolving is final. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: committeeInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: committeeInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -39,8 +39,8 @@ export function registerCommitteeTools(server: McpServer) {
     "committee_meeting_records",
     "List committee meetings with the opinions, measures and the last date each record must be kept. Filter by committee_id. Set history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
-      committee_id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
+      committee_id: z.uuid().lowercase().optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
@@ -51,7 +51,7 @@ export function registerCommitteeTools(server: McpServer) {
   server.tool(
     "committee_meeting_save",
     "Record a committee meeting that was held, only with explicit user intent. Attendees must be members of the committee. Never write health information about an individual. recorded_on is the company date of today. Expected revision 0 records it with a null reason; later versions need a reason. Set status to voided to withdraw a mistaken record; versions are never deleted. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: committeeMeetingInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: committeeMeetingInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

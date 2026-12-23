@@ -17,9 +17,9 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { z } from "zod"
 
-const roleBindingIdSchema = z.uuid().brand<"RoleBindingId">()
+const roleBindingIdSchema = z.uuid().lowercase().brand<"RoleBindingId">()
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization permission iam:write - live権限・token失効・last-rootを同じ更新境界で検査する
 export const DELETE = systemFactory.createHandlers(

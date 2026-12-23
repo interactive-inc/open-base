@@ -23,10 +23,6 @@ type Props = Readonly<{
  * 株主名簿の記載の版を持ち、後から台帳が変わっても、その日に誰として出席したかを残す。
  */
 export class FrozenReferencesValue {
-  private static readonly dateSchema = z.iso
-    .date()
-    .refine((value) => value >= "1900-01-01", "date out of range")
-
   private static readonly companyIdSchema = z.string().regex(/^\S{1,255}$/u)
 
   /**
@@ -43,9 +39,9 @@ export class FrozenReferencesValue {
       person_id: FrozenReferencesValue.companyIdSchema.nullable(),
       employee_id: FrozenReferencesValue.companyIdSchema.nullable(),
       outside: z.boolean(),
-      /** 任期の始まりと、退任の日。退任の日もその任期に含む。 */
-      starts_on: FrozenReferencesValue.dateSchema,
-      ended_on: FrozenReferencesValue.dateSchema.nullable(),
+      /** 任期の始まりと、退任の日。退任の日もその任期に含む。Companyの台帳の写しなので、年の範囲は絞らない。 */
+      starts_on: z.iso.date(),
+      ended_on: z.iso.date().nullable(),
       representative: z
         .strictObject({
           officer_id: FrozenReferencesValue.companyIdSchema,
@@ -72,8 +68,9 @@ export class FrozenReferencesValue {
       "only a director is a representative",
     )
 
+  /** 提案した人は対象者を兼ねても別に固定するので、上限は指せる役員等の100件と株主の1000件より一件ずつ多い。 */
   private static readonly schema = z.strictObject({
-    officers: z.array(FrozenReferencesValue.officerSchema).max(100),
+    officers: z.array(FrozenReferencesValue.officerSchema).max(101),
     shareholders: z
       .array(
         z.strictObject({
@@ -82,7 +79,7 @@ export class FrozenReferencesValue {
           shareholder_revision: z.number().int().min(1),
         }),
       )
-      .max(1000),
+      .max(1001),
   })
 
   readonly officers

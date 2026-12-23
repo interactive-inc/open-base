@@ -54,7 +54,7 @@ export const POST = companyFactory.createHandlers(
     "json",
     z
       .object({
-        as_of: z.string().date(),
+        as_of: z.string().refine((value): boolean => CalendarDateValue.isValid(value)),
         subject_employee_id: z
           .string()
           .regex(/^\S{1,255}$/)

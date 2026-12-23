@@ -16,6 +16,7 @@ import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregis
 import { Hono } from "hono"
 import { hc } from "hono/client"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { employedApiFixture } from "@tests/employed-api"
 
 const actor = CompanyActorValue.restore({
   accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
@@ -762,7 +763,7 @@ for (const character of ["\n", "\t", "\u007f"]) {
                 {
                   organizationId: CompanyOrganizationIdValue.DEFAULT,
                   type: "employee",
-                  id: "employee:invalid",
+                  id: "4d1c9a7e-2b3f-4e5a-8c6d-7e8f9a0b1c2d",
                   revision: 1,
                   state: "active",
                   effectiveFrom: "2026-01-01",
@@ -793,3 +794,195 @@ for (const character of ["\n", "\t", "\u007f"]) {
     ).toBe(0)
   })
 }
+
+/** 管理者の従業員が、認証から全ての処理を通して会社の一つの版を送る。 */
+async function createAdminApi() {
+  const api = await employedApiFixture("/company/", "", ["system:admin"], 0)
+  const revision = await api.db
+    .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
+    .bind(CompanyOrganizationIdValue.DEFAULT)
+    .first<number>("revision")
+  const status = async (path: string, body?: unknown) => {
+    const headers = { ...readHeaders, "if-match": String(revision) }
+    const response = await api.call(
+      path,
+      body,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      headers,
+    )
+    return response.status
+  }
+  const change = (
+    type: string,
+    attributes: Readonly<Record<string, unknown>>,
+    overrides: Readonly<Record<string, unknown>> = {},
+  ) => ({
+    reason: "Example",
+    resources: [{ ...person, type, id: crypto.randomUUID(), attributes, ...overrides }],
+  })
+  return { db: api.db, employeeId: api.person.employeeId, status, change }
+}
+
+const unregisteredId = "4d1c9a7e-2b3f-4e5a-8c6d-7e8f9a0b1c2d"
+
+const employmentAttributes = {
+  employeeId: unregisteredId,
+  status: "ACTIVE",
+  employmentType: "FULL_TIME",
+}
+
+test("0000年の日付は、会社のどの読み取りと書き込みでも400で断る", async () => {
+  const api = await createAdminApi()
+  const date = "0000-01-01"
+  const from = { effectiveFrom: date }
+  const requests: ReadonlyArray<readonly [path: string, body?: unknown]> = [
+    [`employees?effective_on=${date}`],
+    [`people?effective_on=${date}`],
+    [`profile?effective_on=${date}`],
+    [`officers?effective_on=${date}`],
+    [`employments?effective_on=${date}`],
+    [`account-employee-links?effective_on=${date}`],
+    [`definitions?effective_on=${date}`],
+    [`organization-snapshots?as_of=${date}`],
+    [`employee-lifecycle/E001/state?as_of=${date}`],
+    ["employees", api.change("employee", { personId: person.id }, from)],
+    ["employees", api.change("employee", { personId: person.id }, { effectiveTo: date })],
+    ["people", api.change("person", person.attributes, from)],
+    ["employments", api.change("employment", employmentAttributes, from)],
+    [
+      "account-employee-links",
+      api.change(
+        "account-employee-link",
+        { accountId: unregisteredId, employeeId: unregisteredId },
+        from,
+      ),
+    ],
+    [
+      "definitions",
+      api.change("responsibility", { code: "EXAMPLE", officialName: "Example" }, from),
+    ],
+    [
+      "profile",
+      api.change(
+        "company-profile",
+        {
+          displayName: "Example",
+          locale: "ja-JP",
+          timeZone: "Asia/Tokyo",
+          fiscalYearStartMonth: 4,
+        },
+        from,
+      ),
+    ],
+    [
+      "officers",
+      api.change(
+        "officer",
+        {
+          kind: "director",
+          holderType: "person",
+          personId: person.id,
+          employeeId: null,
+          corporateName: null,
+          corporateNumber: null,
+          outside: true,
+          appointedOn: date,
+          appointmentResolutionId: null,
+          scheduledEndOn: null,
+          endedOn: null,
+          endReason: null,
+          endResolutionId: null,
+        },
+        from,
+      ),
+    ],
+    ["organization-changes", api.change("person", person.attributes, from)],
+    [
+      "authority-resolutions",
+      {
+        as_of: date,
+        subject_employee_id: null,
+        criteria: [{ responsibility_code: "EXAMPLE", scope: null }],
+      },
+    ],
+    [
+      "employment-start-corrections",
+      {
+        employmentId: unregisteredId,
+        correctsRevision: 1,
+        startsOn: date,
+        reason: "Example",
+        evidenceReferences: [{ context: "example", kind: "document", id: "1", version: "1" }],
+      },
+    ],
+    [
+      "personnel-action-executions",
+      {
+        action: {
+          kind: "transferred",
+          employeeCode: "E001",
+          eventOn: date,
+          departmentCode: "EXAMPLE",
+          positionCode: "LEAD",
+          managerEmployeeCode: null,
+        },
+        expected_company_revision: 0,
+        expected_employee_revision: 0,
+        expected_organization_revision: 0,
+      },
+    ],
+  ]
+
+  for (const [path, body] of requests) {
+    expect({ path, status: await api.status(path, body) }).toEqual({ path, status: 400 })
+  }
+})
+
+test.each(["E-001", "00000000-0000-0000-0000-000000000000"])(
+  "保存できない形の識別子 %s の従業員と雇用は400で断る",
+  async (id) => {
+    const api = await createAdminApi()
+    const personId = await api.db
+      .prepare("SELECT resource_id FROM company_resource_heads WHERE resource_type = 'person'")
+      .first<string>("resource_id")
+    const employee = api.change("employee", { personId }, { id })
+    const employment = api.change(
+      "employment",
+      { ...employmentAttributes, employeeId: api.employeeId },
+      { id },
+    )
+
+    expect([
+      await api.status("employees", employee),
+      await api.status("organization-changes", employee),
+      await api.status("employments", employment),
+      await api.status("organization-changes", employment),
+    ]).toEqual([400, 400, 400, 400])
+  },
+)
+
+test.each([{ employeeName: "Example\tPerson" }, { employeeCode: "E\t900" }])(
+  "制御文字を含む入社の申請 %o は、承認の前に400で断る",
+  async (input) => {
+    const api = await createAdminApi()
+    const request = {
+      action: {
+        kind: "hire",
+        employmentType: "FULL_TIME",
+        employeeCode: "E900",
+        employeeName: "Example Person",
+        eventOn: "2026-01-01",
+        ...input,
+      },
+      base_company_revision: 0,
+      base_employee_revision: 0,
+      base_organization_revision: null,
+    }
+
+    expect(await api.status("personnel-action-requests", request)).toBe(400)
+  },
+)

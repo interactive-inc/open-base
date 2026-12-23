@@ -1,8 +1,7 @@
 import { z } from "zod"
 
-const instant = z.iso
-  .datetime({ precision: 3 })
-  .refine((value) => new Date(value).toISOString() === value)
+const instant = z.iso.datetime({ precision: 3 })
+
 export const bookingInputSchema = z.strictObject({
   id: z.uuid().lowercase(),
   expected_revision: z.number().int().nonnegative().max(2147483646),

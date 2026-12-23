@@ -4,6 +4,7 @@ import type { HonoEnv } from "@/bindings"
 import { routeOperations } from "@/api/route-operations"
 import type { OperationRiskEntry } from "@/api/http/risk/operation-risk-entry"
 import { operationRiskCatalog } from "@/api/http/risk/operation-risk.catalog"
+import { rerunAfterConflict } from "@/api/http/middlewares/rerun-after-conflict"
 import { resolveOperationRisk } from "@/api/http/risk/resolve-operation-risk"
 import { requestControls } from "@/lib/request-controls"
 import { verifySystemStepUp } from "@/api/http/system/verify-system-step-up"
@@ -134,7 +135,7 @@ async function controlOperation(operation: string, c: Context<HonoEnv>, run: () 
 }
 
 /**
- * route の handler 列の最後（業務の処理）を、危険度の統制で包む。認証と本文の検証は先の middleware が
+ * route の handler 列の最後（業務の処理）を、危険度の統制と、断られた書き込みの実行し直しで包む。認証と本文の検証は先の middleware が
  * 済ませているため、統制は認証済みの主体と検証済みの本文で判定できる。型は元の handler 列のまま返す。
  */
 export function controlHandlers<const H extends readonly unknown[]>(
@@ -145,6 +146,7 @@ export function controlHandlers<const H extends readonly unknown[]>(
   if (typeof last !== "function") {
     return handlers
   }
-  const controlled: Handler = (c, next) => controlOperation(operation, c, () => last(c, next))
+  const controlled: Handler = (c, next) =>
+    controlOperation(operation, c, () => rerunAfterConflict(c, () => last(c, next)))
   return [...handlers.slice(0, -1), controlled] as unknown as H
 }

@@ -24,7 +24,7 @@ import { z } from "zod"
 // @authorization permission audit:read - 一つのSystem監査イベントを開示条件に従って読む
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ eventId: z.string().uuid() })),
+  zValidator("param", z.object({ eventId: z.string().uuid().lowercase() })),
   zValidator("query", z.object({ purpose: z.string().trim().min(1).max(100).optional() })),
   async (context) => {
     context.header("Cache-Control", "no-store")

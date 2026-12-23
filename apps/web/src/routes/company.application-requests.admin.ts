@@ -83,17 +83,14 @@ export const GET = factory.createHandlers(
       zAppApplicationAdminList.parse({
         data: result.proposals.map((proposal) => {
           const participant = participantByAccount.get(proposal.createdByAccountId)
-          if (participant === undefined) {
-            throw new InternalError("application owner is not linked to a Company employee")
-          }
           return {
             id: proposal.number,
             template_code: proposal.procedureKey,
             template_name: proposal.title,
             template_category: proposal.category,
-            applicant_id: participant.employeeId,
-            applicant_name: participant.employeeName,
-            applicant_dept_name: participant.departmentName,
+            applicant_id: participant?.employeeId ?? null,
+            applicant_name: participant?.employeeName ?? "",
+            applicant_dept_name: participant?.departmentName ?? null,
             current_step: toApplicationCurrentStep(proposal),
             status: toApplicationStatus(proposal.status),
             created_at: proposal.createdAt.toISOString(),

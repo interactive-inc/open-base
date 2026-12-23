@@ -22,7 +22,7 @@ const querySchema = catalogQuerySchema
     to: z.iso.date().optional(),
     min_amount: amount,
     max_amount: amount,
-    counterparty_id: z.uuid().optional(),
+    counterparty_id: z.uuid().lowercase().optional(),
     status: z.enum(["draft", "posted", "discarded"]).optional(),
   })
   .refine((query) => !query.from || !query.to || query.from <= query.to)

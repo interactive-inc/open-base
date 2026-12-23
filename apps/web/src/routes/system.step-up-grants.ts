@@ -22,7 +22,7 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const STEP_UP_LIFETIME_MILLISECONDS = 5 * 60 * 1_000
 const EXTERNAL_IDENTITY_FRESHNESS_MILLISECONDS = 5 * 60 * 1_000

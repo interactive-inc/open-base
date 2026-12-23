@@ -12,7 +12,7 @@ import { AnnouncementRepository } from "@open-base/core/knowledge/announcement/i
 import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import { AnnouncementReminderRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-reminder.repository"
 
-const params = z.strictObject({ announcement: z.uuid() })
+const params = z.strictObject({ announcement: z.uuid().lowercase() })
 
 // @authorization permission - 告知の管理権限を検査し、掲載した版の対象者ごとの確認と、未確認の人に知らせた記録を返す
 export const GET = factory.createHandlers(verifyBearer, zValidator("param", params), async (c) => {

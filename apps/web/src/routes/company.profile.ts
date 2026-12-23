@@ -31,6 +31,8 @@ import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
+const date = z.string().refine((value): boolean => CalendarDateValue.isValid(value))
+
 // @authorization service
 export const GET = companyFactory.createHandlers(
   zValidator(
@@ -56,8 +58,8 @@ export const GET = companyFactory.createHandlers(
         .transform(Number)
         .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
         .optional(),
-      effective_on: z.string().date().optional(),
-      as_of: z.string().date().optional(),
+      effective_on: date.optional(),
+      as_of: date.optional(),
     }),
     (validation) => {
       if (!validation.success) {
@@ -211,8 +213,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   officialName: z.string().trim().min(1).max(2_000),
@@ -228,8 +230,8 @@ export const POST = companyFactory.createHandlers(
               id: z.string().regex(/^\S{1,255}$/),
               revision: z.number().int().min(1),
               state: z.enum(["active", "void"]),
-              effectiveFrom: z.string().date(),
-              effectiveTo: z.string().date().nullable(),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
               attributes: z
                 .object({
                   displayName: z.string().trim().min(1).max(2_000),

@@ -19,6 +19,8 @@ import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
+const date = z.string().refine((value): boolean => CalendarDateValue.isValid(value))
+
 // @authorization service
 export const GET = companyFactory.createHandlers(
   zValidator(
@@ -44,8 +46,8 @@ export const GET = companyFactory.createHandlers(
         .transform(Number)
         .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
         .optional(),
-      effective_on: z.string().date().optional(),
-      as_of: z.string().date().optional(),
+      effective_on: date.optional(),
+      as_of: date.optional(),
     }),
     (validation) => {
       if (!validation.success) {

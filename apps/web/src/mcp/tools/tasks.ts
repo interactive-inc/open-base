@@ -8,11 +8,14 @@ import { outputPath } from "@/mcp/lib/output-path"
 import { stepUpNote } from "@/mcp/lib/step-up-note"
 import { stepUpToken } from "@/mcp/lib/step-up-token"
 
-const workItemId = z.uuid().describe("Work item ID")
+const workItemId = z.uuid().lowercase().describe("Work item ID")
 const content = z.string().trim().min(1).max(10000)
 const digest = z.string().regex(/^[0-9a-f]{64}$/)
 const command = {
-  commandId: z.uuid().describe("New UUID per command; reuse it when retrying the same command"),
+  commandId: z
+    .uuid()
+    .lowercase()
+    .describe("New UUID per command; reuse it when retrying the same command"),
   expectedRevision: z
     .number()
     .int()
@@ -29,7 +32,10 @@ export function registerTaskTools(server: McpServer) {
     name: "tasks_list",
     description: "List work items I participate in or administer. Continue with after.",
     annotations: toolAnnotations.readOnly,
-    input: { after: z.uuid().optional(), limit: z.number().int().min(1).max(50).optional() },
+    input: {
+      after: z.uuid().lowercase().optional(),
+      limit: z.number().int().min(1).max(50).optional(),
+    },
     request: (query) => ({ path: "/work/tasks", query }),
   })
   registerApiTool(server, {
@@ -76,9 +82,9 @@ export function registerTaskTools(server: McpServer) {
       title: z.string().trim().min(1).max(300),
       instructions: content,
       acceptanceCriteria: content,
-      assigneeAccountId: z.uuid(),
+      assigneeAccountId: z.uuid().lowercase(),
       dueAt: z.iso.datetime().nullable(),
-      previousRevisionId: z.uuid().nullable(),
+      previousRevisionId: z.uuid().lowercase().nullable(),
     },
     request: (body) => ({ path: "/work/tasks", method: "POST", json: body }),
   })
@@ -132,7 +138,7 @@ export function registerTaskTools(server: McpServer) {
       input: {
         id: workItemId,
         ...command,
-        resultId: z.uuid(),
+        resultId: z.uuid().lowercase(),
         resultDigest: digest,
         step_up_token: stepUpToken,
       },
@@ -148,7 +154,12 @@ export function registerTaskTools(server: McpServer) {
     name: "tasks_request_handover",
     description: `Ask another person to take over accountability for a work item; they must accept it. ${intentNote} ${stepUpNote} ${retryNote}`,
     annotations: toolAnnotations.write,
-    input: { id: workItemId, ...command, toAccountId: z.uuid(), step_up_token: stepUpToken },
+    input: {
+      id: workItemId,
+      ...command,
+      toAccountId: z.uuid().lowercase(),
+      step_up_token: stepUpToken,
+    },
     request: ({ id, step_up_token, ...body }) => ({
       path: `/work/tasks/${segment(id)}/handovers`,
       method: "POST",
@@ -164,7 +175,12 @@ export function registerTaskTools(server: McpServer) {
       name,
       description: `${summary} ${intentNote} ${stepUpNote} ${retryNote}`,
       annotations: toolAnnotations.write,
-      input: { id: workItemId, ...command, handoverId: z.uuid(), step_up_token: stepUpToken },
+      input: {
+        id: workItemId,
+        ...command,
+        handoverId: z.uuid().lowercase(),
+        step_up_token: stepUpToken,
+      },
       request: ({ id, step_up_token, ...body }) => ({
         path: `/work/tasks/${segment(id)}/${path}`,
         method: "POST",

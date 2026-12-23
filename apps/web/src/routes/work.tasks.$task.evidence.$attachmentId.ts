@@ -17,7 +17,10 @@ import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/do
 // @authorization service - 現在の参加資格・証拠の完全性・開示監査を確認して添付を渡す
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ task: z.uuid(), attachmentId: z.string().min(1).max(64) })),
+  zValidator(
+    "param",
+    z.object({ task: z.uuid().lowercase(), attachmentId: z.string().min(1).max(64) }),
+  ),
   async (context) => {
     context.header("Cache-Control", "no-store")
     const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)

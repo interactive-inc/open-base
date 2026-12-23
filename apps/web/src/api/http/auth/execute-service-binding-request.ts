@@ -59,7 +59,7 @@ const inputSchema = z.strictObject({
   path: z.string().min(1).max(MAX_PATH_LENGTH),
   query: z.record(z.string().min(1).max(200), z.string().max(2_000)).optional(),
   body: z.unknown().optional(),
-  idempotencyKey: z.uuid().optional(),
+  idempotencyKey: z.uuid().lowercase().optional(),
 })
 
 type Input = z.output<typeof inputSchema>

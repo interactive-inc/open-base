@@ -42,7 +42,8 @@ export class RegulationRenewalAdapter {
           message: {
             id: this.c.var.uuid(),
             kind: "regulation:renewal_reminded",
-            title: input.title,
+            // 規程の題名は改行やタブを含めるが、通知の題名は制御文字を受け付けない。
+            title: input.title.replace(/\p{Cc}+/gu, " "),
             body: null,
             source: { type: "governance:regulation", id: input.regulationId },
             action: null,

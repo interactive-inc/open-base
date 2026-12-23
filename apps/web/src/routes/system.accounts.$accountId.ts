@@ -18,7 +18,7 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization permission iam:read - 一つのSystem AccountをCompany情報なしで読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {

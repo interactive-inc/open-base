@@ -14,7 +14,7 @@ const workItemResponseSchema = z.strictObject({ workItem: workItemSchema })
 // @authorization service - 現在の参加者または管理者に作業の最新版を開示する
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ task: z.uuid() })),
+  zValidator("param", z.object({ task: z.uuid().lowercase() })),
   async (context) => {
     context.header("Cache-Control", "no-store")
     const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
@@ -46,7 +46,7 @@ export const GET = systemFactory.createHandlers(
 // @authorization service - 作業に関わる人が、成果を承認していない作業を、読んだ最新の版で全ての版ごと消す。版と承認の有無を削除と同じバッチで照合する
 export const DELETE = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ task: z.uuid() })),
+  zValidator("param", z.object({ task: z.uuid().lowercase() })),
   zValidator(
     "query",
     z.strictObject({

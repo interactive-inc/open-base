@@ -7,16 +7,27 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { requireWhistleblowingEmployee } from "@/api/http/compliance/require-whistleblowing-employee"
 import { requireWhistleblowingManager } from "@/api/http/compliance/require-whistleblowing-manager"
 import { RecordWhistleblowingNotice } from "@open-base/core/compliance/whistleblowing/application/record-whistleblowing-notice"
 import { WhistleblowingNoticeRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-notice.repository"
 
+const querySchema = z
+  .strictObject({
+    id: z.uuid().lowercase().optional(),
+    history: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .refine((query) => !query.history || query.id !== undefined)
+
 // @authorization authenticated - 在籍する人の本人なら権限なしに、窓口と担当者を周知した記録の版を返し、通報の中身にも件数にも触れない
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator("query", querySchema),
   async (c) => {
     const actor = await requireWhistleblowingEmployee(c)
     const context = withRevisionAccess(c, actor)

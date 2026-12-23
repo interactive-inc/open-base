@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
 import { app } from "@/api/app"
 import { requestChannel } from "@/lib/request-channel"
+import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import {
   accessEvents,
@@ -264,6 +265,26 @@ test("担当者の指定は案、承認、本人の受諾で決まり、解除�
     message: "whistleblowing_handler_required",
   })
   expect((await ok<{ data: unknown[] }>(handlers, undefined, { as: proposer })).data).toEqual([])
+})
+
+test("名簿にいない従業員は、すべて0のUUIDでも担当者に指定できない", async () => {
+  const { failure } = await setup()
+  for (const employeeId of [crypto.randomUUID(), "00000000-0000-0000-0000-000000000000"]) {
+    const designation = {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      employee_id: employeeId,
+      kinds: ["public_interest"],
+      status: "proposed",
+      acknowledged_on: null,
+      change: { type: "proposed" },
+      reason: "Designated as a handler.",
+    }
+    expect(await failure(designations, designation, { stepUp: true })).toEqual({
+      status: 404,
+      message: "employee_not_found",
+    })
+  }
 })
 
 test("担当者でない人は管理者、指定の権限を持つ人、AI、機械用資格情報のどれでも通報の中身に触れられない", async () => {
@@ -545,7 +566,7 @@ test("担当者は受け持つ種類の通報だけを読み書きし、読ん�
 })
 
 test("周知の記録は権限を持つ人の本人が版で残し、在籍する人なら誰でも読める", async () => {
-  const { ok, failure, approverA, count } = await setup()
+  const { ok, failure, send, approverA, count } = await setup()
   const notice = {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -569,6 +590,7 @@ test("周知の記録は権限を持つ人の本人が版で残し、在籍す�
   )
   const listed = await ok<{ data: Array<{ id: string }> }>(notices, undefined, { as: approverA })
   expect(listed.data.map((row) => row.id)).toEqual([notice.id])
+  expect((await send(`${notices}?search=contact`, undefined, { as: approverA })).status).toBe(400)
 })
 
 test("通報の中身、足した情報、版の理由、記録の本文は暗号化して残り、別の行へ移すと開けず、鍵が無いか違えば平文を返さない", async () => {
@@ -754,4 +776,44 @@ test("鍵を替えた後も古い識別子の鍵で読め、新しい版は新�
   const [revision] = await rows("whistleblowing_report_revisions")
   expect(JSON.parse(stored!.content_json as string).sealed.kid).toBe(1)
   expect(JSON.parse(revision!.snapshot_json as string).sealed.kid).toBe(2)
+})
+
+test("記録と足した情報が合わせて1000件を超える通報も読め、読んだ参照を1000件ずつの監査の行に残す", async () => {
+  const keys = contentKeysOf(1)
+  const { ok, designate, designee, submit, rows, db } = await setup({
+    WHISTLEBLOWING_CONTENT_KEYS: keys,
+  })
+  const report = await submit()
+  await (await designate(designee)).acknowledge()
+  const sealer = JsonSealer.fromEnv(keys, "WHISTLEBLOWING_CONTENT_KEYS")
+  const messages = await Promise.all(
+    Array.from({ length: 1000 }, async (_, index) => ({
+      sequence: index + 1,
+      sealed: await sealer.seal(
+        { message: "Invented follow-up.", personnel_action_ids: [] },
+        { table: "whistleblowing_reporter_messages", id: report.id, revision: index + 1 },
+      ),
+    })),
+  )
+  await db
+    .prepare(
+      `INSERT INTO whistleblowing_reporter_messages
+        SELECT ?, json_extract(value, '$.sequence'), ?,
+          json_object('sealed', json_extract(value, '$.sealed'))
+        FROM json_each(?) ORDER BY key`,
+    )
+    .bind(report.id, report.received_on, JSON.stringify(messages))
+    .run()
+  const read = await ok<{ reporter_messages: Json[] }>(
+    `${contents}?report=${report.id}`,
+    undefined,
+    { as: designee, stepUp: true },
+  )
+  expect(read.reporter_messages).toHaveLength(1000)
+  const events = (await rows("whistleblowing_access_events")).filter((row) => row.action === "read")
+  expect(
+    events
+      .map((row) => (JSON.parse(row.records_json as string) as Json[]).length)
+      .sort((a, b) => a - b),
+  ).toEqual([1, 1000])
 })

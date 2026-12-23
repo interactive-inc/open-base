@@ -47,6 +47,43 @@ type Assigned = {
   holder_employment: "active" | "inactive" | null
 }
 
+test("同じ割当の二重送信は、確かめる直前に先の要求が確定しても、同じ版を返す", async () => {
+  const { fixture, call } = await setup()
+  const [owner, holder] = fixture.people.map((person) => person.employeeId)
+  const license = subscription(owner!)
+  expect((await call(licenses, license)).status).toBe(200)
+  const body = seat(license.id, holder!)
+  const key = crypto.randomUUID()
+  const real = fixture.context.env.DB
+  let first: Response | null = null
+  let reading = false
+  // 後の要求が割当の一覧を読む直前に、先の要求を最後まで終わらせる。
+  fixture.context.env.DB = new Proxy(real, {
+    get(target, property) {
+      if (property === "prepare") {
+        return (query: string) => {
+          reading ||= query.includes("count(*) AS assigned")
+          return target.prepare(query)
+        }
+      }
+      if (property === "batch") {
+        return async (statements: D1PreparedStatement[]) => {
+          if (reading && first === null) {
+            first = await call(assignments, body, key)
+          }
+          return target.batch(statements)
+        }
+      }
+      return Reflect.get(target, property)
+    },
+  })
+  const pending = call(assignments, body, key)
+  fixture.context.env.DB = real
+  const second = await pending
+  expect(await second.json()).toEqual({ id: body.id, revision: 1 })
+  expect(first).toMatchObject({ status: 200 })
+})
+
 test("席数を超える割当と同じ従業員への重複を、同時の書込みでも拒否する", async () => {
   const { fixture, call } = await setup()
   const [owner, first, second, third] = fixture.people.map((person) => person.employeeId)

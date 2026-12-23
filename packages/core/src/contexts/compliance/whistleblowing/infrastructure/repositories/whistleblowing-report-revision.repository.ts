@@ -431,6 +431,7 @@ export class WhistleblowingReportRevisionRepository {
       )
   }
 
+  /** 監査の一行に残せる参照は1000件までなので、超える分は行を分ける。参照が無い閲覧も一行を残す。 */
   private async disclose(
     action: "listed" | "read",
     reportId: string | null,
@@ -439,14 +440,20 @@ export class WhistleblowingReportRevisionRepository {
     >,
     access: Access,
   ) {
+    const events = new WhistleblowingAccessEventRepository(this.c)
+    const size = 1000
+    const count = Math.max(1, Math.ceil(records.length / size))
+
     await this.c.env.DB.batch([
       ...this.c.var.revisions.access.guards,
-      new WhistleblowingAccessEventRepository(this.c).prepareAccess({
-        action,
-        occurredOn: access.today,
-        reportId,
-        records,
-      }),
+      ...Array.from({ length: count }, (_, index) =>
+        events.prepareAccess({
+          action,
+          occurredOn: access.today,
+          reportId,
+          records: records.slice(index * size, (index + 1) * size),
+        }),
+      ),
     ])
   }
 

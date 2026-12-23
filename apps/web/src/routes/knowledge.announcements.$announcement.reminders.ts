@@ -15,7 +15,7 @@ import { AnnouncementReminderRepository } from "@open-base/core/knowledge/announ
 // @authorization permission - 在籍と告知の管理権限を検査し、掲載中で確認が要る告知の最新の本文の版をまだ確認していない対象者にだけ、理由とともに通知を送って記録する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("param", z.strictObject({ announcement: z.uuid() })),
+  zValidator("param", z.strictObject({ announcement: z.uuid().lowercase() })),
   zValidator("json", reminderCommandSchema),
   async (c) => {
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))

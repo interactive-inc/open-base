@@ -356,13 +356,19 @@ test("周知の記録の無い版は有効な版として渡さず、取り消�
 
 test("届出と意見の聴取の事実を記録し、協定の更新の担当者には期間の中だけ知らせる", async () => {
   const { save, establish, event, today, employee, notified, read, person } = await setup()
-  const missing = await save(
-    agreement(today, person.employeeId, {
-      renewal: { owner_employee_id: crypto.randomUUID(), notice_days: 30 },
-    }),
-  )
-  expect(missing.status).toBe(409)
-  expect(await missing.text()).toContain("regulation_renewal_owner_unavailable")
+  for (const owner of [
+    crypto.randomUUID(),
+    "00000000-0000-0000-0000-000000000000",
+    "ffffffff-ffff-ffff-ffff-ffffffffffff",
+  ]) {
+    const missing = await save(
+      agreement(today, person.employeeId, {
+        renewal: { owner_employee_id: owner, notice_days: 30 },
+      }),
+    )
+    expect(missing.status).toBe(409)
+    expect(await missing.text()).toContain("regulation_renewal_owner_unavailable")
+  }
   const draft = agreement(today, employee.employeeId)
   expect((await save(draft)).status).toBe(200)
   const consulted = await event(draft.id, {
@@ -475,4 +481,58 @@ test("原本はSystemの添付の内容と名前で固定し、版と同じバ�
   expect((await api.save({ ...draft, documents: [original] })).status).toBe(200)
   expect(await attachments.findById(original.attachment_id)).toMatchObject({ status: "linked" })
   expect((await api.establish({ ...draft, documents: [original] }, 1)).status).toBe(200)
+})
+
+test("題名に改行やタブのある協定も、更新の担当者に空白へ替えた題名で知らせる", async () => {
+  const { save, establish, event, today, employee, db } = await setup()
+  const draft = agreement(today, employee.employeeId, { title: "Overtime\n\tagreement" })
+  expect((await save(draft)).status).toBe(200)
+  expect((await establish(draft, 1)).status).toBe(200)
+  expect((await event(draft.id, { kind: "reminded", revision: 2, note: null })).status).toBe(200)
+  expect(
+    await db
+      .prepare(
+        "SELECT title FROM system_notification_messages WHERE kind = 'regulation:renewal_reminded'",
+      )
+      .first(),
+  ).toEqual({ title: "Overtime agreement" })
+})
+
+test("周知を記録した有効な規程が100件を超えても一覧を返す", async () => {
+  const { save, establish, notify, send, read, today, db } = await setup()
+  const draft = rules(today)
+  expect((await save(draft)).status).toBe(200)
+  expect((await establish(draft, 1)).status).toBe(200)
+  expect((await notify(draft.id, 2)).status).toBe(200)
+  expect((await send(`${root}/${draft.id}/acknowledgments`, { revision: 2 })).status).toBe(200)
+  const ids = JSON.stringify(Array.from({ length: 100 }, () => crypto.randomUUID()))
+  const copyRevision = (revision: number) =>
+    db
+      .prepare(
+        `INSERT INTO regulation_revisions
+          SELECT item.value, revision, actor_account_id, request_id,
+            printf('%s%d', substr(item.value, 1, 35), revision), recorded_at,
+            json_set(snapshot_json, '$.id', item.value)
+          FROM regulation_revisions, json_each(?) item WHERE record_id = ? AND revision = ?`,
+      )
+      .bind(ids, draft.id, revision)
+  await db.batch([
+    copyRevision(1),
+    copyRevision(2),
+    db
+      .prepare(
+        `INSERT INTO regulation_events
+          SELECT item.value, item.value, revision, kind, occurred_on, method, note, employee_id,
+            retracts_id, actor_account_id, request_id, item.value, recorded_at
+          FROM regulation_events, json_each(?) item WHERE regulation_id = ?`,
+      )
+      .bind(ids, draft.id),
+  ])
+  const effective = await read<{ data: Json[] }>(`${root}/effective`)
+  expect(effective.data).toHaveLength(101)
+  expect(
+    effective.data
+      .filter((item) => item.acknowledged_at !== null)
+      .map((item) => item.regulation_id),
+  ).toEqual([draft.id])
 })

@@ -105,6 +105,35 @@ describe("System Bootstrap HTTP", () => {
     ).toEqual({ total: 1 })
   })
 
+  test("上限の254文字のメールアドレスでも、最初のroot Accountを作る", async () => {
+    const fixture = await SystemSessionTestContext.create()
+    await execSql(
+      fixture.database,
+      `DELETE FROM system_iam_role_permissions;
+       DELETE FROM system_iam_roles;`,
+    )
+    const app = systemFactory
+      .createApp()
+      .use("*", systemDatabaseMiddleware)
+      .use("*", async (context, next) => {
+        context.set("now", () => now)
+        await next()
+      })
+      .post("/system/bootstrap", ...POST)
+    const email = `you@${"a".repeat(238)}.example.com`
+    const response = await app.request(
+      "/system/bootstrap",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: bootstrapToken, email, method: "passkey" }),
+      },
+      { DB: fixture.context.env.DB, BOOTSTRAP_TOKEN: bootstrapToken },
+    )
+
+    expect([response.status, await response.json()]).toMatchObject([201, { email }])
+  })
+
   test("bootstrap credential未設定時はvalidatorより先に経路を隠す", async () => {
     const fixture = await SystemSessionTestContext.create()
     const app = systemFactory

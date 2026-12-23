@@ -12,7 +12,7 @@ import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/q
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { z } from "zod"
 
-const cycleParams = z.strictObject({ cycle: z.uuid() })
+const cycleParams = z.strictObject({ cycle: z.uuid().lowercase() })
 
 // @authorization permission - 現在の閲覧権限と在籍を確認し、固定した承認規程を開示する
 export const GET = factory.createHandlers(zValidator("param", cycleParams), async (c) => {

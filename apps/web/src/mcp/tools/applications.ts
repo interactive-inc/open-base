@@ -79,7 +79,7 @@ export function registerApplicationTools(server: McpServer) {
     annotations: toolAnnotations.readOnly,
     input: {
       status: z.enum(["pending", "approved", "rejected"]).optional(),
-      applicant_id: z.uuid().optional(),
+      applicant_id: z.uuid().lowercase().optional(),
       template_code: z.string().optional(),
       from: z.string().optional(),
       to: z.string().optional(),
@@ -141,7 +141,7 @@ export function registerApplicationTools(server: McpServer) {
     annotations: toolAnnotations.write,
     input: {
       application_id: applicationId,
-      candidate_employee_ids: z.array(z.uuid()).min(1).max(20),
+      candidate_employee_ids: z.array(z.uuid().lowercase()).min(1).max(20),
       required_approvals: z.number().int().positive().max(20).optional(),
       reason: z.string().trim().min(1).max(1_000),
     },

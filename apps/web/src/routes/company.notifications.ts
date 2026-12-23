@@ -12,7 +12,7 @@ import { zEmployeeId } from "@/api/http/company/employee-id.schema"
 
 /** 送った通知（POST /notifications）のレスポンス。 */
 const zAppNotification = z.object({
-  id: z.uuid(),
+  id: z.uuid().lowercase(),
   recipient_employee_id: zEmployeeId,
   source_domain: z.string(),
   source_id: z.number().nullable(),

@@ -13,7 +13,7 @@ const querySchema = z
   .strictObject({
     account_code: code,
     sub_account_code: code.optional(),
-    counterparty_id: z.uuid().optional(),
+    counterparty_id: z.uuid().lowercase().optional(),
     from: z.iso.date(),
     to: z.iso.date(),
     offset: z.coerce.number().int().min(0).max(100000).default(0),

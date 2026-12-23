@@ -1,6 +1,7 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import {
   ApplicationError,
   ConflictError,
@@ -49,6 +50,9 @@ export async function withdrawSystemApplication(
   })
   if (result instanceof ApplicationError) {
     return result
+  }
+  if (isAbortedByGuard(result)) {
+    return new ConflictError("application is already decided", "not_pending", { cause: result })
   }
   return result instanceof Error
     ? new UnexpectedError("failed to withdraw application", { cause: result })

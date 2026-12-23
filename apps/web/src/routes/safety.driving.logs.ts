@@ -15,7 +15,7 @@ import { DrivingLogRepository } from "@open-base/core/safety/driving/infrastruct
 /** 記録の識別子と車両で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     vehicle_id: z.uuid().lowercase().optional(),
     history: z
       .enum(["true", "false"])

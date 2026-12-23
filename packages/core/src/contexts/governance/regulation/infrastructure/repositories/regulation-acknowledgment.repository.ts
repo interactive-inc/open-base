@@ -1,6 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { and, asc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { regulationAcknowledgments as acknowledgments } from "@open-base/core/database/schema/governance/regulation"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -83,7 +83,7 @@ export class RegulationAcknowledgmentRepository {
     return result.results
   }
 
-  /** 一人の従業員が、指定した規程のどれかの版を確認した記録。 */
+  /** 一人の従業員が、指定した規程のどれかの版を確認した記録。規程の識別子は、D1の束縛の上限に届かないよう一つのJSONの値で渡す。 */
   async listOwn(employeeId: string, regulationIds: readonly string[]) {
     if (!regulationIds.length) {
       return []
@@ -99,7 +99,7 @@ export class RegulationAcknowledgmentRepository {
             .where(
               and(
                 eq(acknowledgments.employeeId, employeeId),
-                inArray(acknowledgments.regulationId, [...regulationIds]),
+                sql`${acknowledgments.regulationId} IN (SELECT value FROM json_each(${JSON.stringify(regulationIds)}))`,
               ),
             ),
         ),

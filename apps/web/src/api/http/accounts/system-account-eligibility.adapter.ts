@@ -3,7 +3,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { IsAccountActive } from "@open-base/core/system/identity/interface/queries/is-account-active"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 type EligibilityResult =
   | Readonly<{ ok: true; eligible: boolean }>

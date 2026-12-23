@@ -20,7 +20,7 @@ export class IncidentDirectoryAdapter {
     const directory = new CompanyEmployeeDirectory(this.c)
 
     const employees = await directory.findForEmployeeIds(
-      [WorkforceIdValue.restore("employee", employeeId)],
+      [WorkforceIdValue.restoreOpaque("employee", employeeId)],
       CalendarDateValue.restore(today),
     )
 

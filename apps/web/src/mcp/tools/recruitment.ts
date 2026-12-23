@@ -9,7 +9,7 @@ import { RECRUITMENT_FREE_TEXT_GUIDANCE } from "@/api/http/talent/recruitment-fr
 import { recruitmentPostingInputSchema } from "@/api/http/talent/recruitment-posting-input"
 
 const listQuery = {
-  id: z.uuid().optional(),
+  id: z.uuid().lowercase().optional(),
   search: z.string().trim().min(1).max(200).optional(),
   history: z.boolean().optional(),
   offset: z.number().int().min(0).optional(),
@@ -28,7 +28,7 @@ export function registerRecruitmentTools(server: McpServer) {
   server.tool(
     "recruitment_posting_save",
     "Open, revise, correct, close or reopen a job posting only with explicit user intent. You must stay one of the selectors. Expected revision 0 opens a posting. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: recruitmentPostingInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: recruitmentPostingInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -49,7 +49,7 @@ export function registerRecruitmentTools(server: McpServer) {
   server.tool(
     "recruitment_application_save",
     `Record an application step only with explicit user intent that states the decision. You may organize documents and schedules, but never decide to advance, reject or offer on your own. Make an offer only with an application number approved on the decision page for the listed approval_payload. Hand over only to an employee already registered in the company ledger. ${RECRUITMENT_FREE_TEXT_GUIDANCE} Retry with the same body and key.`,
-    { idempotency_key: z.uuid(), record: recruitmentApplicationInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: recruitmentApplicationInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -77,7 +77,7 @@ export function registerRecruitmentTools(server: McpServer) {
   server.tool(
     "recruitment_erasure_execute",
     "Permanently erase a candidate and all of their applications only with explicit user intent. Use retention_expired after the due date, or candidate_request when the candidate asked. Only the fact and identifiers remain. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: recruitmentErasureInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: recruitmentErasureInputSchema },
     { ...toolAnnotations.destructive, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

@@ -3,7 +3,7 @@ import { z } from "zod"
 /** 台帳の一覧の問い合わせ。履歴は、記録を一つに決めたときだけ読める。 */
 export const catalogQuerySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     search: z.string().trim().min(1).max(200).optional(),
     history: z
       .enum(["true", "false"])

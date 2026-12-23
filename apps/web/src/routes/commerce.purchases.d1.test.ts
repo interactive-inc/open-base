@@ -116,6 +116,7 @@ test("依頼は機能、購買と取引先の権限、仕入先の役割と版�
     { total_minor: 1 },
     { status: "ordered" },
     { notice: { ...notice, payment_method: "promissory_note" } },
+    { inspections: [{ inspected_on: "2026-06-02", result: "accepted", note: null }] },
   ]) {
     expect((await call(path, { ...request, ...invalid })).status).toBe(400)
   }

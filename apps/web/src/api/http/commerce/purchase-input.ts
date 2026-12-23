@@ -176,11 +176,11 @@ export const purchaseInputSchema = z
     expected_revision: z.number().int().min(0).max(2147483646),
     name: text,
     purpose: note,
-    counterparty_id: z.uuid(),
+    counterparty_id: z.uuid().lowercase(),
     counterparty_revision: z.number().int().min(1).max(2147483647),
     counterparty_name: text,
     contract: z
-      .strictObject({ id: z.uuid(), revision: z.number().int().min(1).max(2147483647) })
+      .strictObject({ id: z.uuid().lowercase(), revision: z.number().int().min(1).max(2147483647) })
       .nullable(),
     kind: z.enum(PURCHASE_KINDS),
     currency: z.string().regex(/^[A-Z]{3}$/),

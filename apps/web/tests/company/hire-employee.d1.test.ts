@@ -14,6 +14,8 @@ import { FingerprintPersonnelActionService } from "@open-base/core/company/perso
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { z } from "zod"
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
+import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
+import { employedApiFixture } from "@tests/employed-api"
 
 type PersonnelActionInput = PersonnelActionInputValue["action"]
 
@@ -145,4 +147,86 @@ test("登録内容が異なる再送は冪等keyの競合として拒否する",
     .run()
 
   expect(await c.register()).toMatchObject({ code: "idempotency_conflict" })
+})
+
+/** 会社の管理者が、外部認証の配備へ登録の要求を送る。 */
+async function createRegistrationApi() {
+  const api = await employedApiFixture("/company/", "", [], 0, {}, async (database) => {
+    // 配属先にできる組織が要るので、配属の試験の組み立てを使う。
+    const company = await createCompanyAssignmentResourceTestContext(database)
+    return { ...company, write: company.writeRevision }
+  })
+  await api.db
+    .prepare(
+      `INSERT INTO system_role_bindings (id, account_id, role_id, created_at)
+       SELECT ?1, ?2, id, 0 FROM system_iam_roles WHERE key = 'company:root'`,
+    )
+    .bind(crypto.randomUUID(), api.person.accountId)
+    .run()
+  const department = await api.db
+    .prepare("SELECT code FROM company_organization_unit_period_versions WHERE kind = 'COMPANY'")
+    .first<string>("code")
+  const revision = await api.db
+    .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
+    .bind(CompanyOrganizationIdValue.DEFAULT)
+    .first<number>("revision")
+  const register = (overrides: Readonly<Record<string, unknown>>) =>
+    api.call("employee-registrations", {
+      expected_company_revision: revision,
+      code: "E900",
+      name: "Example Person",
+      email: "you@example.com",
+      oidc_subject: "example-person",
+      role: "member",
+      hire_on: api.fixture.at.toISOString().slice(0, 10),
+      employment_type: "FULL_TIME",
+      ...overrides,
+    })
+  return { db: api.db, department, register }
+}
+
+test("部署か上長が見つからない登録は、理由を付けて409で断る", async () => {
+  const api = await createRegistrationApi()
+  const department = await api.register({ department_code: "MISSING" })
+  const manager = await api.register({
+    department_code: api.department,
+    manager_employee_code: "MISSING",
+  })
+
+  expect([department.status, await department.json()]).toMatchObject([
+    409,
+    { code: "department_not_active" },
+  ])
+  expect([manager.status, await manager.json()]).toMatchObject([
+    409,
+    { code: "manager_not_active" },
+  ])
+})
+
+test("氏名、従業員コード、主体、メールアドレス、入社日の形が誤った登録は400で断る", async () => {
+  const api = await createRegistrationApi()
+  const invalid = [
+    { name: "Example\tPerson" },
+    { code: "E\t900" },
+    { oidc_subject: "社員001" },
+    { email: `you@${"a".repeat(239)}.example.com` },
+    { hire_on: "0000-01-01", department_code: api.department, position_code: "LEAD" },
+  ]
+
+  for (const input of invalid) {
+    expect({ input, status: (await api.register(input)).status }).toEqual({ input, status: 400 })
+  }
+})
+
+test("上限の254文字のメールアドレスで登録でき、主体の名前には先頭の200文字を使う", async () => {
+  const api = await createRegistrationApi()
+  const email = `you@${"a".repeat(238)}.example.com`
+
+  expect((await api.register({ email })).status).toBe(201)
+  expect(
+    await api.db
+      .prepare("SELECT count(*) AS total FROM system_principals WHERE name = ?1")
+      .bind(email.slice(0, 200))
+      .first<number>("total"),
+  ).toBe(1)
 })

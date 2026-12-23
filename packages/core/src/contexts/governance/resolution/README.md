@@ -15,7 +15,7 @@
 
 ## 固定する版
 
-出席者と対象者の版は `ResolutionReferencesValue` が固定し、`FrozenReferencesValue` に持つ。取締役、監査役、会計参与は、`ResolutionOfficerAdapter` がCompanyの `ReadCompanyOfficers` で会議の日か提案した日に在任する役員等の任期を読み、任期の識別子と版、区分、人物か法人か、人物と兼ねる従業員、社外の旨、任期の始まりと退任の日を固定する。その日に在任しない任期は `resolution_officer_not_found`、出席者や対象者の区分と違う任期は `resolution_officer_kind_mismatch` にする。株主は株主名簿の `interface/queries/read-shareholder-revisions-on` でその日に有効な記載の版を読む。記載の版は保存の前に確かめ、読んだ後に足された記載の版は記録に影響しない。株主名簿の機能と参照の権限はルートが先に確かめる。entityは固定した版が出席者と区分ごとに一つずつ対応することを確かめ、triggerも同じ対応を確かめる。
+出席者と対象者の版は `ResolutionReferencesValue` が固定し、`FrozenReferencesValue` に持つ。取締役、監査役、会計参与は、`ResolutionOfficerAdapter` がCompanyの `ReadCompanyOfficers` で会議の日か提案した日に在任する役員等の任期を読み、任期の識別子と版、区分、人物か法人か、人物と兼ねる従業員、社外の旨、任期の始まりと退任の日を固定する。その日に在任しない任期は `resolution_officer_not_found`、出席者や対象者の区分と違う任期は `resolution_officer_kind_mismatch` にする。株主は株主名簿の `interface/queries/read-shareholder-revisions-on` でその日に有効な記載の版を読む。記載の版は保存の前に確かめ、読んだ後に足された記載の版は記録に影響しない。株主名簿の機能と参照の権限はルートが先に確かめる。提案した人は対象者を兼ねても別に固定する。entityは固定した版が出席者と区分ごとに一つずつ対応することを確かめ、triggerも同じ対応を確かめる。
 
 - 取締役は取締役（director）の任期、監査役は監査役（auditor）の任期、会計参与は会計参与（accounting-advisor）の任期を指す。代表取締役の任期は出席の根拠にせず、代表取締役も取締役の任期で出席する。取締役の固定した版には、同じ人物がその日に持つ代表取締役の任期の版を `representative` として添える。議長は出席者の識別子で指し、代表取締役かどうかは問わない。
 - 任期は就任の日を含み退任の日の翌日を含まないので、定時株主総会の日に再任した人はその日に前の任期と後の任期を持つ。`FrozenReferencesValue.hasDuplicateHolder` は人物で重なりを数え、同じ人物を二度固定した出席者や、対象者と監査役の重なりを `resolution_officer_holder_duplicate` で拒む。提案した人は対象者を兼ねてよいので数えない。法人の会計参与は任期ごとに一人と数える。

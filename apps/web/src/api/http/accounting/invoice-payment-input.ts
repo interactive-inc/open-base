@@ -18,7 +18,7 @@ export const invoicePaymentInputSchema = z
     id: z.uuid().lowercase(),
     expected_revision: expectedRevision,
     counterparty: z.strictObject({
-      id: z.uuid(),
+      id: z.uuid().lowercase(),
       revision: z.number().int().min(1).max(2147483647),
       name: text,
     }),
@@ -27,7 +27,7 @@ export const invoicePaymentInputSchema = z
     method: z.enum(["bank_transfer", "cash", "other"]),
     reference: text.nullable(),
     allocations: z
-      .array(z.strictObject({ invoice_id: z.uuid(), amount_minor: positiveMinor }))
+      .array(z.strictObject({ invoice_id: z.uuid().lowercase(), amount_minor: positiveMinor }))
       .max(100),
     status: z.enum(["active", "voided"]),
     change,

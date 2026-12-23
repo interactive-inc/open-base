@@ -1,3 +1,4 @@
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { wirePersonnelActionInputSchema } from "@/api/http/company/personnel-action-input"
 import { openEmployeeHire } from "@/api/http/company/open-employee-hire"
 import { readSignInMethod } from "@/api/http/auth/read-sign-in-method"
@@ -5,6 +6,7 @@ import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ApplicationError, ForbiddenError } from "@open-base/core/lib/errors"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { resolvePersonnelActionInput } from "@/api/http/company/resolve-personnel-action-input"
 import { toHttpException as toCompanyHttpException } from "@/api/http/company/to-http-exception"
 import { toHttpException } from "@/lib/to-http-exception"
@@ -14,13 +16,29 @@ import { z } from "zod"
 
 const bodySchema = z.strictObject({
   expected_company_revision: z.number().int().nonnegative(),
-  code: z.string().trim().min(1).max(64),
-  name: z.string().trim().min(1).max(200),
-  email: z.string().email().max(320),
+  code: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .refine((value) => new EmployeeTextValue({ field: "employeeCode", value }).isCanonical),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .refine((value) => new EmployeeTextValue({ field: "officialName", value }).isCanonical),
+  email: z.string().email().max(254),
   password: z.string().min(1).max(200).optional(),
-  oidc_subject: z.string().trim().min(1).max(255).optional(),
+  oidc_subject: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .regex(/^[\x20-\x7e]+$/)
+    .optional(),
   role: z.enum(["member", "manager", "hr", "root"]),
-  hire_on: z.string().date(),
+  hire_on: z.string().refine((value): boolean => CalendarDateValue.isValid(value)),
   employment_type: z.enum(["FULL_TIME", "PART_TIME"]),
   department_code: z.string().trim().min(1).max(64).nullable().optional(),
   position_code: z.string().trim().min(1).max(64).nullable().optional(),

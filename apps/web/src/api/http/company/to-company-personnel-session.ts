@@ -2,7 +2,7 @@ import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 /** Company Actorを人事発令Applicationのsessionへ写像する。 */
 export function toCompanyPersonnelSession(

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 /** 改行の表し方をそろえてから残す本文。同じ内容のハッシュを端末の違いで変えない。 */
 const content = z
@@ -12,7 +12,7 @@ const content = z
 
 /** 作業を作る依頼。最初の版なので、前提にする版は0に限る。 */
 export const taskCreateInputSchema = z.strictObject({
-  commandId: z.uuid(),
+  commandId: z.uuid().lowercase(),
   expectedRevision: z.literal(0),
   reason: z.string().trim().min(1).max(1000),
   id: z.uuid().lowercase(),
@@ -24,5 +24,5 @@ export const taskCreateInputSchema = z.strictObject({
     .datetime()
     .transform((value) => new Date(value).toISOString())
     .nullable(),
-  previousRevisionId: z.uuid().nullable(),
+  previousRevisionId: z.uuid().lowercase().nullable(),
 })

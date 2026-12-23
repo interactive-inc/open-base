@@ -19,7 +19,7 @@ export const executionInput = z
     outcome: z.enum(["succeeded", "failed", "needs_review"]),
     summary: z.string().trim().max(1000),
     references: z.array(reference).max(20).default([]),
-    corrects_id: z.uuid().nullable().default(null),
+    corrects_id: z.uuid().lowercase().nullable().default(null),
     trigger: z.enum(["manual", "scheduled", "other"]).nullable().default(null),
     ai_assisted: z.boolean().default(false),
     tool_label: label.nullable().default(null),

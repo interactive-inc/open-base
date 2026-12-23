@@ -4,7 +4,7 @@ import { z } from "zod"
 
 const common = {
   appId: appKeySchema,
-  exceptionId: z.uuid(),
+  exceptionId: z.uuid().lowercase(),
   reason: z.string().trim().min(1).max(500),
 }
 
@@ -13,7 +13,7 @@ export const historyExceptionInputSchema = z.discriminatedUnion("action", [
   z.strictObject({
     ...common,
     action: z.literal("issue"),
-    recipient: z.uuid(),
+    recipient: z.uuid().lowercase(),
     incident: recordIdSchema,
     collectionId: appKeySchema,
     recordId: recordIdSchema,

@@ -280,6 +280,8 @@ async function setup(permissions = everything, features = "resolution,shareholde
   return {
     ...api,
     company,
+    person,
+    term,
     send,
     failure,
     ok,
@@ -1214,4 +1216,151 @@ test("決議の省略は従業員でない社外取締役の同意を数え、�
   await ok(`${written}/${proposal.id}/consents`, consent(outside.id, "2026-06-25T15:00:00+09:00"))
   const detail = await ok<{ state: Json }>(`${written}/${proposal.id}`)
   expect(detail.state).toMatchObject({ status: "resolved" })
+})
+
+test("株主総会の決議の省略は、対象者が上限の1000人でも、対象者を兼ねる提案者と兼ねない提案者を固定する", async () => {
+  const { ok, db, shareholder } = await setup()
+  const holder = await shareholder()
+  const ids = Array.from({ length: 1000 }, () => crypto.randomUUID())
+  await db
+    .prepare(
+      `INSERT INTO shareholder_revisions
+        SELECT item.value, 1, actor_account_id, request_id, item.value, recorded_at,
+          json_set(snapshot_json, '$.id', item.value)
+        FROM shareholder_revisions, json_each(?) item`,
+    )
+    .bind(JSON.stringify(ids))
+    .run()
+  const targets = ids.map((id) => ({
+    id: crypto.randomUUID(),
+    kind: "shareholder",
+    shareholder_id: id,
+  }))
+  for (const proposer of [ids[0]!, holder.id]) {
+    const proposal = {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      body: "shareholders",
+      proposed_on: "2026-07-01",
+      proposer: { kind: "shareholder", shareholder_id: proposer },
+      subject: "Elect a director",
+      content: "Elect a new director.",
+      targets,
+      auditors: [],
+      status: "proposed",
+      reason: "Proposed by a shareholder",
+    }
+    await ok(written, proposal)
+    const detail = await ok<{ proposal: { frozen: { shareholders: Json[] } } }>(
+      `${written}/${proposal.id}`,
+    )
+    expect(detail.proposal.frozen.shareholders).toHaveLength(1001)
+  }
+})
+
+test("取締役会の決議の省略は、提案者も含めて役員等の100人まで受け付け、超えれば400にする", async () => {
+  const { ok, send, company, person, term } = await setup()
+  await ok(articles, {
+    expected_revision: 0,
+    board_written_resolution: true,
+    effective_on: "2026-04-01",
+    article_reference: "Article 25",
+    document: null,
+    reason: "Amended",
+  })
+  const names = Array.from({ length: 100 }, (_, index) => `many-${index}`)
+  await company.writeRevision(names.map((name) => person(`person:${name}`)))
+  await company.writeRevision(
+    names.map((name) => term(`officer:${name}`, { personId: `person:${name}` })),
+  )
+  const proposalOf = (proposer: string) => ({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    body: "board",
+    proposed_on: "2026-07-01",
+    proposer: { kind: "director", officer_id: proposer },
+    subject: "Open a branch office",
+    content: "Open a branch office in Example City.",
+    targets: names.map((name) => ({
+      id: crypto.randomUUID(),
+      kind: "director",
+      officer_id: `officer:${name}`,
+    })),
+    auditors: [],
+    status: "proposed",
+    reason: "Proposed",
+  })
+  await ok(written, proposalOf("officer:many-0"))
+  expect((await send(written, proposalOf("officer:director-1"))).status).toBe(400)
+})
+
+test("就任が1900年より前の役員等も、会議の出席者と決議の省略の対象者にできる", async () => {
+  const { ok, company, person, term, meetingOf } = await setup()
+  await ok(articles, {
+    expected_revision: 0,
+    board_written_resolution: true,
+    effective_on: "2026-04-01",
+    article_reference: "Article 25",
+    document: null,
+    reason: "Amended",
+  })
+  await company.writeRevision([
+    {
+      ...person("person:founder"),
+      effectiveFrom: CalendarDateValue.restore("1899-01-01"),
+    },
+  ])
+  await company.writeRevision([
+    term("officer:founder", { personId: "person:founder" }, { from: "1899-12-31" }),
+  ])
+  const founder = { id: crypto.randomUUID(), kind: "director", officer_id: "officer:founder" }
+  await ok(meetings, meetingOf({ attendees: [{ ...founder, method: "in_person" }] }))
+  await ok(written, {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    body: "board",
+    proposed_on: "2026-07-01",
+    proposer: { kind: "director", officer_id: "officer:founder" },
+    subject: "Open a branch office",
+    content: "Open a branch office in Example City.",
+    targets: [founder],
+    auditors: [],
+    status: "proposed",
+    reason: "Proposed",
+  })
+})
+
+test("1900年より前の日時の同意は400にし、提案を読めるまま残す", async () => {
+  const { ok, send, shareholder } = await setup()
+  const holder = await shareholder()
+  const target = { id: crypto.randomUUID(), kind: "shareholder", shareholder_id: holder.id }
+  const proposal = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    body: "shareholders",
+    proposed_on: "2026-07-01",
+    proposer: { kind: "shareholder", shareholder_id: holder.id },
+    subject: "Elect a director",
+    content: "Elect a new director.",
+    targets: [target],
+    auditors: [],
+    status: "proposed",
+    reason: "Proposed by the shareholder",
+  }
+  await ok(written, proposal)
+  const consent = await send(`${written}/${proposal.id}/consents`, {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    written_resolution_id: proposal.id,
+    proposal_revision: 1,
+    target_id: target.id,
+    kind: "consent",
+    declared_at: "0026-12-20T00:00:00Z",
+    form: "electronic",
+    document: null,
+    note: null,
+  })
+  expect(consent.status).toBe(400)
+  const detail = await ok<{ state: Json }>(`${written}/${proposal.id}`)
+  expect(detail.state).toEqual({ status: "pending", missing: [target.id] })
 })

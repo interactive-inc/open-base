@@ -13,7 +13,7 @@ const goalSchema = z.strictObject({
 
 export const createReviewSheetSchema = z.strictObject({
   id: z.uuid().lowercase(),
-  cycle_id: z.uuid(),
+  cycle_id: z.uuid().lowercase(),
   goals: z.array(goalSchema).max(20),
   reason: z.string().trim().min(1).max(3000),
 })

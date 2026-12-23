@@ -5,6 +5,9 @@ import { workingConditionsInputSchema } from "@/api/http/talent/working-conditio
 
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 
+/** 選考を終えた日。求人の消去までの日数（最長3650日）を足しても、年が4桁に収まる範囲に限る。 */
+const closedOn = date.refine((value) => value < "9990-01-01", "date out of range")
+
 const employeeId = z.uuid().lowercase()
 
 /** 候補者について書く自由記述。個人番号に見える数字の並びを拒否する。 */
@@ -95,7 +98,7 @@ export const recruitmentApplicationInputSchema = z
         responded_on: date,
       })
       .nullable(),
-    closed_on: date.nullable(),
+    closed_on: closedOn.nullable(),
     handover: z
       .strictObject({
         employee_id: employeeId,

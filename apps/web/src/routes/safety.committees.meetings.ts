@@ -14,7 +14,7 @@ import { CommitteeMeetingRepository } from "@open-base/core/safety/committee/inf
 /** 記録の識別子と委員会で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     committee_id: z.uuid().lowercase().optional(),
     history: z
       .enum(["true", "false"])

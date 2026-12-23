@@ -13,7 +13,7 @@ import { reviewCommand } from "@/api/http/talent/review-command"
 import { reviewCommandSchema } from "@/api/http/talent/review-command-input"
 import { z } from "zod"
 
-const sheetParams = z.strictObject({ sheet: z.uuid() })
+const sheetParams = z.strictObject({ sheet: z.uuid().lowercase() })
 
 // @authorization service - 本人の変更と会社上の判断資格をapplicationで合成する。判断はブラウザーのサインインに限る
 export const POST = factory.createHandlers(

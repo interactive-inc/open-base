@@ -13,7 +13,7 @@ const content = z
   .max(10000)
   .transform((value) => value.replaceAll("\r\n", "\n"))
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const actor = z.strictObject({
   accountId: zAccountId,
@@ -39,7 +39,7 @@ export const workItemSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
     revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    commandId: z.uuid(),
+    commandId: z.uuid().lowercase(),
     requestDigest: digest,
     action: z.enum([
       "create",
@@ -56,7 +56,7 @@ export const workItemSchema = z
     instructions: content,
     acceptanceCriteria: content,
     dueAt: instant.nullable(),
-    previousRevisionId: z.uuid().nullable(),
+    previousRevisionId: z.uuid().lowercase().nullable(),
     createdBy: human.readonly(),
     createdAt: instant,
     assignee: actor.readonly(),
@@ -94,6 +94,6 @@ export const workItemSchema = z
     recovery: z.boolean(),
     reason,
     recordedAt: instant,
-    auditEventId: z.uuid(),
+    auditEventId: z.uuid().lowercase(),
   })
   .readonly()

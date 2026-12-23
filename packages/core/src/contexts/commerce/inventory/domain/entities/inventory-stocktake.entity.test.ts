@@ -219,3 +219,25 @@ test("数えている途中の版を残さずに、最初の版で確定する�
     "inventory_stocktake_first_revision_invalid",
   )
 })
+
+test("数えた数が負の帳簿の数より1兆を超えて多い確定を拒み、ちょうど1兆の差は調整にする", () => {
+  const item = itemOf({ negative_on_hand: "allow" })
+  const main = locationOf()
+  const issued = issueOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 500_000_000_000 }])
+  const draftOf = (counted_quantity: number) =>
+    stocktakeOf(main.id, "2027-01-31", [{ item_id: item.id, counted_quantity }])
+  const fixed = (draft: Fields) =>
+    changeStocktake(
+      draft,
+      fix(draft),
+      bookOf({ items: [item], locations: [main], stocktakes: [draft], movements: [issued] }),
+    )
+  expectFailure(
+    fixed(draftOf(500_000_000_001)),
+    ConflictError,
+    "inventory_stocktake_difference_out_of_range",
+  )
+  expect(fixed(draftOf(500_000_000_000))).toMatchObject({
+    adjustment: { version: { movement: { lines: [{ quantity: 1_000_000_000_000 }] } } },
+  })
+})

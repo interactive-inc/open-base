@@ -8,7 +8,7 @@ import {
 import { requestControls } from "@/lib/request-controls"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 type StepUpContext = Readonly<{
   req: { header(name: string): string | undefined }

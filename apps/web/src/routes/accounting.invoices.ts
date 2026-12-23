@@ -26,7 +26,7 @@ const querySchema = catalogQuerySchema
   .safeExtend({
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
-    counterparty_id: z.uuid().optional(),
+    counterparty_id: z.uuid().lowercase().optional(),
     status: z.enum(["draft", "issued", "voided", "discarded"]).optional(),
     kind: z.enum(["invoice", "return"]).optional(),
   })

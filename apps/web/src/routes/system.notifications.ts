@@ -20,7 +20,7 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization authenticated - 自分のAccount Deliveryだけを読む
 export const GET = systemFactory.createHandlers(

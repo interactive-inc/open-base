@@ -3,7 +3,7 @@ import { z } from "zod"
 export const orderInputSchema = z.strictObject({
   id: z.uuid().lowercase(),
   expected_revision: z.union([z.literal(0), z.literal(1)]),
-  quotation_id: z.uuid(),
+  quotation_id: z.uuid().lowercase(),
   quotation_revision: z.number().int().min(2).max(2147483647),
   application_number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   confirmation_reference: z.string().trim().min(1).max(300),

@@ -22,7 +22,7 @@ export function registerRegulationTools(server: McpServer) {
     "regulation_records",
     "List work rules, other internal rules and labor-management agreements with every version field: kind, title, body, effective dates, agreed limit values, original documents fixed by hash and name, the renewal owner, status and the last established version. Drafts include the approval_payload to submit as an application request. Set status, kind or expires_by (the last established version ends on or before that date) to narrow, search to match the title, and history with an ID to read every version.",
     {
-      id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
@@ -37,7 +37,7 @@ export function registerRegulationTools(server: McpServer) {
   server.tool(
     "regulation_save",
     "Draft, establish or cancel a version of a rule or agreement only with explicit user intent. Expected revision 0 drafts it; the kind never changes. Limits and a renewal owner belong to agreements only, and an overtime agreement needs an end date. Original documents are uploaded attachments fixed by hash and name. Establish only a draft revision another person approved, with its application number; this tool cannot approve. An established version never changes: amend by adding a draft with an amendment summary and an effective date after the last established version, then establish it. Only a rule never established can be cancelled. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: regulationInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: regulationInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -58,14 +58,18 @@ export function registerRegulationTools(server: McpServer) {
   server.tool(
     "regulation_events",
     "List the procedure records of a rule or agreement: notices with their method and date, filings, consultations such as the majority representative's opinion, renewal reminders and retractions of mistaken records.",
-    { id: z.uuid() },
+    { id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ id }) => jsonResult(await apiRequest(path(id, "events"))),
   )
   server.tool(
     "regulation_event_record",
     "Record a procedure fact for a rule or agreement only with explicit user intent. Notices (posting, delivery or electronic) and filings name an established revision and a date not after today; consultations may name a draft. A reminder notifies the renewal owner of the last established agreement, from notice_days before its end date until the end date. Retract a mistaken notice, filing or consultation with a reason; records are never edited. The base records facts and dates only and does not judge whether a procedure is sufficient. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), id: z.uuid(), record: regulationEventCommandSchema },
+    {
+      idempotency_key: z.uuid().lowercase(),
+      id: z.uuid().lowercase(),
+      record: regulationEventCommandSchema,
+    },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, id, record }) =>
       jsonResult(
@@ -79,7 +83,7 @@ export function registerRegulationTools(server: McpServer) {
   server.tool(
     "regulation_acknowledgments",
     "Show, for readers of every version, which employees acknowledged which established version of a rule or agreement and when.",
-    { id: z.uuid() },
+    { id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ id }) => jsonResult(await apiRequest(path(id, "acknowledgments"))),
   )
@@ -87,8 +91,8 @@ export function registerRegulationTools(server: McpServer) {
     "regulation_acknowledge",
     "Record that you read an established version of a rule or agreement that has a notice, only with explicit user intent that you have read it. Retry with the same body and key; a second acknowledgment of the same version returns the first.",
     {
-      idempotency_key: z.uuid(),
-      id: z.uuid(),
+      idempotency_key: z.uuid().lowercase(),
+      id: z.uuid().lowercase(),
       record: regulationAcknowledgmentCommandSchema,
     },
     { ...toolAnnotations.write, idempotentHint: true },

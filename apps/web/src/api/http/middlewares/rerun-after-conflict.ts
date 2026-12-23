@@ -1,0 +1,45 @@
+import type { Context } from "hono"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { HTTPException } from "hono/http-exception"
+import { toHttpException } from "@/lib/to-http-exception"
+
+function statusOf(error: unknown) {
+  if (error instanceof ApplicationError) {
+    return toHttpException(error).status
+  }
+
+  return error instanceof HTTPException ? error.status : 500
+}
+
+/**
+ * 断られた書き込みを、一度だけ実行し直す。
+ *
+ * 同じ要求が同時に二つ届くと、後の要求は再送と判定されないまま、先の要求が保存した結果を見て断られる。断られた時には
+ * 先の要求が確定しているので、実行し直せば再送と判定され、保存済みの結果が返る。
+ *
+ * 409は何も保存していないので、どの書き込みも実行し直せる。先の要求が保存する途中を読むと422や5xxになることがあり、
+ * 二重に保存しないと決まっている、冪等キーを持つ書き込みだけを実行し直す。403と404は、断ったことを監査や回数の制限に
+ * 数える入口があるので、実行し直さない。
+ */
+export async function rerunAfterConflict(c: Context, run: () => unknown) {
+  const keyed = c.req.header("idempotency-key") !== undefined
+  const isRerun = (status: number) => status === 409 || (keyed && (status === 422 || status >= 500))
+
+  if (c.req.method === "GET") {
+    return await run()
+  }
+
+  try {
+    const response = await run()
+
+    if (!(response instanceof Response && isRerun(response.status))) {
+      return response
+    }
+  } catch (error) {
+    if (!isRerun(statusOf(error))) {
+      throw error
+    }
+  }
+
+  return await run()
+}

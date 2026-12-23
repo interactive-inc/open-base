@@ -26,7 +26,7 @@
 
 - 更新の担当者の在籍はCompanyの `company-employee-directory`、アカウントとの対応は `read-company-account-employee-links` で今日の状態を読む。
 - 原本はSystemの `system-attachment-evidence` で照合し、紐付ける文を版の追記と同じバッチに並べる。
-- 担当者への通知はSystemの `system-notification-publication-batch` で題名だけを送り、手続きの記録と同じバッチに並べる。
+- 担当者への通知はSystemの `system-notification-publication-batch` で題名だけを送り、手続きの記録と同じバッチに並べる。通知の題名は制御文字を受け付けないので、規程の題名の改行やタブは空白に替える。
 - 社内告知は使わない。周知の方法と日付はこのcontextが記録する。
 
 ## 検証

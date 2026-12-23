@@ -16,7 +16,7 @@ export const executionQuery = z
   .strictObject({
     ...page,
     slug: workSlug.optional(),
-    agent_id: z.uuid().optional(),
+    agent_id: z.uuid().lowercase().optional(),
     tag: label.optional(),
     reference_kind: workSlug.optional(),
     reference_id: label.optional(),

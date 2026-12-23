@@ -11,7 +11,7 @@ export class EmployeeDirectory {
     const directory = new CompanyEmployeeDirectory(this.c)
 
     const entries = await directory.findForEmployeeIds(
-      ids.map((id) => WorkforceIdValue.restore("employee", id)),
+      ids.map((id) => WorkforceIdValue.restoreOpaque("employee", id)),
       on,
     )
 

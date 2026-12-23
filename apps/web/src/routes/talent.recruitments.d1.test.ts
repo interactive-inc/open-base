@@ -378,3 +378,18 @@ test("選考を終えた候補者を期限の後に消去し、消去した事�
     .first<number>("n")
   expect(audits).toBe(2)
 })
+
+test("消去の期限を4桁の年で表せない終了日は400で断り、表せる最後の日は受け付ける", async () => {
+  const { call, posting, application, step, list } = await setup()
+  expect((await call(postings, { ...posting, retention_days: 3650 })).status).toBe(200)
+  const first = application()
+  expect((await call(applications, first)).status).toBe(200)
+  const close = (closed_on: string) =>
+    call(applications, step(first, { type: "rejected" }, { status: "rejected", closed_on }))
+  expect((await close("9999-12-31")).status).toBe(400)
+  expect((await close("9990-01-01")).status).toBe(400)
+  expect((await close("9989-12-31")).status).toBe(200)
+  expect(await list(applications, "?id=" + first.id)).toMatchObject([
+    { closed_on: "9989-12-31", erase_due_on: "9999-12-29" },
+  ])
+})

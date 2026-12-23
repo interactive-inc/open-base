@@ -2,7 +2,7 @@ import { appKeySchema } from "@/api/http/app/app-key.schema"
 import { z } from "zod"
 
 const common = {
-  grantId: z.uuid(),
+  grantId: z.uuid().lowercase(),
   appId: appKeySchema,
   reason: z.string().trim().min(1).max(1000),
 }
@@ -20,8 +20,8 @@ export const grantInputSchema = z.discriminatedUnion("action", [
     action: z.literal("grant"),
     version: z.int().positive(),
     collectionId: appKeySchema.optional(),
-    principalId: z.uuid(),
-    credentialId: z.uuid(),
+    principalId: z.uuid().lowercase(),
+    credentialId: z.uuid().lowercase(),
     mode: z.enum(["delegated", "autonomous"]),
     operations: grantOperations,
     channel: z.enum(["api", "mcp"]),

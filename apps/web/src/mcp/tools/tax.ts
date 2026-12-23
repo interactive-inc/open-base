@@ -13,7 +13,7 @@ export function registerTaxTools(server: McpServer) {
     "tax_profile_records",
     "List consumption tax profiles of your company and counterparties: taxable status, qualified invoice issuer registrations with their effective periods, the date and source of the last registry check, and your invoice rounding. Search by name, counterparty ID or registration number. Set history with an ID to inspect revisions.",
     {
-      id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
@@ -25,7 +25,7 @@ export function registerTaxTools(server: McpServer) {
   server.tool(
     "tax_profile_save",
     "Register, update, correct or void a consumption tax profile only with explicit user intent. Record registration numbers exactly as confirmed on the public registry; never guess them. Updates keep past registration periods; fix past periods with a correction. Expected revision 0 registers a profile. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: taxProfileInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: taxProfileInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(

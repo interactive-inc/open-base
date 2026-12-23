@@ -462,6 +462,7 @@ export class PurchaseChangeValue {
 
     const empty =
       purchase.receipts.length === 0 &&
+      purchase.inspections.length === 0 &&
       purchase.nonconformities.length === 0 &&
       purchase.negotiations.length === 0 &&
       purchase.payment === null

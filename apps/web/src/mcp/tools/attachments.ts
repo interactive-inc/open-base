@@ -41,7 +41,7 @@ export function registerAttachmentTools(server: McpServer) {
     annotations: toolAnnotations.readOnly,
     input: {
       attachment_id: attachmentId,
-      cursor: z.uuid().optional(),
+      cursor: z.uuid().lowercase().optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
     request: ({ attachment_id, ...query }) => ({
@@ -71,8 +71,8 @@ export function registerAttachmentTools(server: McpServer) {
     annotations: toolAnnotations.destructive,
     input: {
       attachment_id: attachmentId,
-      preservation_id: z.uuid(),
-      operationId: z.uuid().describe("New UUID; reuse it when retrying"),
+      preservation_id: z.uuid().lowercase(),
+      operationId: z.uuid().lowercase().describe("New UUID; reuse it when retrying"),
       expectedRevision: z.literal(1),
       reason: z.string().trim().min(1).max(1000),
       step_up_token: stepUpToken,

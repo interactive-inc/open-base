@@ -67,16 +67,15 @@ export async function reassignSystemApplicationTask(
     return new NotFoundError("workflow instance not found", "workflow_not_found")
   }
   const applicant = await resolveActiveCompanyAccountParticipant(c, proposal.createdByAccountId)
-  if (applicant instanceof Error || applicant === null) {
-    return new UnexpectedError("failed to resolve application owner", {
-      cause: applicant instanceof Error ? applicant : undefined,
-    })
+  if (applicant instanceof Error) {
+    return new UnexpectedError("failed to resolve application owner", { cause: applicant })
   }
   const candidateEmployeeIds = [...new Set(input.candidateEmployeeIds)]
   if (
     candidateEmployeeIds.length === 0 ||
-    candidateEmployeeIds.includes(applicant.employeeId) ||
-    candidateEmployeeIds.includes(session.employeeId)
+    candidateEmployeeIds.some(
+      (employeeId) => employeeId === applicant?.employeeId || employeeId === session.employeeId,
+    )
   ) {
     return new UnprocessableError("applicant cannot be the repair approver", "invalid_candidate")
   }
@@ -159,7 +158,7 @@ export async function reassignSystemApplicationTask(
       resolvedAt: input.reassignedAt,
     })
   }
-  const caseId = z.uuid().brand<"SystemCaseId">().safeParse(proposal.caseId)
+  const caseId = z.uuid().lowercase().brand<"SystemCaseId">().safeParse(proposal.caseId)
   if (!caseId.success) {
     return new UnexpectedError("invalid System Case ID")
   }

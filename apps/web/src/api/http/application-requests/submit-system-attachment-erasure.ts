@@ -113,8 +113,12 @@ export async function submitSystemAttachmentErasure(
     systemBody: true,
     startGuards: prepared.startGuards,
   })
-  if (started instanceof ConflictError && started.code === "authority_changed") {
-    // 同じ添付への申請が並行して作られた場合も、案件作成の検査がここで止める。
+  // 同じ添付への申請が並行して作られると、案件作成の検査がこの語で止める。
+  if (
+    started instanceof UnexpectedError &&
+    started.cause instanceof Error &&
+    started.cause.message.includes("attachment_erasure_duplicate")
+  ) {
     return new ConflictError("erasure request conflicts", "erasure_duplicate", { cause: started })
   }
   return started

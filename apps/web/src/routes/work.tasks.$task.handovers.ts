@@ -13,7 +13,7 @@ import { z } from "zod"
 // @authorization service - 受領が必要な責任の引き継ぎを依頼する。
 export const POST = systemFactory.createHandlers(
   authenticateSystemAccessToken,
-  zValidator("param", z.object({ task: z.uuid() })),
+  zValidator("param", z.object({ task: z.uuid().lowercase() })),
   requireSystemStepUp,
   zValidator("header", z.object({ "x-system-step-up": z.string().regex(/^[0-9a-f]{64}$/) })),
   zValidator("json", taskHandoverRequestInputSchema),

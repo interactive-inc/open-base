@@ -7,7 +7,7 @@ import { z } from "zod"
  */
 export const linkedCatalogQuerySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     search: z.string().trim().min(1).max(200).optional(),
     history: z
       .enum(["true", "false"])

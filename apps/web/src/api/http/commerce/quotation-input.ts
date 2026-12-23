@@ -5,7 +5,7 @@ const revision = z.number().int().min(1).max(2147483647)
 const money = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 const line = z
   .strictObject({
-    offering_id: z.uuid(),
+    offering_id: z.uuid().lowercase(),
     offering_revision: revision,
     offering_name: text,
     quantity: z.number().int().positive().max(1000000),
@@ -23,8 +23,8 @@ export const quotationInputSchema = z
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: text,
-    opportunity_id: z.uuid(),
-    customer_id: z.uuid(),
+    opportunity_id: z.uuid().lowercase(),
+    customer_id: z.uuid().lowercase(),
     customer_revision: revision,
     customer_name: text,
     currency: z.string().regex(/^[A-Z]{3}$/),

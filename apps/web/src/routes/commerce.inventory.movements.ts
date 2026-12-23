@@ -18,7 +18,7 @@ import { RecordInventoryMovement } from "@open-base/core/commerce/inventory/appl
 import { InventoryMovementRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-movement.repository"
 
 const querySchema = z.strictObject({
-  id: z.uuid().optional(),
+  id: z.uuid().lowercase().optional(),
   item_id: z.uuid().lowercase().optional(),
   location_id: z.uuid().lowercase().optional(),
   kind: z.enum(["receipt", "issue", "transfer", "adjustment"]).optional(),

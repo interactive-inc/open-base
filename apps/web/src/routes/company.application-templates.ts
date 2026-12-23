@@ -15,7 +15,7 @@ import {
   ConflictError as ApplicationConflictError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import { codeSchema } from "@open-base/core/lib/validation/code.schema"
+import { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -40,7 +40,7 @@ export const POST = factory.createHandlers(
   zValidator(
     "json",
     z.object({
-      code: codeSchema,
+      code: z.string().refine((value): boolean => ProcedureKeyValue.isValid(value)),
       name: z.string().min(1).max(500),
       category: z.string().min(1).max(200),
       description: z.string().max(3_000).nullable().optional(),

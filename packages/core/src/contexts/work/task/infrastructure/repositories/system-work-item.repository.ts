@@ -102,11 +102,12 @@ export class SystemWorkItemRepository {
   prepareReadAssertion(
     authorization: SystemWorkAuthorization,
     commandId: string,
+    readable = this.visible(authorization),
   ): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible(authorization)} AND current.command_id=${commandId})
+      SELECT 1 FROM ${taskRevisions} current WHERE ${latest} AND ${readable} AND current.command_id=${commandId})
       THEN 1 ELSE json_extract('{}','work_item_read_changed') END AS ok`,
     )
   }
@@ -124,15 +125,21 @@ export class SystemWorkItemRepository {
     return records instanceof Error ? records : (records.at(0) ?? null)
   }
 
+  /** 引継ぎを辞退した人は参加者から外れる。命令を記録した本人には、最新の版が見えなくなっても、その命令の版を返す。 */
   async findCommand(authorization: SystemWorkAuthorization, commandId: string) {
+    const readable = sql`(${this.visible(authorization)} OR EXISTS (
+      SELECT 1 FROM ${taskRevisions} recorded WHERE recorded.work_item_id=current.work_item_id AND recorded.command_id=${commandId}
+        AND recorded.actor_account_id=${authorization.actor.accountId} AND recorded.actor_principal_id=${authorization.actor.principalId}))`
+
     const records = await this.read(
       authorization,
       toD1Statement(
         this.c.env.DB,
         sql`SELECT previous.snapshot_json,current.command_id AS access_command
       FROM ${taskRevisions} current JOIN ${taskRevisions} previous ON previous.work_item_id=current.work_item_id
-      WHERE ${latest} AND ${this.visible(authorization)} AND previous.command_id=${commandId}`,
+      WHERE ${latest} AND ${readable} AND previous.command_id=${commandId}`,
       ),
+      readable,
     )
 
     return records instanceof Error ? records : (records.at(0) ?? null)
@@ -173,6 +180,7 @@ export class SystemWorkItemRepository {
   private async read(
     authorization: SystemWorkAuthorization,
     statement: D1PreparedStatement,
+    readable = this.visible(authorization),
   ): Promise<ReadonlyArray<SystemWorkItemEntity> | SystemWorkItemError> {
     const assertions = authorization.assertions()
 
@@ -211,7 +219,10 @@ export class SystemWorkItemRepository {
         return finalAssertions
       }
 
-      const guards = rows.map((row) => this.prepareReadAssertion(authorization, row.access_command))
+      const guards = rows.map((row) =>
+        this.prepareReadAssertion(authorization, row.access_command, readable),
+      )
+
       const verified = await this.c.env.DB.batch([...finalAssertions, ...guards])
 
       if (

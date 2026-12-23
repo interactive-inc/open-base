@@ -8,12 +8,12 @@ const labelsSchema = z
   .readonly()
   .nullable()
 
-const scopeSchema = z.union([z.literal("*"), z.uuid()])
+const scopeSchema = z.union([z.literal("*"), z.uuid().lowercase()])
 
 /** 開示条件を公開する依頼。公開する人は本人確認の結果から決めるので受け取らない。 */
 export const auditDisclosureInputSchema = z.strictObject({
   scope: scopeSchema,
-  commandId: z.uuid(),
+  commandId: z.uuid().lowercase(),
   expectedRevision: z.number().int().nonnegative(),
   enabled: z.boolean(),
   allowedFields: z

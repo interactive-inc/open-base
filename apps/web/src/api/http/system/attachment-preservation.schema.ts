@@ -10,15 +10,15 @@ export const attachmentPreservationSchema = z.strictObject({
   reason: z.string().trim().min(1).max(1000),
   actorAccountId: z.string().min(1).max(255),
   createdAt: z.iso.datetime(),
-  auditEventId: z.uuid(),
+  auditEventId: z.uuid().lowercase(),
   revision: z.union([z.literal(1), z.literal(2)]),
   release: z
     .strictObject({
-      operationId: z.uuid(),
+      operationId: z.uuid().lowercase(),
       reason: z.string().trim().min(1).max(1000),
       actorAccountId: z.string().min(1).max(255),
       at: z.iso.datetime(),
-      auditEventId: z.uuid(),
+      auditEventId: z.uuid().lowercase(),
     })
     .nullable(),
 })

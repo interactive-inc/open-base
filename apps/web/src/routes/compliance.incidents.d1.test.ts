@@ -395,7 +395,7 @@ test("影響を受けた記録と送った内容は参照だけを受け付け�
 })
 
 test("発見した日時と発見者は変えず、発見者の主体と担当者の在籍を確かめる", async () => {
-  const { failure, register, ok, employeeId } = await setup()
+  const { failure, register, ok, send, employeeId } = await setup()
   const incident = await register()
   expect(await failure(root, incident.move({ discovered_at: "2025-04-13T00:00:00.000Z" }))).toEqual(
     { status: 409, message: "incident_content_fixed" },
@@ -408,9 +408,12 @@ test("発見した日時と発見者は変えず、発見者の主体と担当�
       discoverer: { type: "principal", principal_id: crypto.randomUUID() },
     }),
   ).toEqual({ status: 404, message: "incident_discoverer_not_found" })
-  expect(await failure(root, incident.move({ assignee_employee_id: crypto.randomUUID() }))).toEqual(
-    { status: 404, message: "incident_assignee_not_found" },
-  )
+  for (const assignee of [crypto.randomUUID(), "00000000-0000-0000-0000-000000000000"]) {
+    expect(await failure(root, incident.move({ assignee_employee_id: assignee }))).toEqual({
+      status: 404,
+      message: "incident_assignee_not_found",
+    })
+  }
   expect(await ok(root, incident.move({ assignee_employee_id: employeeId }))).toEqual({
     id: incident.id,
     revision: 2,
@@ -423,6 +426,15 @@ test("発見した日時と発見者は変えず、発見者の主体と担当�
       discovered_at: "2099-01-01T00:00:00.000Z",
     }),
   ).toEqual({ status: 409, message: "incident_discovered_in_future" })
+  // 会社の暦日に直せない年を受け付けると、期限の一覧と知らせがずっと失敗する。
+  const early = await send(root, {
+    ...incident.move({}),
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    discovered_at: "0026-12-20T00:00:00Z",
+  })
+  expect(early.status).toBe(400)
+  expect((await send(deadlines)).status).toBe(200)
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、版の競合は後の方を取り消す", async () => {

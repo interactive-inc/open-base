@@ -8,9 +8,10 @@ type Props = Readonly<{
 
 /** 終わった勤務の始まり、終わり、休憩。実働はここから計算する。 */
 export class ShiftTimelineValue {
+  /** 日時。会社の時間帯の日付にしても、年が4桁に収まる範囲に限る。 */
   private static readonly instant = z.iso
     .datetime({ precision: 3 })
-    .refine((value) => new Date(value).toISOString() === value)
+    .refine((value) => value >= "1900-01-01" && value < "9999-12-31", "date out of range")
 
   private static readonly schema = z.strictObject({
     starts_at: ShiftTimelineValue.instant,

@@ -14,6 +14,8 @@ import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { z } from "zod"
+import { employedApiFixture } from "@tests/employed-api"
+import { prepareReview } from "@tests/prepare-review"
 
 const zAccountId = z.uuid().brand<"AccountId">()
 
@@ -178,4 +180,39 @@ describe("System Notification HTTP", () => {
     })
     expect(Number(missing.status)).toBe(404)
   })
+})
+
+test("従業員への通知は、保存できない題名と本文を400で、アカウントを使えない宛先を404で断る", async () => {
+  const { call, db, fixture } = await employedApiFixture("/", "health", ["notification:send"], 0)
+  // 従業員番号の R1 から R4 を付ける。
+  await prepareReview(fixture, call, "health_review")
+  const send = async (code: string, title: string, body?: string) => {
+    const response = await call("company/notifications", {
+      recipient_employee_code: code,
+      title,
+      body,
+    })
+    return response.status
+  }
+
+  expect(await send("R2", "会議", "変更\nあり")).toBe(201)
+  expect(await send("R2", "会議", "")).toBe(400)
+  expect(await send("R2", " ")).toBe(400)
+  expect(await send("R2", "会議\n変更")).toBe(400)
+
+  const link = fixture.resources.find(
+    (resource) =>
+      resource.type === "account-employee-link" &&
+      resource.attributes.employeeId === fixture.people[2]!.employeeId,
+  )!
+  await fixture.write([{ ...link, revision: 2, state: "void" }])
+  expect(await send("R3", "会議")).toBe(404)
+
+  await db
+    .prepare(
+      "UPDATE system_accounts SET status = 'suspended', token_version = 1, updated_at = updated_at + 1 WHERE id = ?",
+    )
+    .bind(fixture.people[3]!.accountId)
+    .run()
+  expect(await send("R4", "会議")).toBe(404)
 })

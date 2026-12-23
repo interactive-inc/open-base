@@ -13,7 +13,7 @@ import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infras
 /** 記録の識別子と置き場所で絞る。管理の名前では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     home_base: z.string().trim().min(1).max(200).optional(),
     history: z
       .enum(["true", "false"])

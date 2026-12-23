@@ -1,6 +1,7 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { companyNotificationKindSchema } from "@/api/http/notifications/notification-kind.definition"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { NotFoundError } from "@open-base/core/lib/errors"
 import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
 import { ResolveAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/resolve-account-employee-link"
 import { SystemAccountEligibilityAdapter } from "@/api/http/accounts/system-account-eligibility.adapter"
@@ -9,7 +10,7 @@ import type { AccountId } from "@open-base/core/system/identity/domain/values/ac
 import { z } from "zod"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 type EmployeeNotification = Readonly<{
   recipientEmployeeId: EmployeeId
@@ -54,6 +55,10 @@ export class EmployeeNotificationAdapter {
         employeeId: WorkforceIdValue.restoreOpaque("employee", props.recipientEmployeeId),
       },
     })
+
+    if (resolved.kind === "not_found" || resolved.kind === "ineligible") {
+      return new NotFoundError("recipient account not found", "recipient_account_not_found")
+    }
 
     if (resolved.kind !== "found") {
       return new Error(`notification recipient account link is ${resolved.kind}`, {

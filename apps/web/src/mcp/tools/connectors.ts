@@ -22,7 +22,7 @@ export function registerConnectorTools(server: McpServer) {
     description: `Define a connector without secrets. Requires integration:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: {
-      id: z.uuid(),
+      id: z.uuid().lowercase(),
       key: z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/),
       name: z.string().trim().min(1).max(200),
       direction: z.enum(["inbound", "outbound", "bidirectional"]),
@@ -41,7 +41,7 @@ export function registerConnectorTools(server: McpServer) {
     description: `Rename, disable or re-enable a connector at the revision you read. Requires integration:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.write,
     input: {
-      connector_id: z.uuid(),
+      connector_id: z.uuid().lowercase(),
       name: z.string().trim().min(1).max(200),
       status: z.enum(["active", "disabled"]),
       expected_revision: z.number().int().min(1),

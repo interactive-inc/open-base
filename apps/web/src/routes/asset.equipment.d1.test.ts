@@ -272,3 +272,18 @@ test("変更の権限が無い人は予約も備品も消せない", async () =>
     expect((await remove(`${path}/${crypto.randomUUID()}`, 1)).status).toBe(403)
   }
 })
+
+test("日時として読めない施設予約は400で断る", async () => {
+  const { call } = await employedApiFixture("/", "equipment,booking", ["booking:write"])
+  for (const starts_at of ["abc", "", "2099-13-45T00:00:00.000Z"]) {
+    const slot = {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      facility_id: crypto.randomUUID(),
+      starts_at,
+      ends_at: "2099-01-01T10:00:00.000Z",
+      status: "reserved",
+    }
+    expect((await call("asset/bookings", slot)).status, starts_at).toBe(400)
+  }
+})

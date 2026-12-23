@@ -199,3 +199,49 @@ test("休暇の届出、日程変更、取得と取消を予定と分離する",
     ],
   })
 })
+
+/** 休暇、時間外の予定、勤務の訂正を、同じ期間で記録する依頼。 */
+const recordsOf = (period: Readonly<{ starts_at: string; ends_at: string }>) => {
+  const base = { id: crypto.randomUUID(), expected_revision: 0, reason: "Record" }
+
+  return [
+    ["attendance/leave", { ...base, ...period, category: "annual", action: "notify" }],
+    ["attendance/schedules", { ...base, ...period, action: "overtime" }],
+    [path, { ...base, action: "correct", correction: { ...period, breaks: [] } }],
+  ] as const
+}
+
+const everyAttendance = ["leave", "schedule", "shift"].flatMap((key) => [
+  `${key}:read`,
+  `${key}:write`,
+])
+
+test("日時として読めない値は、休暇、予定、勤務のどれでも400で断る", async () => {
+  const { call } = await employedApiFixture("/", "shift,schedule,leave", everyAttendance)
+  for (const starts_at of ["abc", "", "2025-13-45T00:00:00.000Z", "2025-01-01T00:00:60.000Z"]) {
+    for (const [route, record] of recordsOf({ ...interval, starts_at })) {
+      expect((await call(route, record)).status, `${route} ${starts_at}`).toBe(400)
+    }
+  }
+  const unreadable = { ...correction, breaks: [{ ...correction.breaks[0]!, start: "abc" }] }
+  const record = { ...recordsOf(interval)[2][1], correction: unreadable }
+  expect((await call(path, record)).status).toBe(400)
+})
+
+test("勤務日を4桁の年で表せない日時は400で断り、表せる最後の日の休暇は取り消せる", async () => {
+  const { call } = await employedApiFixture("/", "shift,schedule,leave", everyAttendance)
+  for (const period of [
+    { starts_at: "0026-12-24T00:00:00.000Z", ends_at: "0026-12-24T01:00:00.000Z" },
+    { starts_at: "9999-12-31T15:00:00.000Z", ends_at: "9999-12-31T16:00:00.000Z" },
+  ]) {
+    for (const [route, record] of recordsOf(period)) {
+      expect((await call(route, record)).status, `${route} ${period.starts_at}`).toBe(400)
+    }
+  }
+  const [route, last] = recordsOf({
+    starts_at: "9999-12-30T15:00:00.000Z",
+    ends_at: "9999-12-30T16:00:00.000Z",
+  })[0]
+  expect((await call(route, last)).status).toBe(200)
+  expect((await call(route, { ...last, expected_revision: 1, action: "cancel" })).status).toBe(200)
+})

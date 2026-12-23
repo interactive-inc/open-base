@@ -14,7 +14,7 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization permission iam:read - Company profileを含まないSystem Accountだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {

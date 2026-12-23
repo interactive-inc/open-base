@@ -1,7 +1,9 @@
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { z } from "zod"
 
 const code = z.string().trim().min(1).max(64)
-const date = z.string().date()
+const date = z.string().refine((value): boolean => CalendarDateValue.isValid(value))
 const eventFields = { employeeCode: code, eventOn: date }
 const assignmentFields = {
   departmentCode: code,
@@ -15,8 +17,15 @@ const assignmentTargetFields = {
 const hire = z.strictObject({
   kind: z.literal("hire"),
   employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
-  employeeCode: code,
-  employeeName: z.string().trim().min(1).max(200),
+  employeeCode: code.refine(
+    (value) => new EmployeeTextValue({ field: "employeeCode", value }).isCanonical,
+  ),
+  employeeName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .refine((value) => new EmployeeTextValue({ field: "officialName", value }).isCanonical),
   eventOn: date,
   departmentCode: code.nullable().optional(),
   positionCode: code.nullable().optional(),
@@ -104,7 +113,7 @@ export const wirePersonnelActionInputSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("corrected"),
     eventOn: date,
-    correctsActionId: z.string().uuid(),
+    correctsActionId: z.string().uuid().lowercase(),
     reason: z.string().trim().min(1).max(2_000),
     replacementAction: nonCorrectionWireSchema,
   }),

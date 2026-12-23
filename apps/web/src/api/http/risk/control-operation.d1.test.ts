@@ -80,6 +80,15 @@ async function setup(database?: D1Database) {
       ...controlHandlers("POST /external/counterparties", [handler("medium")]),
     )
     .post(
+      "/company/people",
+      ...controlHandlers("POST /company/people", [
+        (c: Context<HonoEnv>) => {
+          executed.push("refused once")
+          return executed.length === 1 ? c.json({ error: "conflict" }, 409) : c.json({ ok: true })
+        },
+      ]),
+    )
+    .post(
       "/system/roles",
       ...controlHandlers("POST /system/roles", [requireSystemStepUp, handler("critical")]),
     )
@@ -200,6 +209,16 @@ describe("操作の入口の危険度の統制", () => {
         principal_kind: "human",
         approval: "not_required",
       }),
+    ])
+  })
+
+  test("409で断られた書き込みは一度だけ実行し直し、統制の記録は一度にする", async () => {
+    const { send, ledger, executed } = await setup()
+    expect((await send("/company/people")).status).toBe(200)
+    expect(executed).toEqual(["refused once", "refused once"])
+    expect(await ledger()).toEqual([
+      expect.objectContaining({ phase: "authorized" }),
+      expect.objectContaining({ phase: "completed", status: 200 }),
     ])
   })
 

@@ -21,12 +21,15 @@ export const POST = systemFactory.createHandlers(
   requireSystemStepUp,
   zValidator(
     "param",
-    z.strictObject({ attachmentId: z.string().min(1).max(64), preservationId: z.uuid() }),
+    z.strictObject({
+      attachmentId: z.string().min(1).max(64),
+      preservationId: z.uuid().lowercase(),
+    }),
   ),
   zValidator(
     "json",
     z.strictObject({
-      operationId: z.uuid(),
+      operationId: z.uuid().lowercase(),
       expectedRevision: z.literal(1),
       reason: z.string().trim().min(1).max(1000),
     }),

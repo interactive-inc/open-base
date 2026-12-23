@@ -13,7 +13,7 @@ import { zValidator } from "@hono/zod-validator"
 /** 作業の一覧の一頁。続きがあれば、最後の作業の番号を nextCursor で返す。 */
 const workListResponseSchema = z.strictObject({
   workItems: z.array(workItemSchema).max(50),
-  nextCursor: z.uuid().nullable(),
+  nextCursor: z.uuid().lowercase().nullable(),
 })
 
 // @authorization service - 作業の依頼と責任者を記録する。
@@ -63,7 +63,7 @@ export const GET = systemFactory.createHandlers(
     "query",
     z
       .object({
-        after: z.uuid().optional(),
+        after: z.uuid().lowercase().optional(),
         limit: z.coerce.number().int().min(1).max(50).default(25),
       })
       .strict(),

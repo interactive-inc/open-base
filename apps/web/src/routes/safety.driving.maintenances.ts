@@ -14,7 +14,7 @@ import { DetectorMaintenanceRepository } from "@open-base/core/safety/driving/in
 /** 記録の識別子と検知器で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     detector_id: z.uuid().lowercase().optional(),
     history: z
       .enum(["true", "false"])

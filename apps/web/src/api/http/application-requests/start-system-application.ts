@@ -5,6 +5,7 @@ import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/em
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
+import { isUniqueConstraintError } from "@open-base/core/lib/d1/is-unique-constraint-error"
 import type { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
@@ -106,6 +107,11 @@ export async function startSystemApplication(
   if (started instanceof Error) {
     if (isAbortedByGuard(started)) {
       return new ConflictError("Company authority changed during submission", "authority_changed")
+    }
+    if (isUniqueConstraintError(started)) {
+      return new ConflictError("application was submitted concurrently", "application_conflict", {
+        cause: started,
+      })
     }
     return new UnexpectedError("failed to start System procedure", { cause: started })
   }

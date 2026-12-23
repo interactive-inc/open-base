@@ -1,5 +1,9 @@
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
-import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import {
+  CompanyConflictError,
+  CompanyOperationError,
+  CompanyValidationError,
+} from "@open-base/core/company/kernel/domain/errors"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import type { EmployeeRegistrationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-registration.adapter"
 import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
@@ -9,6 +13,7 @@ import type { CompanySessionValue } from "@open-base/core/company/workforce/doma
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   ApplicationError,
+  ConflictError,
   ForbiddenError,
   UnexpectedError,
   ValidationError,
@@ -147,7 +152,7 @@ export class HireEmployee {
     if (prepared instanceof CompanyOperationError) {
       const completed = await this.findCompleted(props, method, payloadFingerprint)
 
-      return completed ?? new UnexpectedError("入社発令を準備できません", { cause: prepared })
+      return completed ?? this.toFailure("入社発令を準備できません", prepared)
     }
 
     const passwordHash = method === "password" ? await this.hashPassword(props) : null
@@ -182,7 +187,7 @@ export class HireEmployee {
     })
 
     if (companyStatements instanceof CompanyOperationError) {
-      return new UnexpectedError("入社発令を保存用に変換できません", { cause: companyStatements })
+      return this.toFailure("入社発令を保存用に変換できません", companyStatements)
     }
 
     const failure = await this.deps.registration.write([
@@ -316,6 +321,19 @@ export class HireEmployee {
   /** パスワードではメールアドレスを、外部認証では発行者の主体を、サインインの主体にする。 */
   private toSubject(props: Props, method: "password" | "oidc"): string {
     return method === "password" ? props.email.toLowerCase() : props.oidcSubject!
+  }
+
+  /** 部署や上長の誤りと、確認した版との食い違いは理由のまま返す。それ以外は原因を隠す。 */
+  private toFailure(message: string, cause: CompanyOperationError): ApplicationError {
+    if (cause instanceof CompanyConflictError) {
+      return new ConflictError(cause.message, cause.code, { cause })
+    }
+
+    if (cause instanceof CompanyValidationError) {
+      return new ValidationError(cause.message, cause.code, { cause })
+    }
+
+    return new UnexpectedError(message, { cause })
   }
 
   private toHiredEmployee(props: Props) {

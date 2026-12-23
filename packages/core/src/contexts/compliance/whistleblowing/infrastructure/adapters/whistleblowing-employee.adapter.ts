@@ -12,7 +12,7 @@ export class WhistleblowingEmployeeAdapter {
     const directory = new CompanyEmployeeDirectory(this.c)
 
     const entries = await directory.findForEmployeeIds(
-      [WorkforceIdValue.restore("employee", employeeId)],
+      [WorkforceIdValue.restoreOpaque("employee", employeeId)],
       CalendarDateValue.restore(today),
     )
 

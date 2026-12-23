@@ -19,8 +19,8 @@ const querySchema = catalogQuerySchema
   .safeExtend({
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
-    counterparty_id: z.uuid().optional(),
-    invoice_id: z.uuid().optional(),
+    counterparty_id: z.uuid().lowercase().optional(),
+    invoice_id: z.uuid().lowercase().optional(),
   })
   .refine((query) => !query.from || !query.to || query.from <= query.to)
 

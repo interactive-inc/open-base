@@ -13,7 +13,7 @@ import { DrivingManagerRepository } from "@open-base/core/safety/driving/infrast
 /** 記録の識別子と従業員で絞る。本文では検索しない。 */
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     employee_id: z.uuid().lowercase().optional(),
     history: z
       .enum(["true", "false"])

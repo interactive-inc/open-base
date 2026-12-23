@@ -12,9 +12,7 @@ type Props = Readonly<{
 
 /** 利用者が送る予約の一つの版。予約中か取消を `status` で区別する。 */
 export class BookingChangeValue {
-  private static readonly instant = z.iso
-    .datetime({ precision: 3 })
-    .refine((value) => new Date(value).toISOString() === value)
+  private static readonly instant = z.iso.datetime({ precision: 3 })
 
   private static readonly schema = z.strictObject({
     id: z.uuid().lowercase(),

@@ -15,9 +15,9 @@ export function registerProjectTools(server: McpServer) {
     "List client projects or effort. A project includes planned, actual, remaining, forecast, and variance minutes. Set history with a record ID to read its revisions.",
     {
       kind: projectRecordKindSchema,
-      id: z.uuid().optional(),
-      project_id: z.uuid().optional().describe("Filter effort by project"),
-      customer_id: z.uuid().optional().describe("Filter projects by customer"),
+      id: z.uuid().lowercase().optional(),
+      project_id: z.uuid().lowercase().optional().describe("Filter effort by project"),
+      customer_id: z.uuid().lowercase().optional().describe("Filter projects by customer"),
       search: z.string().trim().min(1).max(200).optional().describe("Search project names"),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),
@@ -36,7 +36,7 @@ export function registerProjectTools(server: McpServer) {
     "project_save",
     "Create or revise a project record at the user's request. Include kind, UUID id, expected_revision (0 for creation) and the full record. The reason is optional. Only the recorder can change effort. Retry a failed request with the same body and key.",
     {
-      idempotency_key: z.uuid(),
+      idempotency_key: z.uuid().lowercase(),
       record: projectInputSchema,
     },
     async ({ idempotency_key, record }) => ({
@@ -59,7 +59,7 @@ export function registerProjectTools(server: McpServer) {
     "Delete a client project or an effort record with all its versions only with explicit user intent, including a completed or cancelled project and a voided effort. Anyone who can record effort can delete any effort record. A project that still has effort, plan phases or daily reports is refused: delete those first. Pass the kind and the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     {
       kind: projectRecordKindSchema,
-      id: z.uuid(),
+      id: z.uuid().lowercase(),
       expected_revision: z.number().int().positive().max(2147483647),
     },
     toolAnnotations.destructive,

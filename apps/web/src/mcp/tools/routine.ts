@@ -129,7 +129,7 @@ export function registerRoutineTools(server: McpServer) {
     {
       description:
         "Delete one reported execution, whoever reported it, identified by its ID and reporter_account_id from routine_runs. A run that a later run corrects is refused; delete the correction first. Requires explicit user intent.",
-      inputSchema: { run_id: z.uuid(), reporter_account_id: z.uuid() },
+      inputSchema: { run_id: z.uuid().lowercase(), reporter_account_id: z.uuid().lowercase() },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     },
     async ({ run_id, reporter_account_id }) => ({

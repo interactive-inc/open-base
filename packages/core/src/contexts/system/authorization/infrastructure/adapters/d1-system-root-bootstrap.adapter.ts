@@ -133,7 +133,8 @@ export class D1SystemRootBootstrapAdapter {
         accountChanges.provisionHumanPrincipal({
           principalId: this.c.var.uuid(),
           accountId: write.accountId,
-          name: write.email,
+          // 主体の名前の上限は、メールアドレスの上限より短い。
+          name: write.email.slice(0, 200),
           at: write.occurredAt.getTime(),
         }),
       ),

@@ -19,11 +19,20 @@ import { z } from "zod"
 // @authorization permission - 本人またはemployee:readで現在の人事状態を読む
 export const GET = companyFactory.createHandlers(
   zValidator("param", z.object({ code: z.string().trim().min(1).max(64) })),
-  zValidator("query", z.object({ as_of: z.string().date().optional() }), (validation) => {
-    if (!validation.success) {
-      throw new CompanyQueryInvalidError(validation.error)
-    }
-  }),
+  zValidator(
+    "query",
+    z.object({
+      as_of: z
+        .string()
+        .refine((value): boolean => CalendarDateValue.isValid(value))
+        .optional(),
+    }),
+    (validation) => {
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
+    },
+  ),
   async (context) => {
     const actor = context.var.companyActor
     if (actor === undefined) {

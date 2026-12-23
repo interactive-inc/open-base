@@ -4,4 +4,5 @@ import { z } from "zod"
 /** 要求と応答に書く従業員のID。 */
 export const zEmployeeId = z
   .uuid()
+  .lowercase()
   .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))

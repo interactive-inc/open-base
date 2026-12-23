@@ -24,9 +24,9 @@ import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const iamRoleIdSchema = z.uuid().brand<"IamRoleId">()
+const iamRoleIdSchema = z.uuid().lowercase().brand<"IamRoleId">()
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const roleBindingAssignmentService = new RoleBindingAssignmentService()
 

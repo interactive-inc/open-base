@@ -17,9 +17,9 @@ import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { z } from "zod"
 
-const zIdentityId = z.uuid().brand<"IdentityId">()
+const zIdentityId = z.uuid().lowercase().brand<"IdentityId">()
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization permission iam:read - 一つのIdentity bindingと公開profileだけを読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {

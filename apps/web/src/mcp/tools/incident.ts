@@ -25,7 +25,7 @@ export function registerIncidentTools(server: McpServer) {
     "compliance_incident_records",
     "List the latest version of data incidents (leak, loss, damage, unauthorized access, mis-sending, other) with title, status, discovery time, assignee employee, the estimated number of people and the recorded categories (special-care data, financial-damage risk, possibly unlawful purpose, more than 1000 people). The summary, discoverer and affected record references are only in the detail. Filter by status or kind; there is no text search. Reads record the IDs and revisions in the audit.",
     {
-      id: z.uuid().optional(),
+      id: z.uuid().lowercase().optional(),
       status: incidentInputSchema.shape.status.optional(),
       kind: incidentInputSchema.shape.kind.optional(),
       ...range,
@@ -36,21 +36,21 @@ export function registerIncidentTools(server: McpServer) {
   server.tool(
     "compliance_incident_detail",
     "Read one data incident in full: every version with who recorded it, the reportability judgment history, the report and notification records, and the deadlines computed from the discovery time even before any judgment (preliminary report guidance of 3 to 5 days, which is guidance and not law; final report within 30 days, or 60 when an unlawful purpose is involved, counting the discovery day as day 1 and moving past weekends and the year-end closure; GDPR 72 hours only when the deployment enables it) with may_need_report candidate flags. The flags are not a judgment. High risk; reads record the IDs and revisions in the audit.",
-    { incident_id: z.uuid() },
+    { incident_id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ incident_id }) => jsonResult(await apiRequest(path(incident_id))),
   )
   server.tool(
     "compliance_incident_save",
     "Record a data incident or a new version of it only with explicit user intent. Expected revision 0 registers it as open; the discovery time (when any part of the company learned of it) and the discoverer never change. Affected records are references only (owner kind such as external/person, ID and revision); never put personal data in the title or summary. The assignee must be an active employee with an account. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: incidentInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: incidentInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) => jsonResult(await post(root, idempotency_key, record)),
   )
   server.tool(
     "compliance_incident_entries",
     "Read the progress log of a data incident: investigation, containment, recovery and prevention entries with evidence references to System audit and observability record IDs. Corrected entries stay and corrections point to them. High risk; reads record the IDs in the audit.",
-    { incident_id: z.uuid(), ...range },
+    { incident_id: z.uuid().lowercase(), ...range },
     toolAnnotations.readOnly,
     async ({ incident_id, ...query }) =>
       jsonResult(await apiRequest(path(incident_id, "entries"), { query })),
@@ -58,7 +58,7 @@ export function registerIncidentTools(server: McpServer) {
   server.tool(
     "compliance_incident_entry_append",
     "Append a progress entry (investigation, containment, recovery, prevention) to an open data incident only with explicit user intent. Entries are never changed; to correct one, append a new entry of the same kind with corrects_id, once per entry. Evidence holds System audit event or observability IDs only. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: incidentEntryInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: incidentEntryInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(path(record.incident_id, "entries"), idempotency_key, record)),
@@ -66,7 +66,7 @@ export function registerIncidentTools(server: McpServer) {
   server.tool(
     "compliance_incident_judgment_save",
     "Record the human reportability judgment of a data incident only with explicit user intent: the incident revision and facts used, evidence IDs, the judgment time and the result (reportable or not_reportable). The system never decides; the person who judged records it in their own session and agents are refused. Changing it later needs a reason and keeps the earlier versions. The incident revision must be the latest. High risk. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: incidentJudgmentInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: incidentJudgmentInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(path(record.incident_id, "judgments"), idempotency_key, record)),
@@ -74,7 +74,7 @@ export function registerIncidentTools(server: McpServer) {
   server.tool(
     "compliance_incident_report_record",
     "Record that a report or notification about a data incident was sent outside this system, only with explicit user intent: preliminary or final report or GDPR notification to the regulator, notice to the affected people, or other, with the time sent and the content as an attachment ID with its SHA-256 or the SHA-256 of the text sent. Nothing is sent from here. A person records it in their own session; agents are refused. Correct by appending a record of the same kind with corrects_id. High risk. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: incidentReportInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: incidentReportInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(await post(path(record.incident_id, "reports"), idempotency_key, record)),
@@ -83,7 +83,7 @@ export function registerIncidentTools(server: McpServer) {
     "compliance_incident_remind",
     "Notify the assignee of an open data incident about one unmet deadline (preliminary, final or gdpr) through System notifications, only with explicit user intent. The notification carries only the deadline kind and date, and the same deadline and date reaches each recipient once, so retries are safe.",
     {
-      incident_id: z.uuid(),
+      incident_id: z.uuid().lowercase(),
       record: z.strictObject({ deadline: z.enum(["preliminary", "final", "gdpr"]) }),
     },
     { ...toolAnnotations.write, idempotentHint: true },

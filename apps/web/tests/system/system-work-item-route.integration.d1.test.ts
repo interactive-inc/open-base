@@ -342,6 +342,34 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
   ).toBe(201)
 })
 
+test("引き継ぎを辞退した人の再送には、参加者から外れた後も辞退した版を返す", async () => {
+  const f = await fixture()
+  await f.create()
+  const receiver = "86bb9cb9-9f16-4b64-865d-2e7954cf484d"
+  const handover = await f.post(
+    `/work/tasks/${f.command.id}/handovers`,
+    f.operation(1, { toAccountId: receiver }),
+  )
+  const offered = workCommandResponseSchema.parse(await handover.json()).workItem
+  const decline = f.operation(2, { handoverId: offered.handover?.id })
+  const send = (account: string) =>
+    f.post(`/work/tasks/${f.command.id}/handovers/decline`, decline, account)
+
+  const declined = await send(receiver)
+  expect(declined.status).toBe(201)
+  const resent = await send(receiver)
+  expect(resent.status).toBe(200)
+  expect(workCommandResponseSchema.parse(await resent.json()).workItem).toEqual(
+    workCommandResponseSchema.parse(await declined.json()).workItem,
+  )
+
+  // 辞退した版だけを返し、その後の依頼は見せない。
+  expect(
+    (await f.request(`/work/tasks/${f.command.id}`, { headers: f.headers.get(receiver) })).status,
+  ).toBe(404)
+  expect((await send("28689052-c77f-42e5-8f85-1b461d9f5514")).status).toBe(404)
+})
+
 test("両当事者が失権した引き継ぎを管理者が復旧し、新しい人の受領まで責任を維持する", async () => {
   const f = await fixture()
   await f.create()

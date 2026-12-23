@@ -7,7 +7,7 @@ import { invoiceInputSchema } from "@/api/http/accounting/invoice-input"
 import { invoicePaymentInputSchema } from "@/api/http/accounting/invoice-payment-input"
 
 const catalogQuery = {
-  id: z.uuid().optional(),
+  id: z.uuid().lowercase().optional(),
   search: z.string().trim().min(1).max(200).optional(),
   history: z.boolean().optional(),
   offset: z.number().int().min(0).optional(),
@@ -23,7 +23,7 @@ export function registerInvoiceTools(server: McpServer) {
       ...catalogQuery,
       from: z.iso.date().optional(),
       to: z.iso.date().optional(),
-      counterparty_id: z.uuid().optional(),
+      counterparty_id: z.uuid().lowercase().optional(),
       status: z.enum(["draft", "issued", "voided", "discarded"]).optional(),
       kind: z.enum(["invoice", "return"]).optional(),
     },
@@ -33,7 +33,7 @@ export function registerInvoiceTools(server: McpServer) {
   server.tool(
     "invoice_save",
     "Draft, revise, issue, void or discard a qualified invoice or a return invoice only with explicit user intent. Amounts are integer yen; each line has a tax category and the transaction date that picks its rate, and tax is rounded once per rate per invoice by the consumption tax rules with the company's registration number. Lines from an order copy its agreed lines; lines from a contract name its revision and billing period. Optionally name the contact channel to send it to by ID and current revision; it must belong to the counterparty's organization (or one of its departments) or person, be active and valid on the issue date (needs the contact feature and contact:read), and it is fixed once issued, while the recipient name stays the counterparty name snapshot. Issue or void only with the application number another person approved; this tool cannot approve. Fix an issued invoice by voiding it and issuing a corrected one that names it as original, or issue a return invoice against it for returns and discounts. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: invoiceInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: invoiceInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -51,8 +51,8 @@ export function registerInvoiceTools(server: McpServer) {
       ...catalogQuery,
       from: z.iso.date().optional(),
       to: z.iso.date().optional(),
-      counterparty_id: z.uuid().optional(),
-      invoice_id: z.uuid().optional(),
+      counterparty_id: z.uuid().lowercase().optional(),
+      invoice_id: z.uuid().lowercase().optional(),
     },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/invoices/payments", { query })),
@@ -60,7 +60,7 @@ export function registerInvoiceTools(server: McpServer) {
   server.tool(
     "invoice_payment_save",
     "Record a received payment, reapply it, or void a wrong record only with explicit user intent. Apply it to one or more issued invoices of the same counterparty, never more than each invoice's outstanding amount; a partial payment leaves the rest outstanding and an overpayment stays unapplied. This records money received and never sends or collects money. Retry with the same body and key.",
-    { idempotency_key: z.uuid(), record: invoicePaymentInputSchema },
+    { idempotency_key: z.uuid().lowercase(), record: invoicePaymentInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
@@ -75,7 +75,7 @@ export function registerInvoiceTools(server: McpServer) {
     "invoice_receivables",
     "List accounts receivable: issued invoices that are not voided with an outstanding amount after return invoices and applied payments, ordered by due date. Set overdue_on to list only invoices due before that date that still have an amount outstanding.",
     {
-      counterparty_id: z.uuid().optional(),
+      counterparty_id: z.uuid().lowercase().optional(),
       overdue_on: z.iso.date().optional(),
       offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),

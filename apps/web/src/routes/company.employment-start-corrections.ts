@@ -132,7 +132,7 @@ export const POST = companyFactory.createHandlers(
       .object({
         employmentId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
         correctsRevision: z.number().int().positive(),
-        startsOn: z.string().date(),
+        startsOn: z.string().refine((value): boolean => CalendarDateValue.isValid(value)),
         reason: z.string().trim().min(1).max(2_000),
         evidenceReferences: z
           .array(

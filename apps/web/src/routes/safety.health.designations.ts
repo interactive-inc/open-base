@@ -15,7 +15,7 @@ import { HealthDesignationRepository } from "@open-base/core/safety/health/infra
 
 const querySchema = z
   .strictObject({
-    id: z.uuid().optional(),
+    id: z.uuid().lowercase().optional(),
     status: z.enum(["proposed", "withdrawn", "designated", "released"]).optional(),
     history: z
       .enum(["true", "false"])

@@ -19,7 +19,7 @@ import { systemPrincipalResponse } from "@/api/http/system/system-principal-resp
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 const params = z.object({ principalId: z.string().regex(/^\S{1,255}$/) }).strict()
 

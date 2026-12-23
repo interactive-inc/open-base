@@ -16,6 +16,7 @@ const cliRoot = resolve(repositoryRoot, "apps/cli")
  * - ユースケースは失敗を `lib/errors` の `ApplicationError` か所有者の Error で返し、文字列では返さない。
  * - クラスの引数の型と `schema` をほかのファイルから借りない。入力、引数、クラスの項目は、それぞれが自分で書く。
  * - 失敗の符号は一つの型だけで返す。
+ * - 入口は、UUIDを小文字に限って受け取る。
  * - クラスの `execute` は、同じファイルの `type Props` を `props: Props` で一つだけ受け取る。
  */
 type StructureViolation = Readonly<{ file: string; reason: string }>
@@ -576,6 +577,18 @@ export function inspectPointlessAliases(file: string, text: string): StructureVi
   return violations
 }
 
+/**
+ * 入口が受け取るUUIDを、小文字に限っているか。DBの照合は大文字と小文字を区別するので、大文字のUUIDは、ある記録を無いと
+ * 答えたり、ドメインの検証で例外になったりする。
+ */
+export function inspectUuidCase(file: string, text: string): StructureViolation[] {
+  // `c.var.uuid()` は新しい識別子を作る。
+  return [...text.matchAll(/(?<!\bvar)\.\s*uuid\(\)(?!\s*\.\s*lowercase\(\))/g)].map(() => ({
+    file,
+    reason: "UUIDは z.uuid().lowercase() で受け取ってください。大文字のUUIDは記録と一致しません",
+  }))
+}
+
 function productionFiles(pattern: string, root: string): string[] {
   return globSync(pattern, { cwd: root })
     .map((file) => resolve(root, file))
@@ -630,6 +643,9 @@ function main(): void {
   const violations = [
     ...shapes.flatMap((file) => inspectBorrowedShapes(file, readFileSync(file, "utf8"))),
     ...typed.flatMap((source) => inspectPointlessAliases(source.file, source.text)),
+    ...productionFiles("**/*.ts", webRoot)
+      .filter(selected)
+      .flatMap((file) => inspectUuidCase(file, readFileSync(file, "utf8"))),
     ...inspectUnusedTypes(typed, consumers),
     ...inspectFailureCodes(
       [...productionFiles("**/*.ts", coreRoot), ...productionFiles("**/*.ts", webRoot)].map(read),

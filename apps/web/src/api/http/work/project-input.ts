@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-const id = z.uuid()
+const id = z.uuid().lowercase()
 
 const name = z.string().trim().min(1).max(200)
 

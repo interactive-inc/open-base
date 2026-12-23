@@ -12,7 +12,7 @@ import { NotFoundError } from "@open-base/core/lib/errors"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { z } from "zod"
 
-const zAccountId = z.uuid().brand<"AccountId">()
+const zAccountId = z.uuid().lowercase().brand<"AccountId">()
 
 // @authorization permission iam:write - 再認証した管理者が、パスキーを失くしたAccountへ招待を発行し直す
 export const POST = systemFactory.createHandlers(
