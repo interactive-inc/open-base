@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -232,6 +233,17 @@ async function counts(database: D1Database) {
   `)
     .first()
 }
+
+// 受付に残した値と照らすので、文字列の形ごと固定する。式を変えると、過去の変更の再送を見分けられなくなる。
+test("受付の指紋は、理由、根拠、訂正、記録だけから作る", async () => {
+  const { database, repository } = await fixture()
+  expect(await repository.write(command([person]))).toMatchObject({ kind: "applied" })
+
+  const canonical = `{"corrections":[],"evidence":[],"reason":"従業員台帳の変更","resources":[{"attributes":{"officialName":"Example Person"},"effectiveFrom":"2026-01-01","effectiveTo":null,"id":"person:1","organizationId":"${CompanyOrganizationIdValue.DEFAULT}","revision":1,"state":"active","type":"person"}]}`
+  expect(
+    await database.prepare("SELECT fingerprint FROM company_command_receipts").first("fingerprint"),
+  ).toBe(createHash("sha256").update(canonical).digest("hex"))
+})
 
 describe("Company workforce resourceの参照整合性", () => {
   test("参照順と逆に入力しても人・従業員・雇用を原子的に登録し、再送で増やさない", async () => {

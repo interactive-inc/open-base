@@ -1,4 +1,6 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { FingerprintPersonnelActionRequestService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action-request.service"
+import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import type { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
@@ -56,6 +58,19 @@ export class CompleteApprovedPersonnelActionRequest {
       return { actionId: props.request.appliedActionId }
     }
 
+    const employee =
+      props.request.targetEmployeeId ?? (`prospective:${props.request.targetEmployeeCode}` as const)
+
+    const requested = await new FingerprintPersonnelActionRequestService().fingerprint({
+      employeeId: employee,
+      action: props.request.action,
+      expectedCompanyRevision: props.request.baseCompanyRevision,
+    })
+
+    if (requested !== props.request.payloadFingerprint) {
+      return new CompanyConflictError("申請内容の整合性を確認できません", "idempotency_conflict")
+    }
+
     const executionGuards = await this.deps.execution.prepare({
       request: props.request,
       session: props.session,
@@ -75,7 +90,15 @@ export class CompleteApprovedPersonnelActionRequest {
       expectedEmployeeRevision: props.request.baseEmployeeRevision,
       expectedOrganizationRevision: props.request.baseOrganizationRevision,
       expectedCompanyRevision: props.request.baseCompanyRevision ?? undefined,
-      expectedPayloadFingerprint: props.request.payloadFingerprint,
+      payloadFingerprint: await new FingerprintPersonnelActionService().fingerprint({
+        employee,
+        action: props.request.action,
+        expected: {
+          company: props.request.baseCompanyRevision ?? undefined,
+          employee: props.request.baseEmployeeRevision,
+          organization: props.request.baseOrganizationRevision,
+        },
+      }),
     })
 
     if (prepared instanceof CompanyOperationError) {

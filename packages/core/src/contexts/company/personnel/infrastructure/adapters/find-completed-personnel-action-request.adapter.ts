@@ -5,7 +5,7 @@ import {
   CompanyConflictError,
   CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
+import { FingerprintPersonnelActionRequestService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action-request.service"
 import { FindPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-personnel-action-request"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
@@ -57,11 +57,11 @@ export class FindCompletedPersonnelActionRequestAdapter {
       return null
     }
 
-    const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
-      existing.targetEmployeeId ?? `prospective:${props.employeeCode}`,
-      props.action,
-      props.baseCompanyRevision,
-    )
+    const fingerprint = await new FingerprintPersonnelActionRequestService().fingerprint({
+      employeeId: existing.targetEmployeeId ?? `prospective:${props.employeeCode}`,
+      action: props.action,
+      expectedCompanyRevision: props.baseCompanyRevision ?? null,
+    })
 
     if (
       existing.payloadFingerprint !== fingerprint ||

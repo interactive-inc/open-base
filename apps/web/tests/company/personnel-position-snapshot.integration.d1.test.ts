@@ -118,19 +118,13 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
   }
   expect(first).toMatchObject({ positionTitle: "Lead Coordinator" })
   expect(second).toMatchObject({ positionTitle: "Lead Coordinator" })
-  expect(
-    await new FingerprintPersonnelActionService().fingerprint(
-      f.people[0]!.employeeId,
-      first,
-      latest + 1,
-    ),
-  ).not.toBe(
-    await new FingerprintPersonnelActionService().fingerprint(
-      f.people[0]!.employeeId,
-      second,
-      latest + 1,
-    ),
-  )
+  const fingerprint = (action: typeof first) =>
+    new FingerprintPersonnelActionService().fingerprint({
+      employee: f.people[0]!.employeeId,
+      action,
+      expected: { company: latest + 1, employee: 0, organization: null },
+    })
+  expect(await fingerprint(first)).not.toBe(await fingerprint(second))
   if (first.kind !== "position_changed" || first.positionReference === undefined) {
     throw new Error("Position reference missing")
   }

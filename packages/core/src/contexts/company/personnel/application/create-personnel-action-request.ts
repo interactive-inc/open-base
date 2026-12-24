@@ -1,7 +1,7 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
+import { FingerprintPersonnelActionRequestService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action-request.service"
 import type { PersonnelActionRequestWorkflowAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-workflow.adapter"
 import type { AuthorizePersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/authorize-personnel-action-request.adapter"
 import type { FindCompletedPersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/find-completed-personnel-action-request.adapter"
@@ -282,11 +282,11 @@ export class CreatePersonnelActionRequest {
       return task
     }
 
-    const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
-      targetId ?? `prospective:${employeeCode}`,
+    const fingerprint = await new FingerprintPersonnelActionRequestService().fingerprint({
+      employeeId: targetId ?? `prospective:${employeeCode}`,
       action,
-      props.baseCompanyRevision,
-    )
+      expectedCompanyRevision: props.baseCompanyRevision ?? null,
+    })
 
     const audit = this.createAudit(
       props,

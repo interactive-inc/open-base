@@ -1,6 +1,7 @@
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { z } from "zod"
 
 const positionReferenceSchema = z.strictObject({
@@ -223,6 +224,32 @@ export class PersonnelActionInputValue {
   /** 履歴に反映する発令。訂正では置き換える発令を指す。 */
   get effective() {
     return this.action.kind === "corrected" ? this.action.replacementAction : this.action
+  }
+
+  /** 発令した人が指定した内容。役職は、確認した会社版から読んだ名前や版ではなく、指定された記号で表す。 */
+  get declared(): unknown {
+    return this.action.kind === "corrected"
+      ? {
+          ...this.action,
+          replacementAction: PersonnelActionInputValue.declare(this.action.replacementAction),
+        }
+      : PersonnelActionInputValue.declare(this.action)
+  }
+
+  private static declare(
+    action: Exclude<PersonnelActionInputValue["action"], { kind: "corrected" }>,
+  ): unknown {
+    if (
+      !("positionTitle" in action) ||
+      (action.positionReference === undefined && action.positionTitle !== null)
+    ) {
+      return action
+    }
+
+    return {
+      ...omitKeys(action, ["positionReference", "positionTitle"]),
+      positionCode: action.positionReference?.code ?? null,
+    }
   }
 
   /** 役職の根拠が、確認した会社版と発効日に一致しないときの失敗。根拠を持たない発令は確かめない。 */

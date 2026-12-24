@@ -109,11 +109,12 @@ export class HireEmployee {
       return role
     }
 
-    const payloadFingerprint = await new FingerprintPersonnelActionService().fingerprint(
-      `prospective:${props.action.employeeCode}`,
-      props.action,
-      props.expectedCompanyRevision,
-    )
+    // 組織の版は送られてこない。ここで読んだ今の版を入れると、再送が最初の結果と合わなくなる。
+    const payloadFingerprint = await new FingerprintPersonnelActionService().fingerprint({
+      employee: `prospective:${props.action.employeeCode}`,
+      action: props.action,
+      expected: { company: props.expectedCompanyRevision, employee: 0, organization: null },
+    })
 
     const replay = await this.findCompleted(props, method, payloadFingerprint)
 
@@ -146,7 +147,7 @@ export class HireEmployee {
       expectedCompanyRevision: props.expectedCompanyRevision,
       expectedEmployeeRevision: 0,
       expectedOrganizationRevision: lifecycleRevision,
-      expectedPayloadFingerprint: payloadFingerprint,
+      payloadFingerprint,
     })
 
     if (prepared instanceof CompanyOperationError) {

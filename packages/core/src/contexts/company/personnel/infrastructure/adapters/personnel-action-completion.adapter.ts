@@ -7,7 +7,6 @@ import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/w
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import { ProjectPersonnelActionService } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
-import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { WorkforceMemberValue } from "@open-base/core/company/organization/domain/values/workforce-member.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
@@ -273,7 +272,7 @@ export class PersonnelActionCompletionAdapter {
     expectedCompanyRevision?: number
     expectedEmployeeRevision: number
     expectedOrganizationRevision: number | null
-    expectedPayloadFingerprint: string
+    payloadFingerprint: string
   }): Promise<PreparedPersonnelActionCompletion | CompanyOperationError> {
     const employeeRevisionResult = PersonnelActionCompletionAdapter.revisionSchema.safeParse(
       command.expectedEmployeeRevision,
@@ -302,31 +301,12 @@ export class PersonnelActionCompletionAdapter {
       return new CompanyValidationError("対象従業員が一致しません", "personnel_action_invalid")
     }
 
-    const prospectiveKey =
-      command.input.kind === "hire" ? (`prospective:${command.input.employeeCode}` as const) : null
-
-    const fingerprintSubject = command.employeeId ?? prospectiveKey
-
-    if (fingerprintSubject === null) {
-      return new CompanyValidationError("対象従業員が一致しません", "personnel_action_invalid")
-    }
-
     const referenceError = new PersonnelActionInputValue({
       action: command.input,
     }).positionReferenceError(command.expectedCompanyRevision)
 
     if (referenceError !== null) {
       return referenceError
-    }
-
-    const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
-      fingerprintSubject,
-      command.input,
-      command.expectedCompanyRevision,
-    )
-
-    if (fingerprint !== command.expectedPayloadFingerprint) {
-      return new CompanyConflictError("申請内容の整合性を確認できません", "idempotency_conflict")
     }
 
     const operationId =
@@ -533,7 +513,7 @@ export class PersonnelActionCompletionAdapter {
       sourceApplicationId: command.sourceApplicationId,
       correctsActionId: command.input.kind === "corrected" ? command.input.correctsActionId : null,
       operationId,
-      payloadFingerprint: fingerprint,
+      payloadFingerprint: command.payloadFingerprint,
       summary: projected.summary,
     }
 

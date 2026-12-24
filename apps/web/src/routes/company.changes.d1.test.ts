@@ -165,6 +165,20 @@ test("原資料参照は正式revisionに残り、変更取得と再送判定に
   }
   expect(await repository.write(command)).toMatchObject({ kind: "applied" })
   expect(await repository.write(command)).toMatchObject({ kind: "applied", replayed: true })
+  // 読んだ時の会社版と操作者は比べない。版を読み直して送り直した同じ変更に、最初の結果を返す。
+  const reread = CompanyChangeValue.create({
+    ...props,
+    expectedRevision: 1,
+    actorAccountId: "b1a7c0de-2461-48cf-a05d-f13348222317",
+  })
+  if (reread instanceof Error) {
+    throw reread
+  }
+  expect(await repository.write(reread)).toEqual({
+    kind: "applied",
+    organizationRevision: 1,
+    replayed: true,
+  })
   const changedEvidence = CompanyChangeValue.create({
     ...props,
     evidenceReferences: [{ ...props.evidenceReferences[0]!, version: "2" }],

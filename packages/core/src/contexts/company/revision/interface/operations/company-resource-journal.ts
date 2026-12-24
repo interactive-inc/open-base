@@ -60,14 +60,11 @@ export class CompanyResourceJournal {
       return new Error("empty Company command")
     }
 
+    // 確かめた会社版と操作者は入れない。版を読み直して送り直した同じ変更にも、最初の結果を返せる。
     const canonical = CanonicalSystemJsonValue.create({
-      expectedRevision: change.expectedRevision,
-      actorAccountId: change.actorAccountId,
       reason: change.reason,
-      ...(change.evidenceReferences.length > 0
-        ? { evidenceReferences: change.evidenceReferences }
-        : {}),
-      ...(change.corrections.length > 0 ? { corrections: change.corrections } : {}),
+      evidence: change.evidenceReferences,
+      corrections: change.corrections,
       resources: change.resources.map((resource) => ({
         organizationId: resource.organizationId,
         type: resource.type,

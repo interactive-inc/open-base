@@ -1,3 +1,4 @@
+import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
@@ -37,15 +38,12 @@ import type { PersonnelActionInputValue } from "@open-base/core/company/personne
 
 type PersonnelActionInput = PersonnelActionInputValue["action"]
 
-const employeeId = WorkforceIdValue.restoreOpaque(
+const employeeId = WorkforceIdValue.restore(
   "employee",
   CompanyIdValue.derive("test-employee", "resource"),
 )
 const organizationId = CompanyOrganizationIdValue.DEFAULT
-const otherEmployeeId = WorkforceIdValue.restoreOpaque(
-  "employee",
-  "956ba876-937f-459d-b143-0e2f29d25f74",
-)
+const otherEmployeeId = WorkforceIdValue.restore("employee", "956ba876-937f-459d-b143-0e2f29d25f74")
 const actor = CompanyActorValue.restore({
   accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
   employeeId: otherEmployeeId,
@@ -192,6 +190,8 @@ async function fixture(companyActor = actor) {
       },
     },
   }
+  /** 確定した要求の版。同じキーの再送は、前に確かめた版のまま送る。 */
+  const confirmed = new Map<string, { employeeRevision: number; organizationRevision: number }>()
   return {
     database,
     write,
@@ -282,36 +282,33 @@ async function fixture(companyActor = actor) {
         database?: D1Database
       }> = {},
     ) => {
-      const employeeRevision = await database
-        .prepare("SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ?1")
-        .bind(employeeId)
-        .first<number>("revision")
-      const organizationRevision = await database
-        .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
-        .first<number>("revision")
-      if (employeeRevision === null || organizationRevision === null) {
-        throw new Error("missing lifecycle revision")
+      const revisions =
+        confirmed.get(key) ??
+        (await new ReadEmployeeLifecycle(lifecycleContext).loadRevisions(employeeId))
+      if (revisions instanceof Error) {
+        throw revisions
       }
       await interleave.afterObserved?.()
-      return createDirectPersonnelAction({
+      const result = await createDirectPersonnelAction({
         ...lifecycleContext,
         env: { ...lifecycleContext.env, DB: interleave.database ?? database },
       }).execute({
         authorizationAssertions: [],
         session: {
           accountId: new AccountIdValue({ value: actor.accountId }).value,
-          employeeId: WorkforceIdValue.restoreOpaque(
-            "employee",
-            "956ba876-937f-459d-b143-0e2f29d25f74",
-          ),
+          employeeId: WorkforceIdValue.restore("employee", "956ba876-937f-459d-b143-0e2f29d25f74"),
           hasPermission: (permission) => permission === "employee:lifecycle:apply",
         },
         employeeId,
         idempotencyKey: key,
-        expectedEmployeeRevision: employeeRevision,
-        expectedOrganizationRevision: organizationRevision,
+        expectedEmployeeRevision: revisions.employeeRevision,
+        expectedOrganizationRevision: revisions.organizationRevision,
         ...input,
       })
+      if (!(result instanceof Error)) {
+        confirmed.set(key, revisions)
+      }
+      return result
     },
     initialize: async () => {
       expect((await write(person, 0)).status).toBe(201)

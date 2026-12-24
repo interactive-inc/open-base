@@ -14,7 +14,6 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { CompanyResponsibilityResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-responsibility-resource-projection.adapter"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
 import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
-import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
@@ -1018,10 +1017,7 @@ test("申請の実行準備も人事担当の責務を正しい種類で終了�
     requestedByEmployeeId: f.employeeId,
     expectedEmployeeRevision: revisions.employeeRevision,
     expectedOrganizationRevision: revisions.organizationRevision,
-    expectedPayloadFingerprint: await new FingerprintPersonnelActionService().fingerprint(
-      f.employeeId,
-      input,
-    ),
+    payloadFingerprint: "0".repeat(64),
   })
   expect(prepared).not.toBeInstanceOf(Error)
   if (prepared instanceof Error) {

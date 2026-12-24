@@ -143,17 +143,20 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     (SELECT count(*) FROM company_employment_period_versions) AS employments,
     (SELECT count(*) FROM company_lifecycle_outbox_entries) AS outbox`)
       .first()
+  /** 確定した要求の版。同じキーの再送は、前に確かめた版のまま送る。 */
+  const confirmed = new Map<string, { employeeRevision: number; organizationRevision: number }>()
   const personnel = async (input: PersonnelActionInput, key: string, targetId = employeeId) => {
     const context = {
       ...base.context,
       env: base.context.env,
       var: { ...base.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
     }
-    const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(targetId)
+    const revisions =
+      confirmed.get(key) ?? (await new ReadEmployeeLifecycle(context).loadRevisions(targetId))
     if (revisions instanceof Error) {
       throw revisions
     }
-    return createDirectPersonnelAction(context).execute({
+    const result = await createDirectPersonnelAction(context).execute({
       authorizationAssertions: [],
       session: {
         accountId: new AccountIdValue({ value: base.creator.accountId }).value,
@@ -166,6 +169,10 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
       expectedOrganizationRevision: revisions.organizationRevision,
       ...input,
     })
+    if (!(result instanceof Error)) {
+      confirmed.set(key, revisions)
+    }
+    return result
   }
   const assignEmployeeCode = async (targetId = employeeId, code = "EMPLOYEE-001") => {
     const head = await base.database

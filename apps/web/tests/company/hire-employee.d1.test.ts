@@ -36,11 +36,11 @@ const action: Extract<PersonnelActionInput, { kind: "hire" }> = {
 /** 完了済みの登録だけを置いた最小のSystem・Company表で、再送の照合を検査する。 */
 async function createRegisteredContext() {
   const database = await createLocalD1Database({ schema: "" })
-  const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
-    "prospective:E900",
+  const fingerprint = await new FingerprintPersonnelActionService().fingerprint({
+    employee: "prospective:E900",
     action,
-    3,
-  )
+    expected: { company: 3, employee: 0, organization: null },
+  })
   await execSql(
     database,
     `CREATE TABLE system_iam_roles (id TEXT PRIMARY KEY, key TEXT, kind TEXT, resource_type TEXT,

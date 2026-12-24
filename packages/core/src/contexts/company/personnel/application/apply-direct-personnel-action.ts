@@ -202,11 +202,15 @@ export class ApplyDirectPersonnelAction {
       "authorizationAssertions",
     ])
 
-    const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
-      props.employeeId,
-      input,
-      props.expectedCompanyRevision,
-    )
+    const fingerprint = await new FingerprintPersonnelActionService().fingerprint({
+      employee: props.employeeId,
+      action: input,
+      expected: {
+        company: props.expectedCompanyRevision,
+        employee: props.expectedEmployeeRevision,
+        organization: props.expectedOrganizationRevision,
+      },
+    })
 
     const completed = await this.findCompleted(props, fingerprint)
 
@@ -224,7 +228,7 @@ export class ApplyDirectPersonnelAction {
       expectedCompanyRevision: props.expectedCompanyRevision,
       expectedEmployeeRevision: props.expectedEmployeeRevision,
       expectedOrganizationRevision: props.expectedOrganizationRevision,
-      expectedPayloadFingerprint: fingerprint,
+      payloadFingerprint: fingerprint,
     })
 
     if (prepared instanceof CompanyOperationError) {

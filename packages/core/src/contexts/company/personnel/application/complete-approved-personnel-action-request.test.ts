@@ -1,3 +1,4 @@
+import { FingerprintPersonnelActionRequestService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action-request.service"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import {
   CompanyConflictError,
@@ -38,7 +39,11 @@ const request: PersonnelActionRequestRecord = {
   targetDepartmentCode: null,
   kind: input.kind,
   action: input,
-  payloadFingerprint: "fingerprint",
+  payloadFingerprint: await new FingerprintPersonnelActionRequestService().fingerprint({
+    employeeId,
+    action: input,
+    expectedCompanyRevision: null,
+  }),
   requestedByEmployeeId: employeeId,
   requestedByEmployeeCode: "E001",
   requestedByEmployeeName: "Example Person",
@@ -133,6 +138,13 @@ test("読めない申請、承認前の申請、取り下げた申請は実行�
       code: "already_decided",
     })
   }
+})
+
+test("申請の行に残した指紋が申請の内容と合わなければ、実行しない", async () => {
+  expect(await complete({ request: { ...request, payloadFingerprint: "other" } })).toMatchObject({
+    constructor: CompanyConflictError,
+    code: "idempotency_conflict",
+  })
 })
 
 test("反映済みの申請は同じ発令を返し、未反映なら発令を確定する", async () => {
