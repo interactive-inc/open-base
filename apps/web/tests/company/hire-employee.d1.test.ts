@@ -228,3 +228,17 @@ test("上限の254文字のメールアドレスで登録でき、主体の名�
       .first<number>("total"),
   ).toBe(1)
 })
+
+test("権限を付与できるロールは登録と同時に渡せず、ほかのロールは渡せる", async () => {
+  const api = await createRegistrationApi()
+  const registrations = () =>
+    api.db
+      .prepare("SELECT count(*) AS total FROM company_employees WHERE employee_code = 'E900'")
+      .first<number>("total")
+  const refused = await api.register({ role: "root" })
+
+  expect([refused.status, await refused.json()]).toMatchObject([403, { code: "forbidden" }])
+  expect(await registrations()).toBe(0)
+  expect((await api.register({ role: "hr" })).status).toBe(201)
+  expect(await registrations()).toBe(1)
+})

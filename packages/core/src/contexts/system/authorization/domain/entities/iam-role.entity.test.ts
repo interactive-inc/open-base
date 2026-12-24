@@ -50,6 +50,15 @@ describe("IamRoleEntity", () => {
     )
   })
 
+  test("ロールを割り当てられるのは、権限の設定かシステム管理の権限を含むロールだけ", () => {
+    const canGrant = (permissionKeys: ReadonlyArray<string>) =>
+      requireRole(roleProps({ permissionKeys })).canGrantRoles
+
+    expect(canGrant(["iam:write"])).toBe(true)
+    expect(canGrant(["system:admin"])).toBe(true)
+    expect(canGrant(["account:manage", "iam:read"])).toBe(false)
+  })
+
   test("Roleが宣言したresource typeにだけbindingできる", () => {
     const global = requireRole(roleProps())
     const scoped = requireRole(roleProps({ resourceType: "example:resource" }))

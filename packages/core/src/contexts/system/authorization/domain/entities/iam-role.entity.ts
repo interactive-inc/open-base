@@ -85,6 +85,11 @@ export class IamRoleEntity {
     return new Date(this.#updatedAtEpochMilliseconds)
   }
 
+  /** このロールを持つ人が、自分やほかの人にロールを割り当てられるか。 */
+  get canGrantRoles(): boolean {
+    return this.permissionKeys.includes("iam:write") || this.permissionKeys.includes("system:admin")
+  }
+
   acceptsBindingResource(resourceType: string | null): boolean {
     return this.resourceType === resourceType
   }

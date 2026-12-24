@@ -74,12 +74,13 @@ export class SystemAccountProvisioning {
     }
   }
 
+  /** 登録と同時に割り当てられるか。ロールを割り当てられるロールは、登録と一度には渡さない。 */
   async canGrantInitialRole(
     actorAccountId: AccountIdValue["value"],
     role: IamRoleEntity,
     now: Date,
   ): Promise<boolean | Error> {
-    if (role.resourceType !== null) {
+    if (role.resourceType !== null || role.canGrantRoles) {
       return false
     }
 

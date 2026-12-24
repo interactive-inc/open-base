@@ -253,7 +253,7 @@ export class HireEmployee {
     return props.signInMethod
   }
 
-  /** 登録者が持つ権限の範囲で割り当てられるロールを返す。 */
+  /** 登録者が持つ権限の範囲にあり、ほかの人へ権限を付与できないロールを返す。 */
   private async readGrantableRole(props: Props) {
     const role = await this.deps.registration.findRole(`company:${props.roleKey}`)
 
@@ -265,9 +265,16 @@ export class HireEmployee {
       return new ValidationError("Roleが見つかりません", "role_unavailable")
     }
 
-    return role.permissionKeys.every((permission) => props.session.hasPermission(permission))
-      ? role
-      : new ForbiddenError("保持していない権限を含むRoleは割り当てられません", "forbidden")
+    if (!role.permissionKeys.every((permission) => props.session.hasPermission(permission))) {
+      return new ForbiddenError("保持していない権限を含むRoleは割り当てられません", "forbidden")
+    }
+
+    return role.canGrantRoles
+      ? new ForbiddenError(
+          "権限を付与できるRoleは登録と同時に割り当てられません。登録した後に割り当ててください",
+          "forbidden",
+        )
+      : role
   }
 
   private async hashPassword(props: Props): Promise<string | ApplicationError> {
