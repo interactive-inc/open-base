@@ -273,6 +273,130 @@ test("保存の直前に別の人が同じ段階を承認しても、入口が�
   expect(await f.status()).toEqual([["approved"]])
 })
 
+/** 三人が揃うと過半数で決まる合議の後に、名指しの一人が判断する申請を出す。 */
+async function setupCommittee() {
+  const { call, db, fixture } = await employedApiFixture(
+    "/",
+    "health",
+    ["application:read:all", "application_template:manage"],
+    0,
+  )
+  const nameFinalApprover = async (employeeCode: string) => {
+    const found = await new RevisionFixture({ database: db }).findMany({
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
+      types: ["employee"],
+      ids: [fixture.people[1]!.employeeId],
+    })
+    if (!found.ok) {
+      throw found.cause
+    }
+    const employee = found.resources[0]!
+    await fixture.write([
+      {
+        organizationId: employee.organizationId,
+        type: employee.type,
+        id: employee.id,
+        state: employee.state,
+        effectiveFrom: employee.effectiveFrom,
+        effectiveTo: employee.effectiveTo,
+        revision: employee.revision + 1,
+        attributes: { ...employee.attributes, employeeCode },
+      },
+    ])
+  }
+  await nameFinalApprover("FINAL")
+  const body = fixture.resources.find((resource) => resource.type === "collective-body")!
+  await fixture.write([
+    { ...body, revision: 2, attributes: { ...body.attributes, quorumValue: 3 } },
+  ])
+  const templates = "company/application-templates"
+  const saved = [
+    await call(templates, {
+      code: "committee.review",
+      name: "Review",
+      category: "review",
+      schema_json: { fields: [{ id: "amount", type: "number", required: true }] },
+    }),
+    await call(
+      `${templates}/committee.review/workflow`,
+      {
+        version: 1,
+        expected_revision: 0,
+        steps: [
+          {
+            key: "committee",
+            name: "Committee",
+            approvers: [],
+            governance_authority: fixture.step.governance_authority,
+          },
+          {
+            key: "final",
+            name: "Final",
+            approvers: [{ type: "employee", employee_code: "FINAL" }],
+          },
+        ],
+      },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {},
+      "PUT",
+    ),
+  ]
+  expect(saved.map((response) => response.status)).toEqual([201, 200])
+  const submitted = await call("company/application-requests", {
+    template_code: "committee.review",
+    payload: { amount: 500 },
+  })
+  expect(submitted.status).toBe(201)
+  const application = z
+    .object({ id: z.number(), decision_target: z.unknown() })
+    .parse(await submitted.json())
+  const decide = (person: number, action: "approve" | "reject") =>
+    call(
+      `company/application-requests/${application.id}/${action}`,
+      { decision_target: application.decision_target, comment: "Reviewed" },
+      undefined,
+      undefined,
+      undefined,
+      fixture.people[person]!,
+    )
+  const steps = async () =>
+    (await db.prepare("SELECT task_key, outcome FROM system_decision_tasks ORDER BY rowid").all())
+      .results
+  return { decide, steps, nameFinalApprover }
+}
+
+test("合議の最後の反対票で段階が承認に決まっても、次の段階を飛ばさない", async () => {
+  const f = await setupCommittee()
+  await f.decide(1, "approve")
+  await f.decide(2, "approve")
+
+  const decided = await f.decide(3, "reject")
+
+  expect(decided.status).toBe(200)
+  expect(await decided.json()).toMatchObject({ status: "pending" })
+  expect(await f.steps()).toEqual([
+    { task_key: "committee", outcome: "approved" },
+    { task_key: "final", outcome: null },
+  ])
+})
+
+test("合議の最後の反対票で段階が承認に決まるときに、次の判断者が居なければ何も残さずに断る", async () => {
+  const f = await setupCommittee()
+  await f.decide(1, "approve")
+  await f.decide(2, "approve")
+  await f.nameFinalApprover("RENAMED")
+
+  const decided = await f.decide(3, "reject")
+
+  expect(decided.status).toBe(422)
+  expect(await decided.text()).toContain("workflow_unresolvable")
+  expect(await f.steps()).toEqual([{ task_key: "committee", outcome: null }])
+})
+
 test("判断者を付け替えた消去の申請は、承認の後に実行まで進む", async () => {
   const f = await setupReassigned("privacy_erasure")
 

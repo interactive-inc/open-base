@@ -297,28 +297,31 @@ export async function decideSystemApplication(
   if (systemAction === "return" && decisionTask.returnPolicy === "forbidden") {
     return new ForbiddenError("this decision cannot be returned", "forbidden")
   }
-  if (systemAction === "approve" && applicant === null) {
-    return new ConflictError("application owner is no longer an employee", "applicant_inactive")
-  }
+  // 全員の反対でなければ却下にならない段階では、反対票でも承認に決まることがあるので、次の段階を用意しておく。
+  const resolved =
+    systemAction === "return" ||
+    (systemAction === "reject" && decisionTask.negativeDecisionRule === "any-reject")
+      ? null
+      : applicant === null
+        ? new ConflictError("application owner is no longer an employee", "applicant_inactive")
+        : await new ResolveCompanyProcedureTask(c).resolveCompanyProcedureTask({
+            policy,
+            payload: payload.value,
+            applicant: toProcedureApplicant(applicant),
+            activatedAt: input.decidedAt,
+            afterTaskKey: proposal.currentTaskKey,
+            authoritySubjectEmployeeId,
+            targetDepartmentCode,
+            excludedEmployeeIds,
+          })
   const next =
-    systemAction === "approve" && applicant !== null
-      ? await new ResolveCompanyProcedureTask(c).resolveCompanyProcedureTask({
-          policy,
-          payload: payload.value,
-          applicant: toProcedureApplicant(applicant),
-          activatedAt: input.decidedAt,
-          afterTaskKey: proposal.currentTaskKey,
-          authoritySubjectEmployeeId,
-          targetDepartmentCode,
-          excludedEmployeeIds,
+    resolved instanceof Error && !(resolved instanceof ConflictError)
+      ? new UnprocessableError("next workflow step cannot be resolved", "workflow_unresolvable", {
+          cause: resolved,
         })
-      : null
-  if (next instanceof Error) {
-    return new UnprocessableError(
-      "next workflow step cannot be resolved",
-      "workflow_unresolvable",
-      { cause: next },
-    )
+      : resolved
+  if (systemAction === "approve" && next instanceof Error) {
+    return next
   }
   let decisionEffects: ReadonlyArray<D1PreparedStatement> = []
   if (
@@ -354,9 +357,12 @@ export async function decideSystemApplication(
     action: systemAction,
     comment: input.comment,
     decidedAt: input.decidedAt,
-    nextTask: next === null ? null : next.task,
+    nextTask: next === null || next instanceof Error ? next : next.task,
   })
   if (decided instanceof Error) {
+    if (next instanceof Error && decided.reason === "next_task_unresolved") {
+      return next
+    }
     return ["invalid_transition", "duplicate_attestation", "ineligible_decider"].includes(
       decided.reason,
     )
@@ -364,7 +370,7 @@ export async function decideSystemApplication(
       : new UnexpectedError("invalid System decision", { cause: decided })
   }
   const saved = await new SaveWorkflowCase(c).execute({
-    before: [authorityGuard, ...(next?.guards ?? [])],
+    before: [authorityGuard, ...(next === null || next instanceof Error ? [] : next.guards)],
     statements: decided.statements,
     after: decisionEffects,
   })
