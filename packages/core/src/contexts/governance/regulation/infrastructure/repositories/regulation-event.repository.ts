@@ -10,6 +10,7 @@ import { RegulationEventEntity } from "@open-base/core/governance/regulation/dom
 import { RegulationRenewalAdapter } from "@open-base/core/governance/regulation/infrastructure/adapters/regulation-renewal.adapter"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 
 const columns = {
   id: events.id,
@@ -166,7 +167,7 @@ export class RegulationEventRepository {
         ...this.c.var.revisions.access.guards,
         unchanged,
         insert,
-        ...notification,
+        ...notification.map((statement) => toD1Statement(this.c.env.DB, statement)),
         ...this.c.var.revisions.access.audit({
           targetType: "regulation_event",
           targetId: event.regulation_id,
@@ -177,6 +178,12 @@ export class RegulationEventRepository {
 
       return event
     } catch (error) {
+      if (isAbortedByGuard(error, "recipient_not_found")) {
+        return new ConflictError("regulation_renewal_owner_unavailable", undefined, {
+          cause: error,
+        })
+      }
+
       if (
         error instanceof Error &&
         /malformed JSON|regulation_event_rejected|constraint/i.test(error.message)

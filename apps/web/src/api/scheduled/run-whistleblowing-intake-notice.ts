@@ -1,7 +1,8 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import type { Bindings } from "@/bindings"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
-import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { PrepareSystemNotification } from "@open-base/core/system/notification/interface/operations/prepare-system-notification"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
@@ -88,6 +89,7 @@ export async function runScheduledWhistleblowingIntakeNotice(
   }
   const accounts = new Map(links.map((link) => [String(link.employeeId), String(link.accountId)]))
   const intake = new WhistleblowingIntakeNoticeAdapter(context)
+  const notification = new PrepareSystemNotification(context)
   const published: string[] = []
   let failure: Error | null = null
   for (const designation of designations) {
@@ -104,27 +106,21 @@ export async function runScheduledWhistleblowingIntakeNotice(
     if (dates.length === 0) {
       continue
     }
-    const publicationBatch = new SystemNotificationPublicationBatch(context)
-    const statements = publicationBatch.execute({
-      inputs: dates.map((date) => ({
-        message: {
-          id: crypto.randomUUID(),
-          ...WHISTLEBLOWING_INTAKE_NOTICE,
-          source: null,
-          action: null,
-          resourceScope: null,
-          priority: "normal" as const,
-          publicationKey: `whistleblowing:intake:${date}:${accountId}`,
-          createdAt: now,
-        },
-        deliveries: [{ id: crypto.randomUUID(), recipientAccountId: accountId, deliveredAt: now }],
-      })),
-    })
-    if (statements instanceof Error) {
-      return statements
-    }
     try {
-      await db.batch([...statements])
+      await db.batch(
+        dates.flatMap((date) => {
+          const statements = notification.execute({
+            ...WHISTLEBLOWING_INTAKE_NOTICE,
+            recipientAccountIds: [accountId],
+            publicationKey: `whistleblowing:intake:${date}:${accountId}`,
+            createdAt: now,
+          })
+          if (statements instanceof Error) {
+            throw statements
+          }
+          return statements.map((statement) => toD1Statement(db, statement))
+        }),
+      )
       published.push(accountId)
     } catch (error) {
       failure = error instanceof Error ? error : new Error("whistleblowing notice failed")

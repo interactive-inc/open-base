@@ -1,20 +1,21 @@
 /** /system/notifications */
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import {
   SystemForbiddenError,
   SystemNotificationInvalidError,
   SystemNotificationRecipientNotFoundError,
   SystemNotificationUnavailableError,
 } from "@/api/http/system/errors"
+import { MarkAllSystemNotificationsRead } from "@open-base/core/system/notification/application/mark-all-system-notifications-read"
 import { PublishSystemNotification } from "@open-base/core/system/notification/application/publish-system-notification"
 import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
+import { AuthorizeNotificationSender } from "@/api/http/notifications/authorize-notification-sender"
 import { notificationKindInputSchema } from "@/api/http/notifications/notification-kind-input"
 import { notificationReferenceInputSchema } from "@/api/http/notifications/notification-reference-input"
-import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notification-delivery-batch.value"
-import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
-import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
-import { SystemActiveAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-active-account.adapter"
-import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
+import { toNotificationResponse } from "@/api/http/notifications/to-notification-response"
+import { NotificationDeliveryRepository } from "@open-base/core/system/notification/infrastructure/repositories/notification-delivery.repository"
+import { NotificationInbox } from "@open-base/core/system/notification/interface/queries/notification-inbox"
+import { NotificationMessageRepository } from "@open-base/core/system/notification/infrastructure/repositories/notification-message.repository"
+import { NotFoundError, ForbiddenError, ValidationError } from "@open-base/core/lib/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
@@ -33,8 +34,7 @@ export const GET = systemFactory.createHandlers(
   ),
   async (context) => {
     const query = context.req.valid("query")
-    const systemNotificationRepository = new SystemNotificationRepository(context)
-    const page = await systemNotificationRepository.findMany({
+    const page = await new NotificationInbox(context).list({
       recipientAccountId: context.var.userId,
       read: query.read === undefined ? null : query.read === "true",
       limit: query.limit,
@@ -46,20 +46,7 @@ export const GET = systemFactory.createHandlers(
 
     return context.json(
       {
-        notifications: page.items.map(({ delivery, message }) => ({
-          id: delivery.id,
-          message_id: message.id,
-          kind: message.kind,
-          title: message.title,
-          body: message.body,
-          source:
-            message.source === null ? null : { type: message.source.type, id: message.source.id },
-          action: message.action,
-          resource_scope: message.resourceScope,
-          priority: message.priority,
-          delivered_at: delivery.deliveredAt.toISOString(),
-          read_at: delivery.readAt?.toISOString() ?? null,
-        })),
+        notifications: page.items.map(toNotificationResponse),
         total: page.total,
         limit: query.limit,
         offset: query.offset,
@@ -78,7 +65,7 @@ export const POST = systemFactory.createHandlers(
       recipient_account_ids: z.array(z.string().min(1).max(255)).min(1).max(100),
       kind: notificationKindInputSchema,
       title: z.string().min(1).max(200),
-      body: z.string().min(1).max(10_000).nullable().default(null),
+      body: z.string().min(1).max(20_000).nullable().default(null),
       source: notificationReferenceInputSchema.nullable().default(null),
       action: notificationReferenceInputSchema.nullable().default(null),
       resource_scope: notificationReferenceInputSchema.nullable().default(null),
@@ -86,31 +73,26 @@ export const POST = systemFactory.createHandlers(
     }),
   ),
   async (context) => {
-    if (
-      !context.var.permissions.has("system:admin") &&
-      !context.var.permissions.has(SystemFeaturePermission.NOTIFICATION_SEND.key)
-    ) {
-      throw new SystemForbiddenError()
-    }
     const now = context.var.now()
     if (!Number.isSafeInteger(now.getTime())) {
       throw new SystemNotificationUnavailableError()
     }
-    const body = context.req.valid("json")
-    const recipientAccountIds = body.recipient_account_ids
-    if (!recipientAccountIds.every((accountId) => AccountIdValue.isValid(accountId))) {
-      throw new SystemNotificationRecipientNotFoundError()
+    const authorizeSender = new AuthorizeNotificationSender(context)
+    const sender = await authorizeSender.execute({
+      authentication: context.var.bearerReadAuthentication,
+      permissions: ["system:admin", SystemFeaturePermission.NOTIFICATION_SEND.key],
+    })
+    if (sender instanceof ForbiddenError) {
+      throw new SystemForbiddenError()
     }
-    const systemActiveAccountAdapter = new SystemActiveAccountAdapter(context)
-    const recipientsAreActive = await systemActiveAccountAdapter.containsAll(recipientAccountIds)
-    if (recipientsAreActive instanceof Error) {
+    if (sender instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }
-    if (!recipientsAreActive) {
-      throw new SystemNotificationRecipientNotFoundError()
-    }
-    const message = NotificationMessageEntity.create({
-      id: crypto.randomUUID(),
+    const body = context.req.valid("json")
+    const messageRepository = new NotificationMessageRepository(sender)
+    const publish = new PublishSystemNotification(sender, { messageRepository })
+    const published = await publish.execute({
+      recipientAccountIds: body.recipient_account_ids,
       kind: body.kind,
       title: body.title,
       body: body.body,
@@ -118,49 +100,23 @@ export const POST = systemFactory.createHandlers(
       action: body.action,
       resourceScope: body.resource_scope,
       priority: body.priority,
+      sender: { accountId: context.var.userId, label: null },
       createdAt: now,
     })
-    if (message instanceof Error) {
+    if (published instanceof ValidationError) {
       throw new SystemNotificationInvalidError()
     }
-    const deliveries = recipientAccountIds.map((recipientAccountId) =>
-      NotificationDeliveryEntity.create({
-        id: crypto.randomUUID(),
-        messageId: message.id,
-        recipientAccountId,
-        deliveredAt: now,
-        readAt: null,
-        dismissedAt: null,
-      }),
-    )
-    const invalidDelivery = deliveries.find((delivery) => delivery instanceof Error)
-    if (invalidDelivery instanceof Error) {
-      throw new SystemNotificationInvalidError()
+    if (published instanceof NotFoundError) {
+      throw new SystemNotificationRecipientNotFoundError()
     }
-    const deliveryBatch = NotificationDeliveryBatchValue.create(deliveries)
-    if (deliveryBatch instanceof Error) {
-      throw new SystemNotificationInvalidError()
-    }
-
-    const notificationRepository = new SystemNotificationRepository(context)
-    const publishSystemNotification = new PublishSystemNotification(context, {
-      notificationRepository,
-    })
-    const publication = await publishSystemNotification.execute({
-      message,
-      deliveries: deliveryBatch,
-    })
-    if (publication instanceof Error) {
+    if (published instanceof Error) {
       throw new SystemNotificationUnavailableError()
-    }
-    if (publication.kind === "rejected") {
-      throw new SystemNotificationInvalidError()
     }
 
     return context.json(
       {
-        message_id: message.id,
-        delivery_ids: deliveryBatch.deliveries.map((delivery) => delivery.id),
+        message_id: published.id,
+        delivery_ids: published.recipients.map((recipient) => recipient.id),
       },
       201,
     )
@@ -176,11 +132,12 @@ export const PATCH = systemFactory.createHandlers(
     if (!Number.isSafeInteger(readAt.getTime())) {
       throw new SystemNotificationUnavailableError()
     }
-    const systemNotificationRepository = new SystemNotificationRepository(context)
-    const markedCount = await systemNotificationRepository.markAllDeliveriesRead(
-      context.var.userId,
+    const deliveryRepository = new NotificationDeliveryRepository(context)
+    const markAllRead = new MarkAllSystemNotificationsRead(context, { deliveryRepository })
+    const markedCount = await markAllRead.execute({
+      recipientAccountId: context.var.userId,
       readAt,
-    )
+    })
     if (markedCount instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }

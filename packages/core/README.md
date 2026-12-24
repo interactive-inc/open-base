@@ -84,7 +84,7 @@ wranglerはDBごとに一つの `migrations_dir` しか読まない。アプリ�
 - 権限と在籍は、入口が先に確かめ、同じ条件を `guards` の文でも渡す。`guards` は読み書きと同じバッチに並び、条件が外れるとバッチごと止まる。D1の誤りは文しか持たないので、止める文は `SELECT CASE WHEN <条件> THEN 1 ELSE json_extract('{}', '<理由>') END` の形にし、理由の名前を誤りの文に残す。`batchGuard` の文は業務の検査と同じ誤り（`malformed JSON`）になり、理由を読めないので、利用側が作る `guards` には使わない。Coreが返す照合の文には、会社の資格の照合（`CompanyAuthoritySnapshotGuard`）のように理由の名前を持たないものがある。`c.var.revisions` の操作は、`guards` が止めた誤りをそのまま投げる。自分でバッチを組む Repository は、返す失敗の `cause` に残すことがある。利用側は、この二か所から理由を読む処理を一つ持つ。
 - `createContext` には、Workerの束縛（`env.DB`）か、`withSession` が返すsessionを渡す。Coreが使う操作は `prepare` と `batch` だけにしてある（`lib/d1/d1-connection` の `D1Connection`）。利用側の問い合わせがsessionを使うなら、同じsessionを渡す。別の接続で書いた変更は、そのsessionの次の読み取りに見えないことがある。
 - 別のcontextへは各contextの `interface` が公開する操作を使う。
-- 書込みは各所有者が返すD1の文を一つの `db.batch` に並べて原子的に実行する。理由は `.docs/decisions/005-drizzle-built-d1-statements.md` にある。
+- 書込みは各所有者が返す文を一つの `db.batch` に並べて原子的に実行する。`BatchStatement` で返る文（会社の台帳と通知）は、D1のバッチに並べる前に `toD1Statement` で変える。止まった理由は `isAbortedByGuard(error, "<理由>")` で見分ける。この形にした訳は `.docs/decisions/005-drizzle-built-d1-statements.md` にある。
 
 ### ソースを写して使う
 

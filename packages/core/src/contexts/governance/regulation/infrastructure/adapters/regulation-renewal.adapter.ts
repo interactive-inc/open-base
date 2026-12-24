@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
-import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
+import { PrepareSystemNotification } from "@open-base/core/system/notification/interface/operations/prepare-system-notification"
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 
 export class RegulationRenewalAdapter {
@@ -34,35 +34,14 @@ export class RegulationRenewalAdapter {
       now: Date
     }>,
   ) {
-    const batch = new SystemNotificationPublicationBatch(this.c)
-
-    const statements = batch.execute({
-      inputs: [
-        {
-          message: {
-            id: this.c.var.uuid(),
-            kind: "regulation:renewal_reminded",
-            // 規程の題名は改行やタブを含めるが、通知の題名は制御文字を受け付けない。
-            title: input.title.replace(/\p{Cc}+/gu, " "),
-            body: null,
-            source: { type: "governance:regulation", id: input.regulationId },
-            action: null,
-            resourceScope: null,
-            priority: "normal",
-            publicationKey: `regulation:${input.regulationId}:reminder:${input.eventId}`,
-            createdAt: input.now,
-          },
-          deliveries: [
-            {
-              id: this.c.var.uuid(),
-              recipientAccountId: input.accountId,
-              deliveredAt: input.now,
-            },
-          ],
-        },
-      ],
+    return new PrepareSystemNotification(this.c).execute({
+      recipientAccountIds: [input.accountId],
+      kind: "regulation:renewal_reminded",
+      // 規程の題名は改行やタブを含めるが、通知の題名は制御文字を受け付けない。
+      title: input.title.replace(/\p{Cc}+/gu, " "),
+      source: { type: "governance:regulation", id: input.regulationId },
+      publicationKey: `regulation:${input.regulationId}:reminder:${input.eventId}`,
+      createdAt: input.now,
     })
-
-    return statements
   }
 }

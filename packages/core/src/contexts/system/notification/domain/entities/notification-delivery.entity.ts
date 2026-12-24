@@ -1,138 +1,66 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { InvalidNotificationDeliveryError } from "@open-base/core/system/notification/domain/errors"
-import { z } from "zod"
+import { ConflictError } from "@open-base/core/lib/errors"
 
-const propsSchema = z
-  .object({
-    id: z.uuid(),
-    messageId: z.uuid(),
-    recipientAccountId: z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)),
-    deliveredAt: z.date(),
-    readAt: z.date().nullable(),
-    dismissedAt: z.date().nullable(),
-  })
-  .strict()
+type Props = Readonly<{
+  id: string
+  recipientAccountId: string
+  deliveredAt: Date
+  readAt: Date | null
+  dismissedAt: Date | null
+}>
 
-type Props = z.output<typeof propsSchema>
-
-/** concreteなAccount宛ての配信と単調な既読・非表示状態だけを所有するSystem receipt。 */
+/** 一つの宛先へ届けた通知。既読と非表示は一度だけ付き、外さない。 */
 export class NotificationDeliveryEntity {
   readonly id: Props["id"]
-  readonly messageId: Props["messageId"]
-  readonly recipientAccountId: AccountIdValue["value"]
-  readonly #deliveredAtEpochMilliseconds: number
-  readonly #readAtEpochMilliseconds: number | null
-  readonly #dismissedAtEpochMilliseconds: number | null
+  readonly recipientAccountId: Props["recipientAccountId"]
+  readonly deliveredAt: Props["deliveredAt"]
+  readonly readAt: Props["readAt"]
+  readonly dismissedAt: Props["dismissedAt"]
 
-  private constructor(props: Props) {
+  constructor(props: Props) {
     this.id = props.id
-    this.messageId = props.messageId
     this.recipientAccountId = props.recipientAccountId
-    this.#deliveredAtEpochMilliseconds = props.deliveredAt.getTime()
-    this.#readAtEpochMilliseconds = props.readAt?.getTime() ?? null
-    this.#dismissedAtEpochMilliseconds = props.dismissedAt?.getTime() ?? null
+    this.deliveredAt = props.deliveredAt
+    this.readAt = props.readAt
+    this.dismissedAt = props.dismissedAt
     Object.freeze(this)
   }
 
-  static create(input: unknown): NotificationDeliveryEntity | InvalidNotificationDeliveryError {
-    const parsed = propsSchema.safeParse(input)
-
-    if (!parsed.success) {
-      return new InvalidNotificationDeliveryError("invalid_shape", parsed.error)
-    }
-
-    if (
-      parsed.data.readAt !== null &&
-      parsed.data.readAt.getTime() < parsed.data.deliveredAt.getTime()
-    ) {
-      return new InvalidNotificationDeliveryError("read_before_delivery")
-    }
-
-    if (
-      parsed.data.dismissedAt !== null &&
-      parsed.data.dismissedAt.getTime() < parsed.data.deliveredAt.getTime()
-    ) {
-      return new InvalidNotificationDeliveryError("dismiss_before_delivery")
-    }
-
-    return new NotificationDeliveryEntity(parsed.data)
-  }
-
-  get deliveredAt(): Date {
-    return new Date(this.#deliveredAtEpochMilliseconds)
-  }
-
-  get readAt(): Date | null {
-    return this.#readAtEpochMilliseconds === null ? null : new Date(this.#readAtEpochMilliseconds)
-  }
-
-  get isRead(): boolean {
-    return this.#readAtEpochMilliseconds !== null
-  }
-
-  get dismissedAt(): Date | null {
-    return this.#dismissedAtEpochMilliseconds === null
-      ? null
-      : new Date(this.#dismissedAtEpochMilliseconds)
-  }
-
-  get isDismissed(): boolean {
-    return this.#dismissedAtEpochMilliseconds !== null
-  }
-
-  markRead(at: unknown): NotificationDeliveryEntity | InvalidNotificationDeliveryError {
-    const parsedAt = z.date().safeParse(at)
-
-    if (!parsedAt.success) {
-      return new InvalidNotificationDeliveryError("invalid_shape", parsedAt.error)
-    }
-
-    const atEpochMilliseconds = parsedAt.data.getTime()
-
-    if (this.isDismissed) {
-      return new InvalidNotificationDeliveryError("dismissed")
-    }
-
-    if (
-      this.#readAtEpochMilliseconds !== null &&
-      atEpochMilliseconds < this.#readAtEpochMilliseconds
-    ) {
-      return new InvalidNotificationDeliveryError("transition_before_last_update")
-    }
-
-    if (this.#readAtEpochMilliseconds !== null) {
+  /** 既読にする。既読なら、時計のずれによらず最初に読んだ時刻のまま返す。 */
+  read(at: Date): NotificationDeliveryEntity | ConflictError {
+    if (this.readAt !== null) {
       return this
     }
 
-    return NotificationDeliveryEntity.create({ ...this.toProps(), readAt: parsedAt.data })
+    if (at < this.deliveredAt) {
+      return new ConflictError("notification_not_delivered")
+    }
+
+    return this.with(at, this.dismissedAt)
   }
 
-  dismiss(at: unknown): NotificationDeliveryEntity | InvalidNotificationDeliveryError {
-    const parsedAt = z.date().safeParse(at)
-
-    if (!parsedAt.success) {
-      return new InvalidNotificationDeliveryError("invalid_shape", parsedAt.error)
+  /** 受信箱から消す。届いた時刻より前の時計では消せない。 */
+  dismiss(at: Date): NotificationDeliveryEntity | ConflictError {
+    if (at < this.deliveredAt) {
+      return new ConflictError("notification_not_delivered")
     }
 
-    if (this.isDismissed) {
-      return this
-    }
-
-    if (parsedAt.data.getTime() < this.#deliveredAtEpochMilliseconds) {
-      return new InvalidNotificationDeliveryError("dismiss_before_delivery")
-    }
-
-    return NotificationDeliveryEntity.create({ ...this.toProps(), dismissedAt: parsedAt.data })
+    return this.with(this.readAt, at)
   }
 
-  private toProps(): Props {
-    return {
+  /** 保存されている配信に、この変更が残っているか。既読は先に付いた時刻を残すので、付いていれば残ったとみなす。 */
+  isSavedAs(saved: Pick<Props, "readAt" | "dismissedAt">): boolean {
+    return this.dismissedAt === null
+      ? saved.readAt !== null && saved.dismissedAt === null
+      : saved.dismissedAt?.getTime() === this.dismissedAt.getTime()
+  }
+
+  private with(readAt: Date | null, dismissedAt: Date | null): NotificationDeliveryEntity {
+    return new NotificationDeliveryEntity({
       id: this.id,
-      messageId: this.messageId,
       recipientAccountId: this.recipientAccountId,
       deliveredAt: this.deliveredAt,
-      readAt: this.readAt,
-      dismissedAt: this.dismissedAt,
-    }
+      readAt,
+      dismissedAt,
+    })
   }
 }

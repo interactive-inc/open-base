@@ -6,7 +6,10 @@ import {
 } from "@/api/http/system/errors"
 import { DismissSystemNotification } from "@open-base/core/system/notification/application/dismiss-system-notification"
 import { MarkSystemNotificationRead } from "@open-base/core/system/notification/application/mark-system-notification-read"
-import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
+import { NotificationDeliveryRepository } from "@open-base/core/system/notification/infrastructure/repositories/notification-delivery.repository"
+import { NotificationInbox } from "@open-base/core/system/notification/interface/queries/notification-inbox"
+import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { toNotificationResponse } from "@/api/http/notifications/to-notification-response"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { zValidator } from "@hono/zod-validator"
@@ -17,12 +20,10 @@ export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("param", z.object({ notification: z.string().min(1).max(255) })),
   async (context) => {
-    const deliveryId = context.req.valid("param").notification
-    const systemNotificationRepository = new SystemNotificationRepository(context)
-    const notification = await systemNotificationRepository.findByDeliveryIdForAccount(
-      deliveryId,
-      context.var.userId,
-    )
+    const notification = await new NotificationInbox(context).find({
+      deliveryId: context.req.valid("param").notification,
+      recipientAccountId: context.var.userId,
+    })
     if (notification instanceof Error) {
       throw new SystemNotificationUnavailableError()
     }
@@ -30,28 +31,7 @@ export const GET = systemFactory.createHandlers(
       throw new SystemNotificationNotFoundError()
     }
 
-    return context.json(
-      {
-        id: notification.delivery.id,
-        message_id: notification.message.id,
-        kind: notification.message.kind,
-        title: notification.message.title,
-        body: notification.message.body,
-        source:
-          notification.message.source === null
-            ? null
-            : {
-                type: notification.message.source.type,
-                id: notification.message.source.id,
-              },
-        action: notification.message.action,
-        resource_scope: notification.message.resourceScope,
-        priority: notification.message.priority,
-        delivered_at: notification.delivery.deliveredAt.toISOString(),
-        read_at: notification.delivery.readAt?.toISOString() ?? null,
-      },
-      200,
-    )
+    return context.json(toNotificationResponse(notification), 200)
   },
 )
 
@@ -65,32 +45,24 @@ export const PATCH = systemFactory.createHandlers(
     if (!Number.isSafeInteger(readAt.getTime())) {
       throw new SystemNotificationUnavailableError()
     }
-    const notificationRepository = new SystemNotificationRepository(context)
-    const markSystemNotificationRead = new MarkSystemNotificationRead(context, {
-      notificationRepository,
-    })
-    const transition = await markSystemNotificationRead.execute({
+    const deliveryRepository = new NotificationDeliveryRepository(context)
+    const markRead = new MarkSystemNotificationRead(context, { deliveryRepository })
+    const read = await markRead.execute({
       deliveryId: context.req.valid("param").notification,
       recipientAccountId: context.var.userId,
       readAt,
     })
-    if (transition instanceof Error) {
-      throw new SystemNotificationUnavailableError()
-    }
-    if (transition.kind === "not_found") {
+    if (read instanceof NotFoundError) {
       throw new SystemNotificationNotFoundError()
     }
-    if (transition.kind === "rejected") {
+    if (read instanceof ConflictError) {
       throw new SystemNotificationTransitionInvalidError()
     }
+    if (read instanceof Error) {
+      throw new SystemNotificationUnavailableError()
+    }
 
-    return context.json(
-      {
-        id: transition.delivery.id,
-        read_at: transition.delivery.readAt?.toISOString() ?? null,
-      },
-      200,
-    )
+    return context.json({ id: read.id, read_at: read.readAt?.toISOString() ?? null }, 200)
   },
 )
 
@@ -103,23 +75,21 @@ export const DELETE = systemFactory.createHandlers(
     if (!Number.isSafeInteger(dismissedAt.getTime())) {
       throw new SystemNotificationUnavailableError()
     }
-    const notificationRepository = new SystemNotificationRepository(context)
-    const dismissSystemNotification = new DismissSystemNotification(context, {
-      notificationRepository,
-    })
-    const transition = await dismissSystemNotification.execute({
+    const deliveryRepository = new NotificationDeliveryRepository(context)
+    const dismiss = new DismissSystemNotification(context, { deliveryRepository })
+    const dismissed = await dismiss.execute({
       deliveryId: context.req.valid("param").notification,
       recipientAccountId: context.var.userId,
       dismissedAt,
     })
-    if (transition instanceof Error) {
-      throw new SystemNotificationUnavailableError()
-    }
-    if (transition.kind === "not_found") {
+    if (dismissed instanceof NotFoundError) {
       throw new SystemNotificationNotFoundError()
     }
-    if (transition.kind === "rejected") {
+    if (dismissed instanceof ConflictError) {
       throw new SystemNotificationTransitionInvalidError()
+    }
+    if (dismissed instanceof Error) {
+      throw new SystemNotificationUnavailableError()
     }
 
     return context.body(null, 204)

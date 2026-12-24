@@ -84,7 +84,7 @@ AI に任せる操作の範囲と期限。[[features/system/ai-authority|AIの�
 
 ## 通知 - NotificationMessage
 
-宛先に伝える内容。宛先ごとに届いた記録は配信として別に持つ。
+宛先に伝える内容。送り主のアカウントと、送った時の名前を持てる。宛先ごとに届いた記録は配信として別に持つ。
 
 ## 配信 - NotificationDelivery
 

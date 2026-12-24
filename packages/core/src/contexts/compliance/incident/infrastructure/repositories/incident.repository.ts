@@ -9,6 +9,7 @@ import { IncidentChange } from "@open-base/core/compliance/incident/domain/value
 import { IncidentEntity } from "@open-base/core/compliance/incident/domain/entities/incident.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 
 const storage = { table: incidents, target: "incident" }
 
@@ -196,7 +197,7 @@ export class IncidentRepository {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
         this.requireRevision(reminder.incidentId, reminder.revision),
-        ...notification,
+        ...notification.map((statement) => toD1Statement(this.c.env.DB, statement)),
         ...this.c.var.revisions.access.audit({
           targetType: "incident_reminder",
           targetId: reminder.incidentId,
@@ -207,7 +208,11 @@ export class IncidentRepository {
 
       return null
     } catch (error) {
-      if (error instanceof Error && /malformed JSON/i.test(error.message)) {
+      if (isAbortedByGuard(error, "recipient_not_found")) {
+        return new ConflictError("incident_assignee_unavailable", undefined, { cause: error })
+      }
+
+      if (isAbortedByGuard(error)) {
         return new ConflictError("catalog_write_conflict", undefined, { cause: error })
       }
 

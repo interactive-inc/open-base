@@ -87,7 +87,7 @@ export function registerNotificationTools(server: McpServer) {
       recipient_account_ids: z.array(z.uuid().lowercase()).min(1).max(100),
       kind: notificationKindInputSchema,
       title: z.string().min(1).max(200),
-      body: z.string().min(1).max(10_000).nullable().optional(),
+      body: z.string().min(1).max(20_000).nullable().optional(),
       source: notificationReferenceInputSchema.nullable().optional(),
       action: notificationReferenceInputSchema.nullable().optional(),
       resource_scope: notificationReferenceInputSchema.nullable().optional(),

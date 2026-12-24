@@ -1,103 +1,54 @@
-import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
+import { NotFoundError, ValidationError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PublishSystemNotification } from "@open-base/core/system/notification/application/publish-system-notification"
-import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notification-delivery-batch.value"
-import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
-import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
-import { describe, expect, test } from "vitest"
-import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
+import { NotificationMessageRepository } from "@open-base/core/system/notification/infrastructure/repositories/notification-message.repository"
+import { expect, test } from "vitest"
 
-const unreachableRepository: Readonly<{
-  publish: (
-    message: NotificationMessageEntity,
-    deliveries: NotificationDeliveryBatchValue,
-  ) => Promise<void | Error>
-}> = {
-  publish: () => Promise.reject(new Error("repository must not be called")),
+const createdAt = new Date("2026-01-01T09:00:00.000Z")
+const input = {
+  recipientAccountIds: ["first"],
+  kind: "system:test",
+  title: "Title",
+  sender: { accountId: "second", label: "Example" },
+  createdAt,
 }
 
-describe("PublishSystemNotification", () => {
-  test("空配信を拒否する", async () => {
-    const publish = new PublishSystemNotification(unitContext, {
-      notificationRepository: repositoryFake(SystemNotificationRepository, unreachableRepository),
-    })
-
-    expect(
-      await publish.execute({ message: createMessage("message-1"), deliveries: createBatch([]) }),
-    ).toEqual({ kind: "rejected", reason: "empty_deliveries" })
-  })
-
-  test.each([
-    {
-      reason: "message_mismatch" as const,
-      delivery: () => createDelivery("delivery-1", "message-other", new Date(2_000), null),
-    },
-    {
-      reason: "delivery_before_message" as const,
-      delivery: () => createDelivery("delivery-1", "message-1", new Date(999), null),
-    },
-    {
-      reason: "already_read" as const,
-      delivery: () => createDelivery("delivery-1", "message-1", new Date(2_000), new Date(3_000)),
-    },
-  ])("$reason を永続化前に拒否する", async ({ reason, delivery }) => {
-    const publish = new PublishSystemNotification(unitContext, {
-      notificationRepository: repositoryFake(SystemNotificationRepository, unreachableRepository),
-    })
-
-    expect(
-      await publish.execute({
-        message: createMessage("message-1"),
-        deliveries: createBatch([delivery()]),
+function prepare(save?: NotificationMessageRepository["save"]) {
+  const saved: Parameters<NotificationMessageRepository["save"]>[0][] = []
+  return {
+    saved,
+    useCase: new PublishSystemNotification(unitContext, {
+      messageRepository: repositoryFake(NotificationMessageRepository, {
+        save:
+          save ??
+          (async (message) => {
+            saved.push(message)
+            return message
+          }),
       }),
-    ).toEqual({ kind: "rejected", reason })
+    }),
+  }
+}
+
+test("通知を一通作って保存し、保存されている通知を返す", async () => {
+  const { useCase, saved } = prepare()
+  const published = await useCase.execute(input)
+  expect(saved).toHaveLength(1)
+  expect(published).toBe(saved[0])
+  expect(published).toMatchObject({
+    sender: { accountId: "second", label: "Example" },
+    recipients: [{ accountId: "first" }],
   })
 })
 
-function createMessage(id: string): NotificationMessageEntity {
-  const message = NotificationMessageEntity.create({
-    id: testLiteralId(id),
-    kind: "system:test.created",
-    title: "notification",
-    body: null,
-    source: null,
-    createdAt: new Date(1_000),
-  })
-  if (message instanceof Error) {
-    throw message
-  }
+test("保存できない通知は、保存の前に断る", async () => {
+  const { useCase, saved } = prepare()
+  expect(await useCase.execute({ ...input, title: " " })).toBeInstanceOf(ValidationError)
+  expect(saved).toEqual([])
+})
 
-  return message
-}
-
-function createDelivery(
-  id: string,
-  messageId: string,
-  deliveredAt: Date,
-  readAt: Date | null,
-): NotificationDeliveryEntity {
-  const delivery = NotificationDeliveryEntity.create({
-    id: testLiteralId(id),
-    messageId: testLiteralId(messageId),
-    recipientAccountId: testAccountId("account-1"),
-    deliveredAt,
-    readAt,
-    dismissedAt: null,
-  })
-  if (delivery instanceof Error) {
-    throw delivery
-  }
-
-  return delivery
-}
-
-function createBatch(
-  deliveries: Array<NotificationDeliveryEntity>,
-): NotificationDeliveryBatchValue {
-  const batch = NotificationDeliveryBatchValue.create(deliveries)
-  if (batch instanceof Error) {
-    throw batch
-  }
-
-  return batch
-}
+test("保存の失敗をそのまま返す", async () => {
+  const failure = new NotFoundError("recipient_not_found")
+  const { useCase } = prepare(async () => failure)
+  expect(await useCase.execute(input)).toBe(failure)
+})

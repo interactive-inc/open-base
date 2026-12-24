@@ -1,112 +1,49 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
+import { ConflictError, NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
-import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 import { DismissSystemNotification } from "@open-base/core/system/notification/application/dismiss-system-notification"
 import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
-import { describe, expect, test } from "vitest"
-import { z } from "zod"
+import { NotificationDeliveryRepository } from "@open-base/core/system/notification/infrastructure/repositories/notification-delivery.repository"
+import { expect, test } from "vitest"
 
-const deliveryId = z.uuid().parse(testLiteralId("delivery-1"))
-const recipientAccountId = new AccountIdValue({ value: testAccountId("account-1") }).value
+const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 9, minute))
 
-function createDelivery(dismissedAt: Date | null = null): NotificationDeliveryEntity {
-  const delivery = NotificationDeliveryEntity.create({
-    id: deliveryId,
-    messageId: testLiteralId("message-1"),
-    recipientAccountId,
-    deliveredAt: new Date(1_000),
-    readAt: null,
-    dismissedAt,
-  })
-  if (delivery instanceof Error) {
-    throw delivery
-  }
-  return delivery
-}
+const delivery = new NotificationDeliveryEntity({
+  id: "delivery",
+  recipientAccountId: "first",
+  deliveredAt: at(1),
+  readAt: null,
+  dismissedAt: null,
+})
 
-function createRepository(
-  delivery: NotificationDeliveryEntity | null | Error,
-  persisted: boolean | Error = true,
-) {
-  const writes: Array<Date> = []
-  return {
-    writes,
-    repository: {
-      findDeliveryByIdForAccount: async () => delivery,
-      dismissDelivery: async (_id: unknown, _account: unknown, dismissedAt: Date) => {
-        writes.push(dismissedAt)
-        return persisted
+function prepare(found: NotificationDeliveryEntity | null | UnavailableError) {
+  const saved: NotificationDeliveryEntity[] = []
+  const useCase = new DismissSystemNotification(unitContext, {
+    deliveryRepository: repositoryFake(NotificationDeliveryRepository, {
+      find: async () => found,
+      save: async (dismissed) => {
+        saved.push(dismissed)
+        return dismissed
       },
-    },
-  }
+    }),
+  })
+  const execute = (dismissedAt: Date) =>
+    useCase.execute({ deliveryId: "delivery", recipientAccountId: "first", dismissedAt })
+  return { saved, execute }
 }
 
-describe("DismissSystemNotification", () => {
-  test("Entityの遷移を経て非表示時刻を保存する", async () => {
-    const { repository, writes } = createRepository(createDelivery())
-    const result = await new DismissSystemNotification(unitContext, {
-      notificationRepository: repositoryFake(SystemNotificationRepository, repository),
-    }).execute({ deliveryId, recipientAccountId, dismissedAt: new Date(2_000) })
+test("未読のまま、渡した時刻で非表示にして保存する", async () => {
+  const { saved, execute } = prepare(delivery)
+  expect(await execute(at(2))).toMatchObject({ readAt: null, dismissedAt: at(2) })
+  expect(saved).toHaveLength(1)
+})
 
-    expect(result).toMatchObject({ kind: "dismissed" })
-    if (result instanceof Error || result.kind !== "dismissed") {
-      return
-    }
-    expect(result.delivery.dismissedAt).toEqual(new Date(2_000))
-    expect(writes).toEqual([new Date(2_000)])
-  })
-
-  test("不在・非表示済み・同時更新で失ったDeliveryはnot_foundにする", async () => {
-    for (const { delivery, persisted } of [
-      { delivery: null, persisted: true },
-      { delivery: createDelivery(new Date(1_500)), persisted: true },
-      { delivery: createDelivery(), persisted: false },
-    ]) {
-      const { repository } = createRepository(delivery, persisted)
-      expect(
-        await new DismissSystemNotification(unitContext, {
-          notificationRepository: repositoryFake(SystemNotificationRepository, repository),
-        }).execute({
-          deliveryId,
-          recipientAccountId,
-          dismissedAt: new Date(2_000),
-        }),
-      ).toEqual({ kind: "not_found" })
-    }
-  })
-
-  test("配信前の非表示と不正時刻は保存せず拒否する", async () => {
-    const { repository, writes } = createRepository(createDelivery())
-    const useCase = new DismissSystemNotification(unitContext, {
-      notificationRepository: repositoryFake(SystemNotificationRepository, repository),
-    })
-
-    expect(
-      await useCase.execute({ deliveryId, recipientAccountId, dismissedAt: new Date(500) }),
-    ).toEqual({ kind: "rejected", reason: "dismiss_before_delivery" })
-    expect(
-      await useCase.execute({ deliveryId, recipientAccountId, dismissedAt: new Date(Number.NaN) }),
-    ).toEqual({ kind: "rejected", reason: "invalid_shape" })
-    expect(writes).toEqual([])
-  })
-
-  test("読取・保存の失敗はErrorとして返す", async () => {
-    const failure = new Error("unavailable")
-    for (const { delivery, persisted } of [
-      { delivery: failure, persisted: true },
-      { delivery: createDelivery(), persisted: failure },
-    ]) {
-      const { repository } = createRepository(delivery, persisted)
-      expect(
-        await new DismissSystemNotification(unitContext, {
-          notificationRepository: repositoryFake(SystemNotificationRepository, repository),
-        }).execute({
-          deliveryId,
-          recipientAccountId,
-          dismissedAt: new Date(2_000),
-        }),
-      ).toBe(failure)
-    }
-  })
+test("無い通知、届く前の時刻、読めない失敗では保存しない", async () => {
+  const missing = prepare(null)
+  expect(await missing.execute(at(2))).toBeInstanceOf(NotFoundError)
+  const early = prepare(delivery)
+  expect(await early.execute(at(0))).toBeInstanceOf(ConflictError)
+  const failure = new UnavailableError("notification_unavailable")
+  const unavailable = prepare(failure)
+  expect(await unavailable.execute(at(2))).toBe(failure)
+  expect([...missing.saved, ...early.saved, ...unavailable.saved]).toEqual([])
 })

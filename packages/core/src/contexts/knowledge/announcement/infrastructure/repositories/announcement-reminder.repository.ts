@@ -11,6 +11,7 @@ import {
 } from "@open-base/core/database/schema/knowledge/announcement"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 
 /** 知らせた相手の並びとして保存した形。 */
 const recipientsSchema = z.array(
@@ -190,7 +191,7 @@ export class AnnouncementReminderRepository {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
         unchanged,
-        ...notifications,
+        ...notifications.map((statement) => toD1Statement(this.c.env.DB, statement)),
         insert,
       ])
 
@@ -204,6 +205,10 @@ export class AnnouncementReminderRepository {
           prior.reason === reminder.reason
           ? prior
           : new ConflictError("idempotency_key_reused")
+      }
+
+      if (isAbortedByGuard(error, "recipient_not_found")) {
+        return new ConflictError("announcement_audience_unavailable", undefined, { cause: error })
       }
 
       if (

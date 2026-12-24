@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ApplicationError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import { AnnouncementNotificationAdapter } from "@open-base/core/knowledge/announcement/infrastructure/adapters/announcement-notification.adapter"
 import { AnnouncementAcknowledgmentRepository } from "@open-base/core/knowledge/announcement/infrastructure/repositories/announcement-acknowledgment.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -14,6 +14,7 @@ import {
 import { AnnouncementEntity } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
 import { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
@@ -226,11 +227,19 @@ export class AnnouncementRepository {
       return notifications
     }
 
-    return this.c.var.revisions.save(storage, {
-      command: this.toRow(announcement),
-      key,
-      references: notifications,
-    })
+    try {
+      return await this.c.var.revisions.save(storage, {
+        command: this.toRow(announcement),
+        key,
+        references: notifications.map((statement) => toD1Statement(this.c.env.DB, statement)),
+      })
+    } catch (error) {
+      if (isAbortedByGuard(error, "recipient_not_found")) {
+        return new ConflictError("announcement_audience_unavailable", undefined, { cause: error })
+      }
+
+      throw error
+    }
   }
 
   /** 告知を全ての版ごと消す。確認と、未確認の人に知らせた記録も同じバッチで先に消す。 */

@@ -28,8 +28,18 @@
 - 差し戻された目標を直した下書きが、前の承認を指したままだった誤りを直した。前の評価者が、出し直す前の書きかけの目標を読めた。下書きの `approval` は常に `null` になる。前にそのまま保存した下書きにも効き、データの直しは要らない。評価者が差し戻しの要求を同じ冪等キーで送り直すと、本人が直し始めた後は、前の結果の代わりに404の `sheet_not_found` を返す。差し戻しは保存済みのまま変わらない。
 - 評価票と評価期間の一覧を、索引の順に読むようにした。これまでは、一ページのために対象の行を全て読んで並べ直していた。`0076_review_list_order.sql` が索引を三つ足し、本人ごとの `review_sheets_owner` を作り直す。行は変わらない。
 - Core の `createContext` に、監査の情報（`auditContext`）を持ち、ほかの部品が足りない実行環境を渡すと、監査の情報が落ちていた誤りを直した。組み立てた実行環境へ引き継ぐ。APIとMCPの動きは変わらない。
+- 通知に送り主（アカウントと、送った時の名前）を残せるようにし、本文の上限を20,000字にした。更新の前に `0079_notification_sender.sql` を当てる。通知の三つの表を作り直し、届いた順、既読、非表示、範囲を残して写す。使っていなかった列の `action_url` は、値ごと消える。
+  - APIとMCPの通知の一覧と詳細の応答に `sender`（`account_id` と `label`、無ければ `null`）を足した。`POST /api/system/notifications` と `POST /api/company/notifications` から送った通知には、送った人を残す。前に送った通知の `sender` は `null` になる。
+  - `POST /api/system/notifications` の本文の上限を10,000字から20,000字にした。`POST /api/company/notifications` は5,000字のまま変えない。
+  - 送る人の権限と資格を、保存と同じバッチで確かめ直す。これまでは、読んでから保存するまでの間に権限を外された人の通知も残ることがあった。
+  - 同じ公開の鍵の再送は、中身も宛先も比べずに最初の通知を返す。これまでは、中身が違うとバッチごと失敗した。
+  - Core の一覧、未読数、既読、非表示は、停止したアカウントの通知を無いものとして扱う。APIとMCPは、停止した人を前から断っている。
+  - 保存や既読の応答が途切れたときは読み直し、書けていれば成功を返す。まとめて既読にする操作は、始めた後に届いた通知を未読のまま残す。
 - 事故の期限の通知は、担当者を替えた後、新しい担当者にも届く。これまでは同じ期限に一度しか送れず、替えた後の依頼は `catalog_write_conflict` の409になった。応答の `publication_key` の末尾に担当者の従業員のIDを足したので、更新の前に知らせた期限も、更新の後の最初の依頼でもう一度届く。
-- Core の `SystemNotificationRepository` の一覧と件数（`findMany`）、未読数（`countUnreadForAccount`）、まとめて既読（`markAllDeliveriesRead`）に、受信者に今見せてよい範囲を `visibleScopes` で渡せるようにした。異動などで外れた範囲の通知を除き、範囲を付けていない通知は残す。省けばこれまでと同じで、APIとMCPの動きは変わらない。
+- 通知の宛先のアカウントが、保存する直前に停止されたとき、事故の通知は `incident_assignee_unavailable`、規程の更新の通知は `regulation_renewal_owner_unavailable`、告知の掲載と督促は `announcement_audience_unavailable` の409を返す。これまでは、同時の変更とぶつかったときと同じ符号だった。
+- 互換性のない変更。Core の通知を、届け先を持つ `NotificationMessageEntity` と `NotificationMessageRepository` にまとめた。通知を送るときは `PublishSystemNotification`、業務の書き込みと同じバッチに並べるときは `interface/operations/prepare-system-notification` の `PrepareSystemNotification`、読むときは `interface/queries/notification-inbox` の `NotificationInbox` を使う。`SystemNotificationRepository`、`SystemNotificationPublicationAdapter`、`SystemNotificationPublicationBatch`、`BuildPriorityNotification` は無くした。
+  - 止まった理由を読む `isAbortedByGuard` に、理由の名前を渡せるようにした。宛先が有効でなければ `recipient_not_found` になる。
+  - 一覧と件数（`NotificationInbox`）と、まとめて既読（`MarkAllSystemNotificationsRead`）に、受信者に今見せてよい範囲を `visibleScopes` で渡せる。異動などで外れた範囲の通知を除き、範囲を付けていない通知は残す。省けば範囲で絞らず、基盤のAPIとMCPは省く。
 - 紐付かない添付の掃除（`POST /api/system/attachments/purge-unlinked`、MCPの `attachments_purge_unlinked`、定期の起動）で、消せない添付が一つあると、後ろの添付が残り続けた誤りを直した。
   - 消せない添付を飛ばして残りを消し、終わりに失敗を返す。HTTPはこれまでと同じ503で、応答に消した数の `purged_count` と、残った添付の `failed_attachment_ids` を足した。
   - 次の掃除は、まだ試していない添付、前に試したのが古い添付の順に進む。

@@ -15,6 +15,7 @@ import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { employedApiFixture } from "@tests/employed-api"
+import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { prepareReview } from "@tests/prepare-review"
 
 const now = new Date("2026-01-01T00:00:00.000Z")
@@ -129,6 +130,34 @@ describe("System Notification HTTP", () => {
     })
     expect(Number(unknownRecipient.status)).toBe(404)
 
+    // 権限を読んだ後、保存する前に役割を外された人の通知は残さない。
+    const revoked = await app.request(
+      "/system/notifications",
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${issuance.accessToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          recipient_account_ids: [accountId],
+          kind: "system:test",
+          title: "Revoked",
+        }),
+      },
+      {
+        DB: interruptLocalD1(fixture.database, /insert into "system_notification_messages"/i, () =>
+          fixture.database.prepare("UPDATE system_role_bindings SET revoked_at = created_at").run(),
+        ),
+        JWT_SECRET: "system-session-test-jwt-secret",
+      },
+    )
+    expect(revoked.status).toBe(503)
+    const refused = await client.system.notifications.$post({
+      json: { recipient_account_ids: [accountId], kind: "system:test", title: "Refused" },
+    })
+    expect(Number(refused.status)).toBe(403)
+
     const listed = await client.system.notifications.$get({ query: {} })
     expect(listed.status).toBe(200)
     expect(await listed.json()).toMatchObject({
@@ -139,6 +168,7 @@ describe("System Notification HTTP", () => {
           action: { type: "system:test-action", id: "target-1" },
           resource_scope: { type: "system:test-resource", id: "resource-1" },
           priority: "high",
+          sender: { account_id: accountId, label: null },
         },
       ],
     })
@@ -196,6 +226,14 @@ test("従業員への通知は、保存できない題名と本文を400で、�
   }
 
   expect(await send("R2", "会議", "変更\nあり")).toBe(201)
+  // 送り主は、送った時の名前で残す。
+  expect(
+    await db
+      .prepare("SELECT sender_account_id, sender_label FROM system_notification_messages")
+      .all(),
+  ).toMatchObject({
+    results: [{ sender_account_id: fixture.people[0]!.accountId, sender_label: "Member 0" }],
+  })
   expect(await send("R2", "会議", "")).toBe(400)
   expect(await send("R2", " ")).toBe(400)
   expect(await send("R2", "会議\n変更")).toBe(400)

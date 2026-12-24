@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
-/** 受信者と既読状態を持たないimmutableなplain-text notification message。 */
+/** 通知の本文。受信者ごとの既読と非表示は配信が持ち、書いた後は書き換えも削除もしない。 */
 export const systemNotificationMessages = sqliteTable(
   "system_notification_messages",
   {
@@ -10,15 +10,20 @@ export const systemNotificationMessages = sqliteTable(
     kind: text("kind").notNull(),
     title: text("title").notNull(),
     body: text("body"),
-    actionUrl: text("action_url"),
+    sourceType: text("source_type"),
+    sourceId: text("source_id"),
     actionType: text("action_type"),
     actionId: text("action_id"),
     priority: text("priority", { enum: ["low", "normal", "high", "critical"] })
       .notNull()
       .default("normal"),
+    /** 送り主。人が送った通知だけが持つ。 */
+    senderAccountId: text("sender_account_id").references(() => systemAccounts.id, {
+      onDelete: "restrict",
+    }),
+    /** 送った時点の送り主の名前。後から書き換えない。 */
+    senderLabel: text("sender_label"),
     dedupeKey: text("dedupe_key"),
-    sourceType: text("source_type"),
-    sourceId: text("source_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [
@@ -33,11 +38,11 @@ export const systemNotificationMessages = sqliteTable(
     ),
     check(
       "system_notification_messages_body_length",
-      sql`${table.body} IS NULL OR length(${table.body}) BETWEEN 1 AND 10000`,
+      sql`${table.body} IS NULL OR length(${table.body}) BETWEEN 1 AND 20000`,
     ),
     check(
-      "system_notification_messages_action_url_length",
-      sql`${table.actionUrl} IS NULL OR length(${table.actionUrl}) BETWEEN 1 AND 2048`,
+      "system_notification_messages_sender_label_length",
+      sql`${table.senderLabel} IS NULL OR length(${table.senderLabel}) BETWEEN 1 AND 512`,
     ),
     check(
       "system_notification_messages_priority",
@@ -110,6 +115,7 @@ export const systemNotificationDeliveries = sqliteTable(
     index("system_notification_deliveries_account_idx").on(
       table.recipientAccountId,
       table.deliveredAt,
+      table.id,
     ),
     index("system_notification_deliveries_unread_idx")
       .on(table.recipientAccountId, table.deliveredAt)

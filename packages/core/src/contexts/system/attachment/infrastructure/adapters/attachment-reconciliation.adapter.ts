@@ -4,7 +4,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { reconciliationJobs } from "@open-base/core/database/statements/system/delivery"
-import { BuildPriorityNotification } from "@open-base/core/system/notification/interface/operations/build-priority-notification"
+import { PrepareSystemNotification } from "@open-base/core/system/notification/interface/operations/prepare-system-notification"
 import { ListSystemPermissionHolderAccounts } from "@open-base/core/system/authorization/interface/queries/list-system-permission-holder-accounts"
 import { z } from "zod"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
@@ -142,12 +142,15 @@ export class AttachmentReconciliationAdapter {
       const notification =
         recipients.length === 0
           ? []
-          : this.prepareNotification({
-              runId,
-              at: finishedAt,
+          : new PrepareSystemNotification(this.c).execute({
+              recipientAccountIds: recipients,
+              kind: NOTIFICATION_KIND,
               title: failed ? "添付本体の照合が失敗しました" : "添付本体の欠損を検出しました",
               body: notificationBody(missing.length, reported, failed),
-              recipients,
+              source: { type: SOURCE_TYPE, id: runId },
+              priority: "high",
+              publicationKey: `${JOB_NAME}:${runId}`,
+              createdAt: finishedAt,
             })
 
       if (notification instanceof Error) {
@@ -174,7 +177,7 @@ export class AttachmentReconciliationAdapter {
           }),
         ),
         toD1Statement(this.c.env.DB, ABORT_UNLESS_ONE_CHANGE),
-        ...notification,
+        ...notification.map((statement) => toD1Statement(this.c.env.DB, statement)),
       ])
 
       return {
@@ -252,23 +255,6 @@ export class AttachmentReconciliationAdapter {
       status: status === "completed" || status === "failed" ? status : null,
       cursor: parsed?.success === true ? parsed.data.nextCursor : null,
     }
-  }
-
-  private prepareNotification(
-    input: Readonly<{
-      runId: string
-      at: Date
-      title: string
-      body: string
-      recipients: ReadonlyArray<string>
-    }>,
-  ): ReadonlyArray<D1PreparedStatement> | Error {
-    return new BuildPriorityNotification(this.c).execute({
-      ...input,
-      kind: NOTIFICATION_KIND,
-      source: { type: SOURCE_TYPE, id: input.runId },
-      publicationKey: JOB_NAME + ":" + input.runId,
-    })
   }
 
   private async recipients(): Promise<ReadonlyArray<string> | Error> {

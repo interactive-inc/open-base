@@ -1,3 +1,4 @@
+import { AuthorizeNotificationSender } from "@/api/http/notifications/authorize-notification-sender"
 import { PublishEmployeeNotification } from "@/api/http/notifications/publish-employee-notification"
 import { companyNotificationKindSchema } from "@/api/http/notifications/notification-kind.definition"
 import { ApplicationError } from "@open-base/core/lib/errors"
@@ -30,7 +31,7 @@ const zAppNotification = z.object({
   created_at: z.string(),
 })
 
-// @authorization service - session を application service に渡して判定する
+// @authorization permission notification:send - 送る人の権限を読み、保存と同じバッチで確かめ直す
 /** POST /notifications — 権限を持つ役割が通知を作成する */
 export const POST = factory.createHandlers(
   verifyBearer,
@@ -54,16 +55,30 @@ export const POST = factory.createHandlers(
       throw new UnauthorizedError()
     }
 
-    const publishEmployeeNotification = new PublishEmployeeNotification(c)
-    const result = await publishEmployeeNotification.run({
-      session: session,
+    const authorizeSender = new AuthorizeNotificationSender(c)
+
+    const sender = await authorizeSender.execute({
+      authentication: c.var.bearerReadAuthentication,
+      permissions: ["notification:send"],
+    })
+
+    if (sender instanceof ApplicationError) {
+      throw toHttpException(sender)
+    }
+
+    const createdAt = c.env.NOW ?? new Date().toISOString()
+    const sourceDomain = body.source_domain ?? "manual"
+    const sourceId = body.source_id ?? null
+
+    const result = await new PublishEmployeeNotification(sender).run({
+      sender: session,
       recipientEmployeeCode: body.recipient_employee_code,
       kind: body.kind,
       title: body.title,
       body: body.body ?? null,
-      sourceDomain: body.source_domain ?? "manual",
-      sourceId: body.source_id ?? null,
-      createdAt: c.env.NOW ?? new Date().toISOString(),
+      sourceDomain,
+      sourceId,
+      createdAt: new Date(createdAt),
     })
 
     if (result instanceof ApplicationError) {
@@ -71,15 +86,15 @@ export const POST = factory.createHandlers(
     }
 
     const responseBody = zAppNotification.parse({
-      id: result.notification.id,
+      id: result.id,
       recipient_employee_id: result.recipientEmployeeId,
-      source_domain: result.notification.sourceDomain,
-      source_id: result.notification.sourceId,
-      kind: result.notification.kind,
-      title: result.notification.title,
-      body: result.notification.body,
-      is_read: result.notification.isRead,
-      created_at: result.notification.createdAt,
+      source_domain: sourceDomain,
+      source_id: sourceId,
+      kind: body.kind,
+      title: body.title,
+      body: body.body ?? null,
+      is_read: false,
+      created_at: createdAt,
     })
 
     return c.json(responseBody, 201)

@@ -1,28 +1,18 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import type { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/system-notification.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  InvalidNotificationDeliveryError,
-  type InvalidNotificationDeliveryReason,
-} from "@open-base/core/system/notification/domain/errors"
-import type { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
+import { NotFoundError } from "@open-base/core/lib/errors"
+import type { NotificationDeliveryRepository } from "@open-base/core/system/notification/infrastructure/repositories/notification-delivery.repository"
 
 type Deps = Readonly<{
-  notificationRepository: SystemNotificationRepository
+  deliveryRepository: NotificationDeliveryRepository
 }>
 
 type Props = Readonly<{
-  deliveryId: NotificationDeliveryEntity["id"]
-  recipientAccountId: AccountIdValue["value"]
+  deliveryId: string
+  recipientAccountId: string
   readAt: Date
 }>
 
-type MarkSystemNotificationReadResult =
-  | Readonly<{ kind: "marked"; delivery: NotificationDeliveryEntity }>
-  | Readonly<{ kind: "not_found" }>
-  | Readonly<{ kind: "rejected"; reason: InvalidNotificationDeliveryReason }>
-
-/** Account所有境界を保ったままread receiptを単調に更新する。 */
+/** 本人に宛てた通知を一件、既読にする。既読の時刻は、最初に読んだときのまま返す。 */
 export class MarkSystemNotificationRead {
   constructor(
     private readonly c: Context,
@@ -31,25 +21,24 @@ export class MarkSystemNotificationRead {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<MarkSystemNotificationReadResult | Error> {
-    if (!(props.readAt instanceof Date) || !Number.isFinite(props.readAt.getTime())) {
-      return Object.freeze({ kind: "rejected" as const, reason: "invalid_shape" as const })
-    }
-
-    const delivery = await this.deps.notificationRepository.markDeliveryRead(props)
-
-    if (delivery instanceof InvalidNotificationDeliveryError) {
-      return Object.freeze({ kind: "rejected" as const, reason: delivery.reason })
-    }
+  async execute(props: Props) {
+    const delivery = await this.deps.deliveryRepository.find(
+      props.deliveryId,
+      props.recipientAccountId,
+    )
 
     if (delivery instanceof Error) {
       return delivery
     }
 
     if (delivery === null) {
-      return Object.freeze({ kind: "not_found" as const })
+      return new NotFoundError("notification_not_found")
     }
 
-    return Object.freeze({ kind: "marked" as const, delivery })
+    const read = delivery.read(props.readAt)
+
+    return read instanceof Error || read === delivery
+      ? read
+      : this.deps.deliveryRepository.save(read)
   }
 }

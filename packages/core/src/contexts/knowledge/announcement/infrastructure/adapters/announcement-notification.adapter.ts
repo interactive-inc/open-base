@@ -1,6 +1,6 @@
 import { UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
+import { PrepareSystemNotification } from "@open-base/core/system/notification/interface/operations/prepare-system-notification"
 
 /**
  * 社内告知の通知の文を、Systemの通知の公開操作で作る。題名だけを送り、本文は告知の側で読ませる。同じ版の
@@ -24,30 +24,13 @@ export class AnnouncementNotificationAdapter {
       return []
     }
 
-    const publicationBatch = new SystemNotificationPublicationBatch(this.c)
-
-    const statements = publicationBatch.execute({
-      inputs: [
-        {
-          message: {
-            id: this.c.var.uuid(),
-            kind: `announcement:${input.kind}`,
-            title: input.title,
-            body: null,
-            source: { type: "knowledge:announcement", id: input.announcementId },
-            action: null,
-            resourceScope: null,
-            priority: "normal",
-            publicationKey: `announcement:${input.publicationKey}`,
-            createdAt: at,
-          },
-          deliveries: accountIds.map((recipientAccountId) => ({
-            id: this.c.var.uuid(),
-            recipientAccountId,
-            deliveredAt: at,
-          })),
-        },
-      ],
+    const statements = new PrepareSystemNotification(this.c).execute({
+      recipientAccountIds: accountIds,
+      kind: `announcement:${input.kind}`,
+      title: input.title,
+      source: { type: "knowledge:announcement", id: input.announcementId },
+      publicationKey: `announcement:${input.publicationKey}`,
+      createdAt: at,
     })
 
     if (statements instanceof Error) {

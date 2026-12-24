@@ -94,10 +94,12 @@ describe("contextの写し", () => {
     expect(Object.keys(manifest().files)).not.toContain("src/added.ts")
 
     const again = read("manifest.json")
-    rmSync(join(out, `src/${NOTIFICATION}/domain/errors.ts`))
+    rmSync(join(out, `src/${NOTIFICATION}/domain/entities/notification-message.entity.ts`))
     expect(copyContexts(out, []).removed).toEqual([])
     expect(read("manifest.json")).toBe(again)
-    expect(sources()).toContain(`src/${NOTIFICATION}/domain/errors.ts`)
+    expect(sources()).toContain(
+      `src/${NOTIFICATION}/domain/entities/notification-message.entity.ts`,
+    )
   })
 
   test("写す先の中に書いた表のSQLを一覧に足し、写し直しても残し、無くなったSQLは次に書くときに外す", () => {
@@ -153,7 +155,7 @@ describe("contextの写し", () => {
   test("写した先で変わったファイルがあれば、残すものも消すものも挙げて、何も書かずに止まる", () => {
     copyContexts(out, [NOTIFICATION, "contexts/system/audit"])
     const before = read("manifest.json")
-    const kept = `src/${NOTIFICATION}/domain/errors.ts`
+    const kept = `src/${NOTIFICATION}/domain/entities/notification-message.entity.ts`
     const dropped = "src/contexts/system/audit/domain/values/system-audit-event.value.ts"
     writeFileSync(join(out, kept), "edited\n")
     writeFileSync(join(out, dropped), "edited\n")
@@ -164,7 +166,7 @@ describe("contextの写し", () => {
   })
 
   test("一覧の無い出力先に違う中身の同じファイルがあれば止まる", () => {
-    const file = `src/${NOTIFICATION}/domain/errors.ts`
+    const file = `src/${NOTIFICATION}/domain/entities/notification-message.entity.ts`
     mkdirSync(dirname(join(out, file)), { recursive: true })
     writeFileSync(join(out, file), "older\n")
 

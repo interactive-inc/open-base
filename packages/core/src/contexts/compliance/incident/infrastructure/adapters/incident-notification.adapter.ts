@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
+import { PrepareSystemNotification } from "@open-base/core/system/notification/interface/operations/prepare-system-notification"
 
 type IncidentReminder = Readonly<{
   incidentId: string
@@ -19,32 +19,14 @@ const DEADLINE_LABELS = {
 export class IncidentNotificationAdapter {
   constructor(private readonly c: Context) {}
   publication(input: IncidentReminder, now: Date) {
-    const publicationBatch = new SystemNotificationPublicationBatch(this.c)
-
-    return publicationBatch.execute({
-      inputs: [
-        {
-          message: {
-            id: this.c.var.uuid(),
-            kind: "incident:deadline_reminded",
-            title: `事故と漏えいの${DEADLINE_LABELS[input.deadline]}は${input.dueOn}です`,
-            body: null,
-            source: { type: "compliance:incident", id: input.incidentId },
-            action: null,
-            resourceScope: null,
-            priority: "high",
-            publicationKey: input.publicationKey,
-            createdAt: now,
-          },
-          deliveries: [
-            {
-              id: this.c.var.uuid(),
-              recipientAccountId: input.accountId,
-              deliveredAt: now,
-            },
-          ],
-        },
-      ],
+    return new PrepareSystemNotification(this.c).execute({
+      recipientAccountIds: [input.accountId],
+      kind: "incident:deadline_reminded",
+      title: `事故と漏えいの${DEADLINE_LABELS[input.deadline]}は${input.dueOn}です`,
+      source: { type: "compliance:incident", id: input.incidentId },
+      priority: "high",
+      publicationKey: input.publicationKey,
+      createdAt: now,
     })
   }
 }
