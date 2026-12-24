@@ -108,15 +108,16 @@ export class NotificationDeliveryRepository {
 
       const results = await database.batch([
         database.update(deliveries).set({ readAt: props.readAt }).where(target),
+        // D1 の `meta.changes` は、表に付いた trigger が書いた行も数えるので使わない。
         database
           .select({
-            ok: sql`CASE WHEN EXISTS (SELECT 1 FROM ${deliveries} WHERE ${target})
-              THEN json_extract('{}', 'notification_read_incomplete') ELSE 1 END`,
+            updated: sql<number>`CASE WHEN EXISTS (SELECT 1 FROM ${deliveries} WHERE ${target})
+              THEN json_extract('{}', 'notification_read_incomplete') ELSE changes() END`,
           })
           .from(sql`(SELECT 1)`),
       ])
 
-      return results[0].meta.changes
+      return results[1][0]?.updated ?? 0
     } catch (cause) {
       return new UnavailableError("notification_unavailable", undefined, { cause })
     }

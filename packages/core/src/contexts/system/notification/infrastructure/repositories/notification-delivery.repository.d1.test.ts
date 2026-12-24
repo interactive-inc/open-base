@@ -182,6 +182,21 @@ test("一括の既読は、一件でも書けなければ全て取り消し、�
   expect(queries.filter((query) => UPDATE.test(query))).toEqual([])
 })
 
+test("一括の既読の件数に、表に付けた trigger がほかの表に書いた行を含めない", async () => {
+  const db = await notificationDatabase()
+  await deliver(db)
+  await deliver(db)
+  await db.batch([
+    db.prepare("CREATE TABLE copied_reads (id TEXT)"),
+    db.prepare(
+      `CREATE TRIGGER copy_read AFTER UPDATE ON system_notification_deliveries
+       BEGIN INSERT INTO copied_reads VALUES (NEW.id); END`,
+    ),
+  ])
+  expect(await readAll(db, at(2))).toBe(2)
+  expect((await db.prepare("SELECT id FROM copied_reads").all()).results).toHaveLength(2)
+})
+
 test("一括の既読は、未読の索引で対象を探す", async () => {
   const db = await notificationDatabase()
   await deliver(db)
