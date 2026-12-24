@@ -1,11 +1,13 @@
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
+import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
 import { PersonNoteRepository } from "@open-base/core/external/person/infrastructure/repositories/person-note.repository"
 import { expect, test } from "vitest"
 import { RecordPerson } from "@open-base/core/external/person/application/record-person"
 import { RecordPersonNote } from "@open-base/core/external/person/application/record-person-note"
 import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
+import { PersonRegistrationEntity } from "@open-base/core/external/person/domain/entities/person-registration.entity"
 import { PersonNoteChangeValue } from "@open-base/core/external/person/domain/values/person-note-change.value"
 import { PersonNoteEntity } from "@open-base/core/external/person/domain/entities/person-note.entity"
 import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
@@ -32,7 +34,12 @@ const note: NoteFields = {
   reason: "Meeting memo",
 }
 
-function people(state: { latest?: Fields; replay?: Fields; holders?: Fields[] }) {
+function people(state: {
+  latest?: Fields
+  replay?: Fields
+  holders?: Fields[]
+  receipt?: PersonRegistrationEntity
+}) {
   const saved: PersonEntity[] = []
   const context = {
     peopleRepository: repositoryFake(PersonRepository, {
@@ -45,6 +52,9 @@ function people(state: { latest?: Fields; replay?: Fields; holders?: Fields[] })
         saved.push(entity)
         return { id: entity.id, revision: entity.revision }
       },
+    }),
+    registrationsRepository: repositoryFake(PersonRegistrationRepository, {
+      find: async () => state.receipt ?? null,
     }),
   }
   return { context, saved }
@@ -92,6 +102,29 @@ test("人物の版を足し、再送は保存済みの版を返し、内容が�
   })
   expect(personRevisionConflict).toBeInstanceOf(ConflictError)
   expect(personRevisionConflict).toMatchObject({ code: "person_revision_conflict" })
+})
+
+test("版を足さなかった登録に使った冪等キーでは、版を足さない", async () => {
+  const { context, saved } = people({
+    latest: person,
+    receipt: new PersonRegistrationEntity({
+      idempotencyKey: "key",
+      requestDigest: "digest",
+      personId: person.id,
+      revision: 1,
+      outcome: "unchanged",
+    }),
+  })
+  const idempotencyKeyReused = await new RecordPerson(unitContext, context).execute({
+    ...person,
+    expected_revision: 1,
+    name: "Renamed",
+    key: "key",
+    internalEmails: [],
+  })
+  expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
+  expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
+  expect(saved).toEqual([])
 })
 
 test("メモの最初の版では人物の記録を確かめ、訂正では確かめ直さない", async () => {

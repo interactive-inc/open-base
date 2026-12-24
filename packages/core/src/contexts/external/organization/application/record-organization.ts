@@ -1,11 +1,13 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
+import type { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationChangeValue } from "@open-base/core/external/organization/domain/values/organization-change.value"
 import { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 
 type Deps = Readonly<{
   organizationsRepository: OrganizationRepository
+  registrationsRepository: OrganizationRegistrationRepository
 }>
 
 type Props = Readonly<{
@@ -21,9 +23,9 @@ type Props = Readonly<{
 }>
 
 /**
- * 社外の組織の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。法人番号を新しく持たせる
- * 版では、別の組織が同じ番号を持たないことを読んで確かめる。外部リンクを省いた版は前の版の
- * 外部リンクを引き継ぐ。新しく持たせる外部リンクは、別の組織の最新の版が持たないことを読んで確かめ、保存の時には
+ * 社外の組織の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。版を足さなかった登録に使った
+ * 冪等キーも、受付を読んで拒否する。法人番号を新しく持たせる版では、別の組織が同じ番号を持たないことを読んで確かめる。
+ * 外部リンクを省いた版は前の版の外部リンクを引き継ぐ。新しく持たせる外部リンクは、別の組織の最新の版が持たないことを読んで確かめ、保存の時には
  * triggerが確かめる。
  */
 export class RecordOrganization {
@@ -52,6 +54,10 @@ export class RecordOrganization {
       return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
+    if (await this.deps.registrationsRepository.find(props.key)) {
+      return new ConflictError("idempotency_key_reused")
     }
 
     const organization = loaded.latest

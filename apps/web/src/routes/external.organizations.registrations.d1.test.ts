@@ -113,6 +113,33 @@ test("外部リンクで探し、無ければ作り、あれば足りない外�
   expect(receipts.results.map((row) => row.outcome)).toEqual(["created", "unchanged", "updated"])
 })
 
+test("版を足さなかった登録に使った冪等キーで、版を足すことを断る", async () => {
+  const { send } = await setup()
+  const created = await send(registrations, registrationOf())
+  const key = crypto.randomUUID()
+  expect((await send(registrations, registrationOf(), key)).body).toMatchObject({
+    id: created.body.id,
+    outcome: "unchanged",
+  })
+  // 見つけた組織に版を足す要求も、別の組織を足す要求も、登録とは別の依頼なので断る。
+  const renamed = organizationOf({ id: created.body.id, expected_revision: 1 })
+  for (const command of [renamed, organizationOf()]) {
+    expect(await send("organizations", command, key)).toMatchObject({
+      status: 409,
+      body: { error: "idempotency_key_reused" },
+    })
+  }
+  expect((await send("organizations")).body).toMatchObject({
+    data: [{ id: created.body.id, revision: 1 }],
+  })
+  // 断った後の登録の再送は、受付の結果を返す。
+  expect((await send(registrations, registrationOf(), key)).body).toMatchObject({
+    id: created.body.id,
+    outcome: "unchanged",
+  })
+  expect((await send("organizations", renamed)).status).toBe(200)
+})
+
 test("一つの外部リンクは一つの組織にだけ属し、別々の組織に付いた外部リンクでは選ばず、名称の一致では探さない", async () => {
   const { db, send, links, person } = await setup()
   const first = await send(registrations, registrationOf())

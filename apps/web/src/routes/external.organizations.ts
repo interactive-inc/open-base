@@ -9,6 +9,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
 import { RecordOrganization } from "@open-base/core/external/organization/application/record-organization"
+import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 
 // @authorization permission - 在籍と社外の組織の参照権限を検査し、外部リンクで引くときも読んだ組織の識別子と版だけを監査に残す
@@ -43,8 +44,10 @@ export const POST = factory.createHandlers(
     c.var.businessDateOf(actor.now.toISOString())
     const context = withRevisionAccess(c, actor)
     const organizationsRepository = new OrganizationRepository(context)
+    const registrationsRepository = new OrganizationRegistrationRepository(context)
     const recordOrganization = new RecordOrganization(context, {
       organizationsRepository,
+      registrationsRepository,
     })
     const result = await recordOrganization.execute({ ...command, key: key.data })
     if (result instanceof ApplicationError) {

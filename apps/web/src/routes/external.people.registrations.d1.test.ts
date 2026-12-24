@@ -71,6 +71,39 @@ test("人物の登録は変更の権限を求め、メールの外部リンク�
   }
 })
 
+test("版を足さなかった登録に使った冪等キーで、版を足すことを断る", async () => {
+  const { send } = await setup()
+  const created = await send(registrations, registrationOf())
+  const key = crypto.randomUUID()
+  expect((await send(registrations, registrationOf(), key)).body).toMatchObject({
+    id: created.body.id,
+    outcome: "unchanged",
+  })
+  const renamed = {
+    id: created.body.id,
+    expected_revision: 1,
+    name: "Sam Example",
+    kana: null,
+    status: "active",
+  }
+  // 見つけた人物に版を足す要求も、別の人物を足す要求も、登録とは別の依頼なので断る。
+  for (const command of [renamed, { ...renamed, id: crypto.randomUUID(), expected_revision: 0 }]) {
+    expect(await send("people", command, key)).toMatchObject({
+      status: 409,
+      body: { error: "idempotency_key_reused" },
+    })
+  }
+  expect((await send("people")).body).toMatchObject({
+    data: [{ id: created.body.id, revision: 1 }],
+  })
+  // 断った後の登録の再送は、受付の結果を返す。
+  expect((await send(registrations, registrationOf(), key)).body).toMatchObject({
+    id: created.body.id,
+    outcome: "unchanged",
+  })
+  expect((await send("people", renamed)).status).toBe(200)
+})
+
 test("同名でもメールが違えば別の人物として作り、別々の人物に付いた外部リンクでは選ばない", async () => {
   const { send } = await setup()
   const alex = await send(registrations, registrationOf())

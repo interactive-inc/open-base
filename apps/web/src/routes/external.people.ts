@@ -10,6 +10,7 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
 import { readInternalEmails } from "@/api/http/external/read-internal-emails"
 import { RecordPerson } from "@open-base/core/external/person/application/record-person"
+import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 
 // @authorization permission - 在籍と社外の人物の参照権限を検査し、読んだ人物の識別子と版だけを監査に残し、氏名、検索語、外部リンクは残さない
@@ -42,8 +43,10 @@ export const POST = factory.createHandlers(
     const actor = await c.var.requireEmployedActor("person:write", "person:read")
     const context = withRevisionAccess(c, actor)
     const peopleRepository = new PersonRepository(context)
+    const registrationsRepository = new PersonRegistrationRepository(context)
     const recordPerson = new RecordPerson(context, {
       peopleRepository,
+      registrationsRepository,
     })
     const result = await recordPerson.execute({
       ...command,

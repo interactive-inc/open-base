@@ -1,11 +1,13 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
+import type { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
 import { PersonChangeValue } from "@open-base/core/external/person/domain/values/person-change.value"
 import { PersonEntity } from "@open-base/core/external/person/domain/entities/person.entity"
 
 type Deps = Readonly<{
   peopleRepository: PersonRepository
+  registrationsRepository: PersonRegistrationRepository
 }>
 
 type Props = Readonly<{
@@ -23,8 +25,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 社外の人物の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。同名でも統合しない。別名と
- * 外部リンクを省いた版は前の版の値を引き継ぐ。新しく持たせる外部リンクは、別の人物の最新の版が持たないことを読んで
+ * 社外の人物の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。版を足さなかった登録に使った
+ * 冪等キーも、受付を読んで拒否する。同名でも統合しない。別名と外部リンクを省いた版は前の版の値を引き継ぐ。新しく持たせる外部リンクは、別の人物の最新の版が持たないことを読んで
  * 確かめ、保存の時にはtriggerが確かめる。新しく持たせるメールアドレスの外部リンクが社内の人のものなら
  * `person_internal_email` で拒否する。
  */
@@ -54,6 +56,10 @@ export class RecordPerson {
       return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
+    if (await this.deps.registrationsRepository.find(props.key)) {
+      return new ConflictError("idempotency_key_reused")
     }
 
     const person = loaded.latest ? loaded.latest.change(command) : PersonEntity.open(command)
