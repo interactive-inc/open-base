@@ -196,6 +196,27 @@ test("配属と就任が後の日から始まる雇用は、その日まで開�
 })
 
 test.each([
+  ["元の日へ戻す", "2025-04-01", "2025-03-31"],
+  ["元の日より後ろへ直す", "2025-05-01", "2025-04-30"],
+])(
+  "雇用の開始日を前へ直した後、就任があっても、%s訂正ができる",
+  async (_name, startsOn, dayBefore) => {
+    const f = await createCompanyAppointmentTestContext()
+    const member = f.member("third", "2025-04-01")
+    const seated = (effectiveFrom: string) => f.seat("seat:third", member, { effectiveFrom })
+
+    await f.applied(f.write(member.resources))
+    await f.applied(f.write([f.office("office:third", member, { effectiveFrom: "2025-06-01" })]))
+    await f.applied(f.correctStart(member.employmentId, 1, "2025-03-01"))
+
+    expect(await f.correctStart(member.employmentId, 2, startsOn)).toEqual(applied)
+    expect(await f.write([seated(dayBefore)])).toEqual({ status: 422, code: "invalid_resource" })
+    expect(await f.write([seated(startsOn)])).toEqual(applied)
+    expect(await f.read("office-assignment", "2025-06-01")).toEqual(["office:third"])
+  },
+)
+
+test.each([
   ["人", "person"],
   ["従業員", "employee"],
   ["雇用", "employment"],

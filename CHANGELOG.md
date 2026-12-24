@@ -13,6 +13,7 @@
   - 開始日を後ろへ直した上長関係と責任の割当は、直す前の期間を循環や重なりに数えない。人事発令は、直す前の期間の任用と上長関係を復活させない。
   - 開始日を二回訂正した雇用があっても、入退社の人数を数えられる。
   - 配属や就任が後の日から始まる雇用の開始日を、その日まで後ろへ直せる。これまでは配属や就任があるだけで422になった。
+  - 雇用の開始日を前へ直した後、元の日へ戻す訂正と、元の日より後ろへ直す訂正もできる。元の日へ戻す訂正は常に、元の日より後ろへ直す訂正は配属や就任があると、422になっていた。
   - ほかの記録が指す期間を無くす訂正は、422で断る。これまでは保存できた。
   - 前の版でそのような訂正を保存していると、更新の後は、会社の台帳への書き込みが全て422になる。更新の後に、`company_governance_reference_period_violations`、`company_place_reference_period_violations`、`company_grade_assignment_violations`、`company_reporting_reference_period_violations`、`company_employment_employer_reference_violations`、`company_account_employee_link_period_violations`、`company_responsibility_source_mismatches` に行が無いことを確かめる。行があれば、挙がった記録の期間か、それが指す記録の期間を、一度の変更でまとめて直す。`company_responsibility_source_mismatches` に挙がった責任の割当は、同じ内容の新しい版を保存すると直る。人か従業員の開始日を、その人の雇用より後ろへ直していたときも書き込みが断られるので、開始日を雇用の開始日まで戻す。
 - 固定資産の取得価額を、記録した償却累計額に備忘価額を足した額より低く訂正する要求を、409の `fixed_asset_cost_below_depreciation` で断る。これまでは訂正でき、後の除却と売却が500になった。既にそう訂正した資産は、取得価額を訂正し直すと除却できる。

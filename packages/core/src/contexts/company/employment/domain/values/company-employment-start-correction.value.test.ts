@@ -82,6 +82,51 @@ test("入社日を後ろ倒しして旧期間を取消し、既存休職と雇�
   })
 })
 
+test.each([
+  ["元の日へ戻す", "2026-01-01"],
+  ["元の日より後ろへ直す", "2026-02-01"],
+])("入社日を前倒しした後、%s訂正は、使わなくなる版を全て訂正として残す", (_name, startsOn) => {
+  const first = plan("2025-12-01")
+  if (first instanceof Error) {
+    throw first
+  }
+  const corrected = (result: typeof first) =>
+    result.resources.map((resource) => ({
+      ...resource,
+      correctsRevision: result.corrections.find(
+        (correction) => correction.revision === resource.revision,
+      )?.correctsRevision,
+    }))
+  const source = [...history, ...corrected(first)]
+  const second = CompanyEmploymentStartCorrectionValue.create({
+    history: source,
+    correctsRevision: 3,
+    startsOn: CalendarDateValue.restore(startsOn),
+    commandId: "correct:start-again",
+    recordedAt: 2_000,
+  })
+  if (second instanceof Error) {
+    throw second
+  }
+  expect(second.corrections).toEqual(
+    second.resources.map((resource) => ({
+      type: "employment",
+      id: resource.id,
+      revision: resource.revision,
+      correctsRevision: 3,
+    })),
+  )
+  expect(
+    CompanyEmploymentResourceTimelineValue.create([...source, ...corrected(second)]),
+  ).toMatchObject({
+    startsOn,
+    periods: [
+      { startsOn, endsOn: "2026-07-01", status: "active" },
+      { startsOn: "2026-07-01", endsOn: null, status: "leave" },
+    ],
+  })
+})
+
 test("訂正元が古い場合と後続状態を消す開始日は拒否する", () => {
   expect(plan("2025-12-01", 2)).toMatchObject({ code: "invalid_resource" })
   expect(plan("2026-07-01")).toMatchObject({ code: "invalid_period" })

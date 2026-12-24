@@ -121,10 +121,11 @@ export class CompanyEmploymentStartCorrectionValue {
 
     const resources = planned.resources.map((resource) => resource.toProps())
 
+    // 直した後の開始日より前に残る版の取消も、同じ訂正の一部にする。訂正でない取消は、使用中の雇用では断られる。
     const corrections = resources
       .filter(
         (resource) =>
-          resource.effectiveFrom === timeline.startsOn || resource.effectiveFrom === input.startsOn,
+          resource.effectiveFrom === timeline.startsOn || resource.effectiveFrom <= input.startsOn,
       )
       .map((resource) => ({
         type: "employment" as const,
@@ -134,7 +135,6 @@ export class CompanyEmploymentStartCorrectionValue {
       }))
 
     if (
-      corrections.length !== 2 ||
       !resources.some((resource) => resource.effectiveFrom === timeline.startsOn) ||
       !resources.some((resource) => resource.effectiveFrom === input.startsOn)
     ) {

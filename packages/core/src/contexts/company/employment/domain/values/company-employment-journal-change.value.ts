@@ -158,7 +158,12 @@ export class CompanyEmploymentJournalChangeValue {
         return new CompanyResourceValidationError("invalid_resource")
       }
 
+      // 開始日の訂正は、直した後の開始日の版を必ず足す。同じ日の版が既にあっても、どの版が訂正かを残す。
+      const isCorrectedStart =
+        props.correctingStartRevision !== undefined && entry[1] === props.employment.startsOn
+
       if (
+        !isCorrectedStart &&
         current?.effectiveFrom === entry[1] &&
         current.revision !== props.correctingStartRevision &&
         current.effectiveTo === next &&
