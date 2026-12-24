@@ -679,6 +679,40 @@ describe("実行の許可", () => {
     expect(done.grants).toMatchObject([{ usedAt: new Date(300) }])
   })
 
+  test("許可を出した後に停止された人は、許可を使えない", async () => {
+    const f = await createFixture()
+    const { workflowCase } = await f.start()
+    await f.decide(workflowCase.id)
+    const save = new SaveWorkflowCase(f.context)
+    const granted = new PrepareWorkflowGrant(f.context).execute({
+      ...grantProps,
+      workflowCase: await f.find(workflowCase.id),
+    })
+    if (granted instanceof Error) {
+      throw granted
+    }
+    expect(await save.execute({ statements: granted.statements })).toBe(true)
+    await f.database
+      .prepare(
+        "UPDATE system_accounts SET status='suspended',token_version=token_version+1,updated_at=250 WHERE id=?",
+      )
+      .bind(creator)
+      .run()
+    const executed = new PrepareWorkflowExecution(f.context).execute({
+      workflowCase: await f.find(workflowCase.id),
+      operationKey: "change.apply",
+      accountId: creator,
+      executedAt: new Date(300),
+    })
+    if (executed instanceof Error) {
+      throw executed
+    }
+    expect(await save.execute({ statements: executed.statements })).toMatchObject({
+      code: "workflow_account_unavailable",
+    })
+    expect((await f.find(workflowCase.id)).status).toBe("approved")
+  })
+
   test("停止した人には許可を出さない", async () => {
     const f = await createFixture()
     const { workflowCase } = await f.start()

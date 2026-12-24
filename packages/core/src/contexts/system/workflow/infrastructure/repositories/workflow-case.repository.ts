@@ -118,7 +118,7 @@ export class WorkflowCaseRepository {
   /**
    * 積んだ変化を、起きた順に保存する文。業務の書き込みと同じバッチに並べると、両方が確定するか、両方が取り消される。
    *
-   * 読んだ後に案件が変わっていれば `workflow_case_changed`、判断する人か許可を受ける人が今は有効でなければ
+   * 読んだ後に案件が変わっていれば `workflow_case_changed`、判断する人か許可を受ける人、使う人が今は有効でなければ
    * `workflow_account_unavailable` の理由でバッチを止める。
    */
   prepareSave(workflowCase: WorkflowCaseEntity): ReadonlyArray<BatchStatement> {
@@ -161,6 +161,7 @@ export class WorkflowCaseRepository {
           ]
         case "execution_used":
           return [
+            this.requireAccounts([change.grant.grantedToAccountId]),
             this.c.var.database
               .update(grants)
               .set({ usedAt: change.grant.usedAt })
