@@ -489,7 +489,7 @@ test("報告の記録は人の本人が送った相手と内容の参照を残�
 })
 
 test("担当者への通知はSystemの通知で一度だけ届き、満たした期限と担当者のいない事故には送らない", async () => {
-  const { ok, failure, register, employeeId, person, db, reportOf } = await setup()
+  const { ok, failure, register, employeeId, person, fixture, db, reportOf } = await setup()
   const unassigned = await register()
   expect(await failure(`${root}/${unassigned.id}/reminders`, { deadline: "final" })).toEqual({
     status: 409,
@@ -502,24 +502,28 @@ test("担当者への通知はSystemの通知で一度だけ届き、満たし�
     incident_id: incident.id,
     deadline: "final",
     due_on: "2025-05-12",
-    publication_key: `incident:${incident.id}:final:2025-05-12`,
+    publication_key: `incident:${incident.id}:final:2025-05-12:${employeeId}`,
   })
   expect(await ok(reminders, { deadline: "final" })).toEqual(sent)
+  const successor = fixture.people[1]!
+  await incident.advance({ assignee_employee_id: successor.employeeId })
+  await ok(reminders, { deadline: "final" })
   const delivered = await db
     .prepare(
       `SELECT delivery.recipient_account_id AS account, message.title AS title, message.source_id AS source
       FROM system_notification_deliveries delivery
       JOIN system_notification_messages message ON message.id = delivery.message_id
-      WHERE message.kind = 'incident:deadline_reminded'`,
+      WHERE message.kind = 'incident:deadline_reminded' ORDER BY delivery.rowid`,
     )
     .all<{ account: string; title: string; source: string }>()
-  expect(delivered.results).toEqual([
-    {
-      account: person.accountId,
+  // 担当者を替えた後は、同じ期限でも新しい担当者に届く。
+  expect(delivered.results).toEqual(
+    [person.accountId, successor.accountId].map((account) => ({
+      account,
       title: "事故と漏えいの確報の期限は2025-05-12です",
       source: incident.id,
-    },
-  ])
+    })),
+  )
   expect(await failure(`${root}/${incident.id}/reminders`, { deadline: "gdpr" })).toEqual({
     status: 409,
     message: "incident_deadline_unavailable",

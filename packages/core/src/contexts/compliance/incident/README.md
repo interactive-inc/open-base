@@ -19,7 +19,7 @@
 
 ## 通知
 
-`application/remind-incident-deadline` は、対応中で担当者のいる事故の未了の期限を、`IncidentNotificationAdapter` が組み立てるSystemの通知で担当者に知らせる。通知の公開の鍵を `incident:<事故>:<期限>:<最後の日>` にし、同じ期限と日には一人に一度だけ届く。読んだ事故の版の確認、通知、知らせたことの監査を `IncidentRepository.remind` が一つのバッチで実行する。
+`application/remind-incident-deadline` は、対応中で担当者のいる事故の未了の期限を、`IncidentNotificationAdapter` が組み立てるSystemの通知で担当者に知らせる。通知の公開の鍵を `incident:<事故>:<期限>:<最後の日>:<担当者>` にし、同じ期限と日には一人に一度だけ届く。担当者を替えた後は、新しい担当者にも届く。読んだ事故の版の確認、通知、知らせたことの監査を `IncidentRepository.remind` が一つのバッチで実行する。
 
 ## 閲覧と監査
 

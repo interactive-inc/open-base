@@ -28,6 +28,7 @@
 - 差し戻された目標を直した下書きが、前の承認を指したままだった誤りを直した。前の評価者が、出し直す前の書きかけの目標を読めた。下書きの `approval` は常に `null` になる。前にそのまま保存した下書きにも効き、データの直しは要らない。評価者が差し戻しの要求を同じ冪等キーで送り直すと、本人が直し始めた後は、前の結果の代わりに404の `sheet_not_found` を返す。差し戻しは保存済みのまま変わらない。
 - 評価票と評価期間の一覧を、索引の順に読むようにした。これまでは、一ページのために対象の行を全て読んで並べ直していた。`0076_review_list_order.sql` が索引を三つ足し、本人ごとの `review_sheets_owner` を作り直す。行は変わらない。
 - Core の `createContext` に、監査の情報（`auditContext`）を持ち、ほかの部品が足りない実行環境を渡すと、監査の情報が落ちていた誤りを直した。組み立てた実行環境へ引き継ぐ。APIとMCPの動きは変わらない。
+- 事故の期限の通知は、担当者を替えた後、新しい担当者にも届く。これまでは同じ期限に一度しか送れず、替えた後の依頼は `catalog_write_conflict` の409になった。応答の `publication_key` の末尾に担当者の従業員のIDを足したので、更新の前に知らせた期限も、更新の後の最初の依頼でもう一度届く。
 - Core の `SystemNotificationRepository` の一覧と件数（`findMany`）、未読数（`countUnreadForAccount`）、まとめて既読（`markAllDeliveriesRead`）に、受信者に今見せてよい範囲を `visibleScopes` で渡せるようにした。異動などで外れた範囲の通知を除き、範囲を付けていない通知は残す。省けばこれまでと同じで、APIとMCPの動きは変わらない。
 - 紐付かない添付の掃除（`POST /api/system/attachments/purge-unlinked`、MCPの `attachments_purge_unlinked`、定期の起動）で、消せない添付が一つあると、後ろの添付が残り続けた誤りを直した。
   - 消せない添付を飛ばして残りを消し、終わりに失敗を返す。HTTPはこれまでと同じ503で、応答に消した数の `purged_count` と、残った添付の `failed_attachment_ids` を足した。

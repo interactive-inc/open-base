@@ -22,8 +22,8 @@ type Props = Readonly<{
 
 /**
  * 担当者に、未了の期限をSystemの通知で知らせる。対応中で担当者のいる事故の、まだ報告や通知を記録していない期限に
- * 限る。通知の公開の鍵を事故、期限、最後の日で決めるので、同じ依頼を何度送っても通知は一度だけになる。読んだ事故の
- * 版が保存の時にも最新であることを同じバッチで確かめる。
+ * 限る。通知の公開の鍵を事故、期限、最後の日、担当者で決めるので、同じ依頼を何度送っても一人に一度だけ届き、担当者を
+ * 替えた後は新しい担当者にも届く。読んだ事故の版が保存の時にも最新であることを同じバッチで確かめる。
  */
 export class RemindIncidentDeadline {
   constructor(
@@ -84,7 +84,7 @@ export class RemindIncidentDeadline {
       return new ConflictError("incident_assignee_unavailable")
     }
 
-    const publicationKey = `incident:${props.incidentId}:${due.deadline}:${due.due_on}`
+    const publicationKey = `incident:${props.incidentId}:${due.deadline}:${due.due_on}:${state.incident.assigneeEmployeeId}`
 
     const refused = await this.deps.incidentsRepository.remind({
       revision: state.revision,

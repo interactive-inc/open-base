@@ -50,7 +50,7 @@ function fake(
 
 const assigned = incidentOf({ assignee_employee_id: employeeId })
 
-test("未了の期限を担当者に知らせ、事故、期限、最後の日で通知を一度だけにする", async () => {
+test("未了の期限を担当者に知らせ、事故、期限、最後の日、担当者で通知を一度だけにする", async () => {
   const { context, dependencies, reminded } = fake(assigned)
   expect(
     await new RemindIncidentDeadline(unitContext, { ...context, ...dependencies }).execute({
@@ -62,7 +62,7 @@ test("未了の期限を担当者に知らせ、事故、期限、最後の日�
     incident_id: assigned.id,
     deadline: "final",
     due_on: "2027-05-10",
-    publication_key: `incident:${assigned.id}:final:2027-05-10`,
+    publication_key: `incident:${assigned.id}:final:2027-05-10:${employeeId}`,
   })
   expect(reminded).toEqual([
     {
@@ -71,7 +71,7 @@ test("未了の期限を担当者に知らせ、事故、期限、最後の日�
       deadline: "final",
       dueOn: "2027-05-10",
       accountId,
-      publicationKey: `incident:${assigned.id}:final:2027-05-10`,
+      publicationKey: `incident:${assigned.id}:final:2027-05-10:${employeeId}`,
     },
   ])
 })
