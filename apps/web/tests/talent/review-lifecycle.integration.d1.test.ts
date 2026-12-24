@@ -152,6 +152,35 @@ test("差戻しは新しい版で再提出し、古い提案と同じキーの�
   ).toBe(1)
 })
 
+test("差戻しを直している下書きは、前の承認も、前の評価者の閲覧も引き継がない", async () => {
+  const f = await reviewFixture()
+  const access = new ReviewAccessAdapter(f.context(1))
+  await f.change(0, { operation: "submit_goals", expected_revision: 1, reason: "提出" })
+  const returned = await f.change(1, {
+    operation: "decide",
+    action: "return",
+    target: await f.target(),
+    expected_revision: 2,
+    reason: "達成条件の修正",
+  })
+  expect(returned.status).toBe("goals_returned")
+  expect(await access.read(f.context(1), returned)).toHaveProperty("guards")
+  const draft = await f.change(0, {
+    operation: "revise_goals",
+    goals: [{ ...f.goal, success_criteria: "書きかけの達成条件" }],
+    expected_revision: 3,
+    reason: "修正",
+  })
+  expect(draft).toMatchObject({ status: "draft", approval: null })
+  await expectRejected(access.read(f.context(1), draft), "review_not_visible")
+  expect(await access.read(f.context(0), draft)).toHaveProperty("guards")
+  expect(
+    await f.database
+      .prepare("SELECT json_type(snapshot_json, '$.approval') AS kind FROM review_sheets")
+      .first<string>("kind"),
+  ).toBe("null")
+})
+
 test("同時再送は一度だけ提出し、異なる更新は期待版で競合する", async () => {
   const f = await reviewFixture(),
     key = crypto.randomUUID()

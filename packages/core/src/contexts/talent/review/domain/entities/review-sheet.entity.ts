@@ -101,7 +101,8 @@ export class ReviewSheetEntity {
     this.goals = props.goals
     this.evaluationPolicy = props.evaluationPolicy
     this.selfAssessments = props.selfAssessments
-    this.approval = props.approval
+    // 下書きを承認した人はまだいない。差し戻しや改定の前の承認は、前の版の記録だけが指す。
+    this.approval = props.status === "draft" ? null : props.approval
     this.createdAt = props.createdAt
     this.updatedAt = props.updatedAt
     Object.freeze(this)
@@ -183,7 +184,7 @@ export class ReviewSheetEntity {
       return new ConflictError("goals_amendment_not_allowed")
     }
 
-    return this.next({ status: "draft", selfAssessments: [], approval: null }, at)
+    return this.next({ status: "draft", selfAssessments: [] }, at)
   }
 
   selfEvaluate(

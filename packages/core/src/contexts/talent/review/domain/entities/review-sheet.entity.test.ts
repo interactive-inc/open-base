@@ -86,3 +86,32 @@ test("評価の直接呼び出しでも範囲外の点数と空の根拠を拒�
   )
   expect(review.validateAssessments([{ goal_id: goal.id, score: 4, comment: "根拠" }])).toBeNull()
 })
+
+test("目標を直した下書きは、前の承認を指さない", () => {
+  const approval = {
+    number: 1,
+    proposal_id: crypto.randomUUID(),
+    case_id: crypto.randomUUID(),
+    phase: "goals" as const,
+  }
+  for (const outcome of ["returned", "rejected"] as const) {
+    const pending = succeeded(succeeded(sheet().submit("goals", at)).withApproval(approval))
+    const decided = succeeded(pending.decide(outcome, at))
+    expect(decided.approval).toEqual(approval)
+    expect(succeeded(decided.reviseGoals([goal], at)).approval).toBeNull()
+  }
+})
+
+test("前の承認を指したまま保存した下書きも、承認の無い下書きとして読む", () => {
+  const draft = sheet()
+  expect(
+    succeeded(
+      draft.withApproval({
+        number: 1,
+        proposal_id: crypto.randomUUID(),
+        case_id: crypto.randomUUID(),
+        phase: "goals",
+      }),
+    ).approval,
+  ).toBeNull()
+})

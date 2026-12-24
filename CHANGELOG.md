@@ -15,6 +15,7 @@
 - Core の `createContext`、`Context` の `env.DB`、`toD1Statement` などに、D1の束縛の代わりに `withSession` が返すsessionを渡せるようにした。型を、使う操作の `prepare` と `batch` だけの `D1Connection`（`lib/d1/d1-connection`）に狭めた。`c.env.DB` から `exec` や `withSession` を呼んでいた利用側は、自分の束縛から呼ぶ。
 - 互換性のない変更。Core の `RevisionAccess` の `audit` は、並べた引数をやめて `{ targetType, targetId, revision, action }` を一つ受け取る。操作の名前（`action`）は省けず、版の保存も `<対象の種類>.record.saved` を渡す。監査に残る内容は変わらない。
 - 評価の点の丸めが、小数の誤差でずれることがあった誤りを直した。整数のまま足して最後に割り、正規化点を小数2桁に四捨五入する。これまでは、ちょうど境目の値を切り捨てることがあり（76.225 が 76.23 でなく 76.22）、区分の点は `3.0100000000000002` のような値になった。自己評価の集計は読むたびに計算するので、前の評価票でも 0.01 変わることがある。判断の履歴に残した集計は変わらない。
+- 差し戻された目標を直した下書きが、前の承認を指したままだった誤りを直した。前の評価者が、出し直す前の書きかけの目標を読めた。下書きの `approval` は常に `null` になる。前にそのまま保存した下書きにも効き、データの直しは要らない。
 - Core の `createContext` に、監査の情報（`auditContext`）を持ち、ほかの部品が足りない実行環境を渡すと、監査の情報が落ちていた誤りを直した。組み立てた実行環境へ引き継ぐ。APIとMCPの動きは変わらない。
 - Core の `SystemNotificationRepository` の一覧と件数（`findMany`）、未読数（`countUnreadForAccount`）、まとめて既読（`markAllDeliveriesRead`）に、受信者に今見せてよい範囲を `visibleScopes` で渡せるようにした。異動などで外れた範囲の通知を除き、範囲を付けていない通知は残す。省けばこれまでと同じで、APIとMCPの動きは変わらない。
 - 紐付かない添付の掃除（`POST /api/system/attachments/purge-unlinked`、MCPの `attachments_purge_unlinked`、定期の起動）で、消せない添付が一つあると、後ろの添付が残り続けた誤りを直した。
