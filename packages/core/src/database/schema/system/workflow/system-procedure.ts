@@ -36,7 +36,7 @@ export const systemProcedureDefinitions = sqliteTable(
     check(
       "system_procedure_definitions_key",
       sql`length(${table.key}) BETWEEN 1 AND 100
-        AND ${table.key} NOT GLOB '*[^a-z0-9_-]*'
+        AND ${table.key} NOT GLOB '*[^a-z0-9_.:-]*'
         AND substr(${table.key}, 1, 1) GLOB '[a-z]'`,
     ),
     check("system_procedure_definitions_revision", sql`${table.currentRevision} > 0`),

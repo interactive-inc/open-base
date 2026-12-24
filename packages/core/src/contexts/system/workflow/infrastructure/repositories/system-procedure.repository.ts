@@ -1,8 +1,15 @@
+import {
+  systemProcedureDefinitionRevisions as revisions,
+  systemProcedureDefinitions as definitions,
+  systemProcedureNumbers as numbers,
+} from "@open-base/core/database/schema/system/workflow/system-procedure"
+import { abortUnless } from "@open-base/core/lib/database/abort-unless"
+import type { BatchStatement } from "@open-base/core/lib/database/batch-statement"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
+import { and, eq, exists, sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
@@ -26,26 +33,10 @@ type SystemProcedureList = Readonly<{
   definitions: ReadonlyArray<ProcedureDefinitionEntity>
   total: number
 }>
-type OperationOptions = Readonly<{
-  publishGuards?: ReadonlyArray<D1PreparedStatement>
-  publishEffects?: ReadonlyArray<D1PreparedStatement>
-}>
 
 /** System手続の版とlifecycleをD1へ永続化する。 */
 export class SystemProcedureRepository {
   constructor(private readonly c: Context) {}
-
-  withGuards(options: OperationOptions) {
-    return Object.freeze({
-      find: this.find.bind(this),
-      findNumber: this.findNumber.bind(this),
-      hasProposals: this.hasProposals.bind(this),
-      findMany: this.findMany.bind(this),
-      publish: this.publish.bind(this, options),
-      preparePublishStatements: this.preparePublishStatements.bind(this),
-      retire: this.retire.bind(this),
-    })
-  }
 
   async find(key: ProcedureKeyValue["value"]): Promise<ProcedureDefinitionEntity | null | Error> {
     try {
@@ -145,7 +136,7 @@ export class SystemProcedureRepository {
              AND (${input.category} IS NULL OR revision.category = ${input.category})`,
       ).first<number>("total")
 
-      const definitions: ProcedureDefinitionEntity[] = []
+      const found: ProcedureDefinitionEntity[] = []
 
       for (const row of rows.results) {
         const definition = this.restore(row)
@@ -154,10 +145,10 @@ export class SystemProcedureRepository {
           return definition
         }
 
-        definitions.push(definition)
+        found.push(definition)
       }
 
-      return { definitions, total: total ?? 0 }
+      return { definitions: found, total: total ?? 0 }
     } catch (cause) {
       return cause instanceof Error
         ? cause
@@ -165,21 +156,15 @@ export class SystemProcedureRepository {
     }
   }
 
-  async publish(
-    options: OperationOptions,
-    definition: ProcedureDefinitionEntity,
-    expectedRevision: number,
-  ): Promise<true | Error> {
+  async publish(definition: ProcedureDefinitionEntity): Promise<true | Error> {
     try {
-      await this.c.env.DB.batch([
-        ...(options.publishGuards ?? []),
-        ...this.preparePublishStatements(definition, expectedRevision),
-        ...(options.publishEffects ?? []),
-      ])
+      await this.c.env.DB.batch(
+        this.preparePublish(definition).map((statement) => toD1Statement(this.c.env.DB, statement)),
+      )
 
       return true
     } catch (cause) {
-      if (isAbortedByGuard(cause) || this.isConstraintConflict(cause)) {
+      if (isAbortedByGuard(cause, "revision_conflict") || this.isConstraintConflict(cause)) {
         return new ConflictError("revision_conflict", undefined, { cause })
       }
 
@@ -189,22 +174,60 @@ export class SystemProcedureRepository {
     }
   }
 
-  /** 上位contextの設定と同じbatchへ、変更不能な規程版の公開を合成する。 */
-  preparePublishStatements(
-    definition: ProcedureDefinitionEntity,
-    expectedRevision: number,
-  ): ReadonlyArray<D1PreparedStatement> {
-    if (
-      !Number.isSafeInteger(expectedRevision) ||
-      expectedRevision < 0 ||
-      definition.revision !== expectedRevision + 1
-    ) {
-      throw new Error("invalid procedure revision")
+  /**
+   * 手続きの版を公開する文。上位contextの設定と同じバッチに並べられる。初版は手続きと番号を足し、次からの版は、今の版が
+   * 一つ前のまま使われていなければ `revision_conflict` でバッチを止める。
+   */
+  preparePublish(definition: ProcedureDefinitionEntity): ReadonlyArray<BatchStatement> {
+    const database = this.c.var.database
+
+    const revision = database.insert(revisions).values({
+      procedureKey: definition.key,
+      revision: definition.revision,
+      title: definition.title,
+      category: definition.category,
+      description: definition.description,
+      inputSchemaJson: definition.inputSchemaJson,
+      decisionPolicyJson: definition.decisionPolicyJson,
+      completionOperationKey: definition.completionOperationKey,
+      createdByAccountId: definition.createdByAccountId,
+      createdAt: definition.createdAt,
+    })
+
+    if (definition.revision === 1) {
+      return [
+        database.insert(definitions).values({
+          key: definition.key,
+          currentRevision: 1,
+          status: "active",
+          createdAt: definition.createdAt,
+          updatedAt: definition.createdAt,
+        }),
+        database.insert(numbers).values({ procedureKey: definition.key }),
+        revision,
+      ]
     }
 
-    return expectedRevision === 0
-      ? this.prepareInitialPublish(definition)
-      : this.prepareRevisionPublish(definition, expectedRevision)
+    const current = and(
+      eq(definitions.key, definition.key),
+      eq(definitions.status, "active"),
+      eq(definitions.currentRevision, definition.revision - 1),
+    )
+
+    return [
+      abortUnless({
+        database,
+        condition: exists(
+          database.select({ key: definitions.key }).from(definitions).where(current),
+        ),
+        reason: "revision_conflict",
+      }),
+      revision,
+      database
+        .update(definitions)
+        .set({ currentRevision: definition.revision, updatedAt: definition.createdAt })
+        .where(current),
+    ]
   }
 
   async retire(input: {
@@ -246,62 +269,6 @@ export class SystemProcedureRepository {
         ? cause
         : new Error("failed to retire system procedure", { cause })
     }
-  }
-
-  private prepareInitialPublish(
-    definition: ProcedureDefinitionEntity,
-  ): ReadonlyArray<D1PreparedStatement> {
-    return [
-      toD1Statement(
-        this.c.env.DB,
-        sql`INSERT INTO system_procedure_definitions
-             (key, current_revision, status, created_at, updated_at)
-           VALUES (${definition.key}, 1, 'active', ${definition.createdAt.getTime()}, ${definition.createdAt.getTime()})`,
-      ),
-      toD1Statement(
-        this.c.env.DB,
-        sql`INSERT INTO system_procedure_numbers (procedure_key) VALUES (${definition.key})`,
-      ),
-      this.prepareRevisionInsert(definition, false),
-    ]
-  }
-
-  private prepareRevisionPublish(
-    definition: ProcedureDefinitionEntity,
-    expectedRevision: number,
-  ): ReadonlyArray<D1PreparedStatement> {
-    return [
-      this.prepareRevisionInsert(definition, true, expectedRevision),
-      abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
-      toD1Statement(
-        this.c.env.DB,
-        sql`UPDATE system_procedure_definitions
-           SET current_revision = ${definition.revision}, updated_at = ${definition.createdAt.getTime()}
-           WHERE key = ${definition.key} AND status = 'active' AND current_revision = ${expectedRevision}`,
-      ),
-      abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
-    ]
-  }
-
-  private prepareRevisionInsert(
-    definition: ProcedureDefinitionEntity,
-    conditional: boolean,
-    expectedRevision = 0,
-  ): D1PreparedStatement {
-    const condition = conditional
-      ? sql` WHERE EXISTS (
-            SELECT 1 FROM system_procedure_definitions
-            WHERE key = ${definition.key} AND status = 'active' AND current_revision = ${expectedRevision}
-          )`
-      : sql``
-
-    return toD1Statement(
-      this.c.env.DB,
-      sql`INSERT INTO system_procedure_definition_revisions
-           (procedure_key, revision, title, category, description, input_schema_json,
-            decision_policy_json, completion_operation_key, created_by_account_id, created_at)
-         SELECT ${definition.key}, ${definition.revision}, ${definition.title}, ${definition.category}, ${definition.description}, ${definition.inputSchemaJson}, ${definition.decisionPolicyJson}, ${definition.completionOperationKey}, ${definition.createdByAccountId}, ${definition.createdAt.getTime()}${condition}`,
-    )
   }
 
   private restore(row: ProcedureRow): ProcedureDefinitionEntity | Error {

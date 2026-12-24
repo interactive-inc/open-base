@@ -54,11 +54,7 @@ export class PublishSystemProcedure {
       return definition
     }
 
-    const persisted = await this.deps.systemProcedureRepository.publish(
-      {},
-      definition,
-      props.expectedRevision,
-    )
+    const persisted = await this.deps.systemProcedureRepository.publish(definition)
 
     return persisted === true ? definition : persisted
   }

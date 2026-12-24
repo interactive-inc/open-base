@@ -1,4 +1,5 @@
 import { ApplicationError, ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
+import type { BatchStatement } from "@open-base/core/lib/database/batch-statement"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, asc, desc, eq } from "drizzle-orm"
 import { reviewCycles } from "@open-base/core/database/schema/talent/review"
@@ -80,7 +81,7 @@ export class ReviewCycleRepository {
     accountId: string,
     cycle: ReviewCycleEntity,
     command: ReviewCommandValue,
-    statements: ReadonlyArray<D1PreparedStatement>,
+    statements: ReadonlyArray<BatchStatement>,
     guards: ReadonlyArray<D1PreparedStatement> = [],
   ) {
     const db = this.c.env.DB
@@ -99,7 +100,7 @@ export class ReviewCycleRepository {
     try {
       await db.batch([
         ...guards,
-        ...statements,
+        ...statements.map((statement) => toD1Statement(db, statement)),
         toD1Statement(
           db,
           this.c.var.database.insert(reviewCycles).values({

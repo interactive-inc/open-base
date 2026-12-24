@@ -83,7 +83,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
   if (definition instanceof Error) {
     throw definition
   }
-  const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
+  const published = await new SystemProcedureRepository(c.context).publish(definition)
   if (published !== true) {
     throw published
   }

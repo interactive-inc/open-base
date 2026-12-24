@@ -165,7 +165,7 @@ export async function prepareReview(
   if (definition instanceof Error) {
     throw definition
   }
-  expect(await new SystemProcedureRepository(fixture.context).publish({}, definition, 0)).toBe(true)
+  expect(await new SystemProcedureRepository(fixture.context).publish(definition)).toBe(true)
   const applications = "company/application-requests"
   const submit = async (body: Record<string, unknown>) => {
     const response = await call(applications, { template_code: definition.key, payload: body })

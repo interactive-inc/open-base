@@ -19,6 +19,7 @@
 - 互換性のない変更。Core の判断の委任を、`CreateDelegation`、`RevokeDelegation`、`ListDelegations` に分け、`SystemD1ProcedureDelegationAdapter` を無くした。`CreateDelegation` に、手続きと一緒に案件の対象と版（`subject`）を渡せる。
   - 任せる人か任される人のアカウントが保存する直前に停止されると、409の `delegation account is not active` で断る。期間の重なりは、これまでどおり409の `delegation period overlaps` になる。
   - 委任を読み書きできないとき、`/api/company/approval-delegations` は500でなく503の `delegation_unavailable` を返す。
+- 互換性のない変更。Core の `BuildProcedurePublication` は、D1の文でなく Drizzle の組み立てを返す。D1の `batch` に並べる利用側は `toD1Statement` で変える。`SystemProcedureRepository` の `publish` は手続きの版だけを受け取り、`withGuards` は無くした。APIの動きは変わらない。
 - 申請の要約値（`digest`）を、本文に加えて、系列、版、手続きの版、出した人にも結びつけた。本文が同じでも、出し直した申請は違う値になる。前に出した申請の値は変わらず、そのまま判断できる。
   - 申請の本文を、キーを並べ替えず、出した形のまま残す。前に出した申請の本文は変わらない。
   - 申請の版の履歴（`GET /api/system/proposals/{number}/versions/{version}`）は、本文と要約値を照らし直さない。どちらも、保存した後の書き換えをデータベースが断る。

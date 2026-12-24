@@ -7,6 +7,7 @@ import {
   UnavailableError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
+import type { BatchStatement } from "@open-base/core/lib/database/batch-statement"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrepareWorkflowCancellation } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-cancellation"
 import { PrepareWorkflowDecision } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-decision"
@@ -45,7 +46,7 @@ export class ReviewWorkflowAdapter {
     cycle: ReviewCycleEntity,
     workflows: { goals: unknown; evaluation: unknown },
   ) {
-    const publications: D1PreparedStatement[] = []
+    const publications: BatchStatement[] = []
 
     for (const phase of ReviewPhaseValue.all()) {
       const policy = CompanyProcedureDecisionValue.create({
