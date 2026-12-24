@@ -92,9 +92,9 @@ export const applicationCases: ReadonlyArray<ToolCase> = [
   },
   {
     tool: "application_templates_show",
-    args: { code: "example" },
+    args: { code: "example.change:v2" },
     method: "GET",
-    path: "/company/application-templates/example",
+    path: "/company/application-templates/example.change%3Av2",
   },
   {
     tool: "application_templates_create",

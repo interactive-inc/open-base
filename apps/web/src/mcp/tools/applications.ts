@@ -10,7 +10,7 @@ import { numericText } from "@/mcp/lib/numeric-text"
 const applicationId = positiveIntText.describe("Application request number")
 const templateCode = z
   .string()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/)
   .describe("Application template code")
 const payload = z
   .record(z.string(), z.unknown())
