@@ -505,6 +505,13 @@
       "when": 1700000071000,
       "tag": "0072_business_entry_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1700000072000,
+      "tag": "0073_company_appointment_periods",
+      "breakpoints": true
     }
   ]
 }

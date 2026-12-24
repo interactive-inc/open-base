@@ -132,11 +132,28 @@ export class CompanyOrganizationResourceJournalAdapter {
         )
       }
 
-      const invalid = new CompanyOrganizationService().validate(
-        current.resources,
-        command,
-        reportingHistory,
+      const corrections = await repository.findCorrections(
+        CompanyOrganizationIdValue.DEFAULT,
+        current.organizationRevision,
       )
+
+      if (corrections instanceof Error) {
+        return new CompanyUnavailableError(
+          "公開組織の訂正を参照できません",
+          "organization_change_unavailable",
+          { cause: corrections },
+        )
+      }
+
+      // 組織単位だけを読み、組織単位だけを変えるので、任期と参照先は無い。
+      const invalid = new CompanyOrganizationService().validate({
+        currentResources: current.resources,
+        change: command,
+        reportingHistory,
+        tenureHistory: [],
+        references: [],
+        corrections,
+      })
 
       if (invalid !== null) {
         return new CompanyValidationError(

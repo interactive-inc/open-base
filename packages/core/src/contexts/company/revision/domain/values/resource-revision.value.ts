@@ -137,21 +137,6 @@ export class ResourceRevisionValue {
     return this.effectiveFrom <= date && (this.effectiveTo === null || date < this.effectiveTo)
   }
 
-  containsPeriod(other: ResourceRevisionValue): boolean {
-    return (
-      this.effectiveFrom <= other.effectiveFrom &&
-      (this.effectiveTo === null ||
-        (other.effectiveTo !== null && other.effectiveTo <= this.effectiveTo))
-    )
-  }
-
-  overlaps(other: ResourceRevisionValue): boolean {
-    return (
-      (this.effectiveTo === null || other.effectiveFrom < this.effectiveTo) &&
-      (other.effectiveTo === null || this.effectiveFrom < other.effectiveTo)
-    )
-  }
-
   readText(key: string): string | null {
     const value = this.attributes[key]
 

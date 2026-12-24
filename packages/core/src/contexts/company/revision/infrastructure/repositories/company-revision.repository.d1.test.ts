@@ -185,14 +185,23 @@ test.each(["organizational-office", "authority-scope"] as const)(
             },
           }
     const valid = command([unit, continuation, position, target])
-    expect(new CompanyOrganizationService().validate([], valid, [])).toBeNull()
+    const unrecorded = {
+      currentResources: [],
+      reportingHistory: [],
+      tenureHistory: [],
+      references: [],
+      corrections: [],
+    }
+    expect(new CompanyOrganizationService().validate({ ...unrecorded, change: valid })).toBeNull()
     const gap = command([
       { ...unit, effectiveTo: CalendarDateValue.restore("2026-06-30") },
       continuation,
       position,
       target,
     ])
-    expect(new CompanyOrganizationService().validate([], gap, [])).toBeInstanceOf(Error)
+    expect(
+      new CompanyOrganizationService().validate({ ...unrecorded, change: gap }),
+    ).toBeInstanceOf(Error)
     expect(await repository.write(gap)).toMatchObject({ kind: "invalid" })
     expect((await counts(database))?.heads).toBe(0)
     expect(await repository.write(valid)).toMatchObject({ kind: "applied" })

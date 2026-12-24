@@ -1,4 +1,5 @@
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
@@ -19,7 +20,7 @@ export class CompanyResourceEffectiveHistoryValue {
     history: ReadonlyArray<HistoricalResource>,
   ): CompanyResourceEffectiveHistoryValue | CompanyResourceValidationError {
     const revisions = new Map<string, number>()
-    const effective = new Map<string, HistoricalResource>()
+    const latest = new Map<string, HistoricalResource>()
 
     const ordered = history.toSorted(
       (a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id) || a.revision - b.revision,
@@ -33,36 +34,28 @@ export class CompanyResourceEffectiveHistoryValue {
       }
 
       revisions.set(key, resource.revision)
-      effective.set(JSON.stringify([key, resource.effectiveFrom]), resource)
+      latest.set(JSON.stringify([key, resource.effectiveFrom]), resource)
     }
 
-    const correctedRevisions = new Set(
-      ordered.flatMap((resource) =>
+    const effective = CompanyResourceEffectivePeriodsValue.create({
+      versions: ordered,
+      corrections: ordered.flatMap((resource) =>
         resource.correctsRevision === undefined || resource.correctsRevision === null
           ? []
           : [
-              JSON.stringify([
-                resource.organizationId,
-                resource.type,
-                resource.id,
-                resource.correctsRevision,
-              ]),
+              {
+                type: resource.type,
+                id: resource.id,
+                revision: resource.revision,
+                correctsRevision: resource.correctsRevision,
+              },
             ],
       ),
-    )
+    })
 
     const resources: ResourceRevisionValue[] = []
 
-    for (const resource of effective.values()) {
-      if (
-        correctedRevisions.has(
-          JSON.stringify([resource.organizationId, resource.type, resource.id, resource.revision]),
-        ) ||
-        (resource.state === "void" && resource.correctsRevision != null)
-      ) {
-        continue
-      }
-
+    for (const resource of effective.versions) {
       const entity = ResourceRevisionValue.create(resource)
 
       if (entity instanceof Error) {
@@ -73,7 +66,7 @@ export class CompanyResourceEffectiveHistoryValue {
     }
 
     for (const resource of ordered) {
-      const replacement = effective.get(
+      const replacement = latest.get(
         JSON.stringify([
           JSON.stringify([resource.organizationId, resource.type, resource.id]),
           resource.effectiveFrom,

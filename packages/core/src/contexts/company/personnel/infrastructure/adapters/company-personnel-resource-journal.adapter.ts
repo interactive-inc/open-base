@@ -12,6 +12,7 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyEmploymentDependentChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-dependent-change.value"
+import { CompanyTenureTimelineValue } from "@open-base/core/company/organization/domain/values/company-tenure-timeline.value"
 import { CompanyEmploymentJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-employment-journal.adapter"
 import { CompanyAssignmentJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-assignment-journal.adapter"
 import { CompanyPersonnelReportingJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-personnel-reporting-journal.adapter"
@@ -246,6 +247,17 @@ export class CompanyPersonnelResourceJournalAdapter {
       })
     }
 
+    const corrections = await new ReadCompanyResources(this.c).findCorrections(
+      CompanyOrganizationIdValue.DEFAULT,
+      organizationRevision,
+    )
+
+    if (corrections instanceof Error) {
+      return new CompanyUnexpectedError("等級割当・任用・決裁資格の訂正を参照できません", {
+        cause: corrections,
+      })
+    }
+
     const resources: ResourceRevisionValue[] = []
 
     const identities = new Set(
@@ -319,8 +331,22 @@ export class CompanyPersonnelResourceJournalAdapter {
       resources.push(...change.resources)
     }
 
+    // 退職日の訂正は、終えた任用を後任の任期の上まで延ばすことがある。
+    if (
+      CompanyTenureTimelineValue.create({
+        history: [...history, ...resources],
+        corrections,
+      }).hasNewOverlap(CompanyTenureTimelineValue.create({ history, corrections }))
+    ) {
+      return new CompanyConflictError(
+        "変更後の任用の任期が、ほかの任用と重なります",
+        "personnel_action_invalid_transition",
+      )
+    }
+
     return resources
   }
+
   private responsibilityPeriod(
     period: LifecycleSchedule["responsibilities"][number],
   ): OrgResponsibilityPeriod {

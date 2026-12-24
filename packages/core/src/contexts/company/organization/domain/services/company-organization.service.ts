@@ -1,4 +1,7 @@
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import type { ReferencePeriod } from "@open-base/core/company/revision/domain/values/reference-period.value"
+import { CompanyTenureTimelineValue } from "@open-base/core/company/organization/domain/values/company-tenure-timeline.value"
 import { OrganizationUnitPeriodValue } from "@open-base/core/company/organization/domain/values/organization-unit-period.value"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
@@ -7,6 +10,20 @@ import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/v
 import { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+
+type Props = Readonly<{
+  /** 変更前の、資源ごとに最も新しい有効な版。 */
+  currentResources: ReadonlyArray<ResourceRevisionValue>
+  change: CompanyChangeValue
+  /** 変更前の指揮命令の全ての版。 */
+  reportingHistory: ReadonlyArray<ResourceRevisionValue>
+  /** 変更前の、任期を持つ記録の全ての版。 */
+  tenureHistory: ReadonlyArray<ResourceRevisionValue>
+  /** 有効な記録と変更が指す資源の、変更前の版の期間。 */
+  references: ReadonlyArray<ReferencePeriod>
+  /** 変更前に保存した訂正。 */
+  corrections: ReadonlyArray<CompanyResourceCorrection>
+}>
 
 export class CompanyOrganizationService {
   private hasContainingOrganizationUnit(
@@ -79,23 +96,20 @@ export class CompanyOrganizationService {
   }
 
   /** Generic Company resourcesの変更後全体を、組織・配属・指揮命令・権限の横断規則で検証する。 */
-  validate(
-    currentResources: ReadonlyArray<ResourceRevisionValue>,
-    change: CompanyChangeValue,
-    reportingHistory: ReadonlyArray<ResourceRevisionValue>,
-    periods: readonly ReferencePeriod[] = [],
-  ): CompanyResourceValidationError | null {
+  validate(props: Props): CompanyResourceValidationError | null {
+    const corrections = [...props.corrections, ...props.change.corrections]
+
     const hasContainingResource = this.indexReferencePeriods([
-      ...periods,
-      ...currentResources,
-      ...change.resources,
+      ...props.references,
+      ...props.currentResources,
+      ...props.change.resources,
     ])
 
     const merged = new Map(
-      currentResources.map((resource) => [`${resource.type}\u0000${resource.id}`, resource]),
+      props.currentResources.map((resource) => [`${resource.type}\u0000${resource.id}`, resource]),
     )
 
-    for (const resource of change.resources) {
+    for (const resource of props.change.resources) {
       merged.set(`${resource.type}\u0000${resource.id}`, resource)
     }
 
@@ -114,7 +128,7 @@ export class CompanyOrganizationService {
     }
 
     const structure = OrganizationStructureValue.restore({
-      revision: change.expectedRevision + 1,
+      revision: props.change.expectedRevision + 1,
       asOf: CalendarDateValue.restore("1970-01-01"),
       units: units.filter((unit) => unit !== null),
     })
@@ -125,11 +139,7 @@ export class CompanyOrganizationService {
 
     const activeUnits = organizationUnitResources.filter((resource) => resource.state === "active")
 
-    const assignments = resources.filter(
-      (resource) => resource.type === "assignment" && resource.state === "active",
-    )
-
-    for (const assignment of assignments) {
+    for (const assignment of this.activeResourcesOfType(resources, "assignment")) {
       const employeeId = assignment.readText("employeeId")
       const employmentId = assignment.readText("employmentId")
       const organizationUnitId = assignment.readText("organizationUnitId")
@@ -141,19 +151,6 @@ export class CompanyOrganizationService {
         organizationUnitId === null ||
         (assignmentType !== "PRIMARY" && assignmentType !== "CONCURRENT") ||
         !this.hasContainingOrganizationUnit(assignment, organizationUnitId, activeUnits)
-      ) {
-        return new CompanyResourceValidationError("invalid_organization")
-      }
-
-      if (
-        assignmentType === "PRIMARY" &&
-        assignments.some(
-          (candidate) =>
-            candidate.id !== assignment.id &&
-            candidate.readText("employeeId") === employeeId &&
-            candidate.readText("assignmentType") === "PRIMARY" &&
-            candidate.overlaps(assignment),
-        )
       ) {
         return new CompanyResourceValidationError("invalid_organization")
       }
@@ -178,8 +175,8 @@ export class CompanyOrganizationService {
     }
 
     const reportingTimeline = CompanyReportingRelationTimelineValue.create([
-      ...reportingHistory,
-      ...change.resources.filter((resource) => resource.type === "reporting-relation"),
+      ...props.reportingHistory,
+      ...props.change.resources.filter((resource) => resource.type === "reporting-relation"),
     ])
 
     if (reportingTimeline instanceof Error || reportingTimeline.hasManagementCycle()) {
@@ -200,9 +197,7 @@ export class CompanyOrganizationService {
       }
     }
 
-    const officeAssignments = this.activeResourcesOfType(resources, "office-assignment")
-
-    for (const assignment of officeAssignments) {
+    for (const assignment of this.activeResourcesOfType(resources, "office-assignment")) {
       const employeeId = assignment.readText("employeeId")
       const employmentId = assignment.readText("employmentId")
       const officeId = assignment.readText("organizationalOfficeId")
@@ -214,17 +209,6 @@ export class CompanyOrganizationService {
         !hasContainingResource(assignment, "employee", employeeId) ||
         !hasContainingResource(assignment, "employment", employmentId) ||
         !hasContainingResource(assignment, "organizational-office", officeId)
-      ) {
-        return new CompanyResourceValidationError("invalid_organization")
-      }
-
-      if (
-        officeAssignments.some(
-          (candidate) =>
-            candidate.id !== assignment.id &&
-            candidate.readText("organizationalOfficeId") === officeId &&
-            candidate.overlaps(assignment),
-        )
       ) {
         return new CompanyResourceValidationError("invalid_organization")
       }
@@ -253,12 +237,7 @@ export class CompanyOrganizationService {
       }
     }
 
-    const responsibilityAssignments = this.activeResourcesOfType(
-      resources,
-      "responsibility-assignment",
-    )
-
-    for (const assignment of responsibilityAssignments) {
+    for (const assignment of this.activeResourcesOfType(resources, "responsibility-assignment")) {
       const responsibilityId = assignment.readText("responsibilityId")
       const holderType = assignment.readText("holderType")
       const holderId = assignment.readText("holderId")
@@ -285,25 +264,9 @@ export class CompanyOrganizationService {
       ) {
         return new CompanyResourceValidationError("invalid_organization")
       }
-
-      if (
-        responsibilityAssignments.some(
-          (candidate) =>
-            candidate.id !== assignment.id &&
-            candidate.readText("responsibilityId") === responsibilityId &&
-            candidate.readText("holderType") === holderType &&
-            candidate.readText("holderId") === holderId &&
-            candidate.readNullableText("authorityScopeId") === authorityScopeId &&
-            candidate.overlaps(assignment),
-        )
-      ) {
-        return new CompanyResourceValidationError("invalid_organization")
-      }
     }
 
-    const memberships = this.activeResourcesOfType(resources, "collective-body-membership")
-
-    for (const membership of memberships) {
+    for (const membership of this.activeResourcesOfType(resources, "collective-body-membership")) {
       const collectiveBodyId = membership.readText("collectiveBodyId")
       const employeeId = membership.readText("employeeId")
 
@@ -311,22 +274,34 @@ export class CompanyOrganizationService {
         collectiveBodyId === null ||
         employeeId === null ||
         !hasContainingResource(membership, "collective-body", collectiveBodyId) ||
-        !hasContainingResource(membership, "employee", employeeId) ||
-        memberships.some(
-          (candidate) =>
-            candidate.id !== membership.id &&
-            candidate.readText("collectiveBodyId") === collectiveBodyId &&
-            candidate.readText("employeeId") === employeeId &&
-            candidate.overlaps(membership),
-        )
+        !hasContainingResource(membership, "employee", employeeId)
       ) {
         return new CompanyResourceValidationError("invalid_organization")
       }
     }
 
-    for (const authority of resources.filter(
-      (resource) => resource.type === "organizational-authority" && resource.state === "active",
-    )) {
+    const tenureHistory = [...props.tenureHistory, ...props.change.resources]
+
+    const previousTenures = CompanyTenureTimelineValue.create({
+      history: props.tenureHistory,
+      corrections: props.corrections,
+    })
+
+    // 直した後の版だけを比べると、取り消した記録の過去の任期を見落とす。
+    if (
+      CompanyTenureTimelineValue.create({ history: tenureHistory, corrections }).hasNewOverlap(
+        previousTenures,
+      )
+    ) {
+      return new CompanyResourceValidationError("invalid_organization")
+    }
+
+    const assignmentPeriods = CompanyResourceEffectivePeriodsValue.create({
+      versions: tenureHistory.filter((resource) => resource.type === "assignment"),
+      corrections,
+    }).periods
+
+    for (const authority of this.activeResourcesOfType(resources, "organizational-authority")) {
       const employeeId = authority.readText("employeeId")
       const employmentId = authority.readText("employmentId")
       const scopeType = authority.readText("scopeType")
@@ -342,13 +317,17 @@ export class CompanyOrganizationService {
         (scopeType === "organization-unit"
           ? !this.hasContainingOrganizationUnit(authority, scopeId, activeUnits)
           : !hasContainingResource(authority, "authority-scope", scopeId)) ||
-        !assignments.some(
-          (assignment) =>
-            assignment.readText("employeeId") === employeeId &&
-            assignment.readText("employmentId") === employmentId &&
-            (scopeType !== "organization-unit" ||
-              assignment.readText("organizationUnitId") === scopeId) &&
-            assignment.containsPeriod(authority),
+        !new HalfOpenPeriod({
+          startsOn: authority.effectiveFrom,
+          endsOn: authority.effectiveTo,
+        }).isCoveredBy(
+          assignmentPeriods.filter(
+            (period) =>
+              period.version.readText("employeeId") === employeeId &&
+              period.version.readText("employmentId") === employmentId &&
+              (scopeType !== "organization-unit" ||
+                period.version.readText("organizationUnitId") === scopeId),
+          ),
         )
       ) {
         return new CompanyResourceValidationError("invalid_organization")

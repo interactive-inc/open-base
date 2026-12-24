@@ -5,6 +5,7 @@ import {
   companyResourceRevisions,
 } from "@open-base/core/database/schema/company/revision"
 import { sql, type SQL } from "drizzle-orm"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import type { ReferencePeriod } from "@open-base/core/company/revision/domain/values/reference-period.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
@@ -328,11 +329,48 @@ export class ReadCompanyResources {
     return result.results
   }
 
+  /** 基準版までに保存された訂正。履歴から有効な期間を組み立てるときに、版の並びと一緒に渡す。 */
+  async findCorrections(
+    organizationId: string,
+    revision: number,
+  ): Promise<ReadonlyArray<CompanyResourceCorrection> | Error> {
+    const corrections = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT resource_type AS type, resource_id AS id, revision, corrects_revision AS correctsRevision
+            FROM ${companyResourceRevisions}
+           WHERE organization_id = ${organizationId} AND corrects_revision IS NOT NULL
+             AND organization_revision <= ${revision}`,
+    ).all<CompanyResourceCorrection>()
+
+    if (!corrections.success) {
+      return new Error("Company corrections are unavailable")
+    }
+
+    return corrections.results
+  }
+
   async findReportingRelationHistory(
     organizationId: string,
     revision: number,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
     return this.findResourceHistory(organizationId, ["reporting-relation"], revision)
+  }
+
+  /** 任期を持つ記録の全ての版。 */
+  async findTenureHistory(
+    organizationId: string,
+    revision: number,
+  ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
+    return this.findResourceHistory(
+      organizationId,
+      [
+        "assignment",
+        "office-assignment",
+        "responsibility-assignment",
+        "collective-body-membership",
+      ],
+      revision,
+    )
   }
 
   async findEmploymentDependentHistory(

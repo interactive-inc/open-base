@@ -96,6 +96,24 @@ export class OrganizationRevisionProjectionAdapter {
       return { kind: "unavailable", cause: reportingHistory }
     }
 
+    const tenureHistory = await new ReadCompanyResources(this.c).findTenureHistory(
+      organizationId,
+      snapshot.organizationRevision,
+    )
+
+    if (tenureHistory instanceof Error) {
+      return { kind: "unavailable", cause: tenureHistory }
+    }
+
+    const corrections = await new ReadCompanyResources(this.c).findCorrections(
+      organizationId,
+      snapshot.organizationRevision,
+    )
+
+    if (corrections instanceof Error) {
+      return { kind: "unavailable", cause: corrections }
+    }
+
     // 取消済みの参照先は現在の一覧に現れない。任用側が指す識別子から過去の版をまとめて取得する。
     const ids = new Set<string>()
 
@@ -123,18 +141,20 @@ export class OrganizationRevisionProjectionAdapter {
       }
     }
 
-    const periods = await new ReadCompanyResources(this.c).findReferencePeriods(
+    const references = await new ReadCompanyResources(this.c).findReferencePeriods(
       organizationId,
       snapshot.organizationRevision,
       [...ids],
     )
 
-    const error = new CompanyOrganizationService().validate(
-      snapshot.resources,
+    const error = new CompanyOrganizationService().validate({
+      currentResources: snapshot.resources,
       change,
       reportingHistory,
-      periods,
-    )
+      tenureHistory,
+      references,
+      corrections,
+    })
 
     if (error !== null) {
       return { kind: "invalid", error }
