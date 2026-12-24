@@ -1,6 +1,8 @@
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
+import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
+import { suspend } from "@open-base/core/system/notification/test/notification.test-support"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
 const root = "knowledge/announcements"
@@ -378,4 +380,43 @@ test("消した告知と同じ識別子で掲載し直しても、新しい対�
   expect(await notified("announcement:published")).toEqual(
     [first.accountId, second.accountId].sort(),
   )
+})
+
+test("保存する直前に対象者のアカウントが停止されたら、掲載も督促も取り消して理由を返す", async () => {
+  const { call, db, readers, today, notified, fixture } = await setup()
+  const [first, second, third] = [readers[0]!, readers[1]!, readers[2]!]
+  const refused = async (accountId: string, path: string, body: Json) => {
+    fixture.context.env.DB = interruptLocalD1(
+      db,
+      /insert into "system_notification_messages"/i,
+      () => suspend(db, accountId),
+    )
+    const response = await call(path, body)
+    fixture.context.env.DB = db
+    expect(response.status).toBe(409)
+    expect(await response.text()).toContain("announcement_audience_unavailable")
+  }
+  const [reminded, unpublished] = [
+    [first, second],
+    [first, third],
+  ].map((audience) =>
+    announcement(today, {
+      audience: { type: "employees", employee_ids: audience.map((person) => person.employeeId) },
+    }),
+  )
+  const publishOf = (draft: Json) => ({
+    ...draft,
+    expected_revision: 1,
+    change: { type: "published" },
+  })
+  for (const draft of [reminded!, unpublished!]) {
+    expect((await call(root, draft)).status).toBe(200)
+  }
+  expect((await call(root, publishOf(reminded!))).status).toBe(200)
+  await refused(second.accountId, `${root}/${reminded!.id}/reminders`, { revision: 2 })
+  await refused(third.accountId, root, publishOf(unpublished!))
+  expect(await notified("announcement:reminded")).toEqual([])
+  expect(await notified("announcement:published")).toHaveLength(2)
+  expect(await db.prepare("SELECT count(*) AS n FROM announcement_reminders").first("n")).toBe(0)
+  expect(await db.prepare("SELECT count(*) AS n FROM announcement_revisions").first("n")).toBe(3)
 })

@@ -30,7 +30,7 @@ export async function notificationDatabase() {
 export const suspend = (db: D1Database, accountId: string) =>
   db
     .prepare(
-      "UPDATE system_accounts SET status = 'suspended', token_version = token_version + 1, updated_at = 1 WHERE id = ?",
+      "UPDATE system_accounts SET status = 'suspended', token_version = token_version + 1, updated_at = updated_at + 1 WHERE id = ?",
     )
     .bind(accountId)
     .run()

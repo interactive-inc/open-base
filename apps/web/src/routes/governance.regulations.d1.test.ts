@@ -2,6 +2,8 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
+import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
+import { suspend } from "@open-base/core/system/notification/test/notification.test-support"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { ReadEffectiveRegulations } from "@open-base/core/governance/regulation/interface/queries/read-effective-regulations"
@@ -496,6 +498,21 @@ test("題名に改行やタブのある協定も、更新の担当者に空白�
       )
       .first(),
   ).toEqual({ title: "Overtime agreement" })
+})
+
+test("保存する直前に更新の担当者のアカウントが停止されたら、知らせた記録も残さず理由を返す", async () => {
+  const { save, establish, event, today, employee, db, fixture, notified } = await setup()
+  const draft = agreement(today, employee.employeeId)
+  expect((await save(draft)).status).toBe(200)
+  expect((await establish(draft, 1)).status).toBe(200)
+  fixture.context.env.DB = interruptLocalD1(db, /insert into "system_notification_messages"/i, () =>
+    suspend(db, employee.accountId),
+  )
+  const refused = await event(draft.id, { kind: "reminded", revision: 2, note: null })
+  expect(refused.status).toBe(409)
+  expect(await refused.text()).toContain("regulation_renewal_owner_unavailable")
+  expect(await notified("regulation:renewal_reminded")).toEqual([])
+  expect(await db.prepare("SELECT count(*) AS n FROM regulation_events").first("n")).toBe(0)
 })
 
 test("周知を記録した有効な規程が100件を超えても一覧を返す", async () => {

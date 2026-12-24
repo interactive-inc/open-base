@@ -1,5 +1,7 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
+import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
+import { suspend } from "@open-base/core/system/notification/test/notification.test-support"
 import { requestChannel } from "@/lib/request-channel"
 
 const root = "compliance/incidents"
@@ -533,6 +535,19 @@ test("担当者への通知はSystemの通知で一度だけ届き、満たし�
     status: 409,
     message: "incident_deadline_met",
   })
+
+  // 保存する直前に担当者のアカウントが停止されたら、通知を残さず理由を返す。
+  const stopped = await register({ assignee_employee_id: successor.employeeId })
+  fixture.context.env.DB = interruptLocalD1(db, /insert into "system_notification_messages"/i, () =>
+    suspend(db, successor.accountId),
+  )
+  expect(await failure(`${root}/${stopped.id}/reminders`, { deadline: "final" })).toEqual({
+    status: 409,
+    message: "incident_assignee_unavailable",
+  })
+  expect(
+    await db.prepare("SELECT count(*) AS n FROM system_notification_messages").first("n"),
+  ).toBe(2)
 })
 
 test("データベースも版の連番、最初の状態、発見の固定、古い版の判定、更新と削除を拒む", async () => {
