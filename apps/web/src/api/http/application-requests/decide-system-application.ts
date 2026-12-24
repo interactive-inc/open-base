@@ -1,3 +1,4 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { FindPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-personnel-action-request"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
@@ -42,7 +43,9 @@ import { toProcedureApplicant } from "@/api/http/application-requests/to-procedu
 import { executeSystemApplicationErasure } from "@/api/http/application-requests/execute-system-application-erasure"
 
 export async function decideSystemApplication(
-  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication" | "session"> },
+  c: Context & {
+    readonly var: Pick<Variables, "bearerReadAuthentication" | "requireCompanyAccess" | "session">
+  },
   input: Readonly<{
     number: number
     actorEmployeeId: EmployeeId
@@ -410,7 +413,9 @@ export async function decideSystemApplication(
 }
 
 async function completeSystemApplicationIfRequired(
-  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication" | "session"> },
+  c: Context & {
+    readonly var: Pick<Variables, "bearerReadAuthentication" | "requireCompanyAccess" | "session">
+  },
   proposal: SystemProposalView,
   completedAt: Date,
 ): Promise<true | ApplicationError> {
@@ -436,11 +441,14 @@ async function completeSystemApplicationIfRequired(
   if (session === null) {
     return new UnexpectedError("authenticated session is missing")
   }
-  const completed = await completeCompanyApprovedPersonnelActionRequest(c, {
+  const access = await c.var.requireCompanyAccess({
+    workflowTask: true,
     applicationId: proposal.number,
-    session,
-    completedAt,
   })
+  const completed = await completeCompanyApprovedPersonnelActionRequest(
+    withRevisionAccess(c, access),
+    { applicationId: proposal.number, session, completedAt },
+  )
   if (completed instanceof CompanyForbiddenError) {
     return new ForbiddenError(completed.message, completed.code, { cause: completed })
   }

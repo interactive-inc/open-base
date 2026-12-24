@@ -8,7 +8,7 @@ import { CompanyChangeValue } from "@open-base/core/company/revision/domain/valu
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import type { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
+import type { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
 import { createCompanyAppointmentTestContext } from "@tests/company/company-appointment.test-support"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 import { createCompanyAuthorityEmploymentTestContext } from "@tests/company/company-authority-employment.test-support"

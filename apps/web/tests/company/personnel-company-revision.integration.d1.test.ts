@@ -1,5 +1,10 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
+import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
+import { ApplyDirectPersonnelAction } from "@open-base/core/company/personnel/application/apply-direct-personnel-action"
+import { PrepareDirectPersonnelAction } from "@open-base/core/company/personnel/application/prepare-direct-personnel-action"
+import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
+import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@tests/company/company-grade-assignment.test-support"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
@@ -31,9 +36,8 @@ async function fixture() {
     kind: "retired" as const,
     employeeCode: "EMPLOYEE-001",
     retirementOn: CalendarDateValue.restore("2030-06-30"),
-    authorizationAssertions: [],
   }
-  return { ...f, command, applyAction: createDirectPersonnelAction(context) }
+  return { ...f, context, command, applyAction: createDirectPersonnelAction(context) }
 }
 
 test("確認済み会社版の変更で人事発令全体を拒否し、同じ確認条件の再送だけを許可する", async () => {
@@ -74,6 +78,42 @@ test("確認済み会社版の変更で人事発令全体を拒否し、同じ�
   expect(JSON.parse(audit?.metadata_json ?? "null")).toMatchObject({
     expectedCompanyRevision: f.command.expectedCompanyRevision,
   })
+})
+
+test("確かめてから確定するまでに同じ従業員の発令が確定したら、確かめた発令は何も残さずに断る", async () => {
+  const f = await fixture()
+  const completion = new PersonnelActionCompletionAdapter(f.context)
+  const prepare = new PrepareDirectPersonnelAction(f.context, {
+    actions: new PersonnelActionAdapter(f.context),
+    completion,
+  })
+  const apply = new ApplyDirectPersonnelAction(f.context, {
+    completion,
+    persistence: new PersonnelActionPersistenceAdapter(f.context),
+  })
+  const initial = await f.persisted()
+  const prepared = await prepare.execute(f.command)
+  if (prepared instanceof Error || prepared.replayed) {
+    throw new Error("personnel action was not prepared")
+  }
+  expect(await f.persisted()).toEqual(initial)
+
+  const { retirementOn: _retirementOn, ...execution } = f.command
+  expect(
+    await f.applyAction.execute({
+      ...execution,
+      kind: "leave_started",
+      eventOn: CalendarDateValue.restore("2030-06-10"),
+      idempotencyKey: "company-snapshot:leave",
+    }),
+  ).toMatchObject({ replayed: false })
+  const changed = await f.persisted()
+  expect(changed).not.toEqual(initial)
+
+  expect(await apply.execute({ confirmed: prepared.confirmed })).toMatchObject({
+    code: "personnel_action_stale",
+  })
+  expect(await f.persisted()).toEqual(changed)
 })
 
 test("保存準備後の会社版変更でも発令・雇用・等級・監査を確定しない", async () => {

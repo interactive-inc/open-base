@@ -1,5 +1,5 @@
+import { setCompanyExecution } from "@tests/company/company-execution.test-support"
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
@@ -8,7 +8,6 @@ import { POST as POST_PEOPLE } from "@/routes/company.people"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { Hono } from "hono"
-import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -58,12 +57,7 @@ async function fixture() {
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
     context.set("companyActor", actors.current)
-    context.set("now", () => clock.now)
-    context.set("wallTime", () => Date.now())
-    context.set("uuid", () => crypto.randomUUID())
-    context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
-    context.set("companyClock", context.var.now)
-    context.set("database", drizzle(database))
+    setCompanyExecution(context, database, () => clock.now)
     context.set("auditContext", {
       requestId: crypto.randomUUID(),
       clientName: "api",

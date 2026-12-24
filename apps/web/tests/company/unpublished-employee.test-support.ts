@@ -1,11 +1,11 @@
+import { setCompanyExecution } from "@tests/company/company-execution.test-support"
+import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
+import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { Hono } from "hono"
-import { drizzle } from "drizzle-orm/d1"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
@@ -125,11 +125,12 @@ export async function createUnpublishedEmployeeFixture() {
     if (employeeRevision === null || organizationRevision === null) {
       throw new Error("missing lifecycle revision")
     }
-    return createDirectPersonnelAction({
-      env: { ...environment, NOW: clock.now.toISOString() },
-      var: { ...createContext(database, () => clock.now).var, auditContext: audit },
-    }).execute({
-      authorizationAssertions: [],
+    return createDirectPersonnelAction(
+      openCompanyAccess({
+        env: { ...environment, NOW: clock.now.toISOString() },
+        var: { ...createContext(database, () => clock.now).var, auditContext: audit },
+      }),
+    ).execute({
       session: {
         accountId: new AccountIdValue({ value: actor.accountId }).value,
         employeeId: unpublishedEmployeeId,
@@ -194,12 +195,7 @@ export async function createUnpublishedEmployeeFixture() {
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (c, next) => {
     c.set("companyActor", actors.current)
-    c.set("now", () => clock.now)
-    c.set("wallTime", () => Date.now())
-    c.set("uuid", () => crypto.randomUUID())
-    c.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
-    c.set("companyClock", c.var.now)
-    c.set("database", drizzle(database))
+    setCompanyExecution(c, database, () => clock.now)
     c.set("auditContext", audit)
     await next()
   })

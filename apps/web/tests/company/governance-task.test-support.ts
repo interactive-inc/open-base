@@ -4,6 +4,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { createExternalIdentityImportTestContext } from "@tests/company/external-identity-import.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -169,7 +170,7 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
       scope: { scope_type: "amount", currency_code: "JPY", amount_field: "amount" },
     },
   }
-  const context = {
+  const execution = {
     env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo", NOW: imported.clock.at.toISOString() },
     var: {
       ...createContext(database, () => imported.clock.at).var,
@@ -180,6 +181,10 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
         externalRequestId: null,
       },
     },
+  } satisfies Context
+  const context = {
+    ...execution,
+    var: { ...execution.var, revisions: openCompanyAccess(execution).var.revisions },
   } satisfies Context
   return { database, creator, people, resources, write, step, context, at: imported.clock.at }
 }

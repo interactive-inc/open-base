@@ -1,5 +1,4 @@
 import type { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { FingerprintPersonnelActionRequestService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action-request.service"
@@ -18,9 +17,7 @@ import {
   UnexpectedError,
   ValidationError,
 } from "@open-base/core/lib/errors"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
 import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
-import { CreateCompanySystemAuditEventService } from "@open-base/core/company/personnel/domain/services/create-company-system-audit-event.service"
 
 type PositionReference = {
   organizationId: string
@@ -123,7 +120,6 @@ type PersonnelChange =
 
 type Execution = {
   session: CompanySessionValue
-  auditContext: SystemRequestAudit
   idempotencyKey: string
   baseCompanyRevision?: number
   baseEmployeeRevision: number
@@ -289,18 +285,6 @@ export class CreatePersonnelActionRequest {
       expectedCompanyRevision: props.baseCompanyRevision ?? null,
     })
 
-    const audit = this.createAudit(
-      props,
-      action,
-      participants.accountId,
-      participants.requester.id,
-      targetId,
-    )
-
-    if (audit instanceof Error) {
-      return new UnexpectedError("人事変更申請の監査記録を作成できません", { cause: audit })
-    }
-
     const started = await this.deps.workflow.start({
       procedure: { key: procedure.key, revision: procedure.revision },
       body: action,
@@ -327,8 +311,8 @@ export class CreatePersonnelActionRequest {
         baseCompanyRevision: props.baseCompanyRevision ?? null,
         createdAt: Math.floor(props.createdAt.getTime() / 1_000),
       },
+      effectiveOn: action.kind === "retired" ? action.retirementOn : action.eventOn,
       authorityGuards: task.guards,
-      audit,
     })
 
     if (started instanceof Error) {
@@ -419,33 +403,5 @@ export class CreatePersonnelActionRequest {
     return completed === null || completed instanceof ApplicationError
       ? completed
       : { ...completed, replayed: true }
-  }
-
-  private createAudit(
-    props: Props,
-    action: RequestableAction,
-    accountId: AccountIdValue["value"],
-    requesterId: EmployeeId,
-    targetId: EmployeeId | null,
-  ) {
-    return new CreateCompanySystemAuditEventService().create({
-      eventId: this.c.var.uuid(),
-      actorAccountId: String(accountId),
-      actorEmployeeId: requesterId,
-      action: "employee.lifecycle.requested",
-      targetType: "employee",
-      targetId: targetId === null ? null : String(targetId),
-      outcome: "succeeded",
-      reasonCode: null,
-      authorization: { permission: "employee:lifecycle:request" },
-      before: null,
-      after: null,
-      metadata: {
-        actionKind: action.kind,
-        effectiveOn: action.kind === "retired" ? action.retirementOn : action.eventOn,
-      },
-      occurredAt: props.createdAt,
-      requestAudit: props.auditContext,
-    })
   }
 }

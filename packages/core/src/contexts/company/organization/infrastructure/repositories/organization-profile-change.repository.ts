@@ -124,7 +124,8 @@ export class OrganizationProfileChangeRepository {
       )
     }
 
-    const journal = await new CompanyResourceJournal(this.c).prepare(change)
+    const journals = new CompanyResourceJournal(this.c)
+    const journal = await journals.prepare(change)
 
     if (journal instanceof Error) {
       return this.unavailable(journal)
@@ -133,6 +134,7 @@ export class OrganizationProfileChangeRepository {
     const organizationRevision = command.version.organizationRevision + 1
 
     const statements = [
+      ...this.c.var.revisions.access.guards,
       profiles.prepareGuard(profile),
       ...journal.statements,
       new OrganizationReceiptsAdapter(this.c).prepareRecordProfileChange({
@@ -146,6 +148,7 @@ export class OrganizationProfileChangeRepository {
         recordedAt: command.recordedAt,
       }),
       journal.commit,
+      ...journals.audit(change),
     ]
 
     const results = await this.c.env.DB.batch(statements)

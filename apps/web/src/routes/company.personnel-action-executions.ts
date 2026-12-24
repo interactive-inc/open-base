@@ -1,6 +1,11 @@
 /** /company/personnel-action-executions */
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { wirePersonnelActionInputSchema } from "@/api/http/company/personnel-action-input"
-import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
+import { ApplyDirectPersonnelAction } from "@open-base/core/company/personnel/application/apply-direct-personnel-action"
+import { PrepareDirectPersonnelAction } from "@open-base/core/company/personnel/application/prepare-direct-personnel-action"
+import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
+import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
+import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee.repository"
 import {
@@ -20,8 +25,6 @@ import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
-import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 
 const requestSchema = z.object({
   action: wirePersonnelActionInputSchema,
@@ -39,10 +42,12 @@ export const POST = companyFactory.createHandlers(
   }),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined || context.var.accountTokenVersion === undefined) {
+    if (actor === undefined) {
       throw new CompanyAuthenticationRequiredError()
     }
+    // 機械の資格には、確定の権限があっても発令を確定させない。
     if (
+      context.var.bearerReadAuthentication?.machineCredentialId != null ||
       !actor.hasPermission("employee:write") ||
       (!actor.organizationIds.includes(CompanyOrganizationIdValue.DEFAULT) &&
         !actor.organizationIds.includes("*"))
@@ -60,41 +65,17 @@ export const POST = companyFactory.createHandlers(
     if (idempotencyKey === undefined) {
       throw new CompanyIdempotencyKeyRequiredError()
     }
-    const machineActor = context.var.accountMachineActor
-    const now = context.var.companyClock?.() ?? new Date(context.env.NOW ?? Date.now())
-    const companyContext = {
-      env: {
-        DB: context.env.DB,
-        COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
-        NOW: context.env.NOW,
+    const companyContext = withRevisionAccess(
+      {
+        env: {
+          DB: context.env.DB,
+          COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
+          NOW: context.env.NOW,
+        },
+        var: context.var,
       },
-      var: context.var,
-    }
-    let authorization
-    if (machineActor == null) {
-      const authorizeHumanOperation = new AuthorizeHumanOperation(companyContext)
-      authorization = await authorizeHumanOperation.execute({
-        accountId: actor.accountId,
-        tokenVersion: context.var.accountTokenVersion,
-        sessionFamilyId: context.var.accountSessionFamilyId ?? null,
-        permissions: ["employee:lifecycle:apply"],
-        now,
-      })
-    } else {
-      const authorizeMachineOperation = new AuthorizeMachineOperation(companyContext)
-      authorization = await authorizeMachineOperation.prepare({
-        actor: machineActor,
-        resource: null,
-        permissions: ["employee:lifecycle:apply"],
-        now,
-      })
-    }
-    if (authorization === "forbidden") {
-      throw new CompanyAccessDeniedError()
-    }
-    if (authorization instanceof Error) {
-      throw new CompanyReadUnavailableError(authorization)
-    }
+      await context.var.requireCompanyAccess({ permission: "employee:lifecycle:apply" }),
+    )
     const body = context.req.valid("json")
     const action = await resolvePersonnelActionInput(
       companyContext,
@@ -116,8 +97,12 @@ export const POST = companyFactory.createHandlers(
     if (employee === null) {
       throw new CompanyEmployeeNotFoundError()
     }
-    const directPersonnelAction = createDirectPersonnelAction(companyContext)
-    const result = await directPersonnelAction.execute({
+    const completion = new PersonnelActionCompletionAdapter(companyContext)
+    const prepareDirectPersonnelAction = new PrepareDirectPersonnelAction(companyContext, {
+      actions: new PersonnelActionAdapter(companyContext),
+      completion,
+    })
+    const prepared = await prepareDirectPersonnelAction.execute({
       session,
       employeeId: employee.id,
       ...action,
@@ -125,25 +110,34 @@ export const POST = companyFactory.createHandlers(
       expectedCompanyRevision: body.expected_company_revision,
       expectedEmployeeRevision: body.expected_employee_revision,
       expectedOrganizationRevision: body.expected_organization_revision,
-      authorizationAssertions:
-        "assertions" in authorization ? authorization.assertions : authorization,
     })
-    if (result instanceof CompanyOperationError) {
-      throw toHttpException(result)
+    if (prepared instanceof CompanyOperationError) {
+      throw toHttpException(prepared)
+    }
+    // 発令の前に承認を求める導入先は、確かめた内容（prepared.confirmed）をここで承認に回し、済んでから確定する。
+    const applyDirectPersonnelAction = new ApplyDirectPersonnelAction(companyContext, {
+      completion,
+      persistence: new PersonnelActionPersistenceAdapter(companyContext),
+    })
+    const recorded = prepared.replayed
+      ? prepared.action
+      : await applyDirectPersonnelAction.execute({ confirmed: prepared.confirmed })
+    if (recorded instanceof CompanyOperationError) {
+      throw toHttpException(recorded)
     }
     return context.json(
       {
-        id: result.action.id,
-        kind: result.action.kind,
-        event_on: result.action.eventOn,
-        recorded_at: new Date(result.action.recordedAt * 1_000).toISOString(),
-        source_type: result.action.sourceType,
-        source_application_id: result.action.sourceApplicationId,
-        corrects_action_id: result.action.correctsActionId,
-        summary: result.action.summary,
-        replayed: result.replayed,
+        id: recorded.id,
+        kind: recorded.kind,
+        event_on: recorded.eventOn,
+        recorded_at: new Date(recorded.recordedAt * 1_000).toISOString(),
+        source_type: recorded.sourceType,
+        source_application_id: recorded.sourceApplicationId,
+        corrects_action_id: recorded.correctsActionId,
+        summary: recorded.summary,
+        replayed: prepared.replayed,
       },
-      result.replayed ? 200 : 201,
+      prepared.replayed ? 200 : 201,
     )
   },
 )

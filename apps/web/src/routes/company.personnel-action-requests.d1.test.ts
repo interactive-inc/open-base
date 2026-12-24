@@ -1,50 +1,54 @@
-import { expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { z } from "zod"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
+import { PersonnelActionRequestWorkflowAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-workflow.adapter"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
+import { captureMethod } from "@tests/capture-method"
 import { employedApiFixture } from "@tests/employed-api"
-import { prepareReview } from "@tests/prepare-review"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 
-/** 会社の責任を持つ一人が承認する、人事変更の申請の手続きを公開する。 */
+/** 申請者、判断する人、発令の対象になる人。 */
+const [requester, approver, target] = [0, 1, 3]
+const leave = { kind: "leave_started", employeeCode: "W4", eventOn: "2027-01-01" }
+
 async function setup() {
-  const { call, db, fixture } = await employedApiFixture(
+  const api = await employedApiFixture(
     "/",
-    "health",
+    "",
     ["employee:lifecycle:request", "employee:lifecycle:read:all"],
-    0,
+    requester,
   )
-  await prepareReview(fixture, call, "health_review")
-  const assignment = fixture.resources.find(
-    (resource) => resource.type === "responsibility-assignment",
-  )!
-  await fixture.write([
-    {
-      ...assignment,
-      revision: 2,
+  const employees = await new RevisionFixture({ database: api.db }).findMany({
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
+    types: ["employee"],
+  })
+  if (!employees.ok) {
+    throw employees.cause
+  }
+  await api.fixture.write(
+    employees.resources.map((employee) => ({
+      organizationId: employee.organizationId,
+      type: employee.type,
+      id: employee.id,
+      state: employee.state,
+      effectiveFrom: employee.effectiveFrom,
+      effectiveTo: employee.effectiveTo,
+      revision: employee.revision + 1,
       attributes: {
-        ...assignment.attributes,
-        holderType: "employee",
-        holderId: fixture.people[2]!.employeeId,
-        authorityScopeId: null,
+        ...employee.attributes,
+        employeeCode: `W${api.fixture.people.findIndex((person) => person.employeeId === employee.id) + 1}`,
       },
-    },
-  ])
+    })),
+  )
+  const { governance_authority: _authority, ...step } = api.fixture.step
   const policy = CompanyProcedureDecisionValue.create({
     approverRoles: [],
     workflow: {
       version: 1,
-      steps: [
-        {
-          ...fixture.step,
-          governance_authority: {
-            organization_id: CompanyOrganizationIdValue.DEFAULT,
-            responsibility_code: "APPROVE",
-            scope: null,
-          },
-        },
-      ],
+      steps: [{ ...step, approvers: [{ type: "employee", employee_code: `W${approver + 1}` }] }],
     },
   })
   if (policy instanceof Error) {
@@ -59,59 +63,183 @@ async function setup() {
     inputSchema: { fields: [] },
     decisionPolicy: { ...policy },
     completionOperationKey: "company.personnel-action.apply",
-    createdByAccountId: fixture.creator.accountId,
-    createdAt: fixture.at,
+    createdByAccountId: api.fixture.creator.accountId,
+    createdAt: api.fixture.at,
   })
   if (definition instanceof Error) {
     throw definition
   }
-  expect(await new SystemProcedureRepository(fixture.context).publish(definition)).toBe(true)
-  const request = {
-    action: { kind: "leave_started", employeeCode: "R2", eventOn: assignment.effectiveFrom },
-    base_company_revision: await db
-      .prepare("SELECT revision FROM company_organizations")
-      .first<number>("revision"),
-    base_employee_revision: 1,
+  expect(await new SystemProcedureRepository(api.fixture.context).publish(definition)).toBe(true)
+
+  const first = (sql: string, ...values: string[]) =>
+    api.db
+      .prepare(sql)
+      .bind(...values)
+      .first<number>("value")
+  const body = {
+    action: leave,
+    base_company_revision: await first(
+      "SELECT revision AS value FROM company_organizations WHERE id = ?",
+      CompanyOrganizationIdValue.DEFAULT,
+    ),
+    base_employee_revision: await first(
+      "SELECT revision AS value FROM company_employee_lifecycle_revisions WHERE employee_id = ?",
+      api.fixture.people[target]!.employeeId,
+    ),
     base_organization_revision: null,
   }
-  return { call, db, fixture, request }
+  const request = (key?: string) => api.call("company/personnel-action-requests", body, key)
+  const approve = async (applicationId: number) => {
+    const path = `company/application-requests/${applicationId}`
+    const as = (route: string, record?: unknown) =>
+      api.call(route, record, undefined, undefined, undefined, api.fixture.people[approver]!)
+    const { decision_target } = z
+      .object({ decision_target: z.unknown() })
+      .parse(await (await as(path)).json())
+    return as(`${path}/approve`, { decision_target, comment: "Reviewed" })
+  }
+  const audits = async (action: string) =>
+    (
+      await api.db
+        .prepare(
+          `SELECT actor_account_id, target_type, target_id, authorization_json, before_json, after_json, metadata_json
+           FROM system_audit_events WHERE action = ?`,
+        )
+        .bind(action)
+        .all<Record<string, string | null>>()
+    ).results.map((row) => ({
+      actor: row.actor_account_id,
+      target: [row.target_type, row.target_id],
+      authorization: JSON.parse(row.authorization_json ?? "null"),
+      before: JSON.parse(row.before_json ?? "null"),
+      after: JSON.parse(row.after_json ?? "null"),
+      metadata: JSON.parse(row.metadata_json ?? "null"),
+    }))
+  const actions = async () =>
+    (
+      await api.db
+        .prepare(
+          "SELECT kind, input, source_type FROM company_personnel_actions WHERE employee_id = ? AND source_type = 'application'",
+        )
+        .bind(api.fixture.people[target]!.employeeId)
+        .all<{ kind: string; input: string; source_type: string }>()
+    ).results.map((row) => ({ ...row, input: JSON.parse(row.input) }))
+  return { ...api, request, approve, audits, actions }
 }
 
-test("人事変更を申請し、承認すると発令まで進む", async () => {
+const createdSchema = z.object({ application_id: z.number() })
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+test("申請と承認後の発令を、それぞれの保存と同じバッチで監査に残し、発令には申請の内容を残す", async () => {
   const f = await setup()
+  const response = await f.request()
+  expect(response.status, await response.clone().text()).toBe(201)
+  const { application_id } = createdSchema.parse(await response.json())
+  const subject = ["employee", f.fixture.people[target]!.employeeId]
+  expect(await f.audits("employee.lifecycle.requested")).toMatchObject([
+    {
+      actor: f.fixture.people[requester]!.accountId,
+      target: subject,
+      authorization: { permission: "employee:lifecycle:request" },
+      metadata: {
+        actionKind: leave.kind,
+        effectiveOn: leave.eventOn,
+        actorEmployeeId: f.fixture.people[requester]!.employeeId,
+        requestId: expect.any(String),
+      },
+    },
+  ])
 
-  const submitted = await f.call("company/personnel-action-requests", f.request)
-
-  expect(submitted.status).toBe(201)
-  const { application_id: number } = z
-    .object({ application_id: z.number() })
-    .parse(await submitted.json())
-  const as = (path: string, body?: unknown) =>
-    f.call(path, body, undefined, undefined, undefined, f.fixture.people[2]!)
-  const detail = z
-    .object({ decision_target: z.unknown() })
-    .parse(await (await as(`company/application-requests/${number}`)).json())
-  const approved = await as(`company/application-requests/${number}/approve`, {
-    ...detail,
-    comment: "Reviewed",
-  })
-  expect(approved.status).toBe(200)
-  expect(await f.db.prepare("SELECT status FROM system_cases").first("status")).toBe("executed")
-  expect(
-    await f.db
-      .prepare("SELECT applied_action_id FROM company_personnel_action_requests")
-      .first("applied_action_id"),
-  ).toEqual(expect.any(String))
+  const approved = await f.approve(application_id)
+  expect(approved.status, await approved.clone().text()).toBe(200)
+  expect(await f.actions()).toEqual([
+    { kind: leave.kind, input: leave, source_type: "application" },
+  ])
+  const applied = await f.audits("employee.lifecycle.applied")
+  expect(applied).toMatchObject([
+    {
+      actor: f.fixture.people[approver]!.accountId,
+      target: subject,
+      authorization: { workflowTask: true, applicationId: application_id },
+      metadata: { actionKind: leave.kind, effectiveOn: leave.eventOn },
+    },
+  ])
+  expect(applied[0]?.after.employeeRevision).toBeGreaterThan(applied[0]?.before.employeeRevision)
 })
 
 test("同じ冪等キーの人事変更の申請は、保存済みの申請を返す", async () => {
   const f = await setup()
   const key = crypto.randomUUID()
 
-  const first = await f.call("company/personnel-action-requests", f.request, key)
-  const again = await f.call("company/personnel-action-requests", f.request, key)
+  const first = await f.request(key)
+  const again = await f.request(key)
 
   expect([first.status, again.status]).toEqual([201, 200])
   expect(await again.json()).toMatchObject({ id: key, replayed: true })
   expect(await f.db.prepare("SELECT count(*) AS n FROM system_cases").first("n")).toBe(1)
+})
+
+test("申請の途中で権限を外された人の申請は、何も残さずに403で断る", async () => {
+  const f = await setup()
+  const start = captureMethod(PersonnelActionRequestWorkflowAdapter.prototype, "start")
+  vi.spyOn(PersonnelActionRequestWorkflowAdapter.prototype, "start").mockImplementationOnce(
+    async function (this: PersonnelActionRequestWorkflowAdapter, props) {
+      await f.db
+        .prepare("DELETE FROM system_iam_role_permissions WHERE role_id = ?")
+        .bind(f.role)
+        .run()
+      return start(this, props)
+    },
+  )
+  expect((await f.request()).status).toBe(403)
+  expect(
+    await f.db.prepare("SELECT count(*) AS total FROM company_personnel_action_requests").first(),
+  ).toEqual({ total: 0 })
+  expect(await f.audits("employee.lifecycle.requested")).toEqual([])
+})
+
+/** 承認した後、発令を保存する直前に一度だけ、判断した人の資格を変える。 */
+function interrupt(change: () => Promise<unknown>) {
+  const execute = captureMethod(PersonnelActionPersistenceAdapter.prototype, "executeAuthorized")
+  return vi
+    .spyOn(PersonnelActionPersistenceAdapter.prototype, "executeAuthorized")
+    .mockImplementationOnce(async function (this: PersonnelActionPersistenceAdapter, props) {
+      await change()
+      return execute(this, props)
+    })
+}
+
+test("承認後の発令の途中で判断した人の権限が変わったら、発令を残さず、承認し直すと一度だけ確定する", async () => {
+  const f = await setup()
+  const { application_id } = createdSchema.parse(await (await f.request()).json())
+  interrupt(() =>
+    f.db
+      .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
+      .bind(crypto.randomUUID(), f.fixture.people[approver]!.accountId, f.role)
+      .run(),
+  )
+  expect((await f.approve(application_id)).status).toBe(403)
+  expect(await f.actions()).toEqual([])
+  expect(await f.audits("employee.lifecycle.applied")).toEqual([])
+
+  expect((await f.approve(application_id)).status).toBe(200)
+  expect(await f.actions()).toHaveLength(1)
+  expect(await f.audits("employee.lifecycle.applied")).toHaveLength(1)
+})
+
+test("承認後の発令の途中で判断した人のサインインが無効になったら、発令を残さない", async () => {
+  const f = await setup()
+  const { application_id } = createdSchema.parse(await (await f.request()).json())
+  interrupt(() =>
+    f.db
+      .prepare("UPDATE system_accounts SET token_version = token_version + 1 WHERE id = ?")
+      .bind(f.fixture.people[approver]!.accountId)
+      .run(),
+  )
+  expect([401, 403]).toContain((await f.approve(application_id)).status)
+  expect(await f.actions()).toEqual([])
+  expect(await f.audits("employee.lifecycle.applied")).toEqual([])
 })

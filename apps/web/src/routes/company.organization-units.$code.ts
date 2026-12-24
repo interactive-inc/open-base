@@ -1,3 +1,4 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import { DeleteOrganizationUnit } from "@open-base/core/company/organization/application/delete-organization-unit"
 import { UpdateOrganizationUnit } from "@open-base/core/company/organization/application/update-organization-unit"
@@ -113,14 +114,17 @@ export const PUT = companyFactory.createHandlers(
       throw new CompanyDatabaseUnavailableError()
     }
     const operationId = context.req.valid("header")["idempotency-key"]
-    const company = {
-      env: {
-        DB: context.env.DB,
-        COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
-        NOW: context.env.NOW,
+    const company = withRevisionAccess(
+      {
+        env: {
+          DB: context.env.DB,
+          COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
+          NOW: context.env.NOW,
+        },
+        var: context.var,
       },
-      var: context.var,
-    }
+      await context.var.requireCompanyAccess(),
+    )
     const body = context.req.valid("json")
     const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
     const validator = new ValidateOrganizationChangeAdapter(company)
@@ -187,14 +191,17 @@ export const DELETE = companyFactory.createHandlers(
       throw new CompanyDatabaseUnavailableError()
     }
     const operationId = context.req.valid("header")["idempotency-key"]
-    const company = {
-      env: {
-        DB: context.env.DB,
-        COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
-        NOW: context.env.NOW,
+    const company = withRevisionAccess(
+      {
+        env: {
+          DB: context.env.DB,
+          COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
+          NOW: context.env.NOW,
+        },
+        var: context.var,
       },
-      var: context.var,
-    }
+      await context.var.requireCompanyAccess(),
+    )
     const body = context.req.valid("json")
     const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
     const validator = new ValidateOrganizationChangeAdapter(company)

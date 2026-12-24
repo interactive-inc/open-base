@@ -3,13 +3,15 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import { z } from "zod"
 import { app } from "@/api/app"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
-import { CompanyHTTPException } from "@/api/http/company/errors"
+import { CompanyAccessDeniedError, CompanyHTTPException } from "@/api/http/company/errors"
 import { POST } from "@/routes/company.personnel-action-executions"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
+import { AuthorizeMachineOperation } from "@open-base/core/system/authorization/interface/queries/authorize-machine-operation"
 import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { captureMethod } from "@tests/capture-method"
@@ -352,13 +354,17 @@ describe("確定の途中で変わった権限", () => {
     const write = captureMethod(PersonnelActionPersistenceAdapter.prototype, "write")
     const intercepted = vi
       .spyOn(PersonnelActionPersistenceAdapter.prototype, "write")
-      .mockImplementationOnce(async function (this: PersonnelActionPersistenceAdapter, ...args) {
+      .mockImplementationOnce(async function (this: PersonnelActionPersistenceAdapter, confirmed) {
         await f.db.prepare(change).bind(f.person.accountId, f.fixture.at.getTime()).run()
-        return write(this, ...args)
+        return write(this, confirmed)
       })
     const body = await f.bodyOf(hire)
     const key = crypto.randomUUID()
-    expect(await f.send(body, key)).toEqual({ status: 403, body: { code: "forbidden" } })
+    // 保存が断ったあと、入口が一度だけ実行し直して、今の権限で断る。
+    expect(await f.send(body, key)).toEqual({
+      status: 403,
+      body: { code: "company_access_denied" },
+    })
     expect(intercepted).toHaveBeenCalledTimes(1)
     expect(await f.written()).toEqual(before)
 
@@ -468,12 +474,25 @@ describe("機械の資格とほかの組織", () => {
         c.set("revisions", execution.revisions)
         c.set("auditContext", execution.auditContext)
         c.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
-        c.set("accountTokenVersion", 0)
-        c.set("accountMachineActor", {
-          accountId: new AccountIdValue({ value: machine.accountId }).value,
-          tokenVersion: 0,
-          credentialId: machine.credentialId,
-          issuedAtMs: f.fixture.at.getTime(),
+        c.set("requireCompanyAccess", async () => {
+          const guards = await new AuthorizeMachineOperation(f.fixture.context).prepare({
+            actor: {
+              accountId: new AccountIdValue({ value: machine.accountId }).value,
+              tokenVersion: 0,
+              credentialId: machine.credentialId,
+              issuedAtMs: f.fixture.at.getTime(),
+            },
+            resource: null,
+            permissions: ["employee:lifecycle:apply"],
+            now: f.fixture.at,
+          })
+          if (guards instanceof Error) {
+            throw guards
+          }
+          if (guards === "forbidden") {
+            throw new CompanyAccessDeniedError()
+          }
+          return openCompanyAccess(f.fixture.context, { guards }).var.revisions.access
         })
         c.set(
           "companyActor",
@@ -526,14 +545,15 @@ describe("機械の資格とほかの組織", () => {
     const write = captureMethod(PersonnelActionPersistenceAdapter.prototype, "write")
     const intercepted = vi
       .spyOn(PersonnelActionPersistenceAdapter.prototype, "write")
-      .mockImplementationOnce(async function (this: PersonnelActionPersistenceAdapter, ...args) {
+      .mockImplementationOnce(async function (this: PersonnelActionPersistenceAdapter, confirmed) {
         await f.db
           .prepare("DELETE FROM system_iam_role_permissions WHERE role_id = ?")
           .bind(f.role)
           .run()
-        return write(this, ...args)
+        return write(this, confirmed)
       })
-    expect(await sendAsMachine(f)).toBe(403)
+    // この組み立ては断られた書き込みを実行し直さないので、保存の失敗として返る。
+    expect(await sendAsMachine(f)).toBe(503)
     expect(intercepted).toHaveBeenCalledTimes(1)
     expect(await f.written()).toEqual(before)
   })

@@ -11,12 +11,10 @@ import { lifecycleChanges } from "@open-base/core/database/statements/company/em
 import { sql } from "drizzle-orm"
 import { lifecycleOutbox } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
 import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 import { LifecycleMutationSequenceValue } from "@open-base/core/company/personnel/domain/values/lifecycle-mutation-sequence.value"
 import { PersonnelRecordJsonValue } from "@open-base/core/company/personnel/domain/values/personnel-record-json.value"
-import { CreateCompanySystemAuditEventService } from "@open-base/core/company/personnel/domain/services/create-company-system-audit-event.service"
 import { PersonnelPeriodStatementsAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-period-statements.adapter"
 
 type CurrentLifecycleProjection = {
@@ -63,58 +61,8 @@ export class PersonnelActionStatementsAdapter {
     const nextOrganizationRevision =
       props.revisions.organizationRevision + canonicalMutations.length
 
-    const before = this.currentProjection(props.scheduleBefore, props.businessDate)
-
-    const after = this.currentProjection(props.projection.schedule, props.businessDate)
-
     const input = new PersonnelActionInputValue({ action: props.command.input })
     const sourceAction = input.effective
-
-    if (this.c.var.auditContext === undefined) {
-      return new CompanyUnexpectedError("人事発令の確定に失敗しました", {
-        cause: new Error("Missing request audit"),
-      })
-    }
-
-    const audit = new CreateCompanySystemAuditEventService().create({
-      eventId: this.c.var.uuid(),
-      actorAccountId: props.command.session.accountId,
-      actorEmployeeId: props.command.session.employeeId,
-      action:
-        props.action.kind === "corrected"
-          ? "employee.lifecycle.corrected"
-          : "employee.lifecycle.applied",
-      targetType: "employee",
-      targetId: String(props.action.employeeId),
-      outcome: "succeeded",
-      reasonCode: null,
-      authorization:
-        props.action.sourceType === "application"
-          ? { workflowTask: true, applicationId: props.action.sourceApplicationId }
-          : { permission: "employee:lifecycle:apply" },
-      before: this.toSafeAuditState(
-        before,
-        props.revisions.employeeRevision,
-        props.revisions.organizationRevision,
-      ),
-      after: this.toSafeAuditState(after, nextEmployeeRevision, nextOrganizationRevision),
-      metadata: {
-        ...("positionReference" in sourceAction && sourceAction.positionReference !== undefined
-          ? { positionReference: sourceAction.positionReference }
-          : {}),
-        actionKind: props.action.kind,
-        effectiveOn: props.action.eventOn,
-        ...(props.command.expectedCompanyRevision === undefined
-          ? {}
-          : { expectedCompanyRevision: props.command.expectedCompanyRevision }),
-      },
-      occurredAt: new Date(props.action.recordedAt * 1_000),
-      requestAudit: this.c.var.auditContext,
-    })
-
-    if (audit instanceof Error) {
-      return new CompanyUnexpectedError("人事発令の監査イベントを作成できません", { cause: audit })
-    }
 
     const statements: Array<D1PreparedStatement> = []
 
@@ -227,7 +175,37 @@ export class PersonnelActionStatementsAdapter {
       )
     }
 
-    statements.push(...new SystemAuditWriter(this.c).prepareAppend(audit))
+    statements.push(
+      ...this.c.var.revisions.access.audit({
+        targetType: "employee",
+        targetId: props.action.employeeId,
+        revision: nextEmployeeRevision,
+        action:
+          props.action.kind === "corrected"
+            ? "employee.lifecycle.corrected"
+            : "employee.lifecycle.applied",
+        before: this.toSafeAuditState(
+          this.currentProjection(props.scheduleBefore, props.businessDate),
+          props.revisions.employeeRevision,
+          props.revisions.organizationRevision,
+        ),
+        after: this.toSafeAuditState(
+          this.currentProjection(props.projection.schedule, props.businessDate),
+          nextEmployeeRevision,
+          nextOrganizationRevision,
+        ),
+        metadata: {
+          ...("positionReference" in sourceAction && sourceAction.positionReference !== undefined
+            ? { positionReference: sourceAction.positionReference }
+            : {}),
+          actionKind: props.action.kind,
+          effectiveOn: props.action.eventOn,
+          ...(props.command.expectedCompanyRevision === undefined
+            ? {}
+            : { expectedCompanyRevision: props.command.expectedCompanyRevision }),
+        },
+      }),
+    )
 
     return statements
   }

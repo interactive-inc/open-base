@@ -1,4 +1,5 @@
 /** /company/employments */
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
@@ -259,7 +260,10 @@ export const POST = companyFactory.createHandlers(
     if (database === undefined) {
       throw new CompanyDatabaseUnavailableError()
     }
-    const c = { env: { ...context.env, DB: database }, var: context.var }
+    const c = withRevisionAccess(
+      { env: { ...context.env, DB: database }, var: context.var },
+      await context.var.requireCompanyAccess(),
+    )
 
     const headers = context.req.valid("header")
     const body = context.req.valid("json")

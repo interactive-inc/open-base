@@ -52,6 +52,21 @@ export class CompanyResourceJournal {
     }
   }
 
+  /** 会社の変更を監査に残す文。変えた記録、内容、理由は台帳が持つので、`commandId` で指し、種類と件数だけを添える。 */
+  audit(change: CompanyChangeValue): ReadonlyArray<D1PreparedStatement> {
+    return this.c.var.revisions.access.audit({
+      targetType: "company",
+      targetId: change.resources[0]?.organizationId ?? null,
+      revision: change.expectedRevision + 1,
+      action: "company.record.saved",
+      metadata: {
+        commandId: change.commandId,
+        resourceTypes: [...new Set(change.resources.map((resource) => resource.type))],
+        resourceCount: change.resources.length,
+      },
+    })
+  }
+
   private async build(change: CompanyChangeValue) {
     const database = this.c.var.database
     const organizationId = change.resources[0]?.organizationId

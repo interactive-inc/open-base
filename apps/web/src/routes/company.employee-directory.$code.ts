@@ -1,4 +1,5 @@
 /** /company/employee-directory/:code */
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { UpdateEmployeeName } from "@open-base/core/company/change/application/update-employee-name"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
@@ -159,7 +160,10 @@ export const PUT = companyFactory.createHandlers(
     if (context.env.DB === undefined) {
       throw new CompanyDatabaseUnavailableError()
     }
-    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
+    const c = withRevisionAccess(
+      { env: { ...context.env, DB: context.env.DB }, var: context.var },
+      await context.var.requireCompanyAccess(),
+    )
     const employeeProfileRepository = new EmployeeProfileRepository(c)
     const updateEmployeeName = new UpdateEmployeeName(c, {
       employeeProfileRepository,

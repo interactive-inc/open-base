@@ -460,6 +460,7 @@ function contextOf(fixture: Fixture, index: number, database = fixture.database)
     env: { ...fixture.context.env, DB: database },
     var: {
       ...fixture.context.var,
+      requireCompanyAccess: async () => fixture.context.var.revisions.access,
       session: new CompanySessionValue({
         ...person,
         employmentStatus: "ACTIVE",

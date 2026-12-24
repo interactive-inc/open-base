@@ -140,11 +140,26 @@ export class OrganizationWorkforceChangeRepository {
         return writeError(new Error("organization completion statement missing"))
       }
 
-      await this.c.env.DB.batch([...statements.slice(0, -1), ...journal, completed])
+      const resultingRevision = change.expectedRevision + change.periodCount
+      const organizationUnitId = change.unitPeriods[0]?.organizationUnitId ?? ""
+
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
+        ...statements.slice(0, -1),
+        ...journal,
+        completed,
+        ...this.c.var.revisions.access.audit({
+          targetType: "organization_unit",
+          targetId: organizationUnitId,
+          revision: resultingRevision,
+          action: "organization_unit.record.saved",
+          metadata: { operationId: change.operationId },
+        }),
+      ])
 
       return {
-        resultingRevision: change.expectedRevision + change.periodCount,
-        organizationUnitId: change.unitPeriods[0]?.organizationUnitId ?? "",
+        resultingRevision,
+        organizationUnitId,
         replayed: false,
       }
     } catch (cause) {

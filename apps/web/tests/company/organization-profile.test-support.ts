@@ -1,6 +1,5 @@
+import { setCompanyExecution } from "@tests/company/company-execution.test-support"
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { z } from "zod"
 import { hc } from "hono/client"
@@ -80,14 +79,7 @@ export async function createOrganizationProfileFixture() {
     .createApp()
     .use("*", async (context, next) => {
       context.set("companyActor", actor.current)
-      const execution = createContext(database, () => clock.now)
-      context.set("database", execution.var.database)
-      context.set("wallTime", execution.var.wallTime)
-      context.set("uuid", execution.var.uuid)
-      context.set("revisions", execution.var.revisions)
-      context.set("now", execution.var.now)
-      context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
-      context.set("companyClock", execution.var.now)
+      setCompanyExecution(context, database, () => clock.now)
       await next()
     })
     .onError((error, context) => {

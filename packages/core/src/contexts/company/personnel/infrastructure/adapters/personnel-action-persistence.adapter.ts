@@ -3,7 +3,6 @@ import {
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
-  CompanyForbiddenError,
   CompanyConflictError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyPersonnelResourceJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-personnel-resource-journal.adapter"
@@ -12,7 +11,6 @@ import { sql } from "drizzle-orm"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
 import { PrepareWorkflowExecution } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-execution"
 import { PrepareWorkflowGrant } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-grant"
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
@@ -135,9 +133,9 @@ export class PersonnelActionPersistenceAdapter {
     return null
   }
 
+  /** 発令を一つのバッチで確定する。主体の資格を確かめ直す文（`access.guards`）が断れば、理由は失敗の `cause` に残る。 */
   async write(
     props: ConfirmedPersonnelAction,
-    authorizationAssertions: ReadonlyArray<D1PreparedStatement>,
   ): Promise<PersonnelActionRecord | CompanyOperationError> {
     const prepared = await this.prepareResult(props)
 
@@ -145,26 +143,19 @@ export class PersonnelActionPersistenceAdapter {
       return prepared
     }
 
-    prepared.statements.unshift(...authorizationAssertions)
-
     try {
-      const results = await this.c.env.DB.batch(prepared.statements)
+      const results = await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
+        ...prepared.statements,
+      ])
 
-      if (
-        results.length !== prepared.statements.length ||
-        results.some((result) => !result.success)
-      ) {
+      if (results.some((result) => !result.success)) {
         throw new Error("employee lifecycle batch did not succeed")
       }
 
       return prepared.action
     } catch (cause) {
-      const recheck = new AuthorizationRecheckFailureValue({ cause })
       const failure = new PersonnelWriteFailureAdapter(this.c)
-
-      if (recheck.rejects("human") || recheck.rejects("machine")) {
-        return new CompanyForbiddenError("人事発令の権限を確認してください。", "forbidden")
-      }
 
       if (failure.isEmployerReferenceInvalid(cause)) {
         return new CompanyValidationError(
@@ -233,6 +224,7 @@ export class PersonnelActionPersistenceAdapter {
     // 承認の証拠は承認済みの案件を見て確かめるので、案件を実行済みにするのは最後にする。
     const executed = await new SaveWorkflowCase(this.c).execute({
       before: [
+        ...this.c.var.revisions.access.guards,
         ...props.executionGuards,
         ...statements,
         toD1Statement(

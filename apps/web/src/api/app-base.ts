@@ -1,5 +1,6 @@
 import { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
+import { requireCompanyAccess } from "@/api/http/company/require-company-access"
 import { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { guardBootstrapSignInMethod } from "@/api/http/auth/guard-bootstrap-sign-in-method"
@@ -92,6 +93,7 @@ const systemContextMiddleware = factory.createMiddleware(async (c, next) => {
       requestId: c.var.auditContext.requestId,
     })
   })
+  c.set("requireCompanyAccess", (authorization) => requireCompanyAccess(c, authorization))
   c.set("resolveOperationPrincipal", () => resolveOperationPrincipal(c))
   await next()
 })

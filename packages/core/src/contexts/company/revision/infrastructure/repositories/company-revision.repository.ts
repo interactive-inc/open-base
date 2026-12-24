@@ -36,6 +36,10 @@ type RevisionProjection = Readonly<{
   >
 }>
 
+/**
+ * 会社の台帳へ一つの変更を足す。主体の資格を確かめ直す文（`access.guards`）を先頭に、監査の文を最後に並べて、
+ * 一つのバッチで保存する。資格の確かめが断れば何も残らず、理由は `unavailable` の `cause` に残る。
+ */
 export class CompanyRevisionRepository {
   constructor(private readonly c: Context) {}
 
@@ -124,10 +128,14 @@ export class CompanyRevisionRepository {
       return projected
     }
 
-    const statements = [...journal.statements, ...projected, journal.commit]
-
     try {
-      await this.c.env.DB.batch(statements)
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
+        ...journal.statements,
+        ...projected,
+        journal.commit,
+        ...new CompanyResourceJournal(this.c).audit(entry.change),
+      ])
 
       return { kind: "applied", organizationRevision, replayed: false }
     } catch (cause) {

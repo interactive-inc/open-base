@@ -1,5 +1,5 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
+import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { expect, test } from "vitest"
@@ -145,7 +145,6 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
     expectedCompanyRevision: latest + 1,
     expectedEmployeeRevision: revisions.employeeRevision,
     expectedOrganizationRevision: revisions.organizationRevision,
-    authorizationAssertions: [],
   }
   const applyAction = createDirectPersonnelAction(f.context)
   const before = await f.persisted()

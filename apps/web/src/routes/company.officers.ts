@@ -1,4 +1,5 @@
 /** /company/officers */
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { hasCorrectionEvidence } from "@/api/http/company/has-correction-evidence"
 import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { CreateOfficerTerms } from "@open-base/core/company/change/application/create-officer-terms"
@@ -234,7 +235,10 @@ export const POST = companyFactory.createHandlers(
     if (database === undefined) {
       throw new CompanyDatabaseUnavailableError()
     }
-    const c = { env: { ...context.env, DB: database }, var: context.var }
+    const c = withRevisionAccess(
+      { env: { ...context.env, DB: database }, var: context.var },
+      await context.var.requireCompanyAccess(),
+    )
     const headers = context.req.valid("header")
     const body = context.req.valid("json")
     const organizationId = headers["x-company-organization-id"]

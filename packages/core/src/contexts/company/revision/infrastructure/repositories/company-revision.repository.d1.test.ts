@@ -5,6 +5,9 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
 import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
@@ -233,6 +236,29 @@ async function counts(database: D1Database) {
   `)
     .first()
 }
+
+test("主体の資格を確かめ直す文が断れば、何も残さず、理由をcauseに残す", async () => {
+  const { database } = await fixture()
+  const before = await counts(database)
+  const c = openCompanyAccess(createContext(database), {
+    guards: [database.prepare("SELECT json_extract('{}', 'company_actor_changed')")],
+  })
+  const refused = await new OpenCompanyRevisions(c).append(command([person]))
+  if (refused.kind !== "unavailable") {
+    throw new Error(`unexpected result: ${refused.kind}`)
+  }
+  expect(isAbortedByGuard(refused.cause, "company_actor_changed")).toBe(true)
+  expect(await counts(database)).toEqual(before)
+})
+
+test("主体を渡していない実行環境からは保存しない", async () => {
+  const { database } = await fixture()
+  const before = await counts(database)
+  expect(
+    await new OpenCompanyRevisions(createContext(database)).append(command([person])),
+  ).toMatchObject({ kind: "unavailable", cause: { code: "revision_access_required" } })
+  expect(await counts(database)).toEqual(before)
+})
 
 // 受付に残した値と照らすので、文字列の形ごと固定する。式を変えると、過去の変更の再送を見分けられなくなる。
 test("受付の指紋は、理由、根拠、訂正、記録だけから作る", async () => {

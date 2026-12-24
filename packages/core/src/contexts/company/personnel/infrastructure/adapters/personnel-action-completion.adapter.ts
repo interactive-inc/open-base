@@ -54,6 +54,13 @@ type PreparedPersonnelActionCompletion = {
 export class PersonnelActionCompletionAdapter {
   private static readonly revisionSchema = z.number().int().nonnegative()
 
+  /** 古い版の判定を必要としない失敗。入力、権限、冪等キーの誤りは版の再確認で結果が変わらない。 */
+  private static readonly finalRejectionCodes: ReadonlySet<string> = new Set([
+    "personnel_action_stale",
+    "personnel_action_invalid_revision",
+    "idempotency_conflict",
+  ])
+
   private static actionEventOn(input: PersonnelActionInputValue["action"]): string {
     return input.kind === "retired" ? input.retirementOn : input.eventOn
   }
@@ -255,11 +262,37 @@ export class PersonnelActionCompletionAdapter {
     Object.freeze(this)
   }
 
-  /** 確認した版が古いかを確かめるため、従業員の今の版を読む。 */
-  async readEmployeeRevision(employeeId: EmployeeId): Promise<number | CompanyOperationError> {
-    const revisions = await new ReadEmployeeLifecycle(this.c).loadRevisions(employeeId)
+  /**
+   * 呼出し側が確認した後に同じ従業員の人事情報が確定すると、発令の読取や投影は確認していない状態に対する検証になり、
+   * 不正な遷移や投影の不一致として失敗する。その失敗は、確認した版が古い発令として返し、呼出し側に再確認させる。
+   * 版が変わっていなければ、失敗をそのまま返す。
+   */
+  async explainRejection(
+    props: Readonly<{
+      employeeId: EmployeeId
+      expectedEmployeeRevision: number
+      rejection: CompanyOperationError
+    }>,
+  ): Promise<CompanyOperationError> {
+    if (
+      !(
+        props.rejection instanceof CompanyValidationError ||
+        props.rejection instanceof CompanyConflictError ||
+        props.rejection instanceof CompanyUnavailableError
+      ) ||
+      PersonnelActionCompletionAdapter.finalRejectionCodes.has(props.rejection.code)
+    ) {
+      return props.rejection
+    }
 
-    return revisions instanceof CompanyOperationError ? revisions : revisions.employeeRevision
+    const revisions = await new ReadEmployeeLifecycle(this.c).loadRevisions(props.employeeId)
+
+    return revisions instanceof CompanyOperationError ||
+      revisions.employeeRevision === props.expectedEmployeeRevision
+      ? props.rejection
+      : new CompanyConflictError("従業員の人事情報が更新されています", "personnel_action_stale", {
+          cause: props.rejection,
+        })
   }
 
   async prepare(command: {

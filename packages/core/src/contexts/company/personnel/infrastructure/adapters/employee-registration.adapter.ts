@@ -139,7 +139,10 @@ export class EmployeeRegistrationAdapter {
     statements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<null | ConflictError | ForbiddenError | UnexpectedError> {
     try {
-      const executions = await this.c.env.DB.batch([...statements])
+      const executions = await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
+        ...statements,
+      ])
 
       return executions.some((execution) => !execution.success)
         ? new UnexpectedError("従業員登録transactionが完了しませんでした")

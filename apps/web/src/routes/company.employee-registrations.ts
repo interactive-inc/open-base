@@ -1,3 +1,4 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { wirePersonnelActionInputSchema } from "@/api/http/company/personnel-action-input"
@@ -78,7 +79,13 @@ export const POST = factory.createHandlers(
       throw toHttpException(new ForbiddenError("認証が必要です", "forbidden"))
     }
     const now = context.var.now()
-    const hireEmployee = openEmployeeHire(context, now)
+    const hireEmployee = openEmployeeHire(
+      withRevisionAccess(
+        context,
+        await context.var.requireCompanyAccess({ permission: "employee:lifecycle:apply" }),
+      ),
+      now,
+    )
     const result = await hireEmployee.execute({
       session,
       signInMethod: readSignInMethod(context.env),

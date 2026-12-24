@@ -1,3 +1,4 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { UpdateOrganizationProfile } from "@open-base/core/company/organization/application/update-organization-profile"
 import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/d1-organization-profile.adapter"
 import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-profile-change.repository"
@@ -107,7 +108,10 @@ export const PUT = companyFactory.createHandlers(
     if (database === undefined) {
       throw new CompanyDatabaseUnavailableError()
     }
-    const c = { env: { ...context.env, DB: database }, var: context.var }
+    const c = withRevisionAccess(
+      { env: { ...context.env, DB: database }, var: context.var },
+      await context.var.requireCompanyAccess(),
+    )
     const clock = context.var.companyClock
     if (clock === undefined) {
       throw new CompanyOrganizationProfileWriteFailedError(

@@ -1,6 +1,6 @@
+import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
-import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
@@ -26,7 +26,7 @@ const observedSchema = z.object({
 async function fixture() {
   const base = await createUnpublishedEmployeeFixture()
   await base.publish()
-  const company: Context = {
+  const company = openCompanyAccess({
     env: base.environment,
     var: {
       ...createContext(base.database).var,
@@ -37,7 +37,7 @@ async function fixture() {
         externalRequestId: null,
       },
     },
-  }
+  })
   const path = "/company/organization-units/OBSERVED"
   const request = (method: string, target: string, key: string, body?: unknown) =>
     base.app.request(

@@ -3,11 +3,13 @@ import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/value
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
-import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
-import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
+import { CompanyUnexpectedError } from "@open-base/core/company/kernel/domain/errors"
+import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { POST as definitionsPOST } from "@/routes/company.definitions"
 import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
@@ -34,7 +36,7 @@ import { describe, expect, vi, test } from "vitest"
 import { hc } from "hono/client"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import type { ApplyDirectPersonnelAction } from "@open-base/core/company/personnel/application/apply-direct-personnel-action"
+import type { PrepareDirectPersonnelAction } from "@open-base/core/company/personnel/application/prepare-direct-personnel-action"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -126,11 +128,13 @@ async function fixture() {
     })
     .use("*", async (context, next) => {
       const execution = createContext(context.env.DB, () => clock.now)
+      const access = openCompanyAccess(execution).var.revisions.access
       context.set("now", execution.var.now)
       context.set("database", execution.var.database)
       context.set("wallTime", execution.var.wallTime)
       context.set("uuid", execution.var.uuid)
       context.set("revisions", execution.var.revisions)
+      context.set("requireCompanyAccess", async () => access)
       await next()
     })
     .post("/system/bootstrap", ...systemBootstrapPOST)
@@ -272,8 +276,7 @@ describe("Company bootstrap through System authentication", () => {
       eventOn: CalendarDateValue.restore(f.observedOn),
       departmentCode: code,
       assignmentType: "primary",
-      authorizationAssertions: [],
-    } satisfies Parameters<ApplyDirectPersonnelAction["execute"]>[0]
+    } satisfies Parameters<PrepareDirectPersonnelAction["execute"]>[0]
     const authorize = async () => {
       const tokenVersion = await f.database
         .prepare("SELECT token_version FROM system_accounts WHERE id = ?1")
@@ -295,22 +298,30 @@ describe("Company bootstrap through System authentication", () => {
       if (authorization === "forbidden") {
         throw new Error("bootstrap account cannot issue personnel action")
       }
-      return { ...command, authorizationAssertions: authorization.assertions }
+      return createDirectPersonnelAction(
+        openCompanyAccess(context, { guards: authorization.assertions }),
+      )
     }
-    const applyAction = createDirectPersonnelAction(context)
     const stale = await authorize()
     const before = await f.state()
     await f.database
       .prepare("UPDATE system_accounts SET token_version = token_version + 1 WHERE id = ?1")
       .bind(created.account_id)
       .run()
-    expect(await applyAction.execute(stale)).toBeInstanceOf(CompanyForbiddenError)
+    const refused = await stale.execute(command)
+    expect(refused).toBeInstanceOf(CompanyUnexpectedError)
+    expect(
+      isAbortedByGuard(
+        refused instanceof Error && refused.cause,
+        "system_human_authorization_changed",
+      ),
+    ).toBe(true)
     expect(await f.state()).toEqual(before)
     const authorized = await authorize()
-    expect(await applyAction.execute(authorized)).toMatchObject({
+    expect(await authorized.execute(command)).toMatchObject({
       replayed: false,
     })
-    expect(await applyAction.execute(authorized)).toMatchObject({
+    expect(await authorized.execute(command)).toMatchObject({
       replayed: true,
     })
     expect(
@@ -702,8 +713,7 @@ async function responsibilityLifecycleFixture() {
     if (revisions instanceof Error) {
       throw revisions
     }
-    return createDirectPersonnelAction(context).execute({
-      authorizationAssertions: [],
+    return createDirectPersonnelAction(openCompanyAccess(context)).execute({
       session: {
         accountId: new AccountIdValue({ value: created.account_id }).value,
         employeeId,

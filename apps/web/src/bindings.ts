@@ -2,6 +2,7 @@ import type { AccountIdValue } from "@open-base/core/system/identity/domain/valu
 import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
@@ -183,6 +184,9 @@ export type Variables = {
     permission: string,
     ...requiredPermissions: string[]
   ) => ReturnType<EmployedActorAuthorization["execute"]>
+  requireCompanyAccess: (
+    authorization?: Readonly<Record<string, unknown>>,
+  ) => Promise<RevisionAccess>
   resolveOperationPrincipal: () => ReturnType<typeof resolveOperationPrincipal>
   companyBusinessDate: ResolveCompanyBusinessDateService
   bearerReadAuthentication?: SystemReadAuthentication

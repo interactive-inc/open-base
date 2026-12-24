@@ -16,7 +16,14 @@
 - 会社の記録の変更の再送を、理由、記録、訂正、根拠だけで見分けるようにした。会社の版を読み直して送り直した同じ変更にも、最初の結果を返す。これまでは `company_command_conflict` の409になった。人事発令の再送は、対象、内容、読んだ三つの版（会社、従業員、組織）が同じときに見分ける。
   - 更新の前に確定した変更と発令は、前の決まりの値を残している。更新の後に同じ冪等キーで送り直すと、最初の結果の代わりに409を返す。結果は、台帳か発令の一覧で確かめる。承認を待つ人事変更の申請には効かず、続けて実行できる。
 - 会社の記録の訂正に根拠を求める決まりを、Coreから入口へ移した。会社プロフィール、役員等の任期、組織の変更のAPIで、根拠の無い訂正は、これまでの422の代わりに400で断る。Coreを直接使う利用側は、根拠を求めるかを自分の入口で決める。
+- 会社の台帳の変更を、Systemの監査にも残すようにした（`company.record.saved` と `organization_unit.record.saved`）。操作した人、許した資格、冪等キー、変えた記録の種類と件数を、変更と同じバッチで残す。監査を書けなければ、変更も保存しない。
+- 会社の台帳へ書く人の権限を、保存するのと同じバッチでもう一度確かめるようにした。これまでは人事発令だけだった。受け付けた後に権限が変わった人の変更は、何も残さずに403で断る。
+  - 人事発令を確定する途中で権限が変わったときの符号は、`forbidden` から `company_access_denied` に変わる。HTTPの状態は403のまま。
+  - 人事変更の申請を最後に承認した人の権限が、発令を保存する前に変わったときは、承認だけが残る。もう一度承認すると、発令を確定する。
 - 人事発令に、発令した人が指定した内容を残すようにした。更新の前に `0083_personnel_action_input.sql` を当てる。`company_personnel_actions` に列の `input` を足すだけで、行は変わらない。前の発令の値は空のままになる。
+- 互換性のない変更。Core の会社の保存（会社の記録、プロフィール、組織単位、従業員の登録、人事発令、人事変更の申請）には、書く主体が要る（`.docs/decisions/024-save-company-changes-with-actor-and-audit.md`）。`withRevisionAccess` で渡していない実行環境からは保存できない。
+  - `ApplyDirectPersonnelAction` を、確かめる `PrepareDirectPersonnelAction` と、確定する `ApplyDirectPersonnelAction` に分けた。確定する方は、確かめた結果（`confirmed`）だけを受け取る。`authorizationAssertions` と、同じ冪等キーの発令が先に確定したときの読み直しをなくした。
+  - `PersonnelActionPersistenceAdapter.write` は、発令だけを受け取る。`CreatePersonnelActionRequest` は `auditContext` を受け取らない。監査の情報は、主体の `audit` が持つ。
 - 互換性のない変更。`RevisionAccess` の `audit` に、変更の前後（`before`、`after`）と補足（`metadata`）を渡せるようにし、`targetId` に `null` を許した。`audit` を自分で作る利用側は、渡された値を残す。Systemの監査に残す文は `PrepareChangeAudit` で作れる。
 - 互換性のない変更。Core の `WorkforceIdValue.restoreOpaque` をなくし、`restore` にまとめた。`EmploymentTypeValue` は `company/kernel` へ移した。`FingerprintPersonnelActionService` は引数を一つのまとまりで受け取り、申請の指紋は `FingerprintPersonnelActionRequestService` で作る。
 - 今も有効なアカウントを、view `system_active_accounts`（`account_id`、主体の種類の `kind`、`created_at`）から読むようにした。更新の前に `0080_active_accounts.sql` を当てる。通知の宛先、会社の判断の候補、承認の候補と判断する人の確認が、同じviewを読む。断る条件は変わらない。

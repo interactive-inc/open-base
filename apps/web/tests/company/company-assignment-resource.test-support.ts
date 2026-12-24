@@ -1,7 +1,7 @@
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
+import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { expect } from "vitest"
 import { Hono } from "hono"
@@ -28,13 +28,6 @@ type PersonnelActionInput = PersonnelActionInputValue["action"]
 
 export async function createCompanyAssignmentResourceTestContext(databaseOverride?: D1Database) {
   const base = await createGovernanceTaskTestContext(databaseOverride)
-  // 公開の直接発令は、入口で検証したtoken版と現在の権限を保存時にも使う。
-  await base.database
-    .prepare(`INSERT OR IGNORE INTO system_iam_role_permissions (role_id, permission_key)
-    SELECT role_id, 'employee:lifecycle:apply' FROM system_role_bindings WHERE account_id = ?1
-      AND resource_type IS NULL AND resource_id IS NULL`)
-    .bind(base.creator.accountId)
-    .run()
   let actor: CompanyActorValue | undefined = CompanyActorValue.restore({
     ...base.creator,
     organizationIds: [CompanyOrganizationIdValue.DEFAULT],
@@ -46,13 +39,14 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     if (actor !== undefined) {
       context.set("companyActor", actor)
     }
-    context.set("accountTokenVersion", 0)
     context.set("now", () => base.at)
     context.set("wallTime", () => Date.now())
     context.set("uuid", () => crypto.randomUUID())
     context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
     context.set("companyClock", context.var.now)
     context.set("database", base.context.var.database)
+    context.set("revisions", base.context.var.revisions)
+    context.set("requireCompanyAccess", async () => base.context.var.revisions.access)
     context.set("auditContext", base.context.var.auditContext)
     await next()
   })
@@ -159,7 +153,6 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
       throw revisions
     }
     const result = await createDirectPersonnelAction(context).execute({
-      authorizationAssertions: [],
       session: {
         accountId: new AccountIdValue({ value: base.creator.accountId }).value,
         employeeId,

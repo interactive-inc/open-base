@@ -1,13 +1,13 @@
+import { setCompanyExecution } from "@tests/company/company-execution.test-support"
+import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
+import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
-import { drizzle } from "drizzle-orm/d1"
 import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
@@ -89,18 +89,13 @@ async function fixture(companyActor = actor) {
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (c, next) => {
     c.set("companyActor", companyActor)
-    c.set("database", drizzle(database))
+    setCompanyExecution(c, database, () => new Date(c.env.NOW ?? "2026-06-01T00:00:00Z"))
     c.set("auditContext", {
       requestId: "workforce-test",
       clientName: "api",
       clientIp: null,
       externalRequestId: null,
     })
-    c.set("now", () => new Date(c.env.NOW ?? "2026-06-01T00:00:00Z"))
-    c.set("wallTime", () => Date.now())
-    c.set("uuid", () => crypto.randomUUID())
-    c.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
-    c.set("companyClock", c.var.now)
     await next()
   })
   app.onError((error, c) => {
@@ -289,11 +284,12 @@ async function fixture(companyActor = actor) {
         throw revisions
       }
       await interleave.afterObserved?.()
-      const result = await createDirectPersonnelAction({
-        ...lifecycleContext,
-        env: { ...lifecycleContext.env, DB: interleave.database ?? database },
-      }).execute({
-        authorizationAssertions: [],
+      const result = await createDirectPersonnelAction(
+        openCompanyAccess({
+          ...lifecycleContext,
+          env: { ...lifecycleContext.env, DB: interleave.database ?? database },
+        }),
+      ).execute({
         session: {
           accountId: new AccountIdValue({ value: actor.accountId }).value,
           employeeId: WorkforceIdValue.restore("employee", "956ba876-937f-459d-b143-0e2f29d25f74"),

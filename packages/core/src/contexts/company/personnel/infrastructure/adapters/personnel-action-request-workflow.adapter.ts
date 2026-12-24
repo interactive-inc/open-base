@@ -16,8 +16,6 @@ import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/em
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { PersonnelActionRequestRecordAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-record.adapter"
 import { CompanyRevisionGuard } from "@open-base/core/company/revision/interface/operations/company-revision-guard"
-import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 
 type PersonnelActionRequest = Readonly<{
@@ -47,8 +45,8 @@ type StartProps = Readonly<{
   createdAt: Date
   firstTask: ResolvedDecisionTask
   request: PersonnelActionRequest
+  effectiveOn: string
   authorityGuards: ReadonlyArray<D1PreparedStatement>
-  audit: SystemAuditEventValue
 }>
 
 /** 人事変更の申請が使う手続きを読み、Systemの提案と同じD1 batchで、申請、確認した会社版、監査を保存する。 */
@@ -143,7 +141,7 @@ export class PersonnelActionRequestWorkflowAdapter {
     const records = new PersonnelActionRequestRecordAdapter(this.c)
 
     const saved = await new SaveWorkflowCase(this.c).execute({
-      before: [...guards, ...props.authorityGuards],
+      before: [...this.c.var.revisions.access.guards, ...guards, ...props.authorityGuards],
       statements: started.statements,
       after: [
         // DBが、提案の本文と一字も違わないことを確かめる。
@@ -152,7 +150,13 @@ export class PersonnelActionRequestWorkflowAdapter {
           payloadJson: started.workflowCase.proposal.bodyJson,
         }),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
-        ...new SystemAuditWriter(this.c).prepareAppend(props.audit),
+        ...this.c.var.revisions.access.audit({
+          targetType: "employee",
+          targetId: props.request.targetEmployeeId,
+          revision: props.request.baseEmployeeRevision,
+          action: "employee.lifecycle.requested",
+          metadata: { actionKind: props.request.kind, effectiveOn: props.effectiveOn },
+        }),
       ],
     })
 

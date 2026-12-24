@@ -1,3 +1,4 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { wirePersonnelActionInputSchema } from "@/api/http/company/personnel-action-input"
 import { openPersonnelActionRequestCreation } from "@/api/http/company/open-personnel-action-request-creation"
 import { ReadPersonnelActionRequests } from "@open-base/core/company/personnel/interface/queries/read-personnel-action-requests"
@@ -93,10 +94,14 @@ export const POST = factory.createHandlers(
     if (input instanceof CompanyOperationError) {
       throw toCompanyHttpException(input)
     }
-    const createPersonnelActionRequest = openPersonnelActionRequestCreation(context)
+    const createPersonnelActionRequest = openPersonnelActionRequestCreation(
+      withRevisionAccess(
+        context,
+        await context.var.requireCompanyAccess({ permission: "employee:lifecycle:request" }),
+      ),
+    )
     const result = await createPersonnelActionRequest.execute({
       session,
-      auditContext: context.var.auditContext,
       idempotencyKey,
       action: input,
       baseCompanyRevision: body.base_company_revision,

@@ -62,6 +62,8 @@ async function fixture() {
     context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
     context.set("companyClock", context.var.now)
     context.set("database", base.context.var.database)
+    context.set("revisions", base.context.var.revisions)
+    context.set("requireCompanyAccess", async () => base.context.var.revisions.access)
     context.set("auditContext", base.context.var.auditContext)
     await next()
   })
