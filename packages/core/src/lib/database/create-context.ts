@@ -3,10 +3,10 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { drizzle } from "drizzle-orm/d1"
 
-function hasExecutionContext(source: SystemD1Context): source is Context {
-  if (!("var" in source)) {
-    return false
-  }
+/** D1の接続と、入口が既に決めた実行環境の一部。 */
+type Source = SystemD1Context & Readonly<{ var?: Readonly<Partial<Context["var"]>> }>
+
+function hasExecutionContext(source: Source): source is Context {
   const variables = source.var
   return (
     typeof variables === "object" &&
@@ -22,14 +22,17 @@ function hasExecutionContext(source: SystemD1Context): source is Context {
   )
 }
 
-/** リクエストの実行環境を引き継ぐ。D1だけを持つバッチやテストの入口でのみ接続を組み立てる。 */
-export function createContext<T extends SystemD1Context>(source: T, now?: () => Date): Context
+/**
+ * リクエストの実行環境を引き継ぐ。D1だけを持つバッチやテストの入口でのみ接続を組み立てる。
+ * 組み立てるときも、入口が決めた監査の情報は落とさない。
+ */
+export function createContext(source: Source, now?: () => Date): Context
 export function createContext(db: D1Database, now?: () => Date): Context
 export function createContext(
-  source: SystemD1Context | D1Database,
+  source: Source | D1Database,
   now: () => Date = () => new Date(),
 ): Context {
-  const request = "env" in source ? source : { env: { DB: source } }
+  const request: Source = "env" in source ? source : { env: { DB: source } }
   if (hasExecutionContext(request)) {
     return request
   }
@@ -42,6 +45,7 @@ export function createContext(
       wallTime: () => Date.now(),
       uuid: () => crypto.randomUUID(),
       now,
+      auditContext: request.var?.auditContext,
     },
   }
 }

@@ -10,6 +10,7 @@
 - 使うcontextだけを別のリポジトリへ写す道具を加えた（`.docs/decisions/023-share-contexts-by-copy.md`）。手順は `packages/core/README.md` にある。
   - `pnpm run copy:contexts` は、入口とそこからimportで届くファイルをそのまま写し、一覧と中身の要約値を `manifest.json` に書く。写した先で変わったファイルがあれば、上書きせずに止まる。
   - `pnpm run copy:tables` は、渡した表と、それに付く索引、trigger、viewを、全てのmigrationを流した最終の形から取り出し、既存のD1に足すSQLを書く。足りない表があれば、名前を挙げて止まる。
+- Core の `createContext` に、監査の情報（`auditContext`）を持ち、ほかの部品が足りない実行環境を渡すと、監査の情報が落ちていた誤りを直した。組み立てた実行環境へ引き継ぐ。APIとMCPの動きは変わらない。
 - 添付の記録から取り出した鍵の長さが違うとき、500の代わりに、鍵を復号できないときと同じ `attachment_key_unwrap_failed` を返す。
 - 人事変更の確定（`employee:lifecycle:apply`）の権限を持つ人が、人事発令を直接確定（`POST /api/company/personnel-action-executions`）できない誤りを直した。これまでは `system:admin` を持つ人のほかは403になっていた。
   - 更新の後は、この権限を持つ人が、申請と承認を経ずに、入社から退職、訂正までの全ての種類を確定できる。自分自身への発令も含む。用意しているロールでは人事管理者に当たる。自分で作ったロールにこの権限を付けているときは、確定させてよい人かを更新の前に確かめる。
