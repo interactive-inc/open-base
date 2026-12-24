@@ -24,7 +24,7 @@ function restoredAction(input: unknown) {
 }
 
 function project(initialStatus: "active" | "retired", employmentType: "PART_TIME" | null) {
-  const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:initial")
+  const employeeId = WorkforceIdValue.restore("employee", "employee:initial")
   return new ProjectPersonnelActionService().project({
     schedule: { employments: [], statuses: [], assignments: [], responsibilities: [] },
     organizationSchedules: [],
@@ -69,14 +69,14 @@ describe("初期状態の雇用区分", () => {
 })
 
 function fixture() {
-  const managerId = WorkforceIdValue.restoreOpaque("employee", "employee:manager")
-  const workerId = WorkforceIdValue.restoreOpaque("employee", "employee:worker")
-  const organizationUnitId = WorkforceIdValue.restoreOpaque(
+  const managerId = WorkforceIdValue.restore("employee", "employee:manager")
+  const workerId = WorkforceIdValue.restore("employee", "employee:worker")
+  const organizationUnitId = WorkforceIdValue.restore(
     "organization_unit",
     "0190005f-0000-7000-8000-42298cf34a48",
   )
   const schedules = [managerId, workerId].map((employeeId): LifecycleSchedule => {
-    const employmentId = WorkforceIdValue.restoreOpaque(
+    const employmentId = WorkforceIdValue.restore(
       "employment",
       testDerivedId("employment", employeeId),
     )
@@ -124,12 +124,12 @@ function fixture() {
   }
   const departments: OrganizationUnitPeriodValue[] = [
     {
-      periodId: WorkforceIdValue.restoreOpaque("period", "period:company"),
+      periodId: WorkforceIdValue.restore("period", "period:company"),
       revision: 1,
       startsOn: CalendarDateValue.restore("2030-01-01"),
       endsOn: null,
       isVoid: false,
-      recordedByActionId: WorkforceIdValue.restoreOpaque("personnel_action", "initial"),
+      recordedByActionId: WorkforceIdValue.restore("personnel_action", "initial"),
       recordedAt: 100,
       organizationUnitId,
       code: "COMPANY",
@@ -205,7 +205,7 @@ test("同じ従業員の期間の表が二つある食い違いは利用不可�
   const overlapping = {
     ...employment,
     periodId: "employment:overlapping",
-    employmentId: WorkforceIdValue.restoreOpaque("employment", "employment:overlapping"),
+    employmentId: WorkforceIdValue.restore("employment", "employment:overlapping"),
   }
   const validate = (schedules: ReadonlyArray<LifecycleSchedule>) =>
     new OrganizationLifecycleValue({

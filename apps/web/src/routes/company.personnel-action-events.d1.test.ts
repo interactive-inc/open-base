@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
@@ -102,7 +103,8 @@ test("人事イベントを記録順に再開でき、訂正元と訂正後の�
   actor.value = CompanyActorValue.restore({
     ...f.creator,
     organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
-    capabilities: ["company:admin"],
+    capabilities: ["company:read", "company:write"],
+    permissions: COMPANY_PERMISSION_KEYS,
   })
   expect((await app.request("/events", {}, f.context.env)).status).toBe(403)
   actor.value = CompanyActorValue.restore({

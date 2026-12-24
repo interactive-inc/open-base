@@ -157,7 +157,7 @@ export class CompanyAssignmentJournalAdapter {
         const group = periodsByResource.get(resourceId) ?? new Map<string, OrgAssignmentPeriod>()
 
         group.set(period.periodId, {
-          periodId: WorkforceIdValue.restoreOpaque("period", period.periodId),
+          periodId: WorkforceIdValue.restore("period", period.periodId),
           revision: period.revision,
           employeeId: period.employeeId,
           employmentId: period.employmentPeriodId,
@@ -168,7 +168,7 @@ export class CompanyAssignmentJournalAdapter {
           startsOn: CalendarDateValue.restore(period.startsOn),
           endsOn: period.endsOn === null ? null : CalendarDateValue.restore(period.endsOn),
           isVoid: period.isVoid,
-          recordedByActionId: WorkforceIdValue.restoreOpaque(
+          recordedByActionId: WorkforceIdValue.restore(
             "personnel_action",
             period.recordedByActionId,
           ),
@@ -265,27 +265,21 @@ export class CompanyAssignmentJournalAdapter {
 
   private toPeriod(row: z.infer<typeof rowSchema>): OrgAssignmentPeriod {
     return {
-      periodId: WorkforceIdValue.restoreOpaque("period", row.period_id),
+      periodId: WorkforceIdValue.restore("period", row.period_id),
       revision: row.revision,
-      employeeId: WorkforceIdValue.restoreOpaque("employee", row.employee_id),
-      employmentId: WorkforceIdValue.restoreOpaque("employment", row.employment_id),
-      organizationUnitId: WorkforceIdValue.restoreOpaque(
-        "organization_unit",
-        row.organization_unit_id,
-      ),
+      employeeId: WorkforceIdValue.restore("employee", row.employee_id),
+      employmentId: WorkforceIdValue.restore("employment", row.employment_id),
+      organizationUnitId: WorkforceIdValue.restore("organization_unit", row.organization_unit_id),
       assignmentType: row.assignment_type,
       positionTitle: row.position_title,
       managerEmployeeId:
         row.manager_employee_id === null
           ? null
-          : WorkforceIdValue.restoreOpaque("employee", row.manager_employee_id),
+          : WorkforceIdValue.restore("employee", row.manager_employee_id),
       startsOn: CalendarDateValue.restore(row.starts_on),
       endsOn: row.ends_on === null ? null : CalendarDateValue.restore(row.ends_on),
       isVoid: row.is_void === 1,
-      recordedByActionId: WorkforceIdValue.restoreOpaque(
-        "personnel_action",
-        row.recorded_by_action_id,
-      ),
+      recordedByActionId: WorkforceIdValue.restore("personnel_action", row.recorded_by_action_id),
       recordedAt: row.recorded_at,
     }
   }

@@ -560,7 +560,7 @@ export class CompanyEmployeeDirectory {
     }
 
     return Object.freeze({
-      id: WorkforceIdValue.restoreOpaque("employee", row.id),
+      id: WorkforceIdValue.restore("employee", row.id),
       officialName: row.official_name,
       employeeCode: row.employee_code,
       email: row.email,
@@ -569,7 +569,7 @@ export class CompanyEmployeeDirectory {
         row.employment_id === null || row.employment_status === null
           ? null
           : Object.freeze({
-              id: WorkforceIdValue.restoreOpaque("employment", row.employment_id),
+              id: WorkforceIdValue.restore("employment", row.employment_id),
               status: row.employment_status,
             }),
       primaryAssignment:

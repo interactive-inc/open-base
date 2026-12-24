@@ -86,7 +86,7 @@ export const GET = companyFactory.createHandlers(
       },
     })
     const employees = await companyEmployeeDirectoryReadAdapter.findForEmployeeIds(
-      result.data.map((event) => WorkforceIdValue.restoreOpaque("employee", event.employeeId)),
+      result.data.map((event) => WorkforceIdValue.restore("employee", event.employeeId)),
     )
     if (employees instanceof Error) {
       throw new CompanyReadUnavailableError(employees)

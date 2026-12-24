@@ -246,7 +246,7 @@ export class RevalidateCompanyProcedureExecution {
       var: { ...this.c.var, now: () => executedAt },
     }).find({
       kind: "by_account",
-      accountId: WorkforceIdValue.restoreOpaque("system_account", accountId),
+      accountId: WorkforceIdValue.restore("system_account", accountId),
     })
 
     if (!links.ok) {

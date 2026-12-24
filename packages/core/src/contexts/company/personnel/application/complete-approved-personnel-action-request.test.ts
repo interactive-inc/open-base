@@ -17,10 +17,7 @@ import { expect, test } from "vitest"
 import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
 
 const accountId = new AccountIdValue({ value: "0190005b-0000-7000-8000-000000000001" }).value
-const employeeId = WorkforceIdValue.restoreOpaque(
-  "employee",
-  "0190005b-0000-7000-8000-000000000002",
-)
+const employeeId = WorkforceIdValue.restore("employee", "0190005b-0000-7000-8000-000000000002")
 const session = { accountId, employeeId, hasPermission: () => true }
 const input = {
   kind: "leave_started" as const,

@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, vi, test } from "vitest"
@@ -23,7 +24,8 @@ test("別organizationへのプロフィール変更を保存前に拒否する",
           accountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
           employeeId: null,
           organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
-          capabilities: ["company:admin"],
+          capabilities: ["company:read", "company:write"],
+          permissions: COMPANY_PERMISSION_KEYS,
         }),
         now: new Date("2026-09-07T03:00:00.000Z"),
         businessTimeZone: "Asia/Tokyo",

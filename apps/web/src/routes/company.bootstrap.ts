@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { InitializeCompany } from "@open-base/core/company/organization/application/initialize-company"
 import { CompanyBootstrapRepository } from "@open-base/core/company/organization/infrastructure/repositories/company-bootstrap.repository"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
@@ -34,7 +35,7 @@ export const POST = companyFactory.createHandlers(
         representative_name: z.string().trim().min(1).max(200),
         initial_responsibilities: z.array(z.enum(["MANAGER", "PEOPLE_OPERATIONS"])).max(2),
         hire_date: z.string().date(),
-        employment_type: z.enum(["FULL_TIME", "PART_TIME"]),
+        employment_type: z.enum(EmploymentTypeValue.types),
         locale: z.string(),
         time_zone: z.string(),
         fiscal_year_start_month: z.number().int().min(1).max(12),

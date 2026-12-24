@@ -172,6 +172,8 @@ export const routeOperations = {
   "GET /company/organization-units/:code/members": "permission",
   "GET /company/people": "service",
   "POST /company/people": "service",
+  "GET /company/person-external-accounts": "service",
+  "POST /company/person-external-accounts": "service",
   "POST /company/personal-data-erasure-requests": "service",
   "POST /company/personal-data-erasure-requests/:personalDataErasureRequest/execute": "service",
   "GET /company/personnel-action-events": "permission",

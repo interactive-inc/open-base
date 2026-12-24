@@ -11,7 +11,7 @@ type Props = Readonly<{
 /** 利用者が閲覧した人物の版。この版に対する変更だけを受け付け、後から変わっていれば競合にする。 */
 export class EmployeeProfileVersionValue {
   private static readonly schema = z.strictObject({
-    employeeId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+    employeeId: z.string().regex(/^\S{1,128}$/),
     organizationRevision: z
       .number()
       .int()

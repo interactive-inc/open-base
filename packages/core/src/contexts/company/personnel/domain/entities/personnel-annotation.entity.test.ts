@@ -5,7 +5,7 @@ import { PersonnelAnnotationEntity } from "@open-base/core/company/personnel/dom
 test.each([null, "", "  当時の記録\n  "])("旧注記の文字列を整形・推測せず復元する: %j", (note) => {
   const source = {
     id: "0190005c-0000-7000-8000-000000000001",
-    employeeId: WorkforceIdValue.restoreOpaque("employee", "employee:source"),
+    employeeId: WorkforceIdValue.restore("employee", "employee:source"),
     kind: "legacy-kind",
     effectiveDate: "日付不明",
     fromDepartmentCode: " OLD ",

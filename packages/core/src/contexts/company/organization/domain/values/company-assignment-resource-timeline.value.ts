@@ -87,7 +87,7 @@ export class CompanyAssignmentResourceTimelineValue {
     const segments: AssignmentSegment[] = []
 
     try {
-      const employeeId = WorkforceIdValue.restoreOpaque(
+      const employeeId = WorkforceIdValue.restore(
         "employee",
         typeof owner === "string" ? owner : "",
       )
@@ -107,11 +107,11 @@ export class CompanyAssignmentResourceTimelineValue {
 
         segments.push({
           employeeId,
-          employmentId: WorkforceIdValue.restoreOpaque(
+          employmentId: WorkforceIdValue.restore(
             "employment",
             entry[1].readText("employmentId") ?? "",
           ),
-          organizationUnitId: WorkforceIdValue.restoreOpaque(
+          organizationUnitId: WorkforceIdValue.restore(
             "organization_unit",
             entry[1].readText("organizationUnitId") ?? "",
           ),

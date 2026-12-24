@@ -4,7 +4,7 @@ import { expect, test } from "vitest"
 
 test("組織へ渡す従業員の値に、更新操作や台帳内部の項目を含めない", () => {
   const fields = {
-    id: WorkforceIdValue.restoreOpaque("employee", "employee-1"),
+    id: WorkforceIdValue.restore("employee", "employee-1"),
     officialName: "Employee",
     employeeCode: "A1",
     phone: null,

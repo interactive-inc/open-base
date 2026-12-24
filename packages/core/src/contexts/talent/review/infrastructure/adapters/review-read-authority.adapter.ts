@@ -111,7 +111,7 @@ export class ReviewReadAuthorityAdapter {
       return new ForbiddenError("review_not_visible")
     }
 
-    const subjectEmployeeId = WorkforceIdValue.restoreOpaque("employee", sheet.employeeId)
+    const subjectEmployeeId = WorkforceIdValue.restore("employee", sheet.employeeId)
 
     const valid = await new RevalidateCompanyProcedureAuthority(this.c).revalidate({
       step,

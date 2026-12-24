@@ -35,7 +35,7 @@ export class CompanyDecisionParticipantsAdapter {
       var: { ...this.c.var, now: () => input.resolvedAt },
     }).resolveMany(
       input.candidates.map((candidate) =>
-        WorkforceIdValue.restoreOpaque("employee", candidate.employeeId),
+        WorkforceIdValue.restore("employee", candidate.employeeId),
       ),
       input.asOf,
     )
@@ -49,7 +49,7 @@ export class CompanyDecisionParticipantsAdapter {
         return new Error("public Company authority does not match the canonical Account link")
       }
 
-      const access = accesses.get(WorkforceIdValue.restoreOpaque("employee", candidate.employeeId))
+      const access = accesses.get(WorkforceIdValue.restore("employee", candidate.employeeId))
 
       if (access === undefined || access === null || access.status !== "ACTIVE") {
         return new Error("Company decision participant is inactive")

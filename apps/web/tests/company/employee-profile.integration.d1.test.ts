@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
@@ -308,7 +309,8 @@ describe("employee profile writes share the public Person history", () => {
       accountId: "e419466c-18a7-4fec-a665-7bf591769bf4",
       employeeId,
       organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
-      capabilities: ["company:admin"],
+      capabilities: ["company:read", "company:write"],
+      permissions: COMPANY_PERMISSION_KEYS,
     })
     expect((await context.write({ phone: null, profile })).status).toBe(403)
     context.actors.current = CompanyActorValue.restore({
@@ -661,7 +663,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
     const directoryEntry = await new CompanyEmployeeDirectory({
       ...createContext(context.database, () => context.clock.now),
       env: context.environment,
-    }).findById(WorkforceIdValue.restoreOpaque("employee", employeeId))
+    }).findById(WorkforceIdValue.restore("employee", employeeId))
     if (directoryEntry === null || directoryEntry instanceof Error) {
       throw new Error("failed to read the employee directory", { cause: directoryEntry })
     }

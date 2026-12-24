@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { externalIdentityFactory } from "@/api/http/company/external-identity-factory"
@@ -52,7 +53,7 @@ export const POST = externalIdentityFactory.createHandlers(
                     hire_date: z
                       .string()
                       .refine((value): boolean => CalendarDateValue.isValid(value)),
-                    employment_type: z.enum(["FULL_TIME", "PART_TIME"]),
+                    employment_type: z.enum(EmploymentTypeValue.types),
                   })
                   .strict()
                   .nullable()

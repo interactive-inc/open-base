@@ -17,7 +17,7 @@ import { authenticateSystemBearer } from "@/api/http/auth/authenticate-system-be
 export const verifyBearer = createMiddleware<HonoEnv>(async (c, next) => {
   await authenticateSystemBearer(c)
   const accountId = c.var.userId
-  const workforceAccountId = WorkforceIdValue.restoreOpaque("system_account", accountId)
+  const workforceAccountId = WorkforceIdValue.restore("system_account", accountId)
   const resolveAccountEmployeeLink = new ResolveAccountEmployeeLink(
     new ReadAccountEmployeeLink(c),
     {

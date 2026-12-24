@@ -33,6 +33,7 @@ export class ResourceRevisionValue {
     "collective-body-membership",
     "organizational-authority",
     "account-employee-link",
+    "person-external-account",
     "personnel-action",
     "officer",
   ] as const
@@ -85,10 +86,7 @@ export class ResourceRevisionValue {
       return new CompanyResourceValidationError("invalid_identifier")
     }
 
-    if (
-      (props.type === "employee" || props.type === "employment") &&
-      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(props.id)
-    ) {
+    if ((props.type === "employee" || props.type === "employment") && props.id.length > 128) {
       return new CompanyResourceValidationError("invalid_identifier")
     }
 

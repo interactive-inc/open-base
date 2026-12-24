@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
@@ -16,7 +17,7 @@ const positionReferenceSchema = z.strictObject({
 const hireActionSchema = z
   .object({
     kind: z.literal("hire"),
-    employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+    employmentType: z.enum(EmploymentTypeValue.types),
     employeeCode: z.string().min(1).max(200),
     employeeName: z.string().min(1).max(200),
     eventOn: z.string().refine(CalendarDateValue.isValid),
@@ -30,7 +31,7 @@ const hireActionSchema = z
 const rehireActionSchema = z
   .object({
     kind: z.literal("rehire"),
-    employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+    employmentType: z.enum(EmploymentTypeValue.types),
     employeeCode: z.string().min(1).max(200),
     eventOn: z.string().refine(CalendarDateValue.isValid),
     departmentCode: z.string().min(1).max(200).nullable().optional(),
@@ -183,7 +184,7 @@ const correctedActionSchema = z
 const initialStateActionSchema = z
   .object({
     kind: z.literal("initial_state"),
-    employmentType: z.enum(["FULL_TIME", "PART_TIME"]).nullable(),
+    employmentType: z.enum(EmploymentTypeValue.types).nullable(),
     employeeCode: z.string().min(1).max(200),
     eventOn: z.string().refine(CalendarDateValue.isValid),
     initialStatus: z.enum(["active", "leave", "retired"]),

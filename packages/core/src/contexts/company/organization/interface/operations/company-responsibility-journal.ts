@@ -336,23 +336,17 @@ export class CompanyResponsibilityJournal {
 
   private period(row: z.infer<typeof rowSchema>): OrgResponsibilityPeriod {
     return {
-      periodId: WorkforceIdValue.restoreOpaque("period", row.period_id),
+      periodId: WorkforceIdValue.restore("period", row.period_id),
       revision: row.revision,
-      employeeId: WorkforceIdValue.restoreOpaque("employee", row.employee_id),
-      employmentId: WorkforceIdValue.restoreOpaque("employment", row.employment_id),
-      organizationUnitId: WorkforceIdValue.restoreOpaque(
-        "organization_unit",
-        row.organization_unit_id,
-      ),
+      employeeId: WorkforceIdValue.restore("employee", row.employee_id),
+      employmentId: WorkforceIdValue.restore("employment", row.employment_id),
+      organizationUnitId: WorkforceIdValue.restore("organization_unit", row.organization_unit_id),
       responsibilityType: new WorkforceResponsibilityTypeValue({ type: row.responsibility_type })
         .type,
       startsOn: CalendarDateValue.restore(row.starts_on),
       endsOn: row.ends_on === null ? null : CalendarDateValue.restore(row.ends_on),
       isVoid: row.is_void === 1,
-      recordedByActionId: WorkforceIdValue.restoreOpaque(
-        "personnel_action",
-        row.recorded_by_action_id,
-      ),
+      recordedByActionId: WorkforceIdValue.restore("personnel_action", row.recorded_by_action_id),
       recordedAt: row.recorded_at,
     }
   }

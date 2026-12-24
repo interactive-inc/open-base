@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -283,7 +284,8 @@ describe("organization edits preserve the version the caller observed", () => {
         accountId: f.actor.accountId,
         employeeId: null,
         organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
-        capabilities: ["company:admin"],
+        capabilities: ["company:read", "company:write"],
+        permissions: COMPANY_PERMISSION_KEYS,
       })
       expect(
         await new operation(company, {

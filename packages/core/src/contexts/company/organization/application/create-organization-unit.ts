@@ -133,12 +133,9 @@ export class CreateOrganizationUnit {
       return new CompanyNotFoundError("親組織が見つかりません", "organization_unit_not_found")
     }
 
-    const organizationUnitId = WorkforceIdValue.restoreOpaque(
-      "organization_unit",
-      this.c.var.uuid(),
-    )
+    const organizationUnitId = WorkforceIdValue.restore("organization_unit", this.c.var.uuid())
 
-    const periodId = WorkforceIdValue.restoreOpaque("period", this.c.var.uuid())
+    const periodId = WorkforceIdValue.restore("period", this.c.var.uuid())
     const recordedAt = props.now.getTime()
 
     const change = OrganizationWorkforceChangeEntity.restore({

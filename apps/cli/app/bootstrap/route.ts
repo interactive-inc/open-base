@@ -18,7 +18,7 @@ OIDCの配備では --oidc-subject に初期管理者のIdPのsubjectを渡し�
 base login でログインしてから、同じコマンドをもう一度実行すると会社を初期化します。
 
 company-dataには name・code・organization_name・representative_name・initial_responsibilities・hire_date・employment_type・locale・time_zone・fiscal_year_start_month・reason を指定します。
-雇用区分はFULL_TIMEまたはPART_TIMEです。initial_responsibilitiesは空配列、または確認したMANAGER・PEOPLE_OPERATIONSだけを指定します。
+雇用区分はFULL_TIME・CONTRACT・PART_TIME・CONTRACTORのいずれかです。initial_responsibilitiesは空配列、または確認したMANAGER・PEOPLE_OPERATIONSだけを指定します。
 失敗時は同じJSONとキーで再試行してください。--token省略時はBOOTSTRAP_TOKENを使います。`
 
 export default factory.createHandlers(
@@ -58,7 +58,7 @@ export default factory.createHandlers(
           .max(2)
           .refine((values) => new Set(values).size === values.length),
         hire_date: z.string().date(),
-        employment_type: z.enum(["FULL_TIME", "PART_TIME"]),
+        employment_type: z.enum(["FULL_TIME", "CONTRACT", "PART_TIME", "CONTRACTOR"]),
         locale: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/),
         time_zone: z.string().regex(/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+)$/),
         fiscal_year_start_month: z.number().int().min(1).max(12),

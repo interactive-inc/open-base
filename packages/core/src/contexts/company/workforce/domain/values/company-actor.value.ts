@@ -41,9 +41,7 @@ export class CompanyActorValue {
     this.accountId = props.accountId
 
     this.employeeId =
-      props.employeeId === null
-        ? null
-        : WorkforceIdValue.restoreOpaque("employee", props.employeeId)
+      props.employeeId === null ? null : WorkforceIdValue.restore("employee", props.employeeId)
 
     this.organizationIds = Object.freeze([...props.organizationIds])
     this.capabilities = Object.freeze([...props.capabilities])
@@ -56,7 +54,7 @@ export class CompanyActorValue {
 
     if (props.employeeId !== null) {
       try {
-        WorkforceIdValue.restoreOpaque("employee", props.employeeId)
+        WorkforceIdValue.restore("employee", props.employeeId)
       } catch {
         employeeIdIsValid = false
       }
@@ -123,6 +121,7 @@ export class CompanyActorValue {
       type === "employee" ||
       type === "employment" ||
       type === "account-employee-link" ||
+      type === "person-external-account" ||
       type === "personnel-action"
     ) {
       return this.hasPermission("employee:read")

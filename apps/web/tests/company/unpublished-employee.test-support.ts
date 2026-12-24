@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
@@ -31,19 +32,17 @@ import type { PersonnelActionInputValue } from "@open-base/core/company/personne
 
 type PersonnelActionInput = PersonnelActionInputValue["action"]
 
-export const unpublishedEmployeeId = WorkforceIdValue.restoreOpaque(
+export const unpublishedEmployeeId = WorkforceIdValue.restore(
   "employee",
   "50737555-5956-4b7d-8755-4e3b9660f143",
 )
-const employmentId = WorkforceIdValue.restoreOpaque(
-  "employment",
-  "decda03c-f38d-4899-9a9d-30a36ca6fc5e",
-)
+const employmentId = WorkforceIdValue.restore("employment", "decda03c-f38d-4899-9a9d-30a36ca6fc5e")
 const actor = CompanyActorValue.restore({
   accountId: "7a0b75ec-d7b9-4f49-b023-432c8f109a40",
   employeeId: unpublishedEmployeeId,
   organizationIds: [CompanyOrganizationIdValue.DEFAULT],
-  capabilities: ["company:admin"],
+  capabilities: ["company:read", "company:write"],
+  permissions: COMPANY_PERMISSION_KEYS,
 })
 
 function mountRoutes(app: Hono<CompanyHttpEnvironment>) {

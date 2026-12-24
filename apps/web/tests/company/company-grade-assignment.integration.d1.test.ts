@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -195,7 +196,8 @@ test("同時更新を一つだけ確定し、会社範囲外からは成功済�
     CompanyActorValue.restore({
       ...f.creator,
       organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
-      capabilities: ["company:admin"],
+      capabilities: ["company:read", "company:write"],
+      permissions: COMPANY_PERMISSION_KEYS,
     }),
   )
   expect(

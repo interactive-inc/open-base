@@ -1,4 +1,5 @@
 /** /company/employments */
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
@@ -200,18 +201,16 @@ export const POST = companyFactory.createHandlers(
           z.object({
             organizationId: z.string().regex(/^\S{1,255}$/),
             type: z.literal("employment"),
-            id: z
-              .string()
-              .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+            id: z.string().regex(/^\S{1,128}$/),
             revision: z.number().int().min(1),
             state: z.enum(["active", "void"]),
             effectiveFrom: date,
             effectiveTo: date.nullable(),
             attributes: z
               .object({
-                employeeId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+                employeeId: z.string().regex(/^\S{1,128}$/),
                 status: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]),
-                employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+                employmentType: z.enum(EmploymentTypeValue.types),
                 contractTerm: z
                   .discriminatedUnion("kind", [
                     z

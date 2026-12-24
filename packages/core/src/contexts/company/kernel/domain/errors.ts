@@ -9,6 +9,7 @@ type CompanyResourceValidationCode =
   | "invalid_resource"
   | "invalid_officer_term"
   | "unlinked_start_correction"
+  | "external_account_in_use"
   | "invalid_organization"
   | "invalid_change"
   | "invalid_query"

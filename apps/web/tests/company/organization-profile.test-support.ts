@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -71,7 +72,8 @@ export async function createOrganizationProfileFixture() {
       accountId: "e419466c-18a7-4fec-a665-7bf591769bf4",
       employeeId: null,
       organizationIds: [CompanyOrganizationIdValue.DEFAULT],
-      capabilities: ["company:admin"],
+      capabilities: ["company:read", "company:write"],
+      permissions: COMPANY_PERMISSION_KEYS,
     }),
   }
   const app = companyFactory

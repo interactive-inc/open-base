@@ -54,7 +54,7 @@ export class GetCurrentCompanyProfile {
     }
 
     const employee = await new CompanyEmployeeDirectory(this.c).findById(
-      WorkforceIdValue.restoreOpaque("employee", String(session.employeeId)),
+      WorkforceIdValue.restore("employee", String(session.employeeId)),
     )
 
     if (employee instanceof Error) {

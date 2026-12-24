@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { z } from "zod"
@@ -16,7 +17,7 @@ const assignmentTargetFields = {
 }
 const hire = z.strictObject({
   kind: z.literal("hire"),
-  employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+  employmentType: z.enum(EmploymentTypeValue.types),
   employeeCode: code.refine(
     (value) => new EmployeeTextValue({ field: "employeeCode", value }).isCanonical,
   ),
@@ -33,7 +34,7 @@ const hire = z.strictObject({
 })
 const rehire = z.strictObject({
   kind: z.literal("rehire"),
-  employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+  employmentType: z.enum(EmploymentTypeValue.types),
   ...eventFields,
   departmentCode: code.nullable().optional(),
   positionCode: code.nullable().optional(),

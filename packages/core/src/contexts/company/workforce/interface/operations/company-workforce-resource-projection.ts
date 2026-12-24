@@ -5,7 +5,6 @@ import { companyWorkforceResourceBindings } from "@open-base/core/database/schem
 import { sql } from "drizzle-orm"
 import { workforceChanges } from "@open-base/core/database/statements/company/workforce"
 import { CompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/company-employment-resource-projection"
-import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
@@ -153,18 +152,6 @@ export class CompanyWorkforceResourceProjection {
     }
 
     for (const resource of change.resources) {
-      if (
-        resource.type !== "person" &&
-        resource.type !== "employee" &&
-        resource.type !== "employment"
-      ) {
-        continue
-      }
-
-      if (!this.hasWorkforceShape(resource)) {
-        return new CompanyResourceValidationError("invalid_resource")
-      }
-
       if (resource.type === "person") {
         statements.push(...this.personStatements(resource, change.recordedAt))
       }
@@ -201,40 +188,6 @@ export class CompanyWorkforceResourceProjection {
     }
 
     return statements
-  }
-
-  private hasWorkforceShape(resource: ResourceRevisionValue): boolean {
-    if (resource.type === "person") {
-      const name = resource.readText("officialName")
-      const phone = resource.readNullableText("phone")
-
-      return (
-        name !== null &&
-        new EmployeeTextValue({ field: "officialName", value: name }).isCanonical &&
-        (phone === undefined || new EmployeeTextValue({ field: "phone", value: phone }).isCanonical)
-      )
-    }
-
-    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(resource.id)) {
-      return false
-    }
-
-    if (resource.type === "employee") {
-      const code = resource.readNullableText("employeeCode")
-
-      return (
-        code === undefined ||
-        new EmployeeTextValue({ field: "employeeCode", value: code }).isCanonical
-      )
-    }
-
-    const employmentType = resource.readText("employmentType")
-    const name = resource.readNullableText("officialName")
-
-    return (
-      (employmentType === "FULL_TIME" || employmentType === "PART_TIME") &&
-      (name === null || name === undefined || name.length <= 200)
-    )
   }
 
   private personStatements(

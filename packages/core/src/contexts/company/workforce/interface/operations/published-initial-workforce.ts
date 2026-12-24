@@ -1,3 +1,4 @@
+import type { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
@@ -5,7 +6,6 @@ import { sql } from "drizzle-orm"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/company-employment-resource-projection"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
-import type { EmploymentType } from "@open-base/core/company/employment/domain/values/employment-type.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { InitialWorkforceResourcesService } from "@open-base/core/company/workforce/domain/services/initial-workforce-resources.service"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -19,7 +19,7 @@ type Props = Readonly<{
   employeeCode: string | null
   email: string | null
   phone: string | null
-  employmentType: EmploymentType
+  employmentType: EmploymentTypeValue["type"]
   status: "active" | "leave"
   effectiveOn: CalendarDate
   accountLink?: Readonly<{ accountId: string; effectiveOn: CalendarDate }>

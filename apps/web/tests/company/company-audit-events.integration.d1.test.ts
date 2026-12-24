@@ -7,10 +7,7 @@ import { createLocalD1Database } from "@tests/system/create-local-d1-database.te
 import { describe, expect, test } from "vitest"
 import { toAuditCsv } from "@/api/http/audit/to-audit-csv"
 
-const employeeId = WorkforceIdValue.restoreOpaque(
-  "employee",
-  "01900000-0000-7000-8000-000000000099",
-)
+const employeeId = WorkforceIdValue.restore("employee", "01900000-0000-7000-8000-000000000099")
 
 function eventIdOf(sequence: number): string {
   return `01900000-0000-7000-8000-${String(sequence).padStart(12, "0")}`

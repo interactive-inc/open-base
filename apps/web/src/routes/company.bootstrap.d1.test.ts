@@ -1,3 +1,5 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { SystemHonoEnv } from "@/api/http/system/system-hono-env"
 import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
@@ -56,7 +58,7 @@ const declaration = {
   representative_name: "Confirmed Representative",
   initial_responsibilities: z.array(z.enum(["MANAGER", "PEOPLE_OPERATIONS"])).parse([]),
   hire_date: "2026-01-01",
-  employment_type: z.enum(["FULL_TIME", "PART_TIME"]).parse("PART_TIME"),
+  employment_type: z.enum(EmploymentTypeValue.types).parse("PART_TIME"),
   locale: "ja-JP",
   time_zone: "Asia/Tokyo",
   fiscal_year_start_month: 4,
@@ -92,10 +94,10 @@ async function fixture() {
   const clock = { now: new Date() }
   const authorization: {
     organizationIds: string[]
-    capabilities: ("company:admin" | "company:read")[]
+    capabilities: ("company:admin" | "company:read" | "company:write")[]
   } = {
     organizationIds: [CompanyOrganizationIdValue.DEFAULT],
-    capabilities: ["company:admin"],
+    capabilities: ["company:admin", "company:read", "company:write"],
   }
   const environment = {
     DB: database,
@@ -141,6 +143,7 @@ async function fixture() {
           employeeId: null,
           organizationIds: authorization.organizationIds,
           capabilities: authorization.capabilities,
+          permissions: COMPANY_PERMISSION_KEYS,
         }),
       )
       context.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
@@ -229,7 +232,7 @@ describe("Company bootstrap through System authentication", () => {
     const response = await f.post()
     expect(Number(response.status)).toBe(201)
     const created = responseSchema.parse(await response.json())
-    const employeeId = WorkforceIdValue.restoreOpaque("employee", created.employee_id)
+    const employeeId = WorkforceIdValue.restore("employee", created.employee_id)
     const context: Context = {
       env: { ...f.environment, NOW: f.clock.now.toISOString() },
       var: {
@@ -673,7 +676,7 @@ async function responsibilityLifecycleFixture() {
   const response = await f.post({ ...declaration, initial_responsibilities: ["PEOPLE_OPERATIONS"] })
   expect(Number(response.status)).toBe(201)
   const created = responseSchema.parse(await response.json())
-  const employeeId = WorkforceIdValue.restoreOpaque("employee", created.employee_id)
+  const employeeId = WorkforceIdValue.restore("employee", created.employee_id)
   const context: Context = {
     env: { ...f.environment, NOW: f.clock.now.toISOString() },
     var: {

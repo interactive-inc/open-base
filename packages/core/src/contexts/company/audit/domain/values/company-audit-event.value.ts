@@ -96,7 +96,7 @@ const eventSchema = z.strictObject({
     .nullable(),
   actorEmployeeId: z
     .uuid()
-    .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))
+    .transform((value) => WorkforceIdValue.restore("employee", value))
     .nullable(),
   action: z.unknown(),
   target: z.unknown(),

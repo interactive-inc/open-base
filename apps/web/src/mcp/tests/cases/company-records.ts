@@ -84,6 +84,13 @@ export const companyRecordCases: ReadonlyArray<ToolCase> = [
   })(),
   listCase("company_people_list", "/company/people"),
   saveCase("company_people_save", "/company/people", "person", { officialName: "Example Person" }),
+  listCase("company_person_external_accounts_list", "/company/person-external-accounts"),
+  saveCase(
+    "company_person_external_accounts_save",
+    "/company/person-external-accounts",
+    "person-external-account",
+    { personId: "person-1", provider: "chat", subject: "U0001", workspace: "T0001" },
+  ),
   {
     ...listCase("company_employments_list", "/company/employments"),
     args: { organization_id: ids.organization, employee_id: "employee-1", include_ended: true },

@@ -234,7 +234,7 @@ describe("/company/officers", () => {
     const corrections = [{ type: "officer", id: corrected.id, revision: 3, correctsRevision: 2 }]
     expect(
       (await f.send({ reason: "Wrong date", resources: [corrected], corrections })).status,
-    ).toBe(422)
+    ).toBe(400)
     const accepted = await f.send({
       reason: "Wrong date",
       resources: [corrected],

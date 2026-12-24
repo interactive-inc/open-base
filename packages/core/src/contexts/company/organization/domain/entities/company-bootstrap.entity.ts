@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { z } from "zod"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 
@@ -15,7 +16,7 @@ const schema = z
       .refine((values) => new Set(values).size === values.length)
       .readonly(),
     effectiveOn: z.string().date(),
-    employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+    employmentType: z.enum(EmploymentTypeValue.types),
     locale: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/),
     timeZone: z
       .string()

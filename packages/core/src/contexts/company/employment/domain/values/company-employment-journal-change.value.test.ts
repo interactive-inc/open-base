@@ -6,8 +6,8 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
-const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:journal")
-const employmentId = WorkforceIdValue.restoreOpaque("employment", "employment:journal")
+const employeeId = WorkforceIdValue.restore("employee", "employee:journal")
+const employmentId = WorkforceIdValue.restore("employment", "employment:journal")
 const attributes = { employeeId, employmentType: "PART_TIME", status: "ACTIVE" }
 const base = {
   periodId: employmentId,
@@ -273,7 +273,7 @@ describe("期間訂正から公開雇用の追記を作る", () => {
     expect(
       changes({
         statuses: [
-          { ...status, employeeId: WorkforceIdValue.restoreOpaque("employee", "employee:other") },
+          { ...status, employeeId: WorkforceIdValue.restore("employee", "employee:other") },
         ],
       }),
     ).toBeInstanceOf(Error)

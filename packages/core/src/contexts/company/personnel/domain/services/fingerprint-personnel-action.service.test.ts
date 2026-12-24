@@ -8,7 +8,7 @@ import { expect, test } from "vitest"
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 const service = new FingerprintPersonnelActionService()
-const employee = WorkforceIdValue.restoreOpaque("employee", "employee:one")
+const employee = WorkforceIdValue.restore("employee", "employee:one")
 const retired: PersonnelActionInputValue["action"] = {
   kind: "retired",
   employeeCode: "E-1",
@@ -55,11 +55,7 @@ test("対象、内容、三つの版のどれか一つが違えば、違う指�
   const fingerprints = await Promise.all(
     [
       { employee, action: retired, expected },
-      {
-        employee: WorkforceIdValue.restoreOpaque("employee", "employee:two"),
-        action: retired,
-        expected,
-      },
+      { employee: WorkforceIdValue.restore("employee", "employee:two"), action: retired, expected },
       {
         employee,
         action: { ...retired, retirementOn: CalendarDateValue.restore("2026-04-30") },

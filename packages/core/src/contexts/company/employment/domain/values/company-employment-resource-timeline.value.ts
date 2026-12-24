@@ -1,5 +1,5 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
-import type { EmploymentType } from "@open-base/core/company/employment/domain/values/employment-type.value"
 import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
@@ -13,7 +13,7 @@ type Props = Readonly<{
   organizationId: string
   employmentId: string
   employeeId: string
-  employmentType: EmploymentType
+  employmentType: EmploymentTypeValue["type"]
   revision: number
   periods: ReadonlyArray<StatusPeriod>
 }>
@@ -23,7 +23,7 @@ export class CompanyEmploymentResourceTimelineValue {
   readonly organizationId: string
   readonly employmentId: string
   readonly employeeId: string
-  readonly employmentType: EmploymentType
+  readonly employmentType: EmploymentTypeValue["type"]
   readonly revision: number
   readonly periods: ReadonlyArray<StatusPeriod>
 
@@ -50,10 +50,7 @@ export class CompanyEmploymentResourceTimelineValue {
     const employeeId = first.attributes["employeeId"]
     const employmentType = revisions.at(-1)?.attributes["employmentType"]
 
-    if (
-      typeof employeeId !== "string" ||
-      (employmentType !== "FULL_TIME" && employmentType !== "PART_TIME")
-    ) {
+    if (typeof employeeId !== "string" || !EmploymentTypeValue.isType(employmentType)) {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
@@ -65,8 +62,7 @@ export class CompanyEmploymentResourceTimelineValue {
         resource.organizationId !== first.organizationId ||
         resource.id !== first.id ||
         resource.attributes["employeeId"] !== employeeId ||
-        (resource.attributes["employmentType"] !== "FULL_TIME" &&
-          resource.attributes["employmentType"] !== "PART_TIME")
+        !EmploymentTypeValue.isType(resource.attributes["employmentType"])
       ) {
         return new CompanyResourceValidationError("invalid_resource")
       }

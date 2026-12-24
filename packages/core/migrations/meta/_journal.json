@@ -568,6 +568,13 @@
       "when": 1700000080000,
       "tag": "0081_workflow_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "6",
+      "when": 1700000081000,
+      "tag": "0082_company_open_identifiers",
+      "breakpoints": true
     }
   ]
 }

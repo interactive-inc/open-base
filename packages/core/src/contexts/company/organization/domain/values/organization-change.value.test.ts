@@ -47,6 +47,7 @@ const unmappedTypes: ReadonlyArray<ResourceRevisionValue["type"]> = [
   "account-employee-link",
   "personnel-action",
   "officer",
+  "person-external-account",
 ]
 const allPermissions: CompanyActorValue["permissions"] = [
   "org:write",

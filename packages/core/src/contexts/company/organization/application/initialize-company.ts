@@ -1,3 +1,4 @@
+import type { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import type { CompanyBootstrapRepository } from "@open-base/core/company/organization/infrastructure/repositories/company-bootstrap.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -15,7 +16,7 @@ type Deps = Readonly<{
 }>
 
 type Props = Readonly<{
-  employmentType: "FULL_TIME" | "PART_TIME"
+  employmentType: EmploymentTypeValue["type"]
   employeeCode: string
   employeeName: string
   effectiveOn: string

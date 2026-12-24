@@ -17,7 +17,7 @@ export const employments = sqliteTable(
     /** 契約締結時の氏名スナップショット。現在氏名の正本はEmployee.officialName。 */
     contractName: text("contract_name").notNull(),
     employmentType: text("employment_type", {
-      enum: ["FULL_TIME", "PART_TIME"],
+      enum: ["FULL_TIME", "CONTRACT", "PART_TIME", "CONTRACTOR"],
     }).notNull(),
     hireDate: text("hire_date").notNull(),
     status: text("status", { enum: ["ACTIVE", "ON_LEAVE", "TERMINATED"] }).notNull(),

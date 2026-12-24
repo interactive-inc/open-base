@@ -95,8 +95,8 @@ export class ReadCompanyAccountEmployeeLinks {
 
       return parsed.data.map((row) =>
         Object.freeze({
-          accountId: WorkforceIdValue.restoreOpaque("system_account", row.account_id),
-          employeeId: WorkforceIdValue.restoreOpaque("employee", row.employee_id),
+          accountId: WorkforceIdValue.restore("system_account", row.account_id),
+          employeeId: WorkforceIdValue.restore("employee", row.employee_id),
         }),
       )
     } catch (cause) {

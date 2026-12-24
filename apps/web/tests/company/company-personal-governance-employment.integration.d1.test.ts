@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -118,7 +119,7 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
       .object({
         employeeId: z.string(),
         status: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]),
-        employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+        employmentType: z.enum(EmploymentTypeValue.types),
       })
       .parse(source.attributes),
   }

@@ -46,7 +46,7 @@ describe("Company directoryの在籍時点", () => {
   test("公開履歴に未接続の従業員が残る場合は一覧・単体・一括・Account参照を同じ読取の中で拒否する", async () => {
     const database = await createEmployeeEmploymentTestDatabase(publicAccountLinkSchema, false)
     const reader = directory(database, "2026-09-01T00:00:00Z")
-    const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:1")
+    const employeeId = WorkforceIdValue.restore("employee", "employee:1")
     const batch = vi.spyOn(database, "batch")
     const prepare = vi.spyOn(database, "prepare")
     for (const read of [
@@ -75,9 +75,9 @@ describe("Company directoryの在籍時点", () => {
         ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:200', 1, 'active', '2026-01-01', NULL, '{"officialName":"Another Person"}'),
         ('${CompanyOrganizationIdValue.DEFAULT}', 'employee', 'employee:200', 1, 'active', '2026-01-01', NULL, '{"personId":"person:200","employeeCode":null}');
     `)
-    const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:1")
+    const employeeId = WorkforceIdValue.restore("employee", "employee:1")
     const ids = Array.from({ length: 201 }, (_, index) =>
-      WorkforceIdValue.restoreOpaque("employee", `employee:${index}`),
+      WorkforceIdValue.restore("employee", `employee:${index}`),
     )
     const result = await new CompanyEmployeeDirectory(createContext(database)).findForEmployeeIds(
       [...ids, employeeId],
@@ -150,7 +150,7 @@ describe("Company directoryの在籍時点", () => {
       )
     try {
       const ids = Array.from({ length: 100 }, (_, index) =>
-        WorkforceIdValue.restoreOpaque("employee", testDerivedId("employee", index)),
+        WorkforceIdValue.restore("employee", testDerivedId("employee", index)),
       )
       expect(
         await directory(database, "2026-09-01T00:00:00Z").findForEmployeeIds(ids),
@@ -346,7 +346,7 @@ describe("Company directoryの氏名と状態の期間参照", () => {
       INSERT INTO company_resource_revisions VALUES
         ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:1', 3, 'active', '2026-07-01', NULL, '{"officialName":"Corrected Person"}');
     `)
-    const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:1")
+    const employeeId = WorkforceIdValue.restore("employee", "employee:1")
     expect(await directory(database, "2026-06-30T14:59:59Z").findById(employeeId)).toMatchObject({
       officialName: "Example Person",
     })
@@ -356,7 +356,7 @@ describe("Company directoryの氏名と状態の期間参照", () => {
   })
 
   test("人物や従業員の終了・取消・欠落では旧氏名へ戻さない", async () => {
-    const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:1")
+    const employeeId = WorkforceIdValue.restore("employee", "employee:1")
     for (const mutation of [
       "UPDATE company_resource_revisions SET effective_to = '2026-07-01' WHERE resource_type = 'employee';",
       "UPDATE company_resource_revisions SET effective_to = '2026-07-01' WHERE resource_type = 'person';",

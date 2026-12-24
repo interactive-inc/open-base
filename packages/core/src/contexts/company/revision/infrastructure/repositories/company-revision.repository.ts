@@ -147,6 +147,16 @@ export class CompanyRevisionRepository {
         return { kind: "conflict", actualRevision: concurrentRevision }
       }
 
+      if (
+        cause instanceof Error &&
+        cause.message.includes("company_active_person_external_account_uniq")
+      ) {
+        return {
+          kind: "invalid",
+          error: new CompanyResourceValidationError("external_account_in_use"),
+        }
+      }
+
       if (this.isWorkforceConstraintFailure(cause)) {
         return { kind: "invalid", error: new CompanyResourceValidationError("invalid_resource") }
       }

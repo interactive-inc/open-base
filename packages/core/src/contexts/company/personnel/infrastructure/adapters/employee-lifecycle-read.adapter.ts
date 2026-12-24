@@ -231,12 +231,9 @@ export class EmployeeLifecycleReadAdapter {
               contains(row, asOf),
           )
           .map((row) => ({
-            periodId: WorkforceIdValue.restoreOpaque("period", row.period_id),
-            employmentPeriodId: WorkforceIdValue.restoreOpaque(
-              "employment",
-              row.employment_period_id,
-            ),
-            organizationUnitId: WorkforceIdValue.restoreOpaque(
+            periodId: WorkforceIdValue.restore("period", row.period_id),
+            employmentPeriodId: WorkforceIdValue.restore("employment", row.employment_period_id),
+            organizationUnitId: WorkforceIdValue.restore(
               "organization_unit",
               row.organization_unit_id,
             ),
@@ -265,7 +262,7 @@ export class EmployeeLifecycleReadAdapter {
             employmentPeriodId:
               employment === undefined
                 ? null
-                : WorkforceIdValue.restoreOpaque("employment", employment.period_id),
+                : WorkforceIdValue.restore("employment", employment.period_id),
             primaryAssignment:
               assignments.find((assignment) => assignment.assignmentType === "primary") ?? null,
             concurrentAssignments: assignments.filter(
@@ -274,12 +271,12 @@ export class EmployeeLifecycleReadAdapter {
             responsibilities: responsibilityRows.results
               .filter((row) => row.employee_id === employee.id && contains(row, asOf))
               .map((row) => ({
-                periodId: WorkforceIdValue.restoreOpaque("period", row.period_id),
-                employmentPeriodId: WorkforceIdValue.restoreOpaque(
+                periodId: WorkforceIdValue.restore("period", row.period_id),
+                employmentPeriodId: WorkforceIdValue.restore(
                   "employment",
                   row.employment_period_id,
                 ),
-                organizationUnitId: WorkforceIdValue.restoreOpaque(
+                organizationUnitId: WorkforceIdValue.restore(
                   "organization_unit",
                   row.organization_unit_id,
                 ),

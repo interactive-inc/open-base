@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@/api/http/company/create-direct-personnel-action"
@@ -37,7 +38,8 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   let actor: CompanyActorValue | undefined = CompanyActorValue.restore({
     ...base.creator,
     organizationIds: [CompanyOrganizationIdValue.DEFAULT],
-    capabilities: ["company:admin"],
+    capabilities: ["company:read", "company:write"],
+    permissions: COMPANY_PERMISSION_KEYS,
   })
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {

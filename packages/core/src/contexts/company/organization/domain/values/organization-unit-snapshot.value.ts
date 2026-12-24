@@ -89,9 +89,9 @@ export class OrganizationUnitSnapshotValue {
     }
 
     return new OrganizationUnitPeriodValue({
-      periodId: WorkforceIdValue.restoreOpaque("period", recorded.periodId),
+      periodId: WorkforceIdValue.restore("period", recorded.periodId),
       revision: recorded.revision,
-      organizationUnitId: WorkforceIdValue.restoreOpaque(
+      organizationUnitId: WorkforceIdValue.restore(
         "organization_unit",
         recorded.organizationUnitId,
       ),
@@ -101,14 +101,11 @@ export class OrganizationUnitSnapshotValue {
       parentOrganizationUnitId:
         recorded.parentOrganizationUnitId === null
           ? null
-          : WorkforceIdValue.restoreOpaque("organization_unit", recorded.parentOrganizationUnitId),
+          : WorkforceIdValue.restore("organization_unit", recorded.parentOrganizationUnitId),
       startsOn: CalendarDateValue.restore(recorded.startsOn),
       endsOn: recorded.endsOn === null ? null : CalendarDateValue.restore(recorded.endsOn),
       isVoid: recorded.isVoid,
-      recordedByActionId: WorkforceIdValue.restoreOpaque(
-        "personnel_action",
-        recorded.recordedByActionId,
-      ),
+      recordedByActionId: WorkforceIdValue.restore("personnel_action", recorded.recordedByActionId),
       recordedAt:
         recorded.recordedAt instanceof Date ? recorded.recordedAt.getTime() : recorded.recordedAt,
     })

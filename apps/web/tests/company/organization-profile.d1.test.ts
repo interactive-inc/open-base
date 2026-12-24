@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
@@ -66,7 +67,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
       headers,
       body: JSON.stringify({ ...correction, evidenceReferences: undefined }),
     })
-    expect(missingEvidence.status).toBe(422)
+    expect(missingEvidence.status).toBe(400)
     expect((await f.publicRead()).organizationRevision).toBe(1)
     const response = await f.request("/company/profile", {
       method: "POST",
@@ -397,7 +398,8 @@ describe("会社プロフィールの正本と表示の接続", () => {
       accountId: f.actor.current.accountId,
       employeeId: f.actor.current.employeeId,
       organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
-      capabilities: ["company:admin"],
+      capabilities: ["company:read", "company:write"],
+      permissions: COMPANY_PERMISSION_KEYS,
     })
     expect(Number((await f.write(input)).status)).toBe(403)
     f.actor.current = CompanyActorValue.restore({

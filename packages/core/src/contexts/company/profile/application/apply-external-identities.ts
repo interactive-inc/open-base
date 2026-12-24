@@ -1,3 +1,4 @@
+import type { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import type { ExternalIdentityImportRepository } from "@open-base/core/company/profile/infrastructure/repositories/external-identity-import.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -44,7 +45,7 @@ type ExternalIdentity = Readonly<{
   name: string
   accountId: string | null
   initialRoleId: string | null
-  newEmployee: Readonly<{ hireDate: string; employmentType: "FULL_TIME" | "PART_TIME" }> | null
+  newEmployee: Readonly<{ hireDate: string; employmentType: EmploymentTypeValue["type"] }> | null
 }>
 
 type Props = Readonly<{

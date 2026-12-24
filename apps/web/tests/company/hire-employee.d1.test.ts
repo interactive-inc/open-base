@@ -83,7 +83,7 @@ async function createRegisteredContext() {
     .run()
   const session = new CompanySessionValue({
     accountId: new AccountIdValue({ value: ACTOR_ACCOUNT_ID }).value,
-    employeeId: WorkforceIdValue.restoreOpaque("employee", "employee-actor"),
+    employeeId: WorkforceIdValue.restore("employee", "employee-actor"),
     employmentStatus: "ACTIVE",
     permissions: new Set([
       "employee:create",

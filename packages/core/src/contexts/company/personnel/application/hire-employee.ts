@@ -1,3 +1,4 @@
+import type { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import {
   CompanyConflictError,
@@ -34,7 +35,7 @@ type Props = Readonly<{
   session: CompanySessionValue
   action: Readonly<{
     kind: "hire"
-    employmentType: "FULL_TIME" | "PART_TIME"
+    employmentType: EmploymentTypeValue["type"]
     employeeCode: string
     employeeName: string
     eventOn: CalendarDate

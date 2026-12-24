@@ -6,7 +6,7 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
 import { createEmployeeEmploymentTestDatabase } from "@open-base/core/company/employment/test/create-employee-employment-test-database.test-support"
 
-const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:1")
+const employeeId = WorkforceIdValue.restore("employee", "employee:1")
 
 function resolve(database: D1Database, now: string, timeZone: string | undefined = "Asia/Tokyo") {
   return new ResolveLiveEmployeeAccess({
@@ -27,8 +27,8 @@ describe("Companyの在籍期間に基づくアクセス判定", () => {
       INSERT INTO company_employment_period_versions VALUES ('employment:2', 1, 'employee:2', '2026-01-01', NULL, 0);
       INSERT INTO company_employee_status_period_versions VALUES ('status:2', 1, 'employment:2', 'employee:2', 'leave', '2026-01-01', NULL, 0);
     `)
-    const second = WorkforceIdValue.restoreOpaque("employee", "employee:2")
-    const missing = WorkforceIdValue.restoreOpaque("employee", "employee:missing")
+    const second = WorkforceIdValue.restore("employee", "employee:2")
+    const missing = WorkforceIdValue.restore("employee", "employee:missing")
     const adapter = new ResolveLiveEmployeeAccess({
       ...createContext(database, () => new Date("2026-08-01T00:00:00Z")),
       env: { DB: database, COMPANY_TIME_ZONE: "UTC" },

@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -48,7 +49,8 @@ async function fixture() {
     accountId: base.creator.accountId,
     employeeId: base.creator.employeeId,
     organizationIds: [CompanyOrganizationIdValue.DEFAULT],
-    capabilities: ["company:admin"],
+    capabilities: ["company:read", "company:write"],
+    permissions: COMPANY_PERMISSION_KEYS,
   })
   let now = base.at
   const app = new Hono<CompanyHttpEnvironment>()

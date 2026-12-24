@@ -5,9 +5,10 @@ import { factory } from "@/factory"
 import { UsageError } from "@/lib/errors"
 import { readSecretStdin } from "@/lib/input/read-secret-stdin"
 
-const help = `base employees register --company-revision <n> --code <c> --name <n> --hire-on <YYYY-MM-DD> --employment-type <FULL_TIME|PART_TIME> --email <e> --role <r> [--password-stdin] [--idempotency-key <uuid>] [--department-code <c>] [--position-code <c>] [--manager-employee-code <c>]
+const help = `base employees register --company-revision <n> --code <c> --name <n> --hire-on <YYYY-MM-DD> --employment-type <FULL_TIME|CONTRACT|PART_TIME|CONTRACTOR> --email <e> --role <member|manager|hr> [--password-stdin] [--idempotency-key <uuid>] [--department-code <c>] [--position-code <c>] [--manager-employee-code <c>]
 
 役職は確認した会社版と入社日に有効な公開定義の code を指定してください（自由入力ではありません）。
+root のように権限を付与できるロールは、登録と同時に渡せません。登録した後にロールの割当で付けてください。
 パスワードでサインインする配備では --password-stdin を付け、初期パスワードを標準入力から渡してください。
 パスキーとOIDCの配備では付けません。`
 
@@ -22,7 +23,7 @@ export default factory.createHandlers(
       email: z.string().optional(),
       "password-stdin": z.string().optional(),
       "idempotency-key": z.string().uuid().optional(),
-      "employment-type": z.enum(["FULL_TIME", "PART_TIME"]).optional(),
+      "employment-type": z.enum(["FULL_TIME", "CONTRACT", "PART_TIME", "CONTRACTOR"]).optional(),
       role: z.enum(["member", "manager", "hr", "root"]).optional(),
       "hire-on": z
         .string()

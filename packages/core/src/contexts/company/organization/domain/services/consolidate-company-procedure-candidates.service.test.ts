@@ -5,7 +5,7 @@ import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/orga
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 
 const primary: WorkflowStepCandidateSnapshot = {
-  employeeId: WorkforceIdValue.restoreOpaque("employee", "employee:reviewer"),
+  employeeId: WorkforceIdValue.restore("employee", "employee:reviewer"),
   accountId: new AccountIdValue({ value: "3c9d7e5f-1a2b-4c3d-8e4f-5a6b7c8d9e0f" }).value,
   source: "primary",
   selectorsJson: JSON.stringify([

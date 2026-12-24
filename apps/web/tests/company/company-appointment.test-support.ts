@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
@@ -34,8 +35,8 @@ const actor = CompanyActorValue.restore({
   accountId: testDerivedId("account", "administrator"),
   employeeId: testDerivedId("employee", "administrator"),
   organizationIds: [organizationId],
-  capabilities: ["company:admin"],
-  permissions: ["org:write", "master:position:write", "employee:write", "employee:read"],
+  capabilities: ["company:read", "company:write"],
+  permissions: COMPANY_PERMISSION_KEYS,
 })
 
 /** 版1の資源を作る。発効日を省くと2025年の初日、終了日を省くと期限なしにする。 */

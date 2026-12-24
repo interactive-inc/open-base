@@ -175,7 +175,7 @@ test("基準日を追加しても100件の従業員IDがD1のbind上限を超え
   const ids = [
     f.creator.employeeId,
     ...Array.from({ length: 99 }, (_, index) =>
-      WorkforceIdValue.restoreOpaque("employee", `employee:missing:${index}`),
+      WorkforceIdValue.restore("employee", `employee:missing:${index}`),
     ),
   ]
   const prepare = f.database.prepare.bind(f.database)

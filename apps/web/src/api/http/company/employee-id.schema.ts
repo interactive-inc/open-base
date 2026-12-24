@@ -5,4 +5,4 @@ import { z } from "zod"
 export const zEmployeeId = z
   .uuid()
   .lowercase()
-  .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))
+  .transform((value) => WorkforceIdValue.restore("employee", value))

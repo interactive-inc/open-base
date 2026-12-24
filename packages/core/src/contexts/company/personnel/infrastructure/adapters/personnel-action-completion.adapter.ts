@@ -60,7 +60,7 @@ export class PersonnelActionCompletionAdapter {
 
   private static canonicalOrganizationChange(props: OrganizationChangeSource) {
     try {
-      const operationId = WorkforceIdValue.restoreOpaque("personnel_action", props.actionId)
+      const operationId = WorkforceIdValue.restore("personnel_action", props.actionId)
       const recordedAt = props.recordedAt * 1_000
       const assignments: OrgAssignmentPeriod[] = []
       const responsibilities: OrgResponsibilityPeriod[] = []
@@ -70,7 +70,7 @@ export class PersonnelActionCompletionAdapter {
           const period = mutation.after
 
           assignments.push({
-            periodId: WorkforceIdValue.restoreOpaque("period", period.periodId),
+            periodId: WorkforceIdValue.restore("period", period.periodId),
             revision: period.revision,
             employmentId: period.employmentPeriodId,
             employeeId: period.employeeId,
@@ -95,7 +95,7 @@ export class PersonnelActionCompletionAdapter {
         const period = mutation.after
 
         responsibilities.push({
-          periodId: WorkforceIdValue.restoreOpaque("period", period.periodId),
+          periodId: WorkforceIdValue.restore("period", period.periodId),
           revision: period.revision,
           employmentId: period.employmentId,
           employeeId: period.employeeId,
@@ -348,7 +348,7 @@ export class PersonnelActionCompletionAdapter {
     }
 
     const allocatedEmployeeId =
-      command.employeeId ?? WorkforceIdValue.restoreOpaque("employee", this.c.var.uuid())
+      command.employeeId ?? WorkforceIdValue.restore("employee", this.c.var.uuid())
 
     const loaded = await Promise.all([
       lifecycleRepository.loadSchedule(allocatedEmployeeId),

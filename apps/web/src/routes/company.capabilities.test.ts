@@ -35,6 +35,7 @@ describe("GET /company/capabilities", () => {
         "office-assignment",
         "officer",
         "person",
+        "person-external-account",
         "personnel-action",
         "position",
         "responsibility",

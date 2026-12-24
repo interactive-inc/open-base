@@ -86,7 +86,7 @@ export class OrganizationChangeEntity {
         return true
       }
 
-      if (resource.type !== "employment" || !change.evidenceReferences?.length) {
+      if (resource.type !== "employment") {
         return false
       }
 

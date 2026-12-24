@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, vi, test } from "vitest"
@@ -36,7 +37,7 @@ async function fixture(type: "office-assignment" | "organizational-authority") {
       .object({
         employeeId: z.string(),
         status: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]),
-        employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+        employmentType: z.enum(EmploymentTypeValue.types),
       })
       .parse(source.attributes),
   }
@@ -295,7 +296,7 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
     .object({
       employeeId: z.string(),
       status: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]),
-      employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+      employmentType: z.enum(EmploymentTypeValue.types),
       contractTerm: z
         .discriminatedUnion("kind", [
           z.object({ kind: z.literal("INDEFINITE"), startsOn: z.string() }),

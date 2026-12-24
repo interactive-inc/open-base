@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -19,10 +20,10 @@ import { EmployeeSnapshotValue } from "@open-base/core/company/workforce/domain/
 import { WorkforceScheduleValue } from "@open-base/core/company/workforce/domain/values/workforce-schedule.value"
 
 const AS_OF = CalendarDateValue.restore("2026-10-12")
-const UNIT_ID = WorkforceIdValue.restoreOpaque("organization_unit", testLiteralId("department"))
-const EMPLOYEE_ID = WorkforceIdValue.restoreOpaque("employee", testLiteralId("employee"))
-const EMPLOYMENT_ID = WorkforceIdValue.restoreOpaque("employment", testLiteralId("employment"))
-const ACTION_ID = WorkforceIdValue.restoreOpaque("personnel_action", testLiteralId("prior-action"))
+const UNIT_ID = WorkforceIdValue.restore("organization_unit", testLiteralId("department"))
+const EMPLOYEE_ID = WorkforceIdValue.restore("employee", testLiteralId("employee"))
+const EMPLOYMENT_ID = WorkforceIdValue.restore("employment", testLiteralId("employment"))
+const ACTION_ID = WorkforceIdValue.restore("personnel_action", testLiteralId("prior-action"))
 
 /** I/Oは全てspyで差し替え、実際の期間検証だけを通す。 */
 function unexpectedPersistence(): never {
@@ -39,7 +40,7 @@ const binding: D1Database = {
 
 function period(name: string, startsOn: string, endsOn: string | null = null) {
   return {
-    periodId: WorkforceIdValue.restoreOpaque("period", testLiteralId(name)),
+    periodId: WorkforceIdValue.restore("period", testLiteralId(name)),
     revision: 1,
     startsOn: CalendarDateValue.restore(startsOn),
     endsOn: endsOn === null ? null : CalendarDateValue.restore(endsOn),
@@ -82,7 +83,7 @@ test.each([
 ])("組織削除は過去を保ち現在の参照だけ拒否する: $name", async (scenario) => {
   const root = new OrganizationUnitPeriodValue({
     ...period("root-period", "2020-01-01"),
-    organizationUnitId: WorkforceIdValue.restoreOpaque("organization_unit", testLiteralId("root")),
+    organizationUnitId: WorkforceIdValue.restore("organization_unit", testLiteralId("root")),
     code: "ROOT",
     officialName: "Root",
     kind: "COMPANY",
@@ -98,7 +99,7 @@ test.each([
   })
   const child = new OrganizationUnitPeriodValue({
     ...period("child-period", "2024-04-01", scenario.isCurrent ? null : "2025-04-01"),
-    organizationUnitId: WorkforceIdValue.restoreOpaque("organization_unit", testLiteralId("child")),
+    organizationUnitId: WorkforceIdValue.restore("organization_unit", testLiteralId("child")),
     code: "CHILD",
     officialName: "Child",
     kind: "TEAM",
@@ -166,7 +167,8 @@ test.each([
     accountId: testLiteralId("actor"),
     employeeId: null,
     organizationIds: [CompanyOrganizationIdValue.DEFAULT],
-    capabilities: ["company:admin"],
+    capabilities: ["company:read", "company:write"],
+    permissions: COMPANY_PERMISSION_KEYS,
   })
   const find = vi
     .spyOn(OrganizationWorkforceChangeRepository.prototype, "find")

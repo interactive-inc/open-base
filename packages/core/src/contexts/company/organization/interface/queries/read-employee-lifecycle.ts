@@ -305,7 +305,7 @@ export class ReadEmployeeLifecycle {
       periodId: row.period_id,
       revision: row.revision,
       employeeId: row.employee_id,
-      employmentId: WorkforceIdValue.restoreOpaque("employment", row.period_id),
+      employmentId: WorkforceIdValue.restore("employment", row.period_id),
       startsOn: row.starts_on,
       endsOn: row.ends_on,
       isVoid: row.is_void === 1,
@@ -317,7 +317,7 @@ export class ReadEmployeeLifecycle {
   private static toStatus(this: void, row: StatusRow): LifecycleSchedule["statuses"][number] {
     return {
       ...ReadEmployeeLifecycle.toEmployment(row),
-      employmentPeriodId: WorkforceIdValue.restoreOpaque("employment", row.employment_period_id),
+      employmentPeriodId: WorkforceIdValue.restore("employment", row.employment_period_id),
       status: row.status,
     }
   }
@@ -329,10 +329,7 @@ export class ReadEmployeeLifecycle {
     return {
       ...ReadEmployeeLifecycle.toEmployment(row),
       employmentPeriodId: row.employment_id,
-      organizationUnitId: WorkforceIdValue.restoreOpaque(
-        "organization_unit",
-        row.organization_unit_id,
-      ),
+      organizationUnitId: WorkforceIdValue.restore("organization_unit", row.organization_unit_id),
       departmentCode: row.organization_unit_code,
       assignmentType: row.assignment_type === "PRIMARY" ? "primary" : "concurrent",
       positionTitle: row.position_title,
@@ -348,10 +345,7 @@ export class ReadEmployeeLifecycle {
       periodId: row.period_id,
       revision: row.revision,
       employmentId: row.employment_id,
-      organizationUnitId: WorkforceIdValue.restoreOpaque(
-        "organization_unit",
-        row.organization_unit_id,
-      ),
+      organizationUnitId: WorkforceIdValue.restore("organization_unit", row.organization_unit_id),
       departmentCode: row.organization_unit_code,
       responsibilityType:
         row.responsibility_type === "MANAGER"

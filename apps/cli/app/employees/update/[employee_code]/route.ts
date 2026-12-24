@@ -17,7 +17,7 @@ export default factory.createHandlers(
       name: z.string().optional(),
       "employee-id": z
         .string()
-        .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/)
+        .regex(/^\S{1,128}$/)
         .optional(),
       "company-revision": z.coerce.number().int().nonnegative().optional(),
       "person-revision": z.coerce.number().int().positive().optional(),

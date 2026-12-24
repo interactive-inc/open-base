@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
 import { CompanyLocaleValue } from "@open-base/core/company/kernel/domain/values/company-locale.value"
 import { CompanyOfficerAttributesValue } from "@open-base/core/company/kernel/domain/values/company-officer-attributes.value"
@@ -15,6 +16,8 @@ const identifier = z.string().regex(/^\S{1,255}$/)
 const text = z.string().trim().min(1).max(2_000)
 
 const code = z.string().trim().min(1).max(255)
+
+const externalAccountName = z.string().regex(/^(?!\s)\P{Cc}{1,200}(?<!\s)$/u)
 
 const placeCode = z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/)
 
@@ -85,9 +88,9 @@ const schemas = {
     .strict(),
   employment: z
     .object({
-      employeeId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+      employeeId: z.string().regex(/^\S{1,128}$/),
       status: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]),
-      employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+      employmentType: z.enum(EmploymentTypeValue.types),
       contractTerm: z
         .discriminatedUnion("kind", [
           z
@@ -271,6 +274,21 @@ const schemas = {
     .object({
       accountId: identifier,
       employeeId: identifier,
+    })
+    .strict(),
+  "person-external-account": z
+    .object({
+      personId: identifier,
+      provider: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/),
+      subject: identifier,
+      workspace: identifier.nullable().optional(),
+      handle: externalAccountName.nullable().optional(),
+      displayName: externalAccountName.nullable().optional(),
+      url: z
+        .url({ protocol: /^https?$/ })
+        .max(2_048)
+        .nullable()
+        .optional(),
     })
     .strict(),
   "personnel-action": z.object({ actionType: code }).strict(),

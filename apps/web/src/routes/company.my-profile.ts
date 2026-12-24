@@ -100,7 +100,7 @@ export const PUT = companyFactory.createHandlers(
           .nullable(),
         profile: z
           .object({
-            employeeId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+            employeeId: z.string().regex(/^\S{1,128}$/),
             organizationRevision: z
               .number()
               .int()

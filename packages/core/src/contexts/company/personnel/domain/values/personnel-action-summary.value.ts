@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
 
@@ -18,7 +19,7 @@ const summarySchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.enum(["hire", "rehire"]),
-      employmentType: z.enum(["FULL_TIME", "PART_TIME"]).optional(),
+      employmentType: z.enum(EmploymentTypeValue.types).optional(),
       eventOn: z.string(),
       department: departmentSnapshotSchema.nullable(),
       positionTitle: z.string().nullable(),
@@ -105,7 +106,7 @@ const summarySchema = z.discriminatedUnion("kind", [
     .object({
       kind: z.literal("initial_state"),
       eventOn: z.string(),
-      employmentType: z.enum(["FULL_TIME", "PART_TIME"]).optional(),
+      employmentType: z.enum(EmploymentTypeValue.types).optional(),
       department: departmentSnapshotSchema.nullable(),
       positionTitle: z.string().nullable(),
       managerEmployeeCode: z.string().nullable(),

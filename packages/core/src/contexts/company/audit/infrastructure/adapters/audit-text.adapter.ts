@@ -23,7 +23,7 @@ const layoutRowSchema = z.looseObject({
     .nullable(),
   actor_employee_id: z
     .uuid()
-    .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))
+    .transform((value) => WorkforceIdValue.restore("employee", value))
     .nullable(),
   raw_bytes: byteCountSchema,
   wire_bytes: byteCountSchema,

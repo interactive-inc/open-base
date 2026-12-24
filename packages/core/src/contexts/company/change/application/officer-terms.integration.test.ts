@@ -106,7 +106,7 @@ describe("officer term use cases", () => {
     })
   })
 
-  test("records an end and a correction that carries evidence", async () => {
+  test("records an end and a correction without asking for evidence", async () => {
     const { saved, repository } = fakeRevisions()
     const record = recordWith({ companyChangeRepository: repository })
     const ended = officerResource({
@@ -127,16 +127,6 @@ describe("officer term use cases", () => {
       correctsRevision: 2,
     }
     expect(
-      await record.execute(
-        "revise",
-        change([corrected], {
-          commandId: "command:officer-2",
-          expectedRevision: 5,
-          corrections: [correction],
-        }),
-      ),
-    ).toMatchObject({ kind: "invalid" })
-    expect(
       (
         await record.execute(
           "revise",
@@ -144,9 +134,6 @@ describe("officer term use cases", () => {
             commandId: "command:officer-2",
             expectedRevision: 5,
             corrections: [correction],
-            evidenceReferences: [
-              { context: "governance", kind: "resignation-letter", id: "letter-1", version: "1" },
-            ],
           }),
         )
       ).kind,

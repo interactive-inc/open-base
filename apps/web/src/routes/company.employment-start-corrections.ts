@@ -46,7 +46,7 @@ export const GET = companyFactory.createHandlers(
   zValidator(
     "query",
     z.strictObject({
-      employment_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+      employment_id: z.string().regex(/^\S{1,128}$/),
       organization_revision: z
         .string()
         .regex(/^(0|[1-9]\d*)$/)
@@ -130,7 +130,7 @@ export const POST = companyFactory.createHandlers(
     "json",
     z
       .object({
-        employmentId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+        employmentId: z.string().regex(/^\S{1,128}$/),
         correctsRevision: z.number().int().positive(),
         startsOn: z.string().refine((value): boolean => CalendarDateValue.isValid(value)),
         reason: z.string().trim().min(1).max(2_000),

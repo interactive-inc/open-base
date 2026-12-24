@@ -237,7 +237,7 @@ export class AuthorizeCollectionAccess {
         }
 
         const entries = await directory.findForEmployeeIds(
-          others.map((id) => WorkforceIdValue.restoreOpaque("employee", id)),
+          others.map((id) => WorkforceIdValue.restore("employee", id)),
         )
 
         if (entries instanceof Error) {

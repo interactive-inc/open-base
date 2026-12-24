@@ -76,7 +76,7 @@ describe("CompanyChangeValue", () => {
     ).toMatchObject({ code: "invalid_change" })
   })
 
-  test("訂正元revisionは同一command内の対象資源と原資料に結び付ける", () => {
+  test("訂正元revisionは同一command内の対象資源に結び付け、根拠は求めない", () => {
     const props = {
       commandId: "command:correction",
       expectedRevision: 1,
@@ -88,12 +88,7 @@ describe("CompanyChangeValue", () => {
         { type: "employee" as const, id: employee.id, revision: 2, correctsRevision: 1 },
       ],
     }
-    expect(CompanyChangeValue.create(props)).toMatchObject({ code: "invalid_change" })
-    const withEvidence = {
-      ...props,
-      evidenceReferences: [{ context: "system", kind: "document", id: "hire:1", version: "1" }],
-    }
-    const change = CompanyChangeValue.create(withEvidence)
+    const change = CompanyChangeValue.create(props)
     expect(change).toBeInstanceOf(CompanyChangeValue)
     if (!(change instanceof CompanyChangeValue)) {
       return
@@ -105,7 +100,7 @@ describe("CompanyChangeValue", () => {
       [{ ...props.corrections[0]!, correctsRevision: 2 }],
       [props.corrections[0]!, props.corrections[0]!],
     ]) {
-      expect(CompanyChangeValue.create({ ...withEvidence, corrections })).toMatchObject({
+      expect(CompanyChangeValue.create({ ...props, corrections })).toMatchObject({
         code: "invalid_change",
       })
     }

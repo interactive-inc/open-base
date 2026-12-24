@@ -352,7 +352,7 @@ export class CompanyPersonnelResourceJournalAdapter {
     period: LifecycleSchedule["responsibilities"][number],
   ): OrgResponsibilityPeriod {
     return {
-      periodId: WorkforceIdValue.restoreOpaque("period", period.periodId),
+      periodId: WorkforceIdValue.restore("period", period.periodId),
       revision: period.revision,
       employeeId: period.employeeId,
       employmentId: period.employmentId,
@@ -363,10 +363,7 @@ export class CompanyPersonnelResourceJournalAdapter {
       startsOn: CalendarDateValue.restore(period.startsOn),
       endsOn: period.endsOn === null ? null : CalendarDateValue.restore(period.endsOn),
       isVoid: period.isVoid,
-      recordedByActionId: WorkforceIdValue.restoreOpaque(
-        "personnel_action",
-        period.recordedByActionId,
-      ),
+      recordedByActionId: WorkforceIdValue.restore("personnel_action", period.recordedByActionId),
       recordedAt: period.recordedAt * 1000,
     }
   }

@@ -33,7 +33,7 @@ const headSchema = z.tuple([
   z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)).nullable(),
   z
     .uuid()
-    .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))
+    .transform((value) => WorkforceIdValue.restore("employee", value))
     .nullable(),
   z.number().int().min(0).max(1),
 ])

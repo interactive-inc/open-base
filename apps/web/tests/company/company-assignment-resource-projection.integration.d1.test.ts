@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { captureMethod } from "@tests/capture-method"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
@@ -440,7 +441,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         .object({
           employeeId: z.string(),
           status: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]),
-          employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+          employmentType: z.enum(EmploymentTypeValue.types),
         })
         .parse(employment.attributes),
       revision: employment.revision + 1,

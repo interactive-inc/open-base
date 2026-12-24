@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { wirePersonnelActionInputSchema } from "@/api/http/company/personnel-action-input"
 import { openEmployeeHire } from "@/api/http/company/open-employee-hire"
@@ -39,7 +40,7 @@ const bodySchema = z.strictObject({
     .optional(),
   role: z.enum(["member", "manager", "hr", "root"]),
   hire_on: z.string().refine((value): boolean => CalendarDateValue.isValid(value)),
-  employment_type: z.enum(["FULL_TIME", "PART_TIME"]),
+  employment_type: z.enum(EmploymentTypeValue.types),
   department_code: z.string().trim().min(1).max(64).nullable().optional(),
   position_code: z.string().trim().min(1).max(64).nullable().optional(),
   manager_employee_code: z.string().trim().min(1).max(64).nullable().optional(),

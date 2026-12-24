@@ -1,6 +1,6 @@
+import type { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
-import type { EmploymentType } from "@open-base/core/company/employment/domain/values/employment-type.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
@@ -12,7 +12,7 @@ type InitialWorkforceDeclaration = Readonly<{
   employeeCode: string | null
   email: string | null
   phone: string | null
-  employmentType: EmploymentType
+  employmentType: EmploymentTypeValue["type"]
   status: "active" | "leave"
   effectiveOn: CalendarDate
   accountLink?: Readonly<{ accountId: string; effectiveOn: CalendarDate }>

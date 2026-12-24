@@ -99,6 +99,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "inbox",
     "notifications",
     "people",
+    "person-external-accounts",
     "personal-data-erasure-requests",
     "profile",
   ],

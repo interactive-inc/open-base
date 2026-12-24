@@ -18,7 +18,7 @@ type Draft = Readonly<{
 type Props = Omit<Draft, "resources"> &
   Readonly<{ resources: ReadonlyArray<ResourceRevisionValue> }>
 
-/** 一つのコマンドで会社台帳に足す版の組。訂正には根拠を求め、どの会社版を前提にしたかを持つ。 */
+/** 一つのコマンドで会社台帳に足す版の組。どの会社版を前提にしたかを持つ。訂正に根拠を求めるかは入口が決める。 */
 export class CompanyChangeValue {
   readonly #organizationId: string
   readonly commandId: string
@@ -108,7 +108,6 @@ export class CompanyChangeValue {
         ),
       ) ||
       (props.corrections?.length ?? 0) > props.resources.length ||
-      ((props.corrections?.length ?? 0) > 0 && (props.evidenceReferences?.length ?? 0) === 0) ||
       props.resources.length < 1 ||
       (!historyBatch && props.resources.length > 100)
     ) {

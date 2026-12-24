@@ -107,14 +107,14 @@ export class InitialCompanyResourceJournalAdapter {
     }
 
     const responsibilities = await new CompanyResponsibilityJournal(this.c).prepare({
-      employeeId: WorkforceIdValue.restoreOpaque("employee", workforce.employeeId),
+      employeeId: WorkforceIdValue.restore("employee", workforce.employeeId),
       recordedAt: command.recordedAt,
       correctsActionId: null,
       newOrganizationUnitIds: new Set([root.organizationUnitId]),
       changes: command.initialResponsibilities.map((code) => ({
         before: null,
         after: {
-          periodId: WorkforceIdValue.restoreOpaque(
+          periodId: WorkforceIdValue.restore(
             "period",
             CompanyIdValue.derive(
               "bootstrap-responsibility",
@@ -123,9 +123,9 @@ export class InitialCompanyResourceJournalAdapter {
             ),
           ),
           revision: 1,
-          employeeId: WorkforceIdValue.restoreOpaque("employee", workforce.employeeId),
-          employmentId: WorkforceIdValue.restoreOpaque("employment", workforce.employmentId),
-          organizationUnitId: WorkforceIdValue.restoreOpaque(
+          employeeId: WorkforceIdValue.restore("employee", workforce.employeeId),
+          employmentId: WorkforceIdValue.restore("employment", workforce.employmentId),
+          organizationUnitId: WorkforceIdValue.restore(
             "organization_unit",
             root.organizationUnitId,
           ),
@@ -133,7 +133,7 @@ export class InitialCompanyResourceJournalAdapter {
           startsOn: CalendarDateValue.restore(command.observedOn),
           endsOn: null,
           isVoid: false,
-          recordedByActionId: WorkforceIdValue.restoreOpaque(
+          recordedByActionId: WorkforceIdValue.restore(
             "personnel_action",
             CompanyIdValue.derive("bootstrap-organization", workforce.employeeId),
           ),

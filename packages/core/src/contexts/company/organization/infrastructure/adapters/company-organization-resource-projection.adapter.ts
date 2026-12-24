@@ -59,7 +59,7 @@ export class CompanyOrganizationResourceProjectionAdapter {
 
     const operationKey = `org-resource:${fingerprint}`
 
-    const operationId = WorkforceIdValue.restoreOpaque(
+    const operationId = WorkforceIdValue.restore(
       "personnel_action",
       CompanyIdValue.ofOrganizationOperation(operationKey),
     )

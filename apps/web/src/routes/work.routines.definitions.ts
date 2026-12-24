@@ -38,7 +38,7 @@ export const POST = factory.createHandlers(
     const access = c.var.routineAccess
     const input = c.req.valid("json")
     const owner = await new CompanyEmployeeDirectory(c).findById(
-      WorkforceIdValue.restoreOpaque("employee", input.owner_employee_id),
+      WorkforceIdValue.restore("employee", input.owner_employee_id),
     )
     // 名簿を読めない失敗は、理由の文字列を応答の error に出さない。
     if (owner instanceof Error) {

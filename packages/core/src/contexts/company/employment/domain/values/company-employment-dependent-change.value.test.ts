@@ -7,8 +7,8 @@ import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/w
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 
-const employeeId = WorkforceIdValue.restoreOpaque("employee", "employee:one")
-const employmentId = WorkforceIdValue.restoreOpaque("employment", "employment:one")
+const employeeId = WorkforceIdValue.restore("employee", "employee:one")
+const employmentId = WorkforceIdValue.restore("employment", "employment:one")
 
 function schedule(
   endsOn: string | null = "2030-07-01",
@@ -31,7 +31,7 @@ function schedule(
         endsOn: assignmentEndsOn,
         employeeId,
         employmentPeriodId: employmentId,
-        organizationUnitId: WorkforceIdValue.restoreOpaque(
+        organizationUnitId: WorkforceIdValue.restore(
           "organization_unit",
           "0190005f-0000-7000-8000-c9ae95875c9c",
         ),
@@ -99,7 +99,7 @@ function change(
 test("退職は対象者の予約だけを閉じ、将来の別任用を維持する", () => {
   const history = [
     version(1),
-    version(2, "2030-09-01", WorkforceIdValue.restoreOpaque("employee", "employee:two")),
+    version(2, "2030-09-01", WorkforceIdValue.restore("employee", "employee:two")),
     version(3, "2030-11-01"),
   ]
   expect(
@@ -159,7 +159,7 @@ test("再入社で終了済みの任用を復活させない", () => {
         ...periods.employments,
         {
           ...previous,
-          employmentId: WorkforceIdValue.restoreOpaque("employment", "employment:two"),
+          employmentId: WorkforceIdValue.restore("employment", "employment:two"),
           startsOn: "2030-09-01",
           endsOn: null,
         },

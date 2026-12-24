@@ -255,6 +255,8 @@ export const operationRiskCatalog = {
   "GET /company/organization-units/:code/members": { feature: "organization", level: "medium" },
   "GET /company/people": { feature: "workforce", level: "medium" },
   "POST /company/people": { feature: "workforce", level: "high" },
+  "GET /company/person-external-accounts": { feature: "workforce", level: "medium" },
+  "POST /company/person-external-accounts": { feature: "workforce", level: "high" },
   "POST /company/personal-data-erasure-requests": { feature: "workforce", level: "medium" },
   "POST /company/personal-data-erasure-requests/:personalDataErasureRequest/execute": {
     feature: "workforce",

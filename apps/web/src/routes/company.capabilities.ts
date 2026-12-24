@@ -20,6 +20,7 @@ const companyCoreCapabilities = [
   "office-assignment",
   "officer",
   "person",
+  "person-external-account",
   "personnel-action",
   "position",
   "responsibility",

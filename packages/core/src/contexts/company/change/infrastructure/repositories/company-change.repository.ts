@@ -6,6 +6,7 @@ import type { EmploymentChangeEntity } from "@open-base/core/company/change/doma
 import type { OfficerChangeEntity } from "@open-base/core/company/change/domain/entities/officer-change.entity"
 import type { OrganizationChangeEntity } from "@open-base/core/company/change/domain/entities/organization-change.entity"
 import type { PersonChangeEntity } from "@open-base/core/company/change/domain/entities/person-change.entity"
+import type { PersonExternalAccountChangeEntity } from "@open-base/core/company/change/domain/entities/person-external-account-change.entity"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { CompanyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -21,6 +22,7 @@ type CompanyChange =
   | OfficerChangeEntity
   | OrganizationChangeEntity
   | PersonChangeEntity
+  | PersonExternalAccountChangeEntity
 
 /** 検証した会社の記録の変更を、組織の整合の検査を通して一つの会社版として保存する。 */
 export class CompanyChangeRepository {

@@ -1,4 +1,5 @@
 /** /company/profile */
+import { hasCorrectionEvidence } from "@/api/http/company/has-correction-evidence"
 import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { resolveCompanyRecordedAt } from "@/api/http/company/resolve-company-recorded-at"
@@ -132,8 +133,7 @@ export const GET = companyFactory.createHandlers(
     if (
       (!actor.organizationIds.includes(query.organizationId) &&
         !actor.organizationIds.includes("*")) ||
-      (!actor.capabilities.includes("company:admin") &&
-        !actor.capabilities.includes("company:read"))
+      !actor.hasCapability("company:read")
     ) {
       throw new CompanyAccessDeniedError()
     }
@@ -180,73 +180,75 @@ export const POST = companyFactory.createHandlers(
   ),
   zValidator(
     "json",
-    z.object({
-      reason: z.string().trim().min(1).max(2_000),
-      evidenceReferences: z
-        .array(
-          z.strictObject({
-            context: z.string().trim().min(1).max(100),
-            kind: z.string().trim().min(1).max(100),
-            id: z.string().trim().min(1).max(512),
-            version: z.string().trim().min(1).max(255),
-          }),
-        )
-        .max(100)
-        .optional(),
-      corrections: z
-        .array(
-          z.strictObject({
-            type: z.enum(["legal-entity", "company-profile"]),
-            id: z.string().regex(/^\S{1,255}$/),
-            revision: z.number().int().min(2),
-            correctsRevision: z.number().int().min(1),
-          }),
-        )
-        .max(100)
-        .optional(),
-      resources: z
-        .array(
-          z.discriminatedUnion("type", [
-            z.object({
-              organizationId: z.string().regex(/^\S{1,255}$/),
-              type: z.literal("legal-entity"),
-              id: z.string().regex(/^\S{1,255}$/),
-              revision: z.number().int().min(1),
-              state: z.enum(["active", "void"]),
-              effectiveFrom: date,
-              effectiveTo: date.nullable(),
-              attributes: z
-                .object({
-                  officialName: z.string().trim().min(1).max(2_000),
-                  jurisdictionCountryCode: z.string().regex(/^[A-Z]{2}$/),
-                  registrationNumber: z.string().trim().min(1).max(255).nullable(),
-                  defaultCurrencyCode: z.string().regex(/^[A-Z]{3}$/),
-                })
-                .strict(),
+    z
+      .object({
+        reason: z.string().trim().min(1).max(2_000),
+        evidenceReferences: z
+          .array(
+            z.strictObject({
+              context: z.string().trim().min(1).max(100),
+              kind: z.string().trim().min(1).max(100),
+              id: z.string().trim().min(1).max(512),
+              version: z.string().trim().min(1).max(255),
             }),
-            z.object({
-              organizationId: z.string().regex(/^\S{1,255}$/),
-              type: z.literal("company-profile"),
+          )
+          .max(100)
+          .optional(),
+        corrections: z
+          .array(
+            z.strictObject({
+              type: z.enum(["legal-entity", "company-profile"]),
               id: z.string().regex(/^\S{1,255}$/),
-              revision: z.number().int().min(1),
-              state: z.enum(["active", "void"]),
-              effectiveFrom: date,
-              effectiveTo: date.nullable(),
-              attributes: z
-                .object({
-                  displayName: z.string().trim().min(1).max(2_000),
-                  representativeName: z.string().trim().min(1).max(2_000).optional(),
-                  locale: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/),
-                  timeZone: z.string().regex(/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+)$/),
-                  fiscalYearStartMonth: z.number().int().min(1).max(12),
-                })
-                .strict(),
+              revision: z.number().int().min(2),
+              correctsRevision: z.number().int().min(1),
             }),
-          ]),
-        )
-        .min(1)
-        .max(100),
-    }),
+          )
+          .max(100)
+          .optional(),
+        resources: z
+          .array(
+            z.discriminatedUnion("type", [
+              z.object({
+                organizationId: z.string().regex(/^\S{1,255}$/),
+                type: z.literal("legal-entity"),
+                id: z.string().regex(/^\S{1,255}$/),
+                revision: z.number().int().min(1),
+                state: z.enum(["active", "void"]),
+                effectiveFrom: date,
+                effectiveTo: date.nullable(),
+                attributes: z
+                  .object({
+                    officialName: z.string().trim().min(1).max(2_000),
+                    jurisdictionCountryCode: z.string().regex(/^[A-Z]{2}$/),
+                    registrationNumber: z.string().trim().min(1).max(255).nullable(),
+                    defaultCurrencyCode: z.string().regex(/^[A-Z]{3}$/),
+                  })
+                  .strict(),
+              }),
+              z.object({
+                organizationId: z.string().regex(/^\S{1,255}$/),
+                type: z.literal("company-profile"),
+                id: z.string().regex(/^\S{1,255}$/),
+                revision: z.number().int().min(1),
+                state: z.enum(["active", "void"]),
+                effectiveFrom: date,
+                effectiveTo: date.nullable(),
+                attributes: z
+                  .object({
+                    displayName: z.string().trim().min(1).max(2_000),
+                    representativeName: z.string().trim().min(1).max(2_000).optional(),
+                    locale: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/),
+                    timeZone: z.string().regex(/^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+)$/),
+                    fiscalYearStartMonth: z.number().int().min(1).max(12),
+                  })
+                  .strict(),
+              }),
+            ]),
+          )
+          .min(1)
+          .max(100),
+      })
+      .refine(hasCorrectionEvidence, { path: ["evidenceReferences"] }),
     (validation) => {
       if (!validation.success) {
         throw new CompanyBodyInvalidError(validation.error)

@@ -202,7 +202,7 @@ export class PersonnelTimelineValue {
 
     const employment: LifecycleSchedule["employments"][number] = {
       periodId,
-      employmentId: WorkforceIdValue.restoreOpaque("employment", periodId),
+      employmentId: WorkforceIdValue.restore("employment", periodId),
       revision: 1,
       employeeId: this.command.employeeId,
       startsOn,

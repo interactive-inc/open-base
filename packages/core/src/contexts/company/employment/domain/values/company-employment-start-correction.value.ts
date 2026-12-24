@@ -76,8 +76,8 @@ export class CompanyEmploymentStartCorrectionValue {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    const employeeId = WorkforceIdValue.restoreOpaque("employee", timeline.employeeId)
-    const employmentId = WorkforceIdValue.restoreOpaque("employment", timeline.employmentId)
+    const employeeId = WorkforceIdValue.restore("employee", timeline.employeeId)
+    const employmentId = WorkforceIdValue.restore("employment", timeline.employmentId)
 
     const expectedPeriods = timeline.periods.map((period, index) => ({
       startsOn: index === 0 ? input.startsOn : period.startsOn,

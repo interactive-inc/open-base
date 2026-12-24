@@ -118,14 +118,14 @@ function employment(row: EmploymentVersionRow): LifecycleSchedule["employments"]
   return {
     ...base(row),
     employeeId: row.employee_id,
-    employmentId: WorkforceIdValue.restoreOpaque("employment", row.period_id),
+    employmentId: WorkforceIdValue.restore("employment", row.period_id),
   }
 }
 
 function status(row: StatusVersionRow): LifecycleSchedule["statuses"][number] {
   return {
     ...employment(row),
-    employmentPeriodId: WorkforceIdValue.restoreOpaque("employment", row.employment_period_id),
+    employmentPeriodId: WorkforceIdValue.restore("employment", row.employment_period_id),
     status: row.status,
   }
 }
@@ -134,10 +134,7 @@ function assignment(row: AssignmentVersionRow): LifecycleSchedule["assignments"]
   return {
     ...employment(row),
     employmentPeriodId: row.employment_id,
-    organizationUnitId: WorkforceIdValue.restoreOpaque(
-      "organization_unit",
-      row.organization_unit_id,
-    ),
+    organizationUnitId: WorkforceIdValue.restore("organization_unit", row.organization_unit_id),
     departmentCode: row.organization_unit_code,
     assignmentType: row.assignment_type === "PRIMARY" ? "primary" : "concurrent",
     positionTitle: row.position_title,
@@ -151,10 +148,7 @@ function responsibility(
   return {
     ...base(row),
     employmentId: row.employment_id,
-    organizationUnitId: WorkforceIdValue.restoreOpaque(
-      "organization_unit",
-      row.organization_unit_id,
-    ),
+    organizationUnitId: WorkforceIdValue.restore("organization_unit", row.organization_unit_id),
     departmentCode: row.organization_unit_code,
     responsibilityType:
       row.responsibility_type === "MANAGER"

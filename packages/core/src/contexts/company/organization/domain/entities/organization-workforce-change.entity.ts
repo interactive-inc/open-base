@@ -76,11 +76,11 @@ export class OrganizationWorkforceChangeEntity {
    * 利用者の入力の誤りとして返せるようにする。
    */
   static operationIdOf(value: string): PersonnelActionId | CompanyValidationError {
-    try {
-      return WorkforceIdValue.restore("personnel_action", value)
-    } catch (cause) {
-      return new CompanyValidationError("組織変更IDが不正です", "invalid_change", { cause })
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)) {
+      return new CompanyValidationError("組織変更IDが不正です", "invalid_change")
     }
+
+    return WorkforceIdValue.restore("personnel_action", value)
   }
 
   static restore(

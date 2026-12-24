@@ -14,7 +14,7 @@ import { zValidator } from "@hono/zod-validator"
 import { companyFactory } from "@/api/http/company/factory"
 import { z } from "zod"
 
-// @authorization permission - employee:read または company:admin で報告ラインを読む
+// @authorization permission - employee:read で報告ラインを読む
 export const GET = companyFactory.createHandlers(
   zValidator(
     "param",

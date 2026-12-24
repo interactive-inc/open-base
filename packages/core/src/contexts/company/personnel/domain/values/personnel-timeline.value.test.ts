@@ -10,7 +10,7 @@ test("同じ発令を再投影すると同じ期間IDになり、元の記録は
     employees: [],
     departments: [],
     command: {
-      employeeId: WorkforceIdValue.restoreOpaque("employee", "employee:initial"),
+      employeeId: WorkforceIdValue.restore("employee", "employee:initial"),
       recordedAt: 100,
       actionId: crypto.randomUUID(),
       input: {

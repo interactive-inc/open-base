@@ -51,12 +51,9 @@ export class CompanyReportingRelationsReadAdapter {
         }
 
         relations.push({
-          employeeId: WorkforceIdValue.restoreOpaque("employee", employeeId),
-          managerEmployeeId: WorkforceIdValue.restoreOpaque("employee", managerEmployeeId),
-          organizationUnitId: WorkforceIdValue.restoreOpaque(
-            "organization_unit",
-            organizationUnitId,
-          ),
+          employeeId: WorkforceIdValue.restore("employee", employeeId),
+          managerEmployeeId: WorkforceIdValue.restore("employee", managerEmployeeId),
+          organizationUnitId: WorkforceIdValue.restore("organization_unit", organizationUnitId),
           reportingRelationId: resource.id,
           reportingRelationRevision: resource.revision,
           asOf,

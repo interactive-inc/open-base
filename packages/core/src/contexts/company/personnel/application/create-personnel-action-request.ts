@@ -1,3 +1,4 @@
+import type { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
@@ -33,7 +34,7 @@ type PositionReference = {
 type PersonnelChange =
   | {
       kind: "hire"
-      employmentType: "FULL_TIME" | "PART_TIME"
+      employmentType: EmploymentTypeValue["type"]
       employeeCode: string
       employeeName: string
       eventOn: CalendarDate
@@ -44,7 +45,7 @@ type PersonnelChange =
     }
   | {
       kind: "rehire"
-      employmentType: "FULL_TIME" | "PART_TIME"
+      employmentType: EmploymentTypeValue["type"]
       employeeCode: string
       eventOn: CalendarDate
       departmentCode?: string | null
@@ -143,7 +144,7 @@ type Props = Readonly<
         }
       | {
           kind: "initial_state"
-          employmentType: "FULL_TIME" | "PART_TIME" | null
+          employmentType: EmploymentTypeValue["type"] | null
           employeeCode: string
           eventOn: CalendarDate
           initialStatus: "retired" | "active" | "leave"

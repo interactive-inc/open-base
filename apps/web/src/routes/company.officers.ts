@@ -1,4 +1,5 @@
 /** /company/officers */
+import { hasCorrectionEvidence } from "@/api/http/company/has-correction-evidence"
 import { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { CreateOfficerTerms } from "@open-base/core/company/change/application/create-officer-terms"
 import { UpdateOfficerTerms } from "@open-base/core/company/change/application/update-officer-terms"
@@ -155,67 +156,69 @@ export const POST = companyFactory.createHandlers(
   ),
   zValidator(
     "json",
-    z.object({
-      reason: z.string().trim().min(1).max(2_000),
-      evidenceReferences: z
-        .array(
-          z.strictObject({
-            context: z.string().trim().min(1).max(100),
-            kind: z.string().trim().min(1).max(100),
-            id: z.string().trim().min(1).max(512),
-            version: z.string().trim().min(1).max(255),
-          }),
-        )
-        .max(100)
-        .optional(),
-      corrections: z
-        .array(
-          z.strictObject({
-            type: z.literal("officer"),
-            id: identifier,
-            revision: z.number().int().min(2),
-            correctsRevision: z.number().int().min(1),
-          }),
-        )
-        .max(100)
-        .optional(),
-      resources: z
-        .array(
-          z.object({
-            organizationId: identifier,
-            type: z.literal("officer"),
-            id: identifier,
-            revision: z.number().int().min(1),
-            state: z.enum(["active", "void"]),
-            effectiveFrom: date,
-            effectiveTo: date.nullable(),
-            attributes: z
-              .object({
-                kind: officerKind,
-                holderType: z.enum(["person", "corporation"]),
-                personId: identifier.nullable(),
-                employeeId: identifier.nullable(),
-                corporateName: z.string().trim().min(1).max(300).nullable(),
-                corporateNumber: z
-                  .string()
-                  .regex(/^\d{13}$/)
-                  .nullable(),
-                outside: z.boolean(),
-                appointedOn: date,
-                appointmentResolutionId: identifier.nullable(),
-                scheduledEndOn: date.nullable(),
-                endedOn: date.nullable(),
-                endReason: z
-                  .enum(["term-expired", "resigned", "dismissed", "deceased", "other"])
-                  .nullable(),
-                endResolutionId: identifier.nullable(),
-              })
-              .strict(),
-          }),
-        )
-        .min(1)
-        .max(100),
-    }),
+    z
+      .object({
+        reason: z.string().trim().min(1).max(2_000),
+        evidenceReferences: z
+          .array(
+            z.strictObject({
+              context: z.string().trim().min(1).max(100),
+              kind: z.string().trim().min(1).max(100),
+              id: z.string().trim().min(1).max(512),
+              version: z.string().trim().min(1).max(255),
+            }),
+          )
+          .max(100)
+          .optional(),
+        corrections: z
+          .array(
+            z.strictObject({
+              type: z.literal("officer"),
+              id: identifier,
+              revision: z.number().int().min(2),
+              correctsRevision: z.number().int().min(1),
+            }),
+          )
+          .max(100)
+          .optional(),
+        resources: z
+          .array(
+            z.object({
+              organizationId: identifier,
+              type: z.literal("officer"),
+              id: identifier,
+              revision: z.number().int().min(1),
+              state: z.enum(["active", "void"]),
+              effectiveFrom: date,
+              effectiveTo: date.nullable(),
+              attributes: z
+                .object({
+                  kind: officerKind,
+                  holderType: z.enum(["person", "corporation"]),
+                  personId: identifier.nullable(),
+                  employeeId: identifier.nullable(),
+                  corporateName: z.string().trim().min(1).max(300).nullable(),
+                  corporateNumber: z
+                    .string()
+                    .regex(/^\d{13}$/)
+                    .nullable(),
+                  outside: z.boolean(),
+                  appointedOn: date,
+                  appointmentResolutionId: identifier.nullable(),
+                  scheduledEndOn: date.nullable(),
+                  endedOn: date.nullable(),
+                  endReason: z
+                    .enum(["term-expired", "resigned", "dismissed", "deceased", "other"])
+                    .nullable(),
+                  endResolutionId: identifier.nullable(),
+                })
+                .strict(),
+            }),
+          )
+          .min(1)
+          .max(100),
+      })
+      .refine(hasCorrectionEvidence, { path: ["evidenceReferences"] }),
     (validation) => {
       if (!validation.success) {
         throw new CompanyBodyInvalidError(validation.error)

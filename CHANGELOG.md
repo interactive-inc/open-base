@@ -4,6 +4,19 @@
 
 ## 未リリース
 
+- 互換性のない変更。`system:admin` が、会社の台帳のほかの権限を兼ねなくなった。`system:admin` でできるのは会社の初期化だけになり、会社の台帳の読み書きは、操作ごとの権限で決まる。
+  - 用意しているシステム管理者のロール（`company:root`）には、足りなかった `employee:attributes:read` を `0082_company_open_identifiers.sql` で足す。用意しているどのロールも、これまでできたことが続けてできる。
+  - 自分で作ったロールのうち、`system:admin` だけで会社の台帳を読み書きしていたものには、更新の前に権限を足す。会社、組織、定義の読み書きは `org:manage`、人と従業員の閲覧は `employee:read`、等級の履歴と確定した発令の閲覧は `employee:attributes:read`、従業員の編集は `employee:update`、人事発令の確定は `employee:lifecycle:apply`、役員等の任期は `officer:manage`、等級と役職の定義は `grade:manage` と `position:manage`。人と従業員の登録と取消は `org:manage` と `employee:lifecycle:apply`、等級の割当は `org:manage` と `employee_event:manage`、アカウントとの対応は `org:manage` と `account:manage` の両方が要る。足さないと403になる。
+  - `employee:attributes:read` を権限の一覧に加えた。自分で作るロールにも付けられる。
+- 従業員の登録（`POST /api/company/employee-registrations`、CLIの `employees register`）で、`iam:write` か `system:admin` を含むロールを渡すと、403で断るようにした。渡すときは、登録した後にロールの割当で付ける。外部の識別子の取り込みで、初めに付けるロールも同じにした。
+- 会社の記録のIDを、UUIDに限らず、空白を含まない1から128文字（従業員、雇用、組織単位）か1から255文字（ほかの記録）にした。ほかの台帳から移すときに、元のIDを保てる。更新の前に `0082_company_open_identifiers.sql` を当てる。会社の表を9つ作り直す。行、索引、triggerは変わらず、写せない行があれば全体が止まって元のまま残る。
+  - 休暇、シフト、通知、評価など、ほかの業務の入力には、従業員のIDを小文字のUUIDで受けるものが残る。これらを使う従業員には、これまでどおりUUIDを使う。
+- 雇用形態に、契約（`CONTRACT`）と業務委託（`CONTRACTOR`）を足した。登録、台帳、人事発令、初期化のAPIとMCP、CLIに効く。応答の値も増えるので、二つだけを想定して読む利用側は直す。
+- 人物が外部のサービスで使うアカウントを、会社の台帳に記録できるようにした（`/api/company/person-external-accounts`、MCPの `company_person_external_accounts_list` と `company_person_external_accounts_save`）。提供元、場所、識別子の組は、有効なものの中で一つに限り、重なれば422の `external_account_in_use` で断る。`GET /api/company/changes` と `GET /api/company/capabilities` に、種類 `person-external-account` が増える。
+- 会社の記録の変更の再送を、理由、記録、訂正、根拠だけで見分けるようにした。会社の版を読み直して送り直した同じ変更にも、最初の結果を返す。これまでは `company_command_conflict` の409になった。人事発令の再送は、対象、内容、読んだ三つの版（会社、従業員、組織）が同じときに見分ける。
+  - 更新の前に確定した変更と発令は、前の決まりの値を残している。更新の後に同じ冪等キーで送り直すと、最初の結果の代わりに409を返す。結果は、台帳か発令の一覧で確かめる。承認を待つ人事変更の申請には効かず、続けて実行できる。
+- 会社の記録の訂正に根拠を求める決まりを、Coreから入口へ移した。会社プロフィール、役員等の任期、組織の変更のAPIで、根拠の無い訂正は、これまでの422の代わりに400で断る。Coreを直接使う利用側は、根拠を求めるかを自分の入口で決める。
+- 互換性のない変更。Core の `WorkforceIdValue.restoreOpaque` をなくし、`restore` にまとめた。`EmploymentTypeValue` は `company/kernel` へ移した。`FingerprintPersonnelActionService` は引数を一つのまとまりで受け取り、申請の指紋は `FingerprintPersonnelActionRequestService` で作る。
 - 今も有効なアカウントを、view `system_active_accounts`（`account_id`、主体の種類の `kind`、`created_at`）から読むようにした。更新の前に `0080_active_accounts.sql` を当てる。通知の宛先、会社の判断の候補、承認の候補と判断する人の確認が、同じviewを読む。断る条件は変わらない。
   - 案件の閲覧と承認の確定で、読んだ後の変化を確かめる対象を、アカウントが有効な人のままかどうかに絞った。候補の人がパスワードを変えたり名前を変えたりしただけでは、ほかの人の閲覧や確定を断らない。
   - アカウントの表の形が違う利用側は、同じ名前と列のviewを先に作れば、写した通知と承認のコードと表を使える。`copy:tables` の `--existing` に、写す先に既にあるviewも渡せる。写した通知のコードは、このviewが無いと動かない。

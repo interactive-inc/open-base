@@ -35,11 +35,11 @@ test.each(["retired", "terminated"])(
     ).results
     const states = await new ReadWorkforceBaselineStates(context.execution).execute()
     expect(states.size).toBe(1)
-    expect(states.get(WorkforceIdValue.restoreOpaque("employee", "employee:closed"))).toEqual({
+    expect(states.get(WorkforceIdValue.restore("employee", "employee:closed"))).toEqual({
       asOf: CalendarDateValue.restore("2026-01-01"),
       status: "TERMINATED",
     })
-    expect(states.has(WorkforceIdValue.restoreOpaque("employee", "employee:active"))).toBe(false)
+    expect(states.has(WorkforceIdValue.restore("employee", "employee:active"))).toBe(false)
     expect(
       (await context.database.prepare("SELECT * FROM company_personnel_actions ORDER BY id").all())
         .results,

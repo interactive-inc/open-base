@@ -30,7 +30,7 @@ const rowSchema = z.strictObject({
     .nullable(),
   actor_employee_id: z
     .uuid()
-    .transform((value) => WorkforceIdValue.restoreOpaque("employee", value))
+    .transform((value) => WorkforceIdValue.restore("employee", value))
     .nullable(),
   action: z.string(),
   target_type: z.string().nullable(),

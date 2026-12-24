@@ -23,6 +23,7 @@ export class ReadCommandsBeyondEmployee {
     "collective-body-membership",
     "organizational-authority",
     "account-employee-link",
+    "person-external-account",
     "personnel-action",
   ]
 
@@ -30,7 +31,10 @@ export class ReadCommandsBeyondEmployee {
     Object.freeze(this)
   }
 
-  /** 操作の全対象を、その版が従業員本人のものかで照合する。人物は、その時点で従業員が指していた人物を本人とする。 */
+  /**
+   * 操作の全対象を、その版が従業員本人のものかで照合する。人物とその外部アカウントは、その時点で従業員が指していた
+   * 人物のものを本人とする。
+   */
   async execute(props: Props): Promise<ReadonlySet<string>> {
     const rows = await toD1Statement(
       this.c.env.DB,
@@ -40,10 +44,11 @@ export class ReadCommandsBeyondEmployee {
             OR (r.resource_type = 'responsibility-assignment'
               AND json_extract(r.attributes_json, '$.holderType') = 'employee'
               AND json_extract(r.attributes_json, '$.holderId') = ${props.employeeId})
-            OR (r.resource_type = 'person' AND EXISTS (
+            OR (r.resource_type IN ('person', 'person-external-account') AND EXISTS (
               SELECT 1 FROM ${companyResourceRevisions} e
               WHERE e.organization_id = r.organization_id AND e.resource_type = 'employee'
-                AND e.resource_id = ${props.employeeId} AND json_extract(e.attributes_json, '$.personId') = r.resource_id
+                AND e.resource_id = ${props.employeeId} AND json_extract(e.attributes_json, '$.personId') =
+                  CASE r.resource_type WHEN 'person' THEN r.resource_id ELSE json_extract(r.attributes_json, '$.personId') END
                 AND e.revision = (SELECT max(prior.revision) FROM ${companyResourceRevisions} prior
                   WHERE prior.organization_id = r.organization_id AND prior.resource_type = 'employee'
                     AND prior.resource_id = ${props.employeeId} AND prior.organization_revision <= r.organization_revision)))

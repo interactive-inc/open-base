@@ -34,7 +34,7 @@ function attach(rows: Readonly<Partial<Pick<Rows, "assignmentRows" | "responsibi
   const schedules = new AttachOrganizationPeriods().execute({
     schedules: [
       new WorkforceScheduleValue({
-        employeeId: WorkforceIdValue.restoreOpaque("employee", "employee"),
+        employeeId: WorkforceIdValue.restore("employee", "employee"),
         employments: [],
         statuses: [],
         assignments: [],

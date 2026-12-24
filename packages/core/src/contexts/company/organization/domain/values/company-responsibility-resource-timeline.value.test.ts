@@ -9,11 +9,11 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 
 const source = {
   responsibilityId: "responsibility:one",
-  employeeId: WorkforceIdValue.restoreOpaque("employee", "employee:one"),
-  employmentId: WorkforceIdValue.restoreOpaque("employment", "employment:one"),
+  employeeId: WorkforceIdValue.restore("employee", "employee:one"),
+  employmentId: WorkforceIdValue.restore("employment", "employment:one"),
   authorityScopeId: "scope:one",
   responsibilityType: new OrgResponsibilityTypeValue({ type: "DEPARTMENT_HEAD" }).type,
-  organizationUnitId: WorkforceIdValue.restoreOpaque(
+  organizationUnitId: WorkforceIdValue.restore(
     "organization_unit",
     "0190005f-0000-7000-8000-c9ae95875c9c",
   ),

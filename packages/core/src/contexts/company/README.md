@@ -15,6 +15,7 @@
 - 組織への参照の資格と能力は保存の前に確かめ、分からなければ断る。
 - 人、従業員、雇用を変える資格は `CompanyActorValue.canChangeWorkforce` で確かめ、変更のEntityに条件を書き写さない。登録と取消には会社の変更の資格（company:write）と人事発令の確定の権限（employee:write）の両方が要り、更新は従業員の編集の資格（company:workforce:update）だけでもできる。取り消した記録を有効に戻す更新には、登録と同じ資格を求める。
 - `employee:write` のような `company/workforce/permissions.ts` の名前は、Companyの中だけで使う。Systemに権限を求めるときは `employee:lifecycle:apply` のような権限の一覧にある名前を使う。一覧に無い名前を求めると、管理者のほかは誰も通らない。`scripts/web/check-code-structure.ts` が検査する。
+- `CompanyActorValue` の資格と権限は一つずつ確かめる。会社を初期化する資格（company:admin）を、ほかの資格の代わりにしない。
 - 書き込みには冪等キーと、読んだ時点の組織の版が要る。記録の版と組織の版はD1でも確かめる。
 - 組織の変更は、階層の期間、単位の参照、任期の重なり、管理の循環、権限の範囲を保存の前に確かめる。
 - 役職の就任、合議体の構成員、責任の割当、主務の任期の重なりは `CompanyTenureTimelineValue` が全ての版から判定する。就任と構成員を書く経路は組織の変更と人事発令の二つで、どちらもこの判定と会社の版の確認を通す。

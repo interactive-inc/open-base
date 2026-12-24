@@ -26,6 +26,7 @@ export class CompareCompanyResourcePersistenceService {
     "organizational-authority",
     "officer",
     "account-employee-link",
+    "person-external-account",
     "personnel-action",
   ] as const
 

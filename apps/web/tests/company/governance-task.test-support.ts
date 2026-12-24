@@ -37,7 +37,7 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
     JOIN company_account_employee_links link ON link.employee_id = employee.id ORDER BY employee.official_name`)
       .all<{ id: string; account_id: string }>()
   ).results.map((row) => ({
-    employeeId: WorkforceIdValue.restoreOpaque("employee", row.id),
+    employeeId: WorkforceIdValue.restore("employee", row.id),
     accountId: new AccountIdValue({ value: row.account_id }).value,
   }))
   const creator = people[0]

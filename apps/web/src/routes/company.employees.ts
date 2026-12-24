@@ -174,9 +174,7 @@ export const POST = companyFactory.createHandlers(
           z.object({
             organizationId: z.string().regex(/^\S{1,255}$/),
             type: z.literal("employee"),
-            id: z
-              .string()
-              .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+            id: z.string().regex(/^\S{1,128}$/),
             revision: z.number().int().min(1),
             state: z.enum(["active", "void"]),
             effectiveFrom: date,

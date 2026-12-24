@@ -145,7 +145,7 @@ test("限定資格は人物を変更できるが法人資源との混在は再�
   expect(writeAttempts).toBe(1)
 })
 
-test("限定人事資格は根拠と訂正元を持つ雇用期間の取消・代替だけを確定できる", async () => {
+test("限定人事資格は訂正元を持つ雇用期間の取消・代替だけを確定できる", async () => {
   const workforceActor = CompanyActorValue.restore({
     accountId: "76e2eea1-f607-4020-90cf-7433ebf4d242",
     employeeId: null,
@@ -178,9 +178,6 @@ test("限定人事資格は根拠と訂正元を持つ雇用期間の取消・�
     expectedRevision: 1,
     reason: "入社原資料による開始日訂正",
     recordedAt: 2,
-    evidenceReferences: [
-      { context: "system", kind: "document", id: "hire:original", version: "1" },
-    ],
     corrections: [2, 3].map((revision) => ({
       type: "employment" as const,
       id: employment.id,
@@ -195,9 +192,6 @@ test("限定人事資格は根拠と訂正元を持つ雇用期間の取消・�
 
   expect(await command.execute(change)).toMatchObject({ kind: "applied" })
   expect(writeAttempts).toBe(1)
-  expect(await command.execute({ ...change, evidenceReferences: [] })).toMatchObject({
-    kind: "invalid",
-  })
   expect(
     await command.execute({ ...change, corrections: change.corrections.slice(0, 1) }),
   ).toMatchObject({ kind: "forbidden" })

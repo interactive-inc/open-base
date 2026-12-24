@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { setCompanyExecution } from "@tests/company/company-execution.test-support"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -393,7 +394,8 @@ describe("legacy organization routes stay inside their Company scope", () => {
     f.actors.current = CompanyActorValue.restore({
       accountId: f.actor.accountId,
       employeeId: f.actor.employeeId,
-      capabilities: ["company:admin"],
+      capabilities: ["company:read", "company:write"],
+      permissions: COMPANY_PERMISSION_KEYS,
       organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
     })
     for (const path of [

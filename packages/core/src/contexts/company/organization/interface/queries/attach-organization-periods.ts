@@ -99,7 +99,7 @@ export class AttachOrganizationPeriods {
       managerEmployeeId:
         row.managerEmployeeId === null
           ? null
-          : WorkforceIdValue.restoreOpaque("employee", row.managerEmployeeId),
+          : WorkforceIdValue.restore("employee", row.managerEmployeeId),
     }
   }
 
@@ -113,21 +113,15 @@ export class AttachOrganizationPeriods {
 
   private toPeriod(row: PeriodRow) {
     return {
-      periodId: WorkforceIdValue.restoreOpaque("period", row.periodId),
+      periodId: WorkforceIdValue.restore("period", row.periodId),
       revision: row.revision,
-      employmentId: WorkforceIdValue.restoreOpaque("employment", row.employmentId),
-      employeeId: WorkforceIdValue.restoreOpaque("employee", row.employeeId),
-      organizationUnitId: WorkforceIdValue.restoreOpaque(
-        "organization_unit",
-        row.organizationUnitId,
-      ),
+      employmentId: WorkforceIdValue.restore("employment", row.employmentId),
+      employeeId: WorkforceIdValue.restore("employee", row.employeeId),
+      organizationUnitId: WorkforceIdValue.restore("organization_unit", row.organizationUnitId),
       startsOn: CalendarDateValue.restore(row.startsOn),
       endsOn: row.endsOn === null ? null : CalendarDateValue.restore(row.endsOn),
       isVoid: row.isVoid === 1,
-      recordedByActionId: WorkforceIdValue.restoreOpaque(
-        "personnel_action",
-        row.recordedByActionId,
-      ),
+      recordedByActionId: WorkforceIdValue.restore("personnel_action", row.recordedByActionId),
       recordedAt: row.recordedAt instanceof Date ? row.recordedAt.getTime() : row.recordedAt,
     }
   }

@@ -798,7 +798,21 @@ for (const character of ["\n", "\t", "\u007f"]) {
 
 /** 管理者の従業員が、認証から全ての処理を通して会社の一つの版を送る。 */
 async function createAdminApi() {
-  const api = await employedApiFixture("/company/", "", ["system:admin"], 0)
+  const api = await employedApiFixture(
+    "/company/",
+    "",
+    [
+      "account:manage",
+      "employee:lifecycle:apply",
+      "employee:read",
+      "employee:update",
+      "grade:manage",
+      "officer:manage",
+      "org:manage",
+      "position:manage",
+    ],
+    0,
+  )
   const revision = await api.db
     .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
     .bind(CompanyOrganizationIdValue.DEFAULT)
@@ -943,7 +957,34 @@ test("0000年の日付は、会社のどの読み取りと書き込みでも400�
   }
 })
 
-test.each(["E-001", "00000000-0000-0000-0000-000000000000"])(
+test("UUIDでない識別子の従業員と雇用を登録し、その識別子で読める", async () => {
+  const api = await createAdminApi()
+  const personId = await api.db
+    .prepare("SELECT resource_id FROM company_resource_heads WHERE resource_type = 'person'")
+    .first<string>("resource_id")
+  const employee = api.change("employee", { personId }, { id: "E-001" })
+  const employment = api.change(
+    "employment",
+    { ...employmentAttributes, employeeId: "E-001", employmentType: "CONTRACTOR" },
+    { id: "E-001:first" },
+  )
+
+  expect(
+    await api.status("organization-changes", {
+      reason: "Example",
+      resources: [...employee.resources, ...employment.resources],
+    }),
+  ).toBe(201)
+  expect(await api.status("employees?id=E-001")).toBe(200)
+  expect(
+    await api.db
+      .prepare("SELECT employee_id, employment_type FROM company_employments WHERE id = ?1")
+      .bind("E-001:first")
+      .first(),
+  ).toEqual({ employee_id: "E-001", employment_type: "CONTRACTOR" })
+})
+
+test.each(["has space", "x".repeat(129)])(
   "保存できない形の識別子 %s の従業員と雇用は400で断る",
   async (id) => {
     const api = await createAdminApi()

@@ -1,0 +1,375 @@
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+import { expect, test } from "vitest"
+import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { execSql } from "@tests/system/exec-sql.test-support"
+
+const target = "0082_company_open_identifiers.sql"
+const read = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
+const prior = readdirSync(CORE_MIGRATIONS_DIRECTORY)
+  .filter((name) => name.endsWith(".sql") && name < target)
+  .sort()
+  .map(read)
+  .join("\n")
+
+const organization = "ad4f6cb1-774b-43ae-950f-80e9bc67c66d"
+const id = (suffix: string) => `0f0e0d0c-0b0a-4908-8706-${suffix.padStart(12, "0")}`
+const account = id("a1")
+const person = id("b1")
+const employment = id("c1")
+const ended = id("c2")
+const unit = id("d1")
+const employee = id("e1")
+const manager = id("e2")
+const operation = id("f1")
+const action = id("f2")
+const period = id("91")
+
+type Row = Record<string, string | number | null>
+
+function insert(database: D1Database, table: string, row: Row): D1PreparedStatement {
+  const columns = Object.keys(row)
+
+  return database
+    .prepare(
+      `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+    )
+    .bind(...Object.values(row))
+}
+
+function insertHead(
+  database: D1Database,
+  type: string,
+  resourceId: string,
+  attributes: object,
+  state = "active",
+): D1PreparedStatement {
+  return insert(database, "company_resource_heads", {
+    organization_id: organization,
+    resource_type: type,
+    resource_id: resourceId,
+    revision: 1,
+    organization_revision: 1,
+    state,
+    effective_from: "2025-01-01",
+    effective_to: null,
+    attributes_json: JSON.stringify(attributes),
+    updated_at: 0,
+  })
+}
+
+const employeeRow = (employeeId: string, code: string | null = null) => ({
+  id: employeeId,
+  official_name: "Example",
+  employee_code: code,
+  email: "you@example.com",
+  phone: null,
+  created_at: 1,
+  updated_at: 2,
+})
+
+const employmentRow = (employmentId: string, employeeId: string, type: string, until: string) => ({
+  id: employmentId,
+  employee_id: employeeId,
+  contract_name: "Example",
+  employment_type: type,
+  hire_date: "2024-01-01",
+  status: "TERMINATED",
+  termination_date: until,
+  created_at: 1,
+  updated_at: 2,
+})
+
+/** 作り直す表の全部と、それを指す表に入れる行。 */
+function rows(database: D1Database): D1PreparedStatement[] {
+  return [
+    insert(database, "system_accounts", {
+      id: account,
+      status: "active",
+      created_at: 0,
+      updated_at: 0,
+    }),
+    insert(database, "company_employees", {
+      ...employeeRow(employee, "E-1"),
+      legacy_id: "employee:1",
+    }),
+    insert(database, "company_employees", employeeRow(manager, "E-2")),
+    insert(database, "company_employee_lifecycle_revisions", {
+      employee_id: employee,
+      revision: 3,
+      updated_at: 2,
+    }),
+    insert(database, "company_employments", {
+      ...employmentRow(employment, employee, "FULL_TIME", "2024-12-31"),
+      legacy_id: "employment:1",
+      status: "ACTIVE",
+      termination_date: null,
+    }),
+    insert(
+      database,
+      "company_employments",
+      employmentRow(ended, employee, "PART_TIME", "2024-12-31"),
+    ),
+    insert(database, "company_employment_attributes", {
+      id: id("c9"),
+      employment_id: employment,
+      key: "note",
+      value: "Example",
+      position: 0,
+      created_at: 1,
+      updated_at: 2,
+    }),
+    insert(database, "company_organization_units", {
+      id: unit,
+      legacy_id: "unit:1",
+      created_at: 1,
+    }),
+    insert(database, "company_organization_resource_bindings", {
+      organization_unit_id: unit,
+      organization_id: organization,
+      recorded_at: 1,
+    }),
+    insertHead(database, "person", person, {}),
+    insertHead(database, "employee", employee, { personId: person }),
+    insertHead(database, "employment", employment, { employeeId: employee }),
+    insertHead(database, "account-employee-link", id("71"), { employeeId: employee }),
+    insertHead(database, "reporting-relation", id("72"), { employeeId: employee }),
+    insert(database, "company_workforce_resource_bindings", {
+      resource_type: "employee",
+      resource_id: employee,
+      organization_id: organization,
+      employee_id: employee,
+      resource_revision: 1,
+      lifecycle_revision: 3,
+    }),
+    insert(database, "company_account_employee_resource_bindings", {
+      resource_id: id("71"),
+      account_id: account,
+      employee_id: employee,
+      recorded_at: 1,
+    }),
+    insert(database, "company_assignment_resource_bindings", {
+      resource_id: id("73"),
+      organization_id: organization,
+      employee_id: employee,
+      resource_revision: 1,
+      recorded_at: 1,
+    }),
+    insert(database, "company_responsibility_resource_bindings", {
+      resource_id: id("74"),
+      organization_id: organization,
+      employee_id: employee,
+      employment_id: employment,
+      organization_unit_id: unit,
+      responsibility_type: "LEAD",
+      responsibility_id: "lead",
+      authority_scope_id: "scope",
+      resource_revision: 1,
+      recorded_at: 1,
+    }),
+    insert(database, "company_personnel_actions", {
+      id: action,
+      employee_id: employee,
+      kind: "initial_state",
+      event_on: "2025-01-01",
+      recorded_at: 1,
+      source_type: "system",
+      operation_id: operation,
+      payload_fingerprint: "0".repeat(64),
+      summary_json: "{}",
+    }),
+    insert(database, "company_personnel_reporting_bindings", {
+      resource_id: id("72"),
+      employee_id: employee,
+      employment_id: employment,
+      organization_unit_id: unit,
+      assignment_type: "PRIMARY",
+      recorded_by_action_id: action,
+    }),
+    insert(database, "company_organization_change_operations", {
+      id: operation,
+      expected_revision: 0,
+      change_count: 1,
+      applied_count: 1,
+      resulting_revision: 1,
+      status: "COMPLETED",
+      recorded_at: 1,
+    }),
+    insert(database, "company_organization_unit_period_versions", {
+      period_id: period,
+      revision: 1,
+      organization_unit_id: unit,
+      code: "EXAMPLE",
+      official_name: "Example",
+      kind: "DEPARTMENT",
+      starts_on: "2024-01-01",
+      recorded_by_action_id: operation,
+      recorded_at: 1,
+    }),
+    insert(database, "company_organization_assignment_period_versions", {
+      period_id: period,
+      revision: 1,
+      employment_id: employment,
+      employee_id: employee,
+      organization_unit_id: unit,
+      assignment_type: "PRIMARY",
+      manager_employee_id: manager,
+      starts_on: "2024-01-01",
+      recorded_by_action_id: operation,
+      recorded_at: 1,
+    }),
+    insert(database, "company_assignment_period_bindings", {
+      period_id: period,
+      resource_id: id("73"),
+      period_revision: 1,
+      source_revision: 1,
+    }),
+  ]
+}
+
+async function schemaOf(database: D1Database) {
+  const read = await database
+    .prepare(
+      `SELECT type, name, sql FROM sqlite_master
+       WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY type, name`,
+    )
+    .all<{ type: string; name: string; sql: string }>()
+
+  return new Map(read.results.map((object) => [`${object.type} ${object.name}`, object.sql]))
+}
+
+async function rowsOf(database: D1Database) {
+  const tables = [...(await schemaOf(database)).keys()].filter((key) => key.startsWith("table "))
+  const contents = await database.batch(
+    tables.map((key) => database.prepare(`SELECT * FROM "${key.slice("table ".length)}"`)),
+  )
+
+  return new Map(
+    tables.map((key, index) => [
+      key.slice("table ".length),
+      (contents[index]?.results ?? []).map((row) => JSON.stringify(row)).toSorted(),
+    ]),
+  )
+}
+
+/** 移行の前の版の表に行を入れたDB。追記専用のtriggerは、行を入れる間だけ外す。 */
+async function filled() {
+  const database = await createLocalD1Database({ schema: prior })
+  const triggers = [...(await schemaOf(database))].filter(([key]) => key.startsWith("trigger "))
+  await database.batch([
+    database.prepare("PRAGMA defer_foreign_keys = ON"),
+    ...triggers.map(([key]) => database.prepare(`DROP TRIGGER "${key.slice("trigger ".length)}"`)),
+    ...rows(database),
+    ...triggers.map(([, sql]) => database.prepare(sql)),
+  ])
+
+  return database
+}
+
+const rebuilt = [
+  "company_account_employee_resource_bindings",
+  "company_assignment_resource_bindings",
+  "company_employee_lifecycle_revisions",
+  "company_employees",
+  "company_employment_attributes",
+  "company_employments",
+  "company_organization_resource_bindings",
+  "company_organization_units",
+  "company_personnel_reporting_bindings",
+  "company_responsibility_resource_bindings",
+]
+
+test("行のある会社の台帳へ当てても、行、索引、trigger、viewを失わない", async () => {
+  const database = await filled()
+  const schema = await schemaOf(database)
+  const before = await rowsOf(database)
+  for (const table of rebuilt) {
+    expect([table, before.get(table)?.length ?? 0]).not.toEqual([table, 0])
+  }
+
+  await execSql(database, read(target))
+
+  const after = await rowsOf(database)
+  const permissions = "system_iam_role_permissions"
+  expect(
+    after.get(permissions)?.filter((row) => !row.includes("employee:attributes:read")),
+  ).toEqual(before.get(permissions))
+  expect(new Map([...after].filter(([table]) => table !== permissions))).toEqual(
+    new Map([...before].filter(([table]) => table !== permissions)),
+  )
+  expect((await database.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
+
+  const migrated = await schemaOf(database)
+  const added = "index company_active_person_external_account_uniq"
+  const changed = [
+    ...rebuilt
+      .filter((table) => table !== "company_employment_attributes")
+      .map((table) => `table ${table}`),
+    "trigger company_workforce_resource_reference_guard",
+    "trigger company_workforce_resource_void_guard",
+  ]
+  expect([...migrated.keys()].toSorted()).toEqual([...schema.keys(), added].toSorted())
+  for (const [key, sql] of schema) {
+    expect([key, migrated.get(key) !== sql]).toEqual([key, changed.includes(key)])
+  }
+
+  await expect(database.prepare("DELETE FROM company_organization_units").run()).rejects.toThrow(
+    /append only/,
+  )
+  await expect(database.prepare("DELETE FROM company_employees").run()).rejects.toThrow(
+    /FOREIGN KEY/,
+  )
+})
+
+test("写せない行があれば、移行の全体を止めて元のまま残す", async () => {
+  const database = await filled()
+  await database.batch([
+    database.prepare("PRAGMA ignore_check_constraints = ON"),
+    insert(database, "company_employees", employeeRow("has space")),
+    database.prepare("PRAGMA ignore_check_constraints = OFF"),
+  ])
+  const schema = await schemaOf(database)
+  const before = await rowsOf(database)
+
+  await expect(execSql(database, read(target))).rejects.toThrow(/CHECK constraint failed/)
+  expect(await schemaOf(database)).toEqual(schema)
+  expect(await rowsOf(database)).toEqual(before)
+})
+
+test("空白を含まない1から128文字のIDと、4種の雇用形態を受け付ける", async () => {
+  const database = await createLocalD1Database()
+  for (const accepted of ["e", "employee:one", "従業員-1", "x".repeat(128)]) {
+    await insert(database, "company_employees", employeeRow(accepted)).run()
+  }
+  for (const refused of ["", " ", "a b", "a\tb", "a\u3000b", "a\u00a0b", "x".repeat(129)]) {
+    await expect(insert(database, "company_employees", employeeRow(refused)).run()).rejects.toThrow(
+      /CHECK constraint failed/,
+    )
+  }
+
+  const employ = (type: string) =>
+    insert(
+      database,
+      "company_employments",
+      employmentRow(`employment:${type}`, "employee:one", type, "2024-12-31"),
+    ).run()
+  for (const type of ["FULL_TIME", "CONTRACT", "PART_TIME", "CONTRACTOR"]) {
+    await employ(type)
+  }
+  await expect(employ("OTHER")).rejects.toThrow(/CHECK constraint failed/)
+})
+
+test("人物の外部アカウントは、有効なものの中で提供元、場所、識別子の組を一つに限る", async () => {
+  const database = await createLocalD1Database()
+  const external = { personId: person, provider: "chat", subject: "U1" }
+  const add = (accountId: string, attributes: object, state?: string) =>
+    insertHead(database, "person-external-account", accountId, attributes, state).run()
+
+  await add("first", external)
+  await expect(add("same", external)).rejects.toThrow(/UNIQUE/)
+  await add("workspace", { ...external, workspace: "T1" })
+  await expect(add("same-workspace", { ...external, workspace: "T1" })).rejects.toThrow(/UNIQUE/)
+  await add("provider", { ...external, provider: "forum" })
+  await add("void", external, "void")
+})

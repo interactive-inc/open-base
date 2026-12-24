@@ -91,9 +91,7 @@ export class ResolveCompanyGovernanceTaskAdapter {
 
     const candidates = resolved.resolution.candidates.filter(
       (candidate) =>
-        !input.excludedEmployeeIds.has(
-          WorkforceIdValue.restoreOpaque("employee", candidate.employeeId),
-        ),
+        !input.excludedEmployeeIds.has(WorkforceIdValue.restore("employee", candidate.employeeId)),
     )
 
     const after = await new CompanyAuthoritySnapshotGuard(this.c).execute({

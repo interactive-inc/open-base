@@ -169,7 +169,7 @@ export class ReadOrganizationWorkforceSnapshot {
               link === undefined
                 ? null
                 : {
-                    accountId: WorkforceIdValue.restoreOpaque("system_account", link.accountId),
+                    accountId: WorkforceIdValue.restore("system_account", link.accountId),
                     employeeId: employee.id,
                   },
           })

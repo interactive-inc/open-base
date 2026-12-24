@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { expect } from "vitest"
 import { z } from "zod"
 import { Hono } from "hono"
@@ -30,7 +31,7 @@ export async function createCompanyEmployerTestContext(databaseOverride?: D1Data
     .object({
       employeeId: z.string(),
       status: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]),
-      employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+      employmentType: z.enum(EmploymentTypeValue.types),
       officialName: z.string().optional(),
     })
     .parse(JSON.parse(head.attributes_json))

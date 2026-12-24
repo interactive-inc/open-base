@@ -155,6 +155,15 @@ export function registerCompanyRecordTools(server: McpServer) {
     note: workforceNote,
   })
   registerCompanyResource(server, {
+    name: "company_person_external_accounts",
+    path: "/company/person-external-accounts",
+    label: "external accounts of Company people",
+    types: ["person-external-account"],
+    attributes:
+      "personId, provider (lowercase service name), subject (the identifier the provider issues), workspace (nullable, optional), handle (nullable, optional), displayName (nullable, optional), url (nullable, optional)",
+    note: "Requires employee:update. Only one active record may hold the same provider, subject and workspace; void the old one in the same request to replace it.",
+  })
+  registerCompanyResource(server, {
     name: "company_employments",
     path: "/company/employments",
     label: "Company employments",
@@ -167,7 +176,7 @@ export function registerCompanyRecordTools(server: McpServer) {
       include_ended: z.boolean().optional(),
     },
     attributes:
-      "employeeId, status (ACTIVE|ON_LEAVE|TERMINATED), employmentType (FULL_TIME|PART_TIME), contractTerm ({kind:FIXED_TERM,startsOn,endsBefore}|{kind:INDEFINITE,startsOn}|null, optional), employerLegalEntityId (nullable, optional), officialName (optional)",
+      "employeeId, status (ACTIVE|ON_LEAVE|TERMINATED), employmentType (FULL_TIME|CONTRACT|PART_TIME|CONTRACTOR), contractTerm ({kind:FIXED_TERM,startsOn,endsBefore}|{kind:INDEFINITE,startsOn}|null, optional), employerLegalEntityId (nullable, optional), officialName (optional)",
     note: workforceNote,
   })
   registerCompanyResource(server, {
@@ -273,7 +282,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     annotations: toolAnnotations.readOnly,
     input: {
       organization_id: organizationId,
-      employment_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+      employment_id: z.string().regex(/^\S{1,128}$/),
       organization_revision: numericText.optional(),
     },
     request: ({ organization_id, ...query }) => ({
@@ -288,7 +297,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     annotations: toolAnnotations.write,
     input: {
       ...commandHeaders,
-      employmentId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/),
+      employmentId: z.string().regex(/^\S{1,128}$/),
       correctsRevision: z.number().int().positive(),
       startsOn: z.iso.date(),
       reason,

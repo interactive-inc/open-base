@@ -1,3 +1,4 @@
+import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -37,7 +38,7 @@ const schema = z
             newEmployee: z
               .object({
                 hireDate: z.string().refine((value): boolean => CalendarDateValue.isValid(value)),
-                employmentType: z.enum(["FULL_TIME", "PART_TIME"]),
+                employmentType: z.enum(EmploymentTypeValue.types),
               })
               .strict()
               .readonly()

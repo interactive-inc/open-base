@@ -1,3 +1,4 @@
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -37,7 +38,8 @@ async function fixture() {
   let actor: CompanyActorValue | undefined = CompanyActorValue.restore({
     ...f.creator,
     organizationIds: [CompanyOrganizationIdValue.DEFAULT],
-    capabilities: ["company:admin"],
+    capabilities: ["company:read", "company:write"],
+    permissions: COMPANY_PERMISSION_KEYS,
   })
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (c, next) => {
@@ -101,7 +103,7 @@ async function fixture() {
     const asOf = CalendarDateValue.restore(date)
     const found = await new ReadAccountEmployeeLink(f.context).find({
       kind: "by_account",
-      accountId: WorkforceIdValue.restoreOpaque("system_account", person.accountId),
+      accountId: WorkforceIdValue.restore("system_account", person.accountId),
       asOf,
     })
     expect(found).toMatchObject({ ok: true, records: present ? [{ link: person }] : [] })
@@ -122,7 +124,7 @@ async function fixture() {
       present
         ? {
             ...person,
-            accountId: WorkforceIdValue.restoreOpaque("system_account", person.accountId),
+            accountId: WorkforceIdValue.restore("system_account", person.accountId),
           }
         : null,
     )
@@ -208,7 +210,7 @@ describe("Account対応の公開履歴と会社の参照", () => {
     })
     const query = {
       kind: "by_account",
-      accountId: WorkforceIdValue.restoreOpaque("system_account", f.person.accountId),
+      accountId: WorkforceIdValue.restore("system_account", f.person.accountId),
     } satisfies Parameters<typeof before.find>[0]
     expect(await before.find(query)).toMatchObject({ records: [{ link: f.person }] })
     expect(await after.find(query)).toMatchObject({ records: [] })
@@ -376,7 +378,8 @@ describe("Account対応の公開履歴と会社の参照", () => {
         CompanyActorValue.restore({
           ...f.creator,
           organizationIds: ["01900060-0000-7000-8000-12268fccf2cc"],
-          capabilities: ["company:admin"],
+          capabilities: ["company:read", "company:write"],
+          permissions: COMPANY_PERMISSION_KEYS,
         }),
         403,
       ],
