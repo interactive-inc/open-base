@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto"
-import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  globSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { DatabaseSync } from "node:sqlite"
@@ -10,6 +18,7 @@ import {
   extractTables,
   openFinalSchema,
   readSchemaObjects,
+  writeTables,
 } from "./copy-core-contexts"
 import { isCorePackageSpecifier, toCoreSourceSpecifier } from "./core-specifier"
 import { readModuleReferences } from "./module-references"
@@ -82,6 +91,41 @@ describe("contextの写し", () => {
     expect(copyContexts(out, []).removed).toEqual([])
     expect(read("manifest.json")).toBe(again)
     expect(sources()).toContain(`src/${NOTIFICATION}/domain/errors.ts`)
+  })
+
+  test("写す先の中に書いた表のSQLを一覧に足し、写し直しても残し、無くなったSQLは次に書くときに外す", () => {
+    const digest = (text: string) => createHash("sha256").update(text).digest("hex")
+    copyContexts(out, [NOTIFICATION])
+    const before = manifest()
+    expect(before).not.toHaveProperty("tables")
+
+    const first = join(out, "tables/first.sql")
+    expect(writeTables(first, "SELECT 1;\n")).toBe(join(out, "manifest.json"))
+    expect(read("tables/first.sql")).toBe("SELECT 1;\n")
+    expect(manifest()).toEqual({ ...before, tables: { "tables/first.sql": digest("SELECT 1;\n") } })
+
+    const recorded = read("manifest.json")
+    copyContexts(out, [])
+    expect(read("manifest.json")).toBe(recorded)
+
+    expect(() => writeTables(first, "SELECT 2;\n")).toThrow("EEXIST")
+    expect(read("tables/first.sql")).toBe("SELECT 1;\n")
+    expect(read("manifest.json")).toBe(recorded)
+
+    rmSync(first)
+    writeTables(join(out, "tables/second.sql"), "SELECT 2;\n")
+    expect(manifest().tables).toEqual({ "tables/second.sql": digest("SELECT 2;\n") })
+  })
+
+  test("写す先の外に書いた表のSQLは、ほかの用途のmanifest.jsonにも残さない", () => {
+    copyContexts(join(out, "core"), [NOTIFICATION])
+    const recorded = read("core/manifest.json")
+    writeFileSync(join(out, "manifest.json"), '{"name":"other"}\n')
+
+    expect(writeTables(join(out, "added.sql"), "SELECT 1;\n")).toBeNull()
+    expect(existsSync(join(out, "added.sql"))).toBe(true)
+    expect(read("manifest.json")).toBe('{"name":"other"}\n')
+    expect(read("core/manifest.json")).toBe(recorded)
   })
 
   test("写した先で変わったファイルがあれば、残すものも消すものも挙げて、何も書かずに止まる", () => {

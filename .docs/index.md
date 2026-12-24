@@ -66,6 +66,12 @@
 - [[decisions/014-catalog-heads|版を追記する台帳に、記録ごとの最新の版を一行で持つ表を置く]]
 - [[decisions/015-work-records-leave-no-log|業務の記録はログを残さず、見られる人なら誰でも消せるようにする]]
 - [[decisions/016-check-with-if-before-save|保存の前の確認はifで書き、お金と在庫だけを保存と同時に確かめる]]
+- [[decisions/017-cli-manages-accounts-and-employees|CLIはアカウントと従業員の管理だけを持つ]]
+- [[decisions/018-flat-folders-and-no-unused-code|フォルダは種類までにし、使われないコードと型の借用を残さない]]
+- [[decisions/019-no-one-time-migration-or-unused-foundation|一度だけの移行と、使う業務の無い基盤の機能を持たない]]
+- [[decisions/020-export-only-the-purpose|ファイルの目的だけを公開する]]
+- [[decisions/021-personnel-actions-require-connected-records|人事発令は公開履歴へ接続した記録だけを変える]]
+- [[decisions/022-rerun-refused-writes-once|断られた書き込みは入口が一度だけ実行し直す]]
 - [[decisions/023-share-contexts-by-copy|使うcontextだけを写して共有し、入口は利用側が決める]]
 
 ## 機能の候補

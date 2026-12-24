@@ -125,12 +125,15 @@ pnpm run copy:contexts --out ../app/packages/open-base contexts/system/notificat
 coreのmigrationの履歴は、稼働中の別製品のDBに流さない。履歴には使わない業務の表と、途中で作り直した表が混じる。代わりに、使う表の最終の形だけを取り出し、利用側のmigrationの一本として当てる。
 
 ```sh
-pnpm run copy:tables --out ../app/migrations/0012_notification.sql \
+pnpm run copy:tables --out ../app/packages/open-base/tables/notification.sql \
   system_notification_messages system_notification_deliveries system_notification_resource_scopes \
   --existing system_accounts
 ```
 
 - 写したcontextのSQLと表の定義に出る表の名前を並べる。その表、表に付く索引とtrigger、その表を読むviewを、全てのmigrationを流した最終の形で書く。文は `--> statement-breakpoint` で区切る。`--out` のファイルが既にあれば書かずに止まる。
+- `--out` が、先に `copy:contexts` で写した先（`manifest.json` のある所）の中なら、SQLの経路と中身のSHA-256をmanifestの `tables` に残す。写す先の外なら残さず、そのことを知らせる。
+- 利用側のmigrationには、取り出したSQLを中身を変えずに写す。利用側の試験では、取り出したSQLの要約値がmanifestの `tables` と同じことと、migrationの中身が取り出したSQLと同じことを確かめる。SQLと試験の期待を一緒に書き換えても、manifestとの違いで見つかる。
+- 取り出し直すときは、古いSQLを消すか、別の名前で書く。無くなったSQLは、次に `copy:tables` で書くときにmanifestから外れる。`copy:contexts` は `tables` を変えない。
 - 外部キー、trigger、viewが指すほかの表が足りないと、つながる先まで全て挙げて止まる。一緒に渡すか、前に足した表なら `--existing` で渡す。`--existing` の表はSQLに含まない。同じ形の表が、付くtriggerとその表を読むviewまで含めて既にあるときだけ使う。足りないviewは知らせない。
 - 当てる前に、名前の衝突を確かめる。SQLが作る表、索引、trigger、viewの名前を、利用側のD1の `sqlite_master` と照らす。同じ名前の違う表があれば足さない。
 - migrationが入れた行は含まない。行を持つ表を渡すと、コマンドがその名前を挙げる。ロールと権限の初めの行などは、利用側が決めて入れる。

@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, relative, resolve } from "node:path"
 import process from "node:process"
 import { DatabaseSync } from "node:sqlite"
 import { parseArgs } from "node:util"
@@ -26,6 +26,8 @@ const manifestSchema = z.object({
   version: z.string(),
   entries: z.array(z.string()),
   files: z.record(z.string(), z.string()),
+  /** 写す先の中に書いた表のSQL。SQLを書いていない写しには無い。 */
+  tables: z.record(z.string(), z.string()).optional(),
 })
 
 const schemaObjectSchema = z.object({
@@ -81,7 +83,7 @@ function collectSources(entries: ReadonlyArray<string>): ReadonlyMap<string, Buf
  */
 export function copyContexts(out: string, entries: ReadonlyArray<string>) {
   const manifestFile = join(out, "manifest.json")
-  const previous: Pick<Manifest, "entries" | "files"> = existsSync(manifestFile)
+  const previous: Pick<Manifest, "entries" | "files" | "tables"> = existsSync(manifestFile)
     ? manifestSchema.parse(JSON.parse(readFileSync(manifestFile, "utf8")))
     : { entries: [], files: {} }
   const selected = [...new Set(entries.length > 0 ? entries : previous.entries)].sort()
@@ -123,9 +125,51 @@ export function copyContexts(out: string, entries: ReadonlyArray<string>) {
     version: corePackage.version,
     entries: selected,
     files,
+    tables: previous.tables,
   }
   writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`)
   return { copied: sources.size, removed }
+}
+
+/** 書く場所を中に含む写す先と、その一覧。ほかの用途の `manifest.json` は飛ばして、上のフォルダへたどる。 */
+function findCopy(file: string) {
+  for (let directory = dirname(file); ; directory = dirname(directory)) {
+    const candidate = join(directory, "manifest.json")
+    if (existsSync(candidate)) {
+      const parsed = manifestSchema.safeParse(JSON.parse(readFileSync(candidate, "utf8")))
+      if (parsed.success && parsed.data.package === corePackage.name) {
+        return { root: directory, manifest: parsed.data }
+      }
+    }
+    if (directory === dirname(directory)) {
+      return null
+    }
+  }
+}
+
+/**
+ * 表のSQLを書く。適用済みのmigrationを上書きしないように、既にあるファイルには書かない。
+ * 写す先の中に書いたときは中身の要約値を `manifest.json` の `tables` に残し、その場所を返す。外なら残さずに null を返す。
+ */
+export function writeTables(out: string, sql: string): string | null {
+  const file = resolve(out)
+  const copy = findCopy(file)
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, sql, { flag: "wx" })
+  if (copy === null) {
+    return null
+  }
+
+  const digests = { ...copy.manifest.tables, [relative(copy.root, file)]: sha256(Buffer.from(sql)) }
+  const tables = Object.fromEntries(
+    Object.keys(digests)
+      .filter((name) => existsSync(join(copy.root, name)))
+      .sort()
+      .map((name) => [name, digests[name]!]),
+  )
+  const manifestFile = join(copy.root, "manifest.json")
+  writeFileSync(manifestFile, `${JSON.stringify({ ...copy.manifest, tables }, null, 2)}\n`)
+  return manifestFile
 }
 
 /** 全部のmigrationを流した最終の形。 */
@@ -278,14 +322,16 @@ function main(): void {
   }
 
   using schema = openFinalSchema()
-  // 適用済みのmigrationを上書きしないように、既にあるファイルには書かない。
-  writeFileSync(values.out, extractTables(schema, positionals, values.existing), { flag: "wx" })
+  const recorded = writeTables(values.out, extractTables(schema, positionals, values.existing))
   const seeded = positionals.filter(
     (table) => schema.prepare(`SELECT 1 FROM "${table}" LIMIT 1`).get() !== undefined,
   )
   console.log(
     [
       `${positionals.length} 個の表のSQLを書きました`,
+      recorded === null
+        ? "写す先の外なので、中身の要約値は残していません"
+        : `中身の要約値を残しました: ${recorded}`,
       ...seeded.map((table) => `migrationが入れた行はSQLに含みません: ${table}`),
     ].join("\n"),
   )

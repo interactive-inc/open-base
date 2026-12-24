@@ -9,7 +9,7 @@
   - 却下が一つも無い判断の段を、却下で閉じる書き込みをデータベースが断る。候補が必要な承認の数より少ない段だけは、却下が無くても閉じられた。
 - 使うcontextだけを別のリポジトリへ写す道具を加えた（`.docs/decisions/023-share-contexts-by-copy.md`）。手順は `packages/core/README.md` にある。
   - `pnpm run copy:contexts` は、入口とそこからimportで届くファイルをそのまま写し、一覧と中身の要約値を `manifest.json` に書く。写した先で変わったファイルがあれば、上書きせずに止まる。
-  - `pnpm run copy:tables` は、渡した表と、それに付く索引、trigger、viewを、全てのmigrationを流した最終の形から取り出し、既存のD1に足すSQLを書く。足りない表があれば、名前を挙げて止まる。
+  - `pnpm run copy:tables` は、渡した表と、それに付く索引、trigger、viewを、全てのmigrationを流した最終の形から取り出し、既存のD1に足すSQLを書く。足りない表があれば、名前を挙げて止まる。写す先の中に書いたSQLは、中身の要約値を `manifest.json` の `tables` に残す。
   - 写したCoreのコードを、TypeScriptの `lib` が `ES2023` のままでも型検査できる。`company/organization` と `governance/shareholder` は、これまで `ES2024` が要った。
 - Core の `createContext` に、監査の情報（`auditContext`）を持ち、ほかの部品が足りない実行環境を渡すと、監査の情報が落ちていた誤りを直した。組み立てた実行環境へ引き継ぐ。APIとMCPの動きは変わらない。
 - Core の `SystemNotificationRepository` の一覧と件数（`findMany`）、未読数（`countUnreadForAccount`）、まとめて既読（`markAllDeliveriesRead`）に、受信者に今見せてよい範囲を `visibleScopes` で渡せるようにした。異動などで外れた範囲の通知を除き、範囲を付けていない通知は残す。省けばこれまでと同じで、APIとMCPの動きは変わらない。
