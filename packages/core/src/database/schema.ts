@@ -263,8 +263,8 @@ import {
   systemRoleBindings,
 } from "@open-base/core/database/schema/system/authorization/roles"
 import { systemBatchJobs } from "@open-base/core/database/schema/system/delivery/batch-jobs"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import {
-  systemAccounts,
   systemIdentityBindings,
   systemIdentityProfiles,
   systemPasswordCredentials,

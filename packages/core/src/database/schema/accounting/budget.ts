@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { sqliteTable, text, integer, primaryKey, unique, index } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /** 予算の版。下書き、承認を受けた確定、確定していない予算の取消を追記する。取り消した予算には版を足さない。 */
 export const budgetRevisions = sqliteTable(

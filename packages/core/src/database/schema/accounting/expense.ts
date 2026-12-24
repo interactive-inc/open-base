@@ -8,7 +8,7 @@ import {
   index,
   foreignKey,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /**
  * 立て替えた経費の版。下書きの訂正、承認、払い戻しの記録、取消を追記し、承認した版の内容は変えない。

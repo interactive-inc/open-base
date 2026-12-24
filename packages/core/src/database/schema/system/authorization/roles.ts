@@ -8,7 +8,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /** namespaced permissionを束ねるSystem Role。permission vocabulary自体は各contextが所有する。 */
 export const systemIamRoles = sqliteTable(

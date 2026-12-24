@@ -4,7 +4,7 @@ import { AccountEntity } from "@open-base/core/system/identity/domain/entities/a
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
 import { AccountSessionService } from "@open-base/core/system/identity/domain/services/account-session.service"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import { ConnectorStatuses } from "@open-base/core/system/integration/interface/queries/connector-statuses"
 import {
   systemMachineCredentials,

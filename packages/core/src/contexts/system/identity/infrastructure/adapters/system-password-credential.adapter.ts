@@ -5,8 +5,8 @@ import { AccountEntity } from "@open-base/core/system/identity/domain/entities/a
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
 import type { IdentitySubjectValue } from "@open-base/core/system/identity/domain/values/identity-subject.value"
 import { PasswordHashValue } from "@open-base/core/system/identity/domain/values/password-hash.value"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import {
-  systemAccounts,
   systemIdentityBindings,
   systemPasswordCredentials,
 } from "@open-base/core/database/schema/system/identity/system-core"

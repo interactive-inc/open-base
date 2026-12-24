@@ -8,7 +8,7 @@ import {
   unique,
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { systemPrincipals } from "@open-base/core/database/schema/system/identity/system-principal"
 import { systemAttachments } from "@open-base/core/database/schema/system/attachment"

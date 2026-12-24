@@ -1,5 +1,5 @@
 import { sqliteTable, text, integer, primaryKey, unique, foreignKey } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import { systemPrincipals } from "@open-base/core/database/schema/system/identity/system-principal"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 

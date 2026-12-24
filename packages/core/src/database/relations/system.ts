@@ -1,6 +1,6 @@
 import { relations } from "drizzle-orm"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import {
-  systemAccounts,
   systemIdentityBindings,
   systemIdentityProfiles,
   systemPasswordCredentials,

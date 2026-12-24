@@ -5,13 +5,15 @@ import * as roles from "@open-base/core/database/schema/system/authorization/rol
 import * as notifications from "@open-base/core/database/schema/system/notification"
 import * as batchjobs from "@open-base/core/database/schema/system/delivery/batch-jobs"
 import * as audit from "@open-base/core/database/schema/system/audit/audit"
-import * as accounts from "@open-base/core/database/schema/system/identity/system-core"
+import * as accounts from "@open-base/core/database/schema/system/identity/system-account"
+import * as identities from "@open-base/core/database/schema/system/identity/system-core"
 import { describe, expect, test } from "vitest"
 import type { DatabaseSync } from "node:sqlite"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
 
 const systemCoreSchema = {
   ...accounts,
+  ...identities,
   ...accessSetup,
   ...roles,
   ...notifications,

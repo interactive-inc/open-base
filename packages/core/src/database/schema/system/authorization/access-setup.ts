@@ -4,7 +4,7 @@ import {
   systemIamRoles,
   systemRoleBindings,
 } from "@open-base/core/database/schema/system/authorization/roles"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 export const systemAccountInvitations = sqliteTable(
   "system_account_invitations",

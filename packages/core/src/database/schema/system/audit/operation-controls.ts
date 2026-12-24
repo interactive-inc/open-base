@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /**
  * 操作の入口が当てた危険度と統制の記録。追記だけで、実行の前の許可と後の結果、拒否を残す。

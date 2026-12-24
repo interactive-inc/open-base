@@ -2,7 +2,7 @@ import type { SystemAuditEventValue } from "@open-base/core/system/audit/domain/
 import type { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/system-audit-disclosure.value"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /** AccountEntity lifecycle後も残るappend-onlyなsecurity audit envelope。 */
 export const systemAuditEvents = sqliteTable(

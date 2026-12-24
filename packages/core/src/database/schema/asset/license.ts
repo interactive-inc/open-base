@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { sqliteTable, text, integer, primaryKey, unique, index } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /** ソフトウェアの契約の版。登録、変更、終了を追記する。席数は回収していない割当の数を下回らない。 */
 export const licenseRevisions = sqliteTable(

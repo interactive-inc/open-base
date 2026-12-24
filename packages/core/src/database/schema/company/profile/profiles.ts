@@ -1,9 +1,7 @@
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
-import {
-  systemAccounts,
-  systemIdentityBindings,
-} from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
+import { systemIdentityBindings } from "@open-base/core/database/schema/system/identity/system-core"
 import { systemMachineCredentials } from "@open-base/core/database/schema/system/identity/system-principal"
 import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
 

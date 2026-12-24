@@ -13,7 +13,7 @@ import {
   organizationUnitPeriodVersions,
   organizationUnits,
 } from "@open-base/core/database/schema/company/organization/organization"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /**
  * Company が所有する table の Drizzle relations。上流 context の table への関係は、その table を参照できる

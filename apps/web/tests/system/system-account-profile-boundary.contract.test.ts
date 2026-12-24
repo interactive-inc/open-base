@@ -1,5 +1,5 @@
 import { productionSources, sourceText } from "@tests/sources"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import { describe, expect, test } from "vitest"
 import { getTableColumns } from "drizzle-orm"
 

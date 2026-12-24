@@ -8,7 +8,7 @@ import {
   index,
   foreignKey,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import { catalogHeadTable } from "@open-base/core/lib/d1/catalog-head-table"
 
 const revisionColumns = () => ({

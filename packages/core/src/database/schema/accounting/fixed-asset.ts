@@ -8,7 +8,7 @@ import {
   index,
   foreignKey,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /**
  * 固定資産の版。登録の下書きと登録、訂正の申請と訂正、除却と売却の申請と記録、申請の取り下げを追記する。

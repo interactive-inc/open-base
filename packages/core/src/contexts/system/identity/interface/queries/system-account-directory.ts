@@ -1,7 +1,7 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import { eq, sql } from "drizzle-orm"
 
 /** canonical System AccountEntity tableだけを読むD1 repository。 */

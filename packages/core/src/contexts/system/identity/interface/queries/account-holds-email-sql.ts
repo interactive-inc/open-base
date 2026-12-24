@@ -1,7 +1,7 @@
 import { and, isNull, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
+import { systemAccounts as accounts } from "@open-base/core/database/schema/system/identity/system-account"
 import {
-  systemAccounts as accounts,
   systemIdentityBindings as bindings,
   systemIdentityProfiles as profiles,
 } from "@open-base/core/database/schema/system/identity/system-core"

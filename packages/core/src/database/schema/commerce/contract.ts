@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { sqliteTable, text, integer, primaryKey, unique, index } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 export const contractCatalogRevisions = sqliteTable(
   "contract_catalog_revisions",

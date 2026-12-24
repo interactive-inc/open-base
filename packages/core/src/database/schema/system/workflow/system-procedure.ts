@@ -2,7 +2,7 @@ import type { AccountIdValue } from "@open-base/core/system/identity/domain/valu
 import type { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
 import type { ProcedureKeyValue } from "@open-base/core/system/workflow/domain/values/procedure-key.value"
 import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import { systemCases } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { sql } from "drizzle-orm"
 import {

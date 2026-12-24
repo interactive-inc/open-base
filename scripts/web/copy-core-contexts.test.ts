@@ -74,6 +74,13 @@ describe("contextの写し", () => {
     expect(Object.keys(manifest().files)).toEqual(files)
   })
 
+  test("アカウントを指すだけの台帳を写しても、本人確認の表の定義は付いてこない", () => {
+    copyContexts(out, ["contexts/catalog/offering"])
+    expect(sources().filter((file) => file.startsWith("src/database/schema/system/"))).toEqual([
+      "src/database/schema/system/identity/system-account.ts",
+    ])
+  })
+
   test("写し直すと、前に写して今回は要らないファイルだけを消す。入口を省くと同じ入口で写し直す", () => {
     copyContexts(out, [NOTIFICATION, "contexts/system/audit"])
     const before = sources()

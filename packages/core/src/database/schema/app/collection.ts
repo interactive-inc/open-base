@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm/sqlite-core"
 import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 export const collectionEvents = sqliteTable(
   "collection_events",

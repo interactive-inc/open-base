@@ -8,7 +8,7 @@ import {
   index,
   foreignKey,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /**
  * 社内告知の版。下書き、掲載、訂正、取り下げを追記する。掲載した版の対象者と確認の要否は後の版でも変えない。

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { sqliteTable, text, integer, primaryKey, unique, index } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /** 社用車の台帳の版。登録番号は書いたまま持ち、手放していない車両どうしで重ならない。 */
 export const vehicleRevisions = sqliteTable(

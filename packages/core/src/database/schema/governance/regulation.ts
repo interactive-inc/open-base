@@ -9,7 +9,7 @@ import {
   foreignKey,
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 /**
  * 規程と協定の版。下書き、承認を受けた確定、一度も確定していない規程の取消を追記する。確定の版は変えず、改定は
