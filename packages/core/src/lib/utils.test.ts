@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import {
   bytesToBase64Url,
   calendarDate,
+  groupBy,
   omitKeys,
   parentMapHasCycle,
   sameJson,
@@ -21,6 +22,15 @@ test("指定のキーだけを除いて、残したキーの順序と値を保�
 test("除外するキーがなくても別のオブジェクトを返す", () => {
   const record = { id: 1 }
   expect(omitKeys(record, [])).not.toBe(record)
+})
+
+test("キーごとに、初めて現れた順のキーと元の並びを保ってまとめる", () => {
+  const groups = groupBy([3, 1, 4, 1, 6], (value) => value % 2 === 0)
+  expect([...groups]).toEqual([
+    [false, [3, 1, 1]],
+    [true, [4, 6]],
+  ])
+  expect([...groupBy([], () => "none")]).toEqual([])
 })
 
 test("再送の比較は入れ子でもキーの順序を無視し、値と配列の順序を区別する", () => {

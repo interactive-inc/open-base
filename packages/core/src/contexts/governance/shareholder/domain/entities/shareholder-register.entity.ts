@@ -4,6 +4,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@open-base/core/lib/errors"
+import { groupBy } from "@open-base/core/lib/utils"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import type { ShareClassEntity } from "@open-base/core/governance/shareholder/domain/entities/share-class.entity"
 import type { ShareholderEntity } from "@open-base/core/governance/shareholder/domain/entities/shareholder.entity"
@@ -90,7 +91,7 @@ export class ShareholderRegisterEntity {
         ]
       })
 
-    const listed = Map.groupBy(holdings.list(), (holding) => holding.shareholder_id)
+    const listed = groupBy(holdings.list(), (holding) => holding.shareholder_id)
 
     const entries = [...listed].flatMap((entry) => {
       const shareholder =
@@ -190,7 +191,7 @@ export class ShareholderRegisterEntity {
 
   /** 版を記録ごとにまとめ、版の番号の昇順に並べる。 */
   private grouped<T extends Readonly<{ id: string; revision: number }>>(versions: readonly T[]) {
-    return Map.groupBy(
+    return groupBy(
       versions.toSorted((left, right) => left.revision - right.revision),
       (version) => version.id,
     )

@@ -29,6 +29,21 @@ export function sameJson(left: unknown, right: unknown): boolean {
   return JSON.stringify(left, ordered) === JSON.stringify(right, ordered)
 }
 
+/** 元の並びを保って、キーごとにまとめる。 */
+export function groupBy<T, K>(values: readonly T[], keyOf: (value: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>()
+  for (const value of values) {
+    const key = keyOf(value)
+    const group = groups.get(key)
+    if (group === undefined) {
+      groups.set(key, [value])
+    } else {
+      group.push(value)
+    }
+  }
+  return groups
+}
+
 /** 子から親への対応をたどり、どこかで同じ節点に戻るか判定する。 */
 export function parentMapHasCycle<TNode>(parents: ReadonlyMap<TNode, TNode>): boolean {
   const acyclic = new Set<TNode>()

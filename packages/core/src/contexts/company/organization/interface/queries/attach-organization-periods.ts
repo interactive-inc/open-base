@@ -1,3 +1,4 @@
+import { groupBy } from "@open-base/core/lib/utils"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { OrgResponsibilityTypeValue } from "@open-base/core/company/kernel/domain/values/org-responsibility-type.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
@@ -52,8 +53,8 @@ export class AttachOrganizationPeriods {
       throw new InvalidOrganizationPeriodProjectionError()
     }
 
-    const assignmentsByEmployee = Map.groupBy(assignments, (period) => period.employeeId)
-    const responsibilitiesByEmployee = Map.groupBy(responsibilities, (period) => period.employeeId)
+    const assignmentsByEmployee = groupBy(assignments, (period) => period.employeeId)
+    const responsibilitiesByEmployee = groupBy(responsibilities, (period) => period.employeeId)
 
     return props.schedules.map(
       (schedule) =>
