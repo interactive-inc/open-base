@@ -23,7 +23,7 @@ async function setup() {
     )
     .bind(accountId)
     .run()
-  const audited: Array<[string, string, number]> = []
+  const audited: number[] = []
   const designations = new HealthDesignationRepository(
     withRevisionAccess(createContext(db), {
       guards: [],
@@ -31,8 +31,8 @@ async function setup() {
       requestId: "request-1",
       now: new Date("2027-04-10T01:00:00Z"),
       disclose: async () => {},
-      audit: (target, id, revision) => {
-        audited.push([target, id, revision])
+      audit: (change) => {
+        audited.push(change.revision)
         return []
       },
     }),
@@ -99,7 +99,7 @@ test("案、承認を受けた指定、本人の受諾、解除を版で残し�
     ),
   ).toEqual({ id: designationOf().id, revision: 4 })
   expect(await designations.hasOpenFor(designee)).toBe(false)
-  expect(audited.map((entry) => entry[2])).toEqual([1, 2, 3, 4])
+  expect(audited).toEqual([1, 2, 3, 4])
 })
 
 test("同じ冪等キーの再送は、従業員が退職した後も保存済みの版を返す", async () => {

@@ -153,7 +153,12 @@ export class RegulationAcknowledgmentRepository {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
         insert,
-        ...this.c.var.revisions.access.audit("regulation_acknowledgment", input.id, input.revision),
+        ...this.c.var.revisions.access.audit({
+          targetType: "regulation_acknowledgment",
+          targetId: input.id,
+          revision: input.revision,
+          action: "regulation_acknowledgment.record.saved",
+        }),
       ])
 
       return {

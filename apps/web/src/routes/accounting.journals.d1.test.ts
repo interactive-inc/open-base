@@ -870,8 +870,8 @@ test("他のcontextは公開操作で仕訳の下書きを自分のバッチに�
     requestId: crypto.randomUUID(),
     now: new Date(),
     disclose: async () => {},
-    audit: (target: string) => {
-      audits.push(target)
+    audit: (change: { targetType: string }) => {
+      audits.push(change.targetType)
       return []
     },
   }

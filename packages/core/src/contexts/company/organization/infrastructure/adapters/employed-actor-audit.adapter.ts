@@ -1,4 +1,5 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
@@ -14,14 +15,11 @@ export class EmployedActorAuditAdapter {
       permission: string
       guards: readonly D1PreparedStatement[]
     }>,
-  ) {
+  ): Pick<RevisionAccess, "audit" | "disclose"> {
     const append = new SystemAuditWriter(this.c)
 
     return {
-      disclose: async (
-        target: string,
-        records: ReadonlyArray<{ id: string; revision: number }>,
-      ) => {
+      disclose: async (target, records) => {
         const event = SystemAuditEventValue.create(this.c.var.uuid(), {
           actorAccountId: props.accountId,
           action: `${target}.records.read`,
@@ -46,18 +44,18 @@ export class EmployedActorAuditAdapter {
           throw new UnavailableError("disclosure_unavailable", "disclosure_unavailable")
         }
       },
-      audit: (target: string, id: string, revision: number, action = `${target}.record.saved`) => {
+      audit: (change) => {
         const event = SystemAuditEventValue.create(this.c.var.uuid(), {
           actorAccountId: props.accountId,
-          action,
-          targetType: target,
-          targetId: id,
+          action: change.action,
+          targetType: change.targetType,
+          targetId: change.targetId,
           outcome: "succeeded",
           reasonCode: null,
           authorizationJson: JSON.stringify({ permission: props.permission }),
           beforeJson: null,
           afterJson: null,
-          metadataJson: JSON.stringify({ revision, request_id: props.requestId }),
+          metadataJson: JSON.stringify({ revision: change.revision, request_id: props.requestId }),
           occurredAt: props.now,
         })
 

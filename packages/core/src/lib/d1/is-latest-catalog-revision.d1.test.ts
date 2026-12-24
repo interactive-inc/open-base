@@ -66,10 +66,10 @@ async function setup() {
     requestId: "request",
     now: new Date("2027-01-01T00:00:00Z"),
     disclose: async () => {},
-    audit: (_target: string, id: string, revision: number, action = "note.record.saved") => [
+    audit: (change) => [
       db
         .prepare("INSERT INTO audit_events (action, target_id, revision) VALUES (?, ?, ?)")
-        .bind(action, id, revision),
+        .bind(change.action, change.targetId, change.revision),
     ],
   })
   const headed: CatalogStorage = { table: notes, target: "note", head: heads }

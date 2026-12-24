@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
+import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
@@ -64,18 +65,18 @@ export async function requireActiveHealthEmployee(c: Context<HonoEnv>) {
     requestId,
     now,
     disclose: async () => {},
-    audit: (target: string, id: string, revision: number) => {
+    audit: ((change) => {
       const event = SystemAuditEventValue.create(c.var.uuid(), {
         actorAccountId: session.accountId,
-        action: `${target}.record.saved`,
-        targetType: target,
-        targetId: id,
+        action: change.action,
+        targetType: change.targetType,
+        targetId: change.targetId,
         outcome: "succeeded",
         reasonCode: null,
         authorizationJson: JSON.stringify({ basis: "designee_acknowledgment" }),
         beforeJson: null,
         afterJson: null,
-        metadataJson: JSON.stringify({ revision, request_id: requestId }),
+        metadataJson: JSON.stringify({ revision: change.revision, request_id: requestId }),
         occurredAt: now,
       })
       if (event instanceof Error) {
@@ -83,6 +84,6 @@ export async function requireActiveHealthEmployee(c: Context<HonoEnv>) {
       }
       const audit = new SystemAuditWriter(c)
       return audit.prepareAppend(event)
-    },
+    }) satisfies RevisionAccess["audit"],
   }
 }

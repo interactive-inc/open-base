@@ -131,11 +131,12 @@ export class InquiryErasureRepository {
         unchanged,
         insert,
         ...statements,
-        ...this.c.var.revisions.access.audit(
-          "inquiry_erasure",
-          erasure.inquiryId,
-          erasure.target.revision,
-        ),
+        ...this.c.var.revisions.access.audit({
+          targetType: "inquiry_erasure",
+          targetId: erasure.inquiryId,
+          revision: erasure.target.revision,
+          action: "inquiry_erasure.record.saved",
+        }),
       ])
 
       return {

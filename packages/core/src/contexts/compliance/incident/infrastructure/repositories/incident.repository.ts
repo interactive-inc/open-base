@@ -197,11 +197,12 @@ export class IncidentRepository {
         ...this.c.var.revisions.access.guards,
         this.requireRevision(reminder.incidentId, reminder.revision),
         ...notification,
-        ...this.c.var.revisions.access.audit(
-          "incident_reminder",
-          reminder.incidentId,
-          reminder.revision,
-        ),
+        ...this.c.var.revisions.access.audit({
+          targetType: "incident_reminder",
+          targetId: reminder.incidentId,
+          revision: reminder.revision,
+          action: "incident_reminder.record.saved",
+        }),
       ])
 
       return null

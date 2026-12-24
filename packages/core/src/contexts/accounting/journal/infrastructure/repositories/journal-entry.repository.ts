@@ -337,7 +337,12 @@ export class JournalEntryRepository {
       ...this.c.var.revisions.access.guards,
       ...evidence,
       insert,
-      ...this.c.var.revisions.access.audit(storage.target, entry.id, entry.revision),
+      ...this.c.var.revisions.access.audit({
+        targetType: storage.target,
+        targetId: entry.id,
+        revision: entry.revision,
+        action: `${storage.target}.record.saved`,
+      }),
     ]
   }
 

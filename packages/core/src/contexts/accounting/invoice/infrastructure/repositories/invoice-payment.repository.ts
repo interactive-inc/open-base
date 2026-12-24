@@ -133,7 +133,12 @@ export class InvoicePaymentRepository {
     return [
       ...this.c.var.revisions.access.guards,
       insert,
-      ...this.c.var.revisions.access.audit(storage.target, entity.id, entity.revision),
+      ...this.c.var.revisions.access.audit({
+        targetType: storage.target,
+        targetId: entity.id,
+        revision: entity.revision,
+        action: `${storage.target}.record.saved`,
+      }),
     ]
   }
 

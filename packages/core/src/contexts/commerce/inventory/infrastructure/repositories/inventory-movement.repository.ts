@@ -179,7 +179,12 @@ export class InventoryMovementRepository {
           sql`, `,
         )})`,
       ),
-      ...this.c.var.revisions.access.audit(storage.target, command.id, 1),
+      ...this.c.var.revisions.access.audit({
+        targetType: storage.target,
+        targetId: command.id,
+        revision: 1,
+        action: `${storage.target}.record.saved`,
+      }),
     ]
   }
 

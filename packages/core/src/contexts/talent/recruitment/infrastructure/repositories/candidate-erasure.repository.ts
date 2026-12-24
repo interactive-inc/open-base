@@ -216,11 +216,12 @@ export class CandidateErasureRepository {
         unchanged,
         insert,
         remove,
-        ...this.c.var.revisions.access.audit(
-          "recruitment_erasure",
-          erasure.version.candidate_id,
-          1,
-        ),
+        ...this.c.var.revisions.access.audit({
+          targetType: "recruitment_erasure",
+          targetId: erasure.version.candidate_id,
+          revision: 1,
+          action: "recruitment_erasure.record.saved",
+        }),
       ])
 
       return {

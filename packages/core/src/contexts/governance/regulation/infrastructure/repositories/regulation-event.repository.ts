@@ -167,11 +167,12 @@ export class RegulationEventRepository {
         unchanged,
         insert,
         ...notification,
-        ...this.c.var.revisions.access.audit(
-          "regulation_event",
-          event.regulation_id,
-          event.revision,
-        ),
+        ...this.c.var.revisions.access.audit({
+          targetType: "regulation_event",
+          targetId: event.regulation_id,
+          revision: event.revision,
+          action: "regulation_event.record.saved",
+        }),
       ])
 
       return event

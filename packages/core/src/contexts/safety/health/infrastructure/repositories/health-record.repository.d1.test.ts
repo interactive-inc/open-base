@@ -51,8 +51,8 @@ async function setup(keys = keysOf(1)) {
     disclose: async (target: string) => {
       audited.push(target)
     },
-    audit: (target: string) => {
-      audited.push(target)
+    audit: (change) => {
+      audited.push(change.targetType)
       return []
     },
   })

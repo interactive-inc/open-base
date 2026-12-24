@@ -239,7 +239,12 @@ export class RevisionStore implements RevisionPort {
     const audit =
       destination.target === null
         ? []
-        : this.access.audit(destination.target, input.command.id, revision)
+        : this.access.audit({
+            targetType: destination.target,
+            targetId: input.command.id,
+            revision,
+            action: `${destination.target}.record.saved`,
+          })
 
     const columns = [
       destination.table.recordId,
@@ -388,12 +393,12 @@ export class RevisionStore implements RevisionPort {
         ...(input.trailing ?? []),
         ...(destination.target === null
           ? []
-          : this.access.audit(
-              destination.target,
-              input.id,
-              expected,
-              `${destination.target}.record.deleted`,
-            )),
+          : this.access.audit({
+              targetType: destination.target,
+              targetId: input.id,
+              revision: expected,
+              action: `${destination.target}.record.deleted`,
+            })),
       ])
 
       return { id: input.id, deleted_revisions: results[head.length]?.results[0]?.revisions ?? 0 }

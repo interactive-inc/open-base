@@ -10,11 +10,11 @@ export type RevisionAccess = Readonly<{
     target: string,
     records: ReadonlyArray<{ id: string; revision: number }>,
   ) => Promise<void>
-  /** 版の記録と同じバッチで流す監査の文。`action` を省くと版の保存（`<target>.record.saved`）として残す。 */
+  /**
+   * 変更を監査に残す文を返す。書き込みを組み立てるときだけ呼び、返した文を書き込みと同じバッチに並べる。読み取りでは
+   * 呼ばない。`action` は `<対象の種類>.record.saved` のような操作の名前で、呼ぶ側が必ず決める。
+   */
   audit: (
-    target: string,
-    id: string,
-    revision: number,
-    action?: string,
+    props: Readonly<{ targetType: string; targetId: string; revision: number; action: string }>,
   ) => ReadonlyArray<D1PreparedStatement>
 }>

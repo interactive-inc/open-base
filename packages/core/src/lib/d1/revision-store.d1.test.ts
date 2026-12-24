@@ -46,10 +46,10 @@ async function setup() {
     requestId: "request",
     now: new Date("2027-01-01T00:00:00Z"),
     disclose: async () => {},
-    audit: (_target: string, id: string, revision: number, action = "note.record.saved") => [
+    audit: (change) => [
       db
         .prepare("INSERT INTO audit_events (action, target_id, revision) VALUES (?, ?, ?)")
-        .bind(action, id, revision),
+        .bind(change.action, change.targetId, change.revision),
     ],
   })
   const write = async (id: string, revision: number, snapshot: Record<string, unknown>) =>
@@ -81,6 +81,32 @@ test("最新の版を前提に全ての版を消し、同じバッチで監査�
   expect(await audits()).toEqual([{ action: "note.record.deleted", target_id: id, revision: 2 }])
   expectFailure(await revisions.delete(storage, input), NotFoundError, "catalog_record_not_found")
   expect(await audits()).toHaveLength(1)
+})
+
+test("保存の監査に、対象、版、操作の名前を渡す。読み取りでは監査の文を求めない", async () => {
+  const { db, revisions, storage } = await setup()
+  const changes: unknown[] = []
+  const observed = new RevisionStore(db, {
+    ...revisions.access,
+    audit: (change) => {
+      changes.push(change)
+      return revisions.access.audit(change)
+    },
+  })
+  const id = crypto.randomUUID()
+  await observed.save(storage, {
+    command: { id, expected_revision: 0 },
+    key: crypto.randomUUID(),
+  })
+  await observed.load(notes, { id, key: "other", compare: "latest" })
+  await observed.read(
+    { ...storage, predicate: () => sql`0` },
+    { history: false, offset: 0, limit: 1 },
+  )
+  await observed.snapshot(notes, { id, revision: 1 }, (value) => value)
+  expect(changes).toEqual([
+    { targetType: "note", targetId: id, revision: 1, action: "note.record.saved" },
+  ])
 })
 
 test("監査の対象を持たない台帳は、保存も削除も監査に残さない", async () => {
