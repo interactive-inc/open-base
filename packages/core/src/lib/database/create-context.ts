@@ -1,3 +1,4 @@
+import type { D1Connection } from "@open-base/core/lib/d1/d1-connection"
 import { RevisionStore } from "@open-base/core/lib/d1/revision-store"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
@@ -27,9 +28,9 @@ function hasExecutionContext(source: Source): source is Context {
  * 組み立てるときも、入口が決めた監査の情報は落とさない。
  */
 export function createContext(source: Source, now?: () => Date): Context
-export function createContext(db: D1Database, now?: () => Date): Context
+export function createContext(db: D1Connection, now?: () => Date): Context
 export function createContext(
-  source: Source | D1Database,
+  source: Source | D1Connection,
   now: () => Date = () => new Date(),
 ): Context {
   const request: Source = "env" in source ? source : { env: { DB: source } }
@@ -40,7 +41,8 @@ export function createContext(
   return {
     env: request.env,
     var: {
-      database: drizzle(db),
+      // Drizzleの型は束縛の全体を求めるが、使うのは prepare と batch だけなので、ここだけで型を合わせる。
+      database: drizzle(db as D1Database),
       revisions: new RevisionStore(db),
       wallTime: () => Date.now(),
       uuid: () => crypto.randomUUID(),

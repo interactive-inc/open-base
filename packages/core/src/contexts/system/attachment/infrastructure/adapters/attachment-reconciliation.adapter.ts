@@ -1,3 +1,4 @@
+import type { D1Connection } from "@open-base/core/lib/d1/d1-connection"
 import { ATTACHMENT_RECONCILIATION_RECIPIENT_PERMISSIONS } from "@open-base/core/system/attachment/permissions"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
@@ -9,7 +10,7 @@ import { z } from "zod"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 
 type OperationOptions = Readonly<{
-  env: Readonly<{ DB: D1Database; ATTACHMENTS?: R2Bucket }>
+  env: Readonly<{ DB: D1Connection; ATTACHMENTS?: R2Bucket }>
   clock: () => Date
 }>
 

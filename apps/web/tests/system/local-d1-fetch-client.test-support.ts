@@ -65,9 +65,10 @@ function statement(db, input) {
 export default {
   async fetch(request, env) {
     const command = await request.json()
-    const db = env[command.binding]
-    if (db === undefined) return Response.json({ ok: false, error: { name: "Error", message: "unknown local D1 binding" } })
+    const bound = env[command.binding]
+    if (bound === undefined) return Response.json({ ok: false, error: { name: "Error", message: "unknown local D1 binding" } })
     try {
+      const db = command.session === undefined ? bound : bound.withSession(command.session)
       let value
       switch (command.op) {
         case "all":
@@ -126,7 +127,7 @@ type Command =
  * SQLの実行はworkerd上のD1が行うため、D1のbind・batch・制約・triggerの挙動は変わらない。
  */
 export function createLocalD1FetchClient(runtime: Miniflare, binding: string): D1Database {
-  const send = async (command: Command): Promise<unknown> => {
+  const send = async (command: Command, session?: string): Promise<unknown> => {
     const pending = reportPending(binding, command)
     try {
       // NodeのHTTP接続を再利用する。失敗した書き込みは再送しない。
@@ -140,7 +141,7 @@ export function createLocalD1FetchClient(runtime: Miniflare, binding: string): D
           },
         )
         req.on("error", reject)
-        req.end(JSON.stringify({ binding, ...command, ...encodeCommand(command) }))
+        req.end(JSON.stringify({ binding, session, ...command, ...encodeCommand(command) }))
       }).catch((cause: unknown) => {
         throw new Error("local D1 request could not reach workerd", { cause })
       })) as { ok: true; value: unknown } | { ok: false; error: SerializedD1Failure }
@@ -153,27 +154,36 @@ export function createLocalD1FetchClient(runtime: Miniflare, binding: string): D
     }
   }
 
-  const createStatement = (input: StatementInput): D1PreparedStatement => {
+  const createStatement = (input: StatementInput, session?: string): D1PreparedStatement => {
     const statement = {
-      bind: (...values: unknown[]) => createStatement({ sql: input.sql, params: values }),
-      first: (column?: string) => send({ op: "first", statement: input, column }),
-      all: () => send({ op: "all", statement: input }),
-      run: () => send({ op: "run", statement: input }),
-      raw: (options?: { columnNames?: boolean }) => send({ op: "raw", statement: input, options }),
+      bind: (...values: unknown[]) => createStatement({ sql: input.sql, params: values }, session),
+      first: (column?: string) => send({ op: "first", statement: input, column }, session),
+      all: () => send({ op: "all", statement: input }, session),
+      run: () => send({ op: "run", statement: input }, session),
+      raw: (options?: { columnNames?: boolean }) =>
+        send({ op: "raw", statement: input, options }, session),
       [STATEMENT]: input,
     }
     return statement as unknown as D1PreparedStatement
   }
 
-  const database = {
-    prepare: (sql: string) => createStatement({ sql, params: [] }),
+  const connect = (session?: string) => ({
+    prepare: (sql: string) => createStatement({ sql, params: [] }, session),
     batch: (statements: ReadonlyArray<D1PreparedStatement>) =>
-      send({ op: "batch", statements: statements.map(statementInput) }),
+      send({ op: "batch", statements: statements.map(statementInput) }, session),
+  })
+
+  const database = {
+    ...connect(),
     exec: (sql: string) => send({ op: "exec", sql }),
     dump: () => Promise.reject(new Error("dump is not supported by the local D1 test client")),
-    withSession: () => {
-      throw new Error("withSession is not supported by the local D1 test client")
-    },
+    // workerdの中では要求ごとに新しいsessionを作るので、要求をまたぐbookmarkは返せない。
+    withSession: (constraint = "first-unconstrained") => ({
+      ...connect(constraint),
+      getBookmark: () => {
+        throw new Error("getBookmark is not supported by the local D1 test client")
+      },
+    }),
   }
   return database as unknown as D1Database
 }

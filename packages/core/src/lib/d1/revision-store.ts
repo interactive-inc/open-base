@@ -1,3 +1,4 @@
+import type { D1Connection } from "@open-base/core/lib/d1/d1-connection"
 import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm"
@@ -18,7 +19,7 @@ type CatalogPredicate = (search: string) => SQL
 /** 台帳の版を扱う。照合条件と監査は主体ごとのインスタンスに閉じ込める。 */
 export class RevisionStore implements RevisionPort {
   constructor(
-    private readonly db: D1Database,
+    private readonly db: D1Connection,
     private readonly actor?: RevisionAccess,
   ) {}
 

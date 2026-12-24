@@ -1,5 +1,6 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
+import type { D1Connection } from "@open-base/core/lib/d1/d1-connection"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-machine-credential.repository"
@@ -296,7 +297,7 @@ describe("System machine access token", () => {
   })
 
   /** 認証が credential を読んだ後、確定の batch の直前に別の更新を差し込む D1。 */
-  function interleavedDatabase(database: D1Database, interleave: () => Promise<unknown>) {
+  function interleavedDatabase(database: D1Connection, interleave: () => Promise<unknown>) {
     let interleaved = false
     return new Proxy(database, {
       get(target, property) {

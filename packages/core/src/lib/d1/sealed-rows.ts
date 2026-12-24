@@ -1,3 +1,4 @@
+import type { D1Connection } from "@open-base/core/lib/d1/d1-connection"
 import { getTableName, sql } from "drizzle-orm"
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
 import type { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
@@ -34,7 +35,7 @@ type ResealResult = Readonly<{
 /** 封筒を持つ行。鍵を替えるときに、元の鍵を使う行を数え、今の鍵で暗号化し直す。 */
 export class SealedRows {
   constructor(
-    private readonly db: D1Database,
+    private readonly db: D1Connection,
     private readonly targets: ReadonlyArray<Target>,
   ) {
     Object.freeze(this)

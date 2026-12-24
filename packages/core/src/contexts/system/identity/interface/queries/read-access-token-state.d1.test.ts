@@ -43,7 +43,7 @@ describe("ReadAccessTokenState", () => {
   test("D1と注入されたDrizzle driverで同じ主体と来歴を復元する", async () => {
     const fixture = await createFixture()
     const c = createContext(fixture.context.env.DB)
-    for (const database of [c.var.database, drizzle(fixture.context.env.DB)]) {
+    for (const database of [c.var.database, drizzle(fixture.database)]) {
       const state = await new ReadAccessTokenState({
         env: c.env,
         var: { ...c.var, database },

@@ -1,5 +1,6 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { SystemStepUpGrantRepository } from "@open-base/core/system/identity/infrastructure/repositories/system-step-up-grant.repository"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import {
@@ -8,11 +9,11 @@ import {
 } from "@/api/http/system/errors"
 import { requestControls } from "@/lib/request-controls"
 
-type StepUpContext = Readonly<{
-  req: { header(name: string): string | undefined }
-  var: { userId?: AccountIdValue["value"]; now(): Date }
-  env: { DB: D1Database }
-}>
+type StepUpContext = SystemD1Context &
+  Readonly<{
+    req: { header(name: string): string | undefined }
+    var: { userId?: AccountIdValue["value"]; now(): Date }
+  }>
 
 /**
  * 現在のAccountへ束縛した短命な再認証grantを検証し、一度だけ使う。本文の内容で再認証の要否が

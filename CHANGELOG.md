@@ -12,6 +12,7 @@
   - `pnpm run copy:tables` は、渡した表と、それに付く索引、trigger、viewを、全てのmigrationを流した最終の形から取り出し、既存のD1に足すSQLを書く。足りない表があれば、名前を挙げて止まる。写す先の中に書いたSQLは、中身の要約値を `manifest.json` の `tables` に残す。
   - 写したCoreのコードを、TypeScriptの `lib` が `ES2023` のままでも型検査できる。`company/organization` と `governance/shareholder` は、これまで `ES2024` が要った。
 - 互換性のない変更。Core の `systemAccounts`（表 `system_accounts` の定義）を、`database/schema/system/identity/system-core` から `database/schema/system/identity/system-account` へ移した。アカウントを外部キーで指すだけの業務を写しても、パスワードやセッションの表の定義が付いてこない。表とデータは変わらず、migration は無い。
+- Core の `createContext`、`Context` の `env.DB`、`toD1Statement` などに、D1の束縛の代わりに `withSession` が返すsessionを渡せるようにした。型を、使う操作の `prepare` と `batch` だけの `D1Connection`（`lib/d1/d1-connection`）に狭めた。`c.env.DB` から `exec` や `withSession` を呼んでいた利用側は、自分の束縛から呼ぶ。
 - Core の `createContext` に、監査の情報（`auditContext`）を持ち、ほかの部品が足りない実行環境を渡すと、監査の情報が落ちていた誤りを直した。組み立てた実行環境へ引き継ぐ。APIとMCPの動きは変わらない。
 - Core の `SystemNotificationRepository` の一覧と件数（`findMany`）、未読数（`countUnreadForAccount`）、まとめて既読（`markAllDeliveriesRead`）に、受信者に今見せてよい範囲を `visibleScopes` で渡せるようにした。異動などで外れた範囲の通知を除き、範囲を付けていない通知は残す。省けばこれまでと同じで、APIとMCPの動きは変わらない。
 - 紐付かない添付の掃除（`POST /api/system/attachments/purge-unlinked`、MCPの `attachments_purge_unlinked`、定期の起動）で、消せない添付が一つあると、後ろの添付が残り続けた誤りを直した。
