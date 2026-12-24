@@ -128,6 +128,21 @@ describe("contextの写し", () => {
     expect(read("core/manifest.json")).toBe(recorded)
   })
 
+  test("写しの一覧が壊れていれば、写す先の外とみなさずに止まり、JSONでないほかの用途のmanifest.jsonは飛ばす", () => {
+    copyContexts(join(out, "core"), [NOTIFICATION])
+    const recorded = read("core/manifest.json")
+    for (const broken of [`<<<<<<< ours\n${recorded}`, recorded.replace('"files"', '"copied"')]) {
+      writeFileSync(join(out, "core/manifest.json"), broken)
+      expect(() => writeTables(join(out, "core/tables/first.sql"), "SELECT 1;\n")).toThrow(
+        join(out, "core/manifest.json"),
+      )
+      expect(existsSync(join(out, "core/tables"))).toBe(false)
+    }
+
+    writeFileSync(join(out, "manifest.json"), "// comment\n{}\n")
+    expect(writeTables(join(out, "added.sql"), "SELECT 1;\n")).toBeNull()
+  })
+
   test("写した先で変わったファイルがあれば、残すものも消すものも挙げて、何も書かずに止まる", () => {
     copyContexts(out, [NOTIFICATION, "contexts/system/audit"])
     const before = read("manifest.json")

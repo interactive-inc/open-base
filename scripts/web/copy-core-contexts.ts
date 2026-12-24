@@ -131,14 +131,20 @@ export function copyContexts(out: string, entries: ReadonlyArray<string>) {
   return { copied: sources.size, removed }
 }
 
-/** 書く場所を中に含む写す先と、その一覧。ほかの用途の `manifest.json` は飛ばして、上のフォルダへたどる。 */
+/**
+ * 書く場所を中に含む写す先と、その一覧。ほかの用途の `manifest.json` は飛ばして、上のフォルダへたどる。
+ * 写しの一覧が壊れているときは、写す先の外と取り違えないように止まる。
+ */
 function findCopy(file: string) {
+  const copied = new RegExp(`"package"\\s*:\\s*"${corePackage.name}"`)
   for (let directory = dirname(file); ; directory = dirname(directory)) {
     const candidate = join(directory, "manifest.json")
-    if (existsSync(candidate)) {
-      const parsed = manifestSchema.safeParse(JSON.parse(readFileSync(candidate, "utf8")))
-      if (parsed.success && parsed.data.package === corePackage.name) {
-        return { root: directory, manifest: parsed.data }
+    const text = existsSync(candidate) ? readFileSync(candidate, "utf8") : ""
+    if (copied.test(text)) {
+      try {
+        return { root: directory, manifest: manifestSchema.parse(JSON.parse(text)) }
+      } catch (cause) {
+        throw new Error(`写しの一覧を読めないため、何も書かずに止めました: ${candidate}`, { cause })
       }
     }
     if (directory === dirname(directory)) {
