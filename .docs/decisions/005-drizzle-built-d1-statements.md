@@ -7,7 +7,7 @@
 ## 判断
 
 - 新しく書くSQLと、触れたSQLは、Drizzleのschemaの表と列から組む。固定の形は `QueryBuilder`、JSONの式や相関する副問い合わせは `sql` の断片で書く。
-- 組んだ問い合わせは `toD1Statement` でD1の文に変え、これまでどおり `db.batch` に並べる。所有者の間の受け渡しはD1の文のまま変えない。Drizzleのバッチにも並べる文だけは、組み立てのまま `lib/database/batch-statement` の `BatchStatement` で返し、D1のバッチに並べる側が `toD1Statement` で変える。今は会社の台帳と通知がこの形で返す。
+- 組んだ問い合わせは `toD1Statement` でD1の文に変え、これまでどおり `db.batch` に並べる。所有者の間の受け渡しはD1の文のまま変えない。Drizzleのバッチにも並べる文だけは、組み立てのまま `lib/database/batch-statement` の `BatchStatement` で返し、D1のバッチに並べる側が `toD1Statement` で変える。今は通知がこの形で返す。
 - D1の結果はDrizzleの写像を通らない。`select` のキーは列の別名にならないので、結果の行は表の列名で読む。
 - 値は必ず束縛する。表と列の名前は `sql.identifier` か schema の表と列から作り、外から来た文字列を `sql.raw` に渡さない。
 - 同じ形の問い合わせが三つ以上の業務に現れたら、`lib/d1` の部品にまとめる。部品は表を引数で受け取り、schemaに依存しない。
