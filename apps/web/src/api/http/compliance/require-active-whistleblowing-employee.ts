@@ -5,8 +5,7 @@ import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/inte
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
+import { PrepareChangeAudit } from "@open-base/core/system/audit/interface/operations/prepare-change-audit"
 
 /**
  * 権限を求めない在籍の従業員の主体。窓口の案内を読むときと、指定された本人が自分を指す指定を受諾するときに使う。
@@ -57,6 +56,7 @@ export async function requireActiveWhistleblowingEmployee(c: Context<HonoEnv>) {
     throw new HTTPException(403, { message: "authorization_changed" })
   }
   const requestId = c.var.auditContext.requestId
+  const changeAudit = new PrepareChangeAudit(c)
   return {
     db: database,
     guards: [...assertions, companyGuard],
@@ -65,25 +65,13 @@ export async function requireActiveWhistleblowingEmployee(c: Context<HonoEnv>) {
     requestId,
     now,
     disclose: async () => {},
-    audit: ((change) => {
-      const event = SystemAuditEventValue.create(c.var.uuid(), {
+    audit: ((change) =>
+      changeAudit.execute({
         actorAccountId: session.accountId,
-        action: change.action,
-        targetType: change.targetType,
-        targetId: change.targetId,
-        outcome: "succeeded",
-        reasonCode: null,
-        authorizationJson: JSON.stringify({ basis: "designee_acknowledgment" }),
-        beforeJson: null,
-        afterJson: null,
-        metadataJson: JSON.stringify({ revision: change.revision, request_id: requestId }),
+        authorization: { basis: "designee_acknowledgment" },
+        change,
+        request: { request_id: requestId },
         occurredAt: now,
-      })
-      if (event instanceof Error) {
-        throw new HTTPException(503, { message: "audit_unavailable" })
-      }
-      const audit = new SystemAuditWriter(c)
-      return audit.prepareAppend(event)
-    }) satisfies RevisionAccess["audit"],
+      })) satisfies RevisionAccess["audit"],
   }
 }

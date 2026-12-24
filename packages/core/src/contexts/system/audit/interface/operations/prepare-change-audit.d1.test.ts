@@ -1,0 +1,76 @@
+import { expect, test } from "vitest"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import { UnavailableError } from "@open-base/core/lib/errors"
+import { PrepareChangeAudit } from "@open-base/core/system/audit/interface/operations/prepare-change-audit"
+import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+
+type Change = Parameters<PrepareChangeAudit["execute"]>[0]["change"]
+
+async function save(change: Change) {
+  const database = await createLocalD1Database()
+  await database.batch([
+    ...new PrepareChangeAudit(createContext(database)).execute({
+      actorAccountId: "account",
+      authorization: { permission: "example:write" },
+      change,
+      request: { requestId: "request" },
+      occurredAt: new Date("2027-01-01T00:00:00Z"),
+    }),
+  ])
+
+  return database
+    .prepare(
+      `SELECT actor_account_id, action, target_type, target_id, outcome, authorization_json,
+              before_json, after_json, metadata_json, occurred_at
+       FROM system_audit_events`,
+    )
+    .first()
+}
+
+const change = {
+  targetType: "example",
+  targetId: "record",
+  revision: 2,
+  action: "example.record.saved",
+}
+const saved = {
+  actor_account_id: "account",
+  action: "example.record.saved",
+  target_type: "example",
+  target_id: "record",
+  outcome: "succeeded",
+  authorization_json: '{"permission":"example:write"}',
+  occurred_at: Date.parse("2027-01-01T00:00:00Z"),
+}
+
+test("渡された前後と補足を、版と要求の情報と一緒に残す", async () => {
+  expect(
+    await save({
+      ...change,
+      before: { status: "active" },
+      after: { status: "leave" },
+      metadata: { reason: "Confirmed" },
+    }),
+  ).toEqual({
+    ...saved,
+    before_json: '{"status":"active"}',
+    after_json: '{"status":"leave"}',
+    metadata_json: '{"reason":"Confirmed","requestId":"request","revision":2}',
+  })
+})
+
+test("前後と補足を省いた変更は、対象、版、要求の情報だけを残す", async () => {
+  expect(await save({ ...change, targetId: null })).toEqual({
+    ...saved,
+    target_id: null,
+    before_json: null,
+    after_json: null,
+    metadata_json: '{"requestId":"request","revision":2}',
+  })
+})
+
+test("監査に残せない値を渡されたら、文を作らずに止める", async () => {
+  await expect(save({ ...change, metadata: { value: 1n } })).rejects.toBeInstanceOf(
+    UnavailableError,
+  )
+})

@@ -80,7 +80,7 @@ wranglerはDBごとに一つの `migrations_dir` しか読まない。アプリ�
 - domainの値、schema、純粋な関数はそのまま呼べる。
 - Application と Infrastructure は `@open-base/core/lib/database/execution-context` の `Context` を共有し、再定義しない。Infrastructure は `constructor(private readonly c: Context)` だけを使う。Application で追加の依存を受け取る場合だけ、同じファイルに非公開の `type Deps` を定義し、第2引数を `private readonly deps: Deps` にする。
 - 共通の技術部品はリクエスト開始時に `c.var` に用意し、同じ実行環境を渡す。台帳の操作には認可済みの主体と監査を設定した `c.var.revisions` を使う。設定する項目は `lib/d1/revision-access` の `RevisionAccess` で、`withRevisionAccess` に渡す。
-- 監査をどの表に残すかは、`audit` を渡す側が決める。業務は、対象の種類とID、版、操作の名前を一つのまとまりで渡し、返された文を書き込みと同じバッチに並べる。`audit` は書き込みのときだけ呼ばれるので、変更と一緒に確定したいほかの文も返してよい。監査を残さない台帳（`target` が `null`）からは呼ばれない。
+- 監査をどの表に残すかは、`audit` を渡す側が決める。業務は、対象の種類とID、版、操作の名前を一つのまとまりで渡し、返された文を書き込みと同じバッチに並べる。変更の前後（`before`、`after`）と補足（`metadata`）は、業務が要るときだけ渡す。渡されたものは必ず残す。Systemの監査に残すなら、`system/audit` の `PrepareChangeAudit` が文にする。`audit` は書き込みのときだけ呼ばれるので、変更と一緒に確定したいほかの文も返してよい。監査を残さない台帳（`target` が `null`）からは呼ばれない。
 - 権限と在籍は、入口が先に確かめ、同じ条件を `guards` の文でも渡す。`guards` は読み書きと同じバッチに並び、条件が外れるとバッチごと止まる。D1の誤りは文しか持たないので、止める文は `SELECT CASE WHEN <条件> THEN 1 ELSE json_extract('{}', '<理由>') END` の形にし、理由の名前を誤りの文に残す。`batchGuard` の文は業務の検査と同じ誤り（`malformed JSON`）になり、理由を読めないので、利用側が作る `guards` には使わない。Coreが返す照合の文には、会社の資格の照合（`CompanyAuthoritySnapshotGuard`）のように理由の名前を持たないものがある。`c.var.revisions` の操作は、`guards` が止めた誤りをそのまま投げる。自分でバッチを組む Repository は、返す失敗の `cause` に残すことがある。利用側は、この二か所から理由を読む処理を一つ持つ。
 - `createContext` には、Workerの束縛（`env.DB`）か、`withSession` が返すsessionを渡す。Coreが使う操作は `prepare` と `batch` だけにしてある（`lib/d1/d1-connection` の `D1Connection`）。利用側の問い合わせがsessionを使うなら、同じsessionを渡す。別の接続で書いた変更は、そのsessionの次の読み取りに見えないことがある。
 - 別のcontextへは各contextの `interface` が公開する操作を使う。
