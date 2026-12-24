@@ -156,14 +156,17 @@ test("差戻しを直している下書きは、前の承認も、前の評価�
   const f = await reviewFixture()
   const access = new ReviewAccessAdapter(f.context(1))
   await f.change(0, { operation: "submit_goals", expected_revision: 1, reason: "提出" })
-  const returned = await f.change(1, {
-    operation: "decide",
-    action: "return",
-    target: await f.target(),
-    expected_revision: 2,
-    reason: "達成条件の修正",
-  })
+  const decision = {
+      operation: "decide" as const,
+      action: "return" as const,
+      target: await f.target(),
+      expected_revision: 2,
+      reason: "達成条件の修正",
+    },
+    key = crypto.randomUUID()
+  const returned = await f.change(1, decision, key)
   expect(returned.status).toBe("goals_returned")
+  expect(await f.change(1, decision, key)).toEqual(returned)
   expect(await access.read(f.context(1), returned)).toHaveProperty("guards")
   const draft = await f.change(0, {
     operation: "revise_goals",
@@ -173,6 +176,7 @@ test("差戻しを直している下書きは、前の承認も、前の評価�
   })
   expect(draft).toMatchObject({ status: "draft", approval: null })
   await expectRejected(access.read(f.context(1), draft), "review_not_visible")
+  await expectRejected(f.change(1, decision, key), "sheet_not_found")
   expect(await access.read(f.context(0), draft)).toHaveProperty("guards")
   expect(
     await f.database

@@ -8,4 +8,4 @@
 
 ## 再送
 
-同じ冪等キーの再送は前の結果（シートの中身）を返すので、返す前に呼んだ人が今もそのシートを読めるかを `ReviewAccessAdapter.revealReplay` で確かめ、読めなければ `404 sheet_not_found` で答える。前に送ったときに読めても、閲覧の権限、在籍、判断の資格、委任を失った後の再送には中身を渡さない。シートの作成、目標と自己評価の保存、提出、判断、取消のどの再送も同じで、保存の途中で別の要求が先に書いた場合の再送も含む。確かめた文は前の結果を返すのと同じバッチで流す。試験は `application/change-review-sheet.test.ts`、`infrastructure/adapters/review-access.adapter.test.ts` と `apps/web/tests/talent/review-authorization.integration.d1.test.ts`。
+同じ冪等キーの再送は前の結果（シートの中身）を返すので、返す前に呼んだ人が今もそのシートを読めるかを `ReviewAccessAdapter.revealReplay` で確かめ、読めなければ `404 sheet_not_found` で答える。前に送ったときに読めても、閲覧の権限、在籍、判断の資格、委任を失った後の再送には中身を渡さない。差し戻した評価者の再送も、本人が目標を直し始めた後は、下書きを読めないので同じく404になる。シートの作成、目標と自己評価の保存、提出、判断、取消のどの再送も同じで、保存の途中で別の要求が先に書いた場合の再送も含む。確かめた文は前の結果を返すのと同じバッチで流す。試験は `application/change-review-sheet.test.ts`、`infrastructure/adapters/review-access.adapter.test.ts` と `apps/web/tests/talent/review-authorization.integration.d1.test.ts`。
