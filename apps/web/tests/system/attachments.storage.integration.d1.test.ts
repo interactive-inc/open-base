@@ -174,20 +174,24 @@ test("同じ保存先への再書き込みと競合は元の暗号文を上書�
 test("保全提案が参照した添付は掃除しない", async () => {
   const now = new Date()
   const context = await createAttachmentContext(new SystemAttachmentTestBucket())
-  const attachment = await new StoreAttachment(context, {
-    writer: new StoreEncryptedAttachmentAdapter(context),
-  }).execute({
-    storage: context,
-    ownerAccountId,
-    fileName: "original.pdf",
-    contentType: "application/pdf",
-    content: receiptBytes(),
-    now,
-  })
-  if (attachment instanceof Error) {
-    throw attachment
+  const store = async () => {
+    const stored = await new StoreAttachment(context, {
+      writer: new StoreEncryptedAttachmentAdapter(context),
+    }).execute({
+      storage: context,
+      ownerAccountId,
+      fileName: "original.pdf",
+      contentType: "application/pdf",
+      content: receiptBytes(),
+      now,
+    })
+    if (stored instanceof Error) {
+      throw stored
+    }
+    return stored
   }
-  const recordId = crypto.randomUUID()
+  const attachment = await store()
+  const unreferenced = await store()
   for (const accountId of [ownerAccountId, "95968d87-d176-408a-95b6-f974400b253b"]) {
     await context.env.DB.prepare(
       "INSERT INTO system_accounts(id,status,created_at,updated_at) VALUES (?1,'active',0,0)",
@@ -221,56 +225,63 @@ test("保全提案が参照した添付は掃除しない", async () => {
     ...context,
     startGuards: [],
   })
-  const started = await new StartSystemProcedure(context, { writer }).execute({
-    seriesId: crypto.randomUUID(),
-    version: 1,
-    procedureKey: "record-preservation",
-    procedureRevision: 1,
-    body: {
+  // 添付を指さない提案があっても、ほかの添付の掃除は止めない。
+  for (const reference of [{ attachmentId: attachment.id }, {}]) {
+    const recordId = crypto.randomUUID()
+    const started = await new StartSystemProcedure(context, { writer }).execute({
+      seriesId: crypto.randomUUID(),
       version: 1,
-      operation: "system.record.preserve",
-      recordId,
-      attachmentId: attachment.id,
-    },
-    createdByAccountId: new AccountIdValue({ value: ownerAccountId }).value,
-    supersedesProposalId: null,
-    createdAt: now,
-    subject: {
-      context: "system",
-      kind: "record-preservation",
-      id: recordId,
-      version: "1",
-    },
-    firstTask: {
-      key: "review",
-      requiredApprovals: 1,
-      openedAt: now,
-      dueAt: null,
-      excludedAccountIds: [new AccountIdValue({ value: ownerAccountId }).value],
-      candidates: [
-        {
-          accountId: new AccountIdValue({ value: "95968d87-d176-408a-95b6-f974400b253b" }).value,
-          source: "primary",
-          evidenceContext: "sample-source",
-          evidenceKind: "qualification",
-          evidenceId: "preservation-reviewer",
-          evidenceVersion: "1",
-          eligibilityDigest: new ProposalDigestValue({ value: "a".repeat(64) }).value,
-          eligibleFrom: null,
-          resolvedAt: now,
-        },
-      ],
-    },
-  })
-  if (started instanceof Error) {
-    throw started
+      procedureKey: "record-preservation",
+      procedureRevision: 1,
+      body: {
+        version: 1,
+        operation: "system.record.preserve",
+        recordId,
+        ...reference,
+      },
+      createdByAccountId: new AccountIdValue({ value: ownerAccountId }).value,
+      supersedesProposalId: null,
+      createdAt: now,
+      subject: {
+        context: "system",
+        kind: "record-preservation",
+        id: recordId,
+        version: "1",
+      },
+      firstTask: {
+        key: "review",
+        requiredApprovals: 1,
+        openedAt: now,
+        dueAt: null,
+        excludedAccountIds: [new AccountIdValue({ value: ownerAccountId }).value],
+        candidates: [
+          {
+            accountId: new AccountIdValue({ value: "95968d87-d176-408a-95b6-f974400b253b" }).value,
+            source: "primary",
+            evidenceContext: "sample-source",
+            evidenceKind: "qualification",
+            evidenceId: "preservation-reviewer",
+            evidenceVersion: "1",
+            eligibilityDigest: new ProposalDigestValue({ value: "a".repeat(64) }).value,
+            eligibleFrom: null,
+            resolvedAt: now,
+          },
+        ],
+      },
+    })
+    if (started instanceof Error) {
+      throw started
+    }
   }
   const stale = await new AttachmentAdapter(context).listStaleUnlinked(threshold, 100, later)
   if (stale instanceof Error) {
     throw stale
   }
-  expect(stale.map((item) => item.id)).not.toContain(attachment.id)
+  expect(stale.map((item) => item.id)).toEqual([unreferenced.id])
   expect(
     await new AttachmentAdapter(context).claimUnlinkedPurge(attachment.id, threshold, later),
   ).toBeNull()
+  expect(
+    await new AttachmentAdapter(context).claimUnlinkedPurge(unreferenced.id, threshold, later),
+  ).toMatchObject({ id: unreferenced.id, status: "erased" })
 })

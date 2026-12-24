@@ -192,16 +192,19 @@ export class AttachmentAdapter {
     }
   }
 
-  /** 判断済みの案件も証跡として残るため、状態にかかわらず保全提案の本文を自動削除しない。 */
+  /**
+   * 判断済みの案件も証跡として残るため、状態にかかわらず保全提案の本文を自動削除しない。
+   * 走査は並べ替えのために候補を全て調べるので、提案は候補ごとに読まず、指す添付の一覧を一度だけ作って照らす。
+   */
   private unreferencedByPreservationProposal() {
-    return sql`NOT EXISTS (
-      SELECT 1 FROM system_proposals proposal
+    return sql`${systemAttachments.id} NOT IN (
+      SELECT json_extract(proposal.body_json, '$.attachmentId') FROM system_proposals proposal
       JOIN system_proposal_cases association ON association.proposal_id = proposal.id
       JOIN system_cases workflow_case ON workflow_case.id = association.case_id
       WHERE workflow_case.subject_context = 'system'
         AND workflow_case.subject_kind = 'record-preservation'
         AND json_extract(proposal.body_json, '$.operation') = 'system.record.preserve'
-        AND json_extract(proposal.body_json, '$.attachmentId') = ${systemAttachments.id}
+        AND json_extract(proposal.body_json, '$.attachmentId') IS NOT NULL
     )`
   }
 
