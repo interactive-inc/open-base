@@ -24,6 +24,8 @@ export const personnelActions = sqliteTable(
     correctsActionId: text("corrects_action_id"),
     operationId: text("operation_id").notNull().unique(),
     payloadFingerprint: text("payload_fingerprint").notNull(),
+    /** 発令した人が指定した内容。この列を足す前の発令と、入力の無い発令は null。 */
+    input: text("input"),
     summaryJson: text("summary_json").notNull(),
   },
   (table) => [
@@ -57,6 +59,10 @@ export const personnelActions = sqliteTable(
     check(
       "company_personnel_actions_correction_target",
       sql`${table.correctsActionId} IS NULL OR ${table.correctsActionId} != ${table.id}`,
+    ),
+    check(
+      "company_personnel_actions_input",
+      sql`${table.input} IS NULL OR json_valid(${table.input})`,
     ),
   ],
 )

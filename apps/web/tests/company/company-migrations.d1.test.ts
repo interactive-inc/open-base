@@ -5,13 +5,17 @@ import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directo
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 
-const target = "0082_company_open_identifiers.sql"
+const identifiers = "0082_company_open_identifiers.sql"
+const input = "0083_personnel_action_input.sql"
 const read = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
-const prior = readdirSync(CORE_MIGRATIONS_DIRECTORY)
-  .filter((name) => name.endsWith(".sql") && name < target)
-  .sort()
-  .map(read)
-  .join("\n")
+
+/** 指定した移行より前の全部の移行。 */
+const priorTo = (target: string) =>
+  readdirSync(CORE_MIGRATIONS_DIRECTORY)
+    .filter((name) => name.endsWith(".sql") && name < target)
+    .sort()
+    .map(read)
+    .join("\n")
 
 const organization = "ad4f6cb1-774b-43ae-950f-80e9bc67c66d"
 const id = (suffix: string) => `0f0e0d0c-0b0a-4908-8706-${suffix.padStart(12, "0")}`
@@ -253,9 +257,9 @@ async function rowsOf(database: D1Database) {
   )
 }
 
-/** 移行の前の版の表に行を入れたDB。追記専用のtriggerは、行を入れる間だけ外す。 */
-async function filled() {
-  const database = await createLocalD1Database({ schema: prior })
+/** 指定した移行を当てる前の表に行を入れたDB。追記専用のtriggerは、行を入れる間だけ外す。 */
+async function filled(target: string) {
+  const database = await createLocalD1Database({ schema: priorTo(target) })
   const triggers = [...(await schemaOf(database))].filter(([key]) => key.startsWith("trigger "))
   await database.batch([
     database.prepare("PRAGMA defer_foreign_keys = ON"),
@@ -281,14 +285,14 @@ const rebuilt = [
 ]
 
 test("行のある会社の台帳へ当てても、行、索引、trigger、viewを失わない", async () => {
-  const database = await filled()
+  const database = await filled(identifiers)
   const schema = await schemaOf(database)
   const before = await rowsOf(database)
   for (const table of rebuilt) {
     expect([table, before.get(table)?.length ?? 0]).not.toEqual([table, 0])
   }
 
-  await execSql(database, read(target))
+  await execSql(database, read(identifiers))
 
   const after = await rowsOf(database)
   const permissions = "system_iam_role_permissions"
@@ -323,7 +327,7 @@ test("行のある会社の台帳へ当てても、行、索引、trigger、view
 })
 
 test("写せない行があれば、移行の全体を止めて元のまま残す", async () => {
-  const database = await filled()
+  const database = await filled(identifiers)
   await database.batch([
     database.prepare("PRAGMA ignore_check_constraints = ON"),
     insert(database, "company_employees", employeeRow("has space")),
@@ -332,9 +336,51 @@ test("写せない行があれば、移行の全体を止めて元のまま残�
   const schema = await schemaOf(database)
   const before = await rowsOf(database)
 
-  await expect(execSql(database, read(target))).rejects.toThrow(/CHECK constraint failed/)
+  await expect(execSql(database, read(identifiers))).rejects.toThrow(/CHECK constraint failed/)
   expect(await schemaOf(database)).toEqual(schema)
   expect(await rowsOf(database)).toEqual(before)
+})
+
+test("発令の内容の列を足しても、行、索引、trigger、viewを失わず、過去の発令は空のままにする", async () => {
+  const database = await filled(input)
+  const schema = await schemaOf(database)
+  const before = await rowsOf(database)
+  const actions = "company_personnel_actions"
+  expect(before.get(actions)).toHaveLength(1)
+
+  await execSql(database, read(input))
+
+  const after = await rowsOf(database)
+  const parse = (row: string): object => JSON.parse(row)
+  expect(after.get(actions)?.map(parse)).toEqual(
+    before.get(actions)?.map((row) => ({ ...parse(row), input: null })),
+  )
+  expect(new Map([...after].filter(([table]) => table !== actions))).toEqual(
+    new Map([...before].filter(([table]) => table !== actions)),
+  )
+  expect((await database.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
+
+  const migrated = await schemaOf(database)
+  expect([...migrated.keys()]).toEqual([...schema.keys()])
+  for (const [key, sql] of schema) {
+    expect([key, migrated.get(key) !== sql]).toEqual([key, key === `table ${actions}`])
+  }
+
+  const add = (actionId: string, content: string | null) =>
+    insert(database, actions, {
+      id: id(actionId),
+      employee_id: employee,
+      kind: "initial_state",
+      event_on: "2025-01-01",
+      recorded_at: 1,
+      source_type: "system",
+      operation_id: id(actionId),
+      payload_fingerprint: "0".repeat(64),
+      input: content,
+      summary_json: "{}",
+    }).run()
+  await add("f3", '{"kind":"initial_state"}')
+  await expect(add("f4", "not json")).rejects.toThrow(/CHECK constraint failed/)
 })
 
 test("空白を含まない1から128文字のIDと、4種の雇用形態を受け付ける", async () => {

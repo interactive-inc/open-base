@@ -97,13 +97,15 @@ export const lifecycleChanges = Object.freeze({
       correctsActionId: string | null
       operationId: string
       payloadFingerprint: string
+      /** 発令した人が指定した内容。会社の変更から起こした発令は、変更の台帳が内容を持つので null。 */
+      input: string | null
       summaryJson: string
     }>,
   ): SQL {
     return sql`INSERT INTO company_personnel_actions
         (id, employee_id, kind, event_on, recorded_at, recorded_by_account_id, requested_by_employee_id,
-         source_type, source_application_id, corrects_action_id, operation_id, payload_fingerprint, summary_json)
-        VALUES (${input.actionId}, ${input.employeeId}, ${input.kind}, ${input.eventOn}, ${input.recordedAt}, ${input.recordedByAccountId}, ${input.requestedByEmployeeId}, ${input.sourceType}, ${input.sourceApplicationId}, ${input.correctsActionId}, ${input.operationId}, ${input.payloadFingerprint}, ${input.summaryJson})`
+         source_type, source_application_id, corrects_action_id, operation_id, payload_fingerprint, input, summary_json)
+        VALUES (${input.actionId}, ${input.employeeId}, ${input.kind}, ${input.eventOn}, ${input.recordedAt}, ${input.recordedByAccountId}, ${input.requestedByEmployeeId}, ${input.sourceType}, ${input.sourceApplicationId}, ${input.correctsActionId}, ${input.operationId}, ${input.payloadFingerprint}, ${input.input}, ${input.summaryJson})`
   },
 
   appendEmployeeStatus(

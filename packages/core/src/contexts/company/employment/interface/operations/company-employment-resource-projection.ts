@@ -299,6 +299,7 @@ export class CompanyEmploymentResourceProjection {
             correctsActionId: null,
             operationId: `resource:${props.fingerprint}:${props.change.resources.indexOf(props.resource)}`,
             payloadFingerprint: props.fingerprint,
+            input: null,
             summaryJson: summary.toString(),
           }),
         ),

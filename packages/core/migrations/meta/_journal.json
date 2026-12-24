@@ -575,6 +575,13 @@
       "when": 1700000081000,
       "tag": "0082_company_open_identifiers",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "6",
+      "when": 1700000082000,
+      "tag": "0083_personnel_action_input",
+      "breakpoints": true
     }
   ]
 }

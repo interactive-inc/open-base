@@ -199,7 +199,16 @@ async function openAs(props: Actor) {
     }
   }
 
-  return { ...api, written, bodyOf, send }
+  /** 発令に残した、発令した人が指定した内容。 */
+  const declared = async (actionId: string | undefined) =>
+    JSON.parse(
+      (await api.db
+        .prepare("SELECT input FROM company_personnel_actions WHERE id = ?")
+        .bind(actionId)
+        .first<string>("input")) ?? "null",
+    )
+
+  return { ...api, written, bodyOf, send, declared }
 }
 
 afterEach(() => {
@@ -217,12 +226,14 @@ describe("人事発令を直接確定する権限", () => {
     let latest: string | undefined
     for (const action of actions) {
       const correction = action.kind === "corrected" ? { correctsActionId: latest } : {}
-      const confirmed = await f.send(await f.bodyOf({ ...action, ...correction }))
+      const requested = { ...action, ...correction }
+      const confirmed = await f.send(await f.bodyOf(requested))
       expect({ kind: action.kind, status: confirmed.status }).toEqual({
         kind: action.kind,
         status: 201,
       })
       latest = confirmed.body.id
+      expect(await f.declared(confirmed.body.id)).toEqual(requested)
     }
     expect((await f.written()).actions).toBe(before.actions + actions.length)
   })

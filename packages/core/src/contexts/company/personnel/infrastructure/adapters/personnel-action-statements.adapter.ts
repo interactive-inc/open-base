@@ -67,7 +67,8 @@ export class PersonnelActionStatementsAdapter {
 
     const after = this.currentProjection(props.projection.schedule, props.businessDate)
 
-    const sourceAction = new PersonnelActionInputValue({ action: props.command.input }).effective
+    const input = new PersonnelActionInputValue({ action: props.command.input })
+    const sourceAction = input.effective
 
     if (this.c.var.auditContext === undefined) {
       return new CompanyUnexpectedError("人事発令の確定に失敗しました", {
@@ -187,6 +188,7 @@ export class PersonnelActionStatementsAdapter {
           correctsActionId: props.action.correctsActionId,
           operationId: props.action.operationId,
           payloadFingerprint: props.action.payloadFingerprint,
+          input: new PersonnelRecordJsonValue({ record: input.declared }).text,
           summaryJson: new PersonnelRecordJsonValue({ record: props.action.summary }).text,
         }),
       ),
