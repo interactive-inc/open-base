@@ -80,6 +80,13 @@ export default function authOptions({
           throw APIError.from("NOT_FOUND", disabled)
         }
         if (requiresCurrentSession(ctx.path)) {
+          // この前処理はBearerをセッションへ変える処理より先に動く。Bearerを許すと、ここで確かめる本人と
+          // 本体が操作する本人がずれ、Bearerだけの要求は失効も直前のサインインも確かめずに通る。
+          const authorization =
+            ctx.request?.headers.get("authorization") ?? ctx.headers?.get("authorization")
+          if (authorization?.toLowerCase().startsWith("bearer ")) {
+            throw APIError.from("UNAUTHORIZED", browserSessionRequired)
+          }
           const state = await getSessionFromCtx(ctx)
           if (state !== null) {
             const version =
@@ -281,6 +288,10 @@ const userVerificationRequired = {
 const freshSignInRequired = {
   code: "FRESH_SIGN_IN_REQUIRED",
   message: "sign in again before approving",
+}
+const browserSessionRequired = {
+  code: "BROWSER_SESSION_REQUIRED",
+  message: "sign in with a browser",
 }
 const disabled = { code: "SIGN_IN_METHOD_DISABLED", message: "not found" }
 
