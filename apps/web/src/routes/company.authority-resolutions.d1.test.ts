@@ -190,7 +190,7 @@ describe("Company authority resolution HTTP", () => {
     })
 
     // ローカルD1は外部キーを止められず表を消せないため、System Accountの読取だけを失敗させる。
-    requestDatabase = withUnavailableTable(database, "system_accounts")
+    requestDatabase = withUnavailableTable(database, "system_active_accounts")
     const unavailable = await client.company["authority-resolutions"].$post({
       header: { "x-company-organization-id": organizationId },
       json: {

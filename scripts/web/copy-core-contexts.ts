@@ -245,7 +245,7 @@ function readReferencedTables(
 
 /**
  * 渡した表と、その表に付く索引とtrigger、その表を読むviewを作るSQL。
- * 指しているほかの表が、渡した表にも `existing`（写す先に既にある表）にも無ければ、足りない表を全て挙げて止まる。
+ * 指しているほかの表が、渡した表にも `existing`（写す先に既にある表とview）にも無ければ、足りない表を全て挙げて止まる。
  */
 export function extractTables(
   schema: DatabaseSync,
@@ -258,6 +258,18 @@ export function extractTables(
       .filter((object) => object.type === "table" || object.type === "view")
       .map((object) => [object.name, object]),
   )
+  // 写す先に既にあるviewは、読む表が元と違ってよいので、列だけを持つ表として扱い、その先へたどらない。
+  for (const view of existing.map((name) => relations.get(name))) {
+    if (view?.type === "view") {
+      const columns = schema.prepare("SELECT name FROM pragma_table_info(?)").all(view.name)
+      const names = columns.map((column) => String(column.name)).join(", ")
+      relations.set(view.name, {
+        ...view,
+        type: "table",
+        sql: `CREATE TABLE ${view.name} (${names})`,
+      })
+    }
+  }
   const unknown = [...tables, ...existing].filter((name) => relations.get(name)?.type !== "table")
   if (unknown.length > 0 || tables.length === 0) {
     throw new Error(["最終の形にある表の名前を指定してください", ...unknown].join("\n"))

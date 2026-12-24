@@ -202,17 +202,18 @@ describe("表の取り出し", () => {
     readSchemaObjects(schema).filter((object) => tables.includes(object.table))
 
   test("渡した表と、表に付く索引とtriggerだけを、最終の形のまま出す", () => {
-    const tables = [...notification, "system_accounts"]
-    const objects = apply(extractTables(schema, tables))
+    const objects = apply(extractTables(schema, notification, ["system_accounts"]))
 
-    expect(objects).toEqual(attached(tables))
+    expect(objects).toEqual(attached(notification))
     expect(new Set(objects.map((object) => object.type))).toEqual(
       new Set(["table", "index", "trigger"]),
     )
   })
 
   test("足りない表は、別名と取り違えずに、つながる先まで全て挙げて止まる", () => {
-    expect(() => extractTables(schema, notification)).toThrow(/渡してください\nsystem_accounts$/)
+    expect(() => extractTables(schema, notification)).toThrow(
+      /渡してください\nsystem_accounts\nsystem_connectors\nsystem_principals$/,
+    )
 
     let missing: string[] = []
     try {
@@ -226,32 +227,57 @@ describe("表の取り出し", () => {
     expect(missing).not.toContain("account")
 
     const tables = ["system_decision_tasks", ...missing]
-    expect(apply(extractTables(schema, tables))).toEqual(attached(tables))
+    expect(apply(extractTables(schema, tables))).toEqual(
+      attached([...tables, "system_active_accounts"]),
+    )
   })
 
   test("写す先に既にある表は、SQLに含めずに参照先として認める", () => {
-    const sql = extractTables(schema, notification, ["system_accounts"])
+    const accounts = ["system_accounts", "system_principals", "system_connectors"]
+    const sql = extractTables(schema, notification, accounts)
     expect(sql).not.toContain("CREATE TABLE system_accounts")
 
     using database = new DatabaseSync(":memory:")
-    executeSql(database, extractTables(schema, ["system_accounts"]), "existing")
+    executeSql(database, extractTables(schema, accounts), "existing")
     executeSql(database, sql, "added")
     expect(
       readSchemaObjects(database)
         .map((object) => object.name)
         .sort(),
     ).toEqual(
-      attached([...notification, "system_accounts"])
+      attached([...notification, ...accounts, "system_active_accounts"])
         .map((object) => object.name)
         .sort(),
+    )
+  })
+
+  test("写す先に既にあるviewは、元が読む表を求めずに参照先として認める", () => {
+    const tables = ["system_decision_tasks", "system_human_attestations"]
+    const missing = (existing: string[]) => {
+      try {
+        extractTables(schema, tables, existing)
+        return []
+      } catch (cause) {
+        return String(cause).split("\n").slice(1)
+      }
+    }
+    expect(missing([])).toContain("system_principals")
+
+    const existing = ["system_accounts", "system_active_accounts"]
+    expect(missing(existing)).toContain("system_cases")
+    expect(missing(existing)).not.toContain("system_principals")
+    expect(extractTables(schema, [...tables, ...missing(existing)], existing)).not.toContain(
+      "CREATE VIEW system_active_accounts",
     )
   })
 
   test("渡した表を読むviewも出し、viewが読むほかの表も求める", () => {
     expect(() => extractTables(schema, ["project_records"])).toThrow("project_revisions")
 
-    const tables = ["project_records", "project_revisions", "company_employees", "system_accounts"]
-    expect(apply(extractTables(schema, tables))).toEqual(attached([...tables, "project_current"]))
+    const tables = ["project_records", "project_revisions", "company_employees"]
+    expect(apply(extractTables(schema, tables, ["system_accounts"]))).toEqual(
+      attached([...tables, "project_current"]),
+    )
   })
 
   test("最終の形に無い名前とviewの名前は受け付けない", () => {

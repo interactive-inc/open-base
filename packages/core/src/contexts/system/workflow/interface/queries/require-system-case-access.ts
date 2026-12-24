@@ -49,11 +49,10 @@ SELECT json_array(workflow_case.id,workflow_case.status,workflow_case.updated_at
     SELECT * FROM system_decision_task_candidates WHERE case_id=${v.caseId} ORDER BY task_key,round,candidate_account_id)),
   (SELECT count(*) FROM system_decision_task_exclusions WHERE case_id=${v.caseId}),
   (SELECT count(*) FROM system_human_attestations WHERE case_id=${v.caseId}),
-  (SELECT json_group_array(json_array(id,status,token_version,closed_at,updated_at,principal_id,kind,revision)) FROM (
-    SELECT account.*,principal.id AS principal_id,principal.kind,principal.revision
-    FROM system_accounts account LEFT JOIN system_principals principal ON principal.account_id=account.id
-    WHERE account.id IN (SELECT candidate_account_id FROM system_decision_task_candidates WHERE case_id=${v.caseId})
-      OR account.id=workflow_case.created_by_account_id ORDER BY account.id)),
+  (SELECT json_group_array(json_array(account_id,kind,created_at)) FROM (
+    SELECT * FROM system_active_accounts
+    WHERE account_id IN (SELECT candidate_account_id FROM system_decision_task_candidates WHERE case_id=${v.caseId})
+      OR account_id=workflow_case.created_by_account_id ORDER BY account_id)),
   (SELECT json_group_array(json_array(id,revoked_at,starts_at,ends_at,
     starts_at<=(SELECT at FROM evaluation) AND (SELECT at FROM evaluation)<ends_at
       AND (revoked_at IS NULL OR (SELECT at FROM evaluation)<revoked_at),procedure_key)) FROM (

@@ -64,9 +64,9 @@ test.each(["case", "task", "candidate-account", "candidate-principal", "delegati
         : kind === "task"
           ? "UPDATE system_decision_tasks SET outcome='cancelled',closed_at=101 WHERE case_id='4f1c2d3e-5a6b-4c7d-8e9f-0a1b2c3d4e5f'"
           : kind === "candidate-account"
-            ? "UPDATE system_accounts SET token_version=1 WHERE id='3be7ad5e-7f88-4192-b7ec-350f2f090d8d'"
+            ? "UPDATE system_accounts SET status='suspended',token_version=token_version+1 WHERE id='3be7ad5e-7f88-4192-b7ec-350f2f090d8d'"
             : kind === "candidate-principal"
-              ? "UPDATE system_principals SET revision=2,updated_at=101 WHERE id='3be7ad5e-7f88-4192-b7ec-350f2f090d8d'"
+              ? "UPDATE system_principals SET kind='agent',revision=2,updated_at=101 WHERE id='3be7ad5e-7f88-4192-b7ec-350f2f090d8d'"
               : "UPDATE system_delegations SET revoked_at=101 WHERE id='5a2b3c4d-6e7f-4a8b-9c0d-1e2f3a4b5c6d'"
     await execSql(f.db, sql)
     expect(await f.db.batch([guard(at)]).catch((error: unknown) => error)).toBeInstanceOf(Error)
