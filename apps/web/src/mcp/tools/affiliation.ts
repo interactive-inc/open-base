@@ -24,7 +24,7 @@ const page = {
 export function registerAffiliationTools(server: McpServer) {
   server.tool(
     "external_affiliation_records",
-    "List affiliations of people outside your company: which external organization and optional department a person belonged to, with an optional title and a period (start date included, end date excluded) and how it ended (left, transferred to the next affiliation, or unknown). Filter by person, organization or department; search matches the title. Reads record the affiliation IDs and revisions in the audit.",
+    "List affiliations of people outside your company: which external organization and optional department a person belonged to, with an optional title and a period (start date included, end date excluded; a null start date means it is not known) and how it ended (left, transferred to the next affiliation, or unknown). Filter by person, organization or department; search matches the title. Reads record the affiliation IDs and revisions in the audit.",
     {
       ...page,
       search: z.string().trim().min(1).max(200).optional(),
@@ -37,7 +37,7 @@ export function registerAffiliationTools(server: McpServer) {
   )
   server.tool(
     "external_affiliation_save",
-    "Record or correct an affiliation only with explicit user intent. Expected revision 0 records it. Concurrent posts are allowed, but the same person, organization and department cannot overlap in time. A department must exist in that organization for the whole period. Person, organization and department never change: record a transfer by adding the next affiliation first, then ending this one on the day the next starts with ending transferred. Void a mistaken affiliation instead of deleting it. Retry with the same body and key.",
+    "Record or correct an affiliation only with explicit user intent. Expected revision 0 records it. Concurrent posts are allowed, but the same person, organization and department cannot overlap in time. Set starts_on to null when the start date is not known instead of guessing one; such an affiliation counts as having no beginning when overlaps are checked and cannot be a transfer target. A department must exist in that organization for the whole period, so an affiliation with a department needs a start date. Person, organization and department never change: record a transfer by adding the next affiliation first, then ending this one on the day the next starts with ending transferred. Void a mistaken affiliation instead of deleting it. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: affiliationInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

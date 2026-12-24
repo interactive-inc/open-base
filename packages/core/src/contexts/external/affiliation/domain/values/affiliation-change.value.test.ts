@@ -3,6 +3,7 @@ import { AffiliationChangeValue } from "@open-base/core/external/affiliation/dom
 import { AffiliationRoleChangeValue } from "@open-base/core/external/affiliation/domain/values/affiliation-role-change.value"
 import {
   affiliationOf,
+  departmentId,
   roleOf,
 } from "@open-base/core/external/affiliation/test/affiliation.test-support"
 
@@ -20,6 +21,22 @@ test("所属の終了日と終わり方は一緒に記録し、終了日は開�
   expect(valid(affiliationOf({ ending: { type: "left" } }))).toBe(false)
   expect(valid(affiliationOf({ ends_on: "2027-10-01", ending: { type: "left" } }))).toBe(true)
   expect(valid(affiliationOf({ ends_on: "2027-04-01", ending: { type: "unknown" } }))).toBe(false)
+})
+
+test("開始日は分からなければ null にでき、部署を指す所属では要る", () => {
+  expect(new AffiliationChangeValue(affiliationOf({ starts_on: null })).starts_on).toBeNull()
+  expect(
+    valid(affiliationOf({ starts_on: null, ends_on: "2027-10-01", ending: { type: "left" } })),
+  ).toBe(true)
+  // 終了日と終わり方を一緒に記録する決まりは、開始日が無くても同じ。
+  expect(valid(affiliationOf({ starts_on: null, ends_on: "2027-10-01" }))).toBe(false)
+  expect(valid(affiliationOf({ starts_on: null, department_id: departmentId }))).toBe(false)
+  expect(
+    valid(affiliationOf({ starts_on: null, department_id: departmentId, status: "voided" })),
+  ).toBe(false)
+  // 省くことと空の文字は、分からないこととみなさない。
+  expect(valid({ ...affiliationOf(), starts_on: undefined })).toBe(false)
+  expect(valid(affiliationOf({ starts_on: "" }))).toBe(false)
 })
 
 test("異動の次の所属に自分自身を指せない", () => {

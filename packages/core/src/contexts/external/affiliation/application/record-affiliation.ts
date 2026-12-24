@@ -19,7 +19,7 @@ type Props = Readonly<{
   organization_id: string
   department_id: string | null
   title: string | null
-  starts_on: string
+  starts_on: string | null
   ends_on: string | null
   ending: { type: "left" } | { type: "transferred"; next_id: string } | { type: "unknown" } | null
   status: "active" | "voided"

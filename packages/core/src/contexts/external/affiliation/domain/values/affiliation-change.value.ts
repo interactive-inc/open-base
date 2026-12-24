@@ -8,7 +8,7 @@ type Props = Readonly<{
   organization_id: string
   department_id: string | null
   title: string | null
-  starts_on: string
+  starts_on: string | null
   ends_on: string | null
   ending: { type: "left" } | { type: "transferred"; next_id: string } | { type: "unknown" } | null
   status: "voided" | "active"
@@ -30,7 +30,7 @@ const schema = z
     organization_id: id,
     department_id: id.nullable(),
     title: z.string().trim().min(1).max(200).nullable(),
-    starts_on: date,
+    starts_on: date.nullable(),
     ends_on: date.nullable(),
     ending: z
       .discriminatedUnion("type", [
@@ -48,10 +48,11 @@ const schema = z
   )
 
 /**
- * 社外の人物が、社外の組織の、任意の部署に、任意の役職でいた期間。期間は開始日を含み終了日を含まない。兼任は別の
- * 所属として持つ。人物、組織、部署は最初の版から変えず、異動は次の所属を足して終了日と終わり方で記録する。終わり方は、
- * 退任や退職（left）、同じ人物の同じ組織の次の所属への異動（transferred）、確かめていない終了（unknown）。誤って
- * 記録した所属は取消（voided）にし、版を足さない。自社が把握した情報で、社内の所属とは別に持つ。
+ * 社外の人物が、社外の組織の、任意の部署に、任意の役職でいた期間。期間は開始日を含み終了日を含まない。開始日が分からな
+ * ければ null にし、推測の日を入れない。部署を指す所属は、部署の期間と比べるので開始日が要る。兼任は別の所属として持つ。
+ * 人物、組織、部署は最初の版から変えず、異動は次の所属を足して終了日と終わり方で記録する。終わり方は、退任や退職
+ * （left）、同じ人物の同じ組織の次の所属への異動（transferred）、確かめていない終了（unknown）。誤って記録した所属は
+ * 取消（voided）にし、版を足さない。自社が把握した情報で、社内の所属とは別に持つ。
  */
 export class AffiliationChangeValue {
   readonly id
@@ -94,18 +95,22 @@ export class AffiliationChangeValue {
     return sameJson(this, other)
   }
 
-  /** 終了日が開始日より後で、終わり方が終了日と対応し、異動先が自分でないか。 */
+  /** 終了日が開始日より後で、部署を指すなら開始日があり、終わり方が終了日と対応し、異動先が自分でないか。 */
   static isWellFormed(
     this: void,
     affiliation: {
       id: string
-      starts_on: string
+      department_id: string | null
+      starts_on: string | null
       ends_on: string | null
       ending: Props["ending"]
     },
   ) {
     return (
-      (affiliation.ends_on === null || affiliation.starts_on < affiliation.ends_on) &&
+      (affiliation.starts_on === null ||
+        affiliation.ends_on === null ||
+        affiliation.starts_on < affiliation.ends_on) &&
+      (affiliation.starts_on !== null || affiliation.department_id === null) &&
       (affiliation.ending === null) === (affiliation.ends_on === null) &&
       (affiliation.ending?.type !== "transferred" || affiliation.ending.next_id !== affiliation.id)
     )

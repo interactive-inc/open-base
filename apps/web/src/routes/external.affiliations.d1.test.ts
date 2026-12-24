@@ -192,6 +192,65 @@ test("同じ人物、組織、部署の期間は重ねず、兼任は認め、�
   ).rejects.toThrow(/affiliation_overlap/)
 })
 
+test("開始日が分からない所属を null で記録し、始まりの無い期間として重なりを断り、後の版で開始日を入れる", async () => {
+  const { status, failure, read, db, person: actor } = await setup()
+  const { person, organization } = await seed(status)
+  const unknownStart = affiliationOf(person.id, organization.id, { starts_on: null })
+  expect(await status(root, unknownStart)).toBe(200)
+  expect(await read<{ data: Json[] }>(`${root}?id=${unknownStart.id}`)).toMatchObject({
+    data: [{ id: unknownStart.id, revision: 1, starts_on: null, ends_on: null }],
+  })
+  // 始まりが分からないので、前に終わった所属とも重なる。
+  const earlier = affiliationOf(person.id, organization.id, {
+    starts_on: "2020-04-01",
+    ends_on: "2021-04-01",
+    ending: { type: "left" },
+  })
+  expect(await failure(root, earlier)).toMatchObject({
+    status: 409,
+    message: "affiliation_overlap",
+  })
+  const insert = (snapshot: Json) =>
+    db
+      .prepare(
+        "INSERT INTO affiliation_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES(?,1,?,?,?,?,?)",
+      )
+      .bind(
+        snapshot.id,
+        actor.accountId,
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        new Date().toISOString(),
+        JSON.stringify(snapshot),
+      )
+      .run()
+  await expect(insert(earlier)).rejects.toThrow(/affiliation_overlap/)
+  // 終わった後は、終了日に始まる所属を並べられる。
+  const left = {
+    ...unknownStart,
+    expected_revision: 1,
+    ends_on: "2026-06-01",
+    ending: { type: "left" },
+  }
+  expect(await status(root, left)).toBe(200)
+  const next = affiliationOf(person.id, organization.id, { starts_on: "2026-06-01" })
+  expect(await status(root, next)).toBe(200)
+  // 開始日が分かれば、次の版で入れる。その前に終わった所属も記録できるようになる。
+  expect(await status(root, { ...left, expected_revision: 2, starts_on: "2026-04-01" })).toBe(200)
+  expect(await status(root, earlier)).toBe(200)
+  // 開始日の項目を省くことと、部署を指す所属の開始日を空にすることは断る。
+  const { starts_on: _starts, ...omitted } = affiliationOf(person.id, organization.id)
+  expect(await status(root, omitted)).toBe(400)
+  const department = departmentOf(organization.id, "2020-04-01", null)
+  expect(await status(`organizations/${organization.id}/departments`, department)).toBe(200)
+  const placed = affiliationOf(person.id, organization.id, {
+    department_id: department.id,
+    starts_on: null,
+  })
+  expect(await status(root, placed)).toBe(400)
+  await expect(insert(placed)).rejects.toThrow(/CHECK constraint failed/)
+})
+
 test("部署を指す所属は、その組織の部署が存在した期間に含まれ、異動先は同じ組織の終了日に始まる所属に限る", async () => {
   const { status, failure, read } = await setup()
   const { person, organization } = await seed(status)

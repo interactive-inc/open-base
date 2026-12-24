@@ -15,15 +15,11 @@ type Affiliation = Pick<
 >
 
 export class CheckAffiliationPeriodsService {
-  private static readonly halfOpen = (
-    affiliation: Pick<Affiliation, "starts_on" | "ends_on">,
-  ): HalfOpenPeriod =>
-    new HalfOpenPeriod({ startsOn: affiliation.starts_on, endsOn: affiliation.ends_on })
-
   /**
    * 人物の所属をすべて受け取り、保存する所属と並べて確かめる。兼任はできるが、同じ人物、組織、部署（部署の無い所属
-   * どうしを含む）の有効な所属の期間は重ねない。異動の次の所属は、同じ人物と組織の有効な所属で、この所属の終了日に
-   * 始まるものに限る。取り消す所属は確かめない。
+   * どうしを含む）の有効な所属の期間は重ねない。開始日が分からない所属は、始まりの無い期間として比べる。異動の次の所属は、
+   * 同じ人物と組織の有効な所属で、この所属の終了日に始まるものに限り、開始日が分からない所属は指せない。取り消す所属は
+   * 確かめない。
    */
   checkPersonAffiliations(
     candidate: Affiliation,
@@ -42,9 +38,8 @@ export class CheckAffiliationPeriodsService {
         other.person_id === candidate.person_id &&
         other.organization_id === candidate.organization_id &&
         other.department_id === candidate.department_id &&
-        CheckAffiliationPeriodsService.halfOpen(other).overlaps(
-          CheckAffiliationPeriodsService.halfOpen(candidate),
-        ),
+        CheckAffiliationPeriodsService.startsBeforeEnd(other, candidate) &&
+        CheckAffiliationPeriodsService.startsBeforeEnd(candidate, other),
     )
 
     if (overlaps) {
@@ -69,11 +64,29 @@ export class CheckAffiliationPeriodsService {
     return null
   }
 
-  /** 部署を指す所属の期間が、部署が存在した期間に隙間なく含まれるか。 */
+  /** 部署を指す所属の期間が、部署が存在した期間に隙間なく含まれるか。開始日が分からない所属は含まれるとみなさない。 */
   isWithinDepartment(
     affiliation: Pick<Affiliation, "starts_on" | "ends_on">,
     departmentPeriods: readonly HalfOpenPeriod[],
   ) {
-    return CheckAffiliationPeriodsService.halfOpen(affiliation).isCoveredBy(departmentPeriods)
+    return (
+      affiliation.starts_on !== null &&
+      new HalfOpenPeriod({
+        startsOn: affiliation.starts_on,
+        endsOn: affiliation.ends_on,
+      }).isCoveredBy(departmentPeriods)
+    )
+  }
+
+  /** 所属が、もう一つの所属が終わる前に始まるか。開始日か、もう一つの終了日が無ければ、始まっているとみなす。 */
+  private static startsBeforeEnd(
+    affiliation: Pick<Affiliation, "starts_on">,
+    other: Pick<Affiliation, "ends_on">,
+  ) {
+    return (
+      affiliation.starts_on === null ||
+      other.ends_on === null ||
+      affiliation.starts_on < other.ends_on
+    )
   }
 }

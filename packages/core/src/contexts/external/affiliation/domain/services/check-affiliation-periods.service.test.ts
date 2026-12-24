@@ -32,6 +32,31 @@ test("同じ人物、組織、部署の有効な所属の期間は重ねず、�
   ).toBeNull()
 })
 
+test("開始日が分からない所属は、始まりの無い期間として重なりを確かめる", () => {
+  const check = (
+    candidate: ReturnType<typeof affiliationOf>,
+    other: ReturnType<typeof affiliationOf>,
+  ) => checkAffiliationPeriodsService.checkPersonAffiliations(candidate, [other])
+  const left = { type: "left" } as const
+  const unknownStart = affiliationOf({ starts_on: null })
+  const endedUnknownStart = affiliationOf({ starts_on: null, ends_on: "2027-10-01", ending: left })
+  const ended = affiliationOf({ ends_on: "2027-10-01", ending: left })
+  // 続いている所属は、終わった所属とも、始まりの分からない所属とも重なる。
+  for (const other of [ended, affiliationOf(), affiliationOf({ starts_on: null })]) {
+    expect(check(unknownStart, other)).toMatchObject({ code: "affiliation_overlap" })
+    expect(check(other, unknownStart)).toMatchObject({ code: "affiliation_overlap" })
+  }
+  // 終わった所属は、終了日より前に始まる所属とだけ重なる。
+  expect(check(endedUnknownStart, affiliationOf({ starts_on: "2027-09-30" }))).toMatchObject({
+    code: "affiliation_overlap",
+  })
+  const next = affiliationOf({ starts_on: "2027-10-01" })
+  expect(check(endedUnknownStart, next)).toBeNull()
+  expect(check(next, endedUnknownStart)).toBeNull()
+  // 部署を指す所属とは、別の所属として並べられる。
+  expect(check(unknownStart, affiliationOf({ department_id: departmentId }))).toBeNull()
+})
+
 test("別の組織や部署の所属は兼任として重ねられ、自分の前の版とは比べない", () => {
   const current = affiliationOf()
   expect(
@@ -87,6 +112,14 @@ test("異動の次の所属は、同じ人物と組織の有効な所属で、�
   expect(affiliationTransferTargetInvalid4).toMatchObject({
     code: "affiliation_transfer_target_invalid",
   })
+  // 始まりが分からない所属は、終了日に始まったと確かめられない。
+  const unknownStart = affiliationOf({ organization_id: next.organization_id, starts_on: null })
+  expect(
+    checkAffiliationPeriodsService.checkPersonAffiliations(
+      { ...moved(unknownStart.id), department_id: departmentId },
+      [unknownStart],
+    ),
+  ).toMatchObject({ code: "affiliation_transfer_target_invalid" })
 })
 
 test("取り消す所属は期間を確かめない", () => {
@@ -121,4 +154,7 @@ test("部署を指す所属は、部署が存在した期間に隙間なく含�
       [new HalfOpenPeriod({ startsOn: "2027-04-01", endsOn: "2028-04-01" })],
     ),
   ).toBe(true)
+  expect(
+    checkAffiliationPeriodsService.isWithinDepartment(affiliationOf({ starts_on: null }), periods),
+  ).toBe(false)
 })

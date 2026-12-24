@@ -19,7 +19,7 @@ const rowSchema = z.strictObject({
   organization_id: z.string(),
   department_id: z.string().nullable(),
   title: z.string().nullable(),
-  starts_on: z.string(),
+  starts_on: z.string().nullable(),
   ends_on: z.string().nullable(),
   ending: z
     .discriminatedUnion("type", [

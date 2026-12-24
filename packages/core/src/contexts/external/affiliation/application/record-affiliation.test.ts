@@ -158,6 +158,31 @@ test("重なる所属と、人物の所属が多すぎる場合を拒否する",
   expect(affiliationLimit).toMatchObject({ code: "affiliation_limit" })
 })
 
+test("開始日が分からない所属を保存し、後の版で開始日を入れる", async () => {
+  const unknownStart = affiliationOf({ starts_on: null })
+  const first = fake()
+  expect(
+    await new RecordAffiliation(unitContext, first.context).execute({
+      ...unknownStart,
+      ...checked,
+      departmentPeriods: null,
+    }),
+  ).toEqual({ id: unknownStart.id, revision: 1 })
+  expect(first.saved[0]?.version.starts_on).toBeNull()
+
+  const second = fake({ latest: unknownStart, affiliations: [unknownStart] })
+  expect(
+    await new RecordAffiliation(unitContext, second.context).execute({
+      ...unknownStart,
+      expected_revision: 1,
+      starts_on: "2027-04-01",
+      ...checked,
+      departmentPeriods: null,
+    }),
+  ).toEqual({ id: unknownStart.id, revision: 2 })
+  expect(second.saved[0]?.version.starts_on).toBe("2027-04-01")
+})
+
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
   const affiliation = affiliationOf()
   // 保存の後に人物が消えても、再送は保存済みの版を返す。
