@@ -7,7 +7,8 @@ import type { Bindings } from "@/bindings"
 /**
  * 紐付かないまま保持期限を過ぎた添付を、定期起動から掃除する。
  * `ATTACHMENT_PURGE_SCHEDULE_ENABLED="true"` と添付の保存先がある配備だけで動く。
- * `POST /system/attachments/purge-unlinked` と同じ操作を使い、失敗した行は次回の起動で再試行する。
+ * `POST /system/attachments/purge-unlinked` と同じ操作を使う。消せない添付があっても残りを消してから失敗を返し、
+ * 消せなかった添付は次回以後の起動で再試行する。
  */
 export async function runScheduledAttachmentPurge(
   input: Readonly<{

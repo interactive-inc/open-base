@@ -1,3 +1,4 @@
+import { AttachmentPurgeError } from "@open-base/core/system/attachment/application/errors"
 import { HTTPException } from "hono/http-exception"
 
 type SystemHTTPExceptionStatus =
@@ -127,11 +128,16 @@ export class SystemAttachmentNotPendingError extends SystemHTTPException {
 }
 
 export class SystemAttachmentPurgeUnavailableError extends SystemHTTPException {
+  /** 途中まで消した掃除は、消した数と残った添付を応答に入れる。 */
   constructor(cause?: unknown) {
     super({
       status: 503,
       code: "attachment_purge_unavailable",
       detail: "attachment purge unavailable",
+      metadata:
+        cause instanceof AttachmentPurgeError
+          ? { purged_count: cause.purgedIds.length, failed_attachment_ids: cause.failedIds }
+          : {},
       cause,
     })
   }

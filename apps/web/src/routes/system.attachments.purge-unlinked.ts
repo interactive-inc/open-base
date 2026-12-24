@@ -12,6 +12,7 @@ import { systemFactory } from "@/api/http/system/system-factory"
 /**
  * 紐づかないまま期限を過ぎた添付を掃除する。既存のバッチ同様、実行は HTTP から起こす
  * （定期実行は運用側のスケジューラが叩く）。冪等なので複数回呼んでも安全。
+ * 消せない添付があれば、残りを消した後に503で、消した数と残った添付を返す。
  */
 // @authorization permission - 本体を物理削除するため system:admin に限定する
 export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {

@@ -29,7 +29,7 @@ export function registerAttachmentTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "attachments_purge_unlinked",
-    description: `Physically delete attachments that stayed unlinked past the retention period, up to 100 at a time. Cannot be undone. Requires system:admin. ${intentNote}`,
+    description: `Physically delete attachments that stayed unlinked past the retention period, up to 100 at a time. If some cannot be deleted, the rest are still deleted and the 503 error gives purged_count and failed_attachment_ids; the next call retries them. Cannot be undone. Requires system:admin. ${intentNote}`,
     annotations: toolAnnotations.destructive,
     input: {},
     request: () => ({ path: "/system/attachments/purge-unlinked", method: "POST" }),

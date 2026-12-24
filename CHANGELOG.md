@@ -11,6 +11,9 @@
   - `pnpm run copy:contexts` は、入口とそこからimportで届くファイルをそのまま写し、一覧と中身の要約値を `manifest.json` に書く。写した先で変わったファイルがあれば、上書きせずに止まる。
   - `pnpm run copy:tables` は、渡した表と、それに付く索引、trigger、viewを、全てのmigrationを流した最終の形から取り出し、既存のD1に足すSQLを書く。足りない表があれば、名前を挙げて止まる。
 - Core の `createContext` に、監査の情報（`auditContext`）を持ち、ほかの部品が足りない実行環境を渡すと、監査の情報が落ちていた誤りを直した。組み立てた実行環境へ引き継ぐ。APIとMCPの動きは変わらない。
+- 紐付かない添付の掃除（`POST /api/system/attachments/purge-unlinked`、MCPの `attachments_purge_unlinked`、定期の起動）で、消せない添付が一つあると、後ろの添付が残り続けた誤りを直した。
+  - 消せない添付を飛ばして残りを消し、終わりに失敗を返す。HTTPはこれまでと同じ503で、応答に消した数の `purged_count` と、残った添付の `failed_attachment_ids` を足した。
+  - 次の掃除は、まだ試していない添付、前に試したのが古い添付の順に進む。
 - 添付の記録から取り出した鍵の長さが違うとき、500の代わりに、鍵を復号できないときと同じ `attachment_key_unwrap_failed` を返す。
 - 人事変更の確定（`employee:lifecycle:apply`）の権限を持つ人が、人事発令を直接確定（`POST /api/company/personnel-action-executions`）できない誤りを直した。これまでは `system:admin` を持つ人のほかは403になっていた。
   - 更新の後は、この権限を持つ人が、申請と承認を経ずに、入社から退職、訂正までの全ての種類を確定できる。自分自身への発令も含む。用意しているロールでは人事管理者に当たる。自分で作ったロールにこの権限を付けているときは、確定させてよい人かを更新の前に確かめる。

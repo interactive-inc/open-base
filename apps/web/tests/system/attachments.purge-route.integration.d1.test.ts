@@ -5,8 +5,11 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
+import { handleApiError } from "@/api/error-response/handle-api-error"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { POST } from "@/routes/system.attachments.purge-unlinked"
+import { runScheduledAttachmentPurge } from "@/api/scheduled/run-attachment-purge"
+import { AttachmentPurgeError } from "@open-base/core/system/attachment/application/errors"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
@@ -15,12 +18,12 @@ import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/inte
 
 class PurgeTestBucket extends SystemAttachmentTestBucket {
   beforeDelete: (() => Promise<void>) | undefined
-  failDelete = false
+  failDelete: boolean | ((key: string) => boolean) = false
 
   override async delete(key: string): Promise<void> {
     await this.beforeDelete?.()
 
-    if (this.failDelete) {
+    if (typeof this.failDelete === "function" ? this.failDelete(key) : this.failDelete) {
       throw new Error("test storage deletion failure")
     }
 
@@ -93,6 +96,7 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
       await next()
     })
     .post("/system/attachments/purge-unlinked", ...POST)
+    .onError(handleApiError)
 
   const applications = createSystemSessionApplications({
     context: { env: { DB: db } },
@@ -293,6 +297,90 @@ describe("POST /system/attachments/purge-unlinked", () => {
     expect(await responseJson(retried)).toEqual({ purged_count: 1 })
     expect(await fixture.attachments.findById(id)).toBeNull()
     expect(fixture.bucket.size()).toBe(0)
+  })
+
+  test("消せない添付があっても残りを消し、消した数と残った添付を失敗と共に返す", async () => {
+    const fixture = await createFixture()
+    const stuck = await fixture.storePending()
+    const others = [await fixture.storePending(), await fixture.storePending()]
+    fixture.bucket.failDelete = (key) => key === `att/${stuck}`
+    const response = await fixture.request("/system/attachments/purge-unlinked", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await fixture.tokenOf("3bca86aa-5332-4a10-bacb-a2b82d961613")}`,
+      },
+    })
+    expect(response.status).toBe(503)
+    expect(await responseJson(response)).toEqual({
+      error: "attachment purge unavailable",
+      code: "attachment_purge_unavailable",
+      purged_count: 2,
+      failed_attachment_ids: [stuck],
+    })
+    expect(await fixture.attachments.findById(stuck)).toMatchObject({ status: "erased" })
+    for (const id of others) {
+      expect(await fixture.attachments.findById(id)).toBeNull()
+    }
+    expect(fixture.bucket.keys()).toEqual([`att/${stuck}`])
+  })
+
+  test("定期起動も残りを消し、消せなかった添付を失敗として返す", async () => {
+    const fixture = await createFixture()
+    const stuck = await fixture.storePending()
+    const other = await fixture.storePending()
+    fixture.bucket.failDelete = (key) => key === `att/${stuck}`
+    const run = () =>
+      runScheduledAttachmentPurge({
+        env: {
+          DB: fixture.db,
+          ATTACHMENTS: fixture.bucket as unknown as R2Bucket,
+          ATTACHMENT_PURGE_SCHEDULE_ENABLED: "true",
+        },
+        clock: () => purgeAt,
+      })
+    const failed = await run()
+    expect(failed).toBeInstanceOf(AttachmentPurgeError)
+    expect(failed).toMatchObject({
+      code: "attachment_purge_incomplete",
+      purgedIds: [other],
+      failedIds: [stuck],
+    })
+    fixture.bucket.failDelete = false
+    expect(await run()).toEqual([stuck])
+  })
+
+  test("消せない添付が一回の上限まであっても、次の掃除が残りの添付へ進む", async () => {
+    const fixture = await createFixture()
+    const stuck = await fixture.storePending()
+    await fixture.db
+      .prepare(
+        `WITH RECURSIVE copies(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM copies WHERE n < 99)
+         INSERT INTO system_attachments
+         SELECT printf('00000000-0000-4000-8000-%012d', n), owner_account_id,
+           printf('att/00000000-0000-4000-8000-%012d', n), status, content_type, byte_size,
+           file_name, plaintext_sha256, wrapped_dek, wrapped_dek_iv, content_iv, kek_version,
+           created_at, linked_at, erased_at
+         FROM system_attachments, copies WHERE id = ?1`,
+      )
+      .bind(stuck)
+      .run()
+    const waiting = await fixture.storePending()
+    await fixture.db
+      .prepare("UPDATE system_attachments SET created_at = created_at + 1 WHERE id = ?1")
+      .bind(waiting)
+      .run()
+    fixture.bucket.failDelete = (key) => key !== `att/${waiting}`
+    const headers = {
+      authorization: `Bearer ${await fixture.tokenOf("3bca86aa-5332-4a10-bacb-a2b82d961613")}`,
+    }
+    const purge = async () =>
+      responseJson(
+        await fixture.request("/system/attachments/purge-unlinked", { method: "POST", headers }),
+      )
+    expect(await purge()).toMatchObject({ purged_count: 0 })
+    expect(await fixture.attachments.findById(waiting)).toMatchObject({ status: "pending" })
+    expect(await purge()).toMatchObject({ purged_count: 1 })
+    expect(await fixture.attachments.findById(waiting)).toBeNull()
   })
 
   test("DB行削除の失敗後も本体の削除と完了を再試行できる", async () => {

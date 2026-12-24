@@ -118,7 +118,11 @@ export class AttachmentAdapter {
     }
   }
 
-  /** 掃除バッチ用。紐づかないまま期限を過ぎた行を拾う。 */
+  /**
+   * 掃除バッチ用。紐づかないまま期限を過ぎた行を拾う。
+   * 掃除は消す前に `erasedAt` をその時刻に書き換えるので、まだ試していない行、前に試したのが古い行の順に並べると、
+   * 消せない行が毎回の枠を取り続けず、残りの行へ順番が回る。
+   */
   async listStaleUnlinked(
     threshold: Date,
     limit: number,
@@ -140,6 +144,7 @@ export class AttachmentAdapter {
                   OR (preservation.kind = 'retention' AND preservation.retain_until > ${now.getTime()})))`,
           ),
         )
+        .orderBy(systemAttachments.erasedAt, systemAttachments.createdAt, systemAttachments.id)
         .limit(limit)
     } catch (error) {
       return new SystemAttachmentError(
