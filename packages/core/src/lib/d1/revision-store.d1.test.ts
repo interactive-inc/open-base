@@ -192,6 +192,37 @@ test("従属の記録を版より先に同じバッチで消す", async () => {
   expect(await db.prepare("SELECT count(*) AS n FROM note_marks").first("n")).toBe(0)
 })
 
+test("主体の照合が外れると、読み書きのどれも、理由の名前が入った誤りをそのまま投げる", async () => {
+  const { db, revisions, write, count, audits, storage } = await setup()
+  const id = crypto.randomUUID()
+  await write(id, 1, {})
+  const refused = new RevisionStore(db, {
+    ...revisions.access,
+    guards: [db.prepare("SELECT json_extract('{}', 'permission_required')")],
+  })
+  const unreferenced = batchGuard(db, sql`NOT EXISTS (SELECT 1 FROM note_marks)`)
+  for (const operation of [
+    () => refused.load(notes, { id, key: "other", compare: "latest" }),
+    () => refused.snapshot(notes, { id, revision: 1 }, (value) => value),
+    () =>
+      refused.read(
+        { ...storage, predicate: () => sql`0` },
+        { history: false, offset: 0, limit: 1 },
+      ),
+    () =>
+      refused.save(storage, {
+        command: { id, expected_revision: 1 },
+        key: crypto.randomUUID(),
+        references: [unreferenced],
+      }),
+    () => refused.delete(storage, { id, expected_revision: 1, references: [unreferenced] }),
+  ]) {
+    await expect(operation()).rejects.toThrow("permission_required")
+  }
+  expect(await count(id)).toBe(1)
+  expect(await audits()).toEqual([])
+})
+
 test("主体のない台帳は読み書きを拒み、主体を指定しても元の台帳は変わらない", async () => {
   const { db, revisions, storage, count } = await setup()
   const base = new RevisionStore(db)
