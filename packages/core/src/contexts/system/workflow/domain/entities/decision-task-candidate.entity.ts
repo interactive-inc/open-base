@@ -11,9 +11,9 @@ const propsSchema = z
     evidenceKind: z.string().min(1).max(100),
     evidenceId: z.string().min(1).max(512),
     evidenceVersion: z.string().min(1).max(255),
-    eligibilityDigest: z.custom<ProposalDigestValue["value"]>((value) =>
-      ProposalDigestValue.isValid(value),
-    ),
+    eligibilityDigest: z
+      .custom<ProposalDigestValue["value"]>((value) => ProposalDigestValue.isValid(value))
+      .nullable(),
     eligibleFrom: z.date().nullable(),
     resolvedAt: z.date(),
   })
@@ -29,7 +29,7 @@ export class DecisionTaskCandidateEntity {
   readonly evidenceKind: string
   readonly evidenceId: string
   readonly evidenceVersion: string
-  readonly eligibilityDigest: ProposalDigestValue["value"]
+  readonly eligibilityDigest: ProposalDigestValue["value"] | null
   readonly #eligibleFromEpochMilliseconds: number | null
   readonly #resolvedAtEpochMilliseconds: number
 

@@ -150,7 +150,7 @@ export const systemDecisionTaskCandidates = sqliteTable(
     evidenceKind: text("evidence_kind").notNull(),
     evidenceId: text("evidence_id").notNull(),
     evidenceVersion: text("evidence_version").notNull(),
-    eligibilityDigest: text("eligibility_digest").notNull(),
+    eligibilityDigest: text("eligibility_digest"),
     eligibleFrom: integer("eligible_from", { mode: "timestamp_ms" }),
     resolvedAt: integer("resolved_at", { mode: "timestamp_ms" }).notNull(),
   },
@@ -193,8 +193,8 @@ export const systemDecisionTaskCandidates = sqliteTable(
     ),
     check(
       "system_decision_task_candidates_digest",
-      sql`length(${table.eligibilityDigest}) = 64
-        AND ${table.eligibilityDigest} NOT GLOB '*[^0-9a-f]*'`,
+      sql`${table.eligibilityDigest} IS NULL OR (length(${table.eligibilityDigest}) = 64
+        AND ${table.eligibilityDigest} NOT GLOB '*[^0-9a-f]*')`,
     ),
     check(
       "system_decision_task_candidates_chronology",

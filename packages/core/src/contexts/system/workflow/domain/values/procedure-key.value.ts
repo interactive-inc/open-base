@@ -3,11 +3,11 @@ import { InvalidSystemProposalError } from "@open-base/core/system/workflow/doma
 
 type Props = Readonly<{ value: string }>
 
-/** 手続きを版が変わっても同じものとして指すキー。小文字の英字で始まる100字までの語にする。 */
+/** 手続きを版が変わっても同じものとして指すキー。小文字の英字で始まる100字までの語で、`device.register` のような操作の名前も使える。 */
 export class ProcedureKeyValue {
   private static readonly maxLength = 100
 
-  private static readonly pattern = /^[a-z][a-z0-9_-]*$/
+  private static readonly pattern = /^[a-z][a-z0-9_.:-]*$/
 
   readonly value: string & $brand<"ProcedureKey">
 
