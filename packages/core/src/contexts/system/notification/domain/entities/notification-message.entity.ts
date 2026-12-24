@@ -23,11 +23,17 @@ type Input = Pick<Props, "kind" | "title" | "createdAt"> &
   Partial<Omit<Props, "id" | "recipients">> &
   Readonly<{ recipientAccountIds: readonly string[] }>
 
-/** 文字の数は、表の制約と同じくコードポイントで数える。 */
+/** 文字の数は、表の制約と同じくコードポイントで数える。表の制約は U+0000 の手前までしか数えないので、U+0000 は断る。 */
 const textSchema = (limit: number, forbidden: RegExp) =>
   z
     .string()
-    .refine((value) => value !== "" && !forbidden.test(value) && Array.from(value).length <= limit)
+    .refine(
+      (value) =>
+        value !== "" &&
+        !value.includes("\0") &&
+        !forbidden.test(value) &&
+        Array.from(value).length <= limit,
+    )
 
 // D1 は対になっていないサロゲートを別の文字に替えて保存するので、先に断る。
 const BROKEN = /\p{Cs}/u

@@ -72,6 +72,7 @@ test.each([
   ["壊れた文字の本文", { body: "\ude42 broken" }],
   ["名前空間の無い参照", { source: { type: "account", id: "1" } }],
   ["空の参照", { source: { type: "system:account", id: "" } }],
+  ["U+0000 のある参照", { source: { type: "system:account", id: "\u0000" } }],
   ["壊れた文字の参照", { action: { type: "system:account", id: "\ud83d" } }],
   ["空の範囲", { resourceScope: { type: "example:place", id: "" } }],
   ["空の送り主の名前", { sender: { accountId: "first", label: "" } }],
