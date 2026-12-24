@@ -7,7 +7,7 @@ const schema = `CREATE TABLE company_organizations (id TEXT PRIMARY KEY, revisio
 CREATE TABLE company_employments (id TEXT PRIMARY KEY, employee_id TEXT);
 CREATE TABLE company_workforce_resource_bindings (resource_type TEXT, resource_id TEXT, organization_id TEXT);
 CREATE TABLE company_resource_revisions (organization_id TEXT, resource_type TEXT, resource_id TEXT,
-revision INTEGER, organization_revision INTEGER, state TEXT, effective_from TEXT, effective_to TEXT, attributes_json TEXT);
+revision INTEGER, organization_revision INTEGER, state TEXT, effective_from TEXT, effective_to TEXT, attributes_json TEXT, corrects_revision INTEGER);
 INSERT INTO company_organizations VALUES ('01900060-0000-7000-8000-027c16aed276', 3), ('01900060-0000-7000-8000-12268fccf2cc', 1);`
 const query = {
   organizationId: "01900060-0000-7000-8000-027c16aed276",
@@ -57,7 +57,7 @@ async function fixture() {
   ]) {
     await database
       .prepare(
-        `INSERT INTO company_resource_revisions VALUES (?, 'employment', ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO company_resource_revisions VALUES (?, 'employment', ?, ?, ?, ?, ?, ?, ?, NULL)`,
       )
       .bind(
         ...row,
@@ -166,7 +166,7 @@ test("後の会社版で採用・再雇用を追加しても過去版の集計�
       .run()
     await database
       .prepare(
-        "INSERT INTO company_resource_revisions VALUES (?, 'employment', ?, 1, ?, 'active', ?, ?, ?)",
+        "INSERT INTO company_resource_revisions VALUES (?, 'employment', ?, 1, ?, 'active', ?, ?, ?, NULL)",
       )
       .bind(
         query.organizationId,

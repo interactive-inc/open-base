@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyReportingEmploymentChangeValue } from "@open-base/core/company/organization/domain/values/company-reporting-employment-change.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
@@ -35,11 +36,13 @@ function change(
   history: ReadonlyArray<ResourceRevisionValue>,
   basis = history,
   end = "2030-07-01",
+  corrections: ReadonlyArray<CompanyResourceCorrection> = [],
 ) {
   const value = CompanyReportingEmploymentChangeValue.create({
     employeeId: "c58922fe-b891-4ee5-878e-e91b0cc75ca0",
     history,
     basis,
+    corrections,
     employments: [
       { startsOn: CalendarDateValue.restore("2030-01-01"), endsOn: CalendarDateValue.restore(end) },
     ],
@@ -50,8 +53,11 @@ function change(
   return value
 }
 
-function periods(history: ReadonlyArray<ResourceRevisionValue>) {
-  const value = CompanyReportingRelationTimelineValue.create(history)
+function periods(
+  history: ReadonlyArray<ResourceRevisionValue>,
+  corrections: ReadonlyArray<CompanyResourceCorrection> = [],
+) {
+  const value = CompanyReportingRelationTimelineValue.create({ history, corrections })
   if (value instanceof Error) {
     throw value
   }
@@ -90,6 +96,7 @@ describe("CompanyReportingEmploymentChangeValue", () => {
       employeeId: "c58922fe-b891-4ee5-878e-e91b0cc75ca0",
       history,
       basis: history,
+      corrections: [],
       employments: [
         {
           startsOn: CalendarDateValue.restore("2030-01-01"),
@@ -145,12 +152,33 @@ describe("CompanyReportingEmploymentChangeValue", () => {
     ).toEqual([["2030-03-01", "2030-08-01"]])
   })
 
+  test("退職日の訂正は、開始日を直す前の関係を復活させない", () => {
+    const before = [version(1, "2030-02-01"), version(2, "2030-05-01")]
+    const corrections = [
+      {
+        type: "reporting-relation" as const,
+        id: "reporting:one",
+        revision: 2,
+        correctsRevision: 1,
+      },
+    ]
+    const history = [...before, ...change(before, before, "2030-04-01", corrections).resources]
+    const corrected = change(history, before, "2030-08-01", corrections)
+    expect(
+      periods([...history, ...corrected.resources], corrections).map((period) => [
+        period.startsOn,
+        period.endsOn,
+      ]),
+    ).toEqual([["2030-05-01", "2030-08-01"]])
+  })
+
   test("版の欠落と別resourceの混入を拒否する", () => {
     expect(
       CompanyReportingEmploymentChangeValue.create({
         employeeId: "c58922fe-b891-4ee5-878e-e91b0cc75ca0",
         history: [version(2, "2030-03-01")],
         basis: [],
+        corrections: [],
         employments: [],
       }),
     ).toBeInstanceOf(Error)
@@ -160,6 +188,7 @@ describe("CompanyReportingEmploymentChangeValue", () => {
         employeeId: "c58922fe-b891-4ee5-878e-e91b0cc75ca0",
         history: [first],
         basis: [version(1, "2030-03-01")],
+        corrections: [],
         employments: [],
       }),
     ).toBeInstanceOf(Error)

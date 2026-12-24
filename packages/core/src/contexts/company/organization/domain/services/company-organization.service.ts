@@ -19,7 +19,7 @@ type Props = Readonly<{
   reportingHistory: ReadonlyArray<ResourceRevisionValue>
   /** 変更前の、任期を持つ記録の全ての版。 */
   tenureHistory: ReadonlyArray<ResourceRevisionValue>
-  /** 有効な記録と変更が指す資源の、変更前の版の期間。 */
+  /** 有効な記録と変更が指す資源の、変更前の全ての版。 */
   references: ReadonlyArray<ReferencePeriod>
   /** 変更前に保存した訂正。 */
   corrections: ReadonlyArray<CompanyResourceCorrection>
@@ -41,51 +41,27 @@ export class CompanyOrganizationService {
     )
   }
 
-  /** 同じ発効日の訂正では最新の版を採用する。次の発効日（取消を含む）で前の期間を閉じる。 */
-  private indexReferencePeriods(versions: readonly ReferencePeriod[]) {
-    const index = new Map<string, Map<string, ReferencePeriod>>()
+  /** 参照先の、訂正を除いた有効な期間を種別と識別子ごとに並べる。 */
+  private indexReferencePeriods(
+    versions: ReadonlyArray<ReferencePeriod>,
+    corrections: ReadonlyArray<CompanyResourceCorrection>,
+  ) {
+    const index = new Map<string, Pick<HalfOpenPeriod, "startsOn" | "endsOn">[]>()
 
-    for (const version of versions) {
-      const key = JSON.stringify([version.organizationId, version.type, version.id])
-      const timeline = index.get(key) ?? new Map<string, ReferencePeriod>()
-      const previous = timeline.get(version.effectiveFrom)
+    for (const period of CompanyResourceEffectivePeriodsValue.create({ versions, corrections })
+      .periods) {
+      const key = JSON.stringify([period.version.type, period.version.id])
+      const periods = index.get(key) ?? []
 
-      if (!previous || previous.revision < version.revision) {
-        timeline.set(version.effectiveFrom, version)
-      }
-
-      index.set(key, timeline)
+      periods.push(period)
+      index.set(key, periods)
     }
 
-    return (resource: ResourceRevisionValue, type: ResourceRevisionValue["type"], id: string) => {
-      const timeline = index.get(JSON.stringify([resource.organizationId, type, id]))
-
-      if (!timeline) {
-        return false
-      }
-
-      const versions = [...timeline.values()].toSorted((a, b) =>
-        a.effectiveFrom.localeCompare(b.effectiveFrom),
-      )
-
-      const active = versions.flatMap((version, i) => {
-        if (version.state !== "active") {
-          return []
-        }
-
-        const next = versions[i + 1]?.effectiveFrom
-        const end = version.effectiveTo
-
-        return [
-          { startsOn: version.effectiveFrom, endsOn: next && (!end || next < end) ? next : end },
-        ]
-      })
-
-      return new HalfOpenPeriod({
+    return (resource: ResourceRevisionValue, type: ResourceRevisionValue["type"], id: string) =>
+      new HalfOpenPeriod({
         startsOn: resource.effectiveFrom,
         endsOn: resource.effectiveTo,
-      }).isCoveredBy(active)
-    }
+      }).isCoveredBy(index.get(JSON.stringify([type, id])) ?? [])
   }
 
   private activeResourcesOfType(
@@ -99,11 +75,10 @@ export class CompanyOrganizationService {
   validate(props: Props): CompanyResourceValidationError | null {
     const corrections = [...props.corrections, ...props.change.corrections]
 
-    const hasContainingResource = this.indexReferencePeriods([
-      ...props.references,
-      ...props.currentResources,
-      ...props.change.resources,
-    ])
+    const hasContainingResource = this.indexReferencePeriods(
+      [...props.references, ...props.change.resources],
+      corrections,
+    )
 
     const merged = new Map(
       props.currentResources.map((resource) => [`${resource.type}\u0000${resource.id}`, resource]),
@@ -174,10 +149,13 @@ export class CompanyOrganizationService {
       }
     }
 
-    const reportingTimeline = CompanyReportingRelationTimelineValue.create([
-      ...props.reportingHistory,
-      ...props.change.resources.filter((resource) => resource.type === "reporting-relation"),
-    ])
+    const reportingTimeline = CompanyReportingRelationTimelineValue.create({
+      history: [
+        ...props.reportingHistory,
+        ...props.change.resources.filter((resource) => resource.type === "reporting-relation"),
+      ],
+      corrections,
+    })
 
     if (reportingTimeline instanceof Error || reportingTimeline.hasManagementCycle()) {
       return new CompanyResourceValidationError("invalid_organization")

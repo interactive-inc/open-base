@@ -15,7 +15,10 @@ const rowSchema = z.object({
   effective_from: z.string(),
   effective_to: z.string().nullable(),
   attributes_json: z.string(),
+  corrects_revision: z.number().int().positive().nullable(),
 })
+
+type HistoricalEmployment = CompanyResourceDraft & Readonly<{ correctsRevision: number | null }>
 
 type Props = Readonly<{
   organizationId: string
@@ -43,7 +46,7 @@ export class ReadEmploymentMovements {
         ),
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json
+          sql`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json, corrects_revision
           FROM company_resource_revisions
           WHERE organization_id = ${props.organizationId} AND resource_type = 'employment' AND organization_revision <= ${props.organizationRevision}
           ORDER BY resource_id, revision`,
@@ -92,7 +95,7 @@ export class ReadEmploymentMovements {
         return rows.error
       }
 
-      const histories = new Map<string, CompanyResourceDraft[]>()
+      const histories = new Map<string, HistoricalEmployment[]>()
 
       for (const row of rows.data) {
         const attributes = z.record(z.string(), z.json()).safeParse(JSON.parse(row.attributes_json))
@@ -113,6 +116,7 @@ export class ReadEmploymentMovements {
           effectiveTo:
             row.effective_to === null ? null : CalendarDateValue.restore(row.effective_to),
           attributes: attributes.data,
+          correctsRevision: row.corrects_revision,
         })
 
         histories.set(row.resource_id, history)

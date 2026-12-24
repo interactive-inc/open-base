@@ -1,4 +1,6 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
@@ -11,6 +13,7 @@ type CreateProps = Readonly<{
   organizationUnitId: string
   history: ReadonlyArray<ResourceRevisionValue>
   basis: ReadonlyArray<ResourceRevisionValue>
+  corrections: ReadonlyArray<CompanyResourceCorrection>
   coverage: ReadonlyArray<Period>
   replacement?: Period & Readonly<{ managerEmployeeId: string | null }>
 }>
@@ -45,6 +48,16 @@ export class CompanyPersonnelReportingChangeValue {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
+    const effective = CompanyResourceEffectivePeriodsValue.create({
+      versions: history,
+      corrections: props.corrections,
+    })
+
+    const basis = CompanyResourceEffectivePeriodsValue.create({
+      versions: props.basis,
+      corrections: props.corrections,
+    })
+
     const periods = [
       ...history.map((resource) => ({
         startsOn: resource.effectiveFrom,
@@ -70,14 +83,14 @@ export class CompanyPersonnelReportingChangeValue {
     }> = []
 
     for (const entry of boundaries.entries()) {
-      const current = this.at(history, entry[1])
-      const basis = this.at(props.basis, entry[1])
+      const current = effective.versionOn(entry[1])
+      const source = basis.versionOn(entry[1])
 
       const managerEmployeeId =
         props.replacement !== undefined && this.contains(props.replacement, entry[1])
           ? props.replacement.managerEmployeeId
-          : basis?.state === "active" && basis.contains(entry[1])
-            ? basis.readText("managerEmployeeId")
+          : source?.state === "active" && source.contains(entry[1])
+            ? source.readText("managerEmployeeId")
             : null
 
       const active =
@@ -120,7 +133,7 @@ export class CompanyPersonnelReportingChangeValue {
     for (const interval of intervals) {
       const date = interval.startsOn
       const end = interval.endsOn
-      const current = this.at(history, date)
+      const current = effective.versionOn(date)
 
       if (
         current?.effectiveFrom === date &&
@@ -158,14 +171,5 @@ export class CompanyPersonnelReportingChangeValue {
 
   private static contains(period: Period, date: CalendarDate): boolean {
     return new HalfOpenPeriod(period).containsDate(date)
-  }
-
-  private static at(history: ReadonlyArray<ResourceRevisionValue>, date: CalendarDate) {
-    return history
-      .filter((resource) => resource.effectiveFrom <= date)
-      .toSorted(
-        (left, right) =>
-          right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
-      )[0]
   }
 }

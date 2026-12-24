@@ -260,3 +260,93 @@ test("配属の役職名を変えて版が分かれても、つながった配�
     }),
   ).toBe("invalid_organization")
 })
+
+/** 二つ目の雇用の開始日を直す。直す前の日を取り消し、新しい日の版を足す。 */
+function correctStart(correctsRevision: number, startsOn: string, correctedStartsOn: string) {
+  const again = (overrides: Overrides) =>
+    record(
+      "employment",
+      "employment:again",
+      { employeeId: "employee:first", status: "ACTIVE", employmentType: "FULL_TIME" },
+      overrides,
+    )
+
+  return {
+    resources: [
+      again({ revision: correctsRevision + 1, state: "void", from: startsOn }),
+      again({ revision: correctsRevision + 2, from: correctedStartsOn }),
+    ],
+    corrections: [1, 2].map((offset) => ({
+      type: "employment" as const,
+      id: "employment:again",
+      revision: correctsRevision + offset,
+      correctsRevision,
+    })),
+  }
+}
+
+test("開始日を二回直した雇用でも、直した後の期間の就任を受け付け、外れる日を断る", () => {
+  const again = (from: string) =>
+    record(
+      "office-assignment",
+      "office:again",
+      {
+        employeeId: "employee:first",
+        employmentId: "employment:again",
+        organizationalOfficeId: "office:lead",
+      },
+      { from },
+    )
+
+  const first = {
+    resources: [
+      record(
+        "employment",
+        "employment:again",
+        { employeeId: "employee:first", status: "ACTIVE", employmentType: "FULL_TIME" },
+        { from: "2026-04-01" },
+      ),
+    ],
+  }
+
+  const later = correctStart(1, "2026-04-01", "2026-05-01")
+  const earlier = correctStart(3, "2026-05-01", "2026-03-01")
+
+  expect(apply(first, later, { resources: [again("2026-05-01")] })).toBe("valid")
+  expect(apply(first, later, { resources: [again("2026-04-15")] })).toBe("invalid_organization")
+  expect(apply(first, later, earlier, { resources: [again("2026-03-15")] })).toBe("valid")
+  expect(apply(first, later, earlier, { resources: [again("2026-02-28")] })).toBe(
+    "invalid_organization",
+  )
+})
+
+test("開始日を直した上長関係は、直す前の期間の循環として数えない", () => {
+  const relation = (id: string, manager: string, overrides: Overrides = {}) =>
+    record(
+      "reporting-relation",
+      `reporting:${id}`,
+      {
+        employeeId: `employee:${id}`,
+        managerEmployeeId: `employee:${manager}`,
+        organizationUnitId,
+      },
+      overrides,
+    )
+
+  const history: ReadonlyArray<Draft> = [
+    { resources: [relation("first", "second")] },
+    {
+      resources: [relation("first", "second", { revision: 2, from: "2025-06-01" })],
+      corrections: [
+        { type: "reporting-relation", id: "reporting:first", revision: 2, correctsRevision: 1 },
+      ],
+    },
+  ]
+
+  expect(
+    apply(...history, { resources: [relation("second", "first", { to: "2025-06-01" })] }),
+  ).toBe("valid")
+  expect(
+    apply(...history, { resources: [relation("second", "first", { to: "2025-06-02" })] }),
+  ).toBe("invalid_organization")
+})

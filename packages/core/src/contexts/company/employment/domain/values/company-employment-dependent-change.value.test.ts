@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 import { CompanyEmploymentDependentChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-dependent-change.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
@@ -80,11 +81,13 @@ function change(
   history: ReadonlyArray<ResourceRevisionValue>,
   basis = history,
   periods = schedule(),
+  corrections: ReadonlyArray<CompanyResourceCorrection> = [],
 ) {
   const changed = CompanyEmploymentDependentChangeValue.create({
     employeeId,
     history,
     basis,
+    corrections,
     schedule: periods,
   })
   if (changed instanceof Error) {
@@ -121,6 +124,24 @@ test("退職日の訂正は元の任用を新しい終了日まで復元する",
       resource.state,
     ]),
   ).toEqual([["2030-07-01", "2030-08-01", "active"]])
+})
+
+test("退職日の訂正は、開始日を直す前の任期を復活させない", () => {
+  const original = [version(1, "2030-02-01"), version(2, "2030-05-01")]
+  const corrections = [
+    { type: "office-assignment" as const, id: "appointment:one", revision: 2, correctsRevision: 1 },
+  ]
+  const read = (resources: ReadonlyArray<ResourceRevisionValue>) =>
+    resources.map((resource) => [
+      String(resource.effectiveFrom),
+      resource.effectiveTo?.toString() ?? null,
+      resource.state,
+    ])
+  const retired = change(original, original, schedule("2030-04-01"), corrections)
+  expect(read(retired)).toEqual([["2030-05-01", null, "void"]])
+  expect(
+    read(change([...original, ...retired], original, schedule("2030-08-01"), corrections)),
+  ).toEqual([["2030-05-01", "2030-08-01", "active"]])
 })
 
 test("再入社で終了済みの任用を復活させない", () => {
@@ -166,6 +187,7 @@ test("無効な期間と履歴の欠落を拒否する", () => {
       employeeId,
       history,
       basis: history,
+      corrections: [],
       schedule: schedule(),
     }),
   ).toBeInstanceOf(Error)
@@ -175,6 +197,7 @@ test("無効な期間と履歴の欠落を拒否する", () => {
       employeeId,
       history: valid,
       basis: valid,
+      corrections: [],
       schedule: schedule("invalid"),
     }),
   ).toBeInstanceOf(Error)

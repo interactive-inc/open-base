@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/organization/domain/values/company-personnel-reporting-change.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -41,8 +42,11 @@ function version(
   return resource
 }
 
-function periods(history: ReadonlyArray<ResourceRevisionValue>) {
-  const value = CompanyReportingRelationTimelineValue.create(history)
+function periods(
+  history: ReadonlyArray<ResourceRevisionValue>,
+  corrections: ReadonlyArray<CompanyResourceCorrection> = [],
+) {
+  const value = CompanyReportingRelationTimelineValue.create({ history, corrections })
   if (value instanceof Error) {
     throw value
   }
@@ -56,6 +60,7 @@ describe("CompanyPersonnelReportingChangeValue", () => {
       ...scope,
       history,
       basis: history,
+      corrections: [],
       coverage: [
         { startsOn: january, endsOn: march },
         { startsOn: march, endsOn: april },
@@ -74,6 +79,7 @@ describe("CompanyPersonnelReportingChangeValue", () => {
       ...scope,
       history,
       basis: history,
+      corrections: [],
       coverage: [{ startsOn: january, endsOn: null }],
       replacement: { startsOn: april, endsOn: july, managerEmployeeId: "manager:current" },
     })
@@ -111,6 +117,7 @@ describe("CompanyPersonnelReportingChangeValue", () => {
       ...scope,
       history,
       basis: history,
+      corrections: [],
       coverage: [
         { startsOn: january, endsOn: march },
         { startsOn: april, endsOn: july },
@@ -142,6 +149,7 @@ describe("CompanyPersonnelReportingChangeValue", () => {
       ...scope,
       history,
       basis: [original, history[2]!],
+      corrections: [],
       coverage: [{ startsOn: january, endsOn: null }],
       replacement: { startsOn: april, endsOn: july, managerEmployeeId: "manager:correct" },
     })
@@ -159,5 +167,34 @@ describe("CompanyPersonnelReportingChangeValue", () => {
       [april, "manager:correct"],
       [july, "manager:future"],
     ])
+  })
+
+  test("所属範囲の変更は、開始日を直す前の上長を復活させない", () => {
+    const history = [version(1, january, "manager:wrong"), version(2, march)]
+    const corrections = [
+      {
+        type: "reporting-relation" as const,
+        id: scope.resourceId,
+        revision: 2,
+        correctsRevision: 1,
+      },
+    ]
+    const value = CompanyPersonnelReportingChangeValue.create({
+      ...scope,
+      history,
+      basis: history,
+      corrections,
+      coverage: [{ startsOn: january, endsOn: july }],
+    })
+    if (value instanceof Error) {
+      throw value
+    }
+    expect(
+      periods([...history, ...value.resources], corrections).map((period) => [
+        period.startsOn,
+        period.endsOn,
+        period.managerEmployeeId,
+      ]),
+    ).toEqual([[march, july, "manager:one"]])
   })
 })

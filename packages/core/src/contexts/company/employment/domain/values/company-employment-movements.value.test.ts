@@ -4,7 +4,9 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-function employment(id: string, startsOn: string, endsOn: string | null): CompanyResourceDraft {
+type HistoricalEmployment = CompanyResourceDraft & Readonly<{ correctsRevision: number | null }>
+
+function employment(id: string, startsOn: string, endsOn: string | null): HistoricalEmployment {
   return {
     organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "employment",
@@ -18,9 +20,10 @@ function employment(id: string, startsOn: string, endsOn: string | null): Compan
       employmentType: "FULL_TIME",
       status: "ACTIVE",
     },
+    correctsRevision: null,
   }
 }
-function count(histories: ReadonlyArray<ReadonlyArray<CompanyResourceDraft>>) {
+function count(histories: ReadonlyArray<ReadonlyArray<HistoricalEmployment>>) {
   return CompanyEmploymentMovementsValue.create({
     histories,
     from: "2026-05-16",
@@ -85,6 +88,35 @@ test("遡及訂正と取消は最新の確定期間へ反映する", () => {
     joinCount: 0,
     retireCount: 0,
   })
+})
+
+test("開始日を二回訂正した雇用は、最後の開始日だけを入社として数える", () => {
+  const initial = employment("one", "2026-05-20", null)
+  const versions = [
+    initial,
+    { ...initial, revision: 2, state: "void" as const, correctsRevision: 1 },
+    {
+      ...initial,
+      revision: 3,
+      effectiveFrom: CalendarDateValue.restore("2026-06-10"),
+      correctsRevision: 1,
+    },
+    {
+      ...initial,
+      revision: 4,
+      state: "void" as const,
+      effectiveFrom: CalendarDateValue.restore("2026-06-10"),
+      correctsRevision: 3,
+    },
+    {
+      ...initial,
+      revision: 5,
+      effectiveFrom: CalendarDateValue.restore("2026-05-01"),
+      correctsRevision: 3,
+    },
+  ]
+  expect(count([versions.slice(0, 3)])).toEqual({ joinCount: 1, retireCount: 0 })
+  expect(count([versions])).toEqual({ joinCount: 0, retireCount: 0 })
 })
 
 test("異なる従業員の在籍を併合しない", () => {

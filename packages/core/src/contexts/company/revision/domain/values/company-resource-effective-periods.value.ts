@@ -104,4 +104,9 @@ export class CompanyResourceEffectivePeriodsValue<Version extends ReferencePerio
 
     return new CompanyResourceEffectivePeriodsValue({ versions, periods })
   }
+
+  /** ある日に効いている版（取消を含む）。一つの資源の版だけから作ったときに使う。 */
+  versionOn(date: string): Version | undefined {
+    return this.versions.findLast((version) => version.effectiveFrom <= date)
+  }
 }

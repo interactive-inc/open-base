@@ -1,4 +1,6 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
@@ -8,6 +10,7 @@ type CreateProps = Readonly<{
   employeeId: string
   history: ReadonlyArray<ResourceRevisionValue>
   basis: ReadonlyArray<ResourceRevisionValue>
+  corrections: ReadonlyArray<CompanyResourceCorrection>
   employments: ReadonlyArray<Period>
 }>
 type Props = Readonly<{
@@ -41,6 +44,16 @@ export class CompanyReportingEmploymentChangeValue {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
+    const effective = CompanyResourceEffectivePeriodsValue.create({
+      versions: history,
+      corrections: props.corrections,
+    })
+
+    const basis = CompanyResourceEffectivePeriodsValue.create({
+      versions: props.basis,
+      corrections: props.corrections,
+    })
+
     const dates = [
       ...new Set(
         [
@@ -55,8 +68,8 @@ export class CompanyReportingEmploymentChangeValue {
     > = []
 
     for (const entry of dates.entries()) {
-      const source = this.at(props.basis, entry[1])
-      const current = this.at(history, entry[1])
+      const source = basis.versionOn(entry[1])
+      const current = effective.versionOn(entry[1])
       const reference = source ?? current
 
       if (reference === undefined) {
@@ -93,7 +106,11 @@ export class CompanyReportingEmploymentChangeValue {
     const resources: ResourceRevisionValue[] = []
 
     for (const interval of intervals) {
-      const current = this.at([...history, ...resources], interval.startsOn)
+      const current = CompanyResourceEffectivePeriodsValue.create({
+        versions: [...history, ...resources],
+        corrections: props.corrections,
+      }).versionOn(interval.startsOn)
+
       const active = current?.state === "active" && current.contains(interval.startsOn)
 
       if (interval.state === "void" && !active) {
@@ -128,14 +145,5 @@ export class CompanyReportingEmploymentChangeValue {
     }
 
     return new CompanyReportingEmploymentChangeValue({ resources })
-  }
-
-  private static at(history: ReadonlyArray<ResourceRevisionValue>, date: CalendarDate) {
-    return history
-      .filter((resource) => resource.effectiveFrom <= date)
-      .toSorted(
-        (left, right) =>
-          right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
-      )[0]
   }
 }

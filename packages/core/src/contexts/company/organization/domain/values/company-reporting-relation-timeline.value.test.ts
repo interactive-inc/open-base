@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -32,8 +33,11 @@ function relation(id: string, manager: string, overrides: Partial<CompanyResourc
   return resource
 }
 
-function hasCycle(history: ReadonlyArray<ResourceRevisionValue>) {
-  const timeline = CompanyReportingRelationTimelineValue.create(history)
+function hasCycle(
+  history: ReadonlyArray<ResourceRevisionValue>,
+  corrections: ReadonlyArray<CompanyResourceCorrection> = [],
+) {
+  const timeline = CompanyReportingRelationTimelineValue.create({ history, corrections })
   if (timeline instanceof Error) {
     throw timeline
   }
@@ -44,10 +48,13 @@ describe("CompanyReportingRelationTimelineValue", () => {
   test("allows an empty history and rejects histories from different organizations", () => {
     expect(hasCycle([])).toBe(false)
     expect(
-      CompanyReportingRelationTimelineValue.create([
-        relation("a", "b"),
-        relation("b", "a", { organizationId: "01900060-0000-7000-8000-12268fccf2cc" }),
-      ]),
+      CompanyReportingRelationTimelineValue.create({
+        history: [
+          relation("a", "b"),
+          relation("b", "a", { organizationId: "01900060-0000-7000-8000-12268fccf2cc" }),
+        ],
+        corrections: [],
+      }),
     ).toBeInstanceOf(CompanyResourceValidationError)
   })
 
@@ -85,6 +92,45 @@ describe("CompanyReportingRelationTimelineValue", () => {
     const history = [relation("a", "b"), relation("a", "c", { revision: 2 }), relation("b", "a")]
     expect(hasCycle(history)).toBe(false)
     expect(hasCycle(history.toReversed())).toBe(false)
+  })
+
+  test("leaves out the period before a corrected start date", () => {
+    const history = [
+      relation("a", "b"),
+      relation("a", "b", { revision: 2, state: "void" }),
+      relation("a", "b", { revision: 3, effectiveFrom: february }),
+      relation("a", "b", { revision: 4, state: "void", effectiveFrom: february }),
+      relation("a", "b", { revision: 5, effectiveFrom: march }),
+    ]
+    const corrections = [
+      [2, 1],
+      [3, 1],
+      [4, 3],
+      [5, 3],
+    ].map(([revision, correctsRevision]) => ({
+      type: "reporting-relation" as const,
+      id: "a",
+      revision: revision!,
+      correctsRevision: correctsRevision!,
+    }))
+    expect(hasCycle([...history, relation("b", "a", { effectiveTo: march })], corrections)).toBe(
+      false,
+    )
+    expect(hasCycle([...history, relation("b", "a")], corrections)).toBe(true)
+  })
+
+  test("leaves out a corrected version even without a void for it", () => {
+    const history = [
+      relation("a", "b"),
+      relation("a", "b", { revision: 2, effectiveFrom: march }),
+      relation("b", "a", { effectiveTo: march }),
+    ]
+    expect(hasCycle(history)).toBe(true)
+    expect(
+      hasCycle(history, [
+        { type: "reporting-relation", id: "a", revision: 2, correctsRevision: 1 },
+      ]),
+    ).toBe(false)
   })
 
   test("keeps a gap and does not extend a relation to the next version", () => {

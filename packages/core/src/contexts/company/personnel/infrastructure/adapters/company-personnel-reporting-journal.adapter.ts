@@ -3,6 +3,8 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { assignmentChanges } from "@open-base/core/database/statements/company/organization"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -56,6 +58,15 @@ export class CompanyPersonnelReportingJournalAdapter {
 
       if (history instanceof Error) {
         throw history
+      }
+
+      const corrections = await new ReadCompanyResources(this.c).findCorrections(
+        CompanyOrganizationIdValue.DEFAULT,
+        organizationRevision,
+      )
+
+      if (corrections instanceof Error) {
+        throw corrections
       }
 
       const selected = await toD1Statement(
@@ -154,13 +165,10 @@ export class CompanyPersonnelReportingJournalAdapter {
         const replacement = candidates[0]
 
         if (summary.kind === "manager_changed" && replacement !== undefined) {
-          const previous = versions
-            .filter((resource) => resource.effectiveFrom <= replacement.startsOn)
-            .toSorted(
-              (left, right) =>
-                right.effectiveFrom.localeCompare(left.effectiveFrom) ||
-                right.revision - left.revision,
-            )[0]
+          const previous = CompanyResourceEffectivePeriodsValue.create({
+            versions,
+            corrections,
+          }).versionOn(replacement.startsOn)
 
           const managerId =
             previous?.state === "active" &&
@@ -181,6 +189,7 @@ export class CompanyPersonnelReportingJournalAdapter {
           organizationUnitId: scope.organization_unit_id,
           history: versions,
           basis,
+          corrections,
           coverage: props.projection.schedule.assignments
             .filter(
               (period) =>
@@ -191,7 +200,10 @@ export class CompanyPersonnelReportingJournalAdapter {
             ? {}
             : {
                 replacement: {
-                  ...this.replacementPeriod(replacement, basis),
+                  ...this.replacementPeriod(
+                    replacement,
+                    CompanyResourceEffectivePeriodsValue.create({ versions: basis, corrections }),
+                  ),
                   managerEmployeeId: replacement.managerEmployeeId,
                 },
               }),
@@ -267,6 +279,7 @@ export class CompanyPersonnelReportingJournalAdapter {
             employeeId: props.action.employeeId,
             history: versions,
             basis,
+            corrections,
             employments: props.projection.schedule.employments
               .filter((period) => !period.isVoid)
               .map((period) => this.period(period)),
@@ -284,7 +297,7 @@ export class CompanyPersonnelReportingJournalAdapter {
         }
       }
 
-      const validation = await this.validate(props, history, resources)
+      const validation = await this.validate(props, history, resources, corrections)
 
       return validation ?? { resources, bindings, summary }
     } catch (cause) {
@@ -310,19 +323,12 @@ export class CompanyPersonnelReportingJournalAdapter {
 
   private replacementPeriod(
     period: LifecycleSchedule["assignments"][number],
-    history: ReadonlyArray<ResourceRevisionValue>,
+    basis: CompanyResourceEffectivePeriodsValue<ResourceRevisionValue>,
   ) {
-    const current = history
-      .filter((resource) => resource.effectiveFrom <= period.startsOn)
-      .toSorted(
-        (left, right) =>
-          right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
-      )[0]
-
     const boundaries = [
       period.endsOn,
-      current?.effectiveTo,
-      ...history.map((resource) => resource.effectiveFrom),
+      basis.versionOn(period.startsOn)?.effectiveTo,
+      ...basis.versions.map((resource) => resource.effectiveFrom),
     ]
       .filter((date) => date !== null && date !== undefined)
       .filter((date) => date > period.startsOn)
@@ -358,8 +364,12 @@ export class CompanyPersonnelReportingJournalAdapter {
     props: ConfirmedPersonnelAction,
     history: ReadonlyArray<ResourceRevisionValue>,
     resources: ReadonlyArray<ResourceRevisionValue>,
+    corrections: ReadonlyArray<CompanyResourceCorrection>,
   ): Promise<CompanyOperationError | null> {
-    const timeline = CompanyReportingRelationTimelineValue.create([...history, ...resources])
+    const timeline = CompanyReportingRelationTimelineValue.create({
+      history: [...history, ...resources],
+      corrections,
+    })
 
     if (timeline instanceof Error) {
       return new CompanyUnavailableError(
@@ -487,10 +497,10 @@ export class CompanyPersonnelReportingJournalAdapter {
       )
     }
 
-    const changed = CompanyReportingRelationTimelineValue.create([
-      ...history.filter((resource) => changedIds.has(resource.id)),
-      ...resources,
-    ])
+    const changed = CompanyReportingRelationTimelineValue.create({
+      history: [...history.filter((resource) => changedIds.has(resource.id)), ...resources],
+      corrections,
+    })
 
     if (changed instanceof Error) {
       throw changed

@@ -17,3 +17,4 @@
 - 組織の変更は、階層の期間、単位の参照、任期の重なり、管理の循環、権限の範囲を保存の前に確かめる。
 - 役職の就任、合議体の構成員、責任の割当、主務の任期の重なりは `CompanyTenureTimelineValue` が全ての版から判定する。就任と構成員を書く経路は組織の変更と人事発令の二つで、どちらもこの判定と会社の版の確認を通す。
 - ある日の状態は、変わらない版から読む。履歴を書き換えない。
+- 記録の有効な期間は、全ての版と訂正から `CompanyResourceEffectivePeriodsValue` が組み立てる。訂正された版と、訂正のための取消を外す。データベースの確認は同じ規則の view `company_resource_effective_periods` を使い、`scripts/web/company-effective-periods-migration.test.ts` が二つの一致を確かめる。版を並べて期間を作る処理をほかに書かない。

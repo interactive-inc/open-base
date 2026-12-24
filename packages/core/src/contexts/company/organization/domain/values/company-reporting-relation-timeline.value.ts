@@ -1,12 +1,19 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { OrganizationRelation } from "@open-base/core/company/organization/domain/values/organization-relation.value"
 import { ManagementGraphValue } from "@open-base/core/company/organization/domain/values/management-graph.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
+type CreateProps = Readonly<{
+  history: ReadonlyArray<ResourceRevisionValue>
+  corrections: ReadonlyArray<CompanyResourceCorrection>
+}>
+
 type Props = Readonly<{ relations: ReadonlyArray<OrganizationRelation> }>
 
-/** 指揮命令の全改訂から、参照APIと同じ優先順で実際に有効な期間を組み立てる。 */
+/** 指揮命令の全改訂から、訂正を除いて実際に有効な期間を組み立てる。 */
 export class CompanyReportingRelationTimelineValue {
   private readonly relations: ReadonlyArray<OrganizationRelation>
 
@@ -16,12 +23,12 @@ export class CompanyReportingRelationTimelineValue {
   }
 
   static create(
-    history: ReadonlyArray<ResourceRevisionValue>,
+    props: CreateProps,
   ): CompanyReportingRelationTimelineValue | CompanyResourceValidationError {
-    const organizationId = history[0]?.organizationId
+    const organizationId = props.history[0]?.organizationId
 
     if (
-      history.some(
+      props.history.some(
         (resource) =>
           resource.type !== "reporting-relation" || resource.organizationId !== organizationId,
       )
@@ -29,75 +36,32 @@ export class CompanyReportingRelationTimelineValue {
       return new CompanyResourceValidationError("invalid_organization")
     }
 
+    const effective = CompanyResourceEffectivePeriodsValue.create({
+      versions: props.history,
+      corrections: props.corrections,
+    })
+
     const relations: OrganizationRelation[] = []
 
-    for (const versions of this.groupHistory(history)) {
-      for (const entry of versions.entries()) {
-        const resource = entry[1]
+    for (const period of effective.periods) {
+      const employeeId = period.version.readText("employeeId")
+      const managerEmployeeId = period.version.readText("managerEmployeeId")
+      const organizationUnitId = period.version.readText("organizationUnitId")
 
-        if (resource.state === "void") {
-          continue
-        }
-
-        const relation = this.toRelation(resource, versions[entry[0] + 1])
-
-        if (relation instanceof Error) {
-          return relation
-        }
-
-        relations.push(relation)
+      if (employeeId === null || managerEmployeeId === null || organizationUnitId === null) {
+        return new CompanyResourceValidationError("invalid_organization")
       }
+
+      relations.push({
+        employeeId,
+        managerEmployeeId,
+        organizationUnitId,
+        startsOn: period.startsOn,
+        endsOn: period.endsOn,
+      })
     }
 
     return new CompanyReportingRelationTimelineValue({ relations })
-  }
-
-  private static groupHistory(history: ReadonlyArray<ResourceRevisionValue>) {
-    const histories = new Map<string, Map<string, ResourceRevisionValue>>()
-
-    for (const resource of history) {
-      const versions = histories.get(resource.id) ?? new Map<string, ResourceRevisionValue>()
-      const previous = versions.get(resource.effectiveFrom)
-
-      if (previous === undefined || previous.revision < resource.revision) {
-        versions.set(resource.effectiveFrom, resource)
-      }
-
-      histories.set(resource.id, versions)
-    }
-
-    return [...histories.values()].map((versions) =>
-      [...versions.values()].toSorted((left, right) =>
-        left.effectiveFrom.localeCompare(right.effectiveFrom),
-      ),
-    )
-  }
-
-  private static toRelation(
-    resource: ResourceRevisionValue,
-    next: ResourceRevisionValue | undefined,
-  ): OrganizationRelation | CompanyResourceValidationError {
-    const employeeId = resource.readText("employeeId")
-    const managerEmployeeId = resource.readText("managerEmployeeId")
-    const organizationUnitId = resource.readText("organizationUnitId")
-
-    if (employeeId === null || managerEmployeeId === null || organizationUnitId === null) {
-      return new CompanyResourceValidationError("invalid_organization")
-    }
-
-    const endsOn =
-      next === undefined ||
-      (resource.effectiveTo !== null && resource.effectiveTo < next.effectiveFrom)
-        ? resource.effectiveTo
-        : next.effectiveFrom
-
-    return {
-      employeeId,
-      managerEmployeeId,
-      organizationUnitId,
-      startsOn: resource.effectiveFrom,
-      endsOn,
-    }
   }
 
   readPeriods(): ReadonlyArray<OrganizationRelation> {

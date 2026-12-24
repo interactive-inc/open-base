@@ -1,5 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { z } from "zod"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { CompanyResponsibilitySource } from "@open-base/core/company/organization/domain/values/company-responsibility-source.value"
 import { CompanyResponsibilityJournalChangeValue } from "@open-base/core/company/organization/domain/values/company-responsibility-journal-change.value"
@@ -193,7 +194,7 @@ export class CompanyResponsibilityJournal {
 
       const prior = parsed.data.find((row) => row.resource_id === entry[0])
 
-      if ((prior?.resource_revision ?? 0) !== history.length) {
+      if ((prior?.resource_revision ?? 0) !== history.versions.length) {
         return new CompanyConflictError("公開責務の版が更新されています", "personnel_action_stale")
       }
 
@@ -207,7 +208,10 @@ export class CompanyResponsibilityJournal {
             AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
         ).first<number | null>("revision")
 
-        if (lastRevision !== null && history.some((resource) => resource.revision > lastRevision)) {
+        if (
+          lastRevision !== null &&
+          history.versions.some((resource) => resource.revision > lastRevision)
+        ) {
           return new CompanyConflictError(
             "訂正対象の責務は後続の変更を受けています",
             "personnel_action_stale",
@@ -218,7 +222,8 @@ export class CompanyResponsibilityJournal {
       const changed = CompanyResponsibilityJournalChangeValue.create({
         resourceId: entry[0],
         source: entry[1].source,
-        history,
+        history: history.versions,
+        corrections: history.corrections,
         periods: [...entry[1].periods.values()],
       })
 
@@ -228,7 +233,7 @@ export class CompanyResponsibilityJournal {
 
       resources.push(...changed.resources)
 
-      const revision = changed.resources.at(-1)?.revision ?? history.length
+      const revision = changed.resources.at(-1)?.revision ?? history.versions.length
 
       bindings.push(
         toD1Statement(
@@ -240,14 +245,13 @@ export class CompanyResponsibilityJournal {
         ),
       )
 
+      const effective = CompanyResourceEffectivePeriodsValue.create({
+        versions: [...history.versions, ...changed.resources],
+        corrections: history.corrections,
+      })
+
       for (const period of entry[1].periods.values()) {
-        const source = [...history, ...changed.resources]
-          .filter((resource) => resource.effectiveFrom <= period.startsOn)
-          .toSorted(
-            (left, right) =>
-              right.effectiveFrom.localeCompare(left.effectiveFrom) ||
-              right.revision - left.revision,
-          )[0]
+        const source = effective.versionOn(period.startsOn)
 
         if (source === undefined) {
           return new Error("responsibility source history missing")

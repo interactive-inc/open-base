@@ -512,6 +512,13 @@
       "when": 1700000072000,
       "tag": "0073_company_appointment_periods",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1700000073000,
+      "tag": "0074_company_effective_periods",
+      "breakpoints": true
     }
   ]
 }

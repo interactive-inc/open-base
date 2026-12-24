@@ -301,7 +301,7 @@ export class ReadCompanyResources {
     }
   }
 
-  /** 基準版で存在した発効日ごとの最終版だけを読む。過去の個人情報は取り出さない。 */
+  /** 基準版までの全ての版の状態と期間だけを読む。過去の個人情報は取り出さない。 */
   async findReferencePeriods(
     organizationId: string,
     revision: number,
@@ -314,12 +314,10 @@ export class ReadCompanyResources {
     const result = await toD1Statement(
       this.c.env.DB,
       sql`SELECT organization_id AS organizationId, resource_type AS type, resource_id AS id, revision, state,
-     effective_from AS effectiveFrom,effective_to AS effectiveTo FROM (
-       SELECT organization_id,resource_type,resource_id,revision,state,effective_from,effective_to,
-       row_number() OVER (PARTITION BY resource_type,resource_id,effective_from ORDER BY revision DESC) AS rank
-       FROM ${companyResourceRevisions}
-       WHERE organization_id=${organizationId} AND organization_revision<=${revision} AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
-     ) WHERE rank=1`,
+                 effective_from AS effectiveFrom, effective_to AS effectiveTo
+            FROM ${companyResourceRevisions}
+           WHERE organization_id = ${organizationId} AND organization_revision <= ${revision}
+             AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
     ).all<ReferencePeriod>()
 
     if (!result.success) {

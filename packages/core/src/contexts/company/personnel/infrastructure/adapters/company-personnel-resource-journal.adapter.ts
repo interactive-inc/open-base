@@ -317,6 +317,7 @@ export class CompanyPersonnelResourceJournalAdapter {
         employeeId: props.action.employeeId,
         history: versions,
         basis,
+        corrections,
         schedule: props.projection.schedule,
       })
 

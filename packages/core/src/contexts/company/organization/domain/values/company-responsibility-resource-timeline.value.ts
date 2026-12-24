@@ -1,3 +1,5 @@
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -8,11 +10,18 @@ type Segment = Readonly<
   CompanyResponsibilitySource &
     Pick<OrgResponsibilityPeriod, "startsOn" | "endsOn"> & { resourceRevision: number }
 >
+
+type CreateProps = Readonly<{
+  history: ReadonlyArray<ResourceRevisionValue>
+  corrections: ReadonlyArray<CompanyResourceCorrection>
+  source: CompanyResponsibilitySource
+}>
+
 type Props = Readonly<{
   segments: ReadonlyArray<Segment>
 }>
 
-/** 接続済み責務の所有者を固定し、全改訂から有効な期間を復元する。 */
+/** 接続済み責務の所有者を固定し、全改訂から訂正を除いた有効な期間を復元する。 */
 export class CompanyResponsibilityResourceTimelineValue {
   readonly segments: ReadonlyArray<Segment>
   private constructor(props: Props) {
@@ -20,11 +29,8 @@ export class CompanyResponsibilityResourceTimelineValue {
     Object.freeze(this)
   }
 
-  static create(
-    history: ReadonlyArray<ResourceRevisionValue>,
-    source: CompanyResponsibilitySource,
-  ): CompanyResponsibilityResourceTimelineValue | Error {
-    const ordered = history.toSorted((left, right) => left.revision - right.revision)
+  static create(props: CreateProps): CompanyResponsibilityResourceTimelineValue | Error {
+    const ordered = props.history.toSorted((left, right) => left.revision - right.revision)
     const first = ordered[0]
 
     if (
@@ -36,42 +42,25 @@ export class CompanyResponsibilityResourceTimelineValue {
           !new CompanyOrganizationIdValue({ id: resource.organizationId }).isDefault ||
           resource.revision !== index + 1 ||
           resource.readText("holderType") !== "employee" ||
-          resource.readText("holderId") !== source.employeeId ||
-          resource.readText("responsibilityId") !== source.responsibilityId ||
-          resource.readText("authorityScopeId") !== source.authorityScopeId,
+          resource.readText("holderId") !== props.source.employeeId ||
+          resource.readText("responsibilityId") !== props.source.responsibilityId ||
+          resource.readText("authorityScopeId") !== props.source.authorityScopeId,
       )
     ) {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    const latest = new Map(ordered.map((resource) => [resource.effectiveFrom, resource]))
-
-    const effective = [...latest.values()].toSorted((left, right) =>
-      left.effectiveFrom.localeCompare(right.effectiveFrom),
+    const segments = CompanyResourceEffectivePeriodsValue.create({
+      versions: ordered,
+      corrections: props.corrections,
+    }).periods.map((period) =>
+      Object.freeze({
+        ...props.source,
+        startsOn: period.startsOn,
+        endsOn: period.endsOn,
+        resourceRevision: period.version.revision,
+      }),
     )
-
-    const segments: Segment[] = []
-
-    for (const entry of effective.entries()) {
-      if (entry[1].state === "void") {
-        continue
-      }
-
-      const nextStart = effective[entry[0] + 1]?.effectiveFrom ?? null
-
-      segments.push(
-        Object.freeze({
-          ...source,
-          startsOn: entry[1].effectiveFrom,
-          endsOn:
-            nextStart !== null &&
-            (entry[1].effectiveTo === null || nextStart < entry[1].effectiveTo)
-              ? nextStart
-              : entry[1].effectiveTo,
-          resourceRevision: entry[1].revision,
-        }),
-      )
-    }
 
     return new CompanyResponsibilityResourceTimelineValue({ segments: Object.freeze(segments) })
   }

@@ -120,10 +120,11 @@ export class CompanyResponsibilityResourceProjectionAdapter {
         return history
       }
 
-      const timeline = CompanyResponsibilityResourceTimelineValue.create(
-        [...history, resource],
+      const timeline = CompanyResponsibilityResourceTimelineValue.create({
+        history: [...history.versions, resource],
+        corrections: [...history.corrections, ...change.corrections],
         source,
-      )
+      })
 
       if (timeline instanceof Error) {
         return timeline

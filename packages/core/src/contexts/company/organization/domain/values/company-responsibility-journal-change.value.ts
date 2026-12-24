@@ -1,4 +1,6 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResponsibilityResourceTimelineValue } from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
 import type { CompanyResponsibilitySource } from "@open-base/core/company/organization/domain/values/company-responsibility-source.value"
@@ -10,6 +12,7 @@ type CreateProps = Readonly<{
   resourceId: string
   source: CompanyResponsibilitySource
   history: ReadonlyArray<ResourceRevisionValue>
+  corrections: ReadonlyArray<CompanyResourceCorrection>
   periods: ReadonlyArray<OrgResponsibilityPeriod>
 }>
 type Props = Readonly<{
@@ -33,7 +36,11 @@ export class CompanyResponsibilityJournalChangeValue {
 
     if (
       history.length > 0 &&
-      CompanyResponsibilityResourceTimelineValue.create(history, props.source) instanceof Error
+      CompanyResponsibilityResourceTimelineValue.create({
+        history,
+        corrections: props.corrections,
+        source: props.source,
+      }) instanceof Error
     ) {
       return new CompanyResourceValidationError("invalid_resource")
     }
@@ -50,6 +57,11 @@ export class CompanyResponsibilityJournalChangeValue {
     ) {
       return new CompanyResourceValidationError("invalid_resource")
     }
+
+    const effective = CompanyResourceEffectivePeriodsValue.create({
+      versions: history,
+      corrections: props.corrections,
+    })
 
     const boundaries = [
       ...new Set(
@@ -68,12 +80,7 @@ export class CompanyResponsibilityJournalChangeValue {
     const resources: ResourceRevisionValue[] = []
 
     for (const entry of boundaries.entries()) {
-      const current = history
-        .filter((resource) => resource.effectiveFrom <= entry[1])
-        .toSorted(
-          (left, right) =>
-            right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
-        )[0]
+      const current = effective.versionOn(entry[1])
 
       const active = props.periods.filter(
         (period) => !period.isVoid && new HalfOpenPeriod(period).containsDate(entry[1]),

@@ -4,8 +4,9 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 type Period = Readonly<{ startsOn: string; endsOn: string | null }>
+type HistoricalEmployment = CompanyResourceDraft & Readonly<{ correctsRevision: number | null }>
 type CreateProps = Readonly<{
-  histories: ReadonlyArray<ReadonlyArray<CompanyResourceDraft>>
+  histories: ReadonlyArray<ReadonlyArray<HistoricalEmployment>>
   from: string
   through: string
 }>

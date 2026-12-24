@@ -1,7 +1,8 @@
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
@@ -9,6 +10,7 @@ type CreateProps = Readonly<{
   employeeId: string
   history: ReadonlyArray<ResourceRevisionValue>
   basis: ReadonlyArray<ResourceRevisionValue>
+  corrections: ReadonlyArray<CompanyResourceCorrection>
   schedule: LifecycleSchedule
 }>
 type Props = Readonly<{
@@ -70,11 +72,21 @@ export class CompanyEmploymentDependentChangeValue {
       ),
     ].sort()
 
+    const basis = CompanyResourceEffectivePeriodsValue.create({
+      versions: props.basis,
+      corrections: props.corrections,
+    })
+
     const resources: ResourceRevisionValue[] = []
 
     for (const entry of dates.entries()) {
-      const source = this.at(props.basis, entry[1])
-      const current = this.at([...history, ...resources], entry[1])
+      const source = basis.versionOn(entry[1])
+
+      const current = CompanyResourceEffectivePeriodsValue.create({
+        versions: [...history, ...resources],
+        corrections: props.corrections,
+      }).versionOn(entry[1])
+
       const reference = source ?? current
 
       if (reference === undefined) {
@@ -158,14 +170,5 @@ export class CompanyEmploymentDependentChangeValue {
     }
 
     return new CompanyEmploymentDependentChangeValue({ resources })
-  }
-
-  private static at(history: ReadonlyArray<ResourceRevisionValue>, date: CalendarDate) {
-    return history
-      .filter((resource) => resource.effectiveFrom <= date)
-      .toSorted(
-        (left, right) =>
-          right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
-      )[0]
   }
 }
