@@ -1,3 +1,4 @@
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 import { sql } from "drizzle-orm"
 import {
@@ -254,9 +255,11 @@ export const systemDelegations = sqliteTable(
     id: text("id").primaryKey(),
     delegatorAccountId: text("delegator_account_id")
       .notNull()
+      .$type<AccountIdValue["value"]>()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
     delegateAccountId: text("delegate_account_id")
       .notNull()
+      .$type<AccountIdValue["value"]>()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
     scopeContext: text("scope_context"),
     scopeKind: text("scope_kind"),

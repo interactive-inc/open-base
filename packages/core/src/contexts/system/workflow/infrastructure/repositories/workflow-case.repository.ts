@@ -12,6 +12,7 @@ import {
   systemExecutionAuthorizations as grants,
   systemHumanAttestations as attestations,
 } from "@open-base/core/database/schema/system/workflow/system-workflow"
+import { abortUnless } from "@open-base/core/lib/database/abort-unless"
 import type { BatchStatement } from "@open-base/core/lib/database/batch-statement"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { UnavailableError } from "@open-base/core/lib/errors"
@@ -21,7 +22,7 @@ import { ExecutionGrantEntity } from "@open-base/core/system/workflow/domain/ent
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
 import { WorkflowCaseEntity } from "@open-base/core/system/workflow/domain/entities/workflow-case.entity"
-import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm"
+import { and, asc, eq, inArray, sql } from "drizzle-orm"
 
 /** 案件を、提案の版、判断段階、判断、実行の許可と一緒に読み書きする。 */
 export class WorkflowCaseRepository {
@@ -285,29 +286,23 @@ export class WorkflowCaseRepository {
     caseId: string,
     stored: NonNullable<WorkflowCaseEntity["stored"]>,
   ): BatchStatement {
-    return this.require(
-      sql`EXISTS (SELECT 1 FROM ${cases} WHERE ${cases.id} = ${caseId} AND ${cases.status} = ${stored.status})
+    return abortUnless({
+      database: this.c.var.database,
+      condition: sql`EXISTS (SELECT 1 FROM ${cases} WHERE ${cases.id} = ${caseId} AND ${cases.status} = ${stored.status})
         AND (SELECT count(*) FROM ${tasks} WHERE ${tasks.caseId} = ${caseId})
           + (SELECT count(*) FROM ${attestations} WHERE ${attestations.caseId} = ${caseId})
           + (SELECT count(*) + count(${grants.usedAt}) FROM ${grants} WHERE ${grants.caseId} = ${caseId})
           = ${stored.entries}`,
-      "workflow_case_changed",
-    )
+      reason: "workflow_case_changed",
+    })
   }
 
   /** 全員が今も有効でなければバッチを止める。`humanAt` を渡すと、その時刻にもういた人に限る。 */
   private requireAccounts(accountIds: ReadonlyArray<string>, humanAt?: Date): BatchStatement {
-    return this.require(
-      sql`(SELECT count(*) FROM ${new ActiveAccountIdsSql().execute({ accountIds, humanAt })}) = ${new Set(accountIds).size}`,
-      "workflow_account_unavailable",
-    )
-  }
-
-  private require(condition: SQL, reason: string): BatchStatement {
-    return this.c.var.database
-      .select({
-        ok: sql`CASE WHEN ${condition} THEN 1 ELSE json_extract('{}', ${reason}) END`,
-      })
-      .from(sql`(SELECT 1)`)
+    return abortUnless({
+      database: this.c.var.database,
+      condition: sql`(SELECT count(*) FROM ${new ActiveAccountIdsSql().execute({ accountIds, humanAt })}) = ${new Set(accountIds).size}`,
+      reason: "workflow_account_unavailable",
+    })
   }
 }

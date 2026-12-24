@@ -107,6 +107,8 @@ const saved = await new SaveWorkflowCase(c).execute({
 - 読んだ後に案件が変わっていれば `workflow_case_changed`、判断する人、候補、許可を受ける人が今は有効でなければ `workflow_account_unavailable` の理由でバッチが止まる。`SaveWorkflowCase` は、どちらもその符号の `ConflictError` で返す。読むところから一度やり直せば、同時に届いた判断も数えられる。
 - 誰が判断できるか、次の段階の候補は誰かは、呼ぶ業務が決めて渡す。段階を閉じる条件、次を開く条件、状態の移り方は `WorkflowCaseEntity` だけが決める。
 
+判断の委任は、`CreateDelegation` で作り、`RevokeDelegation` で取り消し、`ListDelegations` で読む。`CreateDelegation` は、効く手続きを `procedureKey`（限らなければ `null`）に、効く案件の対象と版を `subject` に受け取る。`subject` は省ける。このリポジトリのAPIは手続きと期間だけで限り、`subject` を渡さない。一つの記録の判断だけを任せたい利用側が、案件を始めたときと同じ `subject` を渡す。両方を渡した委任は、どちらにも合う判断だけに効く。
+
 ### ソースを写して使う
 
 npmに公開する前でも、使うcontextだけを利用側のリポジトリへ写せば使える。写す範囲は `src` の中のcontextと、そこからimportで届くファイルで、HTTP、MCP、画面、認証の組み立ては含まない。どの入口を持つかは利用側が決める。判断は `.docs/decisions/023-share-contexts-by-copy.md` に書く。

@@ -8,7 +8,8 @@ import {
   CompanyForbiddenError,
   CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { SystemD1ProcedureDelegationAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/system-d1-procedure-delegation.adapter"
+import { CreateDelegation } from "@open-base/core/system/workflow/application/create-delegation"
+import { DelegationRepository } from "@open-base/core/system/workflow/infrastructure/repositories/delegation.repository"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
@@ -38,9 +39,11 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     },
     { ...membership, revision: 2, attributes: { ...membership.attributes, voting: false } },
   ])
-  const delegations = new SystemD1ProcedureDelegationAdapter(c.context)
+  const delegations = new CreateDelegation(c.context, {
+    delegationRepository: new DelegationRepository(c.context),
+  })
   const createDelegation = async (person: typeof first, offset: number) => {
-    const result = await delegations.create({
+    const result = await delegations.execute({
       delegatorAccountId: person.accountId,
       delegateAccountId: delegate.accountId,
       procedureKey: null,
@@ -48,8 +51,8 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
       endsAt: new Date(c.at.getTime() + 600_000),
       createdAt: new Date(c.at.getTime() - 2000),
     })
-    if (result instanceof Error || result === "overlap") {
-      throw new Error("delegation setup failed")
+    if (result instanceof Error) {
+      throw result
     }
     return result
   }

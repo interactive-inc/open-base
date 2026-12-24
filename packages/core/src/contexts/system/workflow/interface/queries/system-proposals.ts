@@ -1,4 +1,5 @@
 import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
+import { EffectiveDelegationSql } from "@open-base/core/system/workflow/interface/queries/effective-delegation-sql"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/domain/values/system-decision-task-view.value"
@@ -336,29 +337,7 @@ export class SystemProposals {
                 SELECT 1 FROM system_delegations AS delegation
                 WHERE delegation.delegator_account_id = candidate.candidate_account_id
                   AND delegation.delegate_account_id = ${actor}
-                  AND delegation.starts_at <= ${at}
-                  AND delegation.ends_at > ${at}
-                  AND (delegation.revoked_at IS NULL OR delegation.revoked_at > ${at})
-                  AND (
-                    NOT EXISTS (
-                      SELECT 1 FROM system_delegation_procedure_scopes
-                      WHERE delegation_id = delegation.id
-                    )
-                    OR EXISTS (
-                      SELECT 1 FROM system_delegation_procedure_scopes
-                      WHERE delegation_id = delegation.id
-                        AND procedure_key = proposal.procedure_key
-                    )
-                  )
-                  AND (
-                    delegation.scope_context IS NULL
-                    OR (
-                      delegation.scope_context = workflow_case.subject_context
-                      AND delegation.scope_kind = workflow_case.subject_kind
-                      AND delegation.scope_id = workflow_case.subject_id
-                      AND delegation.scope_version = workflow_case.subject_version
-                    )
-                  )
+                  AND ${new EffectiveDelegationSql().execute({ at: input.at })}
               )
             )
         )`)
@@ -515,11 +494,9 @@ export class SystemProposals {
 
     try {
       // 候補は最大 100 人なので、1 人 1 引数にすると D1 の 100 引数の上限を超える。
-      // 候補を 1 つの JSON 引数で渡し、人数にかかわらず引数を 10〜11 個に保つ。
+      // 候補を 1 つの JSON 引数で渡し、引数の数を人数にかかわらず一定に保つ。
       const exactDelegation =
         input.delegationId === undefined ? sql`` : sql`AND delegation.id = ${input.delegationId}`
-
-      const at = input.at.getTime()
 
       const row = await toD1Statement(
         this.c.env.DB,
@@ -528,9 +505,7 @@ export class SystemProposals {
          JOIN system_cases AS workflow_case ON workflow_case.id = ${input.caseId}
          WHERE delegation.delegate_account_id = ${input.actorAccountId}
            ${exactDelegation}
-           AND delegation.starts_at <= ${at}
-           AND delegation.ends_at > ${at}
-           AND (delegation.revoked_at IS NULL OR delegation.revoked_at > ${at})
+           AND ${new EffectiveDelegationSql().execute({ at: input.at })}
            AND delegation.delegator_account_id IN (SELECT value FROM json_each(${JSON.stringify(input.candidateAccountIds)}))
            AND NOT EXISTS (
              SELECT 1 FROM system_decision_task_exclusions
@@ -538,30 +513,6 @@ export class SystemProposals {
                AND task_key = ${input.taskKey}
                AND round = ${input.round}
                AND excluded_account_id = ${input.actorAccountId}
-           )
-           AND (
-             NOT EXISTS (
-               SELECT 1 FROM system_delegation_procedure_scopes
-               WHERE delegation_id = delegation.id
-             )
-             OR EXISTS (
-               SELECT 1
-               FROM system_delegation_procedure_scopes AS procedure_scope
-               JOIN system_proposal_cases AS proposal_case
-                 ON proposal_case.case_id = workflow_case.id
-               JOIN system_proposals AS proposal ON proposal.id = proposal_case.proposal_id
-               WHERE procedure_scope.delegation_id = delegation.id
-                 AND procedure_scope.procedure_key = proposal.procedure_key
-             )
-           )
-           AND (
-             delegation.scope_context IS NULL
-             OR (
-               delegation.scope_context = workflow_case.subject_context
-               AND delegation.scope_kind = workflow_case.subject_kind
-               AND delegation.scope_id = workflow_case.subject_id
-               AND delegation.scope_version = workflow_case.subject_version
-             )
            )
          ORDER BY delegation.starts_at DESC, delegation.id
          LIMIT 1`,

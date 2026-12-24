@@ -10,7 +10,9 @@ import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastruct
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
-import { SystemD1ProcedureDelegationAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/system-d1-procedure-delegation.adapter"
+import { CreateDelegation } from "@open-base/core/system/workflow/application/create-delegation"
+import { RevokeDelegation } from "@open-base/core/system/workflow/application/revoke-delegation"
+import { DelegationRepository } from "@open-base/core/system/workflow/infrastructure/repositories/delegation.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { ReviewReadAuthorityAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-read-authority.adapter"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -139,8 +141,8 @@ async function delegatedFixture() {
   if (submitted instanceof ApplicationError) {
     throw submitted
   }
-  const delegations = new SystemD1ProcedureDelegationAdapter(context)
-  const delegation = await delegations.create({
+  const deps = { delegationRepository: new DelegationRepository(context) }
+  const delegation = await new CreateDelegation(context, deps).execute({
     delegatorAccountId: fixture.people[1]!.accountId,
     delegateAccountId: fixture.people[3]!.accountId,
     procedureKey: null,
@@ -148,10 +150,16 @@ async function delegatedFixture() {
     endsAt: new Date(fixture.at.getTime() + 600000),
     createdAt: new Date(fixture.at.getTime() - 2000),
   })
-  if (delegation instanceof Error || delegation === "overlap") {
-    throw new Error("delegation setup failed")
+  if (delegation instanceof Error) {
+    throw delegation
   }
-  return { ...fixture, delegatedSheet: sheet, delegations, delegation }
+  const revokeDelegation = () =>
+    new RevokeDelegation(context, deps).execute({
+      number: delegation.number ?? 0,
+      delegatorAccountId: delegation.delegatorAccountId,
+      revokedAt: fixture.at,
+    })
+  return { ...fixture, delegatedSheet: sheet, delegation, revokeDelegation }
 }
 
 test("全社閲覧のない正当な委任先も一覧・詳細・履歴を読み、取消後はすべて拒否する", async () => {
@@ -161,11 +169,7 @@ test("全社閲覧のない正当な委任先も一覧・詳細・履歴を読�
   expect((await fixture.call(3, `${path}/history`)).status).toBe(200)
   const inbox = await fixture.call(3, "/talent/reviews/sheets?scope=inbox")
   expect(await inbox.json()).toMatchObject({ data: [{ id: fixture.delegatedSheet.id }] })
-  await fixture.delegations.revoke({
-    number: fixture.delegation.number,
-    delegatorAccountId: fixture.people[1]!.accountId,
-    revokedAt: fixture.at,
-  })
+  await fixture.revokeDelegation()
   expect((await fixture.call(3, path)).status).toBe(403)
   expect((await fixture.call(3, `${path}/history`)).status).toBe(403)
   expect(await (await fixture.call(3, "/talent/reviews/sheets?scope=inbox")).json()).toMatchObject({
@@ -242,11 +246,7 @@ test.each(["detail", "history", "inbox"] as const)(
     const spy = vi.spyOn(prototype, "findDelegation").mockImplementation(async (input) => {
       const delegation = await original(input)
       if (delegation !== null && !(delegation instanceof Error)) {
-        await fixture.delegations.revoke({
-          number: fixture.delegation.number,
-          delegatorAccountId: fixture.people[1]!.accountId,
-          revokedAt: fixture.at,
-        })
+        await fixture.revokeDelegation()
       }
       return delegation
     })

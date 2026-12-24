@@ -5,6 +5,7 @@ import {
   systemNotificationResourceScopes as scopes,
 } from "@open-base/core/database/schema/system/notification"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { abortUnless } from "@open-base/core/lib/database/abort-unless"
 import type { BatchStatement } from "@open-base/core/lib/database/batch-statement"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
@@ -41,14 +42,12 @@ export class NotificationMessageRepository {
       accountIds: message.recipients.map((recipient) => recipient.accountId),
     })
 
-    const required = database
-      .select({
-        ok: sql`CASE
-          WHEN (SELECT count(*) FROM ${active}) = ${message.recipients.length}
-          OR EXISTS (SELECT 1 FROM ${messages} WHERE ${messages.dedupeKey} = ${message.publicationKey})
-          THEN 1 ELSE json_extract('{}', 'recipient_not_found') END`,
-      })
-      .from(sql`(SELECT 1)`)
+    const required = abortUnless({
+      database,
+      condition: sql`(SELECT count(*) FROM ${active}) = ${message.recipients.length}
+        OR EXISTS (SELECT 1 FROM ${messages} WHERE ${messages.dedupeKey} = ${message.publicationKey})`,
+      reason: "recipient_not_found",
+    })
 
     const body = database
       .insert(messages)

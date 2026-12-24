@@ -3,6 +3,7 @@ import type { SystemAttestationView } from "@open-base/core/system/workflow/doma
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { EffectiveDelegationSql } from "@open-base/core/system/workflow/interface/queries/effective-delegation-sql"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 
 /** 証言と候補は追記専用。可変のAccountと委任を実行まで固定する。 */
@@ -67,22 +68,7 @@ export class RevalidateSystemExecutionAttestations {
               WHERE delegation.id = attestation.delegation_id
                 AND delegation.delegator_account_id = attestation.represented_account_id
                 AND delegation.delegate_account_id = attestation.actor_account_id
-                AND delegation.starts_at <= ${input.executedAt.getTime()} AND delegation.ends_at > ${input.executedAt.getTime()}
-                AND (delegation.revoked_at IS NULL OR delegation.revoked_at > ${input.executedAt.getTime()})
-                AND (delegation.scope_context IS NULL OR (
-                  delegation.scope_context = workflow_case.subject_context
-                  AND delegation.scope_kind = workflow_case.subject_kind
-                  AND delegation.scope_id = workflow_case.subject_id
-                  AND delegation.scope_version = workflow_case.subject_version
-                ))
-                AND (NOT EXISTS (
-                  SELECT 1 FROM system_delegation_procedure_scopes WHERE delegation_id = delegation.id
-                ) OR EXISTS (
-                  SELECT 1 FROM system_delegation_procedure_scopes AS scope
-                  JOIN system_proposal_cases AS association ON association.case_id = workflow_case.id
-                  JOIN system_proposals AS proposal ON proposal.id = association.proposal_id
-                  WHERE scope.delegation_id = delegation.id AND scope.procedure_key = proposal.procedure_key
-                ))
+                AND ${new EffectiveDelegationSql().execute({ at: input.executedAt })}
             )
           )`,
       ).all<{ id: string }>()

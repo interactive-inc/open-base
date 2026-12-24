@@ -1,13 +1,9 @@
-import {
-  BadRequestError,
-  ConflictError,
-  InternalError,
-  NotFoundError,
-  UnauthorizedError,
-} from "@/lib/errors"
+import { BadRequestError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/errors"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
-import { activeDelegations } from "@/api/http/application-requests/active-delegations"
+import { ListDelegations } from "@open-base/core/system/workflow/interface/queries/list-delegations"
+import { createApprovalDelegation } from "@/api/http/application-requests/create-approval-delegation"
+import { requireActiveActor } from "@/api/http/application-requests/require-active-actor"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
@@ -31,10 +27,11 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   if (session === null) {
     throw new UnauthorizedError()
   }
-  const delegations = await activeDelegations(c, session.accountId)
-  const rows = await delegations.repository.list(delegations.accountId)
-  if (rows instanceof Error) {
-    throw new InternalError("failed to list delegations", { cause: rows })
+  const accountId = await requireActiveActor(c, session.accountId)
+  const listDelegations = new ListDelegations(c)
+  const rows = await listDelegations.execute({ accountId })
+  if (rows instanceof ApplicationError) {
+    throw toHttpException(rows)
   }
   const participants = await resolveCompanyAccountParticipants(
     c,
@@ -73,7 +70,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
           ends_at: row.endsAt.toISOString(),
           cancelled_at: row.revokedAt?.toISOString() ?? null,
           created_at: row.createdAt.toISOString(),
-          can_delete: row.delegatorAccountId === delegations.accountId && row.revokedAt === null,
+          can_delete: row.delegatorAccountId === accountId && row.revokedAt === null,
         }
       }),
     },
@@ -126,7 +123,7 @@ export const POST = factory.createHandlers(
     if (delegateAccountId === undefined) {
       throw new NotFoundError("active delegate employee not found")
     }
-    const delegations = await activeDelegations(c, session.accountId)
+    const delegatorAccountId = await requireActiveActor(c, session.accountId)
     let procedureKey = null
     if (body.template_code !== null) {
       const readSystemProcedure = new ReadSystemProcedure(c)
@@ -139,20 +136,14 @@ export const POST = factory.createHandlers(
       }
       procedureKey = procedure.key
     }
-    const created = await delegations.repository.create({
-      delegatorAccountId: delegations.accountId,
+    const created = await createApprovalDelegation(c, {
+      delegatorAccountId,
       delegateAccountId,
       procedureKey,
       startsAt,
       endsAt,
       createdAt,
     })
-    if (created === "overlap") {
-      throw new ConflictError("delegation period overlaps")
-    }
-    if (created instanceof Error) {
-      throw new InternalError("failed to create delegation", { cause: created })
-    }
 
     return c.json(
       {
