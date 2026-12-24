@@ -366,7 +366,7 @@ async function setupCommittee() {
   const steps = async () =>
     (await db.prepare("SELECT task_key, outcome FROM system_decision_tasks ORDER BY rowid").all())
       .results
-  return { decide, steps, nameFinalApprover }
+  return { decide, steps, nameFinalApprover, env: fixture.context.env }
 }
 
 test("合議の最後の反対票で段階が承認に決まっても、次の段階を飛ばさない", async () => {
@@ -395,6 +395,34 @@ test("合議の最後の反対票で段階が承認に決まるときに、次�
   expect(decided.status).toBe(422)
   expect(await decided.text()).toContain("workflow_unresolvable")
   expect(await f.steps()).toEqual([{ task_key: "committee", outcome: null }])
+})
+
+test("実行し直しても別の判断と重なったら、判断済みではなく対象が変わったと返す", async () => {
+  const f = await setupCommittee()
+  const database = f.env.DB
+  const others = [1, 2]
+  Object.assign(f.env, {
+    DB: interruptLocalD1(
+      database,
+      /insert into "system_human_attestations"/i,
+      () => {
+        Object.assign(f.env, { DB: database })
+        return f.decide(others.shift()!, "approve")
+      },
+      2,
+    ),
+  })
+
+  const refused = await f.decide(3, "approve")
+
+  expect(refused.status).toBe(409)
+  expect(await refused.json()).toMatchObject({ code: "decision_target_changed" })
+  expect(await f.steps()).toEqual([{ task_key: "committee", outcome: null }])
+  expect((await f.decide(3, "approve")).status).toBe(200)
+  expect(await f.steps()).toEqual([
+    { task_key: "committee", outcome: "approved" },
+    { task_key: "final", outcome: null },
+  ])
 })
 
 test("判断者を付け替えた消去の申請は、承認の後に実行まで進む", async () => {

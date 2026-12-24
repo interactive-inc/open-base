@@ -18,12 +18,12 @@
   - 実行の許可を、出す時と使う時に分けて書ける。承認と同時に一人へ許可を出し、後で本人が期限までに一度だけ使う手続きを作れる。
 - 互換性のない変更。Core の判断の委任を、`CreateDelegation`、`RevokeDelegation`、`ListDelegations` に分け、`SystemD1ProcedureDelegationAdapter` を無くした。`CreateDelegation` に、手続きと一緒に案件の対象と版（`subject`）を渡せる。
   - 任せる人か任される人のアカウントが保存する直前に停止されると、409の `delegation account is not active` で断る。期間の重なりは、これまでどおり409の `delegation period overlaps` になる。
-  - 委任を読み書きできないとき、`/api/company/approval-delegations` は500でなく503の `delegation_unavailable` を返す。
+  - 委任を読み書きできないとき、`/api/company/approval-delegations` は500でなく503の `delegation_unavailable` を返す。取り消す委任が無いときの404と、期間が重なるときの409は、本文に符号の `delegation_not_found`、`delegation_overlap` も返す。
 - 互換性のない変更。Core の `BuildProcedurePublication` は、D1の文でなく Drizzle の組み立てを返す。D1の `batch` に並べる利用側は `toD1Statement` で変える。`SystemProcedureRepository` の `publish` は手続きの版だけを受け取り、`withGuards` は無くした。APIの動きは変わらない。
 - 申請の要約値（`digest`）を、本文に加えて、系列、版、手続きの版、出した人にも結びつけた。本文が同じでも、出し直した申請は違う値になる。前に出した申請の値は変わらず、そのまま判断できる。
   - 申請の本文を、キーを並べ替えず、出した形のまま残す。前に出した申請の本文は変わらない。
   - 申請の版の履歴（`GET /api/system/proposals/{number}/versions/{version}`）は、本文と要約値を照らし直さない。どちらも、保存した後の書き換えをデータベースが断る。
-- 同じ申請への判断、取り下げ、付け替えが重なると、後の要求は保存せず、入口が一度だけ実行し直す。これまでは、同じ段階の別の人の判断なら、読み直さずに両方を保存していた。結果は変わらない。取り下げと重なった編集は、409で断る。これまでは、取り下げた申請に次の版ができることがあった。
+- 同じ申請への判断、取り下げ、付け替えが重なると、後の要求は保存せず、入口が一度だけ実行し直す。これまでは、同じ段階の別の人の判断なら、読み直さずに全てを保存していた。二人の判断が重なっても、結果は変わらない。三人以上が同時に判断し、やり直しも別の判断と重なったときは、409の `decision_target_changed` で断るので、もう一度送る。取り下げと重なった編集は、409で断る。これまでは、取り下げた申請に次の版ができることがあった。
 - 合議の段階で、最後の反対票によって必要な人数が揃い、承認に決まったときに、残りの段階を飛ばして申請を承認にしていたのを直した（`POST /api/company/application-requests/{id}/reject`）。次の段階を開く。次の判断者を決められなければ、422の `workflow_unresolvable` で断り、票を残さない。前に段階を飛ばして承認になった申請は、変わらない。
 - 社外の人物の所属の開始日（`starts_on`）を、分からないときに `null` で記録できるようにした（`POST /api/external/affiliations`、MCPの `external_affiliation_save`）。名刺のように、今いることだけが分かる所属に、推測の日を入れずに済む。
   - 開始日の分からない所属は、始まりの無い期間として、同じ人物、組織の所属との重なりを断る。部署を指す所属と、異動の次の所属には、これまでどおり開始日が要る。

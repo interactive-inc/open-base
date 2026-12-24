@@ -380,8 +380,13 @@ export async function decideSystemApplication(
         cause: saved,
       })
     }
+    // ほかの人の判断が先に保存された。段階はまだ判断を待っていることがある。
+    if (saved instanceof ConflictError) {
+      return new ConflictError("application decision target changed", "decision_target_changed", {
+        cause: saved,
+      })
+    }
     if (
-      saved instanceof ConflictError ||
       isUniqueConstraintError(saved) ||
       // System の SQL trigger メッセージ依存。委任が保存の直前に取り消されたときに届く。
       saved.message.includes("invalid human attestation")
