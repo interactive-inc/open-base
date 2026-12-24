@@ -48,13 +48,16 @@ function fake(
   const receipts: OrganizationRegistrationEntity[] = []
   const disclosed: Array<ReadonlyArray<{ id: string; revision: number }>> = []
   const prepared: OrganizationRegistrationEntity[] = []
+  const searched: Array<ReadonlyArray<{ kind: string; id: string }>> = []
   let conflicts = state.conflicts ?? 0
   const context = {
     organizationsRepository: repositoryFake(OrganizationRepository, {
-      findByLinks: async () =>
-        (state.matches ?? []).map(
+      findByLinks: async (wanted: ReadonlyArray<{ kind: string; id: string }>) => {
+        searched.push(wanted)
+        return (state.matches ?? []).map(
           (match) => new OrganizationEntity({ version: new OrganizationChangeValue(match) }),
-        ),
+        )
+      },
       load: async () => ({
         replay: state.replay
           ? new OrganizationEntity({ version: new OrganizationChangeValue(organizationOf()) })
@@ -91,7 +94,7 @@ function fake(
       },
     }),
   }
-  return { context, saved, receipts, disclosed, prepared }
+  return { context, saved, receipts, disclosed, prepared, searched }
 }
 
 test("外部リンクを持つ組織が無ければ最初の版を作り、受付を版と一緒に保存する", async () => {
@@ -146,6 +149,28 @@ test("足すものが無ければ版を足さず、読んだ版の受付だけ�
     outcome: "unchanged",
   })
   expect(disclosed).toEqual([[{ id: current.id, revision: 1 }]])
+})
+
+test("照合だけに使う外部リンクも組織を探すのに使い、組織には足さない", async () => {
+  const current = organizationOf({ links: [crm] })
+  const found = fake({ matches: [current] })
+  expect(
+    await new RegisterOrganization(unitContext, found.context).execute({
+      ...registrationOf({ name: current.name, links: [page], matchLinks: [crm] }),
+      key: "key",
+    }),
+  ).toEqual({ id: current.id, revision: 2, outcome: "updated" })
+  expect(found.searched).toEqual([[page, crm]])
+  expect(found.saved[0]?.organization.version.links).toEqual([crm, page])
+
+  const missing = fake()
+  expect(
+    await new RegisterOrganization(unitContext, missing.context).execute({
+      ...registrationOf({ links: [page], matchLinks: [crm] }),
+      key: "key",
+    }),
+  ).toMatchObject({ outcome: "created" })
+  expect(missing.saved[0]?.organization.version.links).toEqual([page])
 })
 
 test("外部リンクが別々の組織に付いていれば選ばず、何も書かない", async () => {

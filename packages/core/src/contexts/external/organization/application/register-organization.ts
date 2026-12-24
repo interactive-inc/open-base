@@ -25,14 +25,16 @@ type Props = Readonly<{
   name: string
   aliases?: string[]
   links: { kind: string; id: string }[]
+  matchLinks?: { kind: string; id: string }[]
   reason?: string
   key: string
 }>
 
 /**
  * 外部リンクで社外の組織を探し、無ければ作る。渡した外部リンクのどれかを最新の版に持つ組織が一つあれば、足りない外部
- * リンクと別名だけを足し、足すものが無ければ版を足さない。二つ以上あれば選ばない。名称や別名の一致では探さない。同じ
- * 冪等キーの再送は受付に残した同じ結果を返し、依頼の内容が違えば拒否する。
+ * リンクと別名だけを足し、足すものが無ければ版を足さない。二つ以上あれば選ばない。名称や別名の一致では探さない。
+ * `matchLinks` は組織を探すときだけ使い、足さない。同じ冪等キーの再送は受付に残した同じ結果を返し、依頼の内容が違えば
+ * 拒否する。
  */
 export class RegisterOrganization {
   constructor(
@@ -47,6 +49,7 @@ export class RegisterOrganization {
       name: props.name,
       aliases: props.aliases,
       links: props.links,
+      matchLinks: props.matchLinks,
       reason: props.reason,
     })
 
@@ -78,7 +81,9 @@ export class RegisterOrganization {
   }
 
   private async attemptRegistration(request: Request) {
-    const matches = await this.deps.organizationsRepository.findByLinks(request.registration.links)
+    const matches = await this.deps.organizationsRepository.findByLinks(
+      request.registration.wantedLinks,
+    )
 
     if (matches.length > 1) {
       await this.deps.organizationsRepository.disclose(
