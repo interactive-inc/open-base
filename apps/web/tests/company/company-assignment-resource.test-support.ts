@@ -30,7 +30,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   // 公開の直接発令は、入口で検証したtoken版と現在の権限を保存時にも使う。
   await base.database
     .prepare(`INSERT OR IGNORE INTO system_iam_role_permissions (role_id, permission_key)
-    SELECT role_id, 'employee:write' FROM system_role_bindings WHERE account_id = ?1
+    SELECT role_id, 'employee:lifecycle:apply' FROM system_role_bindings WHERE account_id = ?1
       AND resource_type IS NULL AND resource_id IS NULL`)
     .bind(base.creator.accountId)
     .run()

@@ -30,7 +30,7 @@ const requestSchema = z.object({
   expected_organization_revision: z.number().int().nonnegative().nullable(),
 })
 
-// @authorization permission - employee:writeへ写像済みの発令権限を各Applicationで検証する
+// @authorization permission - employee:lifecycle:applyを入口で確かめ、保存と同じバッチで確かめ直す
 export const POST = companyFactory.createHandlers(
   zValidator("json", requestSchema, (validation) => {
     if (!validation.success) {
@@ -77,7 +77,7 @@ export const POST = companyFactory.createHandlers(
         accountId: actor.accountId,
         tokenVersion: context.var.accountTokenVersion,
         sessionFamilyId: context.var.accountSessionFamilyId ?? null,
-        permissions: ["employee:write"],
+        permissions: ["employee:lifecycle:apply"],
         now,
       })
     } else {
@@ -85,7 +85,7 @@ export const POST = companyFactory.createHandlers(
       authorization = await authorizeMachineOperation.prepare({
         actor: machineActor,
         resource: null,
-        permissions: ["employee:write"],
+        permissions: ["employee:lifecycle:apply"],
         now,
       })
     }

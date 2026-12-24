@@ -14,6 +14,7 @@ import {
   inspectPointlessAliases,
   inspectUnusedTypes,
   inspectBrands,
+  inspectSystemPermissions,
   inspectUuidCase,
 } from "./check-code-structure"
 
@@ -209,6 +210,19 @@ test("一つの符号を違う型で返すことと、型に合わない符号�
   )
   expect(inspectFailureCodes([conflict, conflict])).toEqual([])
   expect(inspectFailureCodes([conflict, invalid])).toHaveLength(2)
+})
+
+test("Systemに求める権限の名前が一覧に無ければ断り、ほかの用途の名前は見ない", () => {
+  const inspect = (permissions: string, query = "new AuthorizeHumanOperation(c)") =>
+    inspectSystemPermissions("a.ts", `await ${query}.execute({ ${permissions}, now })`)
+  expect(inspect('permissions: ["employee:lifecycle:apply", "system:admin"]')).toEqual([])
+  expect(inspect('permissions: ["system:admin", "employee:write"]')).toHaveLength(1)
+  expect(
+    inspect('permissions: ["employee:write"]', "new AuthorizeMachineOperation(c)"),
+  ).toHaveLength(1)
+  expect(inspect('permissions: mode === "own" ? own : ["employee:write"]')).toHaveLength(1)
+  expect(inspect("permissions: [permission]")).toEqual([])
+  expect(inspect('permissions: ["employee:write"]', "CompanyActorValue")).toEqual([])
 })
 
 test("項目を変数へ移すだけの行を断り、計算した値と内側の関数で使う変数は許す", () => {

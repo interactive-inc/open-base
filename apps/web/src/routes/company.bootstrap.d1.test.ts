@@ -284,7 +284,7 @@ describe("Company bootstrap through System authentication", () => {
         accountId: created.account_id,
         tokenVersion,
         sessionFamilyId: null,
-        permissions: ["employee:write"],
+        permissions: ["employee:lifecycle:apply"],
         now: f.clock.now,
       })
       if (authorization instanceof Error) {

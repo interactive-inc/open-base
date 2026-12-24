@@ -40,7 +40,7 @@ export function registerCompanyAdminTools(server: McpServer) {
   registerApiTool(server, {
     name: "personnel_action_events_list",
     description:
-      "List personnel action events in append order. Continue with after_sequence. Requires employee:attributes:read or employee:write.",
+      "List personnel action events in append order. Continue with after_sequence. Requires employee:lifecycle:apply or employee:attributes:read.",
     annotations: toolAnnotations.readOnly,
     input: {
       after_sequence: z.number().int().nonnegative().optional(),

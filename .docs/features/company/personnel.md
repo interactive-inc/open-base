@@ -14,8 +14,9 @@ risk: 高
 enablement: required
 feature_key: null
 permissions:
-  - employee:write
-  - org:write
+  - employee:lifecycle:apply
+  - employee:lifecycle:read:all
+  - employee:lifecycle:request
 settings: []
 laws:
   - AI推進法
@@ -53,6 +54,9 @@ reviewed: 2026-12-19
 - 発令は対象者、発効日、訂正の対象を持つ一件の事実として扱う。
 - 所属期間と雇用期間の両方を変えるときは、発令の保存と同じ単位で両方を確定する。片方だけを先に確定すると、競合したときに発令のない異動が残るため。
 - 発令で、提出済みの評価の内容を書き換えない。
+- 申請と承認を経ずに直接確定できるのは、`employee:lifecycle:apply`（人事変更の確定）か `system:admin` を全体に割り当てられた人に限る。用意しているロールでは、人事管理者とシステム管理者が持つ。従業員の更新、組織の管理、閲覧、申請の権限では確定できない。発令の種類ごとの権限の違いは無く、自分自身への発令も制限しない。
+- 権限は、受け付けたときと、発令を保存するのと同じ単位で二度確かめる。途中で権限やロールの割当を外された人の発令は、何も残さずに403で断る。
+- 機械用の資格情報では、権限があっても公開のAPIから確定できない。
 
 ## 法令と保守
 

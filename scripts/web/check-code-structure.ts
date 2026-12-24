@@ -2,6 +2,7 @@ import { globSync, readFileSync } from "node:fs"
 import { basename, relative, resolve } from "node:path"
 import process from "node:process"
 import ts from "typescript"
+import { PERMISSION_CATALOG } from "@/api/http/permissions/permission.catalog"
 import { contextsRoot, coreRoot, webRoot } from "./ownership"
 
 const packageRoot = resolve(coreRoot, "..")
@@ -17,6 +18,7 @@ const cliRoot = resolve(repositoryRoot, "apps/cli")
  * - クラスの引数の型と `schema` をほかのファイルから借りない。入力、引数、クラスの項目は、それぞれが自分で書く。
  * - 失敗の符号は一つの型だけで返す。
  * - 入口は、UUIDを小文字に限って受け取る。
+ * - Systemに求める権限の名前は、権限の一覧にあるものにする。
  * - クラスの `execute` は、同じファイルの `type Props` を `props: Props` で一つだけ受け取る。
  */
 type StructureViolation = Readonly<{ file: string; reason: string }>
@@ -590,6 +592,20 @@ export function inspectUuidCase(file: string, text: string): StructureViolation[
 }
 
 /**
+ * Systemに求める権限の名前が、権限の一覧にあるか。Companyの中だけの名前などを求めると、対応する権限を持つ人も断られ、
+ * `system:admin` を持つ人だけが通る。
+ */
+export function inspectSystemPermissions(file: string, text: string): StructureViolation[] {
+  if (!/\bnew Authorize(?:Human|Machine)Operation\b/.test(text)) {
+    return []
+  }
+  return [...text.matchAll(/\bpermissions:[^,[]*\[([^\]]*)\]/g)]
+    .flatMap((match) => [...(match[1] ?? "").matchAll(/"([^"]+)"/g)].map((name) => name[1] ?? ""))
+    .filter((name) => !PERMISSION_CATALOG.some((entry) => entry.key === name))
+    .map((name) => ({ file, reason: `${name} は権限の一覧にありません` }))
+}
+
+/**
  * 文字列を確かめたことの目印（zodの `brand`）を、値のクラスだけが付けているか。ほかのファイルで同じ目印を付けると、
  * 確かめ方の写しが増え、一部だけが古い確かめ方のまま残る。
  */
@@ -668,6 +684,11 @@ function main(): void {
     ...productionFiles("**/*.ts", webRoot)
       .filter(selected)
       .flatMap((file) => inspectUuidCase(file, readFileSync(file, "utf8"))),
+    // 外部からの従業員の取り込みは、名前を直すと取り込める機械の主体が変わるので、扱いを決めるまで除く。
+    ...[...productionFiles("**/*.ts", contextsRoot), ...productionFiles("**/*.ts", webRoot)]
+      .filter(selected)
+      .filter((file) => !file.endsWith("/external-identity-import.repository.ts"))
+      .flatMap((file) => inspectSystemPermissions(file, readFileSync(file, "utf8"))),
     ...inspectBrands(
       [...productionFiles("**/*.ts", coreRoot), ...productionFiles("**/*.ts", webRoot)].map(read),
     ),
