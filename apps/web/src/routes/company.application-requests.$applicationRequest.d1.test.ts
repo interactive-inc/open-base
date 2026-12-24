@@ -193,6 +193,98 @@ test("対応の無い申請者の申請も、全体の一覧に載り、判断�
   expect(reassigned.status).toBe(200)
 })
 
+/** 二人が判断する申請で、管理者が判断者を二度付け替えた後の状態を作る。差し戻す段階を却下の段階にもできる。 */
+async function setupReassigned(
+  key: "health_review" | "privacy_erasure" = "health_review",
+  rejection: "return" | "reject" = "return",
+) {
+  const { call, db, fixture, role } = await employedApiFixture(
+    "/",
+    "health",
+    ["application:read:all", "application_template:manage", "personal_data:erase"],
+    0,
+  )
+  const review = await prepareReview(fixture, call, key)
+  await db.batch([
+    db
+      .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
+      .bind(crypto.randomUUID(), fixture.people[3]!.accountId, role),
+    db.prepare("DROP TRIGGER system_procedure_definition_revisions_prevent_update"),
+    db
+      .prepare(
+        `UPDATE system_procedure_definition_revisions
+         SET decision_policy_json = json_set(decision_policy_json, '$.workflow.steps[0].rejection_behavior', ?)`,
+      )
+      .bind(rejection),
+  ])
+  const as = (index: number, path: string, body?: unknown, method?: "DELETE") =>
+    call(path, body, undefined, undefined, undefined, fixture.people[index]!, undefined, {}, method)
+  const submitted =
+    key === "health_review"
+      ? await as(0, review.applications, { template_code: key, payload: terms })
+      : await as(0, "company/personal-data-erasure-requests", {
+          request_id: crypto.randomUUID(),
+          template_code: key,
+          reason: "Requested by the owner",
+          target: { kind: "attachment", attachment_id: await insertAttachment(fixture) },
+        })
+  expect(submitted.status).toBe(201)
+  const id = await db.prepare("SELECT number FROM system_proposal_numbers").first<number>("number")
+  const path = `${review.applications}/${id}`
+  for (const round of [2, 3]) {
+    const reassigned = await as(3, `${path}/reassign-workflow-step`, {
+      candidate_employee_ids: [fixture.people[1]!.employeeId, fixture.people[2]!.employeeId],
+      reason: "Repair",
+    })
+    expect(await reassigned.json()).toMatchObject({ status: "pending", round })
+  }
+  /** 画面と同じく、判断者が読んだ判断の対象を添えて判断する。 */
+  const decide = async (index: number, action: "approve" | "reject") => {
+    const detail = z
+      .object({ decision_target: z.unknown() })
+      .parse(await (await as(index, path)).json())
+    const decided = await as(index, `${path}/${action}`, { ...detail, comment: "Reviewed" })
+    expect(decided.status).toBe(200)
+    return decided.json()
+  }
+  const status = () => db.prepare("SELECT status FROM system_cases ORDER BY rowid").raw()
+  return { id, path, as, decide, status }
+}
+
+test("判断者を付け替えた申請は、付け替えた後の判断者が全員承認すると承認で終わる", async () => {
+  const f = await setupReassigned()
+
+  expect(await f.decide(1, "approve")).toMatchObject({ status: "pending" })
+  expect(await f.decide(2, "approve")).toMatchObject({ status: "approved" })
+  expect(await f.status()).toEqual([["approved"]])
+})
+
+test("判断者を付け替えた消去の申請は、承認の後に実行まで進む", async () => {
+  const f = await setupReassigned("privacy_erasure")
+
+  await f.decide(1, "approve")
+  expect(await f.decide(2, "approve")).toMatchObject({ status: "approved" })
+  const executed = await f.as(3, `company/personal-data-erasure-requests/${f.id}/execute`, {})
+  expect(await executed.json()).toMatchObject({ status: "destroyed" })
+  expect(await f.status()).toEqual([["executed"]])
+})
+
+test("判断者を付け替えた申請は、却下、差し戻しと出し直し、取り下げもできる", async () => {
+  const rejected = await setupReassigned("health_review", "reject")
+  expect(await rejected.decide(1, "reject")).toMatchObject({ status: "rejected" })
+  expect(await rejected.status()).toEqual([["rejected"]])
+
+  const returned = await setupReassigned()
+  await returned.decide(1, "reject")
+  expect(await returned.status()).toEqual([["returned"]])
+  expect((await returned.as(0, `${returned.path}/resubmit`, { payload: terms })).status).toBe(200)
+  expect(await returned.status()).toEqual([["returned"], ["pending"]])
+
+  const withdrawn = await setupReassigned()
+  expect((await withdrawn.as(0, withdrawn.path, undefined, "DELETE")).status).toBeLessThan(300)
+  expect(await withdrawn.status()).toEqual([["cancelled"]])
+})
+
 type Fixture = Awaited<ReturnType<typeof employedApiFixture>>["fixture"]
 
 /** 入口の実行し直しを通さずに、操作だけを呼ぶ実行環境。 */
@@ -301,12 +393,10 @@ test("出し直しと取り下げが重なったら、後の要求は競合を�
   expect(await withdraw(withdrawn)).toMatchObject({ name: "ConflictError", code: "not_pending" })
 })
 
-/** 消去の申請の様式と、消去できる添付を用意する。 */
-async function setupErasure() {
-  const { call, db, fixture } = await employedApiFixture("/", "health", ["personal_data:erase"], 0)
-  await prepareReview(fixture, call, "privacy_erasure")
+/** 消去できる添付を一つ置く。 */
+async function insertAttachment(fixture: Fixture) {
   const attachmentId = crypto.randomUUID()
-  await db
+  await fixture.database
     .prepare(
       `INSERT INTO system_attachments
          (id, owner_account_id, object_key, status, content_type, byte_size, file_name, plaintext_sha256,
@@ -315,7 +405,14 @@ async function setupErasure() {
     )
     .bind(attachmentId, fixture.people[3]!.accountId, "a".repeat(64))
     .run()
-  return { call, fixture, attachmentId }
+  return attachmentId
+}
+
+/** 消去の申請の様式と、消去できる添付を用意する。 */
+async function setupErasure() {
+  const { call, fixture } = await employedApiFixture("/", "health", ["personal_data:erase"], 0)
+  await prepareReview(fixture, call, "privacy_erasure")
+  return { call, fixture, attachmentId: await insertAttachment(fixture) }
 }
 
 test.each([

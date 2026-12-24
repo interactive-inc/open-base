@@ -1,5 +1,6 @@
 import { readColumnNames } from "@open-base/core/lib/database/schema.test-support"
 import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
+import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import * as workflowTables from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { describe, expect, test } from "vitest"
 import type { DatabaseSync } from "node:sqlite"
@@ -302,6 +303,130 @@ describe("System workflow schema", () => {
         )
         .get(),
     ).toEqual({ outcome: "approved" })
+  })
+
+  test("判断の段は、DecisionTaskEntityと同じ結果でだけ閉じられる", async () => {
+    using database = await openMigratedSqlite()
+    const candidateAccountIds = [
+      "27765443-04ad-448d-886f-508bd79e0120",
+      "5002cf9e-386b-4e54-9bd4-18c982cd8ffe",
+    ]
+    for (const accountId of ["3d1063a4-6a8f-4d72-af2a-90c6e9594c0e", ...candidateAccountIds]) {
+      insertAccount(database, accountId)
+    }
+    /** データベースが受け付けた結果。試した変更は残さない。 */
+    const closable = (caseId: string) =>
+      ["approved", "rejected", "returned"].filter((outcome) => {
+        database.exec("SAVEPOINT attempt")
+        try {
+          database
+            .prepare(
+              "UPDATE system_decision_tasks SET outcome = ?, closed_at = 120 WHERE case_id = ?",
+            )
+            .run(outcome, caseId)
+          return true
+        } catch {
+          return false
+        } finally {
+          database.exec("ROLLBACK TO attempt; RELEASE attempt")
+        }
+      })
+
+    const votes = [null, "approve", "reject", "return"] as const
+    for (const negativeDecisionRule of ["any-reject", "approval-impossible"] as const) {
+      for (const requiredApprovals of [1, 2]) {
+        for (const actions of votes.flatMap((first) => votes.map((second) => [first, second]))) {
+          const caseId = crypto.randomUUID()
+          insertCase(database, caseId)
+          insertTask(database, { caseId, requiredApprovals, negativeDecisionRule })
+          const task = DecisionTaskEntity.create({
+            caseId,
+            key: "review",
+            round: 1,
+            candidateAccountIds,
+            excludedAccountIds: [],
+            requiredApprovals,
+            requiredParticipants: requiredApprovals,
+            negativeDecisionRule,
+            proposalDigest: digest,
+            openedAt: new Date(100),
+            dueAt: null,
+          })
+          if (task instanceof Error) {
+            throw task
+          }
+          for (const accountId of candidateAccountIds) {
+            insertCandidate(database, { caseId, accountId })
+          }
+          const attestations = task.candidateAccountIds.flatMap((accountId, index) => {
+            const action = actions[index]
+            if (!action) {
+              return []
+            }
+            insertAttestation(database, {
+              id: crypto.randomUUID(),
+              caseId,
+              actorAccountId: accountId,
+              action,
+            })
+            return [
+              {
+                action,
+                actorAccountId: accountId,
+                representedAccountId: accountId,
+                delegationId: null,
+                caseId: task.caseId,
+                taskKey: task.key,
+                round: task.round,
+                proposalDigest: task.proposalDigest,
+              },
+            ]
+          })
+          const outcome = task.evaluate(attestations)
+          const terms = { negativeDecisionRule, requiredApprovals, actions }
+
+          expect({ ...terms, closable: closable(caseId) }).toEqual({
+            ...terms,
+            closable: outcome === "pending" ? [] : [outcome],
+          })
+        }
+      }
+    }
+
+    const short = crypto.randomUUID()
+    insertCase(database, short)
+    insertTask(database, {
+      caseId: short,
+      requiredApprovals: 3,
+      negativeDecisionRule: "approval-impossible",
+    })
+    insertCandidate(database, { caseId: short, accountId: candidateAccountIds[0]! })
+    expect(closable(short)).toEqual([])
+  })
+
+  test("次の回が無いまま取り消した段があれば、ほかの段を承認しても案件を承認できない", async () => {
+    using database = await openMigratedSqlite()
+    const approver = "cd94d0e3-fa4d-4f4a-9bdd-0c8920d7e370"
+    insertAccount(database, "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e")
+    insertAccount(database, approver)
+    insertCase(database)
+    insertTask(database)
+    insertTask(database, { taskKey: "final" })
+    insertCandidate(database, { taskKey: "final", accountId: approver })
+    insertAttestation(database, {
+      id: crypto.randomUUID(),
+      taskKey: "final",
+      actorAccountId: approver,
+    })
+    const close = database.prepare(
+      "UPDATE system_decision_tasks SET outcome = ?, closed_at = 120 WHERE task_key = ?",
+    )
+    close.run("cancelled", "review")
+    close.run("approved", "final")
+
+    expect(() =>
+      database.prepare("UPDATE system_cases SET status = 'approved', updated_at = 120").run(),
+    ).toThrow("system case approval requires approved tasks")
   })
 
   test("Taskで禁止した代理判断と差戻しを証明の保存前に拒否する", async () => {

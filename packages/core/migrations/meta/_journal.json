@@ -519,6 +519,13 @@
       "when": 1700000073000,
       "tag": "0074_company_effective_periods",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1700000074000,
+      "tag": "0075_reassigned_task_approval",
+      "breakpoints": true
     }
   ]
 }

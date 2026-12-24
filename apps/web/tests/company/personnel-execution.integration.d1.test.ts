@@ -19,7 +19,7 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 
 const decisionTaskService = new DecisionTaskService()
 
-async function createFixture(delegated = false) {
+async function createFixture(delegated = false, reassigned = false) {
   const c = await createGovernanceTaskTestContext()
   const assignment = c.resources.find((resource) => resource.type === "responsibility-assignment")
   const responsibility = c.resources.find((resource) => resource.type === "responsibility")
@@ -159,12 +159,33 @@ async function createFixture(delegated = false) {
       .bind(first.accountId, last.accountId, c.at.getTime(), c.at.getTime() + 60_000)
       .run()
   }
+  if (reassigned) {
+    const replacement = decisionTaskService.create({
+      task: firstTask,
+      caseId: started.workflowCase.id,
+      createdByAccountId: c.creator.accountId,
+      proposalDigest: started.proposal.digest,
+      round: 2,
+    })
+    if (replacement instanceof Error) {
+      throw replacement
+    }
+    expect(
+      await writer.reassign({
+        caseId: started.workflowCase.id,
+        taskKey: firstTask.key,
+        round: 1,
+        reassignedAt: c.at,
+        replacement,
+      }),
+    ).toBe(true)
+  }
   for (const task of [firstTask, finalTask]) {
     const represented = task.key === firstTask.key ? first : last
     const approved = await new ApproveSystemTask(createContext(c.database), { writer }).execute({
       caseId: started.workflowCase.id,
       taskKey: task.key,
-      round: 1,
+      round: reassigned && task.key === firstTask.key ? 2 : 1,
       actorAccountId: delegated ? last.accountId : represented.accountId,
       representedAccountId: represented.accountId,
       delegationId:
@@ -264,6 +285,14 @@ describe("人事発令の全段階の実行資格", () => {
       expect(await c.validator.prepare(input)).toBeInstanceOf(CompanyForbiddenError)
     },
   )
+
+  test("途中の段階の判断者を付け替えた申請も、全段階の承認で実行できる", async () => {
+    const c = await createFixture(false, true)
+
+    expect(
+      await c.validator.prepare({ request: c.request, session: c.session, executedAt: c.at }),
+    ).toHaveLength(2)
+  })
 
   test("同時の実行が先に確定して資格を確かめられなくなったら、権限の不足ではなく競合を返す", async () => {
     const c = await createFixture()
