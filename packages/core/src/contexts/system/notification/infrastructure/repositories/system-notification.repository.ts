@@ -17,11 +17,15 @@ type SystemNotificationPage = Readonly<{
   total: number
 }>
 
+/** 通知に付けた開示の範囲。種類と識別子の両方が合うものを同じ範囲とみなす。 */
+type NotificationScope = Readonly<{ type: string; id: string }>
+
 type ListSystemNotificationsProps = Readonly<{
   recipientAccountId: AccountIdValue["value"]
   read: boolean | null
   limit: number
   offset: number
+  visibleScopes?: ReadonlyArray<NotificationScope>
 }>
 
 type MarkNotificationDeliveryReadProps = Readonly<{
@@ -30,7 +34,12 @@ type MarkNotificationDeliveryReadProps = Readonly<{
   readAt: Date
 }>
 
-/** canonical MessageとAccount Deliveryだけを扱うportable D1 repository。 */
+/**
+ * canonical MessageとAccount Deliveryだけを扱うportable D1 repository。
+ *
+ * 一覧、件数、未読数、一括既読には、受信者へ今見せてよい範囲を `visibleScopes` で渡せる。渡すと、異動などで外れた範囲の
+ * 通知を除く。どの範囲が見えるかは業務の事実なので、範囲を付けて通知を送る入口が読んで渡す。省くと範囲で絞らない。
+ */
 export class SystemNotificationRepository {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -166,16 +175,18 @@ export class SystemNotificationRepository {
              WHERE delivery.recipient_account_id = ${props.recipientAccountId}
                AND delivery.dismissed_at IS NULL
                AND (${read} IS NULL OR (delivery.read_at IS NOT NULL) = ${read})
+               ${this.withinScopes(props.visibleScopes)}
              ORDER BY delivery.delivered_at DESC, delivery.id DESC
              LIMIT ${props.limit} OFFSET ${props.offset}`,
         ),
         toD1Statement(
           database,
           sql`SELECT count(*) AS total
-             FROM system_notification_deliveries
-             WHERE recipient_account_id = ${props.recipientAccountId}
-               AND dismissed_at IS NULL
-               AND (${read} IS NULL OR (read_at IS NOT NULL) = ${read})`,
+             FROM system_notification_deliveries AS delivery
+             WHERE delivery.recipient_account_id = ${props.recipientAccountId}
+               AND delivery.dismissed_at IS NULL
+               AND (${read} IS NULL OR (delivery.read_at IS NOT NULL) = ${read})
+               ${this.withinScopes(props.visibleScopes)}`,
         ),
       ])
 
@@ -209,13 +220,17 @@ export class SystemNotificationRepository {
 
   async countUnreadForAccount(
     recipientAccountId: AccountIdValue["value"],
+    visibleScopes?: ReadonlyArray<NotificationScope>,
   ): Promise<number | Error> {
     try {
       const total = await toD1Statement(
         this.c.env.DB,
         sql`SELECT count(*) AS total
-           FROM system_notification_deliveries
-           WHERE recipient_account_id = ${recipientAccountId} AND read_at IS NULL AND dismissed_at IS NULL`,
+           FROM system_notification_deliveries AS delivery
+           WHERE delivery.recipient_account_id = ${recipientAccountId}
+             AND delivery.read_at IS NULL
+             AND delivery.dismissed_at IS NULL
+             ${this.withinScopes(visibleScopes)}`,
       ).first<number>("total")
 
       return typeof total === "number" && Number.isSafeInteger(total) && total >= 0
@@ -289,16 +304,18 @@ export class SystemNotificationRepository {
   async markAllDeliveriesRead(
     recipientAccountId: AccountIdValue["value"],
     readAt: Date,
+    visibleScopes?: ReadonlyArray<NotificationScope>,
   ): Promise<number | Error> {
     try {
       const result = await toD1Statement(
         this.c.env.DB,
-        sql`UPDATE system_notification_deliveries
+        sql`UPDATE system_notification_deliveries AS delivery
            SET read_at = ${readAt.getTime()}
-           WHERE recipient_account_id = ${recipientAccountId}
-             AND read_at IS NULL
-             AND dismissed_at IS NULL
-             AND delivered_at <= ${readAt.getTime()}`,
+           WHERE delivery.recipient_account_id = ${recipientAccountId}
+             AND delivery.read_at IS NULL
+             AND delivery.dismissed_at IS NULL
+             AND delivery.delivered_at <= ${readAt.getTime()}
+             ${this.withinScopes(visibleScopes)}`,
       ).run()
 
       const changes = result.meta.changes
@@ -331,6 +348,30 @@ export class SystemNotificationRepository {
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to dismiss System Notification")
     }
+  }
+
+  /**
+   * `delivery` の通知が、渡された範囲の内にある条件。範囲を付けていない通知は、宛先のほかに開示を限っていないので、
+   * 範囲を一つも渡されなくても残す。
+   */
+  private withinScopes(visibleScopes: ReadonlyArray<NotificationScope> | undefined) {
+    if (visibleScopes === undefined) {
+      return sql.empty()
+    }
+
+    const scopes = JSON.stringify(
+      visibleScopes.map((scope) => ({ type: scope.type, id: scope.id })),
+    )
+
+    return sql`AND NOT EXISTS (
+      SELECT 1 FROM system_notification_resource_scopes AS required
+      WHERE required.message_id = delivery.message_id
+        AND NOT EXISTS (
+          SELECT 1 FROM json_each(${scopes}) AS visible
+          WHERE json_extract(visible.value, '$.type') = required.resource_type
+            AND json_extract(visible.value, '$.id') = required.resource_id
+        )
+    )`
   }
 
   private prepareDeliverySelect(

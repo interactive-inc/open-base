@@ -12,6 +12,7 @@
   - `pnpm run copy:tables` は、渡した表と、それに付く索引、trigger、viewを、全てのmigrationを流した最終の形から取り出し、既存のD1に足すSQLを書く。足りない表があれば、名前を挙げて止まる。
   - 写したCoreのコードを、TypeScriptの `lib` が `ES2023` のままでも型検査できる。`company/organization` と `governance/shareholder` は、これまで `ES2024` が要った。
 - Core の `createContext` に、監査の情報（`auditContext`）を持ち、ほかの部品が足りない実行環境を渡すと、監査の情報が落ちていた誤りを直した。組み立てた実行環境へ引き継ぐ。APIとMCPの動きは変わらない。
+- Core の `SystemNotificationRepository` の一覧と件数（`findMany`）、未読数（`countUnreadForAccount`）、まとめて既読（`markAllDeliveriesRead`）に、受信者に今見せてよい範囲を `visibleScopes` で渡せるようにした。異動などで外れた範囲の通知を除き、範囲を付けていない通知は残す。省けばこれまでと同じで、APIとMCPの動きは変わらない。
 - 紐付かない添付の掃除（`POST /api/system/attachments/purge-unlinked`、MCPの `attachments_purge_unlinked`、定期の起動）で、消せない添付が一つあると、後ろの添付が残り続けた誤りを直した。
   - 消せない添付を飛ばして残りを消し、終わりに失敗を返す。HTTPはこれまでと同じ503で、応答に消した数の `purged_count` と、残った添付の `failed_attachment_ids` を足した。
   - 次の掃除は、まだ試していない添付、前に試したのが古い添付の順に進む。

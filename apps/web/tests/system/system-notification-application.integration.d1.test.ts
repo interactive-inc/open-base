@@ -823,6 +823,86 @@ describe("canonical System Notification Application + D1 repository", () => {
     ).toBeNull()
   })
 
+  test("見せてよい範囲を渡すと、一覧、件数、未読数、一括既読が、範囲の内と範囲の無い通知だけを扱う", async () => {
+    const database = await createLocalD1Database({ schema: notificationSchema })
+    await insertAccount(database, "4f810255-55d5-43c8-b43f-2df5e7bf5a3c", "active")
+    const accountId = new AccountIdValue({ value: "4f810255-55d5-43c8-b43f-2df5e7bf5a3c" }).value
+    const repository = new SystemNotificationRepository(createContext(database))
+    const current = { type: "system:test-place", id: "current" }
+    for (const [title, resourceScope] of [
+      ["今の所属", current],
+      ["前の所属", { type: "system:test-place", id: "previous" }],
+      ["種類の違う同じ番号", { type: "system:test-room", id: "current" }],
+      ["範囲の無い通知", null],
+    ] as const) {
+      const message = NotificationMessageEntity.create({
+        id: notificationTestId(`scoped-message-${title}`),
+        kind: "system:test.created",
+        title,
+        body: null,
+        source: null,
+        resourceScope,
+        createdAt: new Date(1_000),
+      })
+      if (message instanceof Error) {
+        throw message
+      }
+      const published = await repository.publish(
+        message,
+        createDeliveryBatch([
+          createDelivery({
+            id: `scoped-delivery-${title}`,
+            messageId: message.id,
+            recipientAccountId: accountId,
+          }),
+        ]),
+      )
+      expect(published).toBeUndefined()
+    }
+    const list = async (
+      visibleScopes?: Parameters<typeof repository.countUnreadForAccount>[1],
+      read: boolean | null = null,
+      limit = 10,
+    ) => {
+      const page = await repository.findMany({
+        recipientAccountId: accountId,
+        read,
+        limit,
+        offset: 0,
+        visibleScopes,
+      })
+      if (page instanceof Error) {
+        throw page
+      }
+      return { titles: page.items.map((item) => item.message.title).toSorted(), total: page.total }
+    }
+
+    expect((await list()).total).toBe(4)
+    expect(await repository.countUnreadForAccount(accountId)).toBe(4)
+
+    expect(await list([current])).toEqual({ titles: ["今の所属", "範囲の無い通知"], total: 2 })
+    expect((await list([current], null, 1)).total).toBe(2)
+    expect(await repository.countUnreadForAccount(accountId, [current])).toBe(2)
+
+    // 範囲を一つも持たない人にも、範囲の無い通知は見せる。
+    expect(await list([])).toEqual({ titles: ["範囲の無い通知"], total: 1 })
+    expect(await repository.countUnreadForAccount(accountId, [])).toBe(1)
+
+    const many = Array.from({ length: 300 }, (_, index) => ({
+      type: "system:test-place",
+      id: `other-${index}`,
+    }))
+    expect((await list([...many, current])).total).toBe(2)
+
+    // 見せていない通知は、まとめて既読にしても未読のまま残す。
+    expect(await repository.markAllDeliveriesRead(accountId, new Date(3_000), [current])).toBe(2)
+    expect(await repository.countUnreadForAccount(accountId, [current])).toBe(0)
+    expect(await repository.countUnreadForAccount(accountId)).toBe(2)
+    expect(await list([current], true)).toMatchObject({ total: 2 })
+    expect(await list([current], false)).toEqual({ titles: [], total: 0 })
+    expect(await repository.markAllDeliveriesRead(accountId, new Date(3_000))).toBe(2)
+  })
+
   test("dismiss後の同一publication再送はDeliveryを復活させない", async () => {
     const database = await createLocalD1Database({ schema: notificationSchema })
     await insertAccount(database, "4f810255-55d5-43c8-b43f-2df5e7bf5a3c", "active")
