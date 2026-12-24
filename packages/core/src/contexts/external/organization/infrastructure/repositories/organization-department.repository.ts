@@ -154,8 +154,8 @@ export class OrganizationDepartmentRepository {
   }
 
   /**
-   * 部署を全ての版ごと消す。別の組織の部署は無いものとして扱う。別の部署が親か統合先
-   * として指す部署と、メモが指す部署は trigger が拒否する。
+   * 部署を全ての版ごと消す。別の組織の部署は無いものとして扱う。別の部署が親か統合先として指す部署と、メモが指す部署は
+   * trigger が拒否する。
    */
   delete(command: RevisionToDelete, organizationId: string) {
     return this.c.var.revisions.delete(storage, {

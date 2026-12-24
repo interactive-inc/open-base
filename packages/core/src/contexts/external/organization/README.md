@@ -17,7 +17,7 @@
 - 一覧は `link_kind` と `link_id` を渡すと、最新の版がその外部リンクを持つ組織だけを返す。
 - `application/register-organization` は外部リンクで組織を探し、無ければ作る。照合は `findByLinks` の完全一致だけで、名称、別名、法人番号では照合しない。一つの組織が見つかれば `OrganizationEntity.absorb` が足りない外部リンクと、渡した名称を含む別名を足した次の版を作り、足すものが無ければ版を足さない。二つ以上なら識別子を持つ `OrganizationAmbiguousError`（`organization_ambiguous`）を返し、何も書かない。組織を統合しない方針との関係は `.docs/decisions/011-external-links.md`。
 - `RegisterOrganization` の `matchLinks` に、照合だけに使う外部リンクを渡せる。種類の付け方を変えた後（`crm` を `crm.region` に分けたときなど）も、前の種類で登録した組織を見つけるために、`links` に新しい種類、`matchLinks` に前の種類を渡す。`matchLinks` で見つけた組織にも `links` だけを足し、`matchLinks` は組織に足さず、受付の要約にも入れない。`links` と合わせて別々の組織に当たれば、同じく `organization_ambiguous` を返す。HTTPとMCPの入口には出さず、Coreを直接呼ぶ側だけが使う。
-- `organization_registration_receipts` に、依頼の要約（正規化した依頼の SHA-256）と結果を冪等キーごとに残す。版を足す登録は受付を版と同じバッチに並べ、版を足さない登録は、照合した版が最新のままであることを受付のRepositoryが同じバッチで確かめて受付だけを残す。読んでから書くまでに別の要求が書けば、3回まで読み直す。冪等キーは一つの依頼にだけ使う。版を足す `application/record-organization` も受付を読み、版を足さなかった登録に使った冪等キーを `idempotency_key_reused` で断る。
+- `organization_registration_receipts` に、依頼の要約（正規化した依頼の SHA-256）と結果を冪等キーごとに残す。版を足す登録は受付を版と同じバッチに並べ、版を足さない登録は、照合した版が最新のままであることを受付のRepositoryが同じバッチで確かめて受付だけを残す。読んでから書くまでに別の要求が書けば、3回まで読み直す。冪等キーは一つの依頼にだけ使う。版を足す `application/record-organization` も受付を読み、版を足さなかった登録に使った冪等キーを `idempotency_key_reused` で断る。保存の前に読んで断るだけなので、同じ冪等キーの登録と版を足す要求が同時に届くと、両方が通ることがある（`.docs/decisions/016-check-with-if-before-save.md`）。どちらの再送も、それぞれの前の結果を返す。
 
 ## 部署の木
 

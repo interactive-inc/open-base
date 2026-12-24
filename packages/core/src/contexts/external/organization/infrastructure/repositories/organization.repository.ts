@@ -157,8 +157,8 @@ export class OrganizationRepository {
   }
 
   /**
-   * 組織を全ての版ごと消す。部署とメモが指す組織は trigger が拒否する。
-   * 消した版の外部リンクの写しと登録の受付は trigger が一緒に消す。
+   * 組織を全ての版ごと消す。部署とメモが指す組織は trigger が拒否する。消した版の外部リンクの写しと登録の受付は
+   * trigger が一緒に消す。
    */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {
