@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { AttachmentKekValue } from "@open-base/core/system/attachment/domain/values/attachment-kek.value"
 
 const content = new Uint8Array([1, 2, 3])
@@ -46,4 +47,29 @@ test("base64でない鍵の材料は復号の失敗として返す", async () =>
   expect(
     await kek.decrypt(encrypted.ciphertext, { ...encrypted, byteSize: 3, contentIv: "%" }),
   ).toMatchObject({ code: "attachment_decrypt_failed" })
+})
+
+test("取り出した鍵の長さが違うときは例外にせず、鍵の失敗として返す", async () => {
+  const key = crypto.getRandomValues(new Uint8Array(32))
+  const kek = new AttachmentKekValue({ version: 1, key })
+  const encrypted = await kek.encrypt(content)
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const wrappingKey = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt"])
+
+  for (const byteLength of [10, 16]) {
+    const wrappedDek = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      wrappingKey,
+      new Uint8Array(byteLength),
+    )
+
+    expect(
+      await kek.decrypt(encrypted.ciphertext, {
+        ...encrypted,
+        byteSize: 3,
+        wrappedDek: toBase64(new Uint8Array(wrappedDek)),
+        wrappedDekIv: toBase64(iv),
+      }),
+    ).toMatchObject({ code: "attachment_key_unwrap_failed" })
+  }
 })

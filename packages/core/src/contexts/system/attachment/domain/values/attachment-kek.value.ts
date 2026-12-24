@@ -112,7 +112,7 @@ export class AttachmentKekValue {
     return plaintext
   }
 
-  /** 包まれた DEK を取り出す。鍵が違えば復号できず、破棄済みならここで失敗する。 */
+  /** 包まれた DEK を取り出す。鍵が違うとき、破棄済みのとき、DEK の長さが違うときは、ここで失敗する。 */
   private async unwrap(material: Material): Promise<AttachmentBytes | SystemAttachmentError> {
     const wrappingKey = await this.importKey(this.key, "decrypt")
     const wrappedDek = decodeBase64(material.wrappedDek)
@@ -120,14 +120,15 @@ export class AttachmentKekValue {
     const dek =
       wrappedDek === null ? null : await this.open(wrappingKey, material.wrappedDekIv, wrappedDek)
 
-    return (
-      dek ??
-      new SystemAttachmentError(
+    if (dek === null || dek.byteLength !== DEK_BYTE_LENGTH) {
+      return new SystemAttachmentError(
         "unprocessable",
         "attachment_key_unwrap_failed",
         "添付の鍵を復号できません",
       )
-    )
+    }
+
+    return dek
   }
 
   /** AES-GCM の暗号文を開く。IV が読めない時と、認証に失敗した時は null。 */

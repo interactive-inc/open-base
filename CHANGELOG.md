@@ -10,6 +10,7 @@
 - 使うcontextだけを別のリポジトリへ写す道具を加えた（`.docs/decisions/023-share-contexts-by-copy.md`）。手順は `packages/core/README.md` にある。
   - `pnpm run copy:contexts` は、入口とそこからimportで届くファイルをそのまま写し、一覧と中身の要約値を `manifest.json` に書く。写した先で変わったファイルがあれば、上書きせずに止まる。
   - `pnpm run copy:tables` は、渡した表と、それに付く索引、trigger、viewを、全てのmigrationを流した最終の形から取り出し、既存のD1に足すSQLを書く。足りない表があれば、名前を挙げて止まる。
+- 添付の記録から取り出した鍵の長さが違うとき、500の代わりに、鍵を復号できないときと同じ `attachment_key_unwrap_failed` を返す。
 - 役職の就任と合議体の構成員に終了日を付けた後、後任を登録し、同じ人を再任できるようにした。これまでは前任を取り消さない限り503になった。
   - 任期の重なりは、過去の版の期間も含めて確かめ、422の `invalid_organization` で断る。これまでは、取り消した任期の過去の期間と重なる記録を保存できた。前に保存した重なりは残り、その記録を終える変更や、ほかの記録の変更は妨げない。
   - 退職日の訂正で前任の任期が後任と重なる人事発令は、409の `personnel_action_invalid_transition` で断る。
