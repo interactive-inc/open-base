@@ -28,14 +28,13 @@ const rowSchema = z.strictObject({
   reason: z.string().optional(),
 })
 
-const storage = { table: organizations, target: "organization", head: heads }
+const storage = { table: organizations, target: null, head: heads }
 
 export class OrganizationRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 検索語は名称、別名、法人番号に一致させる。外部リンクを渡すと、最新の版がその外部リンクを持つ組織だけを返す。読んだ
-   * 識別子と版を監査に残し、外部リンクは残さない。
+   * 検索語は名称、別名、法人番号に一致させる。外部リンクを渡すと、最新の版がその外部リンクを持つ組織だけを返す。
    */
   list(query: CatalogQuery & { link?: Readonly<{ kind: string; id: string }> }) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
@@ -103,11 +102,6 @@ export class OrganizationRepository {
     return (result?.results ?? []).map((row) => this.restore(row))
   }
 
-  /** 保存せずに返す組織の識別子と版を監査に残す。外部リンクは残さない。 */
-  disclose(records: ReadonlyArray<{ id: string; revision: number }>) {
-    return this.c.var.revisions.access.disclose(storage.target, records)
-  }
-
   /**
    * 組織が記録されているか。保存の前に失敗の理由を返すための読み取りで、保存の時に残っていることは部署とメモのtrigger
    * が確かめる。
@@ -163,7 +157,7 @@ export class OrganizationRepository {
   }
 
   /**
-   * 組織を全ての版ごと消し、消したことを同じバッチで監査に残す。部署とメモが指す組織は trigger が拒否する。
+   * 組織を全ての版ごと消す。部署とメモが指す組織は trigger が拒否する。
    * 消した版の外部リンクの写しと登録の受付は trigger が一緒に消す。
    */
   delete(command: RevisionToDelete) {

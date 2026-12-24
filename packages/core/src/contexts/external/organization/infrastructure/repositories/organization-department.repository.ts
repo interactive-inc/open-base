@@ -35,7 +35,7 @@ const rowSchema = z.strictObject({
 /** 組織の部署を一度に読む上限。 */
 const MAX_DEPARTMENTS = 500
 
-const storage = { table: departments, target: "organization_department" }
+const storage = { table: departments, target: null }
 
 export class OrganizationDepartmentRepository {
   constructor(private readonly c: Context) {}
@@ -154,7 +154,7 @@ export class OrganizationDepartmentRepository {
   }
 
   /**
-   * 部署を全ての版ごと消し、消したことを同じバッチで監査に残す。別の組織の部署は無いものとして扱う。別の部署が親か統合先
+   * 部署を全ての版ごと消す。別の組織の部署は無いものとして扱う。別の部署が親か統合先
    * として指す部署と、メモが指す部署は trigger が拒否する。
    */
   delete(command: RevisionToDelete, organizationId: string) {

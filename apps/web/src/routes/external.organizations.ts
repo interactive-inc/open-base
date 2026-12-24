@@ -12,7 +12,7 @@ import { RecordOrganization } from "@open-base/core/external/organization/applic
 import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 
-// @authorization permission - 在籍と社外の組織の参照権限を検査し、外部リンクで引くときも読んだ組織の識別子と版だけを監査に残す
+// @authorization permission - 在籍と社外の組織の参照権限を検査し、検索語か外部リンクに合う組織の版を返す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", linkedCatalogQuerySchema),

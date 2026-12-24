@@ -86,10 +86,6 @@ export class RegisterOrganization {
     )
 
     if (matches.length > 1) {
-      await this.deps.organizationsRepository.disclose(
-        matches.map((match) => ({ id: match.id, revision: match.revision })),
-      )
-
       return new OrganizationAmbiguousError(matches.map((match) => match.id))
     }
 
@@ -114,8 +110,6 @@ export class RegisterOrganization {
     if (absorbed) {
       return this.save(request, absorbed, "updated")
     }
-
-    await this.deps.organizationsRepository.disclose([{ id, revision: existing.revision }])
 
     return this.deps.registrationsRepository.save(this.receiptOf(request, existing, "unchanged"))
   }

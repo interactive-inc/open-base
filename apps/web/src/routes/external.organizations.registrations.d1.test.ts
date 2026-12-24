@@ -229,8 +229,8 @@ test("外部リンクを省いた訂正は外部リンクを引き継ぎ、空�
   expect((await send(registrations, registrationOf())).body).toMatchObject({ outcome: "created" })
 })
 
-test("外部リンクの形を確かめ、外部リンクで引いた閲覧の監査に外部リンクを残さない", async () => {
-  const { db, send, person } = await setup()
+test("外部リンクの形を確かめ、登録と外部リンクで引いた閲覧のログを残さない", async () => {
+  const { db, send } = await setup()
   for (const links of [[], [{ kind: "CRM", id: "1" }], [crm, crm]]) {
     expect((await send(registrations, registrationOf({ links }))).status).toBe(400)
   }
@@ -239,13 +239,10 @@ test("外部リンクの形を確かめ、外部リンクで引いた閲覧の�
     400,
   )
   await send(registrations, registrationOf())
+  await send(registrations, registrationOf())
   await send(`organizations?link_kind=${crm.kind}&link_id=${crm.id}`)
-  const log = await db
-    .prepare(
-      "SELECT metadata_json FROM system_audit_events WHERE action='organization.records.read' AND actor_account_id=? ORDER BY occurred_at DESC LIMIT 1",
-    )
-    .bind(person.accountId)
-    .first<string>("metadata_json")
-  expect(log).toContain("records")
-  expect(log).not.toContain(crm.id)
+  const logged = await db
+    .prepare("SELECT count(*) AS count FROM system_audit_events WHERE action LIKE 'organization.%'")
+    .first<number>("count")
+  expect(logged).toBe(0)
 })

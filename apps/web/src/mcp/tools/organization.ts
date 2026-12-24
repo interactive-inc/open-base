@@ -125,7 +125,7 @@ export function registerOrganizationTools(server: McpServer) {
   )
   server.tool(
     "external_organization_delete",
-    "Delete an organization outside your company with all versions, including an inactive one, together with their external links. An organization still referenced by a department, note, affiliation, contact, counterparty, inquiry, privacy provision or shareholder link is refused: delete or re-point those first. Registering again with the same key afterwards creates a new organization. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete an organization outside your company with all versions, including an inactive one, together with their external links. An organization still referenced by a department, note, affiliation, contact, counterparty, inquiry, privacy provision or shareholder link is refused: delete or re-point those first. Registering again with the same key afterwards creates a new organization. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
@@ -138,7 +138,7 @@ export function registerOrganizationTools(server: McpServer) {
   )
   server.tool(
     "external_organization_department_delete",
-    "Delete a department of an organization outside your company with all its versions. A department of another organization is not found. One still named as the parent or merge target in any version of another department, or referenced by a note, affiliation or contact, is refused. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a department of an organization outside your company with all its versions. A department of another organization is not found. One still named as the parent or merge target in any version of another department, or referenced by a note, affiliation or contact, is refused. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     {
       organization_id: z.uuid().lowercase(),
       id: z.uuid().lowercase(),

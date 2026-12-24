@@ -14,7 +14,7 @@ import { OrganizationDepartmentRepository } from "@open-base/core/external/organ
 
 const params = z.strictObject({ organization: z.uuid().lowercase() })
 
-// @authorization permission - 在籍と社外の組織の参照権限を検査し、組織の部署の版を返し、読んだ部署の識別子と版を監査に残す
+// @authorization permission - 在籍と社外の組織の参照権限を検査し、組織の部署の版を返す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

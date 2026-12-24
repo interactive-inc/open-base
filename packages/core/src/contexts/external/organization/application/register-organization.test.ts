@@ -46,7 +46,6 @@ function fake(
 ) {
   const saved: Array<{ organization: OrganizationEntity }> = []
   const receipts: OrganizationRegistrationEntity[] = []
-  const disclosed: Array<ReadonlyArray<{ id: string; revision: number }>> = []
   const prepared: OrganizationRegistrationEntity[] = []
   const searched: Array<ReadonlyArray<{ kind: string; id: string }>> = []
   let conflicts = state.conflicts ?? 0
@@ -64,9 +63,6 @@ function fake(
           : null,
         latest: null,
       }),
-      disclose: async (records: ReadonlyArray<{ id: string; revision: number }>) => {
-        disclosed.push(records)
-      },
       save: async (
         organization: OrganizationEntity,
         _key: string,
@@ -94,7 +90,7 @@ function fake(
       },
     }),
   }
-  return { context, saved, receipts, disclosed, prepared, searched }
+  return { context, saved, receipts, prepared, searched }
 }
 
 test("外部リンクを持つ組織が無ければ最初の版を作り、受付を版と一緒に保存する", async () => {
@@ -136,7 +132,7 @@ test("外部リンクで見つけた組織に、足りない外部リンクと�
 
 test("足すものが無ければ版を足さず、読んだ版の受付だけを残す", async () => {
   const current = organizationOf({ links: [crm] })
-  const { context, saved, receipts, disclosed } = fake({ matches: [current] })
+  const { context, saved, receipts } = fake({ matches: [current] })
   const result = await new RegisterOrganization(unitContext, context).execute({
     ...registrationOf({ name: current.name, aliases: current.aliases }),
     key: "key",
@@ -148,7 +144,6 @@ test("足すものが無ければ版を足さず、読んだ版の受付だけ�
     revision: 1,
     outcome: "unchanged",
   })
-  expect(disclosed).toEqual([[{ id: current.id, revision: 1 }]])
 })
 
 test("照合だけに使う外部リンクも組織を探すのに使い、組織には足さない", async () => {

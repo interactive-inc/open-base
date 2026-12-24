@@ -206,13 +206,13 @@ test("部署の木は循環、親の期間からのはみ出し、別の組織�
   expect((await read<{ data: Json[] }>(`${departments(id)}?search=marketing`)).data).toMatchObject([
     { id: sales.id, revision: 2 },
   ])
-  const disclosed = await db
+  // 組織と部署は、保存と閲覧のログを残さない。
+  const logged = await db
     .prepare(
-      "SELECT metadata_json FROM system_audit_events WHERE action='organization_department.records.read' AND actor_account_id=? ORDER BY occurred_at DESC LIMIT 1",
+      "SELECT count(*) AS count FROM system_audit_events WHERE action LIKE 'organization.%' OR action LIKE 'organization_department.%'",
     )
-    .bind(person.accountId)
-    .first<string>("metadata_json")
-  expect(disclosed).not.toContain("Sales")
+    .first<number>("count")
+  expect(logged).toBe(0)
 
   // データベースも別の組織の親と知らない組織を拒否する。
   const insert = (snapshot: Json) =>
@@ -401,8 +401,9 @@ test("組織、部署、メモは理由を省いて書けて消せ、指す記�
     body: { id, deleted_revisions: 1 },
   })
   expect((await remove(`${root}/${id}`, 1)).status).toBe(404)
-  expect(await countAuditEvents(db, "organization.record.deleted", id)).toBe(1)
-  expect(await countAuditEvents(db, "organization_department.record.deleted", sales.id)).toBe(1)
+  // 組織と部署を消したことのログは残さず、メモは残す。
+  expect(await countAuditEvents(db, "organization.record.deleted", id)).toBe(0)
+  expect(await countAuditEvents(db, "organization_department.record.deleted", sales.id)).toBe(0)
   expect(await countAuditEvents(db, "organization_note.record.deleted", note.id)).toBe(1)
 })
 
