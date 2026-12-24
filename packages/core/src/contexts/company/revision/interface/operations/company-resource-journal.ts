@@ -5,7 +5,6 @@ import { CompareCompanyResourcePersistenceService } from "@open-base/core/compan
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { and, eq, sql } from "drizzle-orm"
-import type { BatchItem } from "drizzle-orm/batch"
 import {
   companyOrganizations,
   companyCommandReceipts,
@@ -13,16 +12,13 @@ import {
   companyResourceHeads,
 } from "@open-base/core/database/schema/company/revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { BatchStatement } from "@open-base/core/lib/database/batch-statement"
 
 type CompanyResourceStatements = Readonly<{
   fingerprint: string
   statements: ReadonlyArray<D1PreparedStatement>
   commit: D1PreparedStatement
 }>
-
-type CompanyResourceJournalStatement = BatchItem<"sqlite"> & {
-  toSQL(): { sql: string; params: unknown[] }
-}
 
 /** 台帳更新と人事発令で共有する、版・履歴・再送記録のtransaction部品。 */
 export class CompanyResourceJournal {
@@ -47,7 +43,7 @@ export class CompanyResourceJournal {
       return journal
     }
 
-    const prepare = (statement: CompanyResourceJournalStatement) => toD1Statement(d1, statement)
+    const prepare = (statement: BatchStatement) => toD1Statement(d1, statement)
 
     return {
       fingerprint: journal.fingerprint,
@@ -92,7 +88,7 @@ export class CompanyResourceJournal {
 
     const commandFingerprint = digest.value
     const organizationRevision = change.expectedRevision + 1
-    const statements: CompanyResourceJournalStatement[] = []
+    const statements: BatchStatement[] = []
 
     if (change.expectedRevision === 0) {
       statements.push(
