@@ -599,8 +599,16 @@ export function inspectSystemPermissions(file: string, text: string): StructureV
   if (!/\bnew Authorize(?:Human|Machine)Operation\b/.test(text)) {
     return []
   }
-  return [...text.matchAll(/\bpermissions:[^,[]*\[([^\]]*)\]/g)]
-    .flatMap((match) => [...(match[1] ?? "").matchAll(/"([^"]+)"/g)].map((name) => name[1] ?? ""))
+  const names: string[] = []
+  const visit = (node: ts.Node, requested: boolean): void => {
+    if (requested && ts.isArrayLiteralExpression(node)) {
+      names.push(...node.elements.filter(ts.isStringLiteral).map((element) => element.text))
+    }
+    const isPermissions = ts.isPropertyAssignment(node) && node.name.getText() === "permissions"
+    ts.forEachChild(node, (child) => visit(child, requested || isPermissions))
+  }
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true), false)
+  return names
     .filter((name) => !PERMISSION_CATALOG.some((entry) => entry.key === name))
     .map((name) => ({ file, reason: `${name} は権限の一覧にありません` }))
 }
