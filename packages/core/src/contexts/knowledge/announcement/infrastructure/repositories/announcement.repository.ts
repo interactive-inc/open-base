@@ -218,10 +218,11 @@ export class AnnouncementRepository {
     const notifications =
       publication === null
         ? []
-        : new AnnouncementNotificationAdapter(this.c).notify(
-            this.c.var.revisions.access.now,
-            publication,
-          )
+        : new AnnouncementNotificationAdapter(this.c).notify(this.c.var.revisions.access.now, {
+            ...publication,
+            // 消した告知と同じ識別子と版でも別の通知になるよう、保存の要求の鍵まで入れる。
+            publicationKey: `${announcement.id}:${announcement.revision}:${key}`,
+          })
 
     if (notifications instanceof ApplicationError) {
       return notifications

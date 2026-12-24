@@ -102,7 +102,6 @@ export class AnnouncementEntity {
     return {
       kind: this.notification,
       announcementId: this.id,
-      publicationKey: `${this.id}:${this.revision}`,
       title: this.version.title,
       accountIds: employees.flatMap((employeeId) => accounts.get(employeeId) ?? []),
     }

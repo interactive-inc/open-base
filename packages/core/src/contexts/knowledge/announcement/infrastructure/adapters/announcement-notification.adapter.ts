@@ -3,8 +3,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrepareSystemNotification } from "@open-base/core/system/notification/interface/operations/prepare-system-notification"
 
 /**
- * 社内告知の通知の文を、Systemの通知の公開操作で作る。題名だけを送り、本文は告知の側で読ませる。同じ版の
- * 通知は公開の鍵で一度だけにする。知らせる相手が居なければ文を作らない。
+ * 社内告知の通知の文を、Systemの通知の公開操作で作る。題名だけを送り、本文は告知の側で読ませる。同じ公開の鍵の
+ * 通知は一度しか届かないので、呼ぶ側は掲載、訂正、督促のたびに別の鍵を渡す。知らせる相手が居なければ文を作らない。
  */
 export class AnnouncementNotificationAdapter {
   constructor(private readonly c: Context) {}

@@ -96,7 +96,6 @@ test("掲載した後は題名、本文、終了日だけを訂正し、本文�
     ]),
   ).toMatchObject({
     kind: "amended",
-    publicationKey: `${first.id}:3`,
     accountIds: [recipients[0]!.account_id],
   })
   const extended = saved(change(rewritten, { ...amended, ends_on: "2027-05-31", reason: "Extend" }))

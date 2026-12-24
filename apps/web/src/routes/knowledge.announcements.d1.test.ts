@@ -349,3 +349,33 @@ test("告知は確認と通知の記録ごと読んだ版で消せ、理由は�
   ).toBe(409)
   expect(await countAuditEvents(db, "announcement.record.deleted", kept.id)).toBe(0)
 })
+
+test("消した告知と同じ識別子で掲載し直しても、新しい対象者に知らせる", async () => {
+  const { call, readers, today, notified } = await setup()
+  const [first, second] = [readers[0]!, readers[1]!]
+  for (const [index, reader] of [first, second].entries()) {
+    const draft = announcement(today, {
+      id: "2c0b1f5e-6f0a-4d53-9f1b-7a3f0c9d2e11",
+      title: `Office closure ${index}`,
+      audience: { type: "employees", employee_ids: [reader.employeeId] },
+    })
+    expect((await call(root, draft)).status).toBe(200)
+    const publish = { ...draft, expected_revision: 1, change: { type: "published" } }
+    expect((await call(root, publish)).status).toBe(200)
+    const removed = await call(
+      `${root}/${draft.id}?expected_revision=2`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {},
+      "DELETE",
+    )
+    expect(removed.status).toBe(200)
+  }
+  expect(await notified("announcement:published")).toEqual(
+    [first.accountId, second.accountId].sort(),
+  )
+})

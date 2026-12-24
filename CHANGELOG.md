@@ -35,6 +35,7 @@
   - 同じ公開の鍵の再送は、中身も宛先も比べずに最初の通知を返す。これまでは、中身が違うとバッチごと失敗した。
   - Core の一覧、未読数、既読、非表示は、停止したアカウントの通知を無いものとして扱う。APIとMCPは、停止した人を前から断っている。
   - 保存や既読の応答が途切れたときは読み直し、書けていれば成功を返す。まとめて既読にする操作は、始めた後に届いた通知を未読のまま残す。
+- 消した告知と同じ識別子で作り直した告知も、掲載でき、対象者に知らせる。これまでは、前の通知と重なって `reference_unavailable` の409になった。
 - 事故の期限の通知は、担当者を替えた後、新しい担当者にも届く。これまでは同じ期限に一度しか送れず、替えた後の依頼は `catalog_write_conflict` の409になった。応答の `publication_key` の末尾に担当者の従業員のIDを足したので、更新の前に知らせた期限も、更新の後の最初の依頼でもう一度届く。
 - 通知の宛先のアカウントが、保存する直前に停止されたとき、事故の通知は `incident_assignee_unavailable`、規程の更新の通知は `regulation_renewal_owner_unavailable`、告知の掲載と督促は `announcement_audience_unavailable` の409を返す。これまでは、同時の変更とぶつかったときと同じ符号だった。
 - 互換性のない変更。Core の通知を、届け先を持つ `NotificationMessageEntity` と `NotificationMessageRepository` にまとめた。通知を送るときは `PublishSystemNotification`、業務の書き込みと同じバッチに並べるときは `interface/operations/prepare-system-notification` の `PrepareSystemNotification`、読むときは `interface/queries/notification-inbox` の `NotificationInbox` を使う。`SystemNotificationRepository`、`SystemNotificationPublicationAdapter`、`SystemNotificationPublicationBatch`、`BuildPriorityNotification` は無くした。

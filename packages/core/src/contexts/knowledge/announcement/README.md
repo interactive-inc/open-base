@@ -16,7 +16,7 @@
 Companyの公開操作から候補者を読み、Systemに通知を依頼する。通知先は告知の版と確認済みの記録から決める。
 
 - 対象者は `infrastructure/adapters/announcement-audience.adapter.ts` が、Companyの `company-employee-directory` で掲載する日の在籍と主務の組織を、`read-company-account-employee-links` でアカウントとの対応を読み、`domain/services/select-announcement-recipients.service.ts` が選ぶ。読んだ後にCompanyが変われば、主体の準備で作った検査が保存のバッチを取り消す。
-- 通知は `infrastructure/adapters/announcement-notification.adapter.ts` が、Systemの `prepare-system-notification` で題名だけの通知を作り、告知と督促のリポジトリが版や記録の追記と同じバッチに並べる。公開の鍵で同じ版の通知を一度にする。
+- 通知は `infrastructure/adapters/announcement-notification.adapter.ts` が、Systemの `prepare-system-notification` で題名だけの通知を作り、告知と督促のリポジトリが版や記録の追記と同じバッチに並べる。公開の鍵は、掲載と訂正では告知、版、保存の要求の鍵、督促では督促の識別子で決める。消した告知と同じ識別子で掲載し直しても、対象者に届く。
 
 ## 閲覧の範囲
 
