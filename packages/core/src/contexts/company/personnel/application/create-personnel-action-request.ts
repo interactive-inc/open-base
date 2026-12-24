@@ -18,7 +18,6 @@ import {
   ValidationError,
 } from "@open-base/core/lib/errors"
 import type { SystemRequestAudit } from "@open-base/core/system/identity/domain/values/system-request-audit.value"
-import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 import { CreateCompanySystemAuditEventService } from "@open-base/core/company/personnel/domain/services/create-company-system-audit-event.service"
 
@@ -283,12 +282,6 @@ export class CreatePersonnelActionRequest {
       return task
     }
 
-    const payload = CanonicalSystemJsonValue.create(action)
-
-    if (payload instanceof Error) {
-      return new UnexpectedError("人事変更申請を正規化できません", { cause: payload })
-    }
-
     const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
       targetId ?? `prospective:${employeeCode}`,
       action,
@@ -326,7 +319,6 @@ export class CreatePersonnelActionRequest {
             : null,
         targetDepartmentCode,
         kind: action.kind,
-        payloadJson: payload.toString(),
         payloadFingerprint: fingerprint,
         requestedByEmployeeId: participants.requester.id,
         baseEmployeeRevision: props.baseEmployeeRevision,

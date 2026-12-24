@@ -27,7 +27,6 @@ type PersonnelActionRequest = Readonly<{
   subjectSnapshotJson: string | null
   targetDepartmentCode: string | null
   kind: string
-  payloadJson: string
   payloadFingerprint: string
   requestedByEmployeeId: EmployeeId
   baseEmployeeRevision: number
@@ -147,7 +146,11 @@ export class PersonnelActionRequestWorkflowAdapter {
       before: [...guards, ...props.authorityGuards],
       statements: started.statements,
       after: [
-        records.prepareInsert(props.request),
+        // DBが、提案の本文と一字も違わないことを確かめる。
+        records.prepareInsert({
+          ...props.request,
+          payloadJson: started.workflowCase.proposal.bodyJson,
+        }),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         ...new SystemAuditWriter(this.c).prepareAppend(props.audit),
       ],
