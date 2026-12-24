@@ -71,7 +71,7 @@ coreの表だけを使うアプリは、wranglerの設定のDBにpackageの場�
 }
 ```
 
-wranglerはDBごとに一つの `migrations_dir` しか読まない。アプリが自分の表を持つ場合は、coreのSQLを名前と内容を変えずにアプリのmigrationの場所へ写し、アプリのmigrationは別の名前で同じ場所に置く。coreを更新したときは増えたSQLだけを写す。適用済みのSQLは書き換えない。
+wranglerはDBごとに一つの `migrations_dir` しか読まない。アプリが自分の表を持つ場合は、coreのSQLを名前と内容を変えずにアプリのmigrationの場所へ写し、アプリのmigrationは別の名前で同じ場所に置く。coreを更新したときは増えたSQLだけを写す。一つのファイルは一つのtransactionで当てる（wranglerはそうする）。外部キーの確認を終わりまで遅らせて表を作り直すSQLがあり、文ごとに確定すると途中で止まる。適用済みのSQLは書き換えない。
 
 ### contextを使う
 

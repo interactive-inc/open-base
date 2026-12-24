@@ -10,7 +10,8 @@ test("migration の trigger と view は存在する表だけを参照する", (
   for (const file of readdirSync(MIGRATIONS_ROOT)
     .filter((name) => name.endsWith(".sql"))
     .sort()) {
-    database.exec(readFileSync(resolve(MIGRATIONS_ROOT, file), "utf8"))
+    // 配備と同じく、一つのファイルを一つのtransactionで当てる。外部キーは終わりに確かめる。
+    database.exec(`BEGIN;${readFileSync(resolve(MIGRATIONS_ROOT, file), "utf8")};COMMIT;`)
   }
 
   // 表の改名は schema 全体を読み直すので、参照先の無い trigger と view があると失敗する。
