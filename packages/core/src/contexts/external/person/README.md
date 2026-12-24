@@ -12,7 +12,7 @@
 
 外部リンクは別のシステムで同じ人物を指す種類と ID の組で、`lib/validation/external-link.value` が種類 `email` の ID だけを小文字にそろえる。
 
-- `person_links` は最新の版の外部リンクの写しで、種類と ID が主キー。`0063_external_links.sql` のtriggerが、版を足すたびに入れ替え、別の人物が持つ外部リンクを持つ版を拒み、最新でない版の外部リンクを置くことと消すことを拒む。保存の前には `findByLinks` で読んで `person_link_taken` を返す。`0070_catalog_heads.sql` から、入れ替えは最新の版を進める同じtriggerが進めた後に行い、最新かどうかは `person_heads` と比べる。
+- `person_links` は最新の版の外部リンクの写しで、種類と ID が主キー。`0063_external_links.sql` のtriggerが、版を足すたびに入れ替え、別の人物が持つ外部リンクを持つ版を拒み、最新でない版の外部リンクを置くことと消すことを拒む。保存の前には `findByLinks` で読んで `person_link_taken` を返す。`0070_catalog_heads.sql` から、入れ替えは最新の版を進める同じtriggerが進めた後に行い、最新かどうかは `person_heads` と比べる。`0077_external_link_kinds.sql` が表を作り直し、点と下線で区切った100文字までの種類を許す。
 - 一覧は `link_kind` と `link_id` を渡すと、最新の版がその外部リンクを持つ人物だけを返す。検索語は氏名、読み、別名に一致させる。
 - `application/register-person` は外部リンクで人物を探し、無ければ作る。氏名、読み、別名では照合しない。メールアドレスは種類 `email` の外部リンクとして明示的に渡されたときだけ照合に使い、`external/contact` の連絡先とは突き合わせない。一人が見つかれば `PersonEntity.absorb` が足りない外部リンクと、渡した氏名を含む別名を足し、氏名、読み、状態は変えない。二人以上なら識別子を持つ `PersonAmbiguousError`（`person_ambiguous`）を返し、何も書かない。方針の経緯は `.docs/decisions/011-external-links.md`。
 - `person_registration_receipts` に、依頼の要約と結果を冪等キーごとに残す。受付と再送の扱いと、登録に使った冪等キーで版を足すのを断ることは、組織と同じ。

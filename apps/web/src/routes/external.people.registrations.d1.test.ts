@@ -71,6 +71,22 @@ test("人物の登録は変更の権限を求め、メールの外部リンク�
   }
 })
 
+test("点と下線で区切った種類の外部リンクで登録し、その種類で引ける", async () => {
+  const { send } = await setup()
+  const link = { kind: "crm.region_account", id: "A-1" }
+  const created = await send(registrations, registrationOf({ links: [link] }))
+  expect(created).toMatchObject({ status: 200, body: { outcome: "created" } })
+  expect((await send(`people?link_kind=${link.kind}&link_id=${link.id}`)).body).toMatchObject({
+    data: [{ id: created.body.id, links: [link] }],
+  })
+  // 種類の一部だけが同じ外部リンクは、別の外部リンクとして扱う。
+  expect((await send(`people?link_kind=crm&link_id=${link.id}`)).body).toMatchObject({ data: [] })
+  expect(
+    (await send(registrations, registrationOf({ links: [{ kind: "crm..account", id: "A-1" }] })))
+      .status,
+  ).toBe(400)
+})
+
 test("版を足さなかった登録に使った冪等キーで、版を足すことを断る", async () => {
   const { send } = await setup()
   const created = await send(registrations, registrationOf())

@@ -10,15 +10,15 @@ const name = z.string().trim().min(1).max(200)
 /** 理由。省ける。書いたときは版に残す。 */
 const reason = z.string().trim().min(1).max(3000).optional()
 
-/** 外部リンク。種類は小文字の英字と数字を間のハイフンでつなぎ、意味は解釈しない。同じ組は二度持てない。 */
+/** 外部リンク。種類は小文字の英字と数字を点、下線、ハイフンの一つでつなぎ、意味は解釈しない。同じ組は二度持てない。 */
 const links = z
   .array(
     z
       .strictObject({
         kind: z
           .string()
-          .max(64)
-          .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "invalid link kind"),
+          .max(100)
+          .regex(/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/, "invalid link kind"),
         id: z.string().trim().min(1).max(500),
       })
       .overwrite((link) => new ExternalLinkValue(link)),

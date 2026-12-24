@@ -29,6 +29,18 @@ test("法人番号は検査用数字の合う13桁か null だけを受け付け
   ).toThrow("duplicate aliases")
 })
 
+test("外部リンクの種類は、小文字の英字と数字を点、下線、ハイフンの一つずつでつなぐ", () => {
+  const links = (kind: string) => [{ kind, id: "A-1" }]
+  for (const kind of ["crm", "crm-account", "crm_account", "crm.region.account", "a".repeat(100)]) {
+    expect(new OrganizationChangeValue(organizationOf({ links: links(kind) })).links).toEqual(
+      links(kind),
+    )
+  }
+  for (const kind of ["CRM", ".crm", "crm_", "crm._account", "crm/account", "a".repeat(101)]) {
+    expect(() => new OrganizationChangeValue(organizationOf({ links: links(kind) }))).toThrow()
+  }
+})
+
 test("部署の期間は隙間なく続き、最後の期間だけが続いていられる", () => {
   expect(valid(departmentOf(id, [periodOf("2027-04-01", null)]))).toBe(true)
   expect(

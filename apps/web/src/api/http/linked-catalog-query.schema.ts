@@ -17,8 +17,8 @@ export const linkedCatalogQuerySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(50),
     link_kind: z
       .string()
-      .max(64)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "invalid link kind")
+      .max(100)
+      .regex(/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/, "invalid link kind")
       .optional(),
     link_id: z.string().trim().min(1).max(500).optional(),
   })

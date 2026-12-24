@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- 社外の人物と組織の外部リンクの種類に、点と下線の区切り（`crm.region_account` など）と、100文字までを使えるようにした。これまではハイフンの区切りと64文字までだった。保存、登録、一覧の `link_kind` と、MCPの同じ項目に効く。`0077_external_link_kinds.sql` が `organization_links` と `person_links` を作り直す。行は変わらない。
 - 社外の人物と組織の登録（`POST /api/external/people/registrations`、`POST /api/external/organizations/registrations`）で、版を足さずに終わった登録に使った冪等キーを、版を足す要求（`POST /api/external/people`、`POST /api/external/organizations`）に使うと、409の `idempotency_key_reused` で断るようにした。これまでは保存でき、一つの鍵が二つの依頼に答えた。
   - Core の `RecordPerson` と `RecordOrganization` は、`Deps` に登録の受付の `registrationsRepository` を受け取る。
 - パスキーの追加と削除、端末の承認、セッションの一覧と失効は、ブラウザのcookieのセッションだけで受け付け、Bearerのtokenがあれば、cookieがあっても `BROWSER_SESSION_REQUIRED` の401で断る。これまでは、ほかの人のセッションのtokenを持つ人が、直前のサインインも失効も確かめられずに、その人のアカウントへパスキーを追加し、端末を承認できた。セッションの読み取りとログアウトは、これまでどおりBearerを使える。

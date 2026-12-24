@@ -3,7 +3,7 @@ import { personInputSchema } from "@/api/http/external/person-input"
 
 const links = personInputSchema.shape.links
 
-test("種類は小文字と数字とハイフンに限り、メールの ID だけを小文字にそろえる", () => {
+test("種類は小文字と数字を点、下線、ハイフンの一つずつでつないだものに限り、メールの ID だけを小文字にそろえる", () => {
   expect(links.parse([{ kind: "email", id: " You@Example.com " }])).toEqual([
     { kind: "email", id: "you@example.com" },
   ])
@@ -11,7 +11,22 @@ test("種類は小文字と数字とハイフンに限り、メールの ID だ�
     { kind: "crm-account", id: "AbC-01" },
   ])
 
-  for (const kind of ["CRM", "crm_account", "-crm", "crm-", "crm--account", "", "a".repeat(65)]) {
+  for (const kind of ["crm", "crm_account", "crm.region.account", "a".repeat(100)]) {
+    expect(links.safeParse([{ kind, id: "1" }]).success).toBe(true)
+  }
+
+  for (const kind of [
+    "CRM",
+    "-crm",
+    "crm-",
+    "crm--account",
+    ".crm",
+    "crm_",
+    "crm._account",
+    "crm/account",
+    "",
+    "a".repeat(101),
+  ]) {
     expect(links.safeParse([{ kind, id: "1" }]).success).toBe(false)
   }
 
