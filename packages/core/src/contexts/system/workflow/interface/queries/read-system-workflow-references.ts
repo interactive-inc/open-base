@@ -1,5 +1,6 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import { EffectiveDelegationSql } from "@open-base/core/system/workflow/interface/queries/effective-delegation-sql"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -62,7 +63,6 @@ export class ReadSystemWorkflowReferences {
       for (const offset of offsets) {
         const chunk = numbers.slice(offset, offset + 80)
         const actor = input.actorAccountId
-        const at = input.at.getTime()
 
         const participant = input.includeAll
           ? sql`1 = 1`
@@ -84,33 +84,11 @@ export class ReadSystemWorkflowReferences {
             SELECT 1
             FROM system_delegations AS delegation
             WHERE delegation.delegate_account_id = ${actor}
-              AND delegation.starts_at <= ${at}
-              AND delegation.ends_at > ${at}
-              AND (delegation.revoked_at IS NULL OR delegation.revoked_at > ${at})
+              AND ${new EffectiveDelegationSql().execute({ at: input.at })}
               AND EXISTS (
                 SELECT 1 FROM system_decision_task_candidates AS delegated_candidate
                 WHERE delegated_candidate.case_id = workflow_case.id
                   AND delegated_candidate.candidate_account_id = delegation.delegator_account_id
-              )
-              AND (
-                delegation.scope_context IS NULL
-                OR (
-                  delegation.scope_context = workflow_case.subject_context
-                  AND delegation.scope_kind = workflow_case.subject_kind
-                  AND delegation.scope_id = workflow_case.subject_id
-                  AND delegation.scope_version = workflow_case.subject_version
-                )
-              )
-              AND (
-                NOT EXISTS (
-                  SELECT 1 FROM system_delegation_procedure_scopes
-                  WHERE delegation_id = delegation.id
-                )
-                OR EXISTS (
-                  SELECT 1 FROM system_delegation_procedure_scopes
-                  WHERE delegation_id = delegation.id
-                    AND procedure_key = proposal.procedure_key
-                )
               )
           ))`
 
