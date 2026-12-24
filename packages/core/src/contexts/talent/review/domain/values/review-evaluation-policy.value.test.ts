@@ -105,3 +105,37 @@ test("提出では区分ごとの重み100と全区分の目標・評価を要�
     ]),
   ).toMatchObject({ constructor: UnprocessableError, code: "invalid_assessment" })
 })
+
+test("区分の点に小数の誤差を残さず、境目の正規化点を切り上げる", () => {
+  const policy = succeeded(
+    ReviewEvaluationPolicyValue.create({
+      version: 1,
+      scale: [1, 2, 3, 4, 5].map((value) => ({ value, label: String(value) })),
+      sections: [
+        { key: "mbo", name: "目標", weight: 5 },
+        { key: "behavior", name: "行動", weight: 95 },
+      ],
+    }),
+  )
+  const weighted = [
+    { id: "first", section_key: "mbo", weight: 1 },
+    { id: "second", section_key: "mbo", weight: 99 },
+    { id: "third", section_key: "behavior", weight: 100 },
+  ]
+  // 3.01 は、割ってから足すと 3.0100000000000002 になる。
+  expect(
+    policy.summarize(weighted, [
+      { goal_id: "first", score: 4 },
+      { goal_id: "second", score: 3 },
+      { goal_id: "third", score: 1 },
+    ]),
+  ).toMatchObject({ sections: [{ weighted_score: 3.01 }, { weighted_score: 1 }] })
+  // (4.049 - 1) / 4 は 76.225% ちょうど。割ってから足すと境目を下回り、76.22 になる。
+  expect(
+    policy.summarize(weighted, [
+      { goal_id: "first", score: 3 },
+      { goal_id: "second", score: 5 },
+      { goal_id: "third", score: 4 },
+    ]),
+  ).toMatchObject({ weighted_score: 4.049, normalized_score: 76.23 })
+})

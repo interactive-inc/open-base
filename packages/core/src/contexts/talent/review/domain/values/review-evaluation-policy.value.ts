@@ -162,22 +162,20 @@ export class ReviewEvaluationPolicyValue {
       }
     }
 
-    const sections = this.sections.map((section) => ({
-      ...section,
-      weighted_score: goals
+    // 点数も、目標と区分の百分率も整数なので、割らずに足して最後に割る。途中で割ると、丸めの境目の値が誤差で動く。
+    const points = this.sections.map((section) =>
+      goals
         .filter((goal) => goal.section_key === section.key)
         .reduce(
           (sum, goal) =>
             sum +
-            (assessments.find((assessment) => assessment.goal_id === goal.id)!.score *
-              goal.weight) /
-              100,
+            assessments.find((assessment) => assessment.goal_id === goal.id)!.score * goal.weight,
           0,
         ),
-    }))
+    )
 
-    const score = sections.reduce(
-      (sum, section) => sum + (section.weighted_score * section.weight) / 100,
+    const total = this.sections.reduce(
+      (sum, section, index) => sum + points[index]! * section.weight,
       0,
     )
 
@@ -185,9 +183,12 @@ export class ReviewEvaluationPolicyValue {
     const maximum = this.scale.at(-1)!.value
 
     return {
-      weighted_score: Math.round(score * 10000) / 10000,
-      normalized_score: Math.round(((score - minimum) / (maximum - minimum)) * 10000) / 100,
-      sections,
+      weighted_score: total / 10000,
+      normalized_score: Math.round((total - minimum * 10000) / (maximum - minimum)) / 100,
+      sections: this.sections.map((section, index) => ({
+        ...section,
+        weighted_score: points[index]! / 100,
+      })),
     }
   }
 }
