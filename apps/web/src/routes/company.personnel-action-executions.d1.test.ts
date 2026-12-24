@@ -248,30 +248,38 @@ describe("人事発令を直接確定する権限", () => {
     expect(await f.written()).toEqual(before)
   })
 
-  test("ほかの範囲に限って割り当てた確定の権限では、403で断る", async () => {
+  test.each([
+    ["発令する会社そのもの", "company:organization", organizationId],
+    ["ほかの会社", "company:organization", id(9100)],
+    ["発令先の組織", "company:organization_unit", id(4000)],
+  ])("%sに限って割り当てた権限では、403で断る", async (_label, resourceType, resourceId) => {
     const f = await openAs({})
+    const before = await f.written()
     const roleId = crypto.randomUUID()
     await f.db.batch([
       f.db
         .prepare(
-          "INSERT INTO system_iam_roles(id,key,kind,resource_type,name,created_at,updated_at) VALUES(?,'custom:scoped','custom','company:organization','Scoped',0,0)",
+          "INSERT INTO system_iam_roles(id,key,kind,resource_type,name,created_at,updated_at) VALUES(?,'custom:scoped','custom',?,'Scoped',0,0)",
         )
-        .bind(roleId),
+        .bind(roleId, resourceType),
+      ...["employee:lifecycle:apply", "system:admin"].map((permission) =>
+        f.db
+          .prepare("INSERT INTO system_iam_role_permissions(role_id,permission_key) VALUES(?,?)")
+          .bind(roleId, permission),
+      ),
       f.db
         .prepare(
-          "INSERT INTO system_iam_role_permissions(role_id,permission_key) VALUES(?,'employee:lifecycle:apply')",
+          "INSERT INTO system_role_bindings(id,account_id,role_id,resource_type,resource_id,created_at) VALUES(?,?,?,?,?,0)",
         )
-        .bind(roleId),
-      f.db
-        .prepare(
-          "INSERT INTO system_role_bindings(id,account_id,role_id,resource_type,resource_id,created_at) VALUES(?,?,?,'company:organization',?,0)",
-        )
-        .bind(crypto.randomUUID(), f.person.accountId, roleId, id(9100)),
+        .bind(crypto.randomUUID(), f.person.accountId, roleId, resourceType, resourceId),
     ])
-    expect(await f.send(await f.bodyOf(hire))).toEqual({
-      status: 403,
-      body: { code: "company_access_denied" },
-    })
+    for (const action of [hire, actions[1]]) {
+      expect(await f.send(await f.bodyOf(action))).toEqual({
+        status: 403,
+        body: { code: "company_access_denied" },
+      })
+    }
+    expect(await f.written()).toEqual(before)
   })
 
   test("人事管理者は、管理者と同じく自分自身への発令も確定できる", async () => {
