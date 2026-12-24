@@ -29,7 +29,6 @@ type ResolvedCompanyProcedureTask = Readonly<{
   guards: ReadonlyArray<D1PreparedStatement>
 }>
 type ResolutionInput = Readonly<{
-  approvalTask?: Readonly<{ caseId: string; taskKey: string; round: number }>
   policy: CompanyProcedureDecisionValue
   payload: unknown
   applicant: CompanyProcedureApplicant
@@ -94,7 +93,6 @@ export class ResolveCompanyProcedureTask {
 
       const governance = await new ResolveCompanyGovernanceTaskAdapter(c).resolve({
         step,
-        approvalTask: input.approvalTask,
         payload: input.payload,
         subjectEmployeeId:
           input.authoritySubjectEmployeeId === undefined
@@ -127,7 +125,6 @@ export class ResolveCompanyProcedureTask {
     )
 
     const before = await new CompanyAuthoritySnapshotGuard(c).execute({
-      approvalTask: input.approvalTask,
       employeeCodes,
       accountIds: [],
     })
@@ -157,7 +154,6 @@ export class ResolveCompanyProcedureTask {
     }
 
     const after = await new CompanyAuthoritySnapshotGuard(c).execute({
-      approvalTask: input.approvalTask,
       employeeCodes,
       accountIds: snapshot.candidates.map((candidate) => candidate.accountId),
     })

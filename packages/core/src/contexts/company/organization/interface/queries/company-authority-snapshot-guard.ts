@@ -1,10 +1,9 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyAuthoritySnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-authority-snapshot.adapter"
-import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Props = Readonly<{
-  approvalTask?: Readonly<{ caseId: string; taskKey: string; round: number }>
   employeeCodes: ReadonlyArray<string>
   accountIds: ReadonlyArray<AccountIdValue["value"]>
 }>
@@ -29,11 +28,7 @@ export class CompanyAuthoritySnapshotGuard {
         return snapshot
       }
 
-      return new TaskApprovalGuard(this.c)
-        .withAuthorization({
-          approvalTask: props.approvalTask,
-        })
-        .prepare(snapshots.requireUnchanged(references, snapshot))
+      return toD1Statement(this.c.env.DB, snapshots.requireUnchanged(references, snapshot))
     } catch (cause) {
       return cause instanceof Error
         ? cause

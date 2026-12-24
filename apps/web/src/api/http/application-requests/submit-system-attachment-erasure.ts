@@ -108,8 +108,6 @@ export async function submitSystemAttachmentErasure(
     payload: prepared.body,
     createdAt: input.createdAt,
     seriesId: prepared.seriesId,
-    version: 1,
-    supersedesProposalId: null,
     systemBody: true,
     startGuards: prepared.startGuards,
   })

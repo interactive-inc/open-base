@@ -84,7 +84,28 @@ wranglerはDBごとに一つの `migrations_dir` しか読まない。アプリ�
 - 権限と在籍は、入口が先に確かめ、同じ条件を `guards` の文でも渡す。`guards` は読み書きと同じバッチに並び、条件が外れるとバッチごと止まる。D1の誤りは文しか持たないので、止める文は `SELECT CASE WHEN <条件> THEN 1 ELSE json_extract('{}', '<理由>') END` の形にし、理由の名前を誤りの文に残す。`batchGuard` の文は業務の検査と同じ誤り（`malformed JSON`）になり、理由を読めないので、利用側が作る `guards` には使わない。Coreが返す照合の文には、会社の資格の照合（`CompanyAuthoritySnapshotGuard`）のように理由の名前を持たないものがある。`c.var.revisions` の操作は、`guards` が止めた誤りをそのまま投げる。自分でバッチを組む Repository は、返す失敗の `cause` に残すことがある。利用側は、この二か所から理由を読む処理を一つ持つ。
 - `createContext` には、Workerの束縛（`env.DB`）か、`withSession` が返すsessionを渡す。Coreが使う操作は `prepare` と `batch` だけにしてある（`lib/d1/d1-connection` の `D1Connection`）。利用側の問い合わせがsessionを使うなら、同じsessionを渡す。別の接続で書いた変更は、そのsessionの次の読み取りに見えないことがある。
 - 別のcontextへは各contextの `interface` が公開する操作を使う。
-- 書込みは各所有者が返す文を一つの `db.batch` に並べて原子的に実行する。`BatchStatement` で返る文（通知）は、D1のバッチに並べる前に `toD1Statement` で変える。止まった理由は `isAbortedByGuard(error, "<理由>")` で見分ける。この形にした訳は `.docs/decisions/005-drizzle-built-d1-statements.md` にある。
+- 書込みは各所有者が返す文を一つの `db.batch` に並べて原子的に実行する。`BatchStatement` で返る文（通知と承認）は、D1のバッチに並べる前に `toD1Statement` で変える。止まった理由は `isAbortedByGuard(error, "<理由>")` で見分ける。この形にした訳は `.docs/decisions/005-drizzle-built-d1-statements.md` にある。
+
+### 承認を業務の書込みと一緒に保存する
+
+承認の操作は、案件を読み、変化を文にし、業務の文と同じバッチで保存する、の三つに分かれる。部品は `contexts/system/workflow` の `interface` にある。
+
+```ts
+const workflowCase = await new FindWorkflowCase(c).execute({ caseId })
+const decided = new PrepareWorkflowDecision(c).execute({ workflowCase, ...decision, nextTask })
+const saved = await new SaveWorkflowCase(c).execute({
+  before: guards,
+  statements: decided.statements,
+  after: records,
+})
+```
+
+- `PrepareWorkflowStart`（申請と再提出）、`PrepareWorkflowDecision`（判断）、`PrepareWorkflowCancellation`（取り下げ）、`PrepareWorkflowReassignment`（付け替え）、`PrepareWorkflowGrant`（実行の許可）、`PrepareWorkflowExecution`（許可を使う実行）は、進めた後の案件 `workflowCase` と、保存する文 `statements` か、断った理由の `Error` を返す。何も書き込まない。
+- 案件の結果は、保存する前に `workflowCase.status` と `workflowCase.pendingTask` で分かる。承認になったときだけ足す業務の文を、同じバッチに並べられる。
+- 続けて呼ぶときは、返った `workflowCase` を次へ渡し、最後に返った `statements` だけを保存する。前の変化も含んでいる。承認と同時に許可を出し、後で本人が使う手続きは、`PrepareWorkflowDecision` の後に `PrepareWorkflowGrant` を呼ぶ。
+- 承認済みであることを読んで確かめる業務の文は `before` に、進んだ後の状態を読む文は `after` に置く。Drizzleのバッチに自分で並べるときも同じ順にする。
+- 読んだ後に案件が変わっていれば `workflow_case_changed`、判断する人、候補、許可を受ける人が今は有効でなければ `workflow_account_unavailable` の理由でバッチが止まる。`SaveWorkflowCase` は、どちらもその符号の `ConflictError` で返す。読むところから一度やり直せば、同時に届いた判断も数えられる。
+- 誰が判断できるか、次の段階の候補は誰かは、呼ぶ業務が決めて渡す。段階を閉じる条件、次を開く条件、状態の移り方は `WorkflowCaseEntity` だけが決める。
 
 ### ソースを写して使う
 

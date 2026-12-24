@@ -29,12 +29,10 @@ import {
   UnprocessableError,
   UnavailableError,
 } from "@open-base/core/lib/errors"
-import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
-import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
-import { RejectSystemTask } from "@open-base/core/system/workflow/application/reject-system-task"
-import { ReturnSystemTask } from "@open-base/core/system/workflow/application/return-system-task"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { PrepareWorkflowDecision } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-decision"
+import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/system-decision-target.value"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { AttachmentErasureDecisionAuditAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-erasure-decision-audit.adapter"
@@ -42,8 +40,6 @@ import { systemProposalQuery } from "@/api/http/application-requests/system-prop
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
 import { toProcedureApplicant } from "@/api/http/application-requests/to-procedure-applicant"
 import { executeSystemApplicationErasure } from "@/api/http/application-requests/execute-system-application-erasure"
-
-const decisionTaskService = new DecisionTaskService()
 
 export async function decideSystemApplication(
   c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication" | "session"> },
@@ -301,42 +297,28 @@ export async function decideSystemApplication(
   if (systemAction === "return" && decisionTask.returnPolicy === "forbidden") {
     return new ForbiddenError("this decision cannot be returned", "forbidden")
   }
-  let nextTaskGuards: ReadonlyArray<D1PreparedStatement> = []
-  let nextTask = null
-  if (systemAction === "approve") {
-    if (applicant === null) {
-      return new ConflictError("application owner is no longer an employee", "applicant_inactive")
-    }
-    const next = await new ResolveCompanyProcedureTask(c).resolveCompanyProcedureTask({
-      policy,
-      payload: payload.value,
-      applicant: toProcedureApplicant(applicant),
-      activatedAt: input.decidedAt,
-      afterTaskKey: proposal.currentTaskKey,
-      authoritySubjectEmployeeId,
-      targetDepartmentCode,
-      excludedEmployeeIds,
-    })
-    if (next instanceof Error) {
-      return new UnprocessableError(
-        "next workflow step cannot be resolved",
-        "workflow_unresolvable",
-        { cause: next },
-      )
-    }
-    if (next !== null) {
-      nextTaskGuards = next.guards
-      const persistence = decisionTaskService.create({
-        task: next.task,
-        caseId: proposal.caseId,
-        createdByAccountId: proposal.createdByAccountId,
-        proposalDigest: proposal.digest,
-      })
-      if (persistence instanceof Error) {
-        return new UnexpectedError("invalid next System Task", { cause: persistence })
-      }
-      nextTask = persistence
-    }
+  if (systemAction === "approve" && applicant === null) {
+    return new ConflictError("application owner is no longer an employee", "applicant_inactive")
+  }
+  const next =
+    systemAction === "approve" && applicant !== null
+      ? await new ResolveCompanyProcedureTask(c).resolveCompanyProcedureTask({
+          policy,
+          payload: payload.value,
+          applicant: toProcedureApplicant(applicant),
+          activatedAt: input.decidedAt,
+          afterTaskKey: proposal.currentTaskKey,
+          authoritySubjectEmployeeId,
+          targetDepartmentCode,
+          excludedEmployeeIds,
+        })
+      : null
+  if (next instanceof Error) {
+    return new UnprocessableError(
+      "next workflow step cannot be resolved",
+      "workflow_unresolvable",
+      { cause: next },
+    )
   }
   let decisionEffects: ReadonlyArray<D1PreparedStatement> = []
   if (
@@ -358,45 +340,54 @@ export async function decideSystemApplication(
     }
     decisionEffects = audit
   }
-  const workflow = new SystemWorkflow(c).withGuards({
-    decisionGuards: [authorityGuard, ...nextTaskGuards],
-    decisionEffects,
-  })
-  const command = {
-    caseId: proposal.caseId,
+  const workflowCase = await new FindWorkflowCase(c).execute({ caseId: proposal.caseId })
+  if (workflowCase instanceof Error || workflowCase === null) {
+    return new UnexpectedError("failed to load System case", { cause: workflowCase })
+  }
+  const decided = new PrepareWorkflowDecision(c).execute({
+    workflowCase,
     taskKey: proposal.currentTaskKey,
     round: proposal.currentTaskRound,
     actorAccountId,
     representedAccountId,
     delegationId,
-    proposalDigest: proposal.digest,
+    action: systemAction,
     comment: input.comment,
     decidedAt: input.decidedAt,
-    nextTask,
+    nextTask: next === null ? null : next.task,
+  })
+  if (decided instanceof Error) {
+    return ["invalid_transition", "duplicate_attestation", "ineligible_decider"].includes(
+      decided.reason,
+    )
+      ? new ConflictError("application is already decided", "already_decided", { cause: decided })
+      : new UnexpectedError("invalid System decision", { cause: decided })
   }
-  let result
-  if (systemAction === "approve") {
-    result = await new ApproveSystemTask(c, { writer: workflow }).execute(command)
-  } else if (systemAction === "reject") {
-    result = await new RejectSystemTask(c, { writer: workflow }).execute(command)
-  } else {
-    result = await new ReturnSystemTask(c, { writer: workflow }).execute(command)
-  }
-  if (result instanceof Error) {
-    if (isAbortedByGuard(result)) {
-      return new ConflictError("decision authority changed during approval", "authority_changed")
+  const saved = await new SaveWorkflowCase(c).execute({
+    before: [authorityGuard, ...(next?.guards ?? [])],
+    statements: decided.statements,
+    after: decisionEffects,
+  })
+  if (saved instanceof Error) {
+    if (isAbortedByGuard(saved) || isAbortedByGuard(saved.cause, "workflow_account_unavailable")) {
+      return new ConflictError("decision authority changed during approval", "authority_changed", {
+        cause: saved,
+      })
     }
     if (
-      isUniqueConstraintError(result) ||
-      // System の SQL trigger メッセージ依存。System 側で判別子化するまでの暫定。
-      result.message.includes("invalid human attestation")
+      saved instanceof ConflictError ||
+      isUniqueConstraintError(saved) ||
+      // System の SQL trigger メッセージ依存。委任が保存の直前に取り消されたときに届く。
+      saved.message.includes("invalid human attestation")
     ) {
-      return new ConflictError("application is already decided", "already_decided")
+      return new ConflictError("application is already decided", "already_decided", {
+        cause: saved,
+      })
     }
-    return new UnexpectedError("failed to decide System application", { cause: result })
+    return new UnexpectedError("failed to decide System application", { cause: saved })
   }
 
-  if (result.caseStatus === "approved") {
+  if (decided.workflowCase.status === "approved") {
     const completed = await completeSystemApplicationIfRequired(c, proposal, input.decidedAt)
     if (completed instanceof ApplicationError) {
       return completed
@@ -404,7 +395,7 @@ export async function decideSystemApplication(
     return { status: "approved" }
   }
 
-  return { status: result.caseStatus === "rejected" ? "rejected" : "pending" }
+  return { status: decided.workflowCase.status === "rejected" ? "rejected" : "pending" }
 }
 
 async function completeSystemApplicationIfRequired(

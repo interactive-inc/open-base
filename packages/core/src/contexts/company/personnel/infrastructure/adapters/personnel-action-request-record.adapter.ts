@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { personnelActionRequests } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
-import { sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
 type PersonnelActionRequestRecord = Readonly<{
@@ -61,6 +61,20 @@ export class PersonnelActionRequestRecordAdapter {
            VALUES (${record.id}, (SELECT number FROM system_proposal_numbers WHERE series_id = ${record.systemProposalSeriesId}),
                    ${record.systemProposalSeriesId}, ${record.targetEmployeeId}, ${record.subjectSnapshotJson}, ${record.targetDepartmentCode}, ${record.kind}, ${record.payloadJson}, ${record.payloadFingerprint}, ${record.requestedByEmployeeId}, ${record.baseEmployeeRevision}, ${record.baseOrganizationRevision}, ${record.baseCompanyRevision}, ${record.createdAt}, NULL)`,
     )
+  }
+
+  /** 保存した申請に付いた番号を返す。 */
+  async readApplicationId(id: string): Promise<number | Error> {
+    try {
+      const rows = await this.c.var.database
+        .select({ applicationId: personnelActionRequests.applicationId })
+        .from(personnelActionRequests)
+        .where(eq(personnelActionRequests.id, id))
+
+      return rows[0]?.applicationId ?? new Error("personnel action request is missing")
+    } catch (cause) {
+      return new Error("personnel action request is unavailable", { cause })
+    }
   }
 
   /** 申請を新しい順に返す。対象者の番号と氏名は申請時のsnapshotから取り出す。 */

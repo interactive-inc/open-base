@@ -7,7 +7,7 @@
 ## 判断
 
 - 新しく書くSQLと、触れたSQLは、Drizzleのschemaの表と列から組む。固定の形は `QueryBuilder`、JSONの式や相関する副問い合わせは `sql` の断片で書く。
-- 組んだ問い合わせは `toD1Statement` でD1の文に変え、これまでどおり `db.batch` に並べる。所有者の間の受け渡しはD1の文のまま変えない。Drizzleのバッチにも並べる文だけは、組み立てのまま `lib/database/batch-statement` の `BatchStatement` で返し、D1のバッチに並べる側が `toD1Statement` で変える。今は通知がこの形で返す。
+- 組んだ問い合わせは `toD1Statement` でD1の文に変え、これまでどおり `db.batch` に並べる。所有者の間の受け渡しはD1の文のまま変えない。Drizzleのバッチにも並べる文だけは、組み立てのまま `lib/database/batch-statement` の `BatchStatement` で返し、D1のバッチに並べる側が `toD1Statement` で変える。今は通知と承認がこの形で返す。
 - D1の結果はDrizzleの写像を通らない。`select` のキーは列の別名にならないので、結果の行は表の列名で読む。
 - 値は必ず束縛する。表と列の名前は `sql.identifier` か schema の表と列から作り、外から来た文字列を `sql.raw` に渡さない。
 - 同じ形の問い合わせが三つ以上の業務に現れたら、`lib/d1` の部品にまとめる。部品は表を引数で受け取り、schemaに依存しない。
@@ -25,7 +25,7 @@
 - Companyの従業員名簿と雇用状態の断片は、営業日を引数で受け取って `SQL` を返す。現場アプリのレコード検索は、参照列と名簿の断片を一つの `SQL` に組んで実行する。拡張に公開する最新版の列は、所有者が公開する固定の問い合わせを文字列のまま埋め込む。
 - Companyの文の準備（`database/statements/company`）は、値を受け取って `SQL` を返す。呼び出し側が `toD1Statement` でD1の文に変える。
 - Systemの認証と主体（`system/identity`）も、値を束縛した `sql` の断片で組む。
-- Systemの認可（`system/authorization`）と案件・判断（`system/workflow`）も、値を束縛した `sql` の断片で組む。Systemの承認の確認（`TaskApprovalGuard`）は `SQL` を受け取り、承認済みの条件も断片で足す。`database/statements/system/identity` は値を受け取って `SQL` を返す。可変長の一覧は一つのJSONの値で渡し、`json_each` で読む。
+- Systemの認可（`system/authorization`）と案件・判断（`system/workflow`）も、値を束縛した `sql` の断片で組む。`database/statements/system/identity` は値を受け取って `SQL` を返す。可変長の一覧は一つのJSONの値で渡し、`json_each` で読む。
 - Systemの添付、接続先の台帳、定期処理の実行記録、監査、通知（`system/attachment`、`system/integration`、`system/delivery`、`system/audit`、`system/notification`）と、Webの `lib/system` も、値を束縛した `sql` の断片で組む。`database/statements/system/delivery` は値を受け取って `SQL` を返す。`lib/database` の中断の文も `toD1Statement` で組み、D1の文を返す形は変えない。
 - 種類で切り替える表と列の名前は `sql.identifier` で埋め込む。同じ大きなJSONを一つの文で何度も読むときは、`WITH` で一度だけ束縛して参照する。
 - テストを除く `packages/core/src` と `apps/web/src` から、位置引数で書いたSQLの文字列は無くなった。拡張の対象を確かめる文（`api/http/require-extension-access`）だけは、所有者が公開する文字列の問い合わせを埋め込むため文字列のまま残す。

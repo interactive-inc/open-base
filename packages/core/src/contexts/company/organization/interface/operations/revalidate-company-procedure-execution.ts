@@ -62,7 +62,7 @@ export class RevalidateCompanyProcedureExecution {
       proposal.caseId !== input.expectedCaseId ||
       proposal.seriesId !== input.expectedSeriesId ||
       proposal.digest !== input.expectedProposalDigest ||
-      proposal.bodyJson !== payload.toString() ||
+      !this.hasSameBody(proposal.bodyJson, payload) ||
       proposal.completionOperationKey !== input.completionOperationKey
     ) {
       return new CompanyForbiddenError("承認された業務内容を確認できません")
@@ -218,6 +218,13 @@ export class RevalidateCompanyProcedureExecution {
     }
 
     return [guard, evidence.guard]
+  }
+
+  /** 本文は出した形のまま保存されているので、キーの順をそろえてから比べる。 */
+  private hasSameBody(bodyJson: string, expected: CanonicalSystemJsonValue): boolean {
+    const body = CanonicalSystemJsonValue.create(JSON.parse(bodyJson))
+
+    return !(body instanceof Error) && body.equals(expected)
   }
 
   private parsePolicy(value: string) {

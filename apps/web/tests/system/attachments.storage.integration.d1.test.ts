@@ -4,8 +4,6 @@ import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachme
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
@@ -16,6 +14,7 @@ import * as coreTables from "@open-base/core/database/schema/system/identity/sys
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
+import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 const ownerAccountId = testAccountId("acc_owner")
 
@@ -221,16 +220,11 @@ test("保全提案が参照した添付は掃除しない", async () => {
     throw beforeSubmission
   }
   expect(beforeSubmission.map((item) => item.id)).toContain(attachment.id)
-  const writer = new SystemWorkflow(context).withGuards({
-    ...context,
-    startGuards: [],
-  })
+  const driver = createWorkflowDriver(context)
   // 添付を指さない提案があっても、ほかの添付の掃除は止めない。
   for (const reference of [{ attachmentId: attachment.id }, {}]) {
     const recordId = crypto.randomUUID()
-    const started = await new StartSystemProcedure(context, { writer }).execute({
-      seriesId: crypto.randomUUID(),
-      version: 1,
+    const started = await driver.start({
       procedureKey: "record-preservation",
       procedureRevision: 1,
       body: {
@@ -240,7 +234,6 @@ test("保全提案が参照した添付は掃除しない", async () => {
         ...reference,
       },
       createdByAccountId: new AccountIdValue({ value: ownerAccountId }).value,
-      supersedesProposalId: null,
       createdAt: now,
       subject: {
         context: "system",

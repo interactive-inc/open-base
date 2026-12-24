@@ -1,7 +1,4 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { ExecutionGrantValue } from "@open-base/core/system/workflow/domain/values/execution-grant.value"
-import { z } from "zod"
 import type { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
@@ -85,30 +82,10 @@ export class CompleteApprovedPersonnelActionRequest {
       return prepared
     }
 
-    if (
-      !z.uuid().safeParse(props.request.systemCaseId).success ||
-      !ProposalDigestValue.isValid(props.request.proposalDigest)
-    ) {
-      return new CompanyUnexpectedError("人事変更申請のSystem証跡が不正です")
-    }
-
-    const authorization = ExecutionGrantValue.create({
-      id: this.c.var.uuid(),
+    const executed = await this.deps.persistence.executeAuthorized({
       caseId: props.request.systemCaseId,
       operationKey: CompleteApprovedPersonnelActionRequest.operationKey,
-      proposalDigest: props.request.proposalDigest,
-      grantedToAccountId: props.accountId,
-      grantedAt: props.completedAt,
-      expiresAt: new Date(props.completedAt.getTime() + 5 * 60 * 1_000),
-    })
-
-    if (authorization instanceof Error) {
-      return new CompanyUnexpectedError("System実行許可を作成できません", { cause: authorization })
-    }
-
-    const executed = await this.deps.persistence.executeAuthorized({
-      authorization,
-      proposalDigest: props.request.proposalDigest,
+      accountId: props.accountId,
       executedAt: props.completedAt,
       executionGuards,
       persistence: prepared.persistence,

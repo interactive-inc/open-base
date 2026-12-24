@@ -1,28 +1,23 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
 type InvalidSystemProposalCode =
-  | "digest_mismatch"
   | "invalid_chronology"
   | "invalid_json"
   | "invalid_shape"
   | "payload_too_large"
 
-const invalidSystemWorkflowReasons = Object.freeze([
-  "invalid_shape",
-  "invalid_chronology",
-  "invalid_transition",
-  "duplicate_candidate",
-  "candidate_excluded",
-  "attestation_mismatch",
-  "duplicate_attestation",
-  "ineligible_decider",
-  "decision_pending",
-  "authorization_expired",
-  "authorization_already_used",
-  "proposal_digest_mismatch",
-] as const)
-
-type InvalidSystemWorkflowReason = (typeof invalidSystemWorkflowReasons)[number]
+type InvalidSystemWorkflowReason =
+  | "invalid_shape"
+  | "invalid_chronology"
+  | "invalid_transition"
+  | "duplicate_candidate"
+  | "candidate_excluded"
+  | "attestation_mismatch"
+  | "duplicate_attestation"
+  | "ineligible_decider"
+  | "next_task_unresolved"
+  | "authorization_expired"
+  | "authorization_already_used"
 
 export class InvalidSystemProposalError extends DomainError {
   readonly code: InvalidSystemProposalCode

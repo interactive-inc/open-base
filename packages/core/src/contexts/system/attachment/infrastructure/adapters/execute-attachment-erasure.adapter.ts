@@ -1,6 +1,8 @@
-import { ExecutionGrantValue } from "@open-base/core/system/workflow/domain/values/execution-grant.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ExecuteAuthorizedCase } from "@open-base/core/system/workflow/interface/operations/execute-authorized-case"
+import { PrepareWorkflowExecution } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-execution"
+import { PrepareWorkflowGrant } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-grant"
+import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
@@ -158,31 +160,45 @@ export class ExecuteAttachmentErasureAdapter {
       return new AttachmentErasureError("invalid", { cause: audit })
     }
 
-    const authorization = ExecutionGrantValue.create({
-      id: await ExecutionGrantValue.deriveId("attachment-erasure", input.proposal.caseId),
+    const workflowCase = await new FindWorkflowCase(this.c).execute({
       caseId: input.proposal.caseId,
+    })
+
+    if (workflowCase instanceof Error || workflowCase === null) {
+      return new AttachmentErasureError("unavailable", { cause: workflowCase })
+    }
+
+    const granted = new PrepareWorkflowGrant(this.c).execute({
+      workflowCase,
       operationKey: AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY,
-      proposalDigest: input.proposal.digest,
       grantedToAccountId: input.authentication.accountId,
       grantedAt: input.at,
       expiresAt: new Date(input.at.getTime() + 60_000),
     })
 
-    if (authorization instanceof Error) {
-      return new AttachmentErasureError("unavailable", { cause: authorization })
-    }
+    const used =
+      granted instanceof Error
+        ? granted
+        : new PrepareWorkflowExecution(this.c).execute({
+            workflowCase: granted.workflowCase,
+            operationKey: AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY,
+            accountId: input.authentication.accountId,
+            executedAt: input.at,
+          })
 
-    const executed = await new ExecuteAuthorizedCase(this.c).execute({
-      authorization,
-      proposalDigest: authorization.proposalDigest,
-      executedAt: input.at,
-      operationStatements: [
-        ...technical,
-        ...input.executionGuards,
-        ...destroy,
-        ...new SystemAuditWriter(this.c).prepareAppend(audit),
-      ],
-    })
+    // 承認の証拠は承認済みの案件を見て確かめるので、案件を実行済みにするのは最後にする。
+    const executed =
+      used instanceof Error
+        ? used
+        : await new SaveWorkflowCase(this.c).execute({
+            before: [
+              ...technical,
+              ...input.executionGuards,
+              ...destroy,
+              ...new SystemAuditWriter(this.c).prepareAppend(audit),
+            ],
+            statements: used.statements,
+          })
 
     if (executed instanceof Error) {
       return /attachment_preserved/.test(errorChainText(executed))

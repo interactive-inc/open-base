@@ -15,7 +15,6 @@ import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/o
 import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 
 type Input = Readonly<{
-  approvalTask?: Readonly<{ caseId: string; taskKey: string; round: number }>
   step: CompanyProcedureStep
   payload: unknown
   subjectEmployeeId: EmployeeId | null
@@ -60,7 +59,6 @@ export class ResolveCompanyGovernanceTaskAdapter {
     }
 
     const before = await new CompanyAuthoritySnapshotGuard(this.c).execute({
-      approvalTask: input.approvalTask,
       employeeCodes: [],
       accountIds: [],
     })
@@ -99,7 +97,6 @@ export class ResolveCompanyGovernanceTaskAdapter {
     )
 
     const after = await new CompanyAuthoritySnapshotGuard(this.c).execute({
-      approvalTask: input.approvalTask,
       employeeCodes: [],
       accountIds: candidates.map(
         (candidate) => new AccountIdValue({ value: candidate.accountId }).value,

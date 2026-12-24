@@ -350,7 +350,7 @@ export class CreatePersonnelActionRequest {
         return completedAfterRace
       }
 
-      return isAbortedByGuard(started)
+      return started instanceof ConflictError || isAbortedByGuard(started)
         ? new ConflictError(
             "会社上の判断資格が変わったため申請を作成できません",
             "authority_changed",
@@ -360,7 +360,7 @@ export class CreatePersonnelActionRequest {
 
     return {
       id: props.idempotencyKey,
-      applicationId: started.number,
+      applicationId: started,
       targetEmployeeId: targetId,
       targetEmployeeCode: employeeCode,
       kind: action.kind,

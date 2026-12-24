@@ -1,4 +1,3 @@
-import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
@@ -18,11 +17,12 @@ import {
 import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { PrepareWorkflowReassignment } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-reassignment"
+import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
-
-const decisionTaskService = new DecisionTaskService()
 
 export async function reassignSystemApplicationTask(
   c: Context & { readonly var: Pick<Variables, "session"> },
@@ -157,43 +157,41 @@ export async function reassignSystemApplicationTask(
       resolvedAt: input.reassignedAt,
     })
   }
-  const round = proposal.currentTaskRound + 1
-  const replacement = decisionTaskService.create({
-    task: {
-      key: proposal.currentTaskKey,
-      requiredApprovals,
-      requiredParticipants: currentTask.requiredParticipants,
-      negativeDecisionRule: currentTask.negativeDecisionRule,
-      delegationPolicy: currentTask.delegationPolicy,
-      returnPolicy: currentTask.returnPolicy,
-      openedAt: input.reassignedAt,
-      dueAt: null,
-      candidates,
-      excludedAccountIds: [actorAccountId],
-    },
-    caseId: proposal.caseId,
-    createdByAccountId: proposal.createdByAccountId,
-    proposalDigest: proposal.digest,
-    round,
+  const workflowCase = await new FindWorkflowCase(c).execute({ caseId: proposal.caseId })
+  if (workflowCase instanceof Error || workflowCase === null) {
+    return new UnexpectedError("failed to load System case", { cause: workflowCase })
+  }
+  const reassigned = new PrepareWorkflowReassignment(c).execute({
+    workflowCase,
+    candidates,
+    excludedAccountIds: [actorAccountId],
+    reassignedAt: input.reassignedAt,
   })
-  if (replacement instanceof Error) {
+  if (
+    reassigned instanceof InvalidSystemWorkflowError &&
+    reassigned.reason !== "invalid_transition"
+  ) {
     return new UnprocessableError("invalid workflow repair", "invalid_candidate", {
-      cause: replacement,
+      cause: reassigned,
     })
   }
-  const result = await new SystemWorkflow(c).withGuards({}).reassign({
-    caseId: proposal.caseId,
-    taskKey: proposal.currentTaskKey,
-    round: proposal.currentTaskRound,
-    reassignedAt: input.reassignedAt,
-    replacement,
-  })
-  if (result instanceof ApplicationError) {
-    return result
+  const saved =
+    reassigned instanceof Error
+      ? reassigned
+      : await new SaveWorkflowCase(c).execute({ statements: reassigned.statements })
+  if (saved instanceof InvalidSystemWorkflowError || saved instanceof ConflictError) {
+    return new ConflictError("workflow is not repairable", "workflow_not_repairable", {
+      cause: saved,
+    })
   }
-  if (result instanceof Error) {
-    return new UnexpectedError("failed to reassign workflow", { cause: result })
+  if (saved instanceof Error) {
+    return new UnexpectedError("failed to reassign workflow", { cause: saved })
   }
 
-  return { status: "pending", stepKey: proposal.currentTaskKey, round, candidateEmployeeIds }
+  return {
+    status: "pending",
+    stepKey: proposal.currentTaskKey,
+    round: proposal.currentTaskRound + 1,
+    candidateEmployeeIds,
+  }
 }

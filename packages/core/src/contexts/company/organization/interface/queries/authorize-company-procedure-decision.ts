@@ -1,7 +1,5 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
-import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
@@ -17,10 +15,6 @@ import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/org
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
 import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/system-decision-target.value"
-import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
-import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/system-decision-task-bundle.value"
-
-const decisionTaskService = new DecisionTaskService()
 
 type Props = Readonly<{
   proposal: SystemProposalView
@@ -212,82 +206,45 @@ export class AuthorizeCompanyProcedureDecision {
       return new CompanyForbiddenError("会社上の判断資格がありません")
     }
 
-    const action =
+    const action: "approve" | "reject" | "return" =
       props.action === "reject" && step.rejection_behavior === "return" ? "return" : props.action
 
     if (action === "return" && task.returnPolicy === "forbidden") {
       return new CompanyForbiddenError("差戻しは許可されていません")
     }
 
-    let nextTask: SystemDecisionTaskBundle | null = null
-    let nextGuards: ReadonlyArray<D1PreparedStatement> = []
-
-    // 保存時の票集計で承認に変わる反対票にも、次段階を用意しておく。
-    if (
-      action === "approve" ||
-      (action === "reject" && task.negativeDecisionRule === "approval-impossible")
-    ) {
-      const approvalTask = { caseId: props.proposal.caseId, taskKey: task.key, round: task.round }
-
-      const next = await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
-        approvalTask,
-        policy: parsed.policy,
-        payload: parsed.payload,
-        activatedAt: props.decidedAt,
-        afterTaskKey: task.key,
-        applicant: {
-          employeeId: applicant.id,
-          employeeCode: applicant.employeeCode,
-          employmentStatus: applicant.employment.status,
-          organizationUnitId: applicant.primaryAssignment?.organizationUnitId ?? null,
-          organizationUnitCode: applicant.primaryAssignment?.organizationUnitCode ?? null,
-          organizationUnitName: applicant.primaryAssignment?.organizationUnitName ?? null,
-          positionTitle: applicant.primaryAssignment?.positionTitle ?? null,
-        },
-        authoritySubjectEmployeeId: props.subjectEmployeeId,
-        targetDepartmentCode: props.targetDepartmentCode,
-        excludedEmployeeIds: props.excludedEmployeeIds,
-      })
-
-      if (next instanceof Error) {
-        nextGuards = [
-          new TaskApprovalGuard(this.c)
-            .withAuthorization({ approvalTask })
-            .prepare(sql`SELECT json_extract('{}','next_decision_task_unavailable')`),
-        ]
-      } else if (next !== null) {
-        const bundle = decisionTaskService.create({
-          task: next.task,
-          caseId: props.proposal.caseId,
-          createdByAccountId: props.proposal.createdByAccountId,
-          proposalDigest: props.proposal.digest,
-        })
-
-        if (bundle instanceof Error) {
-          nextGuards = [
-            new TaskApprovalGuard(this.c)
-              .withAuthorization({ approvalTask })
-              .prepare(sql`SELECT json_extract('{}','next_decision_task_unavailable')`),
-          ]
-        } else {
-          nextTask = bundle
-          nextGuards = next.guards
-        }
-      }
-    }
+    // 全員の反対でなければ却下にならない段階では、反対票でも承認に決まることがあるので、次の段階を用意しておく。
+    const next =
+      action === "return" || (action === "reject" && task.negativeDecisionRule === "any-reject")
+        ? null
+        : await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
+            policy: parsed.policy,
+            payload: parsed.payload,
+            activatedAt: props.decidedAt,
+            afterTaskKey: task.key,
+            applicant: {
+              employeeId: applicant.id,
+              employeeCode: applicant.employeeCode,
+              employmentStatus: applicant.employment.status,
+              organizationUnitId: applicant.primaryAssignment?.organizationUnitId ?? null,
+              organizationUnitCode: applicant.primaryAssignment?.organizationUnitCode ?? null,
+              organizationUnitName: applicant.primaryAssignment?.organizationUnitName ?? null,
+              positionTitle: applicant.primaryAssignment?.positionTitle ?? null,
+            },
+            authoritySubjectEmployeeId: props.subjectEmployeeId,
+            targetDepartmentCode: props.targetDepartmentCode,
+            excludedEmployeeIds: props.excludedEmployeeIds,
+          })
 
     return {
-      caseId: props.proposal.caseId,
       taskKey: task.key,
       round: task.round,
       actorAccountId: props.actorAccountId,
       representedAccountId,
       delegationId: delegation?.id ?? null,
       action,
-      proposalDigest: props.proposal.digest,
-      nextTask,
-      guards: [guard],
-      approvalGuards: nextGuards,
+      nextTask: next instanceof Error || next === null ? next : next.task,
+      guards: next instanceof Error || next === null ? [guard] : [guard, ...next.guards],
     }
   }
 

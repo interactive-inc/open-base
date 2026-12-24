@@ -11,13 +11,10 @@ import { CompanyProcedureDecisionValue } from "@open-base/core/company/organizat
 import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
-import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
-import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-
-const decisionTaskService = new DecisionTaskService()
+import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
+import { PrepareWorkflowReassignment } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-reassignment"
+import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
 
 async function createFixture(delegated = false, reassigned = false) {
   const c = await createGovernanceTaskTestContext()
@@ -126,29 +123,17 @@ async function createFixture(delegated = false, reassigned = false) {
   if (firstTask === undefined || finalTask === undefined) {
     throw new Error("execution tasks are missing")
   }
-  const writer = new SystemWorkflow(c.context).withGuards({})
-  const started = await new StartSystemProcedure(createContext(c.database), { writer }).execute({
-    seriesId: crypto.randomUUID(),
-    version: 1,
+  const driver = createWorkflowDriver(createContext(c.database))
+  const started = await driver.start({
     procedureKey: definition.key,
     procedureRevision: 1,
     body: action,
     createdByAccountId: c.creator.accountId,
-    supersedesProposalId: null,
     createdAt: c.at,
     firstTask,
   })
   if (started instanceof Error) {
     throw started
-  }
-  const next = decisionTaskService.create({
-    task: finalTask,
-    caseId: started.workflowCase.id,
-    createdByAccountId: c.creator.accountId,
-    proposalDigest: started.proposal.digest,
-  })
-  if (next instanceof Error) {
-    throw next
   }
   if (delegated) {
     await c.database
@@ -160,29 +145,22 @@ async function createFixture(delegated = false, reassigned = false) {
       .run()
   }
   if (reassigned) {
-    const replacement = decisionTaskService.create({
-      task: firstTask,
-      caseId: started.workflowCase.id,
-      createdByAccountId: c.creator.accountId,
-      proposalDigest: started.proposal.digest,
-      round: 2,
+    const replaced = new PrepareWorkflowReassignment(c.context).execute({
+      workflowCase: await driver.find(started.workflowCase.id),
+      candidates: firstTask.candidates,
+      excludedAccountIds: firstTask.excludedAccountIds,
+      reassignedAt: c.at,
     })
-    if (replacement instanceof Error) {
-      throw replacement
+    if (replaced instanceof Error) {
+      throw replaced
     }
-    expect(
-      await writer.reassign({
-        caseId: started.workflowCase.id,
-        taskKey: firstTask.key,
-        round: 1,
-        reassignedAt: c.at,
-        replacement,
-      }),
-    ).toBe(true)
+    expect(await new SaveWorkflowCase(c.context).execute({ statements: replaced.statements })).toBe(
+      true,
+    )
   }
   for (const task of [firstTask, finalTask]) {
     const represented = task.key === firstTask.key ? first : last
-    const approved = await new ApproveSystemTask(createContext(c.database), { writer }).execute({
+    const approved = await driver.decide({
       caseId: started.workflowCase.id,
       taskKey: task.key,
       round: reassigned && task.key === firstTask.key ? 2 : 1,
@@ -190,10 +168,10 @@ async function createFixture(delegated = false, reassigned = false) {
       representedAccountId: represented.accountId,
       delegationId:
         delegated && represented === first ? "31d1558e-cfb2-420b-8201-a3ba4e6b1f45" : null,
-      proposalDigest: started.proposal.digest,
+      action: "approve",
       comment: null,
       decidedAt: c.at,
-      nextTask: task.key === firstTask.key ? next : null,
+      nextTask: task.key === firstTask.key ? finalTask : null,
     })
     if (approved instanceof Error) {
       throw approved

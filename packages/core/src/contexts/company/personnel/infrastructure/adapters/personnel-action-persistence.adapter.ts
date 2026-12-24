@@ -1,5 +1,3 @@
-import type { ExecutionGrantValue } from "@open-base/core/system/workflow/domain/values/execution-grant.value"
-import type { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   CompanyOperationError,
@@ -15,7 +13,10 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
-import { ExecuteAuthorizedCase } from "@open-base/core/system/workflow/interface/operations/execute-authorized-case"
+import { PrepareWorkflowExecution } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-execution"
+import { PrepareWorkflowGrant } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-grant"
+import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import { personnelActionRequests } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
@@ -184,8 +185,9 @@ export class PersonnelActionPersistenceAdapter {
 
   async executeAuthorized(
     props: Readonly<{
-      authorization: ExecutionGrantValue
-      proposalDigest: ProposalDigestValue["value"]
+      caseId: string
+      operationKey: string
+      accountId: string
       executedAt: Date
       executionGuards: ReadonlyArray<D1PreparedStatement>
       persistence: ConfirmedPersonnelAction
@@ -198,11 +200,39 @@ export class PersonnelActionPersistenceAdapter {
       return statements
     }
 
-    const executed = await new ExecuteAuthorizedCase(this.c).execute({
-      authorization: props.authorization,
-      proposalDigest: props.proposalDigest,
-      executedAt: props.executedAt,
-      operationStatements: [
+    const workflowCase = await new FindWorkflowCase(this.c).execute({ caseId: props.caseId })
+
+    if (workflowCase instanceof Error || workflowCase === null) {
+      return new CompanyUnexpectedError("人事変更申請のSystem証跡が不正です", {
+        cause: workflowCase,
+      })
+    }
+
+    const granted = new PrepareWorkflowGrant(this.c).execute({
+      workflowCase,
+      operationKey: props.operationKey,
+      grantedToAccountId: props.accountId,
+      grantedAt: props.executedAt,
+      expiresAt: new Date(props.executedAt.getTime() + 5 * 60 * 1_000),
+    })
+
+    const used =
+      granted instanceof Error
+        ? granted
+        : new PrepareWorkflowExecution(this.c).execute({
+            workflowCase: granted.workflowCase,
+            operationKey: props.operationKey,
+            accountId: props.accountId,
+            executedAt: props.executedAt,
+          })
+
+    if (used instanceof Error) {
+      return used
+    }
+
+    // 承認の証拠は承認済みの案件を見て確かめるので、案件を実行済みにするのは最後にする。
+    const executed = await new SaveWorkflowCase(this.c).execute({
+      before: [
         ...props.executionGuards,
         ...statements,
         toD1Statement(
@@ -214,6 +244,7 @@ export class PersonnelActionPersistenceAdapter {
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
       ],
+      statements: used.statements,
     })
 
     const failure = new PersonnelWriteFailureAdapter(this.c)

@@ -3,12 +3,9 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { createProcedureCandidatesTestContext } from "@tests/company/procedure-candidates.test-support"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -19,6 +16,7 @@ import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/org
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 describe("Company Taskの判断時点の資格", () => {
   test("旧Account対応を撤去しても公開対応先の従業員変更を保存時に検知する", async () => {
@@ -230,18 +228,13 @@ async function startNormalProcedure(step: CompanyProcedureStep) {
   if (other === undefined) {
     throw new Error("second reviewer missing")
   }
-  const writer = new SystemWorkflow(createContext(c.database)).withGuards({
-    ...c.context,
-    startGuards: resolved.guards,
-  })
-  const started = await new StartSystemProcedure(createContext(c.database), { writer }).execute({
-    seriesId: crypto.randomUUID(),
-    version: 1,
+  const driver = createWorkflowDriver(createContext(c.database))
+  const started = await driver.start({
+    guards: resolved.guards,
     procedureKey: definition.key,
     procedureRevision: 1,
     body: {},
     createdByAccountId: c.creator.accountId,
-    supersedesProposalId: null,
     createdAt: c.at,
     firstTask: resolved.task,
     subject: { context: "company", kind: "review", id: crypto.randomUUID(), version: "1" },
@@ -250,14 +243,14 @@ async function startNormalProcedure(step: CompanyProcedureStep) {
     throw started
   }
   const approve = (accountId: typeof other.accountId) =>
-    new ApproveSystemTask(createContext(c.database), { writer }).execute({
+    driver.decide({
       caseId: started.workflowCase.id,
       taskKey: step.key,
       round: 1,
       actorAccountId: accountId,
       representedAccountId: accountId,
       delegationId: null,
-      proposalDigest: started.proposal.digest,
+      action: "approve",
       comment: null,
       decidedAt: c.at,
       nextTask: null,

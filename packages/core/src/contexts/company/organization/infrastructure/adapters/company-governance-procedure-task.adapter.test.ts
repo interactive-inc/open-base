@@ -1,19 +1,14 @@
-import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-procedure-task.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"
-import { DecisionTaskService } from "@open-base/core/system/workflow/domain/services/decision-task.service"
+import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import { describe, expect, test } from "vitest"
 
 type Qualification =
   CompanyGovernanceAuthorityResolution["candidates"][number]["qualifications"][number]
-
-const decisionTaskService = new DecisionTaskService()
 
 const openedAt = new Date("2026-01-01T00:00:00.000Z")
 
@@ -47,17 +42,13 @@ describe("CompanyGovernanceProcedureTaskAdapter", () => {
     ])
     expect(new Set(task.candidates.map((candidate) => candidate.eligibilityDigest)).size).toBe(3)
 
-    const persistence = decisionTaskService.create({
-      task,
-      caseId: new SystemCaseIdValue({ value: testDerivedId("case", "governance") }).value,
-      createdByAccountId: new AccountIdValue({ value: testDerivedId("account", "creator") }).value,
-      proposalDigest: new ProposalDigestValue({ value: "a".repeat(64) }).value,
-    })
-    expect(persistence).not.toBeInstanceOf(Error)
-    if (persistence instanceof Error) {
-      return
-    }
-    expect(persistence.task).toMatchObject({
+    expect(
+      DecisionTaskEntity.open({
+        task,
+        round: 1,
+        createdByAccountId: testDerivedId("account", "creator"),
+      }),
+    ).toMatchObject({
       requiredApprovals: 2,
       requiredParticipants: 2,
       negativeDecisionRule: "approval-impossible",

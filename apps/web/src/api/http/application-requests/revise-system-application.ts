@@ -70,8 +70,6 @@ export async function reviseSystemApplication(
     procedureRevision: current.procedureRevision,
     payload: input.payload,
     createdAt: input.revisedAt,
-    seriesId: current.seriesId,
-    version: current.version + 1,
-    supersedesProposalId: current.proposalId,
+    previousCaseId: current.caseId,
   })
 }

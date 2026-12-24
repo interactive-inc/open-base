@@ -1,252 +1,198 @@
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
-import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
-import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
+import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
+import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 
-const OPENED_AT = new Date("2026-08-16T00:00:00.000Z")
-const DIGEST = new ProposalDigestValue({ value: "a".repeat(64) }).value
+const at = new Date("2026-08-16T00:00:00.000Z")
+const account = (name: string) => new AccountIdValue({ value: testAccountId(name) }).value
 
-function taskInput(overrides: Readonly<Record<string, unknown>> = {}) {
-  return {
-    caseId: testLiteralId("case-1"),
-    key: "manager-approval",
+const candidate = (
+  name: string,
+  eligibleFrom: Date | null = null,
+): ResolvedDecisionTask["candidates"][number] => ({
+  accountId: account(name),
+  source: eligibleFrom === null ? "primary" : "escalation",
+  evidenceContext: "authority",
+  evidenceKind: "qualification",
+  evidenceId: name,
+  evidenceVersion: "1",
+  eligibilityDigest: null,
+  eligibleFrom,
+  resolvedAt: at,
+})
+
+const open = (overrides: Partial<ResolvedDecisionTask> = {}) =>
+  DecisionTaskEntity.open({
     round: 1,
-    candidateAccountIds: [
-      "4b0518fd-9017-4afc-addd-bb50998b0273",
-      "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-    ],
-    excludedAccountIds: [testAccountId("account-1")],
-    requiredApprovals: 2,
-    proposalDigest: DIGEST,
-    openedAt: OPENED_AT,
-    dueAt: null,
-    ...overrides,
-  }
-}
-
-function requireTask(input: unknown): DecisionTaskEntity {
-  const task = DecisionTaskEntity.create(input)
-  expect(task).toBeInstanceOf(DecisionTaskEntity)
-  if (task instanceof Error) {
-    throw task
-  }
-
-  return task
-}
-
-function requireAttestation(props: {
-  id: string
-  actorAccountId: string
-  representedAccountId: string
-  delegationId: string | null
-  action: "approve" | "reject" | "return"
-}): HumanAttestationEntity {
-  const attestation = HumanAttestationEntity.create({
-    id: props.id,
-    caseId: testLiteralId("case-1"),
-    taskKey: "manager-approval",
-    round: 1,
-    actorAccountId: props.actorAccountId,
-    representedAccountId: props.representedAccountId,
-    delegationId: props.delegationId,
-    action: props.action,
-    proposalDigest: DIGEST,
-    comment: null,
-    decidedAt: OPENED_AT,
-  })
-  expect(attestation).toBeInstanceOf(HumanAttestationEntity)
-  if (attestation instanceof Error) {
-    throw attestation
-  }
-
-  return attestation
-}
-
-describe("DecisionTaskEntity", () => {
-  test("開始時snapshotの候補者とquorumだけで結果を決める", () => {
-    const task = requireTask(taskInput())
-    const first = requireAttestation({
-      id: testLiteralId("decision-1"),
-      actorAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      representedAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      delegationId: null,
-      action: "approve",
-    })
-    const second = requireAttestation({
-      id: testLiteralId("decision-2"),
-      actorAccountId: "3b6fc2cd-f24a-4654-9aa3-71d2b459d3be",
-      representedAccountId: "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-      delegationId: testLiteralId("delegation-1"),
-      action: "approve",
-    })
-
-    expect(task.evaluate([first])).toBe("pending")
-    expect(task.evaluate([first, second])).toBe("approved")
+    createdByAccountId: account("creator"),
+    task: {
+      key: "review",
+      requiredApprovals: 2,
+      openedAt: at,
+      dueAt: null,
+      candidates: [candidate("a"), candidate("b")],
+      excludedAccountIds: [],
+      ...overrides,
+    },
   })
 
-  test("却下と差戻しをquorumより優先する", () => {
-    const task = requireTask(taskInput())
-    const rejection = requireAttestation({
-      id: testLiteralId("decision-1"),
-      actorAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      representedAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      delegationId: null,
-      action: "reject",
-    })
-    const returned = requireAttestation({
-      id: testLiteralId("decision-2"),
-      actorAccountId: "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-      representedAccountId: "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-      delegationId: null,
-      action: "return",
-    })
+type Vote = Readonly<{
+  by: string
+  for?: string
+  action?: "approve" | "reject" | "return"
+  decidedAt?: Date
+}>
 
-    expect(task.evaluate([rejection])).toBe("rejected")
-    expect(task.evaluate([returned])).toBe("returned")
-  })
-
-  test("合議では参加定足数を満たし、成立不能になるまで少数の反対で閉じない", () => {
-    const task = requireTask(
-      taskInput({
-        candidateAccountIds: [
-          "4b0518fd-9017-4afc-addd-bb50998b0273",
-          "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-          "3b6fc2cd-f24a-4654-9aa3-71d2b459d3be",
-          testAccountId("account-5"),
-        ],
-        requiredApprovals: 3,
-        requiredParticipants: 3,
-        negativeDecisionRule: "approval-impossible",
-      }),
-    )
-    const rejection = requireAttestation({
-      id: testLiteralId("decision-1"),
-      actorAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      representedAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      delegationId: null,
-      action: "reject",
+const attest = (task: ReturnType<typeof open>, votes: ReadonlyArray<Vote>) =>
+  votes.reduce<ReturnType<typeof open>>((current, vote) => {
+    if (current instanceof Error) {
+      return current
+    }
+    const attestation = HumanAttestationEntity.create({
+      id: crypto.randomUUID(),
+      actorAccountId: account(vote.by),
+      representedAccountId: account(vote.for ?? vote.by),
+      delegationId: vote.for === undefined ? null : crypto.randomUUID(),
+      action: vote.action ?? "approve",
+      comment: null,
+      decidedAt: vote.decidedAt ?? at,
     })
-    const secondRejection = requireAttestation({
-      id: testLiteralId("decision-2"),
-      actorAccountId: "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-      representedAccountId: "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-      delegationId: null,
-      action: "reject",
-    })
+    return attestation instanceof Error ? attestation : current.attest(attestation)
+  }, task)
 
-    expect(task.evaluate([rejection])).toBe("pending")
-    expect(task.evaluate([rejection, secondRejection])).toBe("rejected")
-  })
-
-  test("賛成数だけでなく参加定足数も満たしてから合議を承認する", () => {
-    const task = requireTask(
-      taskInput({
-        candidateAccountIds: [
-          "4b0518fd-9017-4afc-addd-bb50998b0273",
-          "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-          "3b6fc2cd-f24a-4654-9aa3-71d2b459d3be",
-        ],
-        requiredApprovals: 2,
-        requiredParticipants: 3,
-        negativeDecisionRule: "approval-impossible",
-      }),
-    )
-    const first = requireAttestation({
-      id: testLiteralId("decision-1"),
-      actorAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      representedAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      delegationId: null,
-      action: "approve",
-    })
-    const second = requireAttestation({
-      id: testLiteralId("decision-2"),
-      actorAccountId: "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-      representedAccountId: "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-      delegationId: null,
-      action: "approve",
-    })
-    const third = requireAttestation({
-      id: testLiteralId("decision-3"),
-      actorAccountId: "3b6fc2cd-f24a-4654-9aa3-71d2b459d3be",
-      representedAccountId: "3b6fc2cd-f24a-4654-9aa3-71d2b459d3be",
-      delegationId: null,
-      action: "reject",
-    })
-
-    expect(task.evaluate([first, second])).toBe("pending")
-    expect(task.evaluate([first, second, third])).toBe("approved")
-  })
-
-  test("候補重複、除外主体、quorum超過を拒否する", () => {
+describe("段階を開く", () => {
+  test("省いた規則を補い、案件を出した人を必ず外す", () => {
     expect(
-      DecisionTaskEntity.create(
-        taskInput({
-          candidateAccountIds: [
-            "4b0518fd-9017-4afc-addd-bb50998b0273",
-            "4b0518fd-9017-4afc-addd-bb50998b0273",
-          ],
-        }),
-      ),
-    ).toBeInstanceOf(InvalidSystemWorkflowError)
+      open({ excludedAccountIds: [account("creator"), account("c"), account("c")] }),
+    ).toMatchObject({
+      requiredParticipants: 2,
+      negativeDecisionRule: "any-reject",
+      delegationPolicy: "allowed",
+      returnPolicy: "allowed",
+      exclusions: [
+        { accountId: account("creator"), reason: "creator" },
+        { accountId: account("c"), reason: "policy" },
+      ],
+      outcome: null,
+      closedAt: null,
+    })
+  })
+
+  const later = new Date(at.getTime() + 1000)
+  test.each([
+    {
+      reason: "duplicate_candidate",
+      task: { candidates: [candidate("a"), candidate("a"), candidate("b")] },
+    },
+    { reason: "candidate_excluded", task: { excludedAccountIds: [account("a")] } },
+    { reason: "candidate_excluded", task: { candidates: [candidate("a"), candidate("creator")] } },
+    { reason: "invalid_shape", task: { candidates: [] } },
+    { reason: "invalid_shape", task: { requiredApprovals: 0 } },
+    { reason: "invalid_shape", task: { requiredApprovals: 3 } },
+    { reason: "invalid_shape", task: { requiredParticipants: 3 } },
+    {
+      reason: "invalid_shape",
+      task: { candidates: Array.from({ length: 101 }, (_, index) => candidate(`${index}`)) },
+    },
+    { reason: "invalid_chronology", task: { dueAt: new Date(at.getTime() - 1) } },
+    {
+      reason: "invalid_chronology",
+      task: { candidates: [candidate("a"), { ...candidate("b"), eligibleFrom: later }] },
+    },
+    {
+      reason: "invalid_chronology",
+      task: { candidates: [candidate("a"), { ...candidate("b", later), eligibleFrom: null }] },
+    },
+  ] as const)("満たせない段階は開かない: $reason", ({ reason, task }) => {
+    expect(open(task)).toMatchObject({ reason })
+  })
+})
+
+describe("判断を足す", () => {
+  test("承認が必要な人数に届くまで開いたままにし、代理の判断は代理された人の分と数える", () => {
+    expect(attest(open(), [{ by: "a" }])).toMatchObject({ outcome: null, closedAt: null })
+    expect(attest(open(), [{ by: "a" }, { by: "c", for: "b" }])).toMatchObject({
+      outcome: "approved",
+      closedAt: at,
+    })
+  })
+
+  test("差し戻しと却下は、人数が集まるのを待たずに段階を閉じる", () => {
+    expect(attest(open(), [{ by: "a", action: "reject" }])).toMatchObject({ outcome: "rejected" })
+    expect(attest(open(), [{ by: "b", action: "return" }])).toMatchObject({ outcome: "returned" })
+  })
+
+  test("合議は、成立できなくなるまで少数の反対で閉じず、参加した人数もそろえてから承認する", () => {
+    const council = open({
+      candidates: [candidate("a"), candidate("b"), candidate("c"), candidate("d")],
+      requiredParticipants: 3,
+      negativeDecisionRule: "approval-impossible",
+    })
+    expect(attest(council, [{ by: "a" }, { by: "b" }])).toMatchObject({ outcome: null })
     expect(
-      DecisionTaskEntity.create(
-        taskInput({
-          excludedAccountIds: [testAccountId("account-1"), "4b0518fd-9017-4afc-addd-bb50998b0273"],
-        }),
-      ),
-    ).toBeInstanceOf(InvalidSystemWorkflowError)
-    expect(DecisionTaskEntity.create(taskInput({ requiredApprovals: 3 }))).toBeInstanceOf(
-      InvalidSystemWorkflowError,
-    )
+      attest(council, [{ by: "a" }, { by: "b" }, { by: "c", action: "reject" }]),
+    ).toMatchObject({ outcome: "approved" })
+    const rejections = (["a", "b", "c"] as const).map((by) => ({ by, action: "reject" as const }))
+    expect(attest(council, rejections.slice(0, 2))).toMatchObject({ outcome: null })
+    expect(attest(council, rejections)).toMatchObject({ outcome: "rejected" })
   })
 
-  test("同じactor、同じrepresented主体、候補外主体の判断を拒否する", () => {
-    const task = requireTask(taskInput())
-    const first = requireAttestation({
-      id: testLiteralId("decision-1"),
-      actorAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      representedAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      delegationId: null,
-      action: "approve",
+  test("同じ人の二度目の判断と、同じ人を代理する二度目の判断を断る", () => {
+    const votes = [{ by: "a" }, { by: "a", for: "b" }]
+    expect(attest(open(), votes)).toMatchObject({ reason: "duplicate_attestation" })
+    expect(attest(open(), [{ by: "a" }, { by: "c", for: "a" }])).toMatchObject({
+      reason: "duplicate_attestation",
     })
-    const duplicate = requireAttestation({
-      id: testLiteralId("decision-2"),
-      actorAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      representedAccountId: "ee078b4a-d2be-4588-bfcd-2be84263fbb5",
-      delegationId: testLiteralId("delegation-1"),
-      action: "approve",
-    })
-    const ineligible = requireAttestation({
-      id: testLiteralId("decision-3"),
-      actorAccountId: "3b6fc2cd-f24a-4654-9aa3-71d2b459d3be",
-      representedAccountId: "3b6fc2cd-f24a-4654-9aa3-71d2b459d3be",
-      delegationId: null,
-      action: "approve",
-    })
-
-    expect(task.evaluate([first, duplicate])).toBeInstanceOf(InvalidSystemWorkflowError)
-    expect(task.evaluate([ineligible])).toBeInstanceOf(InvalidSystemWorkflowError)
   })
 
-  test("却下の後ろに不正な証明があっても検証を打ち切らない", () => {
-    const task = requireTask(taskInput())
-    const rejection = requireAttestation({
-      id: testLiteralId("decision-1"),
-      actorAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      representedAccountId: "4b0518fd-9017-4afc-addd-bb50998b0273",
-      delegationId: null,
-      action: "reject",
+  test("候補でない人、外した人、まだ代わりに判断できない人を断る", () => {
+    const later = new Date(at.getTime() + 1000)
+    const task = open({
+      requiredApprovals: 1,
+      candidates: [candidate("a"), candidate("b", later)],
+      excludedAccountIds: [account("c")],
     })
-    const ineligible = requireAttestation({
-      id: testLiteralId("decision-2"),
-      actorAccountId: "3b6fc2cd-f24a-4654-9aa3-71d2b459d3be",
-      representedAccountId: "3b6fc2cd-f24a-4654-9aa3-71d2b459d3be",
-      delegationId: null,
-      action: "approve",
-    })
+    for (const vote of [
+      { by: "d" },
+      { by: "c", for: "a" },
+      { by: "creator", for: "a" },
+      { by: "b" },
+    ]) {
+      expect(attest(task, [vote])).toMatchObject({ reason: "ineligible_decider" })
+    }
+    expect(attest(task, [{ by: "b", decidedAt: later }])).toMatchObject({ outcome: "approved" })
+  })
 
-    expect(task.evaluate([rejection, ineligible])).toBeInstanceOf(InvalidSystemWorkflowError)
+  test("段階が許さない代理と差し戻しを断る", () => {
+    expect(attest(open({ delegationPolicy: "forbidden" }), [{ by: "c", for: "a" }])).toMatchObject({
+      reason: "attestation_mismatch",
+    })
+    expect(
+      attest(open({ returnPolicy: "forbidden" }), [{ by: "a", action: "return" }]),
+    ).toMatchObject({ reason: "attestation_mismatch" })
+  })
+
+  test("本人の判断は委任を持たず、代理の判断は必ず委任を持つ", () => {
+    const input = {
+      id: crypto.randomUUID(),
+      actorAccountId: account("a"),
+      representedAccountId: account("a"),
+      delegationId: null,
+      action: "approve" as const,
+      comment: null,
+      decidedAt: at,
+    }
+    expect(HumanAttestationEntity.create(input)).toBeInstanceOf(HumanAttestationEntity)
+    expect(HumanAttestationEntity.create({ ...input, delegationId: "delegation" })).toMatchObject({
+      reason: "attestation_mismatch",
+    })
+    expect(
+      HumanAttestationEntity.create({ ...input, representedAccountId: account("b") }),
+    ).toMatchObject({ reason: "attestation_mismatch" })
+    expect(HumanAttestationEntity.create({ ...input, comment: "a".repeat(4001) })).toMatchObject({
+      reason: "invalid_shape",
+    })
   })
 })

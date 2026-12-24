@@ -4,6 +4,7 @@ const conflictMessages = [
   /malformed JSON/,
   /\borganization revision conflict\b/,
   /\bcompany_(?:resource_)?revision_conflict\b/,
+  /\bworkflow_(?:case_changed|account_unavailable)\b/,
 ]
 
 /** 人事の書き込みをD1が拒否した理由を見分ける。D1は元の失敗をcauseに包むので、最後までたどる。 */

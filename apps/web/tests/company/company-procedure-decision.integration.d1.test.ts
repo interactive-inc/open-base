@@ -1,8 +1,6 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { sql } from "drizzle-orm"
 import { captureMethod } from "@tests/capture-method"
-import { TaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/task-approval-guard"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { afterEach, expect, vi, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
@@ -17,10 +15,7 @@ import {
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
-import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
-import { RejectSystemTask } from "@open-base/core/system/workflow/application/reject-system-task"
+import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 async function fixture(requiredParticipants = 2) {
   const c = await createGovernanceTaskTestContext()
@@ -81,19 +76,13 @@ async function fixture(requiredParticipants = 2) {
   if (task instanceof Error) {
     throw task
   }
-  const started = await new StartSystemProcedure(createContext(c.database), {
-    writer: new SystemWorkflow(createContext(c.database)).withGuards({
-      ...c.context,
-      startGuards: task.guards,
-    }),
-  }).execute({
-    seriesId: crypto.randomUUID(),
-    version: 1,
+  const driver = createWorkflowDriver(createContext(c.database))
+  const started = await driver.start({
+    guards: task.guards,
     procedureKey: definition.key,
     procedureRevision: 1,
     body: { amount: 500 },
     createdByAccountId: c.creator.accountId,
-    supersedesProposalId: null,
     createdAt: c.at,
     firstTask: task.task,
   })
@@ -127,24 +116,28 @@ async function fixture(requiredParticipants = 2) {
       decidedAt: c.at,
     })
   }
+  const decide = (
+    prepared: Exclude<Awaited<ReturnType<typeof prepare>>, Error>,
+    comment: string | null = null,
+  ) =>
+    driver.decide({
+      ...prepared,
+      caseId: started.workflowCase.id,
+      comment,
+      decidedAt: c.at,
+    })
   const approve = async (person: typeof first) => {
     const prepared = await prepare(person)
     if (prepared instanceof CompanyOperationError) {
       throw prepared
     }
-    const saved = await new ApproveSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: null, decidedAt: c.at })
+    const saved = await decide(prepared)
     if (saved instanceof Error) {
       throw saved
     }
     return saved
   }
-  return { ...c, first, second, read, prepare, approve, finalStep, query, started }
+  return { ...c, first, second, read, prepare, decide, approve, finalStep, query, started }
 }
 
 test("同じ時刻に進む二段階の合議で、最後に表示する判断対象を保持する", async () => {
@@ -173,15 +166,7 @@ test("準備後の会社資格変更は判断と後続段階を巻き戻す", as
   await c.write([
     { ...membership, revision: 2, attributes: { ...membership.attributes, voting: false } },
   ])
-  expect(
-    await new ApproveSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: null, decidedAt: c.at }),
-  ).toBeInstanceOf(Error)
+  expect(await c.decide(prepared)).toBeInstanceOf(Error)
   expect(await c.prepare(c.first)).toBeInstanceOf(CompanyForbiddenError)
   expect(await c.query.listAttestations(c.started.workflowCase.id)).toEqual([])
   expect(await c.query.listTasks(c.started.workflowCase.id)).toHaveLength(1)
@@ -202,16 +187,10 @@ test("最後の反対票で参加定足数を満たすと、次段階を開始�
       throw prepared
     }
     expect(prepared.action).toBe("reject")
-    expect(prepared.nextTask?.task.key ?? null).toBe(
-      taskKey === c.step.key ? c.finalStep.key : null,
+    expect(prepared.nextTask).toEqual(
+      taskKey === c.step.key ? expect.objectContaining({ key: c.finalStep.key }) : null,
     )
-    const result = await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: "Opposed", decidedAt: c.at })
+    const result = await c.decide(prepared, "Opposed")
     expect(result).toEqual({
       caseStatus: taskKey === c.step.key ? "pending" : "approved",
       taskOutcome: "approved",
@@ -236,17 +215,9 @@ test("反対票の準備後に賛成票が増えても、成立した合議の�
   if (prepared instanceof Error) {
     throw prepared
   }
-  expect(prepared.nextTask?.task.key).toBe(c.finalStep.key)
+  expect(prepared.nextTask).toMatchObject({ key: c.finalStep.key })
   expect(await c.approve(c.second)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
-  expect(
-    await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: null, decidedAt: c.at }),
-  ).toEqual({
+  expect(await c.decide(prepared)).toEqual({
     caseStatus: "pending",
     taskOutcome: "approved",
   })
@@ -301,33 +272,18 @@ test.each(["pending", "rejected", "approved"] as const)(
     if (prepared instanceof Error) {
       throw prepared
     }
-    expect(prepared.nextTask).toBeNull()
     resolver.mockRestore()
     if (outcome === "rejected") {
       const first = await c.prepare(c.first, "reject")
       if (first instanceof Error) {
         throw first
       }
-      expect(
-        await new RejectSystemTask(createContext(c.database), {
-          writer: new SystemWorkflow(createContext(c.database)).withGuards({
-            ...c.context,
-            decisionGuards: first.guards,
-            approvalGuards: first.approvalGuards,
-          }),
-        }).execute({ ...first, comment: null, decidedAt: c.at }),
-      ).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
+      expect(await c.decide(first)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
     } else if (outcome === "approved") {
       await c.approve(c.first)
       await c.approve(c.second)
     }
-    const result = await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: null, decidedAt: c.at })
+    const result = await c.decide(prepared)
     if (outcome === "approved") {
       expect(result).toBeInstanceOf(Error)
     } else {
@@ -357,15 +313,7 @@ test.each([false, true])(
       if (prepared instanceof Error) {
         throw prepared
       }
-      expect(
-        await new RejectSystemTask(createContext(c.database), {
-          writer: new SystemWorkflow(createContext(c.database)).withGuards({
-            ...c.context,
-            decisionGuards: prepared.guards,
-            approvalGuards: prepared.approvalGuards,
-          }),
-        }).execute({ ...prepared, comment: null, decidedAt: c.at }),
-      ).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
+      expect(await c.decide(prepared)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
     }
     const resolver = vi
       .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
@@ -376,13 +324,7 @@ test.each([false, true])(
     if (prepared instanceof Error) {
       throw prepared
     }
-    const result = await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: null, decidedAt: c.at })
+    const result = await c.decide(prepared)
     const outcome = alreadyRejected ? "rejected" : "pending"
     expect(result).toEqual({ caseStatus: outcome, taskOutcome: outcome })
     expect(await c.query.listAttestations(c.started.workflowCase.id)).toHaveLength(
@@ -410,79 +352,35 @@ test("次段階の解決失敗は準備後の賛成票で承認に変わる反�
   }
   resolver.mockRestore()
   expect(await c.approve(c.second)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
-  expect(
-    await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: null, decidedAt: c.at }),
-  ).toBeInstanceOf(Error)
+  expect(await c.decide(prepared)).toBeInstanceOf(Error)
   expect(await c.query.listAttestations(c.started.workflowCase.id)).toHaveLength(2)
   expect((await c.read()).currentTaskKey).toBe(c.step.key)
 })
 
-test.each([false, true])(
-  "次段階の資格検査の失敗は反対票による承認時だけ保存を止める: %s",
-  async (approving) => {
-    const c = await fixture(3)
-    const third = c.people[3]
-    if (third === undefined) {
-      throw new Error("third reviewer missing")
-    }
-    const original = captureMethod(
-      ResolveCompanyProcedureTask.prototype,
-      "resolveCompanyProcedureTask",
-    )
-    const resolver = vi
-      .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
-      .mockImplementation(async function (this: ResolveCompanyProcedureTask, input) {
-        const next = await original(this, input)
-        if (next === null || next instanceof Error) {
-          return next
-        }
-        return {
-          ...next,
-          guards: [
-            new TaskApprovalGuard(createContext(c.database)).prepare(
-              {
-                approvalTask: {
-                  caseId: c.started.workflowCase.id,
-                  taskKey: c.step.key,
-                  round: 1,
-                },
-              },
-              sql`SELECT json_extract('{}','next_qualification_changed')`,
-            ),
-          ],
-        }
-      })
-    restoreNext = () => resolver.mockRestore()
-    const prepared = await c.prepare(third, "reject")
-    if (prepared instanceof Error) {
-      throw prepared
-    }
-    resolver.mockRestore()
-    if (approving) {
-      await c.approve(c.first)
-      await c.approve(c.second)
-    }
-    const result = await new RejectSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: null, decidedAt: c.at })
-    if (approving) {
-      expect(result).toBeInstanceOf(Error)
-    } else {
-      expect(result).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
-    }
-    expect(await c.query.listAttestations(c.started.workflowCase.id)).toHaveLength(
-      approving ? 2 : 1,
-    )
-    expect(await c.query.listTasks(c.started.workflowCase.id)).toHaveLength(1)
-  },
-)
+test("次段階の資格が準備の後で変わったら、判断を保存しない", async () => {
+  const c = await fixture()
+  await c.approve(c.first)
+  const original = captureMethod(
+    ResolveCompanyProcedureTask.prototype,
+    "resolveCompanyProcedureTask",
+  )
+  const resolver = vi
+    .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
+    .mockImplementation(async function (this: ResolveCompanyProcedureTask, input) {
+      const next = await original(this, input)
+      return next === null || next instanceof Error
+        ? next
+        : {
+            ...next,
+            guards: [c.database.prepare("SELECT json_extract('{}', 'next_qualification_changed')")],
+          }
+    })
+  restoreNext = () => resolver.mockRestore()
+  const prepared = await c.prepare(c.second)
+  if (prepared instanceof Error) {
+    throw prepared
+  }
+  expect(await c.decide(prepared)).toBeInstanceOf(Error)
+  expect(await c.query.listAttestations(c.started.workflowCase.id)).toHaveLength(1)
+  expect((await c.read()).currentTaskKey).toBe(c.step.key)
+})

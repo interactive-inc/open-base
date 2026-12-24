@@ -43,8 +43,5 @@ export async function submitSystemApplication(
     procedureRevision: definition.revision,
     payload: input.payload,
     createdAt: input.createdAt,
-    seriesId: crypto.randomUUID(),
-    version: 1,
-    supersedesProposalId: null,
   })
 }

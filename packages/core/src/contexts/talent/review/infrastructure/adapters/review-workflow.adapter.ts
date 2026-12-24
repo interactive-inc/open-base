@@ -8,11 +8,11 @@ import {
   UnprocessableError,
 } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { DecideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
-import { CancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/cancel-system-procedure"
+import { PrepareWorkflowCancellation } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-cancellation"
+import { PrepareWorkflowDecision } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-decision"
+import { PrepareWorkflowStart } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-start"
+import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 import type { ReviewCommandValue } from "@open-base/core/talent/review/domain/values/review-command.value"
 import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
@@ -23,7 +23,6 @@ import { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/re
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { BuildProcedurePublication } from "@open-base/core/system/workflow/interface/operations/build-procedure-publication"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
@@ -158,70 +157,12 @@ export class ReviewWorkflowAdapter {
       })
     }
 
-    const writer = new SystemWorkflow(this.c).withGuards({
-      startGuards: [...guards, repo.guard(sheet.id, sheet.revision), ...resolved.guards],
-    })
-
-    const started = await new StartSystemProcedure(this.c, {
-      writer: {
-        start: async (packet) => {
-          try {
-            const statements = writer.prepareStartStatements(packet)
-
-            const approval = {
-              number: 1,
-              proposal_id: packet.proposal.id,
-              case_id: packet.workflowCase.id,
-              phase,
-            }
-
-            const saved = next.withApproval(approval)
-
-            if (saved instanceof ApplicationError) {
-              return saved
-            }
-
-            const records = repo.statements(
-              session.actor.accountId,
-              saved,
-              sheet.revision,
-              command,
-              {
-                kind: "submission",
-                seriesId: packet.proposal.seriesId,
-              },
-            )
-
-            if (records instanceof ApplicationError) {
-              return records
-            }
-
-            const results = await this.c.env.DB.batch<{ number: number }>([
-              ...statements,
-              ...records,
-              toD1Statement(
-                this.c.env.DB,
-                sql`SELECT number FROM system_proposal_numbers WHERE series_id = ${packet.proposal.seriesId}`,
-              ),
-            ])
-
-            return results.at(-1)?.results[0]?.number ?? new Error("proposal missing")
-          } catch (cause) {
-            return cause instanceof Error ? cause : new Error("review_submission_failed", { cause })
-          }
-        },
-        decide: writer.decide.bind(writer),
-        cancel: writer.cancel.bind(writer),
-        reassign: writer.reassign.bind(writer),
-      },
-    }).execute({
-      seriesId: this.c.var.uuid(),
-      version: 1,
+    const started = await new PrepareWorkflowStart(this.c).execute({
+      previous: null,
       procedureKey: definition.key,
       procedureRevision: definition.revision,
       body: payload,
       createdByAccountId: session.actor.accountId,
-      supersedesProposalId: null,
       createdAt: session.now(),
       firstTask: resolved.task,
       subject: {
@@ -233,13 +174,41 @@ export class ReviewWorkflowAdapter {
     })
 
     if (started instanceof Error) {
-      const replay = await this.revealed(session, sheet.id, command)
+      return this.refuse(session, sheet.id, command, "review_submission_conflict", started)
+    }
 
-      if (replay !== null) {
-        return replay
-      }
+    // 申請の番号は保存した時に決まるので、評価の版には保存の文が書き込む。
+    const submitted = next.withApproval({
+      number: 1,
+      proposal_id: started.workflowCase.proposal.id,
+      case_id: started.workflowCase.id,
+      phase,
+    })
 
-      return new ConflictError("review_submission_conflict", undefined, { cause: started })
+    if (submitted instanceof ApplicationError) {
+      return submitted
+    }
+
+    const records = repo.statements(
+      session.actor.accountId,
+      submitted,
+      sheet.revision,
+      command,
+      started.workflowCase.proposal.seriesId,
+    )
+
+    if (records instanceof ApplicationError) {
+      return records
+    }
+
+    const saved = await new SaveWorkflowCase(this.c).execute({
+      before: [...guards, repo.guard(sheet.id, sheet.revision), ...resolved.guards],
+      statements: started.statements,
+      after: records,
+    })
+
+    if (saved instanceof Error) {
+      return this.refuse(session, sheet.id, command, "review_submission_conflict", saved)
     }
 
     const result = await repo.replay(session.actor.accountId, command)
@@ -329,14 +298,6 @@ export class ReviewWorkflowAdapter {
       return new UnprocessableError("decision_action_does_not_match_workflow")
     }
 
-    const now = session.now().toISOString()
-    // Systemが算出した案件の状態を、同じbatch内の評価snapshotへ反映する。
-    const next = sheet.decide("pending", now)
-
-    if (next instanceof ApplicationError) {
-      return next
-    }
-
     const summary =
       sheet.approval.phase === "evaluation" && input.action === "approve"
         ? sheet.summarizeAssessments(input.assessments ?? [])
@@ -344,6 +305,37 @@ export class ReviewWorkflowAdapter {
 
     if (summary instanceof ApplicationError) {
       return summary
+    }
+
+    const workflowCase = await new FindWorkflowCase(this.c).execute({
+      caseId: sheet.approval.case_id,
+    })
+
+    if (workflowCase instanceof Error || workflowCase === null) {
+      return new UnavailableError("workflow_unavailable", undefined, { cause: workflowCase })
+    }
+
+    const decided = new PrepareWorkflowDecision(this.c).execute({
+      ...prepared,
+      workflowCase,
+      comment: command.reason,
+      decidedAt: session.now(),
+    })
+
+    if (decided instanceof Error) {
+      return this.refuse(session, sheet.id, command, "review_decision_conflict", decided)
+    }
+
+    const status = decided.workflowCase.status
+
+    if (status === "cancelled" || status === "executed") {
+      return new ConflictError("review_decision_conflict")
+    }
+
+    const next = sheet.decide(status, session.now().toISOString())
+
+    if (next instanceof ApplicationError) {
+      return next
     }
 
     const effects = repo.statements(
@@ -356,36 +348,20 @@ export class ReviewWorkflowAdapter {
         delegation_id: prepared.delegationId,
         ...(summary === null ? {} : { evaluation_summary: summary }),
       }),
-      { kind: "decision", caseId: sheet.approval.case_id, phase: sheet.approval.phase },
     )
 
     if (effects instanceof ApplicationError) {
       return effects
     }
 
-    const writer = new SystemWorkflow(this.c).withGuards({
-      decisionGuards: [...guards, repo.guard(sheet.id, sheet.revision), ...prepared.guards],
-      decisionEffects: effects,
-    })
-
-    const result = await new DecideWorkflowTask(this.c).execute({
-      writer,
-      action: input.action,
-      command: {
-        ...prepared,
-        comment: command.reason,
-        decidedAt: session.now(),
-      },
+    const result = await new SaveWorkflowCase(this.c).execute({
+      before: [...guards, repo.guard(sheet.id, sheet.revision), ...prepared.guards],
+      statements: decided.statements,
+      after: effects,
     })
 
     if (result instanceof Error) {
-      const replay = await this.revealed(session, sheet.id, command)
-
-      if (replay !== null) {
-        return replay
-      }
-
-      return new ConflictError("review_decision_conflict", undefined, { cause: result })
+      return this.refuse(session, sheet.id, command, "review_decision_conflict", result)
     }
 
     const saved = await repo.replay(session.actor.accountId, command)
@@ -436,28 +412,47 @@ export class ReviewWorkflowAdapter {
       return effects
     }
 
-    const writer = new SystemWorkflow(this.c).withGuards({
-      cancelGuards: [...guards, repo.guard(sheet.id, sheet.revision)],
-      cancelEffects: effects,
+    const workflowCase = await new FindWorkflowCase(this.c).execute({
+      caseId: sheet.approval.case_id,
     })
 
-    const result = await new CancelSystemProcedure(this.c, { writer }).execute({
-      number: sheet.approval.number,
-      createdByAccountId: session.actor.accountId,
+    if (workflowCase instanceof Error || workflowCase === null) {
+      return new UnavailableError("workflow_unavailable", undefined, { cause: workflowCase })
+    }
+
+    const cancelled = new PrepareWorkflowCancellation(this.c).execute({
+      workflowCase,
       cancelledAt: session.now(),
     })
 
-    if (result !== true) {
-      const replay = await this.revealed(session, sheet.id, command)
+    const result =
+      cancelled instanceof Error
+        ? cancelled
+        : await new SaveWorkflowCase(this.c).execute({
+            before: [...guards, repo.guard(sheet.id, sheet.revision)],
+            statements: cancelled.statements,
+            after: effects,
+          })
 
-      if (replay !== null) {
-        return replay
-      }
-
-      return new ConflictError("review_cancellation_conflict")
+    if (result instanceof Error) {
+      return this.refuse(session, sheet.id, command, "review_cancellation_conflict", result)
     }
 
     return next
+  }
+
+  /** 保存できなかったときに、同じ冪等キーの先の要求が保存していればその結果を返し、無ければ競合として断る。 */
+  private async refuse(
+    session: ReviewSession,
+    sheetId: string,
+    command: ReviewCommandValue,
+    code: string,
+    cause: Error,
+  ) {
+    return (
+      (await this.revealed(session, sheetId, command)) ??
+      new ConflictError(code, undefined, { cause })
+    )
   }
 
   /** 同じ冪等キーで保存済みの結果を、今もシートを読めることを確かめてから返す。保存済みでなければ null。 */

@@ -248,7 +248,7 @@ async function setupReassigned(
     return decided.json()
   }
   const status = () => db.prepare("SELECT status FROM system_cases ORDER BY rowid").raw()
-  return { id, path, as, decide, status }
+  return { id, path, as, decide, status, env: fixture.context.env }
 }
 
 test("判断者を付け替えた申請は、付け替えた後の判断者が全員承認すると承認で終わる", async () => {
@@ -256,6 +256,20 @@ test("判断者を付け替えた申請は、付け替えた後の判断者が�
 
   expect(await f.decide(1, "approve")).toMatchObject({ status: "pending" })
   expect(await f.decide(2, "approve")).toMatchObject({ status: "approved" })
+  expect(await f.status()).toEqual([["approved"]])
+})
+
+test("保存の直前に別の人が同じ段階を承認しても、入口が実行し直して二人の承認を数える", async () => {
+  const f = await setupReassigned()
+  const others: unknown[] = []
+  Object.assign(f.env, {
+    DB: interruptLocalD1(f.env.DB, /insert into "system_human_attestations"/i, async () =>
+      others.push(await f.decide(2, "approve")),
+    ),
+  })
+
+  expect(await f.decide(1, "approve")).toMatchObject({ status: "approved" })
+  expect(others).toMatchObject([{ status: "pending" }])
   expect(await f.status()).toEqual([["approved"]])
 })
 
@@ -377,7 +391,7 @@ test("出し直しと取り下げが重なったら、後の要求は競合を�
 
   const resubmit = (database?: D1Database) =>
     reviseSystemApplication(contextOf(f.fixture, 0, database), input)
-  const overlapped = interruptLocalD1(f.fixture.database, /INSERT INTO system_proposals/, () =>
+  const overlapped = interruptLocalD1(f.fixture.database, /insert into "system_proposals"/i, () =>
     resubmit(),
   )
   expect(await resubmit(overlapped)).toMatchObject({
@@ -387,7 +401,7 @@ test("出し直しと取り下げが重なったら、後の要求は競合を�
 
   const withdraw = (database?: D1Database) =>
     withdrawSystemApplication(contextOf(f.fixture, 0, database), input)
-  const withdrawn = interruptLocalD1(f.fixture.database, /UPDATE system_decision_tasks/, () =>
+  const withdrawn = interruptLocalD1(f.fixture.database, /update "system_decision_tasks"/i, () =>
     withdraw(),
   )
   expect(await withdraw(withdrawn)).toMatchObject({ name: "ConflictError", code: "not_pending" })
@@ -443,7 +457,7 @@ test("同じ添付への消去の申請が重なったら、後の要求は重�
   }
   const submit = (database?: D1Database) =>
     submitSystemAttachmentErasure(contextOf(f.fixture, 0, database), input)
-  const database = interruptLocalD1(f.fixture.database, /INSERT INTO system_proposals/, () =>
+  const database = interruptLocalD1(f.fixture.database, /insert into "system_proposals"/i, () =>
     submit(),
   )
 

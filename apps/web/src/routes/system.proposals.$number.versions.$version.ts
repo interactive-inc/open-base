@@ -13,7 +13,6 @@ import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interf
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 import { CanReadSystemProposalHistoryService } from "@open-base/core/system/workflow/domain/services/can-read-system-proposal-history.service"
-import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
 
@@ -116,21 +115,6 @@ export const GET = systemFactory.createHandlers(
     if (record instanceof Error) {
       throw new SystemProposalHistoryUnavailableError()
     }
-    const verified = await ProposalEntity.restore({
-      id: proposal.proposalId,
-      seriesId: proposal.seriesId,
-      version: proposal.version,
-      procedureKey: proposal.procedureKey,
-      procedureRevision: proposal.procedureRevision,
-      bodyJson: proposal.bodyJson,
-      digest: proposal.digest,
-      createdByAccountId: proposal.createdByAccountId,
-      supersedesProposalId: proposal.supersedesProposalId,
-      createdAt: proposal.createdAt,
-    })
-    if (verified instanceof Error) {
-      throw new SystemProposalHistoryUnavailableError()
-    }
     const systemAuditEventRepository = new SystemAuditWriter(context)
     const audit = await systemAuditEventRepository.append(
       record,
@@ -146,15 +130,15 @@ export const GET = systemFactory.createHandlers(
     return context.json(
       {
         number: proposal.number,
-        proposal_id: verified.id,
-        series_id: verified.seriesId,
-        version: verified.version,
-        supersedes_proposal_id: verified.supersedesProposalId,
-        procedure_key: verified.procedureKey,
-        procedure_revision: verified.procedureRevision,
+        proposal_id: proposal.proposalId,
+        series_id: proposal.seriesId,
+        version: proposal.version,
+        supersedes_proposal_id: proposal.supersedesProposalId,
+        procedure_key: proposal.procedureKey,
+        procedure_revision: proposal.procedureRevision,
         procedure_definition: {
-          key: verified.procedureKey,
-          revision: verified.procedureRevision,
+          key: proposal.procedureKey,
+          revision: proposal.procedureRevision,
           title: proposal.title,
           category: proposal.category,
           description: proposal.description,
@@ -162,10 +146,10 @@ export const GET = systemFactory.createHandlers(
           decision_policy_json: proposal.decisionPolicyJson,
           completion_operation_key: proposal.completionOperationKey,
         },
-        body_json: verified.bodyJson,
-        digest: verified.digest,
-        created_by_account_id: verified.createdByAccountId,
-        created_at: verified.createdAt.toISOString(),
+        body_json: proposal.bodyJson,
+        digest: proposal.digest,
+        created_by_account_id: proposal.createdByAccountId,
+        created_at: proposal.createdAt.toISOString(),
         case: {
           id: proposal.caseId,
           status: proposal.status,

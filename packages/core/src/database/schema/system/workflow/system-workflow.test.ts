@@ -1,6 +1,8 @@
 import { readColumnNames } from "@open-base/core/lib/database/schema.test-support"
 import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
+import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import * as workflowTables from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { describe, expect, test } from "vitest"
 import type { DatabaseSync } from "node:sqlite"
@@ -345,55 +347,59 @@ describe("System workflow schema", () => {
           const caseId = crypto.randomUUID()
           insertCase(database, caseId)
           insertTask(database, { caseId, requiredApprovals, negativeDecisionRule })
-          const task = DecisionTaskEntity.create({
-            caseId,
-            key: "review",
-            round: 1,
-            candidateAccountIds,
-            excludedAccountIds: [],
-            requiredApprovals,
-            requiredParticipants: requiredApprovals,
-            negativeDecisionRule,
-            proposalDigest: digest,
-            openedAt: new Date(100),
-            dueAt: null,
-          })
-          if (task instanceof Error) {
-            throw task
-          }
           for (const accountId of candidateAccountIds) {
             insertCandidate(database, { caseId, accountId })
           }
-          const attestations = task.candidateAccountIds.flatMap((accountId, index) => {
-            const action = actions[index]
-            if (!action) {
-              return []
-            }
-            insertAttestation(database, {
-              id: crypto.randomUUID(),
-              caseId,
-              actorAccountId: accountId,
-              action,
-            })
-            return [
-              {
-                action,
-                actorAccountId: accountId,
-                representedAccountId: accountId,
-                delegationId: null,
-                caseId: task.caseId,
-                taskKey: task.key,
-                round: task.round,
-                proposalDigest: task.proposalDigest,
-              },
-            ]
+          let task = DecisionTaskEntity.open({
+            task: {
+              key: "review",
+              candidates: candidateAccountIds.map((accountId) => ({
+                accountId: new AccountIdValue({ value: accountId }).value,
+                source: "primary",
+                evidenceContext: "authority",
+                evidenceKind: "qualification",
+                evidenceId: "evidence",
+                evidenceVersion: "1",
+                eligibilityDigest: null,
+                eligibleFrom: null,
+                resolvedAt: new Date(100),
+              })),
+              excludedAccountIds: [],
+              requiredApprovals,
+              negativeDecisionRule,
+              openedAt: new Date(100),
+              dueAt: null,
+            },
+            round: 1,
+            createdByAccountId: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e",
           })
-          const outcome = task.evaluate(attestations)
+          for (const [index, actorAccountId] of candidateAccountIds.entries()) {
+            const action = actions[index]
+            if (!action || task instanceof Error) {
+              continue
+            }
+            const id = crypto.randomUUID()
+            insertAttestation(database, { id, caseId, actorAccountId, action })
+            task = task.attest(
+              new HumanAttestationEntity({
+                id,
+                actorAccountId,
+                representedAccountId: actorAccountId,
+                delegationId: null,
+                action,
+                comment: null,
+                decidedAt: new Date(110),
+              }),
+            )
+          }
+          if (task instanceof Error) {
+            throw task
+          }
           const terms = { negativeDecisionRule, requiredApprovals, actions }
 
           expect({ ...terms, closable: closable(caseId) }).toEqual({
             ...terms,
-            closable: outcome === "pending" ? [] : [outcome],
+            closable: task.outcome === null ? [] : [task.outcome],
           })
         }
       }

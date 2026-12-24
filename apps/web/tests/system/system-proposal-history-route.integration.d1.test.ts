@@ -3,16 +3,14 @@ import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/valu
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { CancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/cancel-system-procedure"
 import { expect, vi, test } from "vitest"
 import { createSystemWorkTestFixture } from "@tests/system/create-system-work-test-fixture.test-support"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { SystemHTTPException } from "@/api/http/system/errors"
 import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
 import { GET } from "@/routes/system.proposals.$number.versions.$version"
+import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 async function fixture(subjectContext?: string) {
   const f = await createSystemWorkTestFixture()
@@ -29,9 +27,7 @@ async function fixture(subjectContext?: string) {
       SELECT id, 'system:procedure:read:all' FROM system_iam_roles WHERE key = 'role:recipient';
   `,
   )
-  const start = new StartSystemProcedure(createContext(f.db), {
-    writer: new SystemWorkflow(createContext(f.db)).withGuards({}),
-  })
+  const driver = createWorkflowDriver(createContext(f.db))
   const firstTask = {
     key: "review",
     requiredApprovals: 1,
@@ -52,14 +48,11 @@ async function fixture(subjectContext?: string) {
     ],
     excludedAccountIds: [],
   }
-  const first = await start.execute({
-    seriesId: "c7a1e2f0-3b4d-4e5f-8a6b-7c8d9e0f1a2b",
-    version: 1,
+  const first = await driver.start({
     procedureKey: "change",
     procedureRevision: 1,
     body: { original: "retained" },
     createdByAccountId: new AccountIdValue({ value: "45712a13-6a79-4dff-b2b0-d518052d6101" }).value,
-    supersedesProposalId: null,
     createdAt: f.clock.now,
     firstTask,
     ...(subjectContext === undefined
@@ -69,14 +62,12 @@ async function fixture(subjectContext?: string) {
   if (first instanceof Error) {
     throw first
   }
-  const second = await start.execute({
-    seriesId: first.proposal.seriesId,
-    version: 2,
+  const second = await driver.start({
+    previousCaseId: first.workflowCase.id,
     procedureKey: "change",
     procedureRevision: 1,
     body: { revised: "retained" },
     createdByAccountId: new AccountIdValue({ value: "45712a13-6a79-4dff-b2b0-d518052d6101" }).value,
-    supersedesProposalId: first.proposal.id,
     createdAt: new Date(f.clock.now.getTime() + 1),
     firstTask: { ...firstTask, openedAt: new Date(f.clock.now.getTime() + 1) },
     ...(subjectContext === undefined
@@ -272,23 +263,6 @@ test("開示監査の保存失敗では本文を返さない", async () => {
   expect((await f.request("45712a13-6a79-4dff-b2b0-d518052d6101")).status).toBe(200)
 })
 
-test("保存済み本文とdigestが一致しない場合は履歴を開示しない", async () => {
-  const f = await fixture()
-  await execSql(f.db, "DROP TRIGGER system_proposals_prevent_update")
-  await f.db
-    .prepare("UPDATE system_proposals SET body_json=?1 WHERE id=?2")
-    .bind('{"original":"corrupt"}', f.first.proposal.id)
-    .run()
-  expect((await f.request("45712a13-6a79-4dff-b2b0-d518052d6101")).status).toBe(503)
-  expect(
-    await f.db
-      .prepare(
-        "SELECT count(*) AS count FROM system_audit_events WHERE action='system.proposal.history.read'",
-      )
-      .first<Record<string, unknown>>(),
-  ).toEqual({ count: 0 })
-})
-
 test("参照中の案件変更は開示を拒否し、再試行で新しい状態を読む", async () => {
   const f = await fixture()
   const original = SystemProposals.prototype.listTasks.bind(
@@ -299,14 +273,10 @@ test("参照中の案件変更は開示を拒否し、再試行で新しい状�
     .mockImplementationOnce(async (caseId) => {
       const tasks = await original(caseId)
       expect(
-        await new CancelSystemProcedure(createContext(f.db), {
-          writer: new SystemWorkflow(createContext(f.db)).withGuards({}),
-        }).execute({
-          number: f.second.number,
-          createdByAccountId: new AccountIdValue({ value: "45712a13-6a79-4dff-b2b0-d518052d6101" })
-            .value,
-          cancelledAt: f.clock.now,
-        }),
+        await createWorkflowDriver(createContext(f.db)).cancel(
+          f.second.workflowCase.id,
+          f.clock.now,
+        ),
       ).toBe(true)
       return tasks
     })

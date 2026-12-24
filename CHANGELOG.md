@@ -12,6 +12,14 @@
   - 基盤の対象（`context` が `system`）の案件を、提案のほかの対象にも結べる。提案を対象にする案件は、これまでどおり系列と版が同じことを確かめる。
   - 一つの委任に、手続きの範囲と案件の範囲を同時に付けられる。判断を保存するときは、付けた範囲をどちらも確かめる。
   - Core の判断の候補の `eligibilityDigest` を `null` にできる。資格の根拠の要約を残していない前の記録を移すときに使う。
+- 互換性のない変更。Core の承認を、案件を読む `FindWorkflowCase`、変化を文にする `PrepareWorkflowStart`、`PrepareWorkflowDecision`、`PrepareWorkflowCancellation`、`PrepareWorkflowReassignment`、`PrepareWorkflowGrant`、`PrepareWorkflowExecution`、保存する `SaveWorkflowCase` に分けた。文は Drizzle の組み立てのまま返すので、業務の書き込みと同じバッチに並べられる。使い方は `packages/core/README.md` にある。migration は無い。
+  - `SystemWorkflow`、`StartSystemProcedure`、`CancelSystemProcedure`、`ApproveSystemTask`、`RejectSystemTask`、`ReturnSystemTask`、`ExecuteAuthorizedCase`、`DecisionTaskService`、`TaskApprovalGuard` は無くした。`AuthorizeCompanyProcedureDecision` は、`approvalGuards` の代わりに、次の段階の確かめも `guards` に入れて返す。
+  - 段階を閉じる条件、次の段階を開く条件、状態の移り方を `WorkflowCaseEntity` の一か所にした。
+  - 実行の許可を、出す時と使う時に分けて書ける。承認と同時に一人へ許可を出し、後で本人が期限までに一度だけ使う手続きを作れる。
+- 申請の要約値（`digest`）を、本文に加えて、系列、版、手続きの版、出した人にも結びつけた。本文が同じでも、出し直した申請は違う値になる。前に出した申請の値は変わらず、そのまま判断できる。
+  - 申請の本文を、キーを並べ替えず、出した形のまま残す。前に出した申請の本文は変わらない。
+  - 申請の版の履歴（`GET /api/system/proposals/{number}/versions/{version}`）は、本文と要約値を照らし直さない。どちらも、保存した後の書き換えをデータベースが断る。
+- 同じ申請への判断、取り下げ、付け替えが重なると、後の要求は保存せず、入口が一度だけ実行し直す。これまでは、同じ段階の別の人の判断なら、読み直さずに両方を保存していた。結果は変わらない。取り下げと重なった編集は、409で断る。これまでは、取り下げた申請に次の版ができることがあった。
 - 社外の人物の所属の開始日（`starts_on`）を、分からないときに `null` で記録できるようにした（`POST /api/external/affiliations`、MCPの `external_affiliation_save`）。名刺のように、今いることだけが分かる所属に、推測の日を入れずに済む。
   - 開始日の分からない所属は、始まりの無い期間として、同じ人物、組織の所属との重なりを断る。部署を指す所属と、異動の次の所属には、これまでどおり開始日が要る。
   - 一覧と履歴の `starts_on` が `null` になることがある。項目を文字列として読む利用側は直す。

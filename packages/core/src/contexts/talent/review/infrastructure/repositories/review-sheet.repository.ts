@@ -159,9 +159,7 @@ export class ReviewSheetRepository {
     sheet: ReviewSheetEntity,
     expectedRevision: number,
     command: ReviewCommandValue,
-    reflection?:
-      | { kind: "submission"; seriesId: string }
-      | { kind: "decision"; caseId: string; phase: "goals" | "evaluation" },
+    submittedSeriesId?: string,
   ) {
     const db = this.c.env.DB,
       data = this.toRow(sheet)
@@ -173,16 +171,12 @@ export class ReviewSheetRepository {
     }
 
     const snapshot = JSON.stringify(data)
-    let expression = sql`${snapshot}`
 
-    if (reflection?.kind === "submission") {
-      // 申請の番号は System が採番する。同じバッチで採番された番号を記録へ写す。
-      expression = sql`json_set(${snapshot}, '$.approval.number', (SELECT number FROM system_proposal_numbers WHERE series_id = ${reflection.seriesId}))`
-    } else if (reflection?.kind === "decision") {
-      const approved = reflection.phase === "goals" ? "goals_approved" : "finalized"
-
-      expression = sql`json_set(${snapshot}, '$.status', (SELECT CASE status WHEN 'approved' THEN ${approved} WHEN 'returned' THEN ${`${reflection.phase}_returned`} WHEN 'rejected' THEN ${`${reflection.phase}_rejected`} ELSE ${`${reflection.phase}_pending`} END FROM system_cases WHERE id = ${reflection.caseId}))`
-    }
+    // 申請の番号は System が採番する。同じバッチで採番された番号を記録へ写す。
+    const expression =
+      submittedSeriesId === undefined
+        ? sql`${snapshot}`
+        : sql`json_set(${snapshot}, '$.approval.number', (SELECT number FROM system_proposal_numbers WHERE series_id = ${submittedSeriesId}))`
 
     const write =
       expectedRevision === 0

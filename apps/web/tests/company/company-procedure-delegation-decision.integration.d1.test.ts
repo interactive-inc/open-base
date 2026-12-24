@@ -12,9 +12,7 @@ import { SystemD1ProcedureDelegationAdapter } from "@open-base/core/system/workf
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
-import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
+import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 async function fixture(firstStartsLater = true, singleDelegation = false) {
   const c = await createGovernanceTaskTestContext()
@@ -98,19 +96,13 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
   if (task instanceof Error) {
     throw task
   }
-  const started = await new StartSystemProcedure(createContext(c.database), {
-    writer: new SystemWorkflow(createContext(c.database)).withGuards({
-      ...c.context,
-      startGuards: task.guards,
-    }),
-  }).execute({
-    seriesId: crypto.randomUUID(),
-    version: 1,
+  const driver = createWorkflowDriver(createContext(c.database))
+  const started = await driver.start({
+    guards: task.guards,
     procedureKey: definition.key,
     procedureRevision: 1,
     body: { amount: 500 },
     createdByAccountId: c.creator.accountId,
-    supersedesProposalId: null,
     createdAt: c.at,
     firstTask: task.task,
   })
@@ -144,18 +136,22 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
       decidedAt: c.at,
     })
   }
+  const decide = (
+    prepared: Exclude<Awaited<ReturnType<typeof prepare>>, Error>,
+    comment: string | null = null,
+  ) =>
+    driver.decide({
+      ...prepared,
+      caseId: started.workflowCase.id,
+      comment,
+      decidedAt: c.at,
+    })
   const approve = async (person: typeof first) => {
     const prepared = await prepare(person)
     if (prepared instanceof CompanyOperationError) {
       throw prepared
     }
-    const saved = await new ApproveSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: null, decidedAt: c.at })
+    const saved = await decide(prepared)
     if (saved instanceof Error) {
       throw saved
     }
@@ -170,6 +166,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     secondDelegation,
     read,
     prepare,
+    decide,
     approve,
     finalStep,
     query,
@@ -220,15 +217,7 @@ test("代理人は未判断の委任元が残っていても同じ段階へ二�
   }
   // 委任は未判断の委任元から選ばれるが、代理人自身の票は段階ごとに一つしか保存されない。
   expect(prepared.representedAccountId).toBe(c.second.accountId)
-  expect(
-    await new ApproveSystemTask(createContext(c.database), {
-      writer: new SystemWorkflow(createContext(c.database)).withGuards({
-        ...c.context,
-        decisionGuards: prepared.guards,
-        approvalGuards: prepared.approvalGuards,
-      }),
-    }).execute({ ...prepared, comment: null, decidedAt: c.at }),
-  ).toBeInstanceOf(Error)
+  expect(await c.decide(prepared)).toBeInstanceOf(Error)
   const votes = await c.query.listAttestations(c.started.workflowCase.id)
   if (votes instanceof Error) {
     throw votes

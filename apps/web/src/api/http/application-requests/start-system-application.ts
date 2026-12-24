@@ -16,9 +16,10 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
+import { PrepareWorkflowStart } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-start"
+import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import { toProcedureApplicant } from "@/api/http/application-requests/to-procedure-applicant"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 
@@ -38,9 +39,10 @@ export async function startSystemApplication(
     procedureRevision: number
     payload: unknown
     createdAt: Date
-    seriesId: string
-    version: number
-    supersedesProposalId: string | null
+    /** 新しい申請の系列。再送を見分けるときに渡し、省くと採番する。 */
+    seriesId?: string
+    /** 直して出し直す前の版の案件。新しく出すときは省く。 */
+    previousCaseId?: string
     /** System operationが検査・固定した本文。templateの入力schemaでは検査しない。 */
     systemBody?: true
     startGuards?: ReadonlyArray<D1PreparedStatement>
@@ -89,33 +91,48 @@ export async function startSystemApplication(
       { cause: resolvedTask instanceof Error ? resolvedTask : undefined },
     )
   }
-  const started = await new StartSystemProcedure(c, {
-    writer: new SystemWorkflow(c).withGuards({
-      startGuards: [...(input.startGuards ?? []), ...resolvedTask.guards],
-    }),
-  }).execute({
+  const previous =
+    input.previousCaseId === undefined
+      ? null
+      : await new FindWorkflowCase(c).execute({ caseId: input.previousCaseId })
+  if (previous instanceof Error) {
+    return new UnexpectedError("failed to load the previous System case", { cause: previous })
+  }
+  const started = await new PrepareWorkflowStart(c).execute({
     seriesId: input.seriesId,
-    version: input.version,
+    previous,
     procedureKey: input.procedureKey,
     procedureRevision: input.procedureRevision,
     body: payload,
     createdByAccountId: accountId,
-    supersedesProposalId: input.supersedesProposalId,
     createdAt: input.createdAt,
     firstTask: resolvedTask.task,
   })
   if (started instanceof Error) {
-    if (isAbortedByGuard(started)) {
-      return new ConflictError("Company authority changed during submission", "authority_changed")
-    }
-    if (isUniqueConstraintError(started)) {
-      return new ConflictError("application was submitted concurrently", "application_conflict", {
-        cause: started,
+    return new UnexpectedError("failed to prepare System procedure", { cause: started })
+  }
+  const saved = await new SaveWorkflowCase(c).execute({
+    before: [...(input.startGuards ?? []), ...resolvedTask.guards],
+    statements: started.statements,
+  })
+  if (saved instanceof Error) {
+    if (saved instanceof ConflictError || isAbortedByGuard(saved)) {
+      return new ConflictError("Company authority changed during submission", "authority_changed", {
+        cause: saved,
       })
     }
-    return new UnexpectedError("failed to start System procedure", { cause: started })
+    if (isUniqueConstraintError(saved)) {
+      return new ConflictError("application was submitted concurrently", "application_conflict", {
+        cause: saved,
+      })
+    }
+    return new UnexpectedError("failed to start System procedure", { cause: saved })
   }
-  const proposal = await systemProposalQuery(c).findByNumber(started.number)
+  const proposal = await systemProposalQuery(c).findBySeriesVersion({
+    seriesId: started.workflowCase.proposal.seriesId,
+    version: started.workflowCase.proposal.version,
+    creatorAccountId: accountId,
+  })
   if (proposal instanceof Error || proposal === null) {
     return new UnexpectedError("failed to read submitted System proposal", {
       cause: proposal instanceof Error ? proposal : undefined,

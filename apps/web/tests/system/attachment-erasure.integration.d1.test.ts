@@ -1,5 +1,4 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values/system-case-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
@@ -12,12 +11,8 @@ import { StoreAttachment } from "@open-base/core/system/attachment/application/s
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
-import { ApproveSystemTask } from "@open-base/core/system/workflow/application/approve-system-task"
-import { RejectSystemTask } from "@open-base/core/system/workflow/application/reject-system-task"
-import { StartSystemProcedure } from "@open-base/core/system/workflow/interface/operations/start-system-procedure"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
 import * as attachmentTables from "@open-base/core/database/schema/system/attachment"
 import * as coreTables from "@open-base/core/database/schema/system/identity/system-core"
 import { ExecuteAttachmentErasureAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/execute-attachment-erasure.adapter"
@@ -26,6 +21,7 @@ import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachme
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
+import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 // 読取資格は実時刻でも有効期間を確かめるため、実時刻を使う。
 const now = new Date(Math.floor(Date.now() / 1_000) * 1_000)
@@ -133,23 +129,19 @@ async function createFixture() {
       reason: "本人からの消去請求",
       at: now,
     })
+  const driver = createWorkflowDriver(context)
   const start = async (accountId: string, scope: unknown) => {
     const prepared = await request(accountId, scope)
     if (prepared instanceof Error) {
       throw prepared
     }
-    const started = await new StartSystemProcedure(context, {
-      writer: new SystemWorkflow(context).withGuards({
-        startGuards: prepared.startGuards,
-      }),
-    }).execute({
+    const started = await driver.start({
+      guards: prepared.startGuards,
       seriesId: prepared.seriesId,
-      version: 1,
       procedureKey: "personal-data-erasure",
       procedureRevision: 1,
       body: prepared.body,
       createdByAccountId: new AccountIdValue({ value: accountId }).value,
-      supersedesProposalId: null,
       createdAt: now,
       subject: prepared.subject,
       firstTask: {
@@ -200,25 +192,19 @@ async function createFixture() {
     if (audit instanceof Error) {
       throw audit
     }
-    const writer = new SystemWorkflow(context).withGuards({
-      decisionEffects: audit,
-    })
-    const command = {
-      caseId: new SystemCaseIdValue({ value: current.caseId }).value,
+    const decided = await driver.decide({
+      caseId: current.caseId,
       taskKey: "review",
       round: 1,
-      actorAccountId: new AccountIdValue({ value: reviewerAccountId }).value,
-      representedAccountId: new AccountIdValue({ value: reviewerAccountId }).value,
+      actorAccountId: reviewerAccountId,
+      representedAccountId: reviewerAccountId,
       delegationId: null,
-      proposalDigest: current.digest,
+      action,
       comment: null,
       decidedAt: now,
       nextTask: null,
-    }
-    const decided =
-      action === "approve"
-        ? await new ApproveSystemTask(context, { writer }).execute(command)
-        : await new RejectSystemTask(context, { writer }).execute(command)
+      after: audit,
+    })
     if (decided instanceof Error) {
       throw decided
     }

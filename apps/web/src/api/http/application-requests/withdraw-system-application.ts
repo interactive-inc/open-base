@@ -1,7 +1,6 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import {
   ApplicationError,
   ConflictError,
@@ -9,8 +8,10 @@ import {
   NotFoundError,
   UnexpectedError,
 } from "@open-base/core/lib/errors"
-import { CancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/cancel-system-procedure"
-import { SystemWorkflow } from "@open-base/core/system/workflow/interface/operations/system-workflow"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
+import { PrepareWorkflowCancellation } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-cancellation"
+import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
+import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 
 export async function withdrawSystemApplication(
@@ -41,20 +42,22 @@ export async function withdrawSystemApplication(
       "system_template_requires_dedicated_route",
     )
   }
-  const result = await new CancelSystemProcedure(c, {
-    writer: new SystemWorkflow(c).withGuards({}),
-  }).execute({
-    number: input.number,
-    createdByAccountId: current.createdByAccountId,
+  const workflowCase = await new FindWorkflowCase(c).execute({ caseId: current.caseId })
+  if (workflowCase instanceof Error || workflowCase === null) {
+    return new UnexpectedError("failed to load System case", { cause: workflowCase })
+  }
+  const cancelled = new PrepareWorkflowCancellation(c).execute({
+    workflowCase,
     cancelledAt: input.withdrawnAt,
   })
-  if (result instanceof ApplicationError) {
-    return result
+  const saved =
+    cancelled instanceof Error
+      ? cancelled
+      : await new SaveWorkflowCase(c).execute({ statements: cancelled.statements })
+  if (saved instanceof InvalidSystemWorkflowError || saved instanceof ConflictError) {
+    return new ConflictError("application is already decided", "not_pending", { cause: saved })
   }
-  if (isAbortedByGuard(result)) {
-    return new ConflictError("application is already decided", "not_pending", { cause: result })
-  }
-  return result instanceof Error
-    ? new UnexpectedError("failed to withdraw application", { cause: result })
+  return saved instanceof Error
+    ? new UnexpectedError("failed to withdraw application", { cause: saved })
     : true
 }
