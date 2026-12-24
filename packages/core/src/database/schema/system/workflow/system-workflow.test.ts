@@ -39,6 +39,7 @@ function insertTask(
   props: Readonly<{
     caseId?: string
     taskKey?: string
+    round?: number
     requiredApprovals?: number
     requiredParticipants?: number
     negativeDecisionRule?: "any-reject" | "approval-impossible"
@@ -50,10 +51,11 @@ function insertTask(
     .prepare(`INSERT INTO system_decision_tasks
        (case_id, task_key, round, required_approvals, required_participants,
         negative_decision_rule, delegation_policy, return_policy, proposal_digest, opened_at)
-     VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, 100)`)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 100)`)
     .run(
       props.caseId ?? "9055d4a0-416c-40c4-814b-0c6df2d0f691",
       props.taskKey ?? "review",
+      props.round ?? 1,
       props.requiredApprovals ?? 1,
       props.requiredParticipants ?? props.requiredApprovals ?? 1,
       props.negativeDecisionRule ?? "any-reject",
@@ -69,6 +71,7 @@ function insertCandidate(
     accountId: string
     caseId?: string
     taskKey?: string
+    round?: number
     source?: "primary" | "escalation"
     eligibleFrom?: number | null
   }>,
@@ -78,10 +81,11 @@ function insertCandidate(
        (case_id, task_key, round, candidate_account_id, source,
         evidence_context, evidence_kind, evidence_id, evidence_version,
         eligibility_digest, eligible_from, resolved_at)
-     VALUES (?, ?, 1, ?, ?, 'authority', 'qualification', ?, '1', ?, ?, 100)`)
+     VALUES (?, ?, ?, ?, ?, 'authority', 'qualification', ?, '1', ?, ?, 100)`)
     .run(
       props.caseId ?? "9055d4a0-416c-40c4-814b-0c6df2d0f691",
       props.taskKey ?? "review",
+      props.round ?? 1,
       props.accountId,
       props.source ?? "primary",
       `evidence-${props.accountId}`,
@@ -101,17 +105,19 @@ function insertAttestation(
     decidedAt?: number
     caseId?: string
     taskKey?: string
+    round?: number
   }>,
 ): void {
   database
     .prepare(`INSERT INTO system_human_attestations
        (id, case_id, task_key, round, actor_account_id, represented_account_id,
         delegation_id, action, proposal_digest, comment, decided_at)
-     VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, NULL, ?)`)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`)
     .run(
       props.id,
       props.caseId ?? "9055d4a0-416c-40c4-814b-0c6df2d0f691",
       props.taskKey ?? "review",
+      props.round ?? 1,
       props.actorAccountId,
       props.representedAccountId ?? props.actorAccountId,
       props.delegationId ?? null,
@@ -428,6 +434,48 @@ describe("System workflow schema", () => {
       database.prepare("UPDATE system_cases SET status = 'approved', updated_at = 120").run(),
     ).toThrow("system case approval requires approved tasks")
   })
+
+  test.each([
+    ["無ければ", "できる", false],
+    ["あれば", "できない", true],
+  ] as const)(
+    "取り消した回に判断が%s、次の回の承認で案件を承認%s",
+    async (_votes, _result, decided) => {
+      using database = await openMigratedSqlite()
+      const approver = "cd94d0e3-fa4d-4f4a-9bdd-0c8920d7e370"
+      insertAccount(database, "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e")
+      insertAccount(database, approver)
+      insertCase(database)
+      const decide = (round: number, action: "approve" | "reject") =>
+        insertAttestation(database, {
+          id: crypto.randomUUID(),
+          round,
+          actorAccountId: approver,
+          action,
+        })
+      const close = database.prepare(
+        "UPDATE system_decision_tasks SET outcome = ?, closed_at = 120 WHERE round = ?",
+      )
+      insertTask(database)
+      insertCandidate(database, { accountId: approver })
+      if (decided) {
+        decide(1, "reject")
+      }
+      close.run("cancelled", 1)
+      insertTask(database, { round: 2 })
+      insertCandidate(database, { round: 2, accountId: approver })
+      decide(2, "approve")
+      close.run("approved", 2)
+
+      const approve = () =>
+        database.prepare("UPDATE system_cases SET status = 'approved', updated_at = 120").run()
+      if (decided) {
+        expect(approve).toThrow("system case approval requires approved tasks")
+      } else {
+        expect(approve().changes).toBe(1)
+      }
+    },
+  )
 
   test("Taskで禁止した代理判断と差戻しを証明の保存前に拒否する", async () => {
     using database = await openMigratedSqlite()

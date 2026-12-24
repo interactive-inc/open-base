@@ -1,5 +1,6 @@
 -- 判断者を付け替えると、元の回の段は取り消しで残り、同じ段の次の回が続きを受け持つ。案件の承認は全ての回に承認を
--- 求めていたため、付け替えた申請は最後の人が承認しても確定できなかった。次の回がある取り消した回だけを数えない。
+-- 求めていたため、付け替えた申請は最後の人が承認しても確定できなかった。付け替えと同じく、判断が一つも無いまま
+-- 取り消され、次の回がある回だけを数えない。
 DROP TRIGGER system_cases_approved_tasks;
 --> statement-breakpoint
 CREATE TRIGGER system_cases_approved_tasks
@@ -21,6 +22,13 @@ WHEN NEW.status = 'approved' AND (
             successor.case_id = task.case_id
             AND successor.task_key = task.task_key
             AND successor.round > task.round
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM system_human_attestations AS attestation
+          WHERE
+            attestation.case_id = task.case_id
+            AND attestation.task_key = task.task_key
+            AND attestation.round = task.round
         )
       )
   )
