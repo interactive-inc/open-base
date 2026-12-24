@@ -39,7 +39,8 @@
 - 互換性のない変更。人、従業員、雇用の登録、更新、取消を、組織の管理（`org:manage`）だけでは403で断る。これまでは、組織の変更（`/api/company/organization-changes`）からの登録と取消だけを断り、`/api/company/people`、`employees`、`employments` では許していた。
   - 登録と取消には `org:manage` と `employee:lifecycle:apply` の両方が要る。更新と雇用の開始日の訂正には、この両方か `employee:update` が要る。
   - `org:manage` と `employee:update` の両方を持つ人は、これまでどおり更新できるが、登録と取消はできなくなる。
-  - 用意している人事管理者とシステム管理者のロールは全てでき、業務管理者のロールは更新だけできる。どれも変わらない。自分で作ったロールのうち、`org:manage` だけで従業員を登録か取消していたものには `employee:lifecycle:apply` を、更新だけしていたものには `employee:update` を足す。
+  - 用意している人事管理者とシステム管理者のロールは全てでき、業務管理者のロールは更新だけできる。自分で作ったロールのうち、`org:manage` だけで従業員を登録か取消していたものには `employee:lifecycle:apply` を、更新だけしていたものには `employee:update` を足す。
+  - 取り消して有効な版が残っていない人、従業員、雇用を有効に戻すことにも、登録と同じ両方が要る。これまでは `employee:update` だけでもでき、別の氏名と従業員コードを書いて登録の代わりに使えた。業務管理者のロールも戻せなくなる。一部の期間だけを取り消した記録の更新は変わらない。
   - Core の `CompanyActorValue` と `EmploymentActor` の `canUpdateWorkforce()` を `canChangeWorkforce(action)` に替えた。`action` は `create`、`update`、`delete` のどれかを渡す。
 - 互換性のない変更。Core の `AccountId`、`IdentityId`、`IamRoleId`、`SystemCaseId`、`PasswordResetTokenHash` の型を、同じファイルの値のクラスに替えた。型は `AccountIdValue["value"]` で参照し、値は `new AccountIdValue({ value }).value` で作る。合わなければ例外になるので、確かめて分ける所では `AccountIdValue.isValid(value)` を使う。小文字のUUIDだけを受け付ける。APIとMCPの入力と応答は変わらない。
 - 互換性のない変更。公開履歴へ接続していない従業員、所属、責務への人事発令を、422の `unconnected_employee` で断る（`.docs/decisions/021-personnel-actions-require-connected-records.md`）。移行を終えていない導入先は、更新の前に前の版で接続を済ませる。未接続の従業員は `company_employees` のうち `company_workforce_resource_bindings` に `resource_type = 'employee'` の行が無いもので、所属と責務は `company_assignment_period_bindings` と `company_responsibility_period_bindings` で確かめる。人事発令の監査の記録は `managerEmployeeCode` を持たない。

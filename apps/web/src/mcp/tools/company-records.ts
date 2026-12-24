@@ -88,7 +88,7 @@ const saveNote = `Each resource is a full revision with camelCase attributes; re
 
 /** 人、従業員、雇用を変えるときに要る権限。断られた理由を利用者へ伝えられるように示す。 */
 const workforceNote =
-  "Creating or voiding a person, employee or employment requires org:manage and employee:lifecycle:apply; revising one also accepts employee:update alone."
+  "Creating, voiding or restoring a voided person, employee or employment requires org:manage and employee:lifecycle:apply; revising one also accepts employee:update alone."
 
 /** Company正本の一覧と、版を前提にした保存を一組で登録する。 */
 function registerCompanyResource<const Types extends readonly [string, ...string[]]>(

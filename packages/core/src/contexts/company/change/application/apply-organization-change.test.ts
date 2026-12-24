@@ -15,10 +15,11 @@ const actor = CompanyActorValue.restore({
   permissions: ["org:write"],
 })
 
-/** 保存だけを差し替えた保存先。 */
-function createRepository(save: CompanyChangeRepository["save"]) {
+/** 保存と、取り消した記録に触れるかの照会を差し替えた保存先。 */
+function createRepository(save: CompanyChangeRepository["save"], restoresVoided = false) {
   const repository = new CompanyChangeRepository(unitContext)
   repository.save = save
+  repository.restoresVoided = async () => restoresVoided
   return repository
 }
 
@@ -200,6 +201,50 @@ test("限定人事資格は根拠と訂正元を持つ雇用期間の取消・�
   expect(
     await command.execute({ ...change, corrections: change.corrections.slice(0, 1) }),
   ).toMatchObject({ kind: "forbidden" })
+  expect(writeAttempts).toBe(1)
+})
+
+test("取り消した記録を有効に戻す変更は、登録もできる主体だけが確定できる", async () => {
+  let writeAttempts = 0
+  const command = new ApplyOrganizationChange(unitContext, {
+    companyChangeRepository: createRepository(async () => {
+      writeAttempts += 1
+      return { kind: "applied", organizationRevision: 1, replayed: false }
+    }, true),
+  })
+  const restoreAs = (
+    capabilities: CompanyActorValue["capabilities"],
+    permissions: CompanyActorValue["permissions"],
+  ) =>
+    command.execute({
+      actor: CompanyActorValue.restore({
+        accountId: "76e2eea1-f607-4020-90cf-7433ebf4d242",
+        employeeId: null,
+        organizationIds: [CompanyOrganizationIdValue.DEFAULT],
+        capabilities,
+        permissions,
+      }),
+      commandId: "command:restore",
+      expectedRevision: 2,
+      reason: "取り消しを戻す",
+      recordedAt: 1,
+      resources: [
+        {
+          organizationId: CompanyOrganizationIdValue.DEFAULT,
+          type: "person",
+          id: "person:one",
+          revision: 3,
+          state: "active",
+          effectiveFrom: CalendarDateValue.restore("2026-01-01"),
+          effectiveTo: null,
+          attributes: { officialName: "職員" },
+        },
+      ],
+    })
+
+  expect(await restoreAs(["company:workforce:update"], [])).toEqual({ kind: "forbidden" })
+  expect(writeAttempts).toBe(0)
+  expect(await restoreAs(["company:write"], ["employee:write"])).toMatchObject({ kind: "applied" })
   expect(writeAttempts).toBe(1)
 })
 

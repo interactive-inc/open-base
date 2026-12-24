@@ -42,6 +42,7 @@ function createRepository() {
     writes.push(change)
     return applied
   }
+  store.restoresVoided = async () => false
   return { writes, store }
 }
 

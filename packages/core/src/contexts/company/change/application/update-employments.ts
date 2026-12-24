@@ -53,6 +53,14 @@ export class UpdateEmployments {
     }
 
     try {
+      // 取り消した記録を有効に戻すと人や従業員が増えるので、登録と同じ権限を求める。
+      if (
+        !props.actor.canChangeWorkforce("create") &&
+        (await this.deps.companyChangeRepository.restoresVoided(aggregate))
+      ) {
+        return { kind: "forbidden" }
+      }
+
       return await this.deps.companyChangeRepository.save(aggregate)
     } catch (cause) {
       return { kind: "unavailable", cause }
