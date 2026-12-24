@@ -500,24 +500,25 @@ describe("canonical Company API", () => {
     expect(serializedResources).toContain('"type":"position"')
   })
 
-  test("company:writeだけのactorは従業員系のPeople POSTを従来どおり実行できる", async () => {
+  test("人の登録はcompany:writeだけのactorに断り、employee:writeも持つactorに許す", async () => {
     const database = await createUnregisteredCompanyDatabase()
-    const client = createClient(
-      database,
-      CompanyActorValue.restore({
-        accountId: actor.accountId,
-        employeeId: actor.employeeId,
-        organizationIds: actor.organizationIds,
-        capabilities: ["company:write"],
-      }),
-    )
+    const register = (permissions: CompanyActorValue["permissions"]) =>
+      createClient(
+        database,
+        CompanyActorValue.restore({
+          accountId: actor.accountId,
+          employeeId: actor.employeeId,
+          organizationIds: actor.organizationIds,
+          capabilities: ["company:write"],
+          permissions,
+        }),
+      ).company.people.$post({
+        header: writeHeaders("command:employee-write", 0),
+        json: { reason: "employee write", resources: [person] },
+      })
 
-    const response = await client.company.people.$post({
-      header: writeHeaders("command:employee-write", 0),
-      json: { reason: "employee write", resources: [person] },
-    })
-
-    expect(response.status).toBe(201)
+    expect(Number((await register([])).status)).toBe(403)
+    expect((await register(["employee:write"])).status).toBe(201)
   })
 
   test("同じidempotency keyの別commandを409へ閉じる", async () => {

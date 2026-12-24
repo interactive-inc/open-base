@@ -92,8 +92,16 @@ export class CompanyActorValue {
     return this.capabilities.includes("company:admin") || this.capabilities.includes(capability)
   }
 
-  canUpdateWorkforce(): boolean {
-    return this.hasCapability("company:write") || this.hasCapability("company:workforce:update")
+  /**
+   * 人、従業員、雇用を変えられるか。登録と取消には、会社の変更の資格と人事発令の確定の権限の両方が要る。
+   * 組織の管理だけを任された人に、従業員を増やしたり消したりさせないため。更新は従業員の編集の資格だけでもできる。
+   */
+  canChangeWorkforce(action: "create" | "update" | "delete"): boolean {
+    if (action === "update" && this.hasCapability("company:workforce:update")) {
+      return true
+    }
+
+    return this.hasCapability("company:write") && this.hasPermission("employee:write")
   }
 
   hasPermission(permission: CompanyPermissionKey): boolean {

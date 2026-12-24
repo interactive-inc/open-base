@@ -2,6 +2,5 @@
 export type EmploymentActor = Readonly<{
   accountId: string
   canAccessOrganization: (organizationId: string) => boolean
-  canUpdateWorkforce: () => boolean
-  hasCapability: (capability: "company:write") => boolean
+  canChangeWorkforce: (action: "create" | "update" | "delete") => boolean
 }>

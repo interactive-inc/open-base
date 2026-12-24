@@ -142,6 +142,29 @@ describe("toCompanyActorGrants", () => {
   })
 })
 
+describe("組織の管理と従業員の編集を持つ主体", () => {
+  test("両方の資格を持ち、従業員を更新できるが登録と取消はできない", () => {
+    const granted = ["org:manage", "employee:update"]
+
+    expect(toCompanyActorGrants((permission) => granted.includes(permission))).toEqual({
+      capabilities: ["company:read", "company:write", "company:workforce:update"],
+      permissions: ["org:read", "org:write", "master:org:write", "employee:write:basic"],
+    })
+    expect(toActor(granted).canChangeWorkforce("create")).toBe(false)
+    expect(toActor(granted).canChangeWorkforce("update")).toBe(true)
+    expect(toActor(granted).canChangeWorkforce("delete")).toBe(false)
+  })
+
+  test("組織の管理だけでは従業員を更新できず、人事発令の確定を足すと登録も取消もできる", () => {
+    for (const action of ["create", "update", "delete"] as const) {
+      expect(toActor(["org:manage"]).canChangeWorkforce(action)).toBe(false)
+      expect(toActor(["org:manage", "employee:lifecycle:apply"]).canChangeWorkforce(action)).toBe(
+        true,
+      )
+    }
+  })
+})
+
 describe("業務管理者相当のCompany Actor", () => {
   const actor = toActor(managerPermissions)
 

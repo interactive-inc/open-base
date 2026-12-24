@@ -24,7 +24,9 @@ export function toCompanyActorGrants(
   }
   if (isAdmin || managesOrganization) {
     capabilities.push("company:write")
-  } else if (hasPermission("employee:update")) {
+  }
+  // 組織の管理だけでは従業員を更新できないため、組織の管理も持つ人から従業員の編集の資格を落とさない。
+  if (hasPermission("employee:update")) {
     capabilities.push("company:workforce:update")
   }
   if (isAdmin) {

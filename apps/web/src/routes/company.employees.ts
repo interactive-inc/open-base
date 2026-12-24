@@ -150,7 +150,7 @@ export const GET = companyFactory.createHandlers(
   },
 )
 
-// @authorization service
+// @authorization service - 登録と取消はorg:manageとemployee:lifecycle:applyの両方、更新はemployee:updateだけでも通す
 export const POST = companyFactory.createHandlers(
   zValidator(
     "header",

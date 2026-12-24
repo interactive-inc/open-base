@@ -288,16 +288,15 @@ describe("/company/officers", () => {
     const f = await setup()
     expect((await f.send({ reason: "Appointed", resources: [officer()] })).status).toBe(201)
     const voided = { ...person("person:outside"), revision: 2, state: "void" }
-    const result = await f.send(
-      { reason: "Remove", resources: [voided] },
-      { path: "/company/people" },
-    )
-    expect(result.status).toBe(422)
+    const remove = () =>
+      f.send(
+        { reason: "Remove", resources: [voided] },
+        { path: "/company/people", actor: actorWith(["employee:write"]) },
+      )
+    expect((await remove()).status).toBe(422)
     const term = officer({ revision: 2, state: "void" })
     expect((await f.send({ reason: "Registered by mistake", resources: [term] })).status).toBe(201)
-    expect(
-      (await f.send({ reason: "Remove", resources: [voided] }, { path: "/company/people" })).status,
-    ).toBe(201)
+    expect((await remove()).status).toBe(201)
   })
 
   test("lets resolution read outside officers and an audit corporation on a date", async () => {

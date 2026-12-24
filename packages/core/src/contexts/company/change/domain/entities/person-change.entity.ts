@@ -47,10 +47,7 @@ export class PersonChangeEntity {
   ) {
     const organizationId = change.resources[0]?.organizationId ?? ""
 
-    if (
-      !actor.canAccessOrganization(organizationId) ||
-      !(action === "update" ? actor.canUpdateWorkforce() : actor.hasCapability("company:write"))
-    ) {
+    if (!actor.canAccessOrganization(organizationId) || !actor.canChangeWorkforce(action)) {
       return new CompanyForbiddenError()
     }
 

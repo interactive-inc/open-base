@@ -111,7 +111,7 @@ export const GET = companyFactory.createHandlers(
 )
 
 /** 確認済みの原資料から雇用開始日を訂正し、後続の在籍履歴を保全する。 */
-// @authorization service
+// @authorization service - employee:update、またはorg:manageとemployee:lifecycle:applyの両方で訂正する
 export const POST = companyFactory.createHandlers(
   zValidator(
     "header",
@@ -160,7 +160,7 @@ export const POST = companyFactory.createHandlers(
     }
     if (
       !actor.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) ||
-      !actor.canUpdateWorkforce()
+      !actor.canChangeWorkforce("update")
     ) {
       throw new CompanyAccessDeniedError()
     }

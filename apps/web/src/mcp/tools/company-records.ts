@@ -86,6 +86,10 @@ const commandHeaders = {
 }
 const saveNote = `Each resource is a full revision with camelCase attributes; read the current version first and send the next revision. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`
 
+/** 人、従業員、雇用を変えるときに要る権限。断られた理由を利用者へ伝えられるように示す。 */
+const workforceNote =
+  "Creating or voiding a person, employee or employment requires org:manage and employee:lifecycle:apply; revising one also accepts employee:update alone."
+
 /** Company正本の一覧と、版を前提にした保存を一組で登録する。 */
 function registerCompanyResource<const Types extends readonly [string, ...string[]]>(
   server: McpServer,
@@ -96,6 +100,7 @@ function registerCompanyResource<const Types extends readonly [string, ...string
     types: Types
     query?: z.ZodRawShape
     attributes: string
+    note?: string
     body?: z.ZodRawShape
   },
 ) {
@@ -112,7 +117,7 @@ function registerCompanyResource<const Types extends readonly [string, ...string
   })
   registerApiTool(server, {
     name: `${props.name}_save`,
-    description: `Create, revise or void ${props.label}. Resource types: ${props.types.join(", ")}. Attributes: ${props.attributes}. ${saveNote}`,
+    description: `Create, revise or void ${props.label}. Resource types: ${props.types.join(", ")}. Attributes: ${props.attributes}. ${props.note === undefined ? "" : `${props.note} `}${saveNote}`,
     annotations: toolAnnotations.write,
     input: {
       ...commandHeaders,
@@ -139,6 +144,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     label: "Company employees",
     types: ["employee"],
     attributes: "personId, employeeCode (nullable, optional)",
+    note: workforceNote,
   })
   registerCompanyResource(server, {
     name: "company_people",
@@ -146,6 +152,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     label: "Company people",
     types: ["person"],
     attributes: "officialName, email (nullable, optional), phone (nullable, optional)",
+    note: workforceNote,
   })
   registerCompanyResource(server, {
     name: "company_employments",
@@ -161,6 +168,7 @@ export function registerCompanyRecordTools(server: McpServer) {
     },
     attributes:
       "employeeId, status (ACTIVE|ON_LEAVE|TERMINATED), employmentType (FULL_TIME|PART_TIME), contractTerm ({kind:FIXED_TERM,startsOn,endsBefore}|{kind:INDEFINITE,startsOn}|null, optional), employerLegalEntityId (nullable, optional), officialName (optional)",
+    note: workforceNote,
   })
   registerCompanyResource(server, {
     name: "company_profile",
@@ -240,7 +248,7 @@ export function registerCompanyRecordTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "organization_changes_create",
-    description: `Record one atomic Company organization change across resource types (${organizationChangeTypes.join(", ")}), with optional evidence and revision corrections. ${saveNote}`,
+    description: `Record one atomic Company organization change across resource types (${organizationChangeTypes.join(", ")}), with optional evidence and revision corrections. ${workforceNote} ${saveNote}`,
     annotations: toolAnnotations.write,
     input: {
       ...commandHeaders,
@@ -276,7 +284,7 @@ export function registerCompanyRecordTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "employment_start_corrections_create",
-    description: `Correct the start date of an employment revision with evidence. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
+    description: `Correct the start date of an employment revision with evidence. Requires employee:update, or org:manage with employee:lifecycle:apply. ${intentNote} Reuse idempotency_key when retrying; after a conflict read again.`,
     annotations: toolAnnotations.write,
     input: {
       ...commandHeaders,

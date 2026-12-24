@@ -4,12 +4,12 @@ import { EmploymentChangeEntity } from "@open-base/core/company/change/domain/en
 import type { CompanyChangeRepository } from "@open-base/core/company/change/infrastructure/repositories/company-change.repository"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { EmploymentActor } from "@open-base/core/company/employment/domain/values/employment-actor.value"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 
 const actor: EmploymentActor = {
   accountId: "actor",
   canAccessOrganization: (id) => id === "org",
-  canUpdateWorkforce: () => true,
-  hasCapability: () => false,
+  canChangeWorkforce: (action) => action === "update",
 }
 const employment = {
   organizationId: "org",
@@ -63,4 +63,44 @@ test("保存は検証済みの雇用変更だけを受け取り、依頼者は�
   // @ts-expect-error JSON から作った同じ形の値は業務モデルとして保存できない。
   const saved: Parameters<CompanyChangeRepository["save"]>[0] = imitation
   expect(saved).not.toBeInstanceOf(EmploymentChangeEntity)
+})
+
+test("雇用の登録と取消は会社の変更と人事発令の確定の両方、更新は従業員の編集だけでも通る", () => {
+  const plan = (
+    action: "create" | "update" | "delete",
+    capabilities: CompanyActorValue["capabilities"],
+    permissions: CompanyActorValue["permissions"],
+  ) =>
+    EmploymentChangeEntity.plan(
+      action,
+      CompanyActorValue.restore({
+        accountId: "actor",
+        employeeId: null,
+        organizationIds: ["org"],
+        capabilities,
+        permissions,
+      }),
+      {
+        ...change,
+        resources: [
+          {
+            ...employment,
+            revision: action === "create" ? 1 : 2,
+            state: action === "delete" ? "void" : "active",
+          },
+        ],
+      },
+    )
+
+  for (const action of ["create", "update", "delete"] as const) {
+    expect(plan(action, ["company:write"], [])).toBeInstanceOf(CompanyForbiddenError)
+    expect(plan(action, ["company:write"], ["employee:write"])).toBeInstanceOf(
+      EmploymentChangeEntity,
+    )
+    expect(plan(action, ["company:admin"], [])).toBeInstanceOf(EmploymentChangeEntity)
+  }
+
+  expect(plan("create", ["company:workforce:update"], [])).toBeInstanceOf(CompanyForbiddenError)
+  expect(plan("update", ["company:workforce:update"], [])).toBeInstanceOf(EmploymentChangeEntity)
+  expect(plan("delete", ["company:workforce:update"], [])).toBeInstanceOf(CompanyForbiddenError)
 })

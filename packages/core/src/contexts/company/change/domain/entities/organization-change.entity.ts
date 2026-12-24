@@ -118,7 +118,8 @@ export class OrganizationChangeEntity {
 
     if (
       !actor.canAccessOrganization(organizationId) ||
-      (!targets.canBeAppliedBy(actor) && !(basicWorkforceUpdateOnly && actor.canUpdateWorkforce()))
+      (!targets.canBeAppliedBy(actor) &&
+        !(basicWorkforceUpdateOnly && actor.canChangeWorkforce("update")))
     ) {
       return new CompanyForbiddenError()
     }
