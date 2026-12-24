@@ -97,7 +97,7 @@ test("雇用の登録と取消は会社の変更と人事発令の確定の両�
     expect(plan(action, ["company:write"], ["employee:write"])).toBeInstanceOf(
       EmploymentChangeEntity,
     )
-    expect(plan(action, ["company:admin"], [])).toBeInstanceOf(EmploymentChangeEntity)
+    expect(plan(action, ["company:admin"], [])).toBeInstanceOf(CompanyForbiddenError)
   }
 
   expect(plan("create", ["company:workforce:update"], [])).toBeInstanceOf(CompanyForbiddenError)

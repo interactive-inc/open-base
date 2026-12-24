@@ -90,10 +90,12 @@ describe("定義を書き込む権限", () => {
     ).toBe(true)
   })
 
-  test("管理者はすべての定義を書き込める", () => {
+  test("会社を初期化する資格だけでは、どの定義も書き込めない", () => {
     const admin = actor(["company:admin"], [])
 
-    expect(canWrite(admin, [...organizationDefinitionTypes, "grade", "position"])).toBe(true)
+    for (const type of [...organizationDefinitionTypes, "grade", "position"] as const) {
+      expect(canWrite(admin, [type])).toBe(false)
+    }
   })
 
   test("種別が空、または定義でない種別は拒否する", () => {

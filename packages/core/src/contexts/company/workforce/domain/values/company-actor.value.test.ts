@@ -1,5 +1,6 @@
 import { InvalidCompanyActorError } from "@open-base/core/company/workforce/domain/errors"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { describe, expect, test } from "vitest"
 
 function allowedWorkforceActions(actor: CompanyActorValue) {
@@ -26,7 +27,7 @@ describe("CompanyActorValue", () => {
     expect(Object.isFrozen(actor.organizationIds)).toBe(true)
   })
 
-  test("company administrator satisfies every Company capability", () => {
+  test("the capability to initialize the company does not stand in for the others", () => {
     const actor = CompanyActorValue.restore({
       accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
       employeeId: null,
@@ -35,9 +36,12 @@ describe("CompanyActorValue", () => {
     })
 
     expect(actor.canAccessOrganization("01900060-0000-7000-8000-974d7bba80bb")).toBe(true)
-    expect(actor.hasCapability("company:read")).toBe(true)
-    expect(actor.hasCapability("company:write")).toBe(true)
-    expect(allowedWorkforceActions(actor)).toEqual(["create", "update", "delete"])
+    expect(actor.hasCapability("company:admin")).toBe(true)
+    expect(actor.hasCapability("company:read")).toBe(false)
+    expect(actor.hasCapability("company:write")).toBe(false)
+    expect(COMPANY_PERMISSION_KEYS.filter((key) => actor.hasPermission(key))).toEqual([])
+    expect(allowedWorkforceActions(actor)).toEqual([])
+    expect(actor.canReadResource("employee")).toBe(false)
   })
 
   test("workforce update does not imply broad Company write", () => {

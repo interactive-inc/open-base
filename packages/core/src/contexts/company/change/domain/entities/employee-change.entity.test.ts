@@ -43,7 +43,7 @@ test("従業員の登録と取消は会社の変更と人事発令の確定の�
   for (const action of ["create", "update", "delete"] as const) {
     expect(plan(action, ["company:write"], [])).toBeInstanceOf(CompanyForbiddenError)
     expect(plan(action, ["company:write"], ["employee:write"])).toBeInstanceOf(EmployeeChangeEntity)
-    expect(plan(action, ["company:admin"], [])).toBeInstanceOf(EmployeeChangeEntity)
+    expect(plan(action, ["company:admin"], [])).toBeInstanceOf(CompanyForbiddenError)
   }
 
   expect(plan("create", ["company:workforce:update"], [])).toBeInstanceOf(CompanyForbiddenError)

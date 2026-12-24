@@ -86,8 +86,9 @@ export class CompanyActorValue {
     return this.organizationIds.includes(organizationId) || this.organizationIds.includes("*")
   }
 
+  /** 資格は一つずつ確かめる。会社を初期化する資格（company:admin）も、ほかの資格の代わりにしない。 */
   hasCapability(capability: CompanyCapability): boolean {
-    return this.capabilities.includes("company:admin") || this.capabilities.includes(capability)
+    return this.capabilities.includes(capability)
   }
 
   /**
@@ -103,7 +104,7 @@ export class CompanyActorValue {
   }
 
   hasPermission(permission: CompanyPermissionKey): boolean {
-    return this.hasCapability("company:admin") || this.permissions.includes(permission)
+    return this.permissions.includes(permission)
   }
 
   /** 資源の公開属性と履歴・変更理由を読む、会社共通の閲覧資格。 */

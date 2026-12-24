@@ -10,56 +10,57 @@ type CompanyActorGrants = Readonly<{
  * System permissionをCompanyの資格へ写像する。
  * 従業員の登録・更新権限から会社全体の変更資格（company:write）や
  * 人事発令の確定権限（employee:write）を導出しない。
+ * 資格は対応する権限からだけ作る。管理者の権限（system:admin）は会社を初期化する資格だけになり、
+ * ほかの資格の代わりにしない。
  */
 export function toCompanyActorGrants(
   hasPermission: (permission: string) => boolean,
 ): CompanyActorGrants {
-  const isAdmin = hasPermission("system:admin")
   const managesOrganization = hasPermission("org:manage")
   const capabilities: CompanyActorValue["capabilities"][number][] = []
   const permissions: CompanyPermissionKey[] = []
 
-  if (isAdmin || hasPermission("employee:read") || managesOrganization) {
+  if (hasPermission("employee:read") || managesOrganization) {
     capabilities.push("company:read")
   }
-  if (isAdmin || managesOrganization) {
+  if (managesOrganization) {
     capabilities.push("company:write")
   }
   // 組織の管理だけでは従業員を更新できないため、組織の管理も持つ人から従業員の編集の資格を落とさない。
   if (hasPermission("employee:update")) {
     capabilities.push("company:workforce:update")
   }
-  if (isAdmin) {
+  if (hasPermission("system:admin")) {
     capabilities.push("company:admin")
   }
 
-  if (isAdmin || managesOrganization) {
+  if (managesOrganization) {
     permissions.push("org:read", "org:write", "master:org:write")
   } else if (hasPermission("employee:read")) {
     permissions.push("org:read")
   }
-  if (isAdmin || hasPermission("employee:read")) {
+  if (hasPermission("employee:read")) {
     permissions.push("employee:read")
   }
-  if (isAdmin || hasPermission("employee:attributes:read")) {
+  if (hasPermission("employee:attributes:read")) {
     permissions.push("employee:attributes:read")
   }
   // employee:writeは人事発令の確定（employee:lifecycle:apply）として扱われる。
-  if (isAdmin || hasPermission("employee:lifecycle:apply")) {
+  if (hasPermission("employee:lifecycle:apply")) {
     permissions.push("employee:write")
   }
-  if (isAdmin || hasPermission("employee:update")) {
+  if (hasPermission("employee:update")) {
     permissions.push("employee:write:basic")
   }
-  if (isAdmin || hasPermission("employee_event:manage")) {
+  if (hasPermission("employee_event:manage")) {
     permissions.push("employee:write:attributes")
   }
   // アカウントと従業員の紐付けはアカウント管理の資格として扱い、組織管理からは導出しない。
-  if (isAdmin || hasPermission("account:manage")) {
+  if (hasPermission("account:manage")) {
     permissions.push("account_link:write")
   }
   // 役員等の任期は登記する事項のため、組織管理や従業員の編集から導かず、専用の権限だけで開く。
-  if (isAdmin || hasPermission("officer:manage")) {
+  if (hasPermission("officer:manage")) {
     permissions.push("officer:write")
   }
   if (hasPermission("grade:manage")) {

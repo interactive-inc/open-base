@@ -131,18 +131,16 @@ describe("OrganizationChangeValue.canBeAppliedBy", () => {
     ).toBe(true)
   })
 
-  test("種別が無い変更は拒否し、company:adminは全写像種別を変更できる", () => {
-    const admin = actor(["company:admin"], [])
-    expect(new OrganizationChangeValue({ resourceTypes: [] }).canBeAppliedBy(admin)).toBe(false)
+  test("種別が無い変更と、会社を初期化する資格だけでの変更は拒否する", () => {
+    expect(
+      new OrganizationChangeValue({ resourceTypes: [] }).canBeAppliedBy(
+        actor(["company:write"], allPermissions),
+      ),
+    ).toBe(false)
     expect(
       new OrganizationChangeValue({
         resourceTypes: expectedPermissions.map(([type]) => type),
-      }).canBeAppliedBy(admin),
-    ).toBe(true)
-    expect(
-      new OrganizationChangeValue({ resourceTypes: ["account-employee-link"] }).canBeAppliedBy(
-        admin,
-      ),
+      }).canBeAppliedBy(actor(["company:admin"], [])),
     ).toBe(false)
   })
 })

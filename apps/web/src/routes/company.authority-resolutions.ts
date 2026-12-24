@@ -91,8 +91,7 @@ export const POST = companyFactory.createHandlers(
     const organizationId = context.req.valid("header")["x-company-organization-id"]
     if (
       (!actor.organizationIds.includes(organizationId) && !actor.organizationIds.includes("*")) ||
-      (!actor.capabilities.includes("company:admin") &&
-        !actor.capabilities.includes("company:read"))
+      !actor.hasCapability("company:read")
     ) {
       throw new CompanyAccessDeniedError()
     }

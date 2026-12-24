@@ -77,6 +77,13 @@ export const API_COMPOSITION_PERMISSION_ENTRIES = [
     reason: "Companyが所有し、lock対象のcontextへ追加できない",
   },
   {
+    key: "employee:attributes:read",
+    category: "employee",
+    featureKey: null,
+    description: "従業員の等級の履歴と、確定した人事発令を閲覧する",
+    reason: "Companyが所有し、lock対象のcontextへ追加できない",
+  },
+  {
     key: "employee:create",
     category: "employee",
     featureKey: null,

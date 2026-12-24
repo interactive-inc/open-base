@@ -109,14 +109,11 @@ describe("toCompanyActorGrants", () => {
     expect(grants).toEqual({ capabilities: [], permissions: [] })
   })
 
-  test("アカウント管理権限と管理者だけがaccount_link:writeになる", () => {
+  test("アカウント管理権限だけがaccount_link:writeになる", () => {
     expect(toCompanyActorGrants((permission) => permission === "account:manage")).toEqual({
       capabilities: [],
       permissions: ["account_link:write"],
     })
-    expect(
-      toCompanyActorGrants((permission) => permission === "system:admin").permissions,
-    ).toContain("account_link:write")
     expect(
       toCompanyActorGrants((permission) => organizationManagerPermissions.includes(permission))
         .permissions,
@@ -133,10 +130,14 @@ describe("toCompanyActorGrants", () => {
     expect(grants.capabilities).toEqual([])
   })
 
-  test("管理者と組織管理者は会社全体の変更資格を持つ", () => {
-    expect(toCompanyActorGrants((permission) => permission === "system:admin")).toMatchObject({
-      capabilities: ["company:read", "company:write", "company:admin"],
+  test("管理者の権限は会社を初期化する資格だけになる", () => {
+    expect(toCompanyActorGrants((permission) => permission === "system:admin")).toEqual({
+      capabilities: ["company:admin"],
+      permissions: [],
     })
+  })
+
+  test("組織管理者は会社全体の変更資格を持つ", () => {
     expect(
       toCompanyActorGrants((permission) => organizationManagerPermissions.includes(permission)),
     ).toMatchObject({ capabilities: ["company:read", "company:write"] })
@@ -217,27 +218,40 @@ describe("業務管理者相当のCompany Actor", () => {
 })
 
 describe("管理者と組織管理者のCompany Actor", () => {
-  for (const [label, granted] of [
-    ["管理者", ["system:admin"]],
-    ["組織とアカウントの管理者", [...organizationManagerPermissions, "account:manage"]],
-  ] as const) {
-    test(`${label}は組織変更と紐付けを書き込み、発令を確定できる`, async () => {
-      const actor = toActor(granted)
-      const repository = createRepository()
+  test("組織とアカウントの管理者は組織変更と紐付けを書き込み、発令を確定できる", async () => {
+    const actor = toActor([...organizationManagerPermissions, "account:manage"])
+    const repository = createRepository()
 
-      expect(
-        await new ApplyOrganizationChange(unitContext, {
-          companyChangeRepository: repository.store,
-        }).execute({ ...organizationUnitChange, actor }),
-      ).toMatchObject({ kind: "applied" })
-      expect(
-        await new CreateAccountEmployeeLinks(unitContext, {
-          companyChangeRepository: repository.store,
-        }).execute({ ...accountLinkChange, actor }),
-      ).toMatchObject({ kind: "applied" })
-      expect(toCompanyPersonnelSession(actor)?.hasPermission("employee:lifecycle:apply")).toBe(true)
-    })
-  }
+    expect(
+      await new ApplyOrganizationChange(unitContext, {
+        companyChangeRepository: repository.store,
+      }).execute({ ...organizationUnitChange, actor }),
+    ).toMatchObject({ kind: "applied" })
+    expect(
+      await new CreateAccountEmployeeLinks(unitContext, {
+        companyChangeRepository: repository.store,
+      }).execute({ ...accountLinkChange, actor }),
+    ).toMatchObject({ kind: "applied" })
+    expect(toCompanyPersonnelSession(actor)?.hasPermission("employee:lifecycle:apply")).toBe(true)
+  })
+
+  test("管理者の権限だけでは組織変更も紐付けも発令も確定できない", async () => {
+    const actor = toActor(["system:admin"])
+    const repository = createRepository()
+
+    expect(
+      await new ApplyOrganizationChange(unitContext, {
+        companyChangeRepository: repository.store,
+      }).execute({ ...organizationUnitChange, actor }),
+    ).toEqual({ kind: "forbidden" })
+    expect(
+      await new CreateAccountEmployeeLinks(unitContext, {
+        companyChangeRepository: repository.store,
+      }).execute({ ...accountLinkChange, actor }),
+    ).toEqual({ kind: "forbidden" })
+    expect(toCompanyPersonnelSession(actor)?.hasPermission("employee:lifecycle:apply")).toBe(false)
+    expect(repository.writes).toHaveLength(0)
+  })
 
   test("アカウント管理権限の無い組織管理者は組織変更できるが紐付けを書き込めない", async () => {
     const actor = toActor(organizationManagerPermissions)

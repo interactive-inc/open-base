@@ -116,8 +116,7 @@ export const GET = companyFactory.createHandlers(
     if (
       (!actor.organizationIds.includes(query.organizationId) &&
         !actor.organizationIds.includes("*")) ||
-      (!actor.capabilities.includes("company:admin") &&
-        !actor.capabilities.includes("company:read"))
+      !actor.hasCapability("company:read")
     ) {
       throw new CompanyAccessDeniedError()
     }

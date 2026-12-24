@@ -175,7 +175,7 @@ describe("人、従業員、雇用を変える権限", () => {
       updateOnly,
       201,
     ],
-    ["管理者", { permissions: ["system:admin"] }, all, 201],
+    ["管理者の権限だけ", { permissions: ["system:admin"] }, none, 403],
     ["用意している人事管理者のロール", { permissions: [], roleKey: "company:hr" }, all, 201],
     [
       "用意している業務管理者のロール",
