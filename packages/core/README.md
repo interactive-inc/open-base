@@ -85,10 +85,53 @@ wranglerはDBごとに一つの `migrations_dir` しか読まない。アプリ�
 
 ### ソースを写して使う
 
-npmに公開する前でも、このディレクトリを丸ごと利用側のpnpm workspaceへ写せば使える。workspaceの中では exports が `src` を指すため、ビルドは要らない。
+npmに公開する前でも、使うcontextだけを利用側のリポジトリへ写せば使える。写す範囲は `src` の中のcontextと、そこからimportで届くファイルで、HTTP、MCP、画面、認証の組み立ては含まない。どの入口を持つかは利用側が決める。判断は `.docs/decisions/023-share-contexts-by-copy.md` に書く。
 
-- このディレクトリを `node_modules` と `dist` を除いて利用側の `packages/` などへ写し、`pnpm-workspace.yaml` に加える。更新するときは同じ場所へ丸ごと上書きし、利用側でこのディレクトリの中を直接編集しない。
-- 利用側の `package.json` に `"@open-base/core": "workspace:*"` と、peerDependenciesの `drizzle-orm` と `zod` を足す。
-- coreの表は利用側の既存の表と同じ名前を持つことがあるため、既存のDBには適用せず、coreのための別のD1を割り当てる。その `migrations_dir` に写したディレクトリの `migrations` を指定する。
-- coreはTypeScriptの `strict` と `noUncheckedIndexedAccess` で型検査を通す。利用側の型検査がcoreのソースも読むため、利用側がこれらの設定を使っていても通る。
-- 写したディレクトリは利用側の整形と静的検査の対象から外す。整形の道具の版が違うと、書式だけの差分が出る。
+```sh
+pnpm run copy:contexts --out ../app/packages/open-base contexts/system/notification lib/database/create-context.ts
+```
+
+- リポジトリのルートで実行する。`--out` に利用側のpackageの場所を渡し、その後に写す入口を `packages/core/src` からの経路で並べる。入口はcontext、その中のフォルダ、一つのファイルのどれでもよい。
+- `<出力先>/src` に、元と同じ構造と中身で写す。`<出力先>/manifest.json` に、package名、版、入口、写した全ファイルの経路と中身のSHA-256を書く。
+- 並べた入口が写しの全部になる。前に写して今回は要らないファイルは、manifestを見て消す。入口を省くと、前と同じ入口で写し直す。
+- 写した先で中身が変わったファイルがあると、名前を挙げ、何も書かずに止まる。manifestに載っていないファイルには触らない。
+
+`package.json` と `tsconfig.json` は利用側が持つ。`name` を `@open-base/core` にし、`exports` には、このpackageの `package.json` から写した分類と `lib`、`database` の行だけを書く。写しの中のimportはそのまま解決する。依存には `drizzle-orm` と `zod` を、写したファイルが使うときは `jose` も、このpackageの `package.json` に合う版で入れる。
+
+```json
+{
+  "name": "@open-base/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./system/*": "./src/contexts/system/*.ts",
+    "./lib/*": "./src/lib/*.ts",
+    "./database/*": "./src/database/*.ts"
+  }
+}
+```
+
+写しは次の決まりで保つ。
+
+- 写したファイルを利用側で編集しない。利用側の試験で `src` をmanifestと照らし、中身の変更、足したファイル、消したファイルを見つける。
+- 直したい所は、先にこのリポジトリを直してから写し直す。利用側だけの振る舞いは、写しの外に書く。
+- 利用側にある良い作りは、製品の名前と決まりを除いた汎用の形で、先にこのリポジトリに入れてから写す。
+- 試験とREADMEは写さない。写しの中身は元と同じなので、中身の試験はこのリポジトリで済んでいる。利用側で変わるのは、D1の表、依存の版、入口からのつなぎ方で、利用側の試験で確かめる。
+- 写しは利用側の整形と静的検査の対象から外す。整形の道具の版が違うと、書式だけの差分が出る。
+- TypeScriptの `strict` と `noUncheckedIndexedAccess` で型検査を通す。`lib` は `ES2023` 以上にする。`noUnusedLocals` では、使わない `c` を受け取るクラスが誤りになる。この設定を使う利用側は、写しだけを別の `tsconfig.json` で検査し、そこから作った型定義を読む。
+
+### 既存のD1に必要な表だけを足す
+
+coreのmigrationの履歴は、稼働中の別製品のDBに流さない。履歴には使わない業務の表と、途中で作り直した表が混じる。代わりに、使う表の最終の形だけを取り出し、利用側のmigrationの一本として当てる。
+
+```sh
+pnpm run copy:tables --out ../app/migrations/0012_notification.sql \
+  system_notification_messages system_notification_deliveries system_notification_resource_scopes \
+  --existing system_accounts
+```
+
+- 写したcontextのSQLと表の定義に出る表の名前を並べる。その表、表に付く索引とtrigger、その表を読むviewを、全てのmigrationを流した最終の形で書く。文は `--> statement-breakpoint` で区切る。`--out` のファイルが既にあれば書かずに止まる。
+- 外部キー、trigger、viewが指すほかの表が足りないと、つながる先まで全て挙げて止まる。一緒に渡すか、前に足した表なら `--existing` で渡す。`--existing` の表はSQLに含まない。同じ形の表が既にあるときだけ使う。
+- 当てる前に、名前の衝突を確かめる。SQLが作る表、索引、trigger、viewの名前を、利用側のD1の `sqlite_master` と照らす。同じ名前の違う表があれば足さない。
+- migrationが入れた行は含まない。行を持つ表を渡すと、コマンドがその名前を挙げる。ロールと権限の初めの行などは、利用側が決めて入れる。
+- 後でcoreの表が変わったら、同じ表を取り出し直して前のSQLと比べ、変わった列、索引、triggerだけを直すmigrationを利用側で書く。適用済みのSQLは書き換えない。

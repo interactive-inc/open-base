@@ -10,6 +10,8 @@
     "test:web": "pnpm --filter web run test",
     "test": "pnpm --dir apps/web run test:unit && pnpm --dir apps/web run test:d1 && pnpm --dir apps/web run test:acceptance && pnpm --dir apps/cli run test",
     "check": "pnpm --dir packages/core run check && pnpm --dir apps/web run check && pnpm --dir apps/cli run check && vp check",
+    "copy:contexts": "tsx scripts/web/copy-core-contexts.ts contexts",
+    "copy:tables": "tsx scripts/web/copy-core-contexts.ts tables",
     "format": "vp fmt",
     "lint": "vp lint"
   },
