@@ -9,7 +9,7 @@
 - 各所有者が自分のドメインを持つ。識別子、値、規則を公開するときも、別の所有者のEntityや保存の実装を公開する形に含めない。
 - 人、従業員、雇用、定義、会社の情報、アカウントとの対応、組織、役員等の任期の登録・更新・取消は `change` に置く。一つの会社版に複数の種類の記録が入り、全体の整合を確かめて保存するため、記録の種類ごとの所有者より後に置く。種類ごとの値、規則、照会は元の所有者に残す。
 - 会社台帳の変更は `change` のドメインで検証し、`CompanyChangeRepository.save` にその集約だけを渡す。保存する関数を渡したり、整合の検査を省いたりする経路を作らない。
-- 台帳の整合（参照先の期間、任期や主務の重なり、上下の輪、変えられない持ち主）は、`CompanyResourceJournal.prepare` の中で `CompanyChangeConsistencyValue` だけが確かめる。触れた記録とその周りだけを読み、新しくできた食い違いだけを断る。記録の種別を足すときは、求めるもの、与えるもの、占めるものを `CompanyResourceClaimsValue` に書く。データベースのtriggerに規則を書き足さない。判断は `.docs/decisions/026-check-company-changes-around-the-touched-records.md` に書く。
+- 台帳の整合（参照先の期間、任期や主務の重なり、上下の輪、変えられない持ち主）は、`CompanyResourceJournal.prepare` の中で `CompanyChangeConsistencyValue` だけが確かめる。触れた記録とその周りだけを読み、新しくできた食い違いだけを断る。記録の種別を足すときは、求めるもの、与えるもの、占めるもの、取り消しを止めるものを `CompanyResourceClaimsValue` に書く。データベースのtriggerに規則を書き足さない。判断は `.docs/decisions/026-check-company-changes-around-the-touched-records.md` に書く。
 
 ## 書き込みと参照
 

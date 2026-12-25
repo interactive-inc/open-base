@@ -53,6 +53,11 @@ export class CompanyChangeConsistencyValue {
       .flatMap((entry) => [
         ...entry.claims.rivals,
         ...entry.claims.requirements.map((requirement) => requirement.lookup),
+        ...entry.claims.held.map((held) => ({
+          type: held.type,
+          attribute: null,
+          values: [held.id],
+        })),
       ])
   }
 
@@ -68,6 +73,9 @@ export class CompanyChangeConsistencyValue {
   /** 縮めた記録や取り消した記録を指していて、置き去りになるかもしれない記録の探し方。 */
   get dependents(): ReadonlyArray<Lookup> {
     return [
+      ...this.change.resources
+        .filter((resource) => resource.state === "void")
+        .flatMap((resource) => CompanyResourceClaimsValue.holdersOf(resource.type, resource.id)),
       ...this.lost.flatMap((item) => CompanyResourceClaimsValue.dependentsOf(item.kind, item.id)),
       ...(this.lost.some((item) => item.kind === "assigned")
         ? [{ type: "authority-scope" as const, attribute: null, values: null }]
@@ -78,7 +86,11 @@ export class CompanyChangeConsistencyValue {
   /** 最初に見つかった食い違い。 */
   get violation(): CompanyResourceValidationError | null {
     return (
-      this.ownerViolation ?? this.referenceViolation ?? this.seatViolation ?? this.cycleViolation
+      this.ownerViolation ??
+      this.withdrawalViolation ??
+      this.referenceViolation ??
+      this.seatViolation ??
+      this.cycleViolation
     )
   }
 
@@ -151,6 +163,13 @@ export class CompanyChangeConsistencyValue {
           correction.revision === resource.revision,
       )
     )
+  }
+
+  /** 人物、従業員、雇用は、指す記録を先に取り消してから取り消す。取り消した後は、過去の期間でも指せない。 */
+  private get withdrawalViolation(): CompanyResourceValidationError | null {
+    return [...this.after.stranded].some((pair) => !this.before.stranded.has(pair))
+      ? new CompanyResourceValidationError("reference_not_covered")
+      : null
   }
 
   private get referenceViolation(): CompanyResourceValidationError | null {

@@ -138,6 +138,14 @@ const owners: Readonly<Partial<Record<ResourceType, ReadonlyArray<string>>>> = {
   officer: ["kind", "holderType", "personId"],
 }
 
+/** 取り消していない記録が指す間は取り消せない種別と、それを指す求め。ほかの種別は、期間が足りていればよい。 */
+const holders: Readonly<Partial<Record<Kind, ResourceType>>> = {
+  person: "person",
+  employee: "employee",
+  employed: "employee",
+  employment: "employment",
+}
+
 /**
  * 一つの版が、ほかの記録に何を求め、何を与え、何を占めるか。
  *
@@ -167,6 +175,13 @@ export class CompanyResourceClaimsValue {
     )
   }
 
+  /** この記録を取り消すと、置き去りになる記録の探し方。 */
+  static holdersOf(type: ResourceType, id: string): ReadonlyArray<Lookup> {
+    return Object.entries(holders).flatMap((entry) =>
+      entry[1] === type ? CompanyResourceClaimsValue.dependentsOf(entry[0] as Kind, id) : [],
+    )
+  }
+
   /** 必要とするものの一覧。 */
   get requirements(): ReadonlyArray<Requirement> {
     return (references[this.version.type] ?? []).flatMap((reference) => {
@@ -185,6 +200,17 @@ export class CompanyResourceClaimsValue {
               lookup: this.lookupOf(kind, id),
             },
           ]
+    })
+  }
+
+  /** この記録を取り消すまで、取り消せない記録。期間が終わっていても数える。 */
+  get held(): ReadonlyArray<Readonly<{ type: ResourceType; id: string }>> {
+    return (references[this.version.type] ?? []).flatMap((reference) => {
+      const id = this.version.readText(reference.attribute)
+      const kind = this.kindOf(reference)
+      const type = kind === null ? undefined : holders[kind]
+
+      return id === null || type === undefined ? [] : [{ type, id }]
     })
   }
 

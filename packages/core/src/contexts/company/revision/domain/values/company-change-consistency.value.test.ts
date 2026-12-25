@@ -206,6 +206,34 @@ test("上長と親の部署をたどって自分へ戻る変更を断る", () =>
   ).toBe("hierarchy_cycle")
 })
 
+test("人物、従業員、雇用は、指す記録が終わっていても先に取り消すまで取り消せない", () => {
+  const ended = assignment("assignment:a", employeeA, employmentA, { to: "2030-03-01" })
+  const relation = reporting("reporting:a", employeeA, employeeB, { to: "2030-03-01" })
+  const cancel = (item: CompanyResourceDraft): CompanyResourceDraft => ({
+    ...item,
+    revision: 2,
+    state: "void",
+  })
+  const closed = employment(employmentA, employeeA, { from: "2030-06-01" })
+  const early = employment(employmentA, employeeA, { from: "2029-01-01" })
+  const person = record("person", "person:a", { officialName: "Person A" }, { from: "2030-06-01" })
+
+  expect(refusal([...company, ended], [cancel(closed)])).toBe("reference_not_covered")
+  // 始まる前の日付で取り消しても、期間は残る。取り消した印だけが付くのを防ぐ。
+  expect(refusal([...company, ended], [cancel(early)])).toBe("reference_not_covered")
+  expect(refusal([...company, ended], [cancel(closed), cancel(ended)])).toBeNull()
+  expect(refusal([...company, relation, cancel(closed)], [cancel(person)])).toBe(
+    "reference_not_covered",
+  )
+
+  const withdrawn = [...company, cancel(closed)]
+
+  expect(refusal(withdrawn, [ended])).toBe("reference_not_covered")
+  expect(refusal([...withdrawn, ended], [cancel(ended)])).toBeNull()
+  // 前からある食い違いは、ほかの変更を止めない。
+  expect(refusal([...withdrawn, ended], [{ ...ended, revision: 2 }])).toBeNull()
+})
+
 test("所属に覆われていた上長の関係は、所属の外へ残せない", () => {
   const relation = reporting("reporting:a", employeeA, employeeB, { to: "2030-06-01" })
   const stored = [

@@ -21,6 +21,8 @@ type Requirement = CompanyResourceClaimsValue["requirements"][number]
 /** 台帳から切り出した記録の、ある時点の姿。版と訂正から有効な期間を組み立て、求めと与えを突き合わせる。 */
 export class CompanyLedgerSliceValue {
   readonly entries: ReadonlyArray<Entry>
+  /** 取り消していない記録と、それが指す取り消した記録の組。 */
+  readonly stranded: ReadonlySet<string>
   private readonly provided: ReadonlyMap<string, ReadonlyArray<HalfOpenPeriod>>
   private readonly parents: ReadonlyMap<string, ReadonlyArray<Entry>>
 
@@ -53,6 +55,36 @@ export class CompanyLedgerSliceValue {
         parents.set(child, [...(parents.get(child) ?? []), entry])
       }
     }
+
+    const heads = new Map<string, CompanyLedgerVersionValue>()
+
+    for (const version of props.versions.toSorted(
+      (left, right) => left.revision - right.revision,
+    )) {
+      heads.set(CompanyLedgerSliceValue.resourceOf(version), version)
+    }
+
+    this.stranded = new Set(
+      [...heads.values()]
+        .filter((head) => head.state === "active")
+        .flatMap((head) =>
+          new CompanyResourceClaimsValue({ version: head, scopeUnits }).held.flatMap((held) => {
+            const target = heads.get(CompanyLedgerSliceValue.resourceOf(held))
+
+            // 訂正のための取り消しは、その版だけを外す。記録は残るので、期間で確かめる。
+            return target === undefined ||
+              target.state === "active" ||
+              props.corrections.some(
+                (correction) =>
+                  correction.type === target.type &&
+                  correction.id === target.id &&
+                  correction.revision === target.revision,
+              )
+              ? []
+              : [JSON.stringify([head.type, head.id, target.type, target.id])]
+          }),
+        ),
+    )
 
     this.provided = provided
     this.parents = parents
