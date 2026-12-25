@@ -127,3 +127,56 @@ test("委任先がこのTaskの判断から除外されていれば、候補が�
     }),
   ).not.toBeNull()
 })
+
+test("対象で絞る一覧も、出した人か案件の状態の索引から読む", async () => {
+  const db = await createLocalD1Database()
+  const issued: string[] = []
+  const recording = new Proxy(db, {
+    get(target, property) {
+      return property === "prepare"
+        ? (query: string) => {
+            issued.push(query)
+            return target.prepare(query)
+          }
+        : Reflect.get(target, property)
+    },
+  })
+  const proposals = new SystemProposals(createContext(recording)).withVisibility({
+    visibleSubject: { context: "records", kind: "entry" },
+  })
+  const filters = {
+    creatorAccountIds: null,
+    actorAccountId: null,
+    statuses: null,
+    procedureKey: null,
+    createdFrom: null,
+    createdTo: null,
+    includeCancelled: false,
+    sort: "created_at_desc" as const,
+    limit: 20,
+    offset: 0,
+    at,
+  }
+
+  await proposals.list({ ...filters, creatorAccountIds: [delegateAccountId] })
+  await proposals.list({ ...filters, actorAccountId: delegateAccountId, statuses: ["pending"] })
+
+  const starts: Array<string | undefined> = []
+
+  for (const query of issued) {
+    const plan = await db
+      .prepare(`EXPLAIN QUERY PLAN ${query}`)
+      .bind(...Array.from(query.matchAll(/\?/g), () => "[]"))
+      .all<{ detail: string }>()
+    starts.push(
+      plan.results.find((step) => /^(SCAN|SEARCH) (proposal|workflow_case)\b/.test(step.detail))
+        ?.detail,
+    )
+  }
+
+  const byCreator =
+    "SEARCH proposal USING INDEX system_proposals_creator_idx (created_by_account_id=?)"
+  const byStatus = "SEARCH workflow_case USING INDEX system_cases_status_idx (status=?)"
+  // 件数を数える文と、行を読む文の順。
+  expect(starts).toEqual([byCreator, byCreator, byStatus, byStatus])
+})
