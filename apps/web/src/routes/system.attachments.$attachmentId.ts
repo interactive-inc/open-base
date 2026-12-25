@@ -10,6 +10,7 @@ import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
 /**
  * 紐づけ前の添付を、預けた本人だけが取り出す。業務レコードへ紐づいた後の閲覧は
  * 各業務context側の URL が親レコードの閲覧権限で認可する（System は業務の認可規則を知らない）。
+ * `Range` を付けると、その範囲だけを 206 で返す。
  */
 // @authorization owner - アップロード本人の未紐づけ添付に限定する
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
@@ -17,6 +18,7 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   const read = await new ReadUnlinkedAttachment(access).execute({
     attachmentId: context.req.param("attachmentId") ?? "",
     storage: context,
+    range: context.req.header("range"),
   })
 
   if (read instanceof Error) {
@@ -27,5 +29,5 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemAttachmentReadError(read)
   }
 
-  return toAttachmentResponse(read.attachment, read.content)
+  return toAttachmentResponse(context, read)
 })

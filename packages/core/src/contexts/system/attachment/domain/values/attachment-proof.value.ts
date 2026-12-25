@@ -11,7 +11,7 @@ export type AttachmentProof = Readonly<{
   plaintextSha256: string
   wrappedDek: string | null
   wrappedDekIv: string | null
-  contentIv: string
+  contentIv: string | null
   kekVersion: number
   createdAt: Date
   linkedAt: Date | null

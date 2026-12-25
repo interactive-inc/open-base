@@ -92,7 +92,7 @@ describe("添付の保管と取り出し", () => {
     expect(new TextDecoder().decode(bytes)).not.toContain("領収書")
   })
 
-  test("種類の書式の崩れと上限超過を拒否する", async () => {
+  test("種類の書式の崩れと、大きさの無い本体を拒否する", async () => {
     const bucket = new SystemAttachmentTestBucket()
 
     const context = await createAttachmentContext(bucket)
@@ -108,19 +108,58 @@ describe("添付の保管と取り出し", () => {
 
     expect(rejectedType).toBeInstanceOf(Error)
 
-    const rejectedSize = await storeTestAttachment(context, {
-      storage: context,
-      ownerAccountId,
-      fileName: "huge.pdf",
-      contentType: "application/pdf",
-      content: new Uint8Array(25 * 1024 * 1024 + 1),
-      now,
-    })
-
-    expect(rejectedSize).toBeInstanceOf(Error)
+    for (const [byteSize, code] of [
+      [0, "attachment_empty_content"],
+      [-1, "attachment_byte_size_invalid"],
+      [1.5, "attachment_byte_size_invalid"],
+      [Number.NaN, "attachment_byte_size_invalid"],
+    ] as const) {
+      expect(
+        await storeTestAttachment(context, {
+          storage: context,
+          ownerAccountId,
+          fileName: "receipt.pdf",
+          contentType: "application/pdf",
+          content: receiptBytes(),
+          byteSize,
+          now,
+        }),
+      ).toMatchObject({ code })
+    }
 
     // 拒否したものは object storage にも行にも残らない
     expect(bucket.size()).toBe(0)
+  })
+
+  test("大きさに上限を設けず、届いた量が申告と違う本体だけを断る", async () => {
+    const bucket = new SystemAttachmentTestBucket()
+    const context = await createAttachmentContext(bucket)
+    const props = {
+      storage: context,
+      ownerAccountId,
+      fileName: "recording.mov",
+      contentType: "video/quicktime",
+      content: new Uint8Array(30 * 1024 * 1024),
+      now,
+    }
+
+    expect(await storeTestAttachment(context, props)).toMatchObject({
+      status: "pending",
+      byteSize: 30 * 1024 * 1024,
+    })
+    expect(bucket.size()).toBe(1)
+
+    expect(
+      await storeTestAttachment(context, { ...props, byteSize: 30 * 1024 * 1024 + 1 }),
+    ).toMatchObject({ code: "attachment_byte_size_mismatch" })
+
+    // 本体は残らず、行は掃除が消す `uploading` のまま残る。
+    expect(bucket.size()).toBe(1)
+    expect(
+      await context.env.DB.prepare(
+        "SELECT status, plaintext_sha256 FROM system_attachments WHERE status <> 'pending'",
+      ).all(),
+    ).toMatchObject({ results: [{ status: "uploading", plaintext_sha256: "" }] })
   })
 
   test("KEK 未設定では保管も取り出しもできない", async () => {
@@ -151,13 +190,16 @@ test("同じ保存先への再書き込みと競合は元の暗号文を上書�
   const adapter = new AttachmentObjectAdapter(context)
   const original = new Uint8Array([1, 2, 3])
   const replacement = new Uint8Array([4, 5, 6])
+  const streamOf = (bytes: Uint8Array<ArrayBuffer>) => new Blob([bytes]).stream()
   const results = await Promise.all([
-    adapter.put(context, "att/immutable-object", original),
-    adapter.put(context, "att/immutable-object", replacement),
+    adapter.put(context, "att/immutable-object", streamOf(original)),
+    adapter.put(context, "att/immutable-object", streamOf(replacement)),
   ])
   expect(results.filter((result) => result instanceof Error)).toHaveLength(1)
   expect(bucket.storedBytes("att/immutable-object")).toEqual(original)
-  expect(await adapter.put(context, "att/immutable-object", original)).toBeInstanceOf(Error)
+  expect(await adapter.put(context, "att/immutable-object", streamOf(original))).toBeInstanceOf(
+    Error,
+  )
   expect(bucket.storedBytes("att/immutable-object")).toEqual(original)
 })
 
@@ -168,8 +210,8 @@ test("添付の置き場所ではないキーには触らない", async () => {
   await bucket.put("other/file", new Uint8Array([1]))
 
   for (const result of [
-    await adapter.put(context, "other/new", new Uint8Array([2])),
-    await adapter.get(context, "other/file"),
+    await adapter.put(context, "other/new", new Blob([new Uint8Array([2])]).stream()),
+    await adapter.get(context, "other/file", { offset: 0, length: 1 }),
     await adapter.exists(context, "other/file"),
     await adapter.delete(context, "other/file"),
   ]) {

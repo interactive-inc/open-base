@@ -46,7 +46,7 @@ export class SystemWorkEvidenceGuardAdapter {
       WHERE claim.work_item_id=${input.workItemId} AND claim.plaintext_sha256=${row.plaintextSha256} AND attachment.id=${row.id} AND attachment.owner_account_id=${row.ownerAccountId}
         AND attachment.status='linked' AND attachment.plaintext_sha256=${row.plaintextSha256} AND attachment.file_name=${row.fileName}
         AND attachment.content_type=${row.contentType} AND attachment.byte_size=${row.byteSize} AND attachment.object_key=${row.objectKey}
-        AND attachment.wrapped_dek=${row.wrappedDek} AND attachment.wrapped_dek_iv=${row.wrappedDekIv} AND attachment.content_iv=${row.contentIv}
+        AND attachment.wrapped_dek=${row.wrappedDek} AND attachment.wrapped_dek_iv=${row.wrappedDekIv} AND attachment.content_iv IS ${row.contentIv}
         AND attachment.kek_version=${row.kekVersion} AND attachment.created_at=${createdAt} AND attachment.created_at<=${now}
         AND attachment.linked_at=${linkedAt} AND attachment.linked_at<=${now} AND attachment.erased_at IS NULL)
       THEN 1 ELSE json_extract('{}','work_item_evidence_changed') END AS ok`,

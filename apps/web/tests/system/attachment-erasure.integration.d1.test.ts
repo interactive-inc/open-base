@@ -12,7 +12,8 @@ import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { openAttachmentErasureAccess } from "@/api/http/application-requests/open-attachment-erasure-access"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
-import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
+import { AttachmentRangeValue } from "@open-base/core/system/attachment/domain/values/attachment-range.value"
+import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import * as attachmentTables from "@open-base/core/database/schema/system/attachment"
@@ -389,26 +390,15 @@ describe("添付DEKの破棄", () => {
     await c.execute(officerAccountId, started.number)
 
     const erased = await c.row(attachmentId)
-    const stored = c.bucket.storedBytes(`att/${attachmentId}`)
-    const ciphertext = stored === null ? null : new Uint8Array(stored)
-    const registry = AttachmentKekRegistryValue.fromEnv(c.context.env.ATTACHMENT_KEKS)
-    if (ciphertext === null || registry instanceof Error) {
-      throw new Error("fixture is incomplete")
-    }
-    const kek = registry.resolve(erased.kekVersion)
-    if (kek instanceof Error) {
-      throw kek
-    }
+    expect(c.bucket.storedBytes(`att/${attachmentId}`)).not.toBeNull()
     expect(erased.wrappedDek).toBeNull()
     expect(
-      await kek.decrypt(ciphertext, {
-        wrappedDek: erased.wrappedDek ?? "",
-        wrappedDekIv: erased.wrappedDekIv ?? "",
-        contentIv: erased.contentIv,
-        plaintextSha256: erased.plaintextSha256,
-        byteSize: erased.byteSize,
+      await new AttachmentContentAdapter(c.context).read({
+        attachment: erased,
+        storage: c.context,
+        range: AttachmentRangeValue.whole(erased.byteSize),
       }),
-    ).toBeInstanceOf(Error)
+    ).toMatchObject({ code: "attachment_erased" })
   })
 
   test("同じ添付への重複申請と、破棄済みの添付への申請を拒否する", async () => {

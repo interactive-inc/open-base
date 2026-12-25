@@ -1,5 +1,4 @@
-import { readFile as readLocalFile } from "node:fs/promises"
-import { existsSync } from "node:fs"
+import { existsSync, openAsBlob } from "node:fs"
 import { basename, extname } from "node:path"
 import { ensureAuth } from "./local-client"
 import { apiUrl } from "@/mcp/lib/api-url.ts"
@@ -15,7 +14,7 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 
 /**
  * MCP host のマシン上にあるファイルを API へ預け、attachment_id を返す。
- * 本体は base64 で会話に載せず、この関数がローカルから直接読んで送る。
+ * 本体は base64 で会話に載せず、この関数がローカルから直接、全部をメモリに載せずに送る。
  */
 export async function uploadAttachment(path: string): Promise<string> {
   if (!existsSync(path)) {
@@ -24,25 +23,20 @@ export async function uploadAttachment(path: string): Promise<string> {
 
   const auth = await ensureAuth()
 
-  const form = new FormData()
-
-  form.set(
-    "file",
-    new File([new Uint8Array(await readLocalFile(path))], basename(path), {
-      type: CONTENT_TYPES[extname(path).toLowerCase()] ?? "",
-    }),
-  )
-
   const headers: Record<string, string> = {}
 
   if (auth.token !== null) {
     headers.Authorization = `Bearer ${auth.token}`
   }
 
-  const response = await fetch(apiUrl("/system/attachments", auth.baseUrl), {
+  const url = apiUrl("/system/attachments", auth.baseUrl)
+
+  url.searchParams.set("file_name", basename(path))
+
+  const response = await fetch(url, {
     method: "POST",
     headers,
-    body: form,
+    body: await openAsBlob(path, { type: CONTENT_TYPES[extname(path).toLowerCase()] ?? "" }),
   })
 
   if (!response.ok) {

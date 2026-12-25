@@ -1,5 +1,4 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 
 /** 配備の添付の保存先。 */
@@ -39,10 +38,11 @@ export class AttachmentObjectAdapter {
     return bucket
   }
 
+  /** `ciphertext` は大きさの決まった流れ（`FixedLengthStream`）に限る。途中で切れた本体は残らない。 */
   async put(
     options: OperationOptions,
     objectKey: string,
-    ciphertext: AttachmentBytes,
+    ciphertext: ReadableStream,
   ): Promise<void | SystemAttachmentError> {
     const bucket = this.bucket(options, objectKey)
 
@@ -74,10 +74,12 @@ export class AttachmentObjectAdapter {
     }
   }
 
+  /** 本体の一部を読む流れを返す。`size` は、範囲によらず本体の全部の大きさになる。 */
   async get(
     options: OperationOptions,
     objectKey: string,
-  ): Promise<AttachmentBytes | SystemAttachmentError> {
+    range: Readonly<{ offset: number; length: number }>,
+  ): Promise<R2ObjectBody | SystemAttachmentError> {
     const bucket = this.bucket(options, objectKey)
 
     if (bucket instanceof Error) {
@@ -85,7 +87,7 @@ export class AttachmentObjectAdapter {
     }
 
     try {
-      const object = await bucket.get(objectKey)
+      const object = await bucket.get(objectKey, { range })
 
       if (object === null) {
         return new SystemAttachmentError(
@@ -95,7 +97,7 @@ export class AttachmentObjectAdapter {
         )
       }
 
-      return new Uint8Array(await object.arrayBuffer())
+      return object
     } catch (error) {
       return new SystemAttachmentError(
         "unexpected",

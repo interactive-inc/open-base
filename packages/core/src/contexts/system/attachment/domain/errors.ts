@@ -2,7 +2,7 @@ import { DomainError } from "@open-base/core/lib/errors"
 
 type SystemAttachmentErrorKind =
   | "not_found"
-  | "payload_too_large"
+  | "range_not_satisfiable"
   | "unexpected"
   | "unprocessable"
   | "unavailable"

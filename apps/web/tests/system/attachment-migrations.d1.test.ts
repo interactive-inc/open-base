@@ -1,13 +1,23 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test } from "vitest"
+import { createContext } from "@open-base/core/lib/database/create-context"
+import { AttachmentRangeValue } from "@open-base/core/system/attachment/domain/values/attachment-range.value"
+import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { CORE_MIGRATIONS_DIRECTORY } from "@tests/system/core-migrations-directory.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
+import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
+import { wholeEncryptedAttachment } from "@tests/system/whole-encrypted-attachment.test-support"
 
 const preservationMigration = "0084_attachment_preservation_records.sql"
 const scanMigration = "0085_attachment_scan_state.sql"
+const chunkMigration = readdirSync(CORE_MIGRATIONS_DIRECTORY).find((file) =>
+  file.endsWith("_attachment_chunks.sql"),
+)
 const read = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
 const before = (name: string) =>
   readdirSync(CORE_MIGRATIONS_DIRECTORY)
@@ -298,4 +308,90 @@ test("検査の行の無い添付があれば、移行全体を止める", async
     .run()
 
   await expect(execSql(db, read(scanMigration))).rejects.toThrow("NOT NULL constraint failed")
+})
+
+test("本体をかたまりに分ける形に替えても、前に預けた添付は行も内容も失わない", async () => {
+  if (chunkMigration === undefined) {
+    throw new Error("migration is missing")
+  }
+  const db = await createLocalD1Database({ schema: before(chunkMigration) })
+  const row = (name: string, status: string, columns: string) =>
+    `('${id(name)}','${actor}','att/${id(name)}','${status}','application/pdf',${wholeEncryptedAttachment.plaintext.byteLength},
+      'evidence.pdf','${wholeEncryptedAttachment.plaintextSha256}',${columns})`
+  const key = `'${wholeEncryptedAttachment.wrappedDek}','${wholeEncryptedAttachment.wrappedDekIv}'`
+  const iv = `'${wholeEncryptedAttachment.contentIv}',${wholeEncryptedAttachment.kekVersion},100`
+  await execSql(
+    db,
+    `INSERT INTO system_accounts(id,status,token_version,created_at,updated_at) VALUES ('${actor}','active',0,10,10);
+    INSERT INTO system_attachments
+      (id,owner_account_id,object_key,status,content_type,byte_size,file_name,plaintext_sha256,wrapped_dek,wrapped_dek_iv,
+       content_iv,kek_version,created_at,linked_at,erased_at,scan_state,scan_reason_code,scanned_at,purge_failed_at) VALUES
+      ${row("waiting", "uploading", `${key},${iv},NULL,NULL,'pending',NULL,NULL,NULL`)},
+      ${row("plain", "pending", `${key},${iv},NULL,NULL,'unscanned',NULL,100,700`)},
+      ${row("held", "pending", `${key},${iv},NULL,NULL,'clean',NULL,200,NULL`)},
+      ${row("linked", "linked", `${key},${iv},150,NULL,'clean',NULL,200,NULL`)},
+      ${row("erased", "erased", `NULL,NULL,${iv},150,300,'infected','signature',200,NULL`)};
+    INSERT INTO system_attachment_preservations
+      (id,attachment_id,plaintext_sha256,kind,reason,created_by_account_id,created_at,created_audit_event_id,revision) VALUES
+      ('${id("held-hold")}','${id("held")}','${wholeEncryptedAttachment.plaintextSha256}','hold','Review','${actor}',200,'${id("audit-held")}',1);`,
+  )
+  const rows = async () =>
+    (await db.prepare("SELECT * FROM system_attachments ORDER BY id").all()).results
+  // 列の並びは変わるが、indexとtriggerは中身も変わらない。
+  const objects = async () =>
+    (
+      await db
+        .prepare(
+          `SELECT type, name, sql FROM sqlite_master WHERE tbl_name = 'system_attachments' AND type <> 'table' ORDER BY name`,
+        )
+        .all()
+    ).results
+  const kept = await rows()
+  const guards = await objects()
+  expect(kept).toHaveLength(5)
+
+  await execSql(db, read(chunkMigration))
+
+  expect(await rows()).toEqual(kept)
+  expect(await objects()).toEqual(guards)
+  expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
+
+  const context = createContext(db)
+  const bucket = new SystemAttachmentTestBucket()
+  const storage = {
+    env: {
+      ATTACHMENTS: bucket as unknown as R2Bucket,
+      ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+    },
+  }
+  for (const name of ["plain", "held", "linked"]) {
+    const attachment = await new AttachmentRepository(context).findById(id(name))
+    if (attachment === null || attachment instanceof Error) {
+      throw new Error("attachment is missing")
+    }
+    await bucket.put(attachment.objectKey, wholeEncryptedAttachment.ciphertext)
+    const content = await new AttachmentContentAdapter(context).read({
+      attachment,
+      storage,
+      range: AttachmentRangeValue.whole(attachment.byteSize),
+    })
+    if (content instanceof Error) {
+      throw content
+    }
+    expect(await new Response(content).bytes()).toEqual(wholeEncryptedAttachment.plaintext)
+  }
+
+  // 新しい形の添付は IV を持たずに足せる。保全した添付の IV は、これまでどおり変えられない。
+  await execSql(
+    db,
+    `INSERT INTO system_attachments
+      (id,owner_account_id,object_key,status,content_type,byte_size,file_name,plaintext_sha256,wrapped_dek,wrapped_dek_iv,kek_version,created_at)
+      VALUES ('${id("chunked")}','${actor}','att/${id("chunked")}','uploading','application/pdf',1,'evidence.pdf','','key','iv',1,100);`,
+  )
+  await expect(
+    db
+      .prepare("UPDATE system_attachments SET content_iv = NULL WHERE id = ?")
+      .bind(id("held"))
+      .run(),
+  ).rejects.toThrow("attachment_preserved_content_immutable")
 })

@@ -2,6 +2,7 @@ import { bootstrapSystemRoot } from "@tests/system/bootstrap-system-root.test-su
 import { expect, test } from "vitest"
 import { createSystemExternalAccessToken } from "@tests/system/create-system-external-access-token.test-support"
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
+import { createAttachmentUpload } from "@tests/system/create-attachment-upload.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
@@ -148,14 +149,14 @@ test("預けたHTMLは、入口を通っても保存だけができる見出し�
     ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
   }
   const authorization = "Bearer " + (await account.issue(audience))
-  const form = new FormData()
-  form.set("file", new File(["<script>alert(1)</script>"], "page.html", { type: "text/html" }))
   const uploaded = await gateway.fetch(
-    new Request(origin + "/api/system/attachments", {
-      method: "POST",
-      headers: { authorization, origin },
-      body: form,
-    }),
+    new Request(
+      ...createAttachmentUpload(
+        origin + "/api/system/attachments",
+        { name: "page.html", type: "text/html", content: "<script>alert(1)</script>" },
+        { authorization, origin },
+      ),
+    ),
     env,
     ctx,
   )

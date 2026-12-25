@@ -5,11 +5,12 @@ import { setTimeout as delay } from "node:timers/promises"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { SignJWT } from "jose"
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
-import { describe, expect, test } from "vitest"
+import { describe, expect, onTestFinished, test, vi } from "vitest"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { GET } from "@/routes/system.attachments.$attachmentId"
 import { POST } from "@/routes/system.attachments"
+import { createAttachmentUpload } from "@tests/system/create-attachment-upload.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
@@ -19,11 +20,14 @@ const now = new Date("2026-08-20T09:00:00.000Z")
 
 const jwtSecret = "attachments-route-test-secret"
 
+const requestId = "0c0f6a3d-5c0e-4b52-9a86-3d8f1f6b7a21"
+
 type Fixture = Readonly<{
   db: D1Database
   afterObjectRead: (effect: () => Promise<void>) => void
   advanceClock: (milliseconds: number) => void
   request: (path: string, init?: RequestInit) => Promise<Response>
+  upload: (headers: Readonly<Record<string, string>>, file?: typeof receipt) => Promise<Response>
   bucket: SystemAttachmentTestBucket
   tokenOf: (accountId: string) => Promise<string>
   sessionOf: (accountId: string) => Promise<Readonly<{ accessToken: string; rawToken: string }>>
@@ -90,8 +94,8 @@ async function createFixture(
   const bucket = new SystemAttachmentTestBucket()
   const readEffects: Array<() => Promise<void>> = []
   const getObject = bucket.get.bind(bucket)
-  bucket.get = async (key) => {
-    const object = await getObject(key)
+  bucket.get = async (key, options) => {
+    const object = await getObject(key, options)
     for (const effect of readEffects) {
       await effect()
     }
@@ -103,6 +107,12 @@ async function createFixture(
     .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => clock.current)
+      context.set("auditContext", {
+        requestId,
+        clientName: "api",
+        clientIp: null,
+        externalRequestId: null,
+      })
       await next()
     })
     .post("/attachments", ...POST)
@@ -130,6 +140,18 @@ async function createFixture(
     return { accessToken: issuance.accessToken, rawToken: issuance.rawToken }
   }
 
+  const request = async (path: string, init?: RequestInit) =>
+    app.request(path, init, {
+      DB: db,
+      JWT_SECRET: jwtSecret,
+      IDENTITY_ACCESS_TOKEN_ISSUER: "https://identity.example.com",
+      IDENTITY_ACCESS_TOKEN_AUDIENCE: "https://api.example.com",
+      IDENTITY_JWKS: externalKey?.jwks,
+      ATTACHMENTS: bucket as unknown as R2Bucket,
+      ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+      ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
+    })
+
   return {
     db,
     afterObjectRead: (effect) => readEffects.push(effect),
@@ -147,17 +169,9 @@ async function createFixture(
 
       return (rows.results ?? []).map((row) => row.action)
     },
-    request: async (path, init) =>
-      app.request(path, init, {
-        DB: db,
-        JWT_SECRET: jwtSecret,
-        IDENTITY_ACCESS_TOKEN_ISSUER: "https://identity.example.com",
-        IDENTITY_ACCESS_TOKEN_AUDIENCE: "https://api.example.com",
-        IDENTITY_JWKS: externalKey?.jwks,
-        ATTACHMENTS: bucket as unknown as R2Bucket,
-        ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
-        ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
-      }),
+    request,
+    upload: async (headers, file = receipt) =>
+      request(...createAttachmentUpload("/attachments", file, headers)),
     tokenOf: async (accountId) => {
       if (externalKey !== null) {
         const issuedAt = Math.floor(clock.current.getTime() / 1000)
@@ -226,17 +240,7 @@ async function createdBody(response: Response): Promise<CreatedAttachment> {
   }
 }
 
-function receiptForm(
-  fileName = "領収書.pdf",
-  type = "application/pdf",
-  content = "%PDF-1.7 領収書",
-): FormData {
-  const form = new FormData()
-
-  form.set("file", new File([new TextEncoder().encode(content)], fileName, { type }))
-
-  return form
-}
+const receipt = { name: "領収書.pdf", type: "application/pdf", content: "%PDF-1.7 領収書" }
 
 describe("POST /attachments", () => {
   test("認証済みなら添付を預けられ、暗号文だけが保管される", async () => {
@@ -244,11 +248,7 @@ describe("POST /attachments", () => {
 
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
 
-    const response = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const response = await fixture.upload({ authorization: `Bearer ${token}` })
 
     expect(response.status).toBe(201)
 
@@ -270,10 +270,7 @@ describe("POST /attachments", () => {
   test("未認証は拒否する", async () => {
     const fixture = await createFixture()
 
-    const response = await fixture.request("/attachments", {
-      method: "POST",
-      body: receiptForm(),
-    })
+    const response = await fixture.upload({})
 
     expect(response.status).toBe(401)
     expect(fixture.bucket.size()).toBe(0)
@@ -284,28 +281,56 @@ describe("POST /attachments", () => {
 
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
 
+    const response = await fixture.upload(
+      { authorization: `Bearer ${token}` },
+      { ...receipt, name: "receipt.pdf", type: "not a media type" },
+    )
+
+    expect(response.status).toBe(400)
+    expect(fixture.bucket.size()).toBe(0)
+  })
+
+  test("ファイル名の無い要求を拒否する", async () => {
+    const fixture = await createFixture()
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
     const response = await fixture.request("/attachments", {
       method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm("receipt.pdf", "not a media type"),
+      headers: { authorization: `Bearer ${token}`, "content-length": "4" },
+      body: "text",
     })
 
     expect(response.status).toBe(400)
     expect(fixture.bucket.size()).toBe(0)
   })
 
-  test("file フィールドが無ければ拒否する", async () => {
+  test("大きさの見出しの無い要求は、本体を読まずに411で断る", async () => {
     const fixture = await createFixture()
-
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-
-    const response = await fixture.request("/attachments", {
+    const response = await fixture.request("/attachments?file_name=receipt.pdf", {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
-      body: new FormData(),
+      body: "text",
     })
 
-    expect(response.status).toBe(400)
+    expect(response.status).toBe(411)
+    expect(fixture.bucket.size()).toBe(0)
+  })
+
+  test("届いた量が見出しの大きさと違えば400で断り、預からない", async () => {
+    const fixture = await createFixture()
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+
+    for (const length of ["3", "5", "0", "x"]) {
+      const response = await fixture.request("/attachments?file_name=receipt.pdf", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-length": length },
+        body: "text",
+      })
+
+      expect(response.status).toBe(400)
+    }
+
+    expect(fixture.bucket.size()).toBe(0)
   })
 })
 
@@ -318,11 +343,7 @@ describe("GET /attachments/:attachmentId", () => {
   test.each([...machineKinds])("有効な%sも本人の添付を読める", async (kind) => {
     const fixture = await createFixture(kind)
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
     expect(created.status).toBe(201)
     const body = await createdBody(created)
     const response = await fixture.request(`/attachments/${body.id}`, {
@@ -351,11 +372,7 @@ describe("GET /attachments/:attachmentId", () => {
   test("期限を持つ機械資格も期限前なら本人の添付を読める", async () => {
     const fixture = await createFixture("agent")
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
     const body = await createdBody(created)
     await fixture.db
       .prepare("UPDATE system_machine_credentials SET expires_at = ?1")
@@ -374,11 +391,7 @@ describe("GET /attachments/:attachmentId", () => {
     async (kind) => {
       const fixture = await createFixture(kind)
       const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-      const created = await fixture.request("/attachments", {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}` },
-        body: receiptForm(),
-      })
+      const created = await fixture.upload({ authorization: `Bearer ${token}` })
       expect(created.status).toBe(201)
       const body = await createdBody(created)
       const expiresAt = Date.now() + 1000
@@ -405,11 +418,7 @@ describe("GET /attachments/:attachmentId", () => {
     async (change) => {
       const fixture = await createFixture(change === "connector-disabled" ? "connector" : "agent")
       const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-      const created = await fixture.request("/attachments", {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}` },
-        body: receiptForm(),
-      })
+      const created = await fixture.upload({ authorization: `Bearer ${token}` })
       expect(created.status).toBe(201)
       const body = await createdBody(created)
       fixture.afterObjectRead(async () => {
@@ -441,11 +450,7 @@ describe("GET /attachments/:attachmentId", () => {
   test.each(["ABORT", "IGNORE"])("閲覧監査のINSERTが%sなら平文を返さない", async (failure) => {
     const fixture = await createFixture()
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
     const body = await createdBody(created)
     await execSql(
       fixture.db,
@@ -474,11 +479,7 @@ describe("GET /attachments/:attachmentId", () => {
   ])("本体取得中に%s添付は開示しない", async (_name, changes) => {
     const fixture = await createFixture()
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
     const body = await createdBody(created)
     fixture.afterObjectRead(async () => {
       await fixture.db
@@ -502,11 +503,7 @@ describe("GET /attachments/:attachmentId", () => {
   ])("本体取得中にAccountが%sされたら開示しない", async (_name, changes) => {
     const fixture = await createFixture()
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
     const body = await createdBody(created)
     fixture.afterObjectRead(async () => {
       await execSql(
@@ -527,11 +524,7 @@ describe("GET /attachments/:attachmentId", () => {
   test("監査保存と最終検査の間で紐付いた場合は監査も巻き戻す", async () => {
     const fixture = await createFixture()
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
     const body = await createdBody(created)
     await execSql(
       fixture.db,
@@ -559,11 +552,7 @@ describe("GET /attachments/:attachmentId", () => {
   test("監査保存中にトークンが失効した場合も全体を巻き戻す", async () => {
     const fixture = await createFixture()
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
     const body = await createdBody(created)
     await execSql(
       fixture.db,
@@ -593,11 +582,7 @@ describe("GET /attachments/:attachmentId", () => {
     const fixture = await createFixture()
     const session = await fixture.sessionOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
     const headers = { authorization: `Bearer ${session.accessToken}` }
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers,
-      body: receiptForm(),
-    })
+    const created = await fixture.upload(headers)
     expect(created.status).toBe(201)
     const body = await createdBody(created)
     fixture.afterObjectRead(async () => {
@@ -623,11 +608,7 @@ describe("GET /attachments/:attachmentId", () => {
     const session = await fixture.sessionOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
     const other = await fixture.sessionOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
     const headers = { authorization: `Bearer ${session.accessToken}` }
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers,
-      body: receiptForm(),
-    })
+    const created = await fixture.upload(headers)
     const body = await createdBody(created)
     fixture.afterObjectRead(async () => {
       await fixture.logout(other.rawToken)
@@ -644,11 +625,7 @@ describe("GET /attachments/:attachmentId", () => {
     const fixture = await createFixture()
     const session = await fixture.sessionOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
     const headers = { authorization: `Bearer ${session.accessToken}` }
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers,
-      body: receiptForm(),
-    })
+    const created = await fixture.upload(headers)
     const body = await createdBody(created)
     await fixture.logout(session.rawToken)
     // 入口の検査は要求時刻より後の失効だけを数えるため、時計をログアウト後へ進める
@@ -664,11 +641,7 @@ describe("GET /attachments/:attachmentId", () => {
   test("保存された容量が本体と異なる場合は開示しない", async () => {
     const fixture = await createFixture()
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
     const body = await createdBody(created)
     await fixture.db
       .prepare("UPDATE system_attachments SET byte_size = byte_size + 1 WHERE id = ?1")
@@ -689,11 +662,7 @@ describe("GET /attachments/:attachmentId", () => {
 
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
 
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
 
     const body = await createdBody(created)
 
@@ -718,11 +687,10 @@ describe("GET /attachments/:attachmentId", () => {
   ])("%sも預かり、画面の中で動かない見出しで返す", async (fileName, type, content) => {
     const fixture = await createFixture()
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(fileName, type, content),
-    })
+    const created = await fixture.upload(
+      { authorization: `Bearer ${token}` },
+      { name: fileName, type, content },
+    )
 
     expect(created.status).toBe(201)
 
@@ -743,16 +711,113 @@ describe("GET /attachments/:attachmentId", () => {
     expect(await response.text()).toBe(content)
   })
 
+  test("範囲を指定すると、その分だけを206で返し、監査にも範囲を残す", async () => {
+    const fixture = await createFixture()
+    const headers = {
+      authorization: `Bearer ${await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")}`,
+    }
+    const { id } = await createdBody(
+      await fixture.upload(headers, { ...receipt, content: "0123456789" }),
+    )
+
+    const part = await fixture.request(`/attachments/${id}`, {
+      headers: { ...headers, range: "bytes=2-5" },
+    })
+
+    expect(part.status).toBe(206)
+    expect(Object.fromEntries(part.headers)).toMatchObject({
+      "accept-ranges": "bytes",
+      "content-range": "bytes 2-5/10",
+      "content-length": "4",
+      "content-type": "application/octet-stream",
+      "content-security-policy": "sandbox",
+      "x-content-type-options": "nosniff",
+    })
+    expect(await part.text()).toBe("2345")
+
+    // 読めない指定は、無いものとして全部を返す。
+    const whole = await fixture.request(`/attachments/${id}`, {
+      headers: { ...headers, range: "bytes=0-1,4-5" },
+    })
+
+    expect(whole.status).toBe(200)
+    expect(whole.headers.get("accept-ranges")).toBe("bytes")
+    expect(whole.headers.has("content-range")).toBe(false)
+    expect(await whole.text()).toBe("0123456789")
+
+    // 本体に重ならない範囲は断り、読んだことにしない。
+    const outside = await fixture.request(`/attachments/${id}`, {
+      headers: { ...headers, range: "bytes=10-" },
+    })
+
+    expect(outside.status).toBe(416)
+
+    const audits = await fixture.db
+      .prepare(
+        `SELECT json_extract(metadata_json, '$.range') AS range FROM system_audit_events
+         WHERE action = 'attachment.read' AND target_id = ?1 ORDER BY rowid`,
+      )
+      .bind(id)
+      .all()
+
+    expect(audits.results).toEqual([{ range: "bytes 2-5/10" }, { range: null }])
+  })
+
+  test("返している途中で壊れていると分かったら、応答を失敗させて記録に残す", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    onTestFinished(() => log.mockRestore())
+    const fixture = await createFixture()
+    const headers = {
+      authorization: `Bearer ${await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")}`,
+    }
+    const { id } = await createdBody(
+      await fixture.upload(headers, { ...receipt, content: "a".repeat(1024 * 1024 + 1) }),
+    )
+    const stored = fixture.bucket.storedBytes(`att/${id}`)
+
+    if (stored === null) {
+      throw new Error("本体が無い")
+    }
+
+    // 二つ目のかたまりの、最後の1バイト。
+    stored.set([(stored.at(-1) ?? 0) ^ 1], stored.byteLength - 1)
+
+    const response = await fixture.request(`/attachments/${id}`, { headers })
+
+    expect(response.status).toBe(200)
+    await expect(response.arrayBuffer()).rejects.toMatchObject({
+      code: "attachment_decrypt_failed",
+    })
+    await vi.waitFor(() => expect(log).toHaveBeenCalledOnce())
+    expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toEqual({
+      event: "system_attachment_response_failed",
+      attachment_id: id,
+      request_id: requestId,
+      error: "attachment_decrypt_failed",
+    })
+  })
+
+  test("本体を書き終えていない添付は、預けた本人にも返さない", async () => {
+    const fixture = await createFixture()
+    const headers = {
+      authorization: `Bearer ${await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")}`,
+    }
+    const { id } = await createdBody(await fixture.upload(headers))
+    await fixture.db
+      .prepare("UPDATE system_attachments SET status = 'uploading' WHERE id = ?1")
+      .bind(id)
+      .run()
+
+    expect((await fixture.request(`/attachments/${id}`, { headers })).status).toBe(404)
+    expect(await fixture.auditActions(id)).toEqual([])
+  })
+
   test("他人の添付は見えない", async () => {
     const fixture = await createFixture()
 
     const ownerToken = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
 
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${ownerToken}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${ownerToken}` })
 
     const body = await createdBody(created)
 
@@ -770,11 +835,7 @@ describe("GET /attachments/:attachmentId", () => {
 
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
 
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}` },
-      body: receiptForm(),
-    })
+    const created = await fixture.upload({ authorization: `Bearer ${token}` })
 
     const body = await createdBody(created)
 
@@ -833,11 +894,7 @@ test.each([
   }
   fixture.afterObjectRead(change)
 
-  const created = await fixture.request("/attachments", {
-    method: "POST",
-    headers,
-    body: receiptForm(),
-  })
+  const created = await fixture.upload(headers)
   expect(created.status).toBe(201)
   const body = await createdBody(created)
   const response = await fixture.request(`/attachments/${body.id}`, { headers })
@@ -854,11 +911,7 @@ for (const change of ["none", "revoked", "expired"] as const) {
     const issuedAt = Date.now()
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
     const headers = { authorization: `Bearer ${token}` }
-    const created = await fixture.request("/attachments", {
-      method: "POST",
-      headers,
-      body: receiptForm(),
-    })
+    const created = await fixture.upload(headers)
     expect(created.status).toBe(201)
     const body = await createdBody(created)
     fixture.afterObjectRead(async () => {

@@ -2,17 +2,16 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AttachmentEntity } from "@open-base/core/system/attachment/domain/entities/attachment.entity"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
-import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
 import { AttachmentContentValue } from "@open-base/core/system/attachment/domain/values/attachment-content.value"
 import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
 import { AttachmentScanSettingValue } from "@open-base/core/system/attachment/domain/values/attachment-scan-setting.value"
+import type { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
 import type { AttachmentInspectionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-inspection.adapter"
-import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import type { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 
 type Deps = Readonly<{
   attachments: AttachmentRepository
-  objects: AttachmentObjectAdapter
+  contents: AttachmentContentAdapter
   inspection: AttachmentInspectionAdapter
 }>
 
@@ -31,14 +30,18 @@ type Props = Readonly<{
   ownerAccountId: string
   fileName: string
   contentType: string
-  content: AttachmentBytes
+  /** 送る側が先に申告した、本体の大きさ。 */
+  byteSize: number
+  /** 要求の本体や `Blob` のような、バイトの流れ（`type: "bytes"`）に限る。 */
+  content: ReadableStream<Uint8Array>
   now: Date
 }>
 
 /**
  * 添付を暗号化して預かる。行の予約、本体の書き込み、予約の確定の順に進め、予約と確定の両方で、預けた本人が今も有効な
  * ことを確かめる。途中で止まった添付は `uploading` のまま残り、掃除が本体ごと回収する。
- * 検査の結果を残せなければ、検査は pending のままになり、取り出しと紐付けを拒否する。
+ * 検査は、書き終えた本体を読み直して行う。本体を読めないか結果を残せなければ、検査は pending のままになり、取り出しと
+ * 紐付けを拒否する。
  */
 export class StoreAttachment {
   constructor(
@@ -51,7 +54,7 @@ export class StoreAttachment {
   async execute(props: Props): Promise<AttachmentEntity | Error> {
     const content = AttachmentContentValue.create({
       contentType: props.contentType,
-      byteSize: props.content.byteLength,
+      byteSize: props.byteSize,
       fileName: props.fileName,
     })
 
@@ -78,7 +81,6 @@ export class StoreAttachment {
       return registry
     }
 
-    const encrypted = await registry.current().encrypt(props.content)
     const scanner = props.storage.var?.attachmentScanner
 
     const reserved = await this.deps.attachments.saveUpload(
@@ -87,7 +89,7 @@ export class StoreAttachment {
         id: this.c.var.uuid(),
         ownerAccountId: props.ownerAccountId,
         content,
-        encrypted,
+        key: await registry.current().issue(),
         scanState: scanner === undefined && setting.notConfigured ? "unscanned" : "pending",
         at: props.now,
       }),
@@ -97,17 +99,20 @@ export class StoreAttachment {
       return reserved
     }
 
-    const stored = await this.deps.objects.put(
-      props.storage,
-      reserved.objectKey,
-      encrypted.ciphertext,
-    )
+    const plaintextSha256 = await this.deps.contents.write({
+      attachment: reserved,
+      storage: props.storage,
+      content: props.content,
+    })
 
-    if (stored instanceof Error) {
-      return stored
+    if (plaintextSha256 instanceof Error) {
+      return plaintextSha256
     }
 
-    const uploaded = await this.deps.attachments.saveUpload(reserved, reserved.completeUpload())
+    const uploaded = await this.deps.attachments.saveUpload(
+      reserved,
+      reserved.completeUpload(plaintextSha256),
+    )
 
     if (uploaded instanceof Error || scanner === undefined) {
       return uploaded
@@ -115,8 +120,8 @@ export class StoreAttachment {
 
     const inspected = await this.deps.inspection.execute({
       scanner,
+      storage: props.storage,
       attachment: uploaded,
-      content: props.content,
       at: props.now,
     })
 

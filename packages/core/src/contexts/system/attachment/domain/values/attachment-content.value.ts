@@ -12,14 +12,12 @@ const CONTENT_TYPE = /^[\w!#$%&'*+.^`|~-]+\/[\w!#$%&'*+.^`|~-]+(?: *;[\x20-\x7e]
 /** 業務の記録へ写すときの長さと同じ。 */
 const MAX_CONTENT_TYPE_LENGTH = 255
 
-/** 本体はWorkerのメモリ上で暗号化するため、ストリーミング不要な上限に固定する。 */
-const MAX_BYTE_SIZE = 25 * 1024 * 1024
-
+/** 多くの OS のファイル名の上限と同じ。これより長いと、受け取った側がその名前で保存できない。 */
 const MAX_FILE_NAME_LENGTH = 255
 
 /**
  * 預かる添付の種類、大きさ、名前。種類は送る側の申告で、中身とは照らしていないので、どの種類も受け取って記録だけする。
- * 開いた人の画面で動かないようにするのは、本体を返す入口の仕事。
+ * 開いた人の画面で動かないようにするのは、本体を返す入口の仕事。大きさも申告で、本体を書く時に届いた量と照らす。上限は無い。
  */
 export class AttachmentContentValue {
   readonly contentType: string
@@ -38,14 +36,6 @@ export class AttachmentContentValue {
   static create(props: Props): AttachmentContentValue | SystemAttachmentError {
     const contentType = props.contentType || "application/octet-stream"
     const violation = AttachmentContentValue.findViolation({ ...props, contentType })
-
-    if (violation === "byte_size_exceeded") {
-      return new SystemAttachmentError(
-        "payload_too_large",
-        "attachment_byte_size_exceeded",
-        "添付が上限サイズを超えています",
-      )
-    }
 
     if (violation !== null) {
       return new SystemAttachmentError(
@@ -70,12 +60,12 @@ export class AttachmentContentValue {
       return "content_type_invalid"
     }
 
-    if (props.byteSize <= 0) {
-      return "empty_content"
+    if (!Number.isSafeInteger(props.byteSize) || props.byteSize < 0) {
+      return "byte_size_invalid"
     }
 
-    if (props.byteSize > MAX_BYTE_SIZE) {
-      return "byte_size_exceeded"
+    if (props.byteSize === 0) {
+      return "empty_content"
     }
 
     const fileName = props.fileName.trim()

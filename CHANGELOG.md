@@ -4,6 +4,13 @@
 
 ## 未リリース
 
+- 互換性のない変更。添付の本体を溜めずに流して預かり、流して返す（`.docs/decisions/036-seal-attachments-in-chunks-and-stream-them.md`）。1つ25MBの上限を外し、要求の本文の上限（1,000,000バイト）も添付を預ける道には掛けない。預けられる大きさは、配備先が受け付ける要求の本体の大きさ（契約で決まる）までになる。
+  - 更新の前に、名前が `attachment_chunks` で終わるmigrationを当てる。行、索引、trigger、外部キーは変わらず、これまでの添付は移し替えずに読める。前の版は、migrationの後の表でもそのまま動くが、新しい版が預かった添付は読めない。
+  - 預ける要求は、form-dataをやめ、`POST /api/system/attachments?file_name=<名前>` にファイルをそのまま本体として送る。種類は `Content-Type`、大きさは `Content-Length` で受け取り、大きさが無ければ411（`attachment_length_required`）、届いた量が違えば400（`attachment_byte_size_mismatch`）で断る。`attachment_file_required` と `attachment_byte_size_exceeded` は無くなった。
+  - 本体を返す二つの道（`GET /api/system/attachments/:attachment` と `GET /api/work/tasks/:task/evidence/:attachment`）は、`Range` の一つの範囲を206で返す。本体に重ならない範囲は416（`attachment_range_not_satisfiable`）で断る。閲覧の監査に、返した範囲（`range`）が残る。
+  - 返している途中で本体が壊れていると分かったら、応答を途中で切り、実行ログに `system_attachment_response_failed` を残す。受け取る側は、状態の番号だけでなく、本体を最後まで読めたかを確かめる。
+  - 本体を書き終えていない添付は、預けた本人にも返さない（404の `attachment_not_pending`）。
+  - Coreを直接呼ぶ利用側は、`StoreAttachment` に `contents`（`AttachmentContentAdapter`）を渡し、`content` をバイトの流れ、`byteSize` を申告された大きさにする。`ReadUnlinkedAttachment` は `range` を受け、`content` を流れで返す。検査器（`AttachmentContentScanner`）の `content` も流れになる。`AttachmentKekValue` は鍵だけを扱い、`encrypt` と `decrypt` は `issue` と `unwrap` に替わった。
 - 添付を別の置き場へ写す道具（`ops:attachments:replicate`）が、本体を溜めずに流す。5MiBを超える本体は部品に分けて書くので、写す先の資格に、書きかけの部品を捨てる操作（`AbortMultipartUpload`）も許す。
 - 多くの相手にまとめて声を掛ける企画と、声を掛ける相手の名簿を、キャンペーンとして記録できるようにした（機能キー `campaign`、権限 `campaign:read` と `campaign:write`、危険度は低）。使うには、更新の前に表を足すmigration（`campaigns`、`campaign_members`）を当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
   - APIは `GET`・`POST /api/marketing/campaigns` と `DELETE /api/marketing/campaigns/:campaign`、MCPは `campaign_records`、`campaign_save`、`campaign_delete`。
@@ -47,7 +54,7 @@
 - 互換性のない変更。従業員の登録（`POST /api/company/employee-registrations`、CLIの `employees register`）で、ロールを選ばずに登録できるようにした。`role` を省くか `null` にすると何も付けず、応答の `role` も `null` になる。`member` を選ぶときも `employee:assign_role` が要るようになった。外部の識別子の取り込み（`POST /api/company/external-identity-imports`）でも、新しい人の `initial_role_id` を省ける。雇用が無いときに断る理由は `employment_and_role_required` から `employment_required` に変わる。
 - 互換性のない変更。チームに人を足す操作（`PUT /api/company/units/{unit}/members/{account}`）の危険度を中から高に上げ、自律のAIからは断る。
 - `copy:tables` で、`--existing` に渡したviewがSQLに入ることと、そのviewが読む表を求めることがあったのを直した。出すviewがほかのviewを読むときは、それも一緒に出す。
-- 互換性のない変更。どの種類のファイルも添付として預かる（`.docs/decisions/033-accept-any-file-and-serve-it-inert.md`）。PDF、JPEG、PNG、HEIC に限る確かめを外した。1つ25MBまでは変わらない。
+- 互換性のない変更。どの種類のファイルも添付として預かる（`.docs/decisions/033-accept-any-file-and-serve-it-inert.md`）。PDF、JPEG、PNG、HEIC に限る確かめを外した。
   - 本体を返す `GET /api/system/attachments/:attachment` と `GET /api/work/tasks/:task/evidence/:attachment` の `Content-Type` は、いつも `application/octet-stream` になる。申告された元の種類は `X-Attachment-Content-Type` で返す。`Content-Security-Policy: sandbox` を足し、`Cache-Control` は `private, no-store, no-transform` になる。種類で表示を分けている利用側は、読む見出しを替える。
   - 種類の書式が崩れていれば、`attachment_content_type_invalid` で断る。`attachment_content_type_not_allowed` は無くなった。申告が無ければ `application/octet-stream` として記録する。
 - 添付を紐付ける件数の上限を外した。契約の原本と仕訳の証憑の1回10件、仕訳の証憑の合計50件、規程の原本の1回10件（合計20件は残る）、作業の成果の証拠の20件、1回の消去の1,000件。紐付けは、件数によらず、読む文、確かめる文、結ぶ文を一つずつで済ませる。

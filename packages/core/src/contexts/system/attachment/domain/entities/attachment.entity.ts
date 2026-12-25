@@ -12,10 +12,12 @@ type Props = Readonly<{
   contentType: string
   byteSize: number
   fileName: string
+  /** 本体を書き終えて分かる。`uploading` の間は空。 */
   plaintextSha256: string
   wrappedDek: string | null
   wrappedDekIv: string | null
-  contentIv: string
+  /** 本体を丸ごと一度に暗号化した、以前の形の添付だけが持つ。 */
+  contentIv: string | null
   kekVersion: number
   createdAt: Date
   linkedAt: Date | null
@@ -81,7 +83,7 @@ export class AttachmentEntity {
       id: string
       ownerAccountId: string
       content: AttachmentContentValue
-      encrypted: Omit<Awaited<ReturnType<AttachmentKekValue["encrypt"]>>, "ciphertext">
+      key: Awaited<ReturnType<AttachmentKekValue["issue"]>>
       scanState: "pending" | "unscanned"
       at: Date
     }>,
@@ -94,11 +96,11 @@ export class AttachmentEntity {
       contentType: props.content.contentType,
       byteSize: props.content.byteSize,
       fileName: props.content.fileName,
-      plaintextSha256: props.encrypted.plaintextSha256,
-      wrappedDek: props.encrypted.wrappedDek,
-      wrappedDekIv: props.encrypted.wrappedDekIv,
-      contentIv: props.encrypted.contentIv,
-      kekVersion: props.encrypted.kekVersion,
+      plaintextSha256: "",
+      wrappedDek: props.key.wrappedDek,
+      wrappedDekIv: props.key.wrappedDekIv,
+      contentIv: null,
+      kekVersion: props.key.kekVersion,
       createdAt: props.at,
       linkedAt: null,
       erasedAt: null,
@@ -108,9 +110,9 @@ export class AttachmentEntity {
     })
   }
 
-  /** 本体を書き終えた。 */
-  completeUpload(): AttachmentEntity {
-    return new AttachmentEntity({ ...this, status: "pending" })
+  /** 本体を書き終えた。`plaintextSha256` は、届いた本体を書きながら求めた値。 */
+  completeUpload(plaintextSha256: string): AttachmentEntity {
+    return new AttachmentEntity({ ...this, status: "pending", plaintextSha256 })
   }
 
   /** 鍵を捨てる。本体が残っていても、もう復号できない。 */

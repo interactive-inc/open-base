@@ -7,8 +7,10 @@ import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-sy
 import { requireWorkAccess } from "@/api/http/work/require-work-access"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
+import { SystemAttachmentReadError } from "@/api/http/system/errors"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
+import { AttachmentRangeValue } from "@open-base/core/system/attachment/domain/values/attachment-range.value"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
 import { SystemWorkEvidenceGuardAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-evidence-guard.adapter"
@@ -55,8 +57,18 @@ export const GET = systemFactory.createHandlers(
     if (verified instanceof Error) {
       throw new SystemWorkItemHttpError(verified)
     }
-    const attachmentContentAdapter = new AttachmentContentAdapter(context)
-    const content = await attachmentContentAdapter.execute({ attachment, storage: c })
+    const range = AttachmentRangeValue.create({
+      requested: c.req.header("range"),
+      byteSize: attachment.byteSize,
+    })
+    if (range instanceof Error) {
+      throw new SystemAttachmentReadError(range)
+    }
+    const content = await new AttachmentContentAdapter(context).read({
+      attachment,
+      storage: c,
+      range,
+    })
     if (content instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", content))
     }
@@ -77,6 +89,7 @@ export const GET = systemFactory.createHandlers(
         attachmentId: attachment.id,
         sha256: attachment.plaintextSha256,
         byteSize: attachment.byteSize,
+        ...(range.isPartial ? { range: range.contentRange } : {}),
         revision: workItem.revision,
       }),
       occurredAt: context.var.now(),
@@ -89,6 +102,6 @@ export const GET = systemFactory.createHandlers(
     if (saved instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", saved))
     }
-    return toAttachmentResponse(attachment, content)
+    return toAttachmentResponse(c, { attachment, range, content })
   },
 )

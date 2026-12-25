@@ -20,7 +20,8 @@ const ENTRIES = [
   "apps/web/local-mcp.ts",
   "apps/cli/index.ts",
   "apps/web/src/mcp/tests/support/stdio.ts",
-  "apps/web/tests/d1/support/stop-local-d1.preload.ts",
+  "apps/web/tests/d1/support/*.preload.ts",
+  "apps/web/tests/system/product-worker-entry.test-support.ts",
   "examples/**/*.ts",
   "scripts/web/check-unused-code.ts",
 ]

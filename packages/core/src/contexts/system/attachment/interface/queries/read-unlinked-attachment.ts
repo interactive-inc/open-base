@@ -5,6 +5,7 @@ import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-gua
 import type { AttachmentEntity } from "@open-base/core/system/attachment/domain/entities/attachment.entity"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/values/attachment-bytes.value"
+import { AttachmentRangeValue } from "@open-base/core/system/attachment/domain/values/attachment-range.value"
 import { AttachmentScanStateValue } from "@open-base/core/system/attachment/domain/values/attachment-scan-state.value"
 import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
@@ -14,21 +15,26 @@ type Props = Readonly<{
   attachmentId: string
   /** 配備の保存先と鍵。 */
   storage: Readonly<{ env: Readonly<{ ATTACHMENTS?: R2Bucket; ATTACHMENT_KEKS?: string }> }>
+  /** HTTP の `Range` の指定。 */
+  range: string | undefined
 }>
 
 /**
- * 紐付け前の添付を、預けた本人にだけ開く。閲覧の監査と、本人が今も有効で添付が変わっていないことの確かめを、本体を
- * 読んだ後の一つのバッチで済ませてから返す。紐付いた後の閲覧は、親の記録を持つ業務が認可する。
+ * 紐付け前の添付を、預けた本人にだけ開く。閲覧の監査と、本人が今も有効で添付が変わっていないことの確かめを、本体の
+ * 始まりを開いた後の一つのバッチで済ませてから、残りを流す。紐付いた後の閲覧は、親の記録を持つ業務が認可する。
  */
 export class ReadUnlinkedAttachment {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(
-    props: Props,
-  ): Promise<
-    Readonly<{ attachment: AttachmentEntity; content: AttachmentBytes }> | SystemAttachmentError
+  async execute(props: Props): Promise<
+    | Readonly<{
+        attachment: AttachmentEntity
+        range: AttachmentRangeValue
+        content: ReadableStream<AttachmentBytes>
+      }>
+    | SystemAttachmentError
   > {
     const repository = new AttachmentRepository(this.c)
     const attachment = await repository.findById(props.attachmentId)
@@ -44,11 +50,11 @@ export class ReadUnlinkedAttachment {
       return this.notFound()
     }
 
-    if (attachment.status !== "pending" && attachment.status !== "uploading") {
+    if (attachment.status !== "pending") {
       return new SystemAttachmentError(
         "not_found",
         "attachment_not_pending",
-        "attachment is linked to a record",
+        "attachment is not waiting to be linked",
       )
     }
 
@@ -56,9 +62,19 @@ export class ReadUnlinkedAttachment {
       return this.unavailable()
     }
 
-    const content = await new AttachmentContentAdapter(this.c).execute({
+    const range = AttachmentRangeValue.create({
+      requested: props.range,
+      byteSize: attachment.byteSize,
+    })
+
+    if (range instanceof Error) {
+      return range
+    }
+
+    const content = await new AttachmentContentAdapter(this.c).read({
       attachment,
       storage: props.storage,
+      range,
     })
 
     if (content instanceof SystemAttachmentError) {
@@ -75,7 +91,11 @@ export class ReadUnlinkedAttachment {
           targetType: "attachment",
           targetId: attachment.id,
           action: new SystemAuditActionValue({ name: "attachmentRead" }).value,
-          metadata: { sha256: attachment.plaintextSha256, byteSize: attachment.byteSize },
+          metadata: {
+            sha256: attachment.plaintextSha256,
+            byteSize: attachment.byteSize,
+            ...(range.isPartial ? { range: range.contentRange } : {}),
+          },
         }),
         ...this.c.var.revisions.access.guards,
         toD1Statement(
@@ -93,7 +113,7 @@ export class ReadUnlinkedAttachment {
         : this.unavailable(cause)
     }
 
-    return { attachment, content }
+    return { attachment, range, content }
   }
 
   private notFound(cause?: unknown): SystemAttachmentError {

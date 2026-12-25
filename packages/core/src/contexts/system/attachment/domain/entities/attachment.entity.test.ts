@@ -18,13 +18,7 @@ function reserve(scanState: "pending" | "unscanned" = "pending", wrappedDek = "k
     id: "attachment",
     ownerAccountId: "owner",
     content,
-    encrypted: {
-      contentIv: "content-iv",
-      wrappedDek,
-      wrappedDekIv: "key-iv",
-      kekVersion: 1,
-      plaintextSha256: "a".repeat(64),
-    },
+    key: { wrappedDek, wrappedDekIv: "key-iv", kekVersion: 1 },
     scanState,
     at,
   })
@@ -37,8 +31,18 @@ test("予約は本体の置き場所を識別子から決め、名前の前後�
     fileName: "receipt.pdf",
     scanState: "pending",
     scannedAt: null,
+    plaintextSha256: "",
+    contentIv: null,
   })
   expect(reserve("unscanned")).toMatchObject({ scanState: "unscanned", scannedAt: at })
+})
+
+test("本体を書き終えたら、書きながら求めたハッシュを残して確定する", () => {
+  expect(reserve().completeUpload("a".repeat(64))).toEqual({
+    ...reserve(),
+    status: "pending",
+    plaintextSha256: "a".repeat(64),
+  })
 })
 
 test("消去は鍵だけを捨て、ほかの項目を残す", () => {
@@ -83,5 +87,5 @@ test("検査のやり直しは前の理由と時刻を消し、許さない遷�
 test("鍵の違う添付は、ほかが同じでも一致しない", () => {
   expect(reserve().equals(reserve())).toBe(true)
   expect(reserve().equals(reserve("pending", "another-key"))).toBe(false)
-  expect(reserve().equals(reserve().completeUpload())).toBe(false)
+  expect(reserve().equals(reserve().completeUpload("a".repeat(64)))).toBe(false)
 })

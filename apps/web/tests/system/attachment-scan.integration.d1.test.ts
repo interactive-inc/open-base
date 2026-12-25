@@ -7,7 +7,6 @@ import { StoreAttachment } from "@open-base/core/system/attachment/application/s
 import { storeTestAttachment } from "@tests/system/store-test-attachment.test-support"
 import { ScanAttachment } from "@open-base/core/system/attachment/application/scan-attachment"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
-import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
 import { AttachmentInspectionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-inspection.adapter"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 import { StaticAttachmentContentScannerAdapter } from "@open-base/core/system/attachment/test/static-attachment-content-scanner.test-support"
@@ -29,6 +28,7 @@ async function createAttachmentContext(
   const db = await createLocalD1Database()
   const bucket = new SystemAttachmentTestBucket()
   return {
+    bucket,
     var: {
       ...createContext(db).var,
       database: drizzle(db, { schema: { ...coreTables, ...attachmentTables } }),
@@ -45,13 +45,16 @@ async function createAttachmentContext(
   }
 }
 
-async function store(context: Context & Parameters<StoreAttachment["execute"]>[0]["storage"]) {
+async function store(
+  context: Context & Parameters<StoreAttachment["execute"]>[0]["storage"],
+  content: Uint8Array<ArrayBuffer> = new TextEncoder().encode("%PDF-1.7 receipt"),
+) {
   const stored = await storeTestAttachment(context, {
     storage: context,
     ownerAccountId,
     fileName: "receipt.pdf",
     contentType: "application/pdf",
-    content: new TextEncoder().encode("%PDF-1.7 receipt"),
+    content,
     now,
   })
   if (stored instanceof Error) {
@@ -67,7 +70,6 @@ async function rescan(
 ) {
   const scanned = await new ScanAttachment(context, {
     attachments: new AttachmentRepository(context),
-    contents: new AttachmentContentAdapter(context),
     inspection: new AttachmentInspectionAdapter(context),
   }).execute({ scanner, storage: context, attachmentId, now: later })
   if (scanned instanceof Error) {
@@ -160,6 +162,43 @@ describe("添付の内容の検査", () => {
       new StaticAttachmentContentScannerAdapter({ verdict: "infected" }),
     )
     expect(again).toEqual(rescanned)
+  })
+
+  test("検査器には保存した本体を流し、壊れていれば途中で失敗させて clean にしない", async () => {
+    const lengths: number[] = []
+    const reading: AttachmentContentScanner = {
+      scan: async (input) => {
+        lengths.push((await new Response(input.content).arrayBuffer()).byteLength)
+
+        return { verdict: "clean" }
+      },
+    }
+    const content = new Uint8Array(1024 * 1024 + 5).fill(7)
+    const stored = await store(await createAttachmentContext({ scanner: reading }), content)
+    expect(stored.scanState).toBe("clean")
+    expect(lengths).toEqual([content.byteLength])
+
+    const unread = await createAttachmentContext()
+    const { id, objectKey } = await store(unread, content)
+    const broken = new Uint8Array(unread.bucket.storedBytes(objectKey) ?? [])
+    broken[broken.byteLength - 1] = (broken.at(-1) ?? 0) ^ 1
+
+    // 最初のかたまりが読めても、最後まで読めなければ検査の失敗にする。
+    await unread.bucket.put(objectKey, broken)
+    expect(await rescan(unread, id, reading)).toMatchObject({
+      scanState: "failed",
+      scanReasonCode: "scanner_unavailable",
+    })
+    expect(lengths).toHaveLength(1)
+
+    // 本体を読み始められなければ、結果を付けずに pending のまま残す。
+    await unread.bucket.delete(objectKey)
+    await expect(rescan(unread, id, reading)).rejects.toMatchObject({
+      code: "attachment_object_missing",
+    })
+    expect(await new AttachmentRepository(unread).findById(id)).toMatchObject({
+      scanState: "pending",
+    })
   })
 
   test("検査器も明示の設定も無ければ pending のまま取り出しと紐付けを拒否する", async () => {

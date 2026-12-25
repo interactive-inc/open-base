@@ -24,7 +24,9 @@ import { POST as UPLOAD } from "@/routes/system.attachments"
 import { workCommandResponseSchema } from "@/api/http/work/work-command-response.schema"
 import { workItemSchema } from "@/api/http/work/work-item.schema"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
+import { createAttachmentUpload } from "@tests/system/create-attachment-upload.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
+import { wholeEncryptedAttachment } from "@tests/system/whole-encrypted-attachment.test-support"
 import { z } from "zod"
 
 /** 作業の一覧の一頁。続きがあれば、最後の作業の番号を nextCursor で返す。 */
@@ -490,15 +492,11 @@ async function evidenceFixture(
   file = { name: "evidence.pdf", type: "application/pdf", content: "%PDF-1.7 確認の根拠" },
 ) {
   const f = await fixture()
-  const form = new FormData()
-  form.set("file", new File([file.content], file.name, { type: file.type }))
-  const upload = await f.request("/system/attachments", {
-    method: "POST",
-    headers: {
+  const upload = await f.request(
+    ...createAttachmentUpload("/system/attachments", file, {
       authorization: f.headers.get("caf47224-b967-45fd-85b2-8d67e7bdd8c9")?.authorization ?? "",
-    },
-    body: form,
-  })
+    }),
+  )
   expect(upload.status).toBe(201)
   const uploaded = await upload.json()
   if (
@@ -574,6 +572,59 @@ test.each([
   expect(await response.text()).toBe(file.content)
 })
 
+test("証拠も途中から読め、読んだ範囲を開示監査に残す", async () => {
+  const f = await evidenceFixture({
+    name: "evidence.txt",
+    type: "text/plain",
+    content: "0123456789",
+  })
+  const read = (range: string) =>
+    f.request(f.path, {
+      headers: { ...f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"), range },
+    })
+  const part = await read("bytes=-3")
+  expect(part.status).toBe(206)
+  expect(part.headers.get("content-range")).toBe("bytes 7-9/10")
+  expect(await part.text()).toBe("789")
+  expect((await read("bytes=10-")).status).toBe(416)
+  expect(
+    await f.db
+      .prepare(
+        `SELECT json_extract(metadata_json, '$.range') AS range FROM system_audit_events
+         WHERE action = 'system.work.evidence.read'`,
+      )
+      .all(),
+  ).toMatchObject({ results: [{ range: "bytes 7-9/10" }] })
+})
+
+test("本体を丸ごと暗号化していた頃に結んだ証拠も読める", async () => {
+  const f = await evidenceFixture({
+    name: "evidence.txt",
+    type: "text/plain",
+    content: new TextDecoder().decode(wholeEncryptedAttachment.plaintext),
+  })
+  expect(f.uploaded.sha256).toBe(wholeEncryptedAttachment.plaintextSha256)
+  await f.db
+    .prepare(
+      `UPDATE system_attachments SET wrapped_dek = ?1, wrapped_dek_iv = ?2, content_iv = ?3, kek_version = ?4
+       WHERE id = ?5`,
+    )
+    .bind(
+      wholeEncryptedAttachment.wrappedDek,
+      wholeEncryptedAttachment.wrappedDekIv,
+      wholeEncryptedAttachment.contentIv,
+      wholeEncryptedAttachment.kekVersion,
+      f.uploaded.id,
+    )
+    .run()
+  await f.bucket.put(`att/${f.uploaded.id}`, wholeEncryptedAttachment.ciphertext)
+  const response = await f.request(f.path, {
+    headers: f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"),
+  })
+  expect(response.status).toBe(200)
+  expect(await response.text()).toBe(f.plaintext)
+})
+
 test("数百件の証拠を一度に提出でき、差し戻しの後の出し直しと承認まで進む", async () => {
   const f = await fixture()
   const worker = "caf47224-b967-45fd-85b2-8d67e7bdd8c9"
@@ -647,8 +698,8 @@ test("復号中に責任・権限・添付が変わった場合は証拠を返�
   for (const changed of ["permission", "work", "attachment"]) {
     const f = await evidenceFixture()
     const get = f.bucket.get.bind(f.bucket)
-    f.bucket.get = async (key) => {
-      const object = await get(key)
+    f.bucket.get = async (key, options) => {
+      const object = await get(key, options)
       if (changed === "permission") {
         await execSql(
           f.db,

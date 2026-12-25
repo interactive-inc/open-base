@@ -20,10 +20,12 @@ export const systemAttachments = sqliteTable(
     contentType: text("content_type").notNull(),
     byteSize: integer("byte_size").notNull(),
     fileName: text("file_name").notNull(),
+    /** 本体を書き終えて分かる。`uploading` の間は空。 */
     plaintextSha256: text("plaintext_sha256").notNull(),
     wrappedDek: text("wrapped_dek"),
     wrappedDekIv: text("wrapped_dek_iv"),
-    contentIv: text("content_iv").notNull(),
+    /** 本体を丸ごと一度に暗号化した、以前の形の添付だけが持つ。NULL なら、かたまりごとに暗号化してある。 */
+    contentIv: text("content_iv"),
     kekVersion: integer("kek_version").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     linkedAt: integer("linked_at", { mode: "timestamp_ms" }),

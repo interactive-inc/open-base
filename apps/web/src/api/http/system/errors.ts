@@ -9,8 +9,10 @@ type SystemHTTPExceptionStatus =
   | 404
   | 405
   | 409
+  | 411
   | 413
   | 415
+  | 416
   | 422
   | 423
   | 429
@@ -100,15 +102,19 @@ export class SystemApplicationError extends SystemHTTPException {
   }
 }
 
-export class SystemAttachmentFileRequiredError extends SystemHTTPException {
-  constructor() {
-    super({ status: 400, code: "attachment_file_required", detail: "file field is required" })
-  }
-}
-
 export class SystemAttachmentInternalError extends SystemHTTPException {
   constructor(props: { code: string; detail: string; cause?: unknown }) {
     super({ status: 500, ...props })
+  }
+}
+
+export class SystemAttachmentLengthRequiredError extends SystemHTTPException {
+  constructor() {
+    super({
+      status: 411,
+      code: "attachment_length_required",
+      detail: "send the file as the request body with Content-Length",
+    })
   }
 }
 
@@ -131,7 +137,12 @@ export class SystemAttachmentPurgeUnavailableError extends SystemHTTPException {
 export class SystemAttachmentReadError extends SystemHTTPException {
   constructor(cause: SystemAttachmentError) {
     super({
-      status: cause.kind === "unavailable" || cause.kind === "unexpected" ? 503 : 404,
+      status:
+        cause.kind === "range_not_satisfiable"
+          ? 416
+          : cause.kind === "unavailable" || cause.kind === "unexpected"
+            ? 503
+            : 404,
       code: cause.code,
       detail: cause.message,
       cause,
@@ -151,13 +162,8 @@ export class SystemAttachmentUnavailableError extends SystemHTTPException {
 }
 
 export class SystemAttachmentValidationError extends SystemHTTPException {
-  constructor(props: { code: string; detail: string; payloadTooLarge?: boolean; cause?: unknown }) {
-    super({
-      status: props.payloadTooLarge === true ? 413 : 400,
-      code: props.code,
-      detail: props.detail,
-      cause: props.cause,
-    })
+  constructor(props: { code: string; detail: string; cause?: unknown }) {
+    super({ status: 400, ...props })
   }
 }
 

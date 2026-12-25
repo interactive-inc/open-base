@@ -2,13 +2,11 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { AttachmentEntity } from "@open-base/core/system/attachment/domain/entities/attachment.entity"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
-import type { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
 import type { AttachmentInspectionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-inspection.adapter"
 import type { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 
 type Deps = Readonly<{
   attachments: AttachmentRepository
-  contents: AttachmentContentAdapter
   inspection: AttachmentInspectionAdapter
 }>
 
@@ -59,19 +57,10 @@ export class ScanAttachment {
       return pending
     }
 
-    const content = await this.deps.contents.execute({
-      attachment: pending,
-      storage: props.storage,
-    })
-
-    if (content instanceof Error) {
-      return content
-    }
-
     const inspected = await this.deps.inspection.execute({
       scanner: props.scanner,
+      storage: props.storage,
       attachment: pending,
-      content,
       at: props.now,
     })
 

@@ -1,13 +1,13 @@
 /** /attachments */
 import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
+import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
 import { AttachmentInspectionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-inspection.adapter"
-import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
-  SystemAttachmentFileRequiredError,
   SystemAttachmentInternalError,
+  SystemAttachmentLengthRequiredError,
   SystemAttachmentUnavailableError,
   SystemAttachmentValidationError,
   SystemInvalidSessionError,
@@ -17,19 +17,23 @@ import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-sy
 import { systemFactory } from "@/api/http/system/system-factory"
 
 // @authorization authenticated - ログインしていれば自分の添付を預けられる。業務レコードへの紐づけは各業務contextが認可する
-/** POST /attachments — 添付を暗号化して預け、pending の attachment_id を返す */
+/**
+ * POST /attachments?file_name=... — 要求の本体をそのまま暗号化して預け、pending の attachment_id を返す。
+ * 種類は `Content-Type`、大きさは `Content-Length` で受け取る。大きさは暗号化の前に要るので、無ければ断る。
+ * 本体を溜めずに流すので、要求の本体の大きさに上限を設けない。
+ */
 export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
-  const form = await context.req.parseBody()
+  const byteSize = context.req.header("content-length")
 
-  if (!(form.file instanceof File)) {
-    throw new SystemAttachmentFileRequiredError()
+  if (byteSize === undefined) {
+    throw new SystemAttachmentLengthRequiredError()
   }
 
   const access = requireAttachmentOwnerAccess(context)
   const attachments = new AttachmentRepository(access)
   const storeAttachment = new StoreAttachment(access, {
     attachments,
-    objects: new AttachmentObjectAdapter(access),
+    contents: new AttachmentContentAdapter(access),
     inspection: new AttachmentInspectionAdapter(access),
   })
   const stored = await storeAttachment.execute({
@@ -38,9 +42,10 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
       var: { attachmentScanner: context.var.attachmentScanner },
     },
     ownerAccountId: context.var.userId,
-    fileName: form.file.name,
-    contentType: form.file.type,
-    content: new Uint8Array(await form.file.arrayBuffer()),
+    fileName: context.req.query("file_name") ?? "",
+    contentType: context.req.header("content-type") ?? "",
+    byteSize: Number(byteSize),
+    content: context.req.raw.body ?? new Blob().stream(),
     now: context.var.now(),
   })
 
@@ -68,7 +73,6 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
     throw new SystemAttachmentValidationError({
       code: stored.code,
       detail: stored.message,
-      payloadTooLarge: stored.kind === "payload_too_large",
       cause: stored,
     })
   }

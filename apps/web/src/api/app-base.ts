@@ -101,8 +101,12 @@ const systemContextMiddleware = factory.createMiddleware(async (c, next) => {
 /** 大きい要求でサーバーを止められないための上限。業務の記録の件数と長さは、これだけで断る。 */
 const globalBodyLimit = bodyLimit({ maxSize: 1_000_000 })
 
-const globalBodyLimitExceptAuditExport = factory.createMiddleware(async (c, next) => {
-  if (c.req.path === "/company/audit-event-exports") {
+/** 監査の書き出しは自分の上限を持ち、添付は本体を溜めずに流すので、上限を掛けない。 */
+const bodyLimitExceptStreams = factory.createMiddleware(async (c, next) => {
+  if (
+    c.req.path === "/company/audit-event-exports" ||
+    (c.req.path === "/system/attachments" && c.req.method === "POST")
+  ) {
     await next()
     return
   }
@@ -181,10 +185,15 @@ export function createAppBase() {
         "*",
         cors({
           origin: (origin, c) => resolveAllowedOrigin(origin, c.env.CORS_ORIGIN),
-          exposeHeaders: ["X-Request-ID", "Content-Disposition", "X-Attachment-Content-Type"],
+          exposeHeaders: [
+            "X-Request-ID",
+            "Content-Disposition",
+            "Content-Range",
+            "X-Attachment-Content-Type",
+          ],
         }),
       )
-      .use("*", globalBodyLimitExceptAuditExport)
+      .use("*", bodyLimitExceptStreams)
       .use("*", rateLimitMiddleware)
       .use("*", readOnlyModeMiddleware)
       // nosniff / HSTS / X-Frame-Options 等のセキュリティヘッダを付与する。

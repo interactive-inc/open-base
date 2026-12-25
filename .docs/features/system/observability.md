@@ -54,6 +54,7 @@ reviewed: 2026-12-19
 - `kind` は想定した失敗（`expected`）か想定外の例外（`unhandled`）。`route`、`method`、`status` で入口が分かる。
 - `errors` は例外と、その原因（`cause`）を外側から順に並べる。名前、識別子（`code`）、破られた制約の種類と列、検証に反した項目の場所と理由の種類、呼び出しの行を持つ。例外の本文、入力値、SQL の値、URL の実際の値は残さない。
 - 4xx は利用者に理由の識別子を返す通常の断りなので、障害として記録しない。
+- 添付を返し始めた後で本体が壊れていると分かった時は、状態がもう 200 か 206 なので `api_error` には残らない。`system_attachment_response_failed` を探す。`attachment_id`、`request_id`、理由の識別子（`error`）を持つ。Sentry へは送らない。
 
 `SENTRY_DSN` を設定した配備では、5xx と入口（gateway）の想定外の例外、定期処理の失敗を Sentry へも送る。未設定なら何も送らない。`SENTRY_ENVIRONMENT` で環境を、`SENTRY_RELEASE` か version metadata の binding `CF_VERSION_METADATA` で版を分ける。DSN は `wrangler secret put SENTRY_DSN` で配備先に置き、リポジトリに書かない。
 

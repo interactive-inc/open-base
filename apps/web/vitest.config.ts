@@ -30,6 +30,9 @@ export default defineConfig({
     testTimeout: 60000,
     hookTimeout: 60000,
     maxWorkers: 3,
-    setupFiles: ["./tests/d1/support/stop-local-d1.preload.ts"],
+    setupFiles: [
+      "./tests/d1/support/stop-local-d1.preload.ts",
+      "./tests/d1/support/workers-streams.preload.ts",
+    ],
   },
 })

@@ -84,6 +84,7 @@
 - [[decisions/033-accept-any-file-and-serve-it-inert|どの種類のファイルも預かり、取り出しで守る]]
 - [[decisions/034-give-roles-to-departments-and-teams|ロールを部署とチームに付け、アカウントに効くロールを一つのviewから読む]]
 - [[decisions/035-company-defined-opportunity-stages|商談の段階は会社が決め、終わりの種類だけを決まりにする]]
+- [[decisions/036-seal-attachments-in-chunks-and-stream-them|添付の本体を小さく分けて暗号化し、溜めずに流す]]
 
 ## 機能の候補
 
