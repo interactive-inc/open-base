@@ -127,7 +127,8 @@ export class WorkflowCaseEntity {
 
   /**
    * 見て決めた段階に判断を一つ足す。段階が承認で閉じたら `nextTask` を開き、無ければ案件を承認にする。却下と
-   * 差し戻しで閉じたら、案件も同じ状態にする。`nextTask` が失敗なら、段階が承認で閉じるときだけ断る。
+   * 差し戻しで閉じたら、案件も同じ状態にする。`nextTask` が失敗か、候補が多すぎるなどで開けないなら、段階が承認で
+   * 閉じるときだけ断る。
    */
   decide(
     props: Readonly<{
@@ -165,9 +166,11 @@ export class WorkflowCaseEntity {
       return closed.withStatus(attested.outcome, props.attestation.decidedAt)
     }
 
-    return props.nextTask instanceof Error
-      ? new InvalidSystemWorkflowError("next_task_unresolved", props.nextTask)
-      : closed.open(props.nextTask, 1)
+    const opened = props.nextTask instanceof Error ? props.nextTask : closed.open(props.nextTask, 1)
+
+    return opened instanceof Error
+      ? new InvalidSystemWorkflowError("next_task_unresolved", opened)
+      : opened
   }
 
   /** 判断を待つ案件を取り下げる。集まった判断は残す。 */

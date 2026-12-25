@@ -1,5 +1,8 @@
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { z } from "zod"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { captureMethod } from "@tests/capture-method"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 
@@ -122,4 +125,34 @@ test("後の操作がある手続きの本文は業務が決めるので、条�
   expect((await f.create("erasure", [], "system.attachment.erase")).status).toBe(201)
 
   expect((await f.publishWorkflow("erasure", "scope.attachment_count")).status).toBe(200)
+})
+
+test("最初の段階の候補が多すぎる申請は、何も残さずに断る", async () => {
+  const f = await setup()
+  await f.create("spending", [title, amount])
+  await f.publishWorkflow("spending", "amount")
+  const original = captureMethod(
+    ResolveCompanyProcedureTask.prototype,
+    "resolveCompanyProcedureTask",
+  )
+  const resolver = vi
+    .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
+    .mockImplementation(async function (this: ResolveCompanyProcedureTask, input) {
+      const first = await original(this, input)
+      if (first === null || first instanceof Error) {
+        throw new Error("first task missing")
+      }
+      const candidates = Array.from({ length: 101 }, () => ({
+        ...first.task.candidates[0]!,
+        accountId: new AccountIdValue({ value: crypto.randomUUID() }).value,
+      }))
+      return { ...first, task: { ...first.task, candidates } }
+    })
+
+  const refused = await f.submit("spending", { title: "Example", amount: 1000 })
+  resolver.mockRestore()
+
+  expect(refused.status).toBe(422)
+  expect(await refused.json()).toMatchObject({ code: "workflow_unresolvable" })
+  expect(await f.cases()).toBe(0)
 })

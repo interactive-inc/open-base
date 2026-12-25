@@ -146,6 +146,16 @@ describe("WorkflowCaseEntity", () => {
     })
   })
 
+  test("候補が多すぎて開けない次の段階も、段階が承認で閉じるときだけ、決められないとして断る", async () => {
+    const names = Array.from({ length: 101 }, (_, index) => `next-${index}`)
+    const nextTask = { ...task("final", names), requiredApprovals: 1 }
+    const first = ok(decide(ok(await proposed()), "a", { nextTask }))
+    expect(decide(first, "b", { nextTask })).toMatchObject({
+      reason: "next_task_unresolved",
+      cause: { reason: "invalid_shape" },
+    })
+  })
+
   test("見て決めた段階と回が今の段階でなければ、判断を断る", async () => {
     const workflowCase = ok(await proposed())
     for (const stale of [{ taskKey: "final" }, { round: 2 }]) {

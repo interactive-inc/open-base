@@ -360,8 +360,12 @@ export async function decideSystemApplication(
     nextTask: next === null || next instanceof Error ? next : next.task,
   })
   if (decided instanceof Error) {
-    if (next instanceof Error && decided.reason === "next_task_unresolved") {
-      return next
+    if (decided.reason === "next_task_unresolved") {
+      return next instanceof Error
+        ? next
+        : new UnprocessableError("next workflow step cannot be opened", "workflow_unresolvable", {
+            cause: decided,
+          })
     }
     return ["invalid_transition", "duplicate_attestation", "ineligible_decider"].includes(
       decided.reason,

@@ -1,5 +1,8 @@
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { z } from "zod"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { captureMethod } from "@tests/capture-method"
 import { decideSystemApplication } from "@/api/http/application-requests/decide-system-application"
 import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
 import { submitSystemAttachmentErasure } from "@/api/http/application-requests/submit-system-attachment-erasure"
@@ -391,6 +394,36 @@ test("合議の最後の反対票で段階が承認に決まるときに、次�
   await f.nameFinalApprover("RENAMED")
 
   const decided = await f.decide(3, "reject")
+
+  expect(decided.status).toBe(422)
+  expect(await decided.text()).toContain("workflow_unresolvable")
+  expect(await f.steps()).toEqual([{ task_key: "committee", outcome: null }])
+})
+
+test("次の段階の候補が多すぎるときは、段階を閉じる承認を何も残さずに断る", async () => {
+  const f = await setupCommittee()
+  await f.decide(1, "approve")
+  await f.decide(2, "approve")
+  const original = captureMethod(
+    ResolveCompanyProcedureTask.prototype,
+    "resolveCompanyProcedureTask",
+  )
+  const resolver = vi
+    .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
+    .mockImplementation(async function (this: ResolveCompanyProcedureTask, input) {
+      const next = await original(this, input)
+      if (next === null || next instanceof Error) {
+        throw new Error("next task missing")
+      }
+      const candidates = Array.from({ length: 101 }, () => ({
+        ...next.task.candidates[0]!,
+        accountId: new AccountIdValue({ value: crypto.randomUUID() }).value,
+      }))
+      return { ...next, task: { ...next.task, candidates } }
+    })
+
+  const decided = await f.decide(3, "approve")
+  resolver.mockRestore()
 
   expect(decided.status).toBe(422)
   expect(await decided.text()).toContain("workflow_unresolvable")

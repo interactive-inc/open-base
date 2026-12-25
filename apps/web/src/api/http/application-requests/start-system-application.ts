@@ -1,4 +1,5 @@
 import { ProcedureInputSchemaValue } from "@open-base/core/system/workflow/domain/values/procedure-input-schema.value"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import { UndecidableWorkflowStepError } from "@open-base/core/company/organization/domain/errors"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
@@ -112,6 +113,14 @@ export async function startSystemApplication(
     createdAt: input.createdAt,
     firstTask: resolvedTask.task,
   })
+  // 候補が多すぎるなどで最初の段階を開けない。手続きを直せば出せる。
+  if (started instanceof InvalidSystemWorkflowError) {
+    return new UnprocessableError(
+      "application workflow has no eligible decision step",
+      "workflow_unresolvable",
+      { cause: started },
+    )
+  }
   if (started instanceof Error) {
     return new UnexpectedError("failed to prepare System procedure", { cause: started })
   }
