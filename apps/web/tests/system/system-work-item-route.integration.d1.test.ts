@@ -3,7 +3,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
-import { expect, test } from "vitest"
+import { expect, onTestFinished, test, vi } from "vitest"
 import { createSystemWorkTestFixture } from "@tests/system/create-system-work-test-fixture.test-support"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { SystemHTTPException } from "@/api/http/system/errors"
@@ -695,6 +695,8 @@ test("監査に残せないほど多い証拠は、何も結ばずに断る", as
 })
 
 test("復号中に責任・権限・添付が変わった場合は証拠を返さず開示監査も残さない", async () => {
+  const closed = vi.spyOn(ReadableStreamBYOBReader.prototype, "cancel")
+  onTestFinished(() => closed.mockRestore())
   for (const changed of ["permission", "work", "attachment"]) {
     const f = await evidenceFixture()
     const get = f.bucket.get.bind(f.bucket)
@@ -721,11 +723,13 @@ test("復号中に責任・権限・添付が変わった場合は証拠を返�
       }
       return object
     }
+    closed.mockClear()
     const response = await f.request(f.path, {
       headers: f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"),
     })
     expect(response.status).not.toBe(200)
     expect(await response.text()).not.toContain(f.plaintext)
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce())
     expect(
       await f.db
         .prepare(

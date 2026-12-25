@@ -64,14 +64,6 @@ export const GET = systemFactory.createHandlers(
     if (range instanceof Error) {
       throw new SystemAttachmentReadError(range)
     }
-    const content = await new AttachmentContentAdapter(context).read({
-      attachment,
-      storage: c,
-      range,
-    })
-    if (content instanceof Error) {
-      throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", content))
-    }
     const audit = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: authorization.actor.accountId,
       action: new SystemAuditActionValue({ name: "systemWorkEvidenceRead" }).value,
@@ -97,9 +89,18 @@ export const GET = systemFactory.createHandlers(
     if (audit instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", audit))
     }
+    const content = await new AttachmentContentAdapter(context).read({
+      attachment,
+      storage: c,
+      range,
+    })
+    if (content instanceof Error) {
+      throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", content))
+    }
     const systemAuditEventRepository = new SystemAuditWriter(context)
     const saved = await systemAuditEventRepository.append(audit, guards, guards)
     if (saved instanceof Error) {
+      content.cancel().catch(() => undefined)
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", saved))
     }
     return toAttachmentResponse(c, { attachment, range, content })

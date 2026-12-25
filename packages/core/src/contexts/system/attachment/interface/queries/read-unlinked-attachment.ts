@@ -108,6 +108,8 @@ export class ReadUnlinkedAttachment {
         ),
       ])
     } catch (cause) {
+      content.cancel().catch(() => undefined)
+
       return isAbortedByGuard(cause, "attachment_changed")
         ? this.notFound(cause)
         : this.unavailable(cause)

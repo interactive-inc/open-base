@@ -588,11 +588,14 @@ describe("GET /attachments/:attachmentId", () => {
     fixture.afterObjectRead(async () => {
       await fixture.logout(session.rawToken)
     })
+    const closed = vi.spyOn(ReadableStreamBYOBReader.prototype, "cancel")
+    onTestFinished(() => closed.mockRestore())
 
     const response = await fixture.request(`/attachments/${body.id}`, { headers })
 
     expect(response.status).toBe(401)
     expect(await response.text()).not.toContain("領収書")
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce())
     expect(await fixture.auditActions(body.id)).toEqual([])
     expect(
       await fixture.db
