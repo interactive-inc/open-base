@@ -22,10 +22,11 @@
 
 ## 取引開始
 
-`application/convert-lead` は、リードを取引を始めた状態にする。相手の組織、人物、所属、連絡先、取引先、商談は、ほかの業務の記録なので、入口の合成（`apps/web/src/api/http/marketing/convert-lead-to-customer.ts` と `lead-conversion-plan.ts`）がそれぞれのユースケースで順に作り、最後にこれを呼ぶ（`.docs/decisions/041-convert-a-lead-in-resumable-steps.md`）。リードの側は次の四つだけを持つ。
+`application/convert-lead` は、リードを取引を始めた状態にする。相手の組織、人物、所属、連絡先、取引先、商談は、ほかの業務の記録なので、入口の合成（`apps/web/src/api/http/marketing/convert-lead-to-customer.ts` と `lead-conversion-plan.ts`）がそれぞれのユースケースで順に作り、最後にこれを呼ぶ（`.docs/decisions/041-convert-a-lead-in-resumable-steps.md`）。リードの側は次の五つだけを持つ。
 
 - 始めてよいか。`LeadEntity.refuseConversion` が、もう始めたリードを `lead_converted`、古い版を `lead_revision_conflict`、対象外のリードを `lead_excluded` で断る。入口は、ほかの記録を作る前にも同じものを呼ぶ。
 - 連絡の手段の並べ方。`LeadChangeValue.contacts` が、電話を断られた記録を電話番号の全てに、宣伝のメールの同意と拒否をメールアドレスに付けて並べる。連絡の手段の項目を足すときは、ここに足す。
+- 別のリードの拒否。`LeadRepository.latestCallRefusal` と `latestEmailRefusal` が、同じ番号かアドレスを持つリードのどれかが最後に断った記録を返す。断られたとみなす決まりは、名簿に足せるかを決める `refusals` と同じにする。違うと、取引を始めたとたんに声を掛けてよい相手になる。
 - 再送の見分け。`LeadEntity.isConversionOf` は、日付が変わった後の再送も見分けるために、取引を始めた日を比べない。
 - 続きと始め直しの見分け。`interface/queries/read-last-converted-revision` が、前に取引を始めていた最後の版を返す。入口は、商談の識別子の元に入れる。
 

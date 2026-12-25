@@ -251,6 +251,44 @@ test("断った相手を同じ番号かアドレスで入れ直したリード�
   }
 })
 
+test("同じ番号かアドレスを持つどれかのリードの最新の版が、最後に断った記録を返す", async () => {
+  const { leads, save } = await setup()
+  const event = (on: string) => ({ on, evidence: { kind: "form" as const, reference: null } })
+  const refusedOn = (on: string) => ({ marketing_email: { consent: null, refusal: event(on) } })
+
+  await save({ phone: "03-1111-1111", call_refusal: { on: "2027-04-02", note: "Last" } })
+  await save({
+    mobile_phone: "０３（1111）1111",
+    call_refusal: { on: "2027-04-01", note: "First" },
+  })
+  await save({ phone: "03-1111-1111" })
+  expect(await leads.latestCallRefusal("03 1111 1111")).toEqual({ on: "2027-04-02", note: "Last" })
+
+  const renumbered = await save({
+    phone: "03-2222-2222",
+    call_refusal: { on: "2027-04-01", note: null },
+  })
+  await save({ ...renumbered, expected_revision: 1, phone: "03-3333-3333" })
+  expect(await leads.latestCallRefusal("03-2222-2222")).toBeNull()
+
+  await save({ email: "a@example.com", ...refusedOn("2027-04-01") })
+  await save({ email: "A@Example.com", ...refusedOn("2027-04-02") })
+  expect(await leads.latestEmailRefusal("a@example.com")).toEqual(event("2027-04-02"))
+  expect(await leads.latestEmailRefusal("b@example.com")).toBeNull()
+
+  // 同じ日の同意では拒否が残り、後の日の同意は、別のリードが受けたものでも拒否を終わらせる。
+  for (const [on, refusal] of [
+    ["2027-04-02", event("2027-04-02")],
+    ["2027-04-03", null],
+  ] as const) {
+    await save({
+      email: "a@example.com",
+      marketing_email: { consent: event(on), refusal: null },
+    })
+    expect(await leads.latestEmailRefusal("a@example.com")).toEqual(refusal)
+  }
+})
+
 test("どの絞り方も索引で引き、続きを読む一覧は並べ直さない", async () => {
   const { db, issued, context, leads } = await setup()
   const id = crypto.randomUUID()
@@ -296,6 +334,8 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
     await leads.list({ ...page, ...query })
   }
   await leads.refusals({ ids: [id] })
+  await leads.latestCallRefusal("0300000000")
+  await leads.latestEmailRefusal("you@example.com")
   await leads.isSurvivor(id)
   await new IsPartyReferencedByLeads(context).execute({ type: "organization", id })
   await new IsPartyReferencedByLeads(context).execute({ type: "person", id })
@@ -305,6 +345,8 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
     ...ordered.map(([, step]) => step),
     ...exact.map(([, step]) => step),
     "SEARCH current USING INDEX sqlite_autoindex_lead_revisions_1 (record_id=? AND revision=?)",
+    "SEARCH current USING INDEX lead_phone (<expr>=?)",
+    "SEARCH current USING INDEX lead_email (<expr>=?)",
     "SEARCH lead_revisions USING INDEX lead_duplicate_of (<expr>=?)",
     "SEARCH lead_revisions USING INDEX lead_organization (<expr>=?)",
     "SEARCH lead_revisions USING INDEX lead_person (<expr>=?)",

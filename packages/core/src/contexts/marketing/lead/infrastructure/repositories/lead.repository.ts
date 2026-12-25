@@ -134,7 +134,7 @@ export class LeadRepository {
    * とみなす。
    */
   async refusals(filter: LeadFilter) {
-    const latest = sql`${leads} current JOIN ${heads} head ON head.record_id = current.record_id AND head.revision = current.revision`
+    const latest = this.latest()
     const phone = this.withoutSymbols(this.at("current", "$.phone"))
     const mobilePhone = this.withoutSymbols(this.at("current", "$.mobile_phone"))
     const email = sql`lower(${this.at("current", "$.email")})`
@@ -170,6 +170,24 @@ export class LeadRepository {
     )[0]
 
     return (result?.results ?? []).map((row) => refusalSchema.parse(row))
+  }
+
+  /** 同じ番号を持つリードのどれかが、最後に電話を断った記録。どれも断っていなければ null。 */
+  async latestCallRefusal(phone: string) {
+    const refusal = await this.latestRefusal({ phone }, "$.call_refusal", sql`NULL`)
+
+    return rowSchema.shape.call_refusal.parse(refusal)
+  }
+
+  /**
+   * 同じアドレスを持つリードのどれかが、最後に宣伝のメールを断った記録。どれも断っていないか、`refusals` と同じく、断った日
+   * より後に改めて同意を受けていれば null。
+   */
+  async latestEmailRefusal(email: string) {
+    const consentedOn = this.at("current", "$.marketing_email.consent.on")
+    const refusal = await this.latestRefusal({ email }, "$.marketing_email.refusal", consentedOn)
+
+    return marketingEvent.nullable().parse(refusal)
   }
 
   async load(id: string, key: string) {
@@ -245,6 +263,40 @@ export class LeadRepository {
       id: command.id,
       expected_revision: command.expected_revision,
     })
+  }
+
+  /** 条件に当たるリードの最新の版が持つ `path` の記録のうち、一番新しい日のもの。それより後の日に同意があれば null。 */
+  private async latestRefusal(
+    filter: LeadFilter,
+    path: "$.call_refusal" | "$.marketing_email.refusal",
+    consentedOn: SQL,
+  ): Promise<unknown> {
+    const statement = toD1Statement(
+      this.c.env.DB,
+      sql`WITH same AS MATERIALIZED (
+          SELECT ${this.at("current", path)} AS refusal, ${this.at("current", `${path}.on`)} AS refused_on,
+            ${consentedOn} AS consented_on
+          FROM ${this.latest()} WHERE ${this.conditions(filter)}
+        )
+        SELECT refusal FROM same WHERE refused_on >= (SELECT coalesce(max(consented_on), '') FROM same)
+        ORDER BY refused_on DESC LIMIT 1`,
+    )
+
+    const result = (
+      await this.c.env.DB.batch<{ refusal: string }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
+
+    const row = result?.results[0]
+
+    return row ? JSON.parse(row.refusal) : null
+  }
+
+  /** 最新の版だけを、別名 `current` で読む表。 */
+  private latest(): SQL {
+    return sql`${leads} current JOIN ${heads} head ON head.record_id = current.record_id AND head.revision = current.revision`
   }
 
   /** 版の表の別名 `current` に対する絞り込みの条件。何も絞らなければ undefined。 */

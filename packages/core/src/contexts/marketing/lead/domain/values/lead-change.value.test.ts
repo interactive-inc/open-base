@@ -113,7 +113,11 @@ test("連絡の手段を一件ずつ並べ、電話の拒否は全ての番号�
   const address = { postal_code: null, region: "Tokyo", city: null, lines: ["1-1 Example"] }
   const none = { marketing_email: null, call_refusal: null }
 
-  expect(new LeadChangeValue(leadOf({ call_refusal, marketing_email })).contacts).toEqual([])
+  for (const unreachable of [{}, { phone: "-", mobile_phone: "ー", fax: "()" }]) {
+    expect(
+      new LeadChangeValue(leadOf({ ...unreachable, call_refusal, marketing_email })).contacts,
+    ).toEqual([])
+  }
   expect(
     new LeadChangeValue(
       leadOf({

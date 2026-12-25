@@ -201,40 +201,40 @@ export class LeadChangeValue {
 
   /**
    * 連絡の手段を、一件ずつの連絡先として並べる。電話を断られた記録は、どの番号に掛けても断られたと分かるように電話番号の
-   * 全てに付け、宣伝のメールの同意と拒否はメールアドレスに付ける。
+   * 全てに付け、宣伝のメールの同意と拒否はメールアドレスに付ける。数字の無い番号は、空欄の代わりの記号とみなして並べない。
    */
   get contacts() {
     const refused = { marketing_email: null, call_refusal: this.call_refusal }
     const plain = { marketing_email: null, call_refusal: null }
 
     return [
-      this.phone && {
+      this.isDialable(this.phone) && {
         name: "phone",
         channel: { type: "phone" as const, number: this.phone },
         ...refused,
       },
-      this.mobile_phone && {
+      this.isDialable(this.mobile_phone) && {
         name: "mobile_phone",
         channel: { type: "phone" as const, number: this.mobile_phone },
         ...refused,
       },
-      this.fax && {
+      this.isDialable(this.fax) && {
         name: "fax",
         channel: { type: "fax" as const, number: this.fax },
         ...plain,
       },
-      this.email && {
+      this.email !== null && {
         name: "email",
         channel: { type: "email" as const, address: this.email },
         marketing_email: this.marketing_email,
         call_refusal: null,
       },
-      this.address && {
+      this.address !== null && {
         name: "address",
         channel: { type: "address" as const, country: null, ...this.address },
         ...plain,
       },
-    ].filter((contact) => contact !== null && contact !== "")
+    ].filter((contact) => contact !== false)
   }
 
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
@@ -320,6 +320,10 @@ export class LeadChangeValue {
    */
   static isReadableInList(this: void, lead: object) {
     return JSON.stringify({ ...lead, converted_on: undefined }).length <= MAX_LENGTH
+  }
+
+  private isDialable(number: string | null): number is string {
+    return number !== null && /\d/.test(number)
   }
 
   /** 渡した項目だけを替えた版。 */

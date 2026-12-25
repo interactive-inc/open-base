@@ -96,7 +96,7 @@ export class LeadConversionPlan {
       await this.organization(),
       this.person(),
       await this.affiliation(),
-      this.contacts(),
+      await this.contacts(),
       await this.counterparty(),
       await this.opportunity(),
       this.lead(),
@@ -245,15 +245,18 @@ export class LeadConversionPlan {
   }
 
   /** 連絡の手段。持ち主は人物、無ければ組織。もうある連絡先にも新しい拒否と同意を足すので、いつも登録する。 */
-  private contacts(): PlannedRecord | null {
-    const registrations = this.props.lead.contacts.map((contact) => ({
-      ...contact,
-      owner:
-        this.props.person === null
-          ? { type: "organization" as const, organization_id: this.props.subject.id }
-          : { type: "person" as const, person_id: this.props.person.id },
-      purpose: this.props.person === null ? ("general" as const) : ("work" as const),
-    }))
+  private async contacts(): Promise<PlannedRecord | null> {
+    const registrations = await Promise.all(
+      this.props.lead.contacts.map(async (contact) => ({
+        ...contact,
+        ...(await this.refusalOf(contact.channel)),
+        owner:
+          this.props.person === null
+            ? { type: "organization" as const, organization_id: this.props.subject.id }
+            : { type: "person" as const, person_id: this.props.person.id },
+        purpose: this.props.person === null ? ("general" as const) : ("work" as const),
+      })),
+    )
 
     if (registrations.length === 0) {
       return null
@@ -422,6 +425,29 @@ export class LeadConversionPlan {
         }),
       isRecorded: async () => false,
     }
+  }
+
+  /**
+   * 連絡先へ写す、断られた記録。リードは番号とアドレスごとに断られたとみなすので、名簿を入れ直した別のリードだけが断って
+   * いても写す。ほかのリードの同意は写さない。
+   */
+  private async refusalOf(channel: LeadChangeValue["contacts"][number]["channel"]) {
+    const leadRepository = new LeadRepository(this.props.context)
+
+    if (channel.type === "phone") {
+      const refusal = await leadRepository.latestCallRefusal(channel.number)
+
+      return refusal && { call_refusal: refusal }
+    }
+
+    if (channel.type === "email") {
+      const consent = this.props.lead.marketing_email?.consent ?? null
+      const refusal = await leadRepository.latestEmailRefusal(channel.address)
+
+      return refusal && { marketing_email: { consent, refusal } }
+    }
+
+    return null
   }
 
   /** 値のクラスが断る項目を、`<記録>.<項目>` の形で並べる。 */

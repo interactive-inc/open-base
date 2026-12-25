@@ -520,6 +520,57 @@ test("今ある相手を選ぶと、その記録を直さずに使い、連絡�
   ])
 })
 
+test("同じ番号かアドレスを持つ別のリードが断っていれば、その記録も連絡先へ写し、名簿に足せるようにしない", async () => {
+  const { send, convert, open, versions } = await setup()
+  const other = {
+    on: "2027-05-01",
+    evidence: { kind: "form" as const, reference: "Asked to stop" },
+  }
+  await open(
+    leadOf({
+      phone: "（03）0000 0000",
+      mobile_phone: "-",
+      email: "ALEX@example.com",
+      call_refusal: { on: "2027-05-02", note: "Asked again" },
+      marketing_email: { consent: null, refusal: other },
+    }),
+  )
+  const campaigns = [campaignOf({ channel: "call" }), campaignOf({ channel: "email" })]
+  for (const campaign of campaigns) {
+    expect(await send("marketing/campaigns", campaign)).toMatchObject({ status: 200 })
+  }
+  const add = (member: Json) =>
+    Promise.all(
+      campaigns.map(async (campaign) => {
+        const members = { campaign_id: campaign.id, assignee_employee_id: null, members: [member] }
+        return (await send("marketing/campaigns/members/additions", members)).body
+      }),
+    )
+  const refused = { added: 0, already_members: 0, skipped: 1 }
+
+  // 名簿を入れ直して、断られた記録の無いリードとして入った相手。携帯電話の欄の記号は、番号とみなさない。
+  const id = await open(
+    fullLead({
+      mobile_phone: "-",
+      call_refusal: null,
+      marketing_email: { consent, refusal: null },
+    }),
+  )
+  expect(await add({ type: "lead", id })).toEqual([refused, refused])
+  const started = await convert(id, alone)
+  expect(started).toMatchObject({ status: 200 })
+  expect(await versions("contact")).toMatchObject([
+    {
+      channel: { type: "phone", number: "03-0000-0000" },
+      call_refusal: { on: "2027-05-02", note: "Asked again" },
+    },
+    { channel: { type: "fax" }, call_refusal: null },
+    { channel: { type: "email" }, marketing_email: { consent, refusal: other } },
+    { channel: { type: "address" } },
+  ])
+  expect(await add({ type: "person", id: started.body.person_id })).toEqual([refused, refused])
+})
+
 test("どこで止まっても、同じ要求をもう一度送れば続きから終わり、どの記録も一つになる", async () => {
   const { convert, open, counts, opportunityOf, call, db } = await setup()
   const conversion = {
