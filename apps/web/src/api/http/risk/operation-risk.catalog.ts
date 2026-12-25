@@ -426,6 +426,12 @@ export const operationRiskCatalog = {
     feature: "external-organizations",
     level: "low",
   },
+  "GET /external/organizations/relations": { feature: "external-organizations", level: "low" },
+  "POST /external/organizations/relations": { feature: "external-organizations", level: "low" },
+  "DELETE /external/organizations/relations/:relation": {
+    feature: "external-organizations",
+    level: "low",
+  },
   "GET /external/people": { feature: "external-people", level: "low" },
   "POST /external/people": { feature: "external-people", level: "low" },
   "DELETE /external/people/:person": { feature: "external-people", level: "low" },

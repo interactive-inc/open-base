@@ -40,6 +40,7 @@ import {
 import {
   organizationDepartmentRevisions,
   organizationNoteRevisions,
+  organizationRelationRevisions,
   organizationRevisions,
 } from "@open-base/core/database/schema/external/organization"
 import {
@@ -364,6 +365,7 @@ export const schema = {
   organizationRevisions,
   organizationDepartmentRevisions,
   organizationNoteRevisions,
+  organizationRelationRevisions,
   personRevisions,
   personNoteRevisions,
   surveyResponseCatalogRevisions,

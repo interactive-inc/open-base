@@ -116,8 +116,8 @@ export class OrganizationRepository {
   }
 
   /**
-   * 組織が記録されているか。保存の前に失敗の理由を返すための読み取りで、保存の時に残っていることは部署とメモのtrigger
-   * が確かめる。
+   * 組織が記録されているか。保存の前に失敗の理由を返すための読み取りで、保存の時に残っていることは、部署、メモ、組織
+   * どうしの関係のtriggerが確かめる。
    */
   async exists(id: string) {
     const statement = toD1Statement(
@@ -170,8 +170,8 @@ export class OrganizationRepository {
   }
 
   /**
-   * 組織を全ての版ごと消す。部署とメモが指す組織は trigger が拒否する。消した版の外部リンクの写しと登録の受付は
-   * trigger が一緒に消す。
+   * 組織を全ての版ごと消す。部署、メモ、組織どうしの関係が指す組織は trigger が拒否する。消した版の外部リンクの写しと
+   * 登録の受付は trigger が一緒に消す。
    */
   delete(command: RevisionToDelete) {
     return this.c.var.revisions.delete(storage, {

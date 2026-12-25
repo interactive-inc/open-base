@@ -65,6 +65,23 @@ export const organizationNoteRevisions = sqliteTable(
   ],
 )
 
+/** 組織どうしの関係の版。団体の会員と、親会社か本社を、始まりと終わりの日で追記する。二つの組織と種類は最初の版から変えない。 */
+export const organizationRelationRevisions = sqliteTable(
+  "organization_relation_revisions",
+  revisionColumns(),
+  (t) => [
+    primaryKey({ columns: [t.recordId, t.revision] }),
+    unique().on(t.actorAccountId, t.idempotencyKey),
+    index("organization_relation_from").on(
+      sql`json_extract(${t.snapshotJson}, '$.from_organization_id')`,
+      sql`json_extract(${t.snapshotJson}, '$.to_organization_id')`,
+    ),
+    index("organization_relation_to").on(
+      sql`json_extract(${t.snapshotJson}, '$.to_organization_id')`,
+    ),
+  ],
+)
+
 /** 社外の組織の最新の版が持つ外部リンク。版を足すとtriggerが入れ替え、一つの外部リンクは一つの組織にだけ属する。 */
 export const organizationLinks = sqliteTable(
   "organization_links",

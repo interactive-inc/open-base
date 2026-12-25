@@ -35,6 +35,16 @@ const note = {
   status: "active",
   reason: "Meeting memo",
 }
+const relation = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  from_organization_id: organizationId,
+  to_organization_id: crypto.randomUUID(),
+  kind: "member_of",
+  starts_on: "2027-04-01",
+  ends_on: null,
+  note: null,
+}
 const registration = {
   name: "Example Holdings",
   aliases: ["Example"],
@@ -131,6 +141,32 @@ export const organizationCases: ToolCase[] = [
     args: { organization_id: organizationId, id: note.id, expected_revision: 1 },
     method: "DELETE",
     path: `${root}/${organizationId}/notes/${note.id}`,
+    query: { expected_revision: "1" },
+  },
+  {
+    tool: "external_organization_relation_records",
+    args: { organization_id: organizationId, kind: "member_of", on: "2027-05-01" },
+    method: "GET",
+    path: `${root}/relations`,
+    query: { organization_id: organizationId, kind: "member_of", on: "2027-05-01" },
+  },
+  {
+    tool: "external_organization_relation_save",
+    args: { idempotency_key: key, record: relation },
+    rejectedArgs: [
+      { idempotency_key: key, record: { ...relation, ends_on: "2027-04-01" } },
+      { idempotency_key: key, record: { ...relation, to_organization_id: organizationId } },
+    ],
+    method: "POST",
+    path: `${root}/relations`,
+    body: relation,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "external_organization_relation_delete",
+    args: { id: relation.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `${root}/relations/${relation.id}`,
     query: { expected_revision: "1" },
   },
 ]

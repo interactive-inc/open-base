@@ -190,6 +190,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ある日に存在する社外の部署を、その日の名称と親で並べたもの。
 
+## 組織どうしの関係 - OrganizationRelationEntity
+
+一つの社外の組織が、もう一つの団体の会員か、もう一つの組織の親会社か本社であること。始まりと終わりの日を持ち、同じ向きの同じ二つの組織の同じ種類の関係は、期間を重ねない。[[features/external/external-organizations|社外の組織]]
+
 ## 社外の人物 - PersonEntity
 
 自社の外の人。氏名と読み、別名、外部リンク、状態を持ち、同名でも統合しない。社内の人（Person）とは別の記録。`external/person`。[[features/external/external-people|社外の人物]]

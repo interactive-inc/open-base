@@ -1,6 +1,7 @@
 import { organizationInputSchema } from "@/api/http/external/organization-input"
 import { organizationDepartmentInputSchema } from "@/api/http/external/organization-department-input"
 import { organizationNoteInputSchema } from "@/api/http/external/organization-note-input"
+import { organizationRelationInputSchema } from "@/api/http/external/organization-relation-input"
 import { organizationRegistrationSchema } from "@/api/http/external/organization-registration.schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -19,8 +20,9 @@ const page = {
 }
 
 /**
- * 社外の組織、部署の木、組織と部署へのメモ。自社が把握した情報で、社内の組織図や判断資格とは別に持つ。名称や
- * 法人番号の一致で組織を統合しない。別のシステムの ID は外部リンクとして持ち、外部リンクの一致だけで組織を引き、登録する。
+ * 社外の組織、部署の木、組織と部署へのメモ、組織どうしの関係。自社が把握した情報で、社内の組織図や判断資格とは別に
+ * 持つ。名称や法人番号の一致で組織を統合しない。別のシステムの ID は外部リンクとして持ち、外部リンクの一致だけで組織を
+ * 引き、登録する。
  */
 export function registerOrganizationTools(server: McpServer) {
   server.tool(
@@ -128,8 +130,34 @@ export function registerOrganizationTools(server: McpServer) {
       ),
   )
   server.tool(
+    "external_organization_relation_records",
+    "List how external organizations relate to each other. In each record the from organization is a member of the association to (member_of), or the parent company or head office of the organization to (parent_of). Set organization_id to get the relations of one organization on either side, and on (a date) to get only those in effect that day; without on, ended and future relations are listed too. A period includes starts_on and excludes ends_on; a null starts_on means the start is unknown, and a null ends_on means the relation continues. An organization may have several parents. Records hold organization IDs only: read the names with ids in external_organization_records. Set history with an ID to read every version.",
+    {
+      ...page,
+      organization_id: z.uuid().lowercase().optional(),
+      kind: z.enum(["member_of", "parent_of"]).optional(),
+      on: z.iso.date().optional(),
+    },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest(`${root}/relations`, { query })),
+  )
+  server.tool(
+    "external_organization_relation_save",
+    "Register or correct a relation between two external organizations only with explicit user intent. The from organization is a member of the association to (member_of), or the parent company or head office of to (parent_of). Expected revision 0 registers it. Send null for starts_on when the start is unknown; never guess it. To end a relation, save the next version with ends_on, the first day it no longer holds. The two organizations and the kind never change: delete a mistaken relation and register it again. Two relations of the same two organizations, direction and kind may not overlap in time. Use note only for the relation itself, such as the class of membership, never for people. Retry with the same body and key.",
+    { idempotency_key: z.uuid().lowercase(), record: organizationRelationInputSchema },
+    { ...toolAnnotations.write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest(`${root}/relations`, {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
     "external_organization_delete",
-    "Delete an organization outside your company with all versions, including an inactive one, together with their external links. An organization still referenced by a department, note, affiliation, contact, counterparty, inquiry, privacy provision or shareholder link is refused: delete or re-point those first. Registering again with the same key afterwards creates a new organization. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    "Delete an organization outside your company with all versions, including an inactive one, together with their external links. An organization still referenced by a department, note, relation to another organization, affiliation, contact, counterparty, lead, activity, screening, inquiry, privacy record or shareholder link is refused: delete or re-point those first. Registering again with the same key afterwards creates a new organization. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
@@ -169,6 +197,19 @@ export function registerOrganizationTools(server: McpServer) {
     async ({ organization_id, id, expected_revision }) =>
       jsonResult(
         await apiRequest(path(organization_id, `notes/${segment(id)}`), {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
+      ),
+  )
+  server.tool(
+    "external_organization_relation_delete",
+    "Delete a relation between two external organizations with all its versions. When a relation has only ended, save its ends_on instead of deleting it. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
+    toolAnnotations.destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`${root}/relations/${segment(id)}`, {
           method: "DELETE",
           query: { expected_revision },
         }),

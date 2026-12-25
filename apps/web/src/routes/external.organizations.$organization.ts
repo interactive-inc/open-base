@@ -22,7 +22,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と社外の組織の参照と変更の権限を検査し、読んだ最新の版で組織を全ての版ごと消す。部署、メモ、所属、連絡先、取引先、リード、問い合わせ、個人情報の第三者提供、株主名簿、活動、取引前の確認からの参照が残れば断り、版を削除と同じバッチで照合する
+// @authorization permission - 在籍と社外の組織の参照と変更の権限を検査し、読んだ最新の版で組織を全ての版ごと消す。部署、メモ、組織どうしの関係、所属、連絡先、取引先、リード、問い合わせ、個人情報の第三者提供、株主名簿、活動、取引前の確認からの参照が残れば断り、版を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

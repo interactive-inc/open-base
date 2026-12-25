@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 社外の組織どうしの関係を記録できるようにした。団体の会員（`member_of`）と、親会社か本社（`parent_of`）を、期間とメモを付けて持つ。更新の前に、名前が `organization_relations` で終わるmigrationを当てる。表とtriggerを足し、指されている組織を消させないtriggerを作り直すだけで、これまでの行は変わらず、前の版もそのまま動く。
+  - APIは `GET`・`POST /api/external/organizations/relations` と `DELETE /api/external/organizations/relations/:relation`、MCPは `external_organization_relation_records`、`external_organization_relation_save`、`external_organization_relation_delete`。機能と権限は、社外の組織のもの（`organization`、`organization:read`、`organization:write`）を使う。
+  - 組織と日を渡すと、その日に続いている関係を、組織がどちらの側にいても返す。返すのは組織の識別子なので、名称は組織の一覧を `ids` で引いて読む。
+  - 同じ向きの同じ二つの組織の、同じ種類の関係は、期間を重ねない（409の `organization_relation_overlap`）。親会社か本社は一つに限らず、親をたどって元に戻る関係も断らない。
+  - 関係のどれかの版が指す組織は消さない（409の `organization_referenced`）。
 - 届いた請求書を払ってよいかの承認と、その結果を、支払依頼として記録できるようにした（`.docs/features/accounting/payment-requests.md`。機能キー `payment-request`、権限 `payment_request:read`・`payment_request:request`・`payment_request:write`、危険度は高）。使うには、更新の前に名前が `payment_requests` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付け、承認に使う手続きを `PAYMENT_REQUEST_APPROVAL_PROCEDURE` に指定する。用意しているシステム管理者のロールには、migrationが権限を付ける。送金はせず、仕訳も作らない。
   - APIは `GET`・`POST /api/accounting/payment-requests` と、証憑を返す `GET /api/accounting/payment-requests/:paymentRequest/revisions/:revision/evidence/:attachmentId`、MCPは `payment_request_records` と `payment_request_save`。`record_attachment_url` は、支払依頼（`payment_request`）の証憑のURLも示す。
   - 相手は名前だけでもよく、取引先、口座、購買は任意で指せる。証憑が一つ以上ある依頼を、出した人と異なる人が承認する。承認した後は内容を変えず、別の承認を受けて取り消す。
