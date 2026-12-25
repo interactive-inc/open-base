@@ -6,8 +6,10 @@ type Props = Readonly<{
   status: "available" | "lent" | "repair" | "retired"
   /** この版を記録した従業員。 */
   performedBy: string
-  /** 最後に点検した時刻。点検していなければ null。 */
+  /** 最後の点検を記録した時刻。点検していなければ null。 */
   inspectedAt: string | null
+  /** 最後の点検で確かめた日と結果。点検していないか、結果を残す前の点検なら null。 */
+  inspection: NonNullable<AssetChangeValue["inspection"]> | null
 }>
 
 type Actor = Readonly<{ employeeId: string; now: Date }>
@@ -21,12 +23,14 @@ export class AssetEntity {
   readonly status
   readonly performedBy
   readonly inspectedAt
+  readonly inspection
 
   constructor(props: Props) {
     this.version = props.version
     this.status = props.status
     this.performedBy = props.performedBy
     this.inspectedAt = props.inspectedAt
+    this.inspection = props.inspection
     Object.freeze(this)
   }
 
@@ -36,7 +40,8 @@ export class AssetEntity {
       command.action !== "register" ||
       command.expected_revision !== 0 ||
       command.holder_id !== null ||
-      command.due_on !== null
+      command.due_on !== null ||
+      command.inspection !== undefined
     ) {
       return null
     }
@@ -46,6 +51,7 @@ export class AssetEntity {
       status: "available",
       performedBy: context.employeeId,
       inspectedAt: null,
+      inspection: null,
     })
   }
 
@@ -73,6 +79,11 @@ export class AssetEntity {
       return null
     }
 
+    // 確かめた日と結果は、点検が必ず持ち、ほかの版は持たない。
+    if ((command.action === "inspect") !== (command.inspection !== undefined)) {
+      return null
+    }
+
     const status = this.statusAfter(command, context.now)
 
     if (status === null) {
@@ -89,6 +100,7 @@ export class AssetEntity {
       status,
       performedBy: context.employeeId,
       inspectedAt: command.action === "inspect" ? context.now.toISOString() : this.inspectedAt,
+      inspection: command.inspection ?? this.inspection,
     })
   }
 

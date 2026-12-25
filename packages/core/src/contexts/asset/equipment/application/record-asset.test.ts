@@ -18,7 +18,13 @@ const command = {
   holder_id: null,
   due_on: null,
 } as const
-const facts = { employeeId, now, isHolderActive: true, isFacilityBooked: false }
+const facts = {
+  employeeId,
+  now,
+  today: "2027-01-10",
+  isHolderActive: true,
+  isFacilityBooked: false,
+}
 
 function fake() {
   const saved = new Map<string, AssetEntity>()
@@ -82,4 +88,44 @@ test("終わっていない予約がある施設は修理にせず、修理の�
     id: command.id,
     revision: 2,
   })
+})
+
+test("点検は確かめた日と結果を必ず持ち、今日より後の日を断り、結果を後の版に引き継ぐ", async () => {
+  const { deps, saved } = fake()
+  const record = new RecordAsset(unitContext, deps)
+  const inspection = { on: "2027-01-10", result: "missing", note: "Not on the shelf" } as const
+  const register = { ...command, ...facts, key: "register" }
+  expect(await record.execute({ ...register, inspection })).toMatchObject({
+    constructor: ConflictError,
+    code: "asset_unavailable",
+  })
+  await record.execute(register)
+  const inspect = {
+    ...register,
+    expected_revision: 1,
+    action: "inspect",
+    inspection,
+    key: "inspect",
+  } as const
+  for (const [refused, code] of [
+    [{ ...inspect, inspection: undefined }, "asset_unavailable"],
+    [{ ...inspect, action: "amend" }, "asset_unavailable"],
+    [{ ...inspect, inspection: { ...inspection, on: "2027-01-11" } }, "asset_inspected_in_future"],
+  ] as const) {
+    expect(await record.execute(refused)).toMatchObject({ constructor: ConflictError, code })
+  }
+  expect(saved.size).toBe(1)
+  expect(await record.execute(inspect)).toEqual({ id: command.id, revision: 2 })
+  expect(
+    await record.execute({ ...inspect, inspection: { ...inspection, result: "present" } }),
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
+  const amend = {
+    ...register,
+    expected_revision: 2,
+    action: "amend",
+    location: "Warehouse",
+    key: "amend",
+  } as const
+  expect(await record.execute(amend)).toEqual({ id: command.id, revision: 3 })
+  expect(saved.get("amend")).toMatchObject({ inspectedAt: now.toISOString(), inspection })
 })

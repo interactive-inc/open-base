@@ -12,10 +12,14 @@ import { assetInputSchema } from "@/api/http/asset/asset-input"
 import { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
+const querySchema = catalogQuerySchema.safeExtend({
+  inspection_result: z.enum(["present", "damaged", "missing"]).optional(),
+})
+
 // @authorization permission - 在籍と備品台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("equipment:read")
 
@@ -52,6 +56,7 @@ export const POST = factory.createHandlers(
       key: key.data,
       employeeId: actor.employeeId,
       now: actor.now,
+      today: c.var.businessDateOf(actor.now.toISOString()),
       isHolderActive:
         command.holder_id !== null && (await c.var.employees.active([command.holder_id])),
       isFacilityBooked: await new IsFacilityBooked(context).execute({

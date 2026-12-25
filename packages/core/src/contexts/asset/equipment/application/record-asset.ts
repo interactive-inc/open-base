@@ -19,10 +19,15 @@ type Props = Readonly<{
   action: "repair" | "register" | "return" | "amend" | "inspect" | "lend" | "restore" | "retire"
   holder_id: string | null
   due_on: string | null
+  inspection?:
+    | { on: string; result: "present" | "damaged" | "missing"; note: string | null }
+    | undefined
   reason?: string | undefined
   key: string
   employeeId: string
   now: Date
+  /** 会社の暦日。 */
+  today: string
   /** 貸し出す相手が在籍しているか。 */
   isHolderActive: boolean
   /** 施設に、まだ終わっていない予約があるか。予約は施設を参照する側なので、入口が読んで渡す。 */
@@ -30,8 +35,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 備品か施設の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。貸し出す相手の在籍と、
- * 修理か廃棄にする施設にまだ終わっていない予約が無いことを確かめる。
+ * 備品か施設の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。点検で確かめた日が今日より
+ * 後でないこと、貸し出す相手の在籍、修理か廃棄にする施設にまだ終わっていない予約が無いことを確かめる。
  */
 export class RecordAsset {
   constructor(
@@ -52,6 +57,7 @@ export class RecordAsset {
       action: props.action,
       holder_id: props.holder_id,
       due_on: props.due_on,
+      inspection: props.inspection,
       reason: props.reason,
     })
 
@@ -72,6 +78,10 @@ export class RecordAsset {
 
     if (!asset) {
       return new ConflictError("asset_unavailable")
+    }
+
+    if (command.isInspectedAfter(props.today)) {
+      return new ConflictError("asset_inspected_in_future")
     }
 
     if (props.action === "lend" && !props.isHolderActive) {

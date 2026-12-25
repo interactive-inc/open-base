@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 互換性のない変更。備品と施設の点検に、確かめた日、結果、メモ（`inspection`）を残し、現物が無かった物を一覧で絞れるようにした（`.docs/features/asset/assets.md`）。APIは `/api/asset/equipment`、MCPは `equipment_save` と `equipment_records`。
+  - 点検（`action` が `inspect`）を書くときは、`inspection` に、確かめた日（`on`）、結果（`result`。`present`、`damaged`、`missing` のどれか）、メモ（`note`。無ければ `null`）を必ず送る。省くか、ほかの操作に付けると400、今日より後の日は409の `asset_inspected_in_future` で断る。今日は `COMPANY_TIME_ZONE` で決めるので、備品と施設の書き込みにこの設定が要る。無ければ503で断る。
+  - 一覧は、最後の点検の結果を `inspection` で返し、`inspection_result` で絞れる。絞った一覧に、廃棄した物は入らない。これまでの点検は `inspection` を `null` で返し、記録した時刻（`inspected_at`）は変わらない。
+  - 更新の前に、名前が `equipment_inspection_result` で終わるmigrationを当てる。足すのは索引だけ。
+  - Coreの `RecordAsset` を直接呼ぶ利用側は、会社の今日（`today`）と、点検のときの `inspection` を渡す。
 - 互換性のない変更。案件を作業の区切り（`work_items`）に分け、工数を区切りに付けられる（`work_item_id`）ようにした（`.docs/features/work/client-project.md`）。APIは `/api/work/projects`、MCPは `project_save` と `project_records`。
   - 区切りは、識別子、名前、`open` か `closed` の状態を持つ。案件の一覧は、区切りごとの実績（`actual_minutes`）も返す。数に上限は無い。
   - 案件を書くときは `work_items` を、工数を書くときは `work_item_id` を必ず送る。無ければ空の並びと `null` にする。省くと400で断る。これまでの案件と工数は、全ての版がこの値で読める。

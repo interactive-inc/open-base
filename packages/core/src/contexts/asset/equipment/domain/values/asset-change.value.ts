@@ -10,6 +10,9 @@ type Props = Readonly<{
   action: "repair" | "register" | "return" | "amend" | "inspect" | "lend" | "restore" | "retire"
   holder_id: string | null
   due_on: string | null
+  inspection?:
+    | { on: string; result: "present" | "damaged" | "missing"; note: string | null }
+    | undefined
   reason?: string | undefined
 }>
 
@@ -34,6 +37,14 @@ export class AssetChangeValue {
     ]),
     holder_id: z.uuid().lowercase().nullable(),
     due_on: z.iso.date().nullable(),
+    /** 点検で確かめた日と結果。`present` は現物があった、`damaged` は壊れていた、`missing` は無かった。 */
+    inspection: z
+      .strictObject({
+        on: z.iso.date(),
+        result: z.enum(["present", "damaged", "missing"]),
+        note: z.string().trim().min(1).nullable(),
+      })
+      .optional(),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(1000).optional(),
   })
@@ -47,6 +58,7 @@ export class AssetChangeValue {
   readonly action
   readonly holder_id
   readonly due_on
+  readonly inspection?
   readonly reason?
 
   constructor(props: Props) {
@@ -61,6 +73,7 @@ export class AssetChangeValue {
     this.action = change.action
     this.holder_id = change.holder_id
     this.due_on = change.due_on
+    this.inspection = change.inspection
     this.reason = change.reason
     Object.freeze(this)
   }
@@ -73,6 +86,11 @@ export class AssetChangeValue {
   /** 施設を予約できなくする版か。終わっていない予約が無いことを確かめる。 */
   get closesFacility() {
     return this.kind === "facility" && (this.action === "repair" || this.action === "retire")
+  }
+
+  /** 点検で確かめた日が、渡した日より後か。 */
+  isInspectedAfter(day: string) {
+    return this.inspection !== undefined && this.inspection.on > day
   }
 
   /** 名前と置き場所が同じか。変更のほかの版は、これらを変えられない。 */

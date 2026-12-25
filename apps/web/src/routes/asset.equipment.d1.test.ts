@@ -36,9 +36,10 @@ test("備品の貸与、棚卸し、返却、修理、廃棄と履歴", async ()
   expect(responses.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409])
   const winner = requests[responses.findIndex((r) => r.status === 200)]!
   expect((await call(path, { ...item, action: "retire", expected_revision: 2 })).status).toBe(409)
-  expect((await call(path, { ...winner, action: "inspect", expected_revision: 2 })).status).toBe(
-    200,
-  )
+  const inspection = { on: "2026-01-05", result: "present", note: null }
+  expect(
+    (await call(path, { ...winner, action: "inspect", expected_revision: 2, inspection })).status,
+  ).toBe(200)
   expect((await call(path, { ...item, action: "return", expected_revision: 3 })).status).toBe(200)
   expect((await call(path, { ...item, action: "repair", expected_revision: 4 })).status).toBe(200)
   expect((await call(path, { ...loan, expected_revision: 5 })).status).toBe(409)
@@ -51,12 +52,12 @@ test("備品の貸与、棚卸し、返却、修理、廃棄と履歴", async ()
   expect((await call(path, { ...item, action: "amend", expected_revision: 7 })).status).toBe(409)
   expect(await (await call(path + "?id=" + item.id + "&history=true")).json()).toMatchObject({
     data: [
-      { status: "retired", inspected_at: expect.any(String) },
+      { status: "retired", inspected_at: expect.any(String), inspection },
       { status: "available" },
       { status: "repair" },
       { status: "available" },
-      { status: "lent" },
-      { holder_id: winner.holder_id },
+      { status: "lent", inspection },
+      { holder_id: winner.holder_id, inspection: null },
       { status: "available" },
     ],
   })
@@ -162,6 +163,8 @@ async function deletion(permissions = writer) {
   return { ...setup, other, remove }
 }
 
+type Unit = ReturnType<typeof facilityOf>
+
 const facilityOf = () => ({
   id: crypto.randomUUID(),
   expected_revision: 0,
@@ -266,8 +269,104 @@ test("備品は理由を省いて直せ、予約が指す施設は消さず、�
   expect((await call("asset/equipment", { ...room, id: crypto.randomUUID() })).status).toBe(200)
 })
 
-test("変更の権限が無い人は予約も備品も消せない", async () => {
-  const { remove } = await deletion(["equipment:read", "booking:read"])
+test("点検で確かめた日と結果を残し、現物の無い備品を、見つかるか廃棄するまで一覧で絞れる", async () => {
+  const { call } = await employedApiFixture("/", "equipment", ["equipment:read", "equipment:write"])
+  const path = "asset/equipment"
+  // 会社の日付は、UTCの15時に次の日へ変わる。
+  const send = (record: object, now = "2027-04-01T14:59:59Z", key = crypto.randomUUID()) =>
+    call(path, record, key, undefined, undefined, undefined, now)
+  const found = async (result: string) => {
+    const body: { data: { tag: string }[] } = await (
+      await call(`${path}?inspection_result=${result}`)
+    ).json()
+    return body.data.map((unit) => unit.tag).sort()
+  }
+  const [lost, broken, kept] = ["UNIT-1", "UNIT-2", "UNIT-3"].map((tag) => ({
+    ...facilityOf(),
+    kind: "equipment",
+    tag,
+  })) as [Unit, Unit, Unit]
+  for (const unit of [lost, broken, kept]) {
+    expect((await send(unit)).status).toBe(200)
+  }
+  expect(await found("present")).toEqual([])
+  expect((await call(`${path}?inspection_result=lost`)).status).toBe(400)
+
+  const missing = { on: "2027-04-01", result: "missing", note: "Not on the shelf" }
+  const present = { on: "2027-03-31", result: "present", note: null }
+  const check = (unit: Unit, expected_revision: number, inspection: object) => ({
+    ...unit,
+    expected_revision,
+    action: "inspect",
+    inspection,
+  })
+  for (const invalid of [
+    { inspection: undefined },
+    { action: "amend" },
+    { inspection: { ...missing, result: "lost" } },
+    { inspection: { ...missing, on: "2027-02-30" } },
+    { inspection: { on: missing.on, result: missing.result } },
+  ]) {
+    expect((await send({ ...check(lost, 1, missing), ...invalid })).status).toBe(400)
+  }
+
+  // 確かめた日は、会社の今日より後にしない。
+  const next = check(lost, 1, { ...missing, on: "2027-04-02" })
+  const early = await send(next)
+  expect(early.status).toBe(409)
+  expect(await early.text()).toContain("asset_inspected_in_future")
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    const saved = await send(next, "2027-04-01T15:00:00Z", key)
+    expect(await saved.json()).toEqual({ id: lost.id, revision: 2 })
+  }
+  const reused = await send(check(lost, 1, present), undefined, key)
+  expect(reused.status).toBe(409)
+  expect(await reused.text()).toContain("idempotency_key_reused")
+
+  // 同じ備品を二人が同時に点検したら、片方だけを残す。
+  const both = await Promise.all([1, 2].map(() => send(check(kept, 1, present))))
+  expect(both.map(({ status }) => status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect((await send(check(broken, 1, { ...missing, result: "damaged" }))).status).toBe(200)
+  expect(await found("missing")).toEqual(["UNIT-1"])
+  expect(await found("damaged")).toEqual(["UNIT-2"])
+  expect(await found("present")).toEqual(["UNIT-3"])
+
+  // 後の版にも最後の点検の結果を残す。見つかった備品と廃棄した備品は出なくなる。
+  expect(
+    (await send({ ...lost, expected_revision: 2, action: "amend", location: "Warehouse" })).status,
+  ).toBe(200)
+  expect((await send(check(kept, 2, missing))).status).toBe(200)
+  expect(await found("missing")).toEqual(["UNIT-1", "UNIT-3"])
+  expect((await send(check(kept, 3, present))).status).toBe(200)
+  expect(await found("missing")).toEqual(["UNIT-1"])
+  expect(
+    (await send({ ...lost, expected_revision: 3, action: "retire", location: "Warehouse" })).status,
+  ).toBe(200)
+  expect(await found("missing")).toEqual([])
+  expect(await (await call(`${path}?id=${lost.id}&history=true`)).json()).toMatchObject({
+    data: [
+      { revision: 4, status: "retired", inspection: next.inspection },
+      { revision: 3, action: "amend", inspection: next.inspection },
+      { revision: 2, action: "inspect", status: "available", inspection: next.inspection },
+      { revision: 1, action: "register", inspected_at: null, inspection: null },
+    ],
+  })
+})
+
+test("変更の権限が無い人は点検を記録できず、予約も備品も消せない", async () => {
+  const { call, remove } = await deletion(["equipment:read", "booking:read"])
+  const inspection = { on: "2026-01-05", result: "missing", note: null }
+  expect(
+    (
+      await call("asset/equipment", {
+        ...facilityOf(),
+        expected_revision: 1,
+        action: "inspect",
+        inspection,
+      })
+    ).status,
+  ).toBe(403)
   for (const path of ["asset/bookings", "asset/equipment"]) {
     expect((await remove(`${path}/${crypto.randomUUID()}`, 1)).status).toBe(403)
   }

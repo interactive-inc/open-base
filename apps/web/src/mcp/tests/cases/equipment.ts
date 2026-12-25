@@ -32,6 +32,30 @@ export const equipmentCases: ToolCase[] = [
   },
 ]
 
+const checked = {
+  ...record,
+  expected_revision: 1,
+  action: "inspect",
+  inspection: { on: "2027-04-01", result: "missing", note: null },
+}
+equipmentCases.push(
+  {
+    tool: "equipment_records",
+    args: { inspection_result: "missing" },
+    method: "GET",
+    path,
+    query: { inspection_result: "missing" },
+  },
+  {
+    tool: "equipment_save",
+    args: { idempotency_key: key, record: checked },
+    method: "POST",
+    path,
+    body: checked,
+    headers: { "idempotency-key": key },
+  },
+)
+
 const slot = {
   id: crypto.randomUUID(),
   expected_revision: 0,

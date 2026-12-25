@@ -10,7 +10,7 @@ import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 
 const storage = { table: equipmentCatalogRevisions, target: null }
 
-/** 保存した版のJSONの形。 */
+/** 保存した版のJSONの形。点検の結果（`inspection`）は、残す前に記録した版には無い。 */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
@@ -24,21 +24,41 @@ const rowSchema = z.strictObject({
   status: z.enum(["available", "lent", "repair", "retired"]),
   performed_by: z.uuid(),
   inspected_at: z.iso.datetime().nullable(),
+  inspection: z
+    .strictObject({
+      on: z.string(),
+      result: z.enum(["present", "damaged", "missing"]),
+      note: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
   reason: z.string().optional(),
 })
+
+type AssetQuery = CatalogQuery & Readonly<{ inspection_result?: "present" | "damaged" | "missing" }>
 
 export class AssetRepository {
   constructor(private readonly c: Context) {}
 
-  list(query: CatalogQuery) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+  /**
+   * 備品と施設の最新の版か、一つの記録のすべての版を返す。点検の結果で絞るときは、最後の点検の結果を比べ、廃棄した物を
+   * 除く。現物が無い物と壊れている物を見つけて、廃棄に回すために使う。
+   */
+  async list(query: AssetQuery) {
+    const rows = await this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
           sql`instr(lower(json_extract(snapshot_json,'$.tag')),lower(${search}))>0 OR instr(lower(json_extract(snapshot_json,'$.location')),lower(${search}))>0`,
+        scope:
+          query.inspection_result === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.inspection.result') = ${query.inspection_result} AND json_extract(current.snapshot_json, '$.status') <> 'retired'`,
       },
       query,
     )
+
+    return rows.map((row) => ({ ...row, inspection: row.inspection ?? null }))
   }
 
   async load(id: string, key: string) {
@@ -84,6 +104,7 @@ export class AssetRepository {
       status: asset.status,
       performed_by: asset.performedBy,
       inspected_at: asset.inspectedAt,
+      inspection: asset.inspection,
       reason: asset.version.reason,
     }
   }
@@ -92,10 +113,14 @@ export class AssetRepository {
     const row = rowSchema.parse(JSON.parse(stored.snapshot_json))
 
     return new AssetEntity({
-      version: new AssetChangeValue(omitKeys(row, ["status", "performed_by", "inspected_at"])),
+      version: new AssetChangeValue({
+        ...omitKeys(row, ["status", "performed_by", "inspected_at", "inspection"]),
+        inspection: row.action === "inspect" && row.inspection ? row.inspection : undefined,
+      }),
       status: row.status,
       performedBy: row.performed_by,
       inspectedAt: row.inspected_at,
+      inspection: row.inspection,
     })
   }
 }

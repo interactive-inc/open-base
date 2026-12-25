@@ -642,6 +642,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 会社の備品の台帳と貸出。[[features/asset/assets|備品と施設]]
 
+## 備品の点検 - AssetChange.inspection
+
+備品か施設の現物を確かめた日と結果。現物があった、壊れていた、無かったのどれか。販売する物品の数を数える棚卸とは別のもの。[[features/asset/assets|備品と施設]]
+
 ## 施設予約 - Booking
 
 会議室などの予約。[[features/asset/facility-bookings|施設予約]]

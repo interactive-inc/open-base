@@ -1,4 +1,5 @@
-import { sqliteTable, text, integer, primaryKey, unique } from "drizzle-orm/sqlite-core"
+import { sql } from "drizzle-orm"
+import { index, sqliteTable, text, integer, primaryKey, unique } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 export const equipmentCatalogRevisions = sqliteTable(
@@ -17,5 +18,9 @@ export const equipmentCatalogRevisions = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
+    index("equipment_inspection_result").on(
+      sql`json_extract(${t.snapshotJson}, '$.inspection.result')`,
+      t.recordId,
+    ),
   ],
 )
