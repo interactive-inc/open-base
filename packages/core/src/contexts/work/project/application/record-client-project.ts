@@ -22,6 +22,7 @@ type Props = Readonly<
         due_on: string | null
         planned_minutes: number | null
         remaining_minutes: number | null
+        work_items: ReadonlyArray<{ id: string; name: string; status: "open" | "closed" }>
         id: string
         expected_revision: number
         allocation?: { order_id: string; line_number: number; quantity: number } | undefined
@@ -32,6 +33,7 @@ type Props = Readonly<
     | {
         kind: "effort"
         project_id: string
+        work_item_id: string | null
         worked_on: string
         minutes: number
         status: "void" | "recorded"
@@ -57,7 +59,8 @@ type Props = Readonly<
 
 /**
  * 案件か工数の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。参照先は新しく指すときだけ
- * 確かめる。受注の割当の合計が明細の数量を超えないことは、保存と同時に確かめる。
+ * 確かめる。工数は案件の開いている作業の区切りにだけ付けられ、工数の付いた区切りは案件から外せない。受注の割当の合計が
+ * 明細の数量を超えないことは、保存と同時に確かめる。
  */
 export class RecordClientProject {
   constructor(
@@ -87,6 +90,7 @@ export class RecordClientProject {
             due_on: props.due_on,
             planned_minutes: props.planned_minutes,
             remaining_minutes: props.remaining_minutes,
+            work_items: props.work_items,
           }
         : {
             id: props.id,
@@ -94,6 +98,7 @@ export class RecordClientProject {
             reason: props.reason,
             kind: props.kind,
             project_id: props.project_id,
+            work_item_id: props.work_item_id,
             worked_on: props.worked_on,
             minutes: props.minutes,
             status: props.status,
@@ -124,6 +129,27 @@ export class RecordClientProject {
 
     if (added.objective && !props.isObjectiveVisible) {
       return new ConflictError("project_objective_unavailable")
+    }
+
+    if (props.kind === "effort" && added.workItemId) {
+      const project = await this.deps.clientProjectRepository.latest(props.project_id)
+
+      if (project instanceof ApplicationError) {
+        return project
+      }
+
+      if (!project?.version.hasOpenWorkItem(added.workItemId)) {
+        return new ConflictError("project_work_item_unavailable")
+      }
+    }
+
+    const removed = command.workItemsRemovedFrom(previous?.version ?? null)
+
+    if (
+      removed.length > 0 &&
+      (await this.deps.clientProjectRepository.hasEffortOn(props.id, removed))
+    ) {
+      return new ConflictError("project_work_item_referenced")
     }
 
     const line = added.allocation ? props.orderLine : null

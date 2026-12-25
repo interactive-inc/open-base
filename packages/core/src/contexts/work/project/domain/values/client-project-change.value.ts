@@ -14,6 +14,7 @@ type Props = Readonly<
       due_on: string | null
       planned_minutes: number | null
       remaining_minutes: number | null
+      work_items: ReadonlyArray<{ id: string; name: string; status: "open" | "closed" }>
       id: string
       expected_revision: number
       allocation?: { order_id: string; line_number: number; quantity: number } | undefined
@@ -23,6 +24,7 @@ type Props = Readonly<
   | {
       kind: "effort"
       project_id: string
+      work_item_id: string | null
       worked_on: string
       minutes: number
       status: "recorded" | "void"
@@ -76,6 +78,13 @@ const schema = z.discriminatedUnion("kind", [
       due_on: z.iso.date().nullable(),
       planned_minutes: minutes.nullable(),
       remaining_minutes: minutes.nullable(),
+      /** 工数を分けて数える、案件の作業の区切り。工数を新しく付けられるのは、開いている区切りだけ。 */
+      work_items: z
+        .array(z.strictObject({ id: id, name: name, status: z.enum(["open", "closed"]) }))
+        .refine(
+          (items) => ClientProjectChangeValue.hasDistinctWorkItems(items),
+          "duplicate work item",
+        ),
     })
     .refine(
       (item) => item.starts_on === null || item.due_on === null || item.starts_on <= item.due_on,
@@ -84,6 +93,7 @@ const schema = z.discriminatedUnion("kind", [
     ...common,
     kind: z.literal("effort"),
     project_id: id,
+    work_item_id: id.nullable(),
     worked_on: z.iso.date(),
     minutes: z.number().int().min(1).max(1440),
     status: z.enum(["recorded", "void"]),
@@ -119,11 +129,19 @@ export class ClientProjectChangeValue {
 
   /**
    * 前の版から新しく指す参照。変えていない参照は、参照先が後で止まっていても確かめ直さない。受注の割当は最初の版で
-   * だけ決める。工数は案件のほかを指さない。
+   * だけ決める。工数が後から変えられる参照は、案件の作業の区切りだけ。
    */
   referencesAddedTo(previous: ClientProjectChangeValue | null) {
     if (this.action.kind === "effort") {
-      return { customerId: null, offeringId: null, objective: null, allocation: null }
+      const before = previous?.action.kind === "effort" ? previous.action.work_item_id : null
+
+      return {
+        customerId: null,
+        offeringId: null,
+        objective: null,
+        allocation: null,
+        workItemId: before === this.action.work_item_id ? null : this.action.work_item_id,
+      }
     }
 
     const before = previous?.action.kind === "project" ? previous.action : null
@@ -135,6 +153,31 @@ export class ClientProjectChangeValue {
         ? null
         : (this.action.objective ?? null),
       allocation: previous ? null : (this.action.allocation ?? null),
+      workItemId: null,
     }
+  }
+
+  /** 前の版にあって、この版に無い作業の区切りの識別子。 */
+  workItemsRemovedFrom(previous: ClientProjectChangeValue | null) {
+    if (this.action.kind !== "project" || previous?.action.kind !== "project") {
+      return []
+    }
+
+    const kept = new Set(this.action.work_items.map((item) => item.id))
+
+    return previous.action.work_items.map((item) => item.id).filter((item) => !kept.has(item))
+  }
+
+  /** 工数を新しく付けられる、開いている作業の区切りか。 */
+  hasOpenWorkItem(workItemId: string) {
+    return (
+      this.action.kind === "project" &&
+      this.action.work_items.some((item) => item.id === workItemId && item.status === "open")
+    )
+  }
+
+  /** 同じ識別子の区切りを二つ入れていないか。二つあると、工数がどちらに付くか決まらない。 */
+  static hasDistinctWorkItems(this: void, items: ReadonlyArray<{ id: string }>) {
+    return new Set(items.map((item) => item.id)).size === items.length
   }
 }

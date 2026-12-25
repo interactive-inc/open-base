@@ -100,6 +100,7 @@ async function setup(others: string[] = all) {
     due_on: null,
     planned_minutes: null,
     remaining_minutes: null,
+    work_items: [],
     reason: "Start",
   }
   expect((await as(owner, projects, project)).status).toBe(200)

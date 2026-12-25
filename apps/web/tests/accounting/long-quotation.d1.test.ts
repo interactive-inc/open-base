@@ -254,6 +254,7 @@ const projectOf = (api: Prepared, orderId: string, line: number) => ({
   due_on: null,
   planned_minutes: null,
   remaining_minutes: null,
+  work_items: [],
   allocation: { order_id: orderId, line_number: line, quantity: 1 },
   reason: "Deliver",
 })

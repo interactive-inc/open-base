@@ -417,6 +417,7 @@ test("案件から上位の目標を参照するときは、目標の参照権�
     due_on: null,
     planned_minutes: null,
     remaining_minutes: null,
+    work_items: [],
     reason: "Start",
     objective: { id: goal.id, revision: 1 },
   }

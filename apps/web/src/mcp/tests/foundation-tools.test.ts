@@ -102,6 +102,7 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
       expected_revision: 0,
       kind: "effort",
       project_id: crypto.randomUUID(),
+      work_item_id: crypto.randomUUID(),
       worked_on: "2026-11-04",
       minutes: 60,
       status: "recorded",

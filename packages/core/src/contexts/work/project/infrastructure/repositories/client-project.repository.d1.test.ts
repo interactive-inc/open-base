@@ -19,11 +19,12 @@ const names = readdirSync(CORE_MIGRATIONS_DIRECTORY)
 
 const sqlOf = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
 
-const projectOf = (customerId = crypto.randomUUID()) => ({
+/** 作業の区切りを持つ前に保存した版の形。 */
+const projectOf = () => ({
   id: crypto.randomUUID(),
   kind: "project",
   name: "Website renewal",
-  customer_id: customerId,
+  customer_id: crypto.randomUUID(),
   owner_employee_id: member,
   description: "",
   status: "active",
@@ -168,9 +169,16 @@ test("検索の索引は案件と工数の入ったDBに当たり、前の版を
 
   const history = await repository.list({ kind: "project", ...page, id: moved.id, history: true })
   expect(history).toMatchObject([
-    { revision: 2, customer_id: project.customer_id, actual_minutes: null },
-    { revision: 1, customer_id: moved.customer_id, actual_minutes: null },
+    { revision: 2, customer_id: project.customer_id, actual_minutes: null, work_items: [] },
+    { revision: 1, customer_id: moved.customer_id, actual_minutes: null, work_items: [] },
   ])
+  expect(await repository.list({ kind: "effort", ...page, id: mine.id })).toMatchObject([
+    { revision: 1, worked_on: "2027-03-31", work_item_id: null },
+  ])
+  expect(await repository.hasEffortOn(project.id, [crypto.randomUUID()])).toBe(false)
+  expect(await lastPlan()).toContain(
+    "SEARCH effort USING INDEX project_revisions_by_project (project_id=?)",
+  )
 })
 
 test("後ろのページを読んでも、飛ばした案件の工数は読まない", async () => {

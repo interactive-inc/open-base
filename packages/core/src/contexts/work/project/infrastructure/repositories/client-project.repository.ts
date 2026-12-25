@@ -4,6 +4,7 @@ import { omitKeys } from "@open-base/core/lib/utils"
 import { and, sql } from "drizzle-orm"
 import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 import { ProjectReferenceSourceValue } from "@open-base/core/work/project/domain/values/project-reference-source.value"
@@ -21,7 +22,7 @@ const sourceSchema = z.discriminatedUnion("kind", [
   }),
 ])
 
-/** 保存した版のJSONの形。参照先の台帳は、残す前に記録した版には無い。 */
+/** 保存した版のJSONの形。参照先の台帳と作業の区切りは、残す前に記録した版には無い。 */
 const rowSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     id: z.string(),
@@ -46,6 +47,11 @@ const rowSchema = z.discriminatedUnion("kind", [
     due_on: z.string().nullable(),
     planned_minutes: z.number().nullable(),
     remaining_minutes: z.number().nullable(),
+    work_items: z
+      .array(
+        z.strictObject({ id: z.string(), name: z.string(), status: z.enum(["open", "closed"]) }),
+      )
+      .default([]),
     reference_sources: z
       .strictObject({ customer: sourceSchema, offering: sourceSchema.nullable() })
       .optional(),
@@ -56,11 +62,15 @@ const rowSchema = z.discriminatedUnion("kind", [
     reason: z.string().optional(),
     kind: z.literal("effort"),
     project_id: z.string(),
+    work_item_id: z.string().nullable().default(null),
     worked_on: z.string(),
     minutes: z.number(),
     status: z.enum(["recorded", "void"]),
   }),
 ])
+
+/** 有効な工数の合計。作業の区切りの識別子ごとに分け、区切りの無い工数は空の文字で数える。 */
+const effortMinutesSchema = z.record(z.string(), z.number())
 
 type Query = Readonly<{
   kind: "project" | "effort"
@@ -85,7 +95,7 @@ type Row = Readonly<{
   request_id: string
   actor_account_id: string
   reason: string | null
-  actual_minutes: number | null
+  effort_minutes: string | null
   baseline_minutes: number | null
 }>
 
@@ -138,10 +148,14 @@ export class ClientProjectRepository {
       sql`
       SELECT v.revision, r.employee_id, v.snapshot_json, v.recorded_at, v.request_id, v.actor_account_id, v.reason,
         CASE WHEN r.kind = 'project' AND ${Number(query.history)} = 0 THEN (
-          SELECT coalesce(sum(json_extract(e.snapshot_json, '$.minutes')), 0)
-          FROM project_current e
-          WHERE e.project_id = r.id AND e.kind = 'effort' AND json_extract(e.snapshot_json, '$.status') = 'recorded'
-        ) END AS actual_minutes,
+          SELECT json_group_object(work_item_id, minutes) FROM (
+            SELECT coalesce(json_extract(e.snapshot_json, '$.work_item_id'), '') AS work_item_id,
+              sum(json_extract(e.snapshot_json, '$.minutes')) AS minutes
+            FROM project_current e
+            WHERE e.project_id = r.id AND e.kind = 'effort' AND json_extract(e.snapshot_json, '$.status') = 'recorded'
+            GROUP BY 1
+          )
+        ) END AS effort_minutes,
         CASE WHEN r.kind = 'project' THEN (
           SELECT json_extract(initial.snapshot_json, '$.planned_minutes') FROM ${projectRevisions} initial
           WHERE initial.record_id = r.id AND initial.revision = 1
@@ -183,6 +197,33 @@ export class ClientProjectRepository {
     }
 
     return this.restore(prior.snapshot_json)
+  }
+
+  /** 案件の最新の版。 */
+  async latest(id: string) {
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT v.snapshot_json FROM ${projectRevisions} v JOIN ${projectRecords} r ON r.id = v.record_id
+          WHERE r.id = ${id} AND r.kind = 'project' ORDER BY v.revision DESC LIMIT 1`,
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
+
+    const row = result?.results[0]
+
+    return row ? this.restore(row.snapshot_json) : null
+  }
+
+  /** 案件の工数のどれかの版が、作業の区切りのどれかを指しているか。取り消した工数と前の版も数える。 */
+  async hasEffortOn(projectId: string, workItemIds: ReadonlyArray<string>) {
+    return checkCondition(
+      this.c.env.DB,
+      sql`EXISTS (SELECT 1 FROM ${projectRevisions} effort WHERE effort.project_id = ${projectId}
+        AND json_extract(effort.snapshot_json, '$.work_item_id') IN (SELECT value FROM json_each(${JSON.stringify(workItemIds)})))`,
+    )
   }
 
   /** 割当の合計が受注の明細の数量を超えないことを、保存と同じバッチで確かめる文。 */
@@ -329,7 +370,12 @@ export class ClientProjectRepository {
 
     const command = this.toRow(entity)
     const record = omitKeys(command, ["expected_revision", "reason"])
-    const actual = row.actual_minutes
+
+    const minutes =
+      row.effort_minutes === null ? null : effortMinutesSchema.parse(JSON.parse(row.effort_minutes))
+
+    const actual =
+      minutes === null ? null : Object.values(minutes).reduce((total, value) => total + value, 0)
 
     const forecast =
       command.kind === "project" && actual !== null && command.remaining_minutes !== null
@@ -348,6 +394,10 @@ export class ClientProjectRepository {
       reason: row.reason,
       ...(command.kind === "project"
         ? {
+            work_items: command.work_items.map((item) => ({
+              ...item,
+              actual_minutes: minutes === null ? null : (minutes[item.id] ?? 0),
+            })),
             baseline_minutes: row.baseline_minutes,
             actual_minutes: actual,
             forecast_minutes: forecast,
@@ -370,6 +420,7 @@ export class ClientProjectRepository {
         reason: entity.version.reason,
         kind: action.kind,
         project_id: action.project_id,
+        work_item_id: action.work_item_id,
         worked_on: action.worked_on,
         minutes: action.minutes,
         status: action.status,
@@ -393,6 +444,7 @@ export class ClientProjectRepository {
       due_on: action.due_on,
       planned_minutes: action.planned_minutes,
       remaining_minutes: action.remaining_minutes,
+      work_items: action.work_items,
       ...(entity.sources
         ? {
             reference_sources: {

@@ -169,6 +169,7 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     due_on: null,
     planned_minutes: null,
     remaining_minutes: null,
+    work_items: [],
     allocation: { order_id: order.id, line_number: 1, quantity: 1 },
     reason: "Deliver",
   }

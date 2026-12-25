@@ -88,6 +88,7 @@ test("records project effort, computes forecasts, and retains corrected revision
     due_on: null,
     planned_minutes: 120,
     remaining_minutes: 90,
+    work_items: [],
     reason: "Start the project",
   })
   if (project.kind !== "project") {
@@ -244,6 +245,7 @@ test("records project effort, computes forecasts, and retains corrected revision
     kind: "effort",
     expected_revision: 0,
     project_id: projectId,
+    work_item_id: null,
     worked_on: "2026-11-04",
     minutes: 60,
     status: "recorded",
@@ -304,6 +306,7 @@ test("参照の新規指定には台帳ごとの有効化と参照権限が必�
       due_on: null,
       planned_minutes: null,
       remaining_minutes: null,
+      work_items: [],
     })
   }
   for (const [features, permissions] of [

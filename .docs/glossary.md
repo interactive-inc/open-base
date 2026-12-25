@@ -546,6 +546,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]
 
+## 作業の区切り - ClientProject.work_items
+
+案件の工数を分けて数える単位。名前と、開いているか閉じたかだけを持つ。日付と担当を持つ工程とも、依頼と承認を持つ作業依頼とも別のもの。[[features/work/client-project|クライアント案件]]
+
 ## 工程 - PlanPhase
 
 案件を分けた作業の単位。予定の開始日と終了日、担当者、前に終える工程、進み具合を版で持つ。親の工程の下に置ける。[[features/work/project-plans|工程と依存]]

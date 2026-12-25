@@ -12,7 +12,7 @@ const projectRecordKindSchema = z.enum(["project", "effort"])
 export function registerProjectTools(server: McpServer) {
   server.tool(
     "project_records",
-    "List client projects or effort. A project includes planned, actual, remaining, forecast, and variance minutes. Set history with a record ID to read its revisions.",
+    "List client projects or effort. A project includes planned, actual, remaining, forecast, and variance minutes, and the actual minutes of each of its work_items. Set history with a record ID to read its revisions.",
     {
       kind: projectRecordKindSchema,
       id: z.uuid().lowercase().optional(),
@@ -41,7 +41,7 @@ export function registerProjectTools(server: McpServer) {
   )
   server.tool(
     "project_save",
-    "Create or revise a project record at the user's request. Include kind, UUID id, expected_revision (0 for creation) and the full record. The reason is optional. Only the recorder can change effort. Retry a failed request with the same body and key.",
+    "Create or revise a project record at the user's request. Include kind, UUID id, expected_revision (0 for creation) and the full record. work_items divide a project so that effort can be counted part by part; they are not the work items of the tasks tools. Always send the whole list, or [] for none. Effort can point only at an open item of its project with work_item_id, or null for none. An item that effort points at cannot be removed: close it. The reason is optional. Only the recorder can change effort. Retry a failed request with the same body and key.",
     {
       idempotency_key: z.uuid().lowercase(),
       record: projectInputSchema,

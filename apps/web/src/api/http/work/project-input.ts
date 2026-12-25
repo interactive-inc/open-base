@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/values/client-project-change.value"
 
 const id = z.uuid().lowercase()
 
@@ -13,6 +14,7 @@ const common = {
   reason: z.string().trim().min(1).max(3000).optional(),
 }
 
+/** 案件か工数の一つの版。直すときも、作業の区切りを必ず送る。書き忘れて前の区切りを消すことを防ぐ。 */
 export const projectInputSchema = z.discriminatedUnion("kind", [
   z
     .strictObject({
@@ -42,6 +44,10 @@ export const projectInputSchema = z.discriminatedUnion("kind", [
       due_on: z.iso.date().nullable(),
       planned_minutes: minutes.nullable(),
       remaining_minutes: minutes.nullable(),
+      /** 工数を分けて数える、案件の作業の区切り。分けなければ空にする。 */
+      work_items: z
+        .array(z.strictObject({ id: id, name: name, status: z.enum(["open", "closed"]) }))
+        .refine(ClientProjectChangeValue.hasDistinctWorkItems, "duplicate work item"),
     })
     .refine(
       (item) => item.starts_on === null || item.due_on === null || item.starts_on <= item.due_on,
@@ -50,6 +56,8 @@ export const projectInputSchema = z.discriminatedUnion("kind", [
     ...common,
     kind: z.literal("effort"),
     project_id: id,
+    /** 工数を付ける作業の区切り。付けなければ null にし、案件の全体にだけ数える。 */
+    work_item_id: id.nullable(),
     worked_on: z.iso.date(),
     minutes: z.number().int().min(1).max(1440),
     status: z.enum(["recorded", "void"]),
