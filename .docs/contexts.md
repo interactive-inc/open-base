@@ -12,6 +12,7 @@
 
 ## 業務ごとの確定者と引き渡す事実
 
+- 休業日の暦。組織を管理する人が、会社が閉じる曜日と日を一年ごとに決める。他の業務には、期間の中で会社が開いている日だけを渡し、暦の無い年は断る。
 - 取引先。台帳の編集者が名称と役割の有効期間を登録する。他の業務には取引先の識別子と有効な版を渡す。
 - 取引先の口座。払う仕事の担当者が、取引先の振込先の番号と名義を、変えた理由とともに記録する。取引先の識別子だけを指し、取引先を読めるだけの人には、口座があることも渡さない。
 - 与信の限度額。売る仕事の担当者が額と根拠を申請し、申請した人と異なる人の承認を受けた決定だけを、その日の限度額として渡す。取引先の識別子と、承認する人が読んだ名前と版を参照として持つ。相手に売ってよいかは決めない。
@@ -50,7 +51,7 @@
 ### 基盤
 
 - system。identity、authorization、workflow、audit、attachment、notification、delivery、integration、record。誰がどの資格で操作し、何を判断し、どんな証跡を残したか。
-- company。organization、employment、workforce、personnel、profile、audit、revision、kernel。自社の人、雇用、所属、発令、判断資格。revisionは会社の資源の版、履歴、変更の記録を持ち、kernelは会社の全contextで共有する識別子、日付、組織の識別、エラーを持つ。会社の監査は主体に従業員の情報を関連付ける。
+- company。organization、employment、workforce、personnel、profile、calendar、audit、revision、kernel。自社の人、雇用、所属、発令、判断資格、会社が休む日。revisionは会社の資源の版、履歴、変更の記録を持ち、kernelは会社の全contextで共有する識別子、日付、組織の識別、エラーを持つ。会社の監査は主体に従業員の情報を関連付ける。
 
 ### 人と時間
 

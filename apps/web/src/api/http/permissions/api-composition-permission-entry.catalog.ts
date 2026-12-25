@@ -178,8 +178,8 @@ export const API_COMPOSITION_PERMISSION_ENTRIES = [
     key: "org:manage",
     category: "org",
     featureKey: null,
-    description: "組織・部署を管理する",
-    reason: "Companyが所有し、複数の業務contextが参照する組織構成",
+    description: "組織、部署、休業日の暦を管理する",
+    reason: "Companyが所有し、複数の業務contextが参照する組織構成と休業日の暦",
   },
   {
     key: "position:manage",

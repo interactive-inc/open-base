@@ -55,6 +55,7 @@ import {
   companySelfCases,
   companyUnitCases,
 } from "@/mcp/tests/cases/company-other"
+import { companyCalendarCases } from "@/mcp/tests/cases/company-calendar"
 import { companyRecordCases } from "@/mcp/tests/cases/company-records"
 import { connectorCases } from "@/mcp/tests/cases/connectors"
 import { iamCases } from "@/mcp/tests/cases/iam"
@@ -106,6 +107,7 @@ const cases = [
   companyAdminCases,
   companySelfCases,
   companyUnitCases,
+  companyCalendarCases,
   companyRecordCases,
   connectorCases,
   iamCases,

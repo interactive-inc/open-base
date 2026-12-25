@@ -4,6 +4,9 @@
 
 ## 未リリース
 
+- 会社の休業日の暦を足した（`.docs/features/company/company-calendar.md`。危険度は低、どの配備でも有効）。毎週閉じる曜日と、閉じる日と開ける日を、一年に一つの暦で持ち、期間の営業日を返す。国民の祝日は入っていないので、会社が休む日として入れる。更新の前に、名前が `company_calendars` で終わるmigrationを当てる。
+  - APIは `GET`・`POST /api/company/calendars`、`DELETE /api/company/calendars/:calendar`、`GET /api/company/calendars/business-days`（`from` と `to`）。MCPは `company_calendar_records`、`company_calendar_save`、`company_calendar_delete`、`company_calendar_business_days`。
+  - 読むのは在籍する人なら誰でもよく、書くのと消すのには `org:manage` が要る。暦の無い年が期間に入る営業日の照会は、404の `calendar_not_found` で断る。Coreの利用側は `ReadBusinessDays` で同じ答えを受け取れる。
 - リードの相手と、一度の操作で取引を始められるようにした。社外の組織、人物、所属、連絡先、取引先、商談を作るか使い回し、リードを取引を始めた状態（`converted`）にする。更新した後に保存したリードは、前の版に戻すと扱えない。
   - APIは `POST /api/marketing/leads/:lead/conversion`、MCPは `lead_convert`。会社だけ、人だけのリードでも始められる。商談は、頼んだときだけ作る。
   - 電話を断られた記録と、宣伝のメールの同意と拒否を、連絡先へ写す。同じ番号かアドレスを持つ別のリードの拒否も写す。もうある連絡先には、足りないものだけを足す。

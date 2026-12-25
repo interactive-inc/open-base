@@ -91,6 +91,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "my-profile",
   ],
   "company/officer": ["officers"],
+  "company/calendar": ["calendars"],
   "talent/review": ["reviews"],
   "company/workforce": [
     "capabilities",

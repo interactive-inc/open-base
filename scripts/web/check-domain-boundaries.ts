@@ -73,6 +73,7 @@ const dependencies: Record<string, readonly string[]> = {
     "company/organization",
   ],
   "company/officer": ["company/kernel", "company/revision"],
+  "company/calendar": [],
   "company/change": [
     "company/kernel",
     "company/revision",

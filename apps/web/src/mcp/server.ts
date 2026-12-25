@@ -10,6 +10,7 @@ import { registerApplicationTools } from "@/mcp/tools/applications"
 import { registerAttachmentTools } from "@/mcp/tools/attachments"
 import { registerAuditTools } from "@/mcp/tools/audit"
 import { registerCompanyAdminTools } from "@/mcp/tools/company-admin"
+import { registerCompanyCalendarTools } from "@/mcp/tools/company-calendar"
 import { registerCompanyRecordTools } from "@/mcp/tools/company-records"
 import { registerCompanySelfTools } from "@/mcp/tools/company-self"
 import { registerCompanyUnitTools } from "@/mcp/tools/company-units"
@@ -222,6 +223,7 @@ export function createToolServer(props: Props) {
   registerCompanyRecordTools(server)
   registerCompanySelfTools(server)
   registerCompanyUnitTools(server)
+  registerCompanyCalendarTools(server)
   registerCompanyAdminTools(server)
   registerApplicationTools(server)
   registerTaskTools(server)

@@ -213,6 +213,7 @@ import { leadRevisions } from "@open-base/core/database/schema/marketing/lead"
 import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
 import { planPhaseRevisions, planReportRevisions } from "@open-base/core/database/schema/work/plan"
 import { routineDefinitions, routineRuns } from "@open-base/core/database/schema/work/routine"
+import { companyCalendarRevisions } from "@open-base/core/database/schema/company/calendar"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
   personnelActions,
@@ -517,6 +518,7 @@ export const schema = {
   companyAssignments,
   companyReportingLines,
   companyExternalAccounts,
+  companyCalendarRevisions,
   tasks,
   taskRevisions,
   taskEvidence,

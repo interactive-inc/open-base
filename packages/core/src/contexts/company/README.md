@@ -1,6 +1,6 @@
 # Company
 
-会社の記録と従業員の管理を所有する。法人、人、従業員、雇用、組織、所属、役職、責任、会社上の判断資格、アカウントと従業員の対応、人事発令を扱う。業務ごとの流れと、Systemのアカウントの実装は持たない。
+会社の記録と従業員の管理を所有する。法人、人、従業員、雇用、組織、所属、役職、責任、会社上の判断資格、アカウントと従業員の対応、人事発令、休業日の暦を扱う。業務ごとの流れと、Systemのアカウントの実装は持たない。
 
 層の役割と書き方は [Contexts](../../README.md) に従う。ここにはCompanyだけの決まりを書く。
 
@@ -29,3 +29,4 @@
 - 一日の所属、上長、責任をまとめて判断に使うときは `ReadWorkforceDay` で読む。
 - 名簿、部署、所属、上長、部下は `ReadCompanyDay` で読む。日を渡せば過去の状態も同じ照会で読める。ほかのSQLに組み込むときは `CompanyDaySql` の CTE を使う。一日の状態を台帳から作る規則は `CompanyLedgerDaySql` に一度だけ書く。判断は `.docs/decisions/027-keep-todays-company-state-as-a-copy-of-the-ledger.md` に書く。
 - 記録の有効な期間は、全ての版と訂正から `CompanyResourceEffectivePeriodsValue` が組み立てる。訂正された版と、訂正のための取消を外す。SQLで期間を読むときは同じ規則の view `company_resource_effective_periods` を使い、`scripts/web/company-effective-periods-migration.test.ts` が二つの一致を確かめる。版を並べて期間を作る処理をほかに書かない。
+- 休業日の暦（`calendar`）は会社の台帳に入れず、業務の記録と同じ版の表に、監査を残さずに持つ。直しても会社の版は進まない。期間の営業日は `ReadBusinessDays` で読む。暦の無い年は断られるので、利用する側で曜日から補わない。

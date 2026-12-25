@@ -13,6 +13,7 @@ export const featureSlugs = [
   "budgets",
   "campaigns",
   "client-project",
+  "company-calendar",
   "company-goals",
   "connected-apps",
   "connection-profiles",
