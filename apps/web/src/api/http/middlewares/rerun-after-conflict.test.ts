@@ -61,4 +61,19 @@ describe("断られた書き込みの実行し直し", () => {
     expect(await read.send("GET", key)).toBe(409)
     expect(read.runs()).toBe(1)
   })
+
+  test("実行の中で本体を流して読んだら、空の本体で実行し直さず、最初の失敗を返す", async () => {
+    const received: string[] = []
+    const app = new Hono()
+    app.post("/", async (c) => {
+      const response = await rerunAfterConflict(c, async () => {
+        received.push(await new Response(c.req.raw.body).text())
+        return new Response(null, { status: 503 })
+      })
+      return response as Response
+    })
+    const response = await app.request("/", { method: "POST", headers: key, body: "a" })
+    expect(response.status).toBe(503)
+    expect(received).toEqual(["a"])
+  })
 })

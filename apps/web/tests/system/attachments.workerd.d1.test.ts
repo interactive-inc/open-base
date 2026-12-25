@@ -160,6 +160,32 @@ test("送っている途中で切れた本体は残さず、添付を取り出�
   expect(response.status).toBe(404)
 })
 
+test("保存に失敗したら、冪等キーがあっても、読み終えた本体で実行し直さずに失敗を返す", async () => {
+  await product.database
+    .prepare(
+      "CREATE TRIGGER refuse_completion BEFORE UPDATE OF status ON system_attachments WHEN NEW.status = 'pending' BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .run()
+
+  const response = await fetch(
+    ...createAttachmentUpload(
+      urlOf("/system/attachments"),
+      { name: "refused.mov", type: "video/quicktime", content },
+      { ...product.headers, "idempotency-key": crypto.randomUUID() },
+    ),
+  )
+  await product.database.prepare("DROP TRIGGER refuse_completion").run()
+
+  expect(response.status).toBe(500)
+  expect(await response.json()).toMatchObject({ code: "attachment_save_failed" })
+
+  const attachments = await product.database
+    .prepare("SELECT status FROM system_attachments WHERE file_name = 'refused.mov'")
+    .all()
+
+  expect(attachments.results).toEqual([{ status: "uploading" }])
+})
+
 test("返している途中で壊れていると分かった本体は、受け取った側が失敗と分かる", async () => {
   const stored = await upload(content)
   const object = await product.bucket.get(`att/${stored.id}`)

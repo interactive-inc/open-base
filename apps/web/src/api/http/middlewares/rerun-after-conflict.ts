@@ -19,11 +19,14 @@ function statusOf(error: unknown) {
  *
  * 409は何も保存していないので、どの書き込みも実行し直せる。先の要求が保存する途中を読むと422や5xxになることがあり、
  * 二重に保存しないと決まっている、冪等キーを持つ書き込みだけを実行し直す。403と404は、断ったことを監査や回数の制限に
- * 数える入口があるので、実行し直さない。
+ * 数える入口があるので、実行し直さない。実行の中で流しながら読んだ本体は、二度目には残っていないので、実行し直さない。
  */
 export async function rerunAfterConflict(c: Context, run: () => unknown) {
   const keyed = c.req.header("idempotency-key") !== undefined
-  const isRerun = (status: number) => status === 409 || (keyed && (status === 422 || status >= 500))
+  const wasRead = c.req.raw.bodyUsed
+  const isRerun = (status: number) =>
+    c.req.raw.bodyUsed === wasRead &&
+    (status === 409 || (keyed && (status === 422 || status >= 500)))
 
   if (c.req.method === "GET") {
     return await run()
