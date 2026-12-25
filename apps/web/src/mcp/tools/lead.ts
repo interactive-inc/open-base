@@ -54,7 +54,7 @@ export function registerLeadTools(server: McpServer) {
   )
   server.tool(
     "lead_delete",
-    "Delete a lead recorded by mistake with all its versions. A lead that refused calls or has a marketing email consent or refusal is kept so that nobody approaches it again: exclude it instead. A lead that another lead names as the one to keep, that is a member of a campaign, or that an activity refers to is refused too. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without names or numbers.",
+    "Delete a lead recorded by mistake with all its versions. A lead that refused calls or has a marketing email consent or refusal is kept so that nobody approaches it again: exclude it instead. A lead that another lead names as the one to keep, that is a member of a campaign, that an activity refers to, or that the latest version of an inquiry points at is refused too. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without names or numbers.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

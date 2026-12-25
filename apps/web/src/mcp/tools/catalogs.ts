@@ -43,7 +43,7 @@ const deletable: Partial<Record<string, string>> = {
   document:
     "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted. The deletion is kept in the audit log.",
   opportunity:
-    "Delete an opportunity with all its versions, including a won or lost one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, is refused.",
+    "Delete an opportunity with all its versions, including a won or lost one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, or that the latest version of an inquiry points at, is refused.",
   counterparty:
     "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, expense, journal entry, tax profile, client project, license, inquiry or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
 }
