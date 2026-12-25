@@ -244,6 +244,49 @@ describe("Account対応の公開履歴と会社の参照", () => {
     }
     await f.expectPresence("2030-01-01", true)
   })
+  test("公開履歴に無い古い対応があるAccountは、終わりのある期間でも別の従業員に付けられない", async () => {
+    const f = await fixture()
+    const accountId = "edc7ed60-7891-449f-a5fe-4f9e49b81a2a"
+    const linked = "7f1b3c56-6a0f-4a52-9d6e-3b1f0c7a9e01"
+    const other = "7f1b3c56-6a0f-4a52-9d6e-3b1f0c7a9e02"
+    await f.write(
+      [linked, other].flatMap((id) => [
+        {
+          ...f.resource,
+          type: "person" as const,
+          id: `person:${id}`,
+          attributes: { officialName: "Example Person" },
+        },
+        {
+          ...f.resource,
+          type: "employee" as const,
+          id,
+          attributes: { personId: `person:${id}`, employeeCode: null },
+        },
+      ]),
+    )
+    await execSql(
+      f.database,
+      `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
+        VALUES ('${accountId}', 'active', 0, 0, 0);
+      INSERT INTO company_account_employee_links (account_id, employee_id)
+        VALUES ('${accountId}', '${linked}');`,
+    )
+    const before = await f.persisted()
+    const next = {
+      ...f.resource,
+      id: "link:legacy",
+      effectiveTo: "2099-01-01",
+      attributes: { accountId, employeeId: other },
+    }
+    const response = await f.post(next)
+    expect([response.status, await response.json()]).toEqual([422, { code: "invalid_resource" }])
+    expect(await f.persisted()).toBe(before)
+    // 同じ従業員との対応なら、公開できる。
+    expect((await f.post({ ...next, attributes: { accountId, employeeId: linked } })).status).toBe(
+      201,
+    )
+  })
   test("同時再送と異なるキーの競合で対応の改訂は一度だけ保存する", async () => {
     const f = await fixture()
     const expectedRevision = await f.revision()

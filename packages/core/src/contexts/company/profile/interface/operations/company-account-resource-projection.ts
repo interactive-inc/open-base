@@ -86,18 +86,13 @@ export class CompanyAccountResourceProjection {
         toD1Statement(this.c.env.DB, profileChanges.linkEmployee({ accountId, employeeId })),
       )
 
-      if (!historical) {
-        statements.push(
-          toD1Statement(
-            this.c.env.DB,
-            sql`SELECT CASE WHEN EXISTS (
+      statements.push(
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
           SELECT 1 FROM company_account_employee_links WHERE account_id = ${accountId} AND employee_id = ${employeeId})
           THEN 1 ELSE json_extract('{}', 'company account link is taken') END AS ok`,
-          ),
-        )
-      }
-
-      statements.push(
+        ),
         toD1Statement(
           this.c.env.DB,
           profileChanges.bindEmployeeLink({
