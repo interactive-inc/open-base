@@ -11,6 +11,7 @@
   - `iam:write` か `system:admin` を含むロールは付けられず、付いたロールにこの二つを足す `PATCH /api/system/roles/{roleId}` は409で断る。付いているロールは消せない。
   - ロールの付いたチームに自分を足すと、403の `self_assignment` で断る。
   - `GET /api/system/accounts/{accountId}/role-bindings` に、部署とチームから来たロールと、どこから来たかの `group_id` が加わる。本人に付けたロールは `null` になる。
+- 互換性のない変更。従業員の登録（`POST /api/company/employee-registrations`、CLIの `employees register`）で、ロールを選ばずに登録できるようにした。`role` を省くか `null` にすると何も付けず、応答の `role` も `null` になる。`member` を選ぶときも `employee:assign_role` が要るようになった。外部の識別子の取り込み（`POST /api/company/external-identity-imports`）でも、新しい人の `initial_role_id` を省ける。雇用が無いときに断る理由は `employment_and_role_required` から `employment_required` に変わる。
 - 互換性のない変更。チームに人を足す操作（`PUT /api/company/units/{unit}/members/{account}`）の危険度を中から高に上げ、自律のAIからは断る。
 - `copy:tables` で、`--existing` に渡したviewがSQLに入ることと、そのviewが読む表を求めることがあったのを直した。出すviewがほかのviewを読むときは、それも一緒に出す。
 - 互換性のない変更。どの種類のファイルも添付として預かる（`.docs/decisions/033-accept-any-file-and-serve-it-inert.md`）。PDF、JPEG、PNG、HEIC に限る確かめを外した。1つ25MBまでは変わらない。

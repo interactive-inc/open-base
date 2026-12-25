@@ -10,7 +10,8 @@ type Props = Readonly<{
   employeeCode: string
   employeeName: string
   email: string
-  roleKey: string
+  /** ロールを付けない登録なら `null`。 */
+  roleKey: string | null
   provider: "password" | "passkey" | "oidc"
   /** パスキーでは照合する主体が無い。 */
   subject: string | null
@@ -41,7 +42,7 @@ export class FindCompletedEmployeeRegistrationAdapter {
 
       const credential = await new SystemAccountProvisioning(this.c).readRegistration({
         accountId: registered.accountId,
-        roleKey: `company:${props.roleKey}`,
+        roleKey: props.roleKey === null ? null : `company:${props.roleKey}`,
         provider: props.provider,
         subject: props.subject,
       })

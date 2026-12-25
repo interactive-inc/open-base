@@ -20,7 +20,7 @@ type PreparedSystemAccountProvisioning = Readonly<{
   identityStatements: ReadonlyArray<D1PreparedStatement>
 }>
 
-/** 新規Account・Identity・Role Bindingを一つのSystem変更単位として準備する。 */
+/** 新規Account・Identityと、選んだときだけRole Bindingを、一つのSystem変更単位として準備する。 */
 export class SystemAccountProvisioning {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -41,11 +41,14 @@ export class SystemAccountProvisioning {
     }
   }
 
-  /** 再送の照合に必要な登録情報だけを返す。認証や認可の判定には使わない。 */
+  /**
+   * 再送の照合に必要な登録情報だけを返す。認証や認可の判定には使わない。
+   * `roleKey` が `null` なら、登録と同時に付けたロールが無いかを見る。登録の後に付けたロールは数えない。
+   */
   async readRegistration(
     input: Readonly<{
       accountId: string
-      roleKey: string
+      roleKey: string | null
       provider: "password" | "passkey" | "google" | "github" | "oidc"
       subject: string | null
     }>,
@@ -54,12 +57,17 @@ export class SystemAccountProvisioning {
       const row = await toD1Statement(
         this.c.env.DB,
         sql`SELECT identity_profile.email,
-                EXISTS (
+                CASE WHEN ${input.roleKey} IS NULL THEN NOT EXISTS (
+                  SELECT 1 FROM system_accounts AS registered
+                  JOIN system_role_bindings AS binding
+                    ON binding.account_id = registered.id AND binding.created_at = registered.created_at
+                  WHERE registered.id = ${input.accountId}
+                ) ELSE EXISTS (
                   SELECT 1 FROM system_role_bindings AS binding
                   JOIN system_iam_roles AS role ON role.id = binding.role_id
                   WHERE binding.account_id = ${input.accountId} AND binding.resource_type IS NULL
                     AND binding.revoked_at IS NULL AND role.key = ${input.roleKey}
-                ) AS has_expected_role
+                ) END AS has_expected_role
          FROM (SELECT 1) AS account
          LEFT JOIN system_identity_bindings AS identity
            ON identity.account_id = ${input.accountId} AND identity.provider = ${input.provider}
@@ -109,7 +117,8 @@ export class SystemAccountProvisioning {
     input: {
       actorAccountId: AccountIdValue["value"] | null
       email: string
-      roleId: IamRoleIdValue["value"]
+      /** `null` ならロールを付けない。 */
+      roleId: IamRoleIdValue["value"] | null
       now: Date
     } & (
       | Readonly<{ provider: "passkey"; subject?: never; passwordHash?: never }>
@@ -244,12 +253,16 @@ export class SystemAccountProvisioning {
               }),
             ),
           ]),
-      toD1Statement(
-        database,
-        sql`INSERT INTO system_role_bindings
+      ...(input.roleId === null
+        ? []
+        : [
+            toD1Statement(
+              database,
+              sql`INSERT INTO system_role_bindings
              (id, account_id, role_id, resource_type, resource_id, created_at, revoked_at)
            VALUES (${this.c.var.uuid()}, ${accountId}, ${input.roleId}, NULL, NULL, ${input.now.getTime()}, NULL)`,
-      ),
+            ),
+          ]),
       ...new SystemAuditWriter(this.c).prepareAppend(auditEvent),
     ]
 

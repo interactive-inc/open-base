@@ -39,7 +39,8 @@ const bodySchema = z.strictObject({
     .max(255)
     .regex(/^[\x20-\x7e]+$/)
     .optional(),
-  role: z.enum(["member", "manager", "hr", "root"]),
+  /** 省くか null なら、ロールを付けずに登録する。 */
+  role: z.enum(["member", "manager", "hr", "root"]).nullable().optional(),
   hire_on: z.string().refine((value): boolean => CalendarDateValue.isValid(value)),
   employment_type: z.enum(EmploymentTypeValue.types),
   department_code: z.string().trim().min(1).max(64).nullable().optional(),
@@ -95,7 +96,7 @@ export const POST = factory.createHandlers(
       email: body.email,
       password: body.password,
       oidcSubject: body.oidc_subject,
-      roleKey: body.role,
+      roleKey: body.role ?? null,
       idempotencyKey,
       now,
     })

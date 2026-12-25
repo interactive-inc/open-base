@@ -13,8 +13,10 @@ async function fixture() {
     CREATE TABLE system_identity_bindings (id TEXT PRIMARY KEY, account_id TEXT, provider TEXT,
       subject TEXT, activated_at INTEGER, revoked_at INTEGER);
     CREATE TABLE system_iam_roles (id TEXT PRIMARY KEY, key TEXT);
+    CREATE TABLE system_accounts (id TEXT PRIMARY KEY, created_at INTEGER);
     CREATE TABLE system_role_bindings (account_id TEXT, role_id TEXT, resource_type TEXT,
-      revoked_at INTEGER);
+      created_at INTEGER, revoked_at INTEGER);
+    INSERT INTO system_accounts VALUES ('account', 100);
     INSERT INTO system_identity_profiles VALUES ('pending', 'Pending@example.com'),
       ('revoked', 'Revoked@example.com'), ('external', 'External@example.com');
     INSERT INTO system_identity_bindings VALUES
@@ -22,7 +24,7 @@ async function fixture() {
       ('revoked', 'revoked-account', 'password', 'revoked@example.com', 0, 1),
       ('external', 'account', 'oidc', 'external-subject', 0, NULL);
     INSERT INTO system_iam_roles VALUES ('role', 'member');
-    INSERT INTO system_role_bindings VALUES ('account', 'role', NULL, NULL);
+    INSERT INTO system_role_bindings VALUES ('account', 'role', NULL, 100, NULL);
   `,
   )
   return { env: { DB: database } }
@@ -103,6 +105,17 @@ test("失効したIdentityと限定範囲・失効済みRoleは登録の一致�
       provider: "password",
     }),
   ).toEqual({ email: null, hasExpectedRole: false })
+})
+
+test("ロールを付けない登録は、登録と同時に付いたロールが無いときだけ一致する", async () => {
+  const context = await fixture()
+  const provisioning = new SystemAccountProvisioning(createContext(context))
+  const input = { accountId: "account", roleKey: null, provider: "passkey" as const, subject: null }
+  expect(await provisioning.readRegistration(input)).toMatchObject({ hasExpectedRole: false })
+  await context.env.DB.prepare("UPDATE system_role_bindings SET created_at = 101").run()
+  expect(await provisioning.readRegistration(input)).toMatchObject({ hasExpectedRole: true })
+  await context.env.DB.prepare("DELETE FROM system_role_bindings").run()
+  expect(await provisioning.readRegistration(input)).toMatchObject({ hasExpectedRole: true })
 })
 
 test("保存先の障害は未登録扱いにせずエラーとして返す", async () => {

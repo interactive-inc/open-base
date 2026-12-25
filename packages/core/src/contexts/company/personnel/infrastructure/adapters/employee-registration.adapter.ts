@@ -23,7 +23,8 @@ type AccountProps = Readonly<{
     | Readonly<{ provider: "password" | "oidc"; subject: string; passwordHash: string | null }>
   email: string
   displayName: string
-  roleId: IamRoleIdValue["value"]
+  /** `null` ならロールを付けない。 */
+  roleId: IamRoleIdValue["value"] | null
   now: Date
 }>
 
@@ -31,12 +32,12 @@ type PreparedAccount = Readonly<{
   accountId: AccountIdValue["value"]
   /** 発令が作る従業員との対応付けより前に置く。 */
   accountStatement: D1PreparedStatement
-  /** プロフィール、Identity、Role、招待。従業員より後に置く。 */
+  /** プロフィール、Identity、選んだRole、招待。従業員より後に置く。 */
   identityStatements: ReadonlyArray<D1PreparedStatement>
   passkeyEnrollment: Readonly<{ token: string; expiresAt: Date }> | null
 }>
 
-/** 従業員の登録に要る確認を読み、入社発令、Account、Identity、Role、対応付け、招待を一つのD1 batchで保存する。 */
+/** 従業員の登録に要る確認を読み、入社発令、Account、Identity、選んだRole、対応付け、招待を一つのD1 batchで保存する。 */
 export class EmployeeRegistrationAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -88,7 +89,7 @@ export class EmployeeRegistrationAdapter {
       : (revision ?? 0)
   }
 
-  /** Account、プロフィール、Identity、Roleと、パスキーなら登録用の招待を保存する文を準備する。 */
+  /** Account、プロフィール、Identity、選んだRoleと、パスキーなら登録用の招待を保存する文を準備する。 */
   async prepareAccount(props: AccountProps): Promise<PreparedAccount | UnexpectedError> {
     const system = new SystemAccountProvisioning(this.c).prepare({
       actorAccountId: props.issuedByAccountId,

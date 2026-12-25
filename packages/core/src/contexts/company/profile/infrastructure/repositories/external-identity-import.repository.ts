@@ -577,8 +577,8 @@ export class ExternalIdentityImportRepository {
     context: ItemInput,
     sourceDigest: string,
   ): Promise<PreparedItem | Failure> {
-    if (context.input.newEmployee === null || context.input.initialRoleId === null) {
-      return { kind: "invalid", reason: "employment_and_role_required" }
+    if (context.input.newEmployee === null) {
+      return { kind: "invalid", reason: "employment_required" }
     }
 
     const existingEmail = await new ReadSystemIdentityByEmail(this.c).execute({
@@ -593,33 +593,13 @@ export class ExternalIdentityImportRepository {
       return { kind: "conflict", reason: "explicit_account_link_required" }
     }
 
-    const roles = await new ReadSystemRoles(this.c).execute()
+    const refusal =
+      context.input.initialRoleId === null
+        ? null
+        : await this.refuseInitialRole(context, context.input.initialRoleId)
 
-    if (roles instanceof Error) {
-      return { kind: "unavailable", cause: roles }
-    }
-
-    const role = roles.find(
-      (candidate) =>
-        candidate.id === context.input.initialRoleId && candidate.resourceType === null,
-    )
-
-    if (role === undefined) {
-      return { kind: "invalid", reason: "initial_role" }
-    }
-
-    const canGrant = await new SystemAccountProvisioning(this.c).canGrantInitialRole(
-      context.actor.accountId,
-      role,
-      context.now,
-    )
-
-    if (canGrant instanceof Error) {
-      return { kind: "unavailable", cause: canGrant }
-    }
-
-    if (!canGrant) {
-      return { kind: "forbidden" }
+    if (refusal !== null) {
+      return refusal
     }
 
     const account = new SystemAccountProvisioning(this.c).prepare({
@@ -628,7 +608,7 @@ export class ExternalIdentityImportRepository {
       subject: context.input.subject,
       email: context.input.email,
       passwordHash: null,
-      roleId: role.id,
+      roleId: context.input.initialRoleId,
       now: context.now,
     })
 
@@ -716,6 +696,35 @@ export class ExternalIdentityImportRepository {
         ...audit,
       ],
     }
+  }
+
+  /** 初めに付けると選んだロールを、取り込む主体が渡せないときの理由を返す。 */
+  private async refuseInitialRole(context: ItemInput, roleId: string): Promise<Failure | null> {
+    const roles = await new ReadSystemRoles(this.c).execute()
+
+    if (roles instanceof Error) {
+      return { kind: "unavailable", cause: roles }
+    }
+
+    const role = roles.find(
+      (candidate) => candidate.id === roleId && candidate.resourceType === null,
+    )
+
+    if (role === undefined) {
+      return { kind: "invalid", reason: "initial_role" }
+    }
+
+    const canGrant = await new SystemAccountProvisioning(this.c).canGrantInitialRole(
+      context.actor.accountId,
+      role,
+      context.now,
+    )
+
+    if (canGrant instanceof Error) {
+      return { kind: "unavailable", cause: canGrant }
+    }
+
+    return canGrant ? null : { kind: "forbidden" }
   }
 
   private sourceStatements(

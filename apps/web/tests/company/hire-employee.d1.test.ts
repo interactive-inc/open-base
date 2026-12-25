@@ -46,6 +46,7 @@ async function createRegisteredContext() {
     `CREATE TABLE system_iam_roles (id TEXT PRIMARY KEY, key TEXT, kind TEXT, resource_type TEXT,
        name TEXT, description TEXT, created_at INTEGER, updated_at INTEGER);
      CREATE TABLE system_iam_role_permissions (role_id TEXT, permission_key TEXT);
+     CREATE TABLE system_accounts (id TEXT PRIMARY KEY, created_at INTEGER);
      CREATE TABLE system_role_bindings (id TEXT PRIMARY KEY, account_id TEXT, role_id TEXT,
        resource_type TEXT, resource_id TEXT, created_at INTEGER, revoked_at INTEGER);
      CREATE TABLE system_identity_bindings (id TEXT PRIMARY KEY, account_id TEXT, provider TEXT,
@@ -55,6 +56,7 @@ async function createRegisteredContext() {
        payload_fingerprint TEXT, recorded_by_account_id TEXT, operation_id TEXT);
      CREATE TABLE company_resource_revisions (organization_id TEXT, resource_type TEXT,
        resource_id TEXT, revision INTEGER, command_id TEXT, attributes_json TEXT);
+     INSERT INTO system_accounts VALUES ('${EMPLOYEE_ACCOUNT_ID}', 0);
      INSERT INTO system_iam_roles VALUES
        ('1f178fc9-9b4d-4247-8dc8-8f1344bf445d', 'company:member', 'managed', NULL, 'Member', NULL, 0, 0);
      INSERT INTO system_iam_role_permissions VALUES
@@ -110,14 +112,14 @@ async function createRegisteredContext() {
     persistence,
     registration: new EmployeeRegistrationAdapter(context),
   })
-  const register = () =>
+  const register = (roleKey: "member" | "manager" | null = "member") =>
     hireEmployee.execute({
       session,
       signInMethod: "passkey",
       action,
       expectedCompanyRevision: 3,
       email: "you@example.com",
-      roleKey: "member",
+      roleKey,
       idempotencyKey: IDEMPOTENCY_KEY,
       now,
     })
@@ -138,6 +140,25 @@ test("再送は完了済みの登録を返し、パスキー招待を発行し�
   expect(second).toEqual(first)
 })
 
+test("再送で登録と違うロールを選ぶか、選ばなくなると、冪等keyの競合として拒否する", async () => {
+  const c = await createRegisteredContext()
+
+  expect(await c.register(null)).toMatchObject({ code: "idempotency_conflict" })
+  await c.database
+    .prepare(
+      "INSERT INTO system_iam_roles VALUES ('3a3f1b52-0c5e-4d0c-9d0b-5b7c2f7f0a11', 'company:manager', 'managed', NULL, 'Manager', NULL, 0, 0)",
+    )
+    .run()
+  expect(await c.register("manager")).toMatchObject({ code: "idempotency_conflict" })
+})
+
+test("ロールを付けない登録の再送は、後からロールが付いても、最初の登録を返す", async () => {
+  const c = await createRegisteredContext()
+  await c.database.prepare("UPDATE system_role_bindings SET created_at = 1").run()
+
+  expect(await c.register(null)).toMatchObject({ role: null, replayed: true })
+})
+
 test("登録内容が異なる再送は冪等keyの競合として拒否する", async () => {
   const c = await createRegisteredContext()
   await c.database
@@ -148,20 +169,36 @@ test("登録内容が異なる再送は冪等keyの競合として拒否する",
   expect(await c.register()).toMatchObject({ code: "idempotency_conflict" })
 })
 
-/** 会社の管理者が、外部認証の配備へ登録の要求を送る。 */
-async function createRegistrationApi() {
-  const api = await employedApiFixture("/company/", "", [], 0, {}, async (database) => {
+/** 登録した人に効く、本人に付いたロールと、部署とチームから来たロール。 */
+const heldRoles = async (database: D1Database) =>
+  (
+    await database
+      .prepare(
+        `SELECT role.key, binding.group_id IS NULL AS own
+           FROM company_employees AS employee
+           JOIN system_account_role_bindings AS binding ON binding.account_id = employee.account_id
+           JOIN system_iam_roles AS role ON role.id = binding.role_id
+          WHERE employee.code = 'E900' ORDER BY role.key`,
+      )
+      .all<{ key: string; own: number }>()
+  ).results
+
+/** 会社の管理者か、渡した権限だけを持つ人が、外部認証の配備へ登録の要求を送る。 */
+async function createRegistrationApi(permissions: string[] = []) {
+  const api = await employedApiFixture("/company/", "", permissions, 0, {}, async (database) => {
     // 配属先にできる組織が要るので、配属の試験の組み立てを使う。
     const company = await createCompanyAssignmentResourceTestContext(database)
     return { ...company, write: company.writeRevision }
   })
-  await api.db
-    .prepare(
-      `INSERT INTO system_role_bindings (id, account_id, role_id, created_at)
-       SELECT ?1, ?2, id, 0 FROM system_iam_roles WHERE key = 'company:root'`,
-    )
-    .bind(crypto.randomUUID(), api.person.accountId)
-    .run()
+  if (permissions.length === 0) {
+    await api.db
+      .prepare(
+        `INSERT INTO system_role_bindings (id, account_id, role_id, created_at)
+         SELECT ?1, ?2, id, 0 FROM system_iam_roles WHERE key = 'company:root'`,
+      )
+      .bind(crypto.randomUUID(), api.person.accountId)
+      .run()
+  }
   const department = await api.db
     .prepare("SELECT code FROM company_units WHERE kind = 'COMPANY'")
     .first<string>("code")
@@ -181,7 +218,7 @@ async function createRegistrationApi() {
       employment_type: "FULL_TIME",
       ...overrides,
     })
-  return { db: api.db, department, register }
+  return { ...api, department, register }
 }
 
 test("部署か上長が見つからない登録は、理由を付けて409で断る", async () => {
@@ -242,4 +279,45 @@ test("権限を付与できるロールは登録と同時に渡せず、ほか�
   expect(await registrations()).toBe(0)
   expect((await api.register({ role: "hr" })).status).toBe(201)
   expect(await registrations()).toBe(1)
+})
+
+test("ロールを選ばない登録では何も付けず、配属した部署のロールだけが効く", async () => {
+  const api = await createRegistrationApi()
+  const registered = await api.register({ role: undefined, department_code: api.department })
+
+  expect([registered.status, await registered.json()]).toMatchObject([201, { role: null }])
+  expect(await heldRoles(api.db)).toEqual([])
+  expect(
+    await api.db
+      .prepare(
+        "SELECT json_extract(after_json, '$.role_id') AS role FROM system_audit_events WHERE action = 'system.account.provisioned' ORDER BY rowid DESC LIMIT 1",
+      )
+      .first(),
+  ).toEqual({ role: null })
+
+  await api.db
+    .prepare(
+      `INSERT INTO system_group_role_bindings (id, group_id, role_id, created_at)
+       SELECT ?1, unit.id, role.id, 0 FROM company_units AS unit JOIN system_iam_roles AS role
+        WHERE unit.kind = 'COMPANY' AND role.key = 'company:member'`,
+    )
+    .bind(crypto.randomUUID())
+    .run()
+  expect(await heldRoles(api.db)).toEqual([{ key: "company:member", own: 0 }])
+})
+
+test("ロールを選ぶ登録には、どのロールでもロールを割り当てる権限が要る", async () => {
+  const api = await createRegistrationApi([
+    "employee:create",
+    "employee:lifecycle:apply",
+    "account:manage",
+    "iam:write",
+    "employee:read",
+    "org:manage",
+  ])
+  const refused = await api.register({ role: "member" })
+
+  expect([refused.status, await refused.json()]).toMatchObject([403, { code: "forbidden" }])
+  expect((await api.register({ role: null })).status).toBe(201)
+  expect(await heldRoles(api.db)).toEqual([])
 })

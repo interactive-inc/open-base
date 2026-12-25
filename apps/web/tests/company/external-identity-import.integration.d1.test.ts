@@ -586,6 +586,32 @@ describe("外部identityとCompany正本の同期", () => {
     ).toBe(0)
   })
 
+  test("初めのロールを選ばない新規の人には、ロールを付けずにAccountを作る", async () => {
+    const c = await createExternalIdentityImportTestContext()
+    const bindings = () =>
+      c.database.prepare("SELECT count(*) AS total FROM system_role_bindings").first("total")
+    const before = await bindings()
+    expect(
+      await c.application.execute({
+        ...c.input,
+        identities: c.input.identities.map((identity) => ({ ...identity, initialRoleId: null })),
+      }),
+    ).toMatchObject({ kind: "applied", summary: { created: 1, updated: 0, skipped: 0 } })
+    expect(await bindings()).toBe(before)
+    expect(
+      await c.application.execute({
+        ...c.input,
+        commandId: "import:without-employment",
+        expectedRevision: c.input.expectedRevision + 1,
+        identities: c.input.identities.map((identity) => ({
+          ...identity,
+          subject: "external-person-2",
+          email: "other@example.com",
+          newEmployee: null,
+        })),
+      }),
+    ).toMatchObject({ kind: "invalid", reason: "employment_required" })
+  })
   test("明示された雇用日・区分で公開正本、Account、期間、監査を同時に作る", async () => {
     const c = await createExternalIdentityImportTestContext()
     expect(await c.application.execute(c.input)).toEqual({

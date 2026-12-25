@@ -58,7 +58,8 @@ type Props = Readonly<{
   email: string
   password?: string
   oidcSubject?: string
-  roleKey: "member" | "manager" | "hr" | "root"
+  /** 登録と同時に付けるロール。`null` なら何も付けない。 */
+  roleKey: "member" | "manager" | "hr" | "root" | null
   idempotencyKey: string
   now: Date
 }>
@@ -76,12 +77,10 @@ type HiredEmployee = Readonly<{
 }>
 
 /**
- * 入社の発令、System Account、選んだ方式のIdentity、Role、対応付けを一つのD1 batchで作る。
+ * 入社の発令、System Account、選んだ方式のIdentity、対応付けと、選んだときだけRoleを、一つのD1 batchで作る。
  * パスキー方式では登録用の招待も同時に作る。
  */
 export class HireEmployee {
-  /** 全従業員が持つ基準のロール。割り当てに employee:assign_role を求めない。 */
-  private static readonly baselineRoleKey = "member"
   private static readonly minimumPepperLength = 16
 
   constructor(
@@ -104,7 +103,8 @@ export class HireEmployee {
       return method
     }
 
-    const role = await this.readGrantableRole(props)
+    const role =
+      props.roleKey === null ? null : await this.readGrantableRole(props.session, props.roleKey)
 
     if (role instanceof ApplicationError) {
       return role
@@ -152,7 +152,7 @@ export class HireEmployee {
           : { provider: method, subject: this.toSubject(props, method), passwordHash },
       email: props.email,
       displayName: props.action.employeeName,
-      roleId: role.id,
+      roleId: role === null ? null : role.id,
       now: props.now,
     })
 
@@ -218,10 +218,7 @@ export class HireEmployee {
       )
     }
 
-    if (
-      props.roleKey !== HireEmployee.baselineRoleKey &&
-      !props.session.hasPermission("employee:assign_role")
-    ) {
+    if (props.roleKey !== null && !props.session.hasPermission("employee:assign_role")) {
       return new ForbiddenError("このRoleを割り当てる権限がありません", "forbidden")
     }
 
@@ -250,8 +247,8 @@ export class HireEmployee {
   }
 
   /** 登録者が持つ権限の範囲にあり、ほかの人へ権限を付与できないロールを返す。 */
-  private async readGrantableRole(props: Props) {
-    const role = await this.deps.registration.findRole(`company:${props.roleKey}`)
+  private async readGrantableRole(session: CompanySessionValue, roleKey: string) {
+    const role = await this.deps.registration.findRole(`company:${roleKey}`)
 
     if (role instanceof ApplicationError) {
       return role
@@ -261,7 +258,7 @@ export class HireEmployee {
       return new ValidationError("Roleが見つかりません", "role_unavailable")
     }
 
-    if (!role.permissionKeys.every((permission) => props.session.hasPermission(permission))) {
+    if (!role.permissionKeys.every((permission) => session.hasPermission(permission))) {
       return new ForbiddenError("保持していない権限を含むRoleは割り当てられません", "forbidden")
     }
 
