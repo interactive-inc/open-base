@@ -40,7 +40,7 @@ export function registerLeadTools(server: McpServer) {
   )
   server.tool(
     "lead_save",
-    "Record or correct a lead only with explicit user intent. Expected revision 0 records it. Send every field and null for what is unknown; a company name or a person name is required. Status: new (not approached), working, nurturing (wait for a better time), excluded (do not approach, with excluded_reason). Any status can change to any other. To mark a duplicate, set status excluded, excluded_reason duplicate and duplicate_of_id to the lead you keep; that lead cannot itself be a duplicate, and leads merged into this one must be pointed elsewhere first. When someone asks not to be called, record call_refusal with the date; when they consent to or refuse marketing email, record marketing_email with the date and evidence. These are never removed and their dates never move back. Put the prefecture or state in address.region and the town in address.city. Retry with the same body and key.",
+    "Record or correct a lead only with explicit user intent. Expected revision 0 records it. Send every field and null for what is unknown; a company name or a person name is required. Status: new (not approached), working, nurturing (wait for a better time), excluded (do not approach, with excluded_reason). excluded_reason refused needs call_refusal or a marketing_email refusal; use nurturing for someone who only said not now. Any status can change to any other. To mark a duplicate, set status excluded, excluded_reason duplicate and duplicate_of_id to the lead you keep; that lead cannot itself be a duplicate, it must already hold the refusals of this one with the same or a later date, and leads merged into this one must be pointed elsewhere first. When someone asks not to be called, record call_refusal with the date; when they consent to or refuse marketing email, record marketing_email with the date and evidence. These are never removed and their dates never move back. Put the prefecture or state in address.region and the town in address.city. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: leadInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -50,7 +50,7 @@ export function registerLeadTools(server: McpServer) {
   )
   server.tool(
     "lead_delete",
-    "Delete a lead recorded by mistake with all its versions. A lead that refused calls, was excluded as refused, or has a marketing email consent or refusal is kept so that nobody approaches it again: exclude it instead. A lead that another lead names as the one to keep is refused too. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without names or numbers.",
+    "Delete a lead recorded by mistake with all its versions. A lead that refused calls or has a marketing email consent or refusal is kept so that nobody approaches it again: exclude it instead. A lead that another lead names as the one to keep is refused too. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without names or numbers.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

@@ -63,8 +63,8 @@ type Props = Readonly<{
 
 /**
  * リードの版を一つ足す。登録、訂正、状態の変更、重複の印を、どれも次の版で表す。同じ冪等キーの再送は保存済みの版を返し、
- * 内容が違えば拒否する。重複の印は、残した方がまとめ先として使えることと、このリードを残した方として指すリードが無いことを
- * 確かめ、印の付いたリードをたどり続けることを防ぐ。
+ * 内容が違えば拒否する。重複の印の付いた版では、残した方が重複でなく、断られた記録も引き継いでいることと、このリードを
+ * 残した方として指すリードが無いことを確かめる。
  */
 export class RecordLead {
   constructor(
@@ -127,11 +127,15 @@ export class RecordLead {
       return new ConflictError("lead_organization_unavailable")
     }
 
-    if (command.duplicate_of_id !== null && command.duplicate_of_id !== previous?.duplicate_of_id) {
+    if (command.duplicate_of_id !== null) {
       const survivor = await this.deps.leadRepository.find(command.duplicate_of_id)
 
       if (survivor === null || survivor.isDuplicate) {
         return new ConflictError("lead_survivor_unavailable")
+      }
+
+      if (!lead.isRefusalKeptBy(survivor)) {
+        return new ConflictError("lead_survivor_lacks_refusal")
       }
 
       if (await this.deps.leadRepository.isSurvivor(command.id)) {

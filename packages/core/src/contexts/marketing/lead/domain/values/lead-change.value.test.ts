@@ -41,6 +41,16 @@ test("対象外のときだけ理由を、重複のときだけ残した方を�
   expect(valid({ ...duplicate, id, duplicate_of_id: id })).toBe(false)
 })
 
+test("断られて対象外にするときは、電話か宣伝のメールを断られた記録を必ず持つ", () => {
+  const refused = { status: "excluded", excluded_reason: "refused" } as const
+  const refusal = { on: "2027-04-01", evidence: { kind: "email" as const, reference: null } }
+
+  expect(valid(refused)).toBe(false)
+  expect(valid({ ...refused, marketing_email: { consent: refusal, refusal: null } })).toBe(false)
+  expect(valid({ ...refused, marketing_email: { consent: null, refusal } })).toBe(true)
+  expect(valid({ ...refused, call_refusal: { on: "2027-04-01", note: null } })).toBe(true)
+})
+
 test("番号の全角の数字と記号を半角にそろえる", () => {
   const lead = new LeadChangeValue(
     leadOf({ phone: "０３－００００－００００", fax: " 03 0000 0001 " }),

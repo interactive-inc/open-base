@@ -37,10 +37,9 @@ export class LeadEntity {
     return this.version.excluded_reason === "duplicate"
   }
 
-  /** 断られた記録か、宣伝のメールの同意の証拠を持つか。持つリードは消さない。 */
+  /** 断られた記録か、宣伝のメールの同意の証拠を持つか。どれも後の版で消せないので、持つリードは消さない。 */
   get isRetained() {
     return (
-      this.version.excluded_reason === "refused" ||
       this.version.call_refusal !== null ||
       Boolean(this.version.marketing_email?.consent ?? this.version.marketing_email?.refusal)
     )
@@ -52,33 +51,33 @@ export class LeadEntity {
       return new ConflictError("lead_revision_conflict")
     }
 
-    if (this.removesCallRefusal(command)) {
+    if (!this.isKept(this.version.call_refusal, command.call_refusal)) {
       return new ConflictError("lead_call_refusal_removed")
     }
 
-    if (this.removesMarketingRecord(command)) {
+    if (
+      !this.isKept(this.version.marketing_email?.consent, command.marketing_email?.consent) ||
+      !this.isKept(this.version.marketing_email?.refusal, command.marketing_email?.refusal)
+    ) {
       return new ConflictError("lead_marketing_record_removed")
     }
 
     return new LeadEntity({ version: command })
   }
 
-  /** この版が持つ電話を断られた記録を、次の版が消すか、日を前に戻すか。 */
-  private removesCallRefusal(next: LeadChangeValue) {
-    const refusal = this.version.call_refusal
-
-    return refusal !== null && !(next.call_refusal && next.call_refusal.on >= refusal.on)
+  /** 電話か宣伝のメールを断られた記録を、残した方も持つか。残した方だけを見て、断られた相手にまた声を掛けることを防ぐ。 */
+  isRefusalKeptBy(survivor: LeadEntity) {
+    return (
+      this.isKept(this.version.call_refusal, survivor.version.call_refusal) &&
+      this.isKept(this.version.marketing_email?.refusal, survivor.version.marketing_email?.refusal)
+    )
   }
 
-  /** この版が持つ宣伝のメールの同意か拒否を、次の版が消すか、日を前に戻すか。 */
-  private removesMarketingRecord(next: LeadChangeValue) {
-    const consent = this.version.marketing_email?.consent
-    const refusal = this.version.marketing_email?.refusal
-
-    return (
-      (consent &&
-        !(next.marketing_email?.consent && next.marketing_email.consent.on >= consent.on)) ||
-      (refusal && !(next.marketing_email?.refusal && next.marketing_email.refusal.on >= refusal.on))
-    )
+  /** 日付のある記録を、もう一方が同じ日かそれより後の日で持つか。元の記録が無ければ真。 */
+  private isKept(
+    recorded: Readonly<{ on: string }> | null | undefined,
+    other: Readonly<{ on: string }> | null | undefined,
+  ) {
+    return !recorded || Boolean(other && other.on >= recorded.on)
   }
 }

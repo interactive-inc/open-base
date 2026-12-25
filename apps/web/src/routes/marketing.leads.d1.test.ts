@@ -227,7 +227,11 @@ test("誤って入れたリードは消せ、断られた相手と同意の記�
   for (const kept of [
     { call_refusal: { on: "2027-04-01", note: "No sales calls" } },
     { marketing_email: { consent: null, refusal } },
-    { status: "excluded", excluded_reason: "refused" },
+    {
+      status: "excluded",
+      excluded_reason: "refused",
+      call_refusal: { on: "2027-04-01", note: null },
+    },
   ] as Json[]) {
     const lead = { ...leadOf(), ...kept }
     expect(await save(lead)).toMatchObject({ status: 200 })
@@ -239,6 +243,29 @@ test("誤って入れたリードは消せ、断られた相手と同意の記�
     status: 409,
     error: "lead_call_refusal_removed",
   })
+
+  // 対象外から戻しても、重複にしても、断られたことは残る。
+  expect(await save({ ...leadOf(), status: "excluded", excluded_reason: "refused" })).toMatchObject(
+    { status: 400 },
+  )
+  expect(await save({ ...called, expected_revision: 1, status: "working" })).toMatchObject({
+    status: 200,
+  })
+  expect(await remove(called.id, 2)).toMatchObject({ status: 409, error: "lead_consent_retained" })
+  const survivor = leadOf()
+  expect(await save(survivor)).toMatchObject({ status: 200 })
+  const duplicate = {
+    ...called,
+    expected_revision: 2,
+    status: "excluded",
+    excluded_reason: "duplicate",
+    duplicate_of_id: survivor.id,
+  }
+  expect(await save(duplicate)).toMatchObject({ status: 409, error: "lead_survivor_lacks_refusal" })
+  expect(
+    await save({ ...survivor, expected_revision: 1, call_refusal: called.call_refusal }),
+  ).toMatchObject({ status: 200 })
+  expect(await save(duplicate)).toMatchObject({ status: 200, revision: 3 })
 })
 
 test("リードを変える権限が無ければ、消すことも断る", async () => {

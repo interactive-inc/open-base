@@ -53,7 +53,7 @@ test("担当者と組織は新しく指すときだけ確かめ、使えなけ�
   })
 })
 
-test("重複の印は、記録があり重複でない残した方だけを指し、ほかから指されるリードには付けない", async () => {
+test("重複の印は、断られた記録を引き継いだ重複でないリードだけを指し、ほかから指されるリードには付けない", async () => {
   const survivor = leadOf()
   const duplicate = leadOf({
     status: "excluded",
@@ -77,13 +77,18 @@ test("重複の印は、記録があり重複でない残した方だけを指�
     id: duplicate.id,
     revision: 1,
   })
-  // 残した方を変えない訂正では、確かめ直さない。
+
+  // 印を付けた後に断られたときも、残した方に先に記録するまで断る。
+  const call_refusal = { on: "2027-04-01", note: null }
+  const refused = { ...command, expected_revision: 1, call_refusal }
+  expect(await record({ latest: duplicate, survivor }).useCase.execute(refused)).toMatchObject({
+    constructor: ConflictError,
+    code: "lead_survivor_lacks_refusal",
+  })
   expect(
-    await record({ latest: duplicate }).useCase.execute({
-      ...command,
-      expected_revision: 1,
-      note: "Same company",
-    }),
+    await record({ latest: duplicate, survivor: { ...survivor, call_refusal } }).useCase.execute(
+      refused,
+    ),
   ).toEqual({ id: duplicate.id, revision: 2 })
 })
 

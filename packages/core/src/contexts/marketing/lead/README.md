@@ -5,8 +5,8 @@
 ## 版と記録
 
 - `lead_revisions` にリードの版を追記し、`lead_heads` に記録ごとの最新の版を一行で持つ（`.docs/decisions/014-catalog-heads.md`）。登録、訂正、状態の変更、重複の印を、どれも次の版で表す。
-- 状態は `new`、`working`、`nurturing`、`excluded` で、どの向きにも直せる。対象外の理由は `excluded` のときだけ、残した方（`duplicate_of_id`）は理由が `duplicate` のときだけ持つ。
-- 重複の印は、残した方の最新の版が重複でないことと、このリードを残した方として指すリードの最新の版が無いことを、保存の前に確かめる。同時の二つの印が互いを指すことまでは防がない。一覧で見つけて直せば済む（`.docs/decisions/016-check-with-if-before-save.md`）。
+- 状態は `new`、`working`、`nurturing`、`excluded` で、どの向きにも直せる。対象外の理由は `excluded` のときだけ、残した方（`duplicate_of_id`）は理由が `duplicate` のときだけ持つ。理由が `refused` なら、電話か宣伝のメールを断られた記録を必ず持つ。
+- 重複の印の付いた版は、残した方の最新の版が重複でないこと、このリードの断られた記録を残した方も持つこと、このリードを残した方として指すリードの最新の版が無いことを、保存の前に確かめる。同時の二つの印が互いを指すことまでは防がない。一覧で見つけて直せば済む（`.docs/decisions/016-check-with-if-before-save.md`）。
 - 電話を断られた記録と、宣伝のメールの同意と拒否は、社外の連絡先と同じ形で持ち、消さず、日を前に戻さない。
 - 担当者と組織は、前の版と違う相手を指すときだけ確かめる。入口が、Companyの名簿と `external/organization` の公開の照会で読み、真偽を渡す。
 - 状態の値と項目どうしの決まりは `domain/values/lead-change.value` だけが持つ。表のCHECKとtriggerは、版の形、連番、更新の拒否だけを守る。
@@ -26,7 +26,7 @@
 
 ## 削除
 
-誤って入れたリードは、理由を求めずに全ての版ごと消せる（`application/delete-lead`）。断られた記録か宣伝のメールの同意を持つリードと、断られたことを理由に対象外にしたリードは `lead_consent_retained`、ほかのリードの最新の版が残した方として指すリードは `lead_referenced` で断る。
+誤って入れたリードは、理由を求めずに全ての版ごと消せる（`application/delete-lead`）。断られた記録か宣伝のメールの同意を持つリードは `lead_consent_retained`、ほかのリードの最新の版が残した方として指すリードは `lead_referenced` で断る。
 
 ## 他のcontextへの公開
 

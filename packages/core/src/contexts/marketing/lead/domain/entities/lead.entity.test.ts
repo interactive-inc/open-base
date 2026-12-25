@@ -81,10 +81,34 @@ test("断られた記録か同意の記録を持つリードだけを残す", ()
   })
 
   expect(open({ call_refusal: { on: "2027-04-01", note: null } }).isRetained).toBe(true)
-  expect(open({ status: "excluded", excluded_reason: "refused" }).isRetained).toBe(true)
   expect(open({ marketing_email: marketing(true, false) }).isRetained).toBe(true)
   expect(open({ marketing_email: marketing(false, true) }).isRetained).toBe(true)
   expect(open({ marketing_email: marketing(false, false) }).isRetained).toBe(false)
   expect(open({ status: "excluded", excluded_reason: "unreachable" }).isRetained).toBe(false)
   expect(open().isRetained).toBe(false)
+})
+
+test("断られた記録を、残した方が同じ日かそれより後で持つかを見分ける", () => {
+  const called = open({ call_refusal: { on: "2027-04-01", note: null } })
+  const mailed = open({
+    marketing_email: { consent: event("2027-03-01"), refusal: event("2027-04-01") },
+  })
+  const consented = open({ marketing_email: { consent: event("2027-05-01"), refusal: null } })
+
+  for (const lead of [called, mailed]) {
+    expect(lead.isRefusalKeptBy(open())).toBe(false)
+    expect(lead.isRefusalKeptBy(consented)).toBe(false)
+    expect(lead.isRefusalKeptBy(lead)).toBe(true)
+    expect(open().isRefusalKeptBy(lead)).toBe(true)
+  }
+  expect(called.isRefusalKeptBy(open({ call_refusal: { on: "2027-03-31", note: null } }))).toBe(
+    false,
+  )
+  expect(
+    mailed.isRefusalKeptBy(
+      open({ marketing_email: { consent: null, refusal: event("2027-04-02") } }),
+    ),
+  ).toBe(true)
+  // 同意だけなら、残した方に写さなくても、断られた相手に声を掛けることは無い。
+  expect(consented.isRefusalKeptBy(open())).toBe(true)
 })

@@ -121,7 +121,8 @@ const schema = z
  *
  * 状態は、まだ当たっていない（new）、対応している（working）、時期を待つ（nurturing）、当たらない（excluded）のどれか。
  * 当たらない理由は、重複（duplicate）、断られた（refused）、つながらない（unreachable）、対象でない（not_target）、
- * 廃業（closed）、その他（other）で、重複のときは残した方のリードを `duplicate_of_id` で指す。
+ * 廃業（closed）、その他（other）で、重複のときは残した方のリードを `duplicate_of_id` で指す。断られたときは、電話か宣伝の
+ * メールを断られた記録を必ず持つ。理由は状態を戻すと消えるので、断られたことは消せない記録の方に残す。
  */
 export class LeadChangeValue {
   readonly id
@@ -202,7 +203,7 @@ export class LeadChangeValue {
     return this.organization_id !== null && this.organization_id !== previous?.organization_id
   }
 
-  /** 名前があり、住所に場所が書いてあり、対象外の理由と残した方が状態とそろっているか。 */
+  /** 名前があり、住所に場所が書いてあり、対象外の理由と残した方と断られた記録が状態とそろっているか。 */
   static isConsistent(
     this: void,
     lead: {
@@ -213,6 +214,8 @@ export class LeadChangeValue {
       status: string
       excluded_reason: string | null
       duplicate_of_id: string | null
+      call_refusal: object | null
+      marketing_email: { refusal: object | null } | null
     },
   ) {
     return (
@@ -223,7 +226,10 @@ export class LeadChangeValue {
         lead.address.lines.length > 0) &&
       (lead.status === "excluded") === (lead.excluded_reason !== null) &&
       (lead.excluded_reason === "duplicate") === (lead.duplicate_of_id !== null) &&
-      lead.duplicate_of_id !== lead.id
+      lead.duplicate_of_id !== lead.id &&
+      (lead.excluded_reason !== "refused" ||
+        lead.call_refusal !== null ||
+        Boolean(lead.marketing_email?.refusal))
     )
   }
 

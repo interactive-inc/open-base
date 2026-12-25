@@ -6,7 +6,7 @@
 
 - まだ取引の話になっていない相手を、リードとして記録できるようにした（機能キー `lead`、権限 `lead:read` と `lead:write`、危険度は中）。使うには、更新の前にリードの表を足すmigrationを当て、機能を有効にし、営業のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
   - APIは `GET`・`POST /api/marketing/leads` と `DELETE /api/marketing/leads/:lead`、MCPは `lead_records`、`lead_save`、`lead_delete`。一覧の続きは、応答の `next_after` を `after` に渡して読む。
-  - 重複は、残さない方を対象外にして残した方を指す。電話を断られた記録か宣伝のメールの同意と拒否を持つリードと、断られて対象外にしたリードは消せない。
+  - 重複は、残さない方を対象外にして残した方を指す。断られて対象外にするリードには、電話か宣伝のメールを断られた記録が要る。重複にするときは、残した方もその記録を持つ。この記録か宣伝のメールの同意を持つリードは消せない。
   - リードが指す社外の組織は、消そうとすると409の `organization_referenced` で断る。
   - Coreに分類 `marketing` を足した（`@open-base/core/marketing/*`）。`DeleteOrganization` を直接呼ぶ利用側でリードを使うものは、`IsOrganizationReferencedByLeads` の答えも `isReferenced` に含める。
 - MCPの `opportunity_records`、`opportunity_save`、`opportunity_delete` の説明から、商談をリードと呼ぶ言い方を外した。動きは変わらない。
