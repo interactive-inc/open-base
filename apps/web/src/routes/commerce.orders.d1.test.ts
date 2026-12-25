@@ -221,3 +221,177 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     data: [{ status: "cancelled" }, { status: "confirmed" }],
   })
 })
+
+/** 受注の前までの登録に使う権限。 */
+const permissions = [
+  "opportunity:read",
+  "opportunity:write",
+  "opportunity:stage",
+  "counterparty:read",
+  "counterparty:write",
+  "organization:read",
+  "offering:read",
+  "offering:write",
+  "quotation:read",
+  "quotation:write",
+  "order:read",
+  "order:write",
+]
+
+const reviewed = "quotation_review@1:JPY"
+
+/** 取引先、商品、商談を一つずつ登録し、それぞれの内容と、版を足す関数を返す。 */
+async function prepareSale() {
+  const api = await employedApiFixture(
+    "/",
+    "opportunity,activity,quotation,order,counterparty,organization,offering",
+    permissions,
+    0,
+  )
+  const save = async (path: string, body: unknown) => {
+    const response = await api.call(path, body)
+    expect(response.status, `${path} ${await response.clone().text()}`).toBe(200)
+  }
+  const stages = {
+    open: await registerOpportunityStage(api.call),
+    lost: await registerOpportunityStage(api.call, { outcome: "lost", probability: 0 }),
+  }
+  const party = await api.subjectOf({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Buyer",
+    status: "active",
+  })
+  const product = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Example service",
+    code: "SVC",
+    type: "service",
+    status: "active",
+  }
+  const deal = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Example",
+    customer_id: party.id,
+    stage_id: stages.open.id,
+    close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
+  }
+  await save("external/counterparties", party)
+  await save("catalog/offerings", product)
+  await save("commerce/opportunities", deal)
+  const review = await prepareReview(api.fixture, api.call, "quotation_review")
+  const quotation = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Offer",
+    opportunity_id: deal.id,
+    customer_id: party.id,
+    customer_revision: 1,
+    customer_name: party.name,
+    currency: "JPY",
+    valid_through: "2099-01-01",
+    lines: [
+      {
+        offering_id: product.id,
+        offering_revision: 1,
+        offering_name: product.name,
+        quantity: 2,
+        unit_minor: 100,
+        discount_minor: 10,
+      },
+    ],
+    total_minor: 190,
+    terms: "One delivery",
+    status: "draft",
+    reason: "Prepare",
+  }
+  const orderOf = (quotationId: string, applicationNumber: number) => ({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    quotation_id: quotationId,
+    quotation_revision: 2,
+    application_number: applicationNumber,
+    confirmation_reference: "CONF-1",
+    status: "confirmed",
+    reason: "Confirmed",
+  })
+  const take = (order: ReturnType<typeof orderOf>) =>
+    api.call("commerce/orders", order, undefined, undefined, reviewed)
+
+  return { ...api, save, stages, party, product, deal, review, quotation, orderOf, take }
+}
+
+type Sale = Awaited<ReturnType<typeof prepareSale>>
+
+/** 見積を下書きして提出し、承認を受けて、申請番号を返す。 */
+async function approveQuotation(sale: Sale, quotation: Sale["quotation"]) {
+  await sale.save("commerce/quotations", quotation)
+  await sale.save("commerce/quotations", {
+    ...quotation,
+    expected_revision: 1,
+    status: "submitted",
+  })
+  const listed: { data: { approval_payload: Record<string, unknown> }[] } = await (
+    await sale.call(`commerce/quotations?id=${quotation.id}`)
+  ).json()
+  const application = await sale.review.submit(listed.data[0]!.approval_payload)
+  await sale.review.approve(application, 1)
+  await sale.review.approve(application, 2)
+
+  return application.id
+}
+
+test("価格や取引先の情報を後で直しても、出した見積から受注でき、やめた商品と取引先と失注した商談は断る", async () => {
+  const sale = await prepareSale()
+  const order = sale.orderOf(sale.quotation.id, await approveQuotation(sale, sale.quotation))
+  const price = { currency: "JPY", amount_minor: 150, starts_on: "2020-01-01", ends_on: null }
+  const product = {
+    ...sale.product,
+    name: "Renamed service",
+    plans: [{ id: crypto.randomUUID(), name: "Standard", prices: [price] }],
+  }
+  const party = { ...sale.party, name: "Renamed buyer" }
+  await sale.save("catalog/offerings", { ...product, expected_revision: 1 })
+  await sale.save("external/counterparties", { ...party, expected_revision: 1 })
+  // 受注を断る変更と、元に戻す変更を、一つずつ続けて足す。
+  for (const [path, refused, restored] of [
+    [
+      "catalog/offerings",
+      { ...product, expected_revision: 2, status: "inactive" },
+      { ...product, expected_revision: 3 },
+    ],
+    [
+      "catalog/offerings",
+      { ...product, expected_revision: 4, available_through: "2020-01-01" },
+      { ...product, expected_revision: 5 },
+    ],
+    [
+      "external/counterparties",
+      { ...party, expected_revision: 2, status: "inactive" },
+      { ...party, expected_revision: 3 },
+    ],
+    [
+      "commerce/opportunities",
+      { ...sale.deal, expected_revision: 1, stage_id: sale.stages.lost.id },
+      { ...sale.deal, expected_revision: 2 },
+    ],
+  ] as const) {
+    await sale.save(path, refused)
+    const response = await sale.take(order)
+    expect(response.status).toBe(409)
+    expect(await response.text()).toContain("order_quotation_outdated")
+    await sale.save(path, restored)
+  }
+  expect((await sale.take(order)).status).toBe(200)
+  // 合意した条件は、見積を出したときの名前、版、単価のまま残る。
+  expect(await (await sale.call(`commerce/orders?id=${order.id}`)).json()).toMatchObject({
+    data: [
+      { agreement: { customer_name: "Buyer", customer_revision: 1, lines: sale.quotation.lines } },
+    ],
+  })
+})

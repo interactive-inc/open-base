@@ -39,7 +39,7 @@ type Props = Readonly<{
     submittedBy: string
     submittedAt: string
   }> | null
-  /** 見積の版が期限内の最新で、取引先、商談、商品も変わっていないか。取消では使わない。 */
+  /** 見積の版が期限内の最新で、取引先と商談が有効で、商品を今日も提供しているか。取消では使わない。 */
   isQuotationCurrent: boolean
 }>
 
