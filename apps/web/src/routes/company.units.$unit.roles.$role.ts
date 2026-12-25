@@ -42,10 +42,9 @@ export const PUT = factory.createHandlers(
       { env: context.env, var: context.var },
       await context.var.requireCompanyAccess({ permission: "iam:write" }),
     )
-    const bindGroupRole = new BindGroupRole(system, {
-      bindings: new GroupRoleBindingRepository(system),
-      roles: new SystemRoleCatalogRepository(system),
-    })
+    const bindings = new GroupRoleBindingRepository(system)
+    const roles = new SystemRoleCatalogRepository(system)
+    const bindGroupRole = new BindGroupRole(system, { bindings, roles })
     const binding = await bindGroupRole.execute({ groupId: unit.id, roleId: param.role })
     if (binding instanceof Error) {
       throw toHttpException(binding)
@@ -78,9 +77,8 @@ export const DELETE = factory.createHandlers(
       { env: context.env, var: context.var },
       await context.var.requireCompanyAccess({ permission: "iam:write" }),
     )
-    const revokeGroupRole = new RevokeGroupRole(system, {
-      bindings: new GroupRoleBindingRepository(system),
-    })
+    const bindings = new GroupRoleBindingRepository(system)
+    const revokeGroupRole = new RevokeGroupRole(system, { bindings })
     const binding = await revokeGroupRole.execute({ groupId: param.unit, roleId: param.role })
     if (binding instanceof Error) {
       throw toHttpException(binding)
