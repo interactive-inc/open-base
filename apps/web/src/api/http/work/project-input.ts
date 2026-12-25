@@ -23,8 +23,8 @@ export const projectInputSchema = z.discriminatedUnion("kind", [
       allocation: z
         .strictObject({
           order_id: id,
-          line_number: z.number().int().min(1).max(50),
-          quantity: z.number().int().min(1).max(1000000),
+          line_number: z.number().int().min(1),
+          quantity: z.number().int().min(1),
         })
         .optional(),
       offering_id: id.nullable().default(null),

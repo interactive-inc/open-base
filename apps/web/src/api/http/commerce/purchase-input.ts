@@ -29,7 +29,7 @@ const text = z.string().trim().min(1).max(200)
 const note = z.string().trim().min(1).max(1000)
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 const money = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-const count = z.number().int().nonnegative().max(100_000_000)
+const count = z.number().int().nonnegative()
 
 /** 支払いの手段。手形は選べない。 */
 const PAYMENT_METHODS = [
@@ -44,7 +44,7 @@ const PAYMENT_METHODS = [
 const line = z
   .strictObject({
     description: text,
-    quantity: z.number().int().positive().max(1_000_000),
+    quantity: z.number().int().positive(),
     unit: z.string().trim().min(1).max(50).nullable(),
     unit_minor: money,
     amount_minor: money,
@@ -184,14 +184,14 @@ export const purchaseInputSchema = z
       .nullable(),
     kind: z.enum(PURCHASE_KINDS),
     currency: z.string().regex(/^[A-Z]{3}$/),
-    lines: z.array(line).min(1).max(50),
+    lines: z.array(line).min(1),
     total_minor: money,
     scale,
     notice: notice.nullable(),
-    receipts: z.array(receipt).max(20),
-    inspections: z.array(inspection).max(20),
-    nonconformities: z.array(nonconformity).max(20),
-    negotiations: z.array(negotiation).max(20),
+    receipts: z.array(receipt),
+    inspections: z.array(inspection),
+    nonconformities: z.array(nonconformity),
+    negotiations: z.array(negotiation),
     payment: payment.nullable(),
     status: z.enum(["requested", "ordered", "received", "redo", "accepted", "cancelled"]),
     change,

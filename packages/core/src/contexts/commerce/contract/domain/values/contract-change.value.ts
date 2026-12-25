@@ -66,9 +66,12 @@ type Props = Readonly<{
   reason: string
 }>
 
+/** 一覧と帳票に一行で出すので、200字まで。 */
 const text = z.string().trim().min(1).max(200)
+/** 履歴に並べて読む文なので、1000字まで。条文は `terms` に書く。 */
 const note = z.string().trim().min(1).max(1000)
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+/** 終了日から引いて期限の日付を求めるので、日付の範囲を出ない10年まで。 */
 const days = z.number().int().min(0).max(3650)
 const money = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 const currency = z.string().regex(/^[A-Z]{3}$/)
@@ -77,7 +80,7 @@ const renewal = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("none") }),
   z.strictObject({
     type: z.literal("automatic"),
-    term_months: z.number().int().min(1).max(120),
+    term_months: z.number().int().min(1),
     notice_days: days,
   }),
   z.strictObject({ type: z.literal("negotiated"), notice_days: days }),
@@ -104,6 +107,7 @@ const pricing = z.discriminatedUnion("method", [
 ])
 const obligation = z.strictObject({
   party: z.enum(["self", "counterparty"]),
+  /** 一つの義務の要点なので、500字まで。条文は `terms` に書く。 */
   description: z.string().trim().min(1).max(500),
   due_on: date.nullable(),
 })
@@ -139,6 +143,7 @@ const schema = z
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: text,
+    /** 書面と突き合わせる番号なので、100字まで。 */
     reference: z.string().trim().min(1).max(100).nullable(),
     counterparty_id: z.uuid(),
     counterparty_revision: z.number().int().min(1).max(2147483647),
@@ -164,9 +169,9 @@ const schema = z
     termination_notice_days: days.nullable(),
     pricing,
     pricing_note: note.nullable(),
-    obligations: z.array(obligation).max(50),
-    terms: z.string().trim().min(1).max(4000),
-    documents: z.array(original).max(50),
+    obligations: z.array(obligation),
+    terms: z.string().trim().min(1),
+    documents: z.array(original),
     status: z.enum(["active", "terminated", "voided"]),
     termination: termination.nullable(),
     change: operation,

@@ -129,11 +129,13 @@ const NOTICE_ITEMS = [
   "payment_method",
 ] as const
 
+/** 一覧と帳票に一行で出すので、200字まで。 */
 const text = z.string().trim().min(1).max(200)
+/** 履歴に並べて読む文なので、1000字まで。 */
 const note = z.string().trim().min(1).max(1000)
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 const money = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-const count = z.number().int().nonnegative().max(100_000_000)
+const count = z.number().int().nonnegative()
 
 /** 支払いの手段。手形は選べない。 */
 const PAYMENT_METHODS = [
@@ -148,7 +150,8 @@ const PAYMENT_METHODS = [
 const line = z
   .strictObject({
     description: text,
-    quantity: z.number().int().positive().max(1_000_000),
+    quantity: z.number().int().positive(),
+    /** 数量の横に出す単位の名前なので、50字まで。 */
     unit: z.string().trim().min(1).max(50).nullable(),
     unit_minor: money,
     amount_minor: money,
@@ -168,6 +171,7 @@ const scale = z
     supplier_capital_yen: money.nullable(),
     supplier_employees: count.nullable(),
     supplier_declared_on: date.nullable(),
+    /** 申告を受けた方法を一文で書くので、500字まで。 */
     supplier_declaration: z.string().trim().min(1).max(500).nullable(),
   })
   .refine(
@@ -287,14 +291,14 @@ const schema = z
       .nullable(),
     kind: z.enum(PURCHASE_KINDS),
     currency: z.string().regex(/^[A-Z]{3}$/),
-    lines: z.array(line).min(1).max(50),
+    lines: z.array(line).min(1),
     total_minor: money,
     scale,
     notice: notice.nullable(),
-    receipts: z.array(receipt).max(20),
-    inspections: z.array(inspection).max(20),
-    nonconformities: z.array(nonconformity).max(20),
-    negotiations: z.array(negotiation).max(20),
+    receipts: z.array(receipt),
+    inspections: z.array(inspection),
+    nonconformities: z.array(nonconformity),
+    negotiations: z.array(negotiation),
     payment: payment.nullable(),
     status: z.enum(["requested", "ordered", "received", "redo", "accepted", "cancelled"]),
     change,

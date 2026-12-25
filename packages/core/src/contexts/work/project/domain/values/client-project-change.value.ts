@@ -34,8 +34,10 @@ type Props = Readonly<
 
 const id = z.uuid()
 
+/** 一覧と帳票に一行で出すので、200字まで。 */
 const name = z.string().trim().min(1).max(200)
 
+/** 案件をまたいで合計しても安全な整数に収まる大きさまで。 */
 const minutes = z.number().int().min(0).max(60000000)
 
 const common = {
@@ -55,8 +57,8 @@ const schema = z.discriminatedUnion("kind", [
       allocation: z
         .strictObject({
           order_id: id,
-          line_number: z.number().int().min(1).max(50),
-          quantity: z.number().int().min(1).max(1000000),
+          line_number: z.number().int().min(1),
+          quantity: z.number().int().min(1),
         })
         .optional(),
       offering_id: id.nullable().default(null),

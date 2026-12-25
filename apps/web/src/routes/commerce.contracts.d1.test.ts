@@ -237,3 +237,27 @@ test("変更、更新、解約を版として足し、期限の近い契約と�
     ).status,
   ).toBe(409)
 })
+
+test("義務の件数と条件の長さでは断らず、要求の本文が大きすぎるときだけ断る", async () => {
+  const { subjectOf, call, grant } = await setup()
+  await grant("counterparty:read").run()
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
+  const long = {
+    ...contract,
+    renewal: { type: "automatic", term_months: 240, notice_days: 30 },
+    obligations: Array.from({ length: 120 }, (_, index) => ({
+      party: "self",
+      description: `Report ${index + 1}`,
+      due_on: null,
+    })),
+    terms: "Article. ".repeat(5000).trim(),
+  }
+  expect((await call(path, long)).status).toBe(200)
+  const saved: { data: { obligations: unknown[]; terms: string }[] } = await (
+    await call(path + "?id=" + contract.id)
+  ).json()
+  expect(saved.data[0]!.obligations).toEqual(long.obligations)
+  expect(saved.data[0]!.terms).toBe(long.terms)
+  const oversized = { ...contract, id: crypto.randomUUID(), terms: "x".repeat(1_000_000) }
+  expect((await call(path, oversized)).status).toBe(413)
+})

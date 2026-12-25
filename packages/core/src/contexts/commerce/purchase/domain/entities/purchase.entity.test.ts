@@ -473,3 +473,76 @@ test("変更は承認した総額を超えられず、訂正は記録の形を�
     "purchase_cancelled",
   )
 })
+
+test("明細、受領、検査、協議の件数と、申請の本文の長さで断らない", () => {
+  const lines = Array.from({ length: 200 }, (_, index) => ({
+    description: `Part ${index + 1} ${"x".repeat(80)}`,
+    quantity: 1,
+    unit: null,
+    unit_minor: 1000,
+    amount_minor: 1000,
+  }))
+  const request = apply(null, { ...requested, lines, total_minor: 200000 })
+  const payload = request.version.approvalPayload!
+  expect(payload.purchase_terms.length).toBeGreaterThan(10000)
+  let purchase = apply(request, { ...ordered(), lines, total_minor: 200000 }, approvalFor(payload))
+  for (let round = 1; round <= 30; round += 1) {
+    purchase = apply(
+      purchase,
+      next(purchase, {
+        change: { type: "received" },
+        status: "received",
+        receipts: [...purchase.version.receipts, { received_on: "2026-06-10", note: null }],
+      }),
+    )
+    const result = round === 30 ? "accepted" : "rejected"
+    purchase = apply(
+      purchase,
+      next(purchase, {
+        change: { type: "inspected" },
+        status: round === 30 ? "accepted" : "redo",
+        inspections: [
+          ...purchase.version.inspections,
+          { inspected_on: "2026-06-10", result, note: "Checked" },
+        ],
+      }),
+    )
+  }
+  for (let round = 1; round <= 30; round += 1) {
+    const asked = { requested_on: "2026-06-13", request: "Costs rose" }
+    purchase = apply(
+      purchase,
+      next(purchase, {
+        change: { type: "negotiation_requested" },
+        negotiations: [
+          ...purchase.version.negotiations,
+          { ...asked, responded_on: null, response: null, outcome: null },
+        ],
+      }),
+    )
+    purchase = apply(
+      purchase,
+      next(purchase, {
+        change: { type: "negotiation_responded" },
+        negotiations: [
+          ...purchase.version.negotiations.slice(0, -1),
+          { ...asked, responded_on: "2026-06-14", response: "Keep price", outcome: "declined" },
+        ],
+      }),
+    )
+    purchase = apply(
+      purchase,
+      next(purchase, {
+        change: { type: "nonconformity_notified" },
+        nonconformities: [
+          ...purchase.version.nonconformities,
+          { notified_on: "2026-06-20", description: "Defect" },
+        ],
+      }),
+    )
+  }
+  expect(purchase.version.receipts).toHaveLength(30)
+  expect(purchase.version.inspections).toHaveLength(30)
+  expect(purchase.version.negotiations).toHaveLength(30)
+  expect(purchase.version.nonconformities).toHaveLength(30)
+})

@@ -8,7 +8,7 @@ const line = z
     offering_id: z.uuid().lowercase(),
     offering_revision: revision,
     offering_name: text,
-    quantity: z.number().int().positive().max(1000000),
+    quantity: z.number().int().positive(),
     unit_minor: money,
     discount_minor: money,
   })
@@ -29,9 +29,9 @@ export const quotationInputSchema = z
     customer_name: text,
     currency: z.string().regex(/^[A-Z]{3}$/),
     valid_through: z.iso.date(),
-    lines: z.array(line).min(1).max(50),
+    lines: z.array(line).min(1),
     total_minor: money,
-    terms: z.string().trim().min(1).max(2000),
+    terms: z.string().trim().min(1),
     status: z.enum(["draft", "submitted", "withdrawn"]),
     reason: z.string().trim().min(1).max(1000),
   })
