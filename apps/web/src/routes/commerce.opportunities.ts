@@ -44,7 +44,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と商談台帳の変更権限を検査し、取引先と関係者を入れるときは、その台帳の参照権限も求める。担当の従業員と部署は、変えるときに今日あることを確かめる
+// @authorization permission - 在籍と商談台帳の変更権限を検査し、取引先か関係者のある商談を書くときは、いつもその台帳の参照権限も求める。担当の従業員と部署は、変えるときに今日あることを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", opportunityInputSchema),

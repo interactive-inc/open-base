@@ -7,7 +7,7 @@
 - 互換性のない変更。商談に、担当の従業員（`owner_employee_id`）、担当の部署（`organization_unit_id`）、関わる社外の人物（`stakeholders`）を足した（`.docs/features/commerce/sales-pipeline.md`）。APIは `/api/commerce/opportunities`、MCPは `opportunity_save` と `opportunity_records`。更新の前に、名前が `opportunity_owner_and_stakeholders` で終わるmigrationを、段階のmigrationに続けて当てる。
   - 商談を書くときは、この三つを必ず送る。無ければ `null`、`null`、空の並びにする。省くと400で断る。これまでの商談は、全ての版がこの値で読める。
   - 担当は、決めるときと替えるときだけ、今日在籍する従業員か、今日ある部署かを確かめ、違えば409の `opportunity_owner_unavailable` か `opportunity_organization_unavailable` で断る。退職した従業員や無くなった部署が担当の商談も、ほかの項目を直せる。担当を持つ商談を書くには `COMPANY_TIME_ZONE` の設定が要る。
-  - 関係者は、人物の識別子（`person_id`）と、200字までか `null` の役割（`role`）の並びで、先頭を主な相手とする。人数では断らない。入れるには、機能 `person` と権限 `person:read` が要る（403の `person_reference_forbidden`）。記録の無い人物は409の `opportunity_stakeholder_unavailable`、同じ人物の重なりは400で断る。
+  - 関係者は、人物の識別子（`person_id`）と、200字までか `null` の役割（`role`）の並びで、先頭を主な相手とする。人数では断らない。関係者のいる商談を書くには、いつも機能 `person` と権限 `person:read` が要る（403の `person_reference_forbidden`）。記録の無い人物は409の `opportunity_stakeholder_unavailable`、同じ人物の重なりは400で断る。
   - 一覧は `owner_employee_id` と `organization_unit_id` でも絞れ、`search` は関係者の人物の識別子にも一致する。
   - 商談のどれかの版の関係者になった人物は、商談を消すまで消せない（409の `person_referenced`）。
   - Coreの `RecordOpportunity` を直接呼ぶ利用側は、三つの項目のほか、担当の従業員が在籍しているか（`isOwnerActive`）、担当の部署があるか（`isOrganizationUnitActive`）、関係者が全て記録されているか（`areStakeholdersKnown`）を渡す。担当が無ければ `false`、関係者がいなければ `true` でよい。`DeletePerson` を直接呼ぶ利用側で商談を使うものは、`IsPersonReferencedByOpportunities` の答えも `isReferenced` に含める。
@@ -20,8 +20,9 @@
   - 期間ごとの確度（`/api/commerce/targets/probabilities`、MCPの `target_probability_records`、`target_probability_save`、`target_probability_delete`）を無くした。見通しは段階の確度で計算し、確度が無いという理由では断らない。見通しと写しの `probability` と、写しとの比較の `probability_revision` は無くなり、数えた商談の行は `stage` の代わりに `stage_id` と `stage_name` を持つ。受注の段階の商談は、確定した受注が無ければ全額を見込みに数える。
   - 見通しは、期間の商談か受注が500件を超えても断らない（`target_outlook_too_large` は無くなった）。写しは、一つの記録に入らない大きさのときだけ413の `record_too_large` で断る。写しの一覧は合計だけを返し、数えた商談と受注の行は `id` を指定したときに返す。比較は、新しい20件に限らず全ての写しを返す。
   - このmigrationは、商談か期間の確度の記録がある会社に、前の五つの段階を行として足し、商談の全ての版をその段階に結ぶ。取消は、失注の種類の段階になる。受注の段階は足さないので、当てた後に登録する。段階の確度には、最後に記録した期間の確度を写す。一つも無ければ0になるので、当てた後に確かめて直す。
+  - 見通しの額は、写した確度と同じ期間の目標では変わらない。違う期間の目標は、写した確度で計算し直すので額が変わる。確度が無くて断られていた目標（`target_probability_unavailable`）にも、見通しが出るようになる。前の額を残すなら、当てる前に見込みの写しを取る。
   - 期間ごとの確度の履歴と、最後に記録したものでない期間の確度は残らない。要るなら、当てる前に書き出す。これまでの見込みの写しは、数えた商談の行と使った確度、額を変えずに読める。
-  - 当ててから新しい版を配備するまで、前の版では商談と見積の書き込み、営業目標の見通しと写しが失敗する。続けて配備する。前の版には戻せないので、先にデータベースの写しを取る。
+  - 当ててから新しい版を配備するまで、前の版では商談と見積の書き込み、受注の確定、営業目標の見通し、写し、確度が失敗する。続けて配備する。前の版には戻せないので、先にデータベースの写しを取る。
   - Coreの `RecordOpportunity` を直接呼ぶ利用側は、`opportunityStageRepository` も渡す。`ReadForecastOpportunities` と `ReadConfirmedOrderTotals` は `limit` を受け取らず、`truncated` と、バッチを取り消す文の `guard` を返さない。
 - 権限を、本人に付けたロールと、部署とチームに付けたロールを合わせた一つのviewから読むようにした（`.docs/decisions/034-give-roles-to-departments-and-teams.md`）。グループに付けたロールは初めは無いので、だれの権限も変わらない。
   - 更新の前に `system_group_role_bindings` を作るmigrationを当て、続けて配備する。前の版のWorkerは、当てた後もそのまま動く。新しい版は、当てる前には権限を読めず、全ての要求を断る。
