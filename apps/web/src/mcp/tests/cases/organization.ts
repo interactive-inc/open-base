@@ -78,6 +78,23 @@ export const organizationCases: ToolCase[] = [
     query: { link_kind: "crm-account", link_id: "A-1" },
   },
   {
+    tool: "external_organization_records",
+    args: {
+      region: "Tokyo",
+      industry: "Printing",
+      min_employee_count: 30,
+      max_employee_count: 300,
+    },
+    method: "GET",
+    path: root,
+    query: {
+      region: "Tokyo",
+      industry: "Printing",
+      min_employee_count: "30",
+      max_employee_count: "300",
+    },
+  },
+  {
     tool: "external_organization_register",
     args: { idempotency_key: key, registration },
     method: "POST",

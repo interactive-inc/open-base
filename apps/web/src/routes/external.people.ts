@@ -8,6 +8,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
+import { toQueriedLink } from "@/api/http/external/to-queried-link"
 import { readInternalEmails } from "@/api/http/external/read-internal-emails"
 import { RecordPerson } from "@open-base/core/external/person/application/record-person"
 import { PersonRegistrationRepository } from "@open-base/core/external/person/infrastructure/repositories/person-registration.repository"
@@ -22,7 +23,7 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
     const personRepository = new PersonRepository(context)
-    const data = await personRepository.list(query)
+    const data = await personRepository.list({ ...query, link: toQueriedLink(query) })
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

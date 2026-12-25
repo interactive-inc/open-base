@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { and, asc, eq, ne, sql } from "drizzle-orm"
+import { and, asc, eq, ne, or, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   organizationHeads as heads,
@@ -36,20 +36,31 @@ const rowSchema = z.strictObject({
 
 const storage = { table: organizations, target: null, head: heads }
 
+type OrganizationQuery = CatalogQuery &
+  Readonly<{
+    /** この識別子のどれかの組織。 */
+    ids?: readonly string[]
+    /** 最新の版がこの外部リンクを持つ組織。 */
+    link?: Readonly<{ kind: string; id: string }>
+    region?: string
+    industry?: string
+    min_employee_count?: number
+    max_employee_count?: number
+  }>
+
 export class OrganizationRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 検索語は名称、別名、法人番号に一致させる。識別子を並べると、そのどれかの組織だけを、外部リンクを渡すと、最新の版が
-   * その外部リンクを持つ組織だけを返す。
+   * 組織の版を識別子の順に一覧する。検索語は、名称か別名の一部か、法人番号の全体に一致させる。都道府県か州と業種は、記録
+   * した文字列の全体に一致させる。
    */
-  list(
-    query: CatalogQuery &
-      Readonly<{ ids?: readonly string[]; link?: Readonly<{ kind: string; id: string }> }>,
-  ) {
+  list(query: OrganizationQuery) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
+        // 検索語は、版の本文を読まない `matching` が受け持つ。
+        predicate: () => sql`0`,
         scope: and(
           query.ids &&
             sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify(query.ids)}))`,
@@ -58,11 +69,10 @@ export class OrganizationRepository {
               .select({ id: links.organizationId })
               .from(links)
               .where(and(eq(links.kind, query.link.kind), eq(links.externalId, query.link.id)))}`,
+          this.matching(query),
         ),
-        predicate: (search) =>
-          sql`(EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.aliases') alias WHERE instr(lower(alias.value), lower(${search})) > 0) OR json_extract(current.snapshot_json, '$.corporate_number') = ${search})`,
       },
-      query,
+      { ...query, search: undefined },
     )
   }
 
@@ -178,6 +188,40 @@ export class OrganizationRepository {
       id: command.id,
       expected_revision: command.expected_revision,
     })
+  }
+
+  /**
+   * 名称と別名の一部、法人番号、都道府県か州、業種、従業員数の幅に合う版の条件。版の本文を読まず、索引 `organization_search`
+   * を一度だけ通して選ぶ。何も絞らなければ undefined。
+   */
+  private matching(query: OrganizationQuery): SQL | undefined {
+    const conditions = and(
+      query.search === undefined
+        ? undefined
+        : or(
+            sql`instr(lower(${this.at("$.name")}), lower(${query.search})) > 0`,
+            sql`EXISTS (SELECT 1 FROM json_each(${this.at("$.aliases")}) alias WHERE instr(lower(alias.value), lower(${query.search})) > 0)`,
+            sql`${this.at("$.corporate_number")} = ${query.search}`,
+          ),
+      query.region === undefined ? undefined : sql`${this.at("$.region")} = ${query.region}`,
+      query.industry === undefined ? undefined : sql`${this.at("$.industry")} = ${query.industry}`,
+      query.min_employee_count === undefined
+        ? undefined
+        : sql`${this.at("$.employee_count")} >= ${query.min_employee_count}`,
+      query.max_employee_count === undefined
+        ? undefined
+        : sql`${this.at("$.employee_count")} <= ${query.max_employee_count}`,
+    )
+
+    return (
+      conditions &&
+      sql`(current.record_id, current.revision) IN (SELECT matched.record_id, matched.revision FROM ${organizations} matched INDEXED BY organization_search WHERE ${conditions})`
+    )
+  }
+
+  /** 版の一つの項目。項目の場所は、束縛した値で渡すと索引が使われないので、文に直に書く。 */
+  private at(path: string): SQL {
+    return sql`json_extract(matched.snapshot_json, ${sql.raw(`'${path}'`)})`
   }
 
   private toRow(organization: OrganizationEntity): z.infer<typeof rowSchema> {

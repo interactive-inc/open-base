@@ -27,11 +27,15 @@ const page = {
 export function registerOrganizationTools(server: McpServer) {
   server.tool(
     "external_organization_records",
-    "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number, status, and what your company found out about them (website, region, industry, employee_count, capital_yen, established_year; absent or null when unknown). These are not your company's own organization units. Search matches the name, an alias or the exact corporate number; set history with an ID to read every version. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system). ids returns those organizations at once, for example the ones activities refer to.",
+    "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number, status, and what your company found out about them (website, region, industry, employee_count, capital_yen, established_year; absent or null when unknown). These are not your company's own organization units. Search matches a part of the name or an alias, or the exact corporate number; set history with an ID to read every version. region and industry match the whole recorded text, and min_employee_count and max_employee_count include both ends; organizations without the value are left out. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system). ids returns those organizations at once, for example the ones activities refer to.",
     {
       ...page,
       ids: z.array(z.uuid().lowercase()).min(1).optional(),
       search: z.string().trim().min(1).max(200).optional(),
+      region: z.string().trim().min(1).optional(),
+      industry: z.string().trim().min(1).optional(),
+      min_employee_count: z.number().int().min(0).optional(),
+      max_employee_count: z.number().int().min(0).optional(),
       link_kind: z
         .string()
         .max(100)

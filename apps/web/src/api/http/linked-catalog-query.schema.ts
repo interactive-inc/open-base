@@ -1,11 +1,10 @@
-import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
 import { z } from "zod"
 
 const id = z.uuid().lowercase()
 
 /**
  * 外部リンクで引ける台帳の一覧の問い合わせ。`link_kind` と `link_id` は組で渡し、最新の版がその外部リンクを持つ記録
- * だけを返す。履歴とは組み合わせない。メールの ID は小文字にそろえてから照合する。
+ * だけを返す。履歴とは組み合わせない。
  */
 export const linkedCatalogQuerySchema = z
   .strictObject({
@@ -29,10 +28,3 @@ export const linkedCatalogQuerySchema = z
   .refine((query) => !query.history || query.id !== undefined)
   .refine((query) => (query.link_kind === undefined) === (query.link_id === undefined))
   .refine((query) => query.link_kind === undefined || !query.history)
-  .transform(({ link_kind, link_id, ...query }) => ({
-    ...query,
-    link:
-      link_kind === undefined || link_id === undefined
-        ? undefined
-        : new ExternalLinkValue({ kind: link_kind, id: link_id }),
-  }))

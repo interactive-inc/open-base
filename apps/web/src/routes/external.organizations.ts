@@ -8,21 +8,32 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
+import { toQueriedLink } from "@/api/http/external/to-queried-link"
 import { RecordOrganization } from "@open-base/core/external/organization/application/record-organization"
 import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 
-// @authorization permission - 在籍と社外の組織の参照権限を検査し、検索語か外部リンクに合う組織の版を返す
+const text = z.string().trim().min(1).optional()
+const count = z.coerce.number().int().min(0).optional()
+
+const querySchema = linkedCatalogQuerySchema.safeExtend({
+  region: text,
+  industry: text,
+  min_employee_count: count,
+  max_employee_count: count,
+})
+
+// @authorization permission - 在籍と社外の組織の参照権限を検査し、条件に合う組織の版を返す
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", linkedCatalogQuerySchema),
+  zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("organization:read")
     c.var.businessDateOf(actor.now.toISOString())
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
     const organizationRepository = new OrganizationRepository(context)
-    const data = await organizationRepository.list(query)
+    const data = await organizationRepository.list({ ...query, link: toQueriedLink(query) })
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

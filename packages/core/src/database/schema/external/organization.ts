@@ -23,7 +23,10 @@ const revisionColumns = () => ({
   snapshotJson: text("snapshot_json").notNull(),
 })
 
-/** 社外の組織の版。名称、別名、法人番号、外部リンク、状態を追記する。 */
+/**
+ * 社外の組織の版。名称、別名、法人番号、外部リンク、状態、相手の仕事と規模を追記する。`organization_search` は、名称と別名の一部、
+ * 都道府県か州、業種、従業員数の幅を、版の本文を読まずに確かめる。
+ */
 export const organizationRevisions = sqliteTable(
   "organization_revisions",
   revisionColumns(),
@@ -32,6 +35,16 @@ export const organizationRevisions = sqliteTable(
     unique().on(t.actorAccountId, t.idempotencyKey),
     index("organization_corporate_number").on(
       sql`json_extract(${t.snapshotJson}, '$.corporate_number')`,
+    ),
+    index("organization_search").on(
+      t.recordId,
+      t.revision,
+      sql`json_extract(${t.snapshotJson}, '$.name')`,
+      sql`json_extract(${t.snapshotJson}, '$.aliases')`,
+      sql`json_extract(${t.snapshotJson}, '$.corporate_number')`,
+      sql`json_extract(${t.snapshotJson}, '$.region')`,
+      sql`json_extract(${t.snapshotJson}, '$.industry')`,
+      sql`json_extract(${t.snapshotJson}, '$.employee_count')`,
     ),
   ],
 )
