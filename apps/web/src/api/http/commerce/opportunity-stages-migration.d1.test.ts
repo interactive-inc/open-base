@@ -80,18 +80,26 @@ const opportunities = (id: string, versions: readonly Record<string, unknown>[])
     },
   }))
 
-const probability = (recordedAt: string, starts: string, rates: Record<string, number>) => ({
-  table: "target_probability_revisions",
-  recordedAt,
-  snapshot: {
-    id: crypto.randomUUID(),
-    expected_revision: 0,
-    starts_on: starts,
-    ends_on: "2027-09-30",
-    rates,
-    action: "define",
-  },
-})
+/** 一つの期間の確度の版。同じ時刻に続けて記録した版にする。 */
+const probability = (
+  recordedAt: string,
+  starts: string,
+  ...versions: readonly Readonly<Record<string, number>>[]
+) => {
+  const id = crypto.randomUUID()
+  return versions.map((rates, index) => ({
+    table: "target_probability_revisions",
+    recordedAt,
+    snapshot: {
+      id,
+      expected_revision: index,
+      starts_on: starts,
+      ends_on: "2027-09-30",
+      rates,
+      action: index === 0 ? "define" : "revise",
+    },
+  }))
+}
 
 test("記録のある会社には前の五つの段階を行として移し、商談の全ての版をその段階に結ぶ", async () => {
   const deal = crypto.randomUUID()
@@ -107,13 +115,14 @@ test("記録のある会社には前の五つの段階を行として移し、�
     ...opportunities(crypto.randomUUID(), [
       { stage: "lead", amount_yen: 500, expected_close_on: "2027-06-02" },
     ]),
-    // 最後に記録した期間の確度を使う。
-    probability("2027-05-01T00:00:00.000Z", "2027-05-01", {
-      lead: 15,
-      qualified: 45,
-      negotiating: 75,
-    }),
-    probability("2027-04-01T00:00:00.000Z", "2027-04-01", {
+    // 最後に記録した期間の確度の、最新の版を使う。
+    ...probability(
+      "2027-05-01T00:00:00.000Z",
+      "2027-05-01",
+      { lead: 10, qualified: 40, negotiating: 70 },
+      { lead: 15, qualified: 45, negotiating: 75 },
+    ),
+    ...probability("2027-04-01T00:00:00.000Z", "2027-04-01", {
       lead: 1,
       qualified: 2,
       negotiating: 3,
@@ -276,7 +285,7 @@ test("見込みの写しは、額と確度と行の順を変えずに段階の�
     row("target_snapshot_revisions", full),
     row("target_snapshot_revisions", empty),
     row("target_revisions", { ...goal, expected_revision: 1, action: "amend" } as Version),
-    probability("2027-04-01T00:00:00.000Z", "2027-04-01", outlook.probability.rates),
+    ...probability("2027-04-01T00:00:00.000Z", "2027-04-01", outlook.probability.rates),
   ])
   const former = new Map(
     stages.map((stage, index) => [

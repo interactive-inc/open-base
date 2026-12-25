@@ -29,7 +29,7 @@ INSERT INTO _former_opportunity_stage (code, id, name, outcome, position) VALUES
   ('lost', '00000000-0000-4000-8000-000000000004', '失注', 'lost', 4),
   ('cancelled', '00000000-0000-4000-8000-000000000005', '取消', 'lost', 5);
 --> statement-breakpoint
--- 確度は、最後に記録した期間の確度を写す。期間の確度が一つも無ければ0にする。
+-- 確度は、最後に記録した期間の確度の、最新の版を写す。期間の確度が一つも無ければ0にする。
 INSERT INTO opportunity_stage_revisions (
   record_id, revision, actor_account_id, request_id, idempotency_key, recorded_at, snapshot_json
 )
@@ -47,7 +47,8 @@ FROM _former_opportunity_stage former
 CROSS JOIN (
   SELECT 0 AS priority, actor_account_id, request_id, recorded_at,
     json_extract(snapshot_json, '$.rates') AS rates
-  FROM target_probability_revisions
+  FROM target_probability_revisions current
+  WHERE revision = (SELECT max(latest.revision) FROM target_probability_revisions latest WHERE latest.record_id = current.record_id)
   UNION ALL
   SELECT 1, actor_account_id, request_id, recorded_at, NULL FROM opportunity_catalog_revisions
   ORDER BY priority, recorded_at DESC LIMIT 1
