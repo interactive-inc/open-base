@@ -18,7 +18,7 @@ const catalogQuery = {
 export function registerInvoiceTools(server: McpServer) {
   server.tool(
     "invoice_records",
-    "Search invoices and return (credit) invoices by issue date range, counterparty ID, status or kind, or by note, line description and original invoice ID. Drafts include the approval_payload to submit for issuing, issued invoices the payload to submit for voiding, and their issue number.",
+    "Search invoices and return (credit) invoices by issue date range, counterparty ID, status, kind or the exact number your company gave them, or by note, line description and original invoice ID. Drafts include the approval_payload to submit for issuing, issued invoices the payload to submit for voiding, and issue.number, the sequence number assigned when they were issued.",
     {
       ...catalogQuery,
       from: z.iso.date().optional(),
@@ -26,13 +26,14 @@ export function registerInvoiceTools(server: McpServer) {
       counterparty_id: z.uuid().lowercase().optional(),
       status: z.enum(["draft", "issued", "voided", "discarded"]).optional(),
       kind: z.enum(["invoice", "return"]).optional(),
+      number: z.string().trim().min(1).max(200).optional(),
     },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/accounting/invoices", { query })),
   )
   server.tool(
     "invoice_save",
-    "Draft, revise, issue, void or discard a qualified invoice or a return invoice only with explicit user intent. Amounts are integer yen; each line has a tax category and the transaction date that picks its rate, and tax is rounded once per rate per invoice by the consumption tax rules with the company's registration number. Lines from an order copy its agreed lines; lines from a contract name its revision and billing period. Optionally name the contact channel to send it to by ID and current revision; it must belong to the counterparty's organization (or one of its departments) or person, be active and valid on the issue date (needs the contact feature and contact:read), and it is fixed once issued, while the recipient name stays the counterparty name snapshot. Issue or void only with the application number another person approved; this tool cannot approve. Fix an issued invoice by voiding it and issuing a corrected one that names it as original, or issue a return invoice against it for returns and discounts. Retry with the same body and key.",
+    "Draft, revise, issue, void or discard a qualified invoice or a return invoice only with explicit user intent. Amounts are integer yen; each line has a tax category and the transaction date that picks its rate, and tax is rounded once per rate per invoice by the consumption tax rules with the company's registration number. Lines from an order copy its agreed lines; lines from a contract name its revision and billing period. number is the number your company gives the invoice; leave it out if there is none. No two invoices share one, a revised draft may add it, and it never changes once set. Optionally name the contact channel to send it to by ID and current revision; it must belong to the counterparty's organization (or one of its departments) or person, be active and valid on the issue date (needs the contact feature and contact:read), and it is fixed once issued, while the recipient name stays the counterparty name snapshot. Issue or void only with the application number another person approved; this tool cannot approve. Fix an issued invoice by voiding it and issuing a corrected one that names it as original, or issue a return invoice against it for returns and discounts. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: invoiceInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

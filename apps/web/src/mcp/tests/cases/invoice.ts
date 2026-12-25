@@ -4,6 +4,7 @@ const invoice = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   kind: "invoice",
+  number: "INV-001",
   original: null,
   basis: null,
   counterparty: { id: crypto.randomUUID(), revision: 1, name: "Example Customer" },
@@ -50,10 +51,10 @@ const keys = [crypto.randomUUID(), crypto.randomUUID()] as const
 export const invoiceCases: ToolCase[] = [
   {
     tool: "invoice_records",
-    args: { from: "2027-04-01", status: "issued", kind: "invoice" },
+    args: { from: "2027-04-01", status: "issued", kind: "invoice", number: invoice.number },
     method: "GET",
     path: "/accounting/invoices",
-    query: { from: "2027-04-01", status: "issued", kind: "invoice" },
+    query: { from: "2027-04-01", status: "issued", kind: "invoice", number: invoice.number },
   },
   {
     tool: "invoice_save",

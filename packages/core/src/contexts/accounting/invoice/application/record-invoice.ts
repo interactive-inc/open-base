@@ -25,6 +25,8 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   kind: "invoice" | "return"
+  /** 会社が請求書に付ける番号。付けないなら省く。 */
+  number?: string | undefined
   original: { invoice_id: string } | null
   basis:
     | { type: "order"; order_id: string }
@@ -105,6 +107,7 @@ export class RecordInvoice {
       id: props.id,
       expected_revision: props.expected_revision,
       kind: props.kind,
+      number: props.number,
       original: props.original,
       basis: props.basis,
       counterparty: props.counterparty,
@@ -199,7 +202,7 @@ export class RecordInvoice {
     return this.deps.invoiceRepository.save(invoice, props.key, entry)
   }
 
-  /** 送る相手の連絡先、取引先、発行者の登録情報、契約を確かめる。 */
+  /** 送る相手の連絡先、取引先、発行者の登録情報、契約、番号の重なりを確かめる。 */
   private async checkReferences(invoice: InvoiceEntity, props: Props) {
     if (invoice.version.contact && !props.isCounterpartyRecorded) {
       return new NotFoundError("counterparty_not_found")
@@ -223,6 +226,13 @@ export class RecordInvoice {
 
     if (invoice.version.basis?.type === "contract" && !props.isContractActive) {
       return new ConflictError("invoice_contract_inactive")
+    }
+
+    if (
+      invoice.version.number !== undefined &&
+      (await this.deps.invoiceRepository.isNumberTaken(invoice.id, invoice.version.number))
+    ) {
+      return new ConflictError("invoice_number_taken")
     }
 
     return null

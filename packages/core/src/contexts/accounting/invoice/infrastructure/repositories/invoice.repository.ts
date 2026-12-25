@@ -25,6 +25,7 @@ const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
   kind: z.enum(["invoice", "return"]),
+  number: z.string().optional(),
   original: z.strictObject({ invoice_id: z.string() }).nullable(),
   basis: z
     .discriminatedUnion("type", [
@@ -130,11 +131,12 @@ const TRIGGER_FAILURES = [
   "invoice_order_line_billed",
   "invoice_contract_period_billed",
   "invoice_contact_invalid",
+  "invoice_number_taken",
   "journal_source_taken",
   "journal_account_invalid",
 ] as const
 
-/** 請求書の検索。交付の日の範囲、取引先、状態、種類を組み合わせる。 */
+/** 請求書の検索。交付の日の範囲、取引先、状態、種類、会社が付けた番号を組み合わせる。 */
 type InvoiceQuery = CatalogQuery &
   Readonly<{
     from?: string
@@ -142,6 +144,7 @@ type InvoiceQuery = CatalogQuery &
     counterparty_id?: string
     status?: "draft" | "issued" | "voided" | "discarded"
     kind?: "invoice" | "return"
+    number?: string
   }>
 
 /** 最新の版。`latest` の別名で、記録ごとに最も大きい版を選ぶ。 */
@@ -166,6 +169,10 @@ export class InvoiceRepository {
         : [sql`${field("$.counterparty.id")} = ${query.counterparty_id}`]),
       ...(query.status === undefined ? [] : [sql`${field("$.status")} = ${query.status}`]),
       ...(query.kind === undefined ? [] : [sql`${field("$.kind")} = ${query.kind}`]),
+      // 項目の場所を束縛すると索引が使われないので、番号は場所を文に書く。
+      ...(query.number === undefined
+        ? []
+        : [sql`json_extract(current.snapshot_json, '$.number') = ${query.number}`]),
     ]
 
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
@@ -290,6 +297,21 @@ export class InvoiceRepository {
     }
   }
 
+  /** 別の請求書か返還の請求書が同じ番号を持つか。番号は付けた後の版で変えないので、どの版でも照合できる。 */
+  async isNumberTaken(id: string, number: string) {
+    const result = (
+      await this.c.env.DB.batch<{ taken: number }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT EXISTS (SELECT 1 FROM ${invoices} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.number') = ${number}) AS taken`,
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
+
+    return result?.results[0]?.taken === 1
+  }
+
   /**
    * 版の追記と監査の文。交付の版はtriggerが交付の番号を
    * 振り、返還の上限、修正の結び付き、受注の明細と契約の期間の二重の請求をデータベースでも拒否する。
@@ -408,6 +430,7 @@ export class InvoiceRepository {
       id: entity.version.id,
       expected_revision: entity.version.expected_revision,
       kind: entity.version.kind,
+      number: entity.version.number,
       original: entity.version.original,
       basis: entity.version.basis,
       counterparty: entity.version.counterparty,

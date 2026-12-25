@@ -22,13 +22,17 @@ const revisionColumns = () => ({
   snapshotJson: text("snapshot_json").notNull(),
 })
 
-/** 請求書と返還の請求書の版。下書きの訂正、交付、取消を追記し、交付した版の内容は変えない。 */
+/**
+ * 請求書と返還の請求書の版。下書きの訂正、交付、取消を追記し、交付した版の内容は変えない。番号の索引は、会社が付けた
+ * 番号で引く一覧と、別の請求書と番号が重ならないことの確かめに使う。
+ */
 export const invoiceRevisions = sqliteTable("invoice_revisions", revisionColumns(), (t) => [
   primaryKey({ columns: [t.recordId, t.revision] }),
   unique().on(t.actorAccountId, t.idempotencyKey),
   index("invoice_counterparty").on(sql`json_extract(${t.snapshotJson}, '$.counterparty.id')`),
   index("invoice_original").on(sql`json_extract(${t.snapshotJson}, '$.original.invoice_id')`),
   index("invoice_basis").on(sql`json_extract(${t.snapshotJson}, '$.basis.order_id')`),
+  index("invoice_number").on(sql`json_extract(${t.snapshotJson}, '$.number')`, t.recordId),
 ])
 
 /** 交付した請求書。交付の版を追記したときにtriggerが作り、番号を交付の順に振る。 */

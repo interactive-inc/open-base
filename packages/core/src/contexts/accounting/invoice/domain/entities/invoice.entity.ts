@@ -43,7 +43,8 @@ type Props = Readonly<{
 
 /**
  * 請求書の版。下書きは訂正でき、本人以外の承認を受けた下書きの版だけを交付する。交付した版の内容は
- * 変えず、誤りは承認を受けた取消と修正した請求書の交付で、返品や値引きは返還の請求書で直す。
+ * 変えず、誤りは承認を受けた取消と修正した請求書の交付で、返品や値引きは返還の請求書で直す。会社が付けた番号は、
+ * 付けた後の版で変えない。
  */
 export class InvoiceEntity {
   readonly version
@@ -99,7 +100,7 @@ export class InvoiceEntity {
   /**
    * 承認の申請の本文。請求書の交付と、交付した請求書の取消を同じ手続きで判断し、`invoice_action` で区別する。
    * 他の版は申請に回せないので null。版は追記だけで変えないため、請求書の識別子と版で承認する内容が一つに
-   * 決まる。`invoice_terms` は判断の画面に出す要約で、明細は件数だけを載せる。
+   * 決まる。`invoice_terms` は判断の画面に出す要約で、明細は件数だけを載せる。番号は、付けた請求書にだけ載せる。
    */
   get approvalPayload() {
     if (this.version.status !== "draft" && this.version.status !== "issued") {
@@ -112,6 +113,7 @@ export class InvoiceEntity {
       invoice_record_revision: this.revision,
       invoice_terms: JSON.stringify({
         kind: this.version.kind,
+        number: this.version.number,
         counterparty: this.version.counterparty.name,
         issued_on: this.version.issued_on,
         due_on: this.version.due_on,
@@ -181,7 +183,10 @@ export class InvoiceEntity {
       case "drafted":
         return false
       case "revised":
-        return command.hasSameOrigin(this.version)
+        return (
+          command.hasSameOrigin(this.version) &&
+          (this.version.number === undefined || command.number === this.version.number)
+        )
       case "issued":
       case "discarded":
         return this.version.status === "draft" && command.hasSameContent(this.version)

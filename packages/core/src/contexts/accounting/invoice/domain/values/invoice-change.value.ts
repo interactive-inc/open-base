@@ -5,6 +5,8 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   kind: "invoice" | "return"
+  /** 会社が請求書に付ける番号。交付の順に振る連番とは別の番号で、付けないなら省く。 */
+  number?: string | undefined
   original: { invoice_id: string } | null
   basis:
     | { type: "order"; order_id: string }
@@ -160,6 +162,7 @@ export class InvoiceChangeValue {
       id: z.uuid().lowercase(),
       expected_revision: z.number().int().min(0).max(2147483646),
       kind: z.enum(["invoice", "return"]),
+      number: InvoiceChangeValue.text.optional(),
       original: z.strictObject({ invoice_id: z.uuid() }).nullable(),
       basis: InvoiceChangeValue.basis.nullable(),
       counterparty: InvoiceChangeValue.counterpartyRef,
@@ -178,6 +181,7 @@ export class InvoiceChangeValue {
   readonly id
   readonly expected_revision
   readonly kind
+  readonly number
   readonly original
   readonly basis
   readonly counterparty
@@ -197,6 +201,7 @@ export class InvoiceChangeValue {
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.kind = fields.kind
+    this.number = fields.number
     this.original = fields.original
     this.basis = fields.basis
     this.counterparty = fields.counterparty

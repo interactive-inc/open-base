@@ -360,6 +360,70 @@ test("交付は本人以外の承認を受けた下書きの版だけで、同�
   expect((await send("invoices", { ...second, note: "Other" }, { key })).status).toBe(409)
 })
 
+test("会社が付けた番号は訂正で後から付けられて変えられず、返還の請求書も含めてほかの請求書と重ねられない", async () => {
+  const { send, read, listed, issuing } = await setup()
+  const refused = async (body: unknown, code: string) => {
+    const response = await send("invoices", body)
+    expect(response.status).toBe(409)
+    expect(await response.text()).toContain(code)
+  }
+  const draft = invoice()
+  expect((await send("invoices", draft)).status).toBe(200)
+  const numbered = {
+    ...draft,
+    number: "INV-001",
+    expected_revision: 1,
+    change: { type: "revised" },
+  }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await (await send("invoices", numbered, { key })).json()).toEqual({
+      id: draft.id,
+      revision: 2,
+    })
+  }
+  for (const number of ["INV-002", undefined]) {
+    await refused({ ...numbered, expected_revision: 2, number }, "invalid_invoice_transition")
+  }
+  expect((await send("invoices", await issuing(numbered))).status).toBe(200)
+  // 交付の順に振る連番は、会社が付けた番号とは別に持つ。
+  expect(await listed(draft.id)).toMatchObject({ number: "INV-001", issue: { number: 1 } })
+  const returned = invoice(
+    [
+      line(1000, "standard", {
+        tax: {
+          category: "standard",
+          taxed_on: "2027-04-10",
+          date_basis: "original_sale",
+          transitional: null,
+        },
+      }),
+    ],
+    {
+      kind: "return",
+      original: { invoice_id: draft.id },
+      due_on: null,
+      issued_on: "2027-04-20",
+      number: "INV-001",
+    },
+  )
+  await refused(returned, "invoice_number_taken")
+  expect((await send("invoices", { ...returned, number: "RET-001" })).status).toBe(200)
+
+  const answers = await Promise.all(
+    [0, 1].map(() => send("invoices", invoice(undefined, { number: "INV-002" }))),
+  )
+  expect(answers.map((answer) => answer.status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect(await answers.find((answer) => answer.status === 409)!.text()).toContain(
+    "invoice_number_taken",
+  )
+  expect(await read("invoices", "?number=INV-001")).toMatchObject({
+    data: [{ id: draft.id, revision: 3 }],
+    next_offset: null,
+  })
+  expect(await read("invoices", "?number=INV-00")).toMatchObject({ data: [] })
+})
+
 test("交付した請求書の誤りは承認を受けた取消と、取り消した請求書を指す修正した請求書の交付で直す", async () => {
   const { send, listed, approved, issue, issuing, receivables } = await setup()
   const wrong = await issue(invoice([line(10000)]))

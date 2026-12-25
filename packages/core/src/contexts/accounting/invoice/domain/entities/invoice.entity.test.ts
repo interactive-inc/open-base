@@ -200,6 +200,41 @@ test("交付した請求書は取消だけを受け、取り消した請求書�
   expect(voided.approvalPayload).toBeNull()
 })
 
+test("会社が付けた番号は、訂正で後から付けられ、付けた後は変えられず、付けた請求書の申請の本文にだけ載る", () => {
+  const revise = (previous: InvoiceEntity, number?: string) => {
+    const command: Fields = {
+      ...previous.version,
+      number,
+      expected_revision: previous.revision,
+      change: { type: "revised" },
+    }
+    return changed(previous, command, contextOf(command))
+  }
+  const draft = draftEntity()
+  expect(draft.approvalPayload!.invoice_terms).toBe(
+    '{"kind":"invoice","counterparty":"Buyer","issued_on":"2027-04-10","due_on":"2027-05-31","total_minor":11000,"tax_minor":1000,"line_count":1,"original":null}',
+  )
+  const numbered = revise(draft, "INV-001")
+  if (numbered instanceof ApplicationError) {
+    throw numbered
+  }
+  expect(JSON.parse(numbered.approvalPayload!.invoice_terms)).toMatchObject({ number: "INV-001" })
+  const altered = { ...issuing(numbered), number: "INV-002" }
+  for (const refused of [
+    revise(numbered, "INV-002"),
+    revise(numbered),
+    changed(numbered, altered, {
+      ...contextOf(altered),
+      approval: approvalFor(numbered.approvalPayload!),
+    }),
+  ]) {
+    expect(refused).toMatchObject({
+      constructor: ConflictError,
+      code: "invalid_invoice_transition",
+    })
+  }
+})
+
 test("取り消した請求書を修正して交付し直す請求書は、同じ相手の取り消した請求書だけを指す", () => {
   const issued = issuedEntity()
   const correction = draftOf({ original: { invoice_id: issued.id }, lines: [lineOf(9000)] })

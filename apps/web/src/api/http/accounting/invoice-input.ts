@@ -72,6 +72,8 @@ export const invoiceInputSchema = z
     id: z.uuid().lowercase(),
     expected_revision: expectedRevision,
     kind: z.enum(["invoice", "return"]),
+    /** 会社が請求書に付ける番号。付けないなら省く。 */
+    number: text.optional(),
     original: z.strictObject({ invoice_id: z.uuid().lowercase() }).nullable(),
     basis: basis.nullable(),
     counterparty: z.strictObject({ id: z.uuid().lowercase(), revision, name: text }),

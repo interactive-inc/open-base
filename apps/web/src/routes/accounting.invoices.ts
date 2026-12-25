@@ -29,10 +29,11 @@ const querySchema = catalogQuerySchema
     counterparty_id: z.uuid().lowercase().optional(),
     status: z.enum(["draft", "issued", "voided", "discarded"]).optional(),
     kind: z.enum(["invoice", "return"]).optional(),
+    number: z.string().trim().min(1).max(200).optional(),
   })
   .refine((query) => !query.from || !query.to || query.from <= query.to)
 
-// @authorization permission - 在籍と請求の参照権限を検査し、交付の日、取引先、状態、種類で絞り込み、読んだ版を監査に残す
+// @authorization permission - 在籍と請求の参照権限を検査し、交付の日、取引先、状態、種類、番号で絞り込み、読んだ版を監査に残す
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),

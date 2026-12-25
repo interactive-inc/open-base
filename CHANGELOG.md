@@ -4,6 +4,10 @@
 
 ## 未リリース
 
+- 請求書と返還の請求書に、会社が付ける番号（`number`）を残せるようにした。更新の前に、名前が `invoice_numbers` で終わるmigrationを当てる。索引とtriggerを一つずつ足し、交付した内容を固定するtriggerを作り直すだけで、行は変わらず、前の版もそのまま動く。
+  - 決まりは見積の番号と同じ。省けて、自動では付かない。訂正で後から付けてもよく、付けた後は変えられない（409の `invalid_invoice_transition`）。請求書と返還の請求書を通して重なる番号は、409の `invoice_number_taken` で断る。交付の順に振る連番（`issue.number`）は、これまでどおり別に振る。
+  - `GET /api/accounting/invoices` とMCPの `invoice_records` を、番号の完全な一致で絞れる。
+  - 番号を付けた請求書は、交付と取消の申請の本文（`invoice_terms`）に番号が載る。番号の無い請求書の本文は変わらないので、承認を待つ申請はそのまま使える。番号を付けた請求書は、前の版に戻すと扱えない。
 - 見積に、会社が付ける番号（`number`）を残せるようにした。更新の前に、名前が `quotation_numbers` で終わるmigrationを当てる。索引とtriggerを一つずつ足すだけで、行は変わらず、前の版もそのまま動く。
   - 番号は省けて、自動では付かない。後の版で付けてもよく、付けた後は変えられない（409の `invalid_quotation_transition`）。ほかの見積と重なる番号は、409の `quotation_number_taken` で断る。
   - `GET /api/commerce/quotations` とMCPの `quotation_records` を、番号の完全な一致で絞れる。
