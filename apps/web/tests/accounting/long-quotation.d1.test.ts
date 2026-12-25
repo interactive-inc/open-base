@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { employedApiFixture } from "@tests/employed-api"
+import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 import { prepareReview } from "@tests/prepare-review"
 import { countLocalD1Queries } from "@tests/system/count-local-d1-queries.test-support"
 
@@ -59,15 +60,14 @@ async function setup() {
     id: crypto.randomUUID(),
     name: "Example",
     customer_id: party.id,
-    stage: "lead",
-    expected_close_on: null,
+    stage_id: (await registerOpportunityStage(api.call)).id,
+    close_on: null,
     expected_revision: 0,
     reason: "Register",
   }
   await post("external/counterparties", await api.subjectOf(party))
   await post("catalog/offerings", product)
   await post("commerce/opportunities", lead)
-  await post("commerce/opportunities", { ...lead, stage: "qualified", expected_revision: 1 })
   await post("accounting/taxes/profiles", {
     id: crypto.randomUUID(),
     expected_revision: 0,

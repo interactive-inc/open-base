@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
+import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 import { prepareReview } from "@tests/prepare-review"
 
 test("承認済み見積の受注を一度だけ記録し、発注根拠の差替えを拒否する", async () => {
@@ -40,8 +41,8 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     id: crypto.randomUUID(),
     name: "Example",
     customer_id: party.id,
-    stage: "lead",
-    expected_close_on: null,
+    stage_id: (await registerOpportunityStage(call)).id,
+    close_on: null,
     expected_revision: 0,
     reason: "Register",
   }
@@ -75,10 +76,6 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   }
 
   const { applications, submit, approve } = await prepareReview(fixture, call, "quotation_review")
-  expect(
-    (await call("commerce/opportunities", { ...lead, stage: "qualified", expected_revision: 1 }))
-      .status,
-  ).toBe(200)
   expect((await call(path, draft)).status).toBe(200)
   expect((await call(path, { ...draft, status: "submitted", expected_revision: 1 })).status).toBe(
     200,

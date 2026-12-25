@@ -43,7 +43,7 @@ const deletable: Partial<Record<string, string>> = {
   document:
     "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted. The deletion is kept in the audit log.",
   opportunity:
-    "Delete an opportunity with all its versions, including a lost or cancelled one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, is refused.",
+    "Delete an opportunity with all its versions, including a won or lost one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, is refused.",
   counterparty:
     "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, expense, journal entry, tax profile, client project, license, inquiry or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
 }
@@ -53,7 +53,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "opportunity",
       opportunityInputSchema,
-      "sales opportunities, from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in lead_save. Start at lead, qualify before negotiation. A lost deal may be reopened as qualified. amount_yen is the expected amount in whole yen that sales targets weight by stage, or null while unknown",
+      "sales opportunities, from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in lead_save. stage_id is one of the company's own stages from opportunity_stage_records; a deal may start in any active stage and move forward, skip, move back, be won, be lost or be reopened by changing it. close_on is the expected closing date while open and the actual date once won or lost. A won stage needs a customer and close_on. loss_reason is optional and only for a lost stage. A customer cannot be replaced once set. amount_yen is the expected amount in whole yen that sales targets weight by the stage probability, or null while unknown",
     ],
     [
       "quotation",
@@ -191,6 +191,15 @@ export function registerCatalogTools(server: McpServer) {
                 .regex(/^\S{1,128}$/)
                 .optional()
                 .describe("Only counterparties this employee is in charge of"),
+            }
+          : {}),
+        ...(catalog === "opportunity"
+          ? {
+              stage_id: z
+                .uuid()
+                .lowercase()
+                .optional()
+                .describe("Only opportunities now in this stage"),
             }
           : {}),
         ...(catalog === "purchase"

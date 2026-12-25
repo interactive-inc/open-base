@@ -68,7 +68,6 @@ import {
 import { recognitionCatalogRevisions } from "@open-base/core/database/schema/talent/recognition"
 import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order"
 import {
-  targetProbabilityRevisions,
   targetRevisions,
   targetSnapshotRevisions,
 } from "@open-base/core/database/schema/commerce/target"
@@ -191,7 +190,10 @@ import {
   activityRecords,
   activityReferences,
 } from "@open-base/core/database/schema/commerce/activity"
-import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity"
+import {
+  opportunityCatalogRevisions,
+  opportunityStageRevisions,
+} from "@open-base/core/database/schema/commerce/opportunity"
 import { leadRevisions } from "@open-base/core/database/schema/marketing/lead"
 import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
 import { planPhaseRevisions, planReportRevisions } from "@open-base/core/database/schema/work/plan"
@@ -368,7 +370,6 @@ export const schema = {
   recognitionCatalogRevisions,
   orderCatalogRevisions,
   targetRevisions,
-  targetProbabilityRevisions,
   targetSnapshotRevisions,
   contractCatalogRevisions,
   purchaseCatalogRevisions,
@@ -454,6 +455,7 @@ export const schema = {
   activityRecords,
   activityReferences,
   opportunityCatalogRevisions,
+  opportunityStageRevisions,
   leadRevisions,
   projectRecords,
   projectRevisions,

@@ -1,20 +1,14 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ApplicationError, ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
+import type { OpportunityStageEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity-stage.entity"
 import type { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
-
-type Stage = OpportunityChangeValue["stage"]
 
 type Props = Readonly<{ version: OpportunityChangeValue }>
 
-/** 商談の版。段階は決めた順にだけ進み、一度決めた取引先は差し替えない。 */
+/**
+ * 商談の版。使っている段階ならどれからでも始められ、進める、戻す、受注か失注にする、終わった商談を進行中に戻すのも、
+ * 段階を替えるだけで表す。一度決めた取引先は差し替えない。
+ */
 export class OpportunityEntity {
-  private static readonly NEXT_STAGES: Readonly<Record<Stage, readonly Stage[]>> = {
-    lead: ["lead", "qualified", "lost", "cancelled"],
-    qualified: ["qualified", "negotiating", "lost", "cancelled"],
-    negotiating: ["negotiating", "lost", "cancelled"],
-    lost: ["qualified", "cancelled"],
-    cancelled: [],
-  }
-
   readonly version
 
   constructor(props: Props) {
@@ -22,13 +16,15 @@ export class OpportunityEntity {
     Object.freeze(this)
   }
 
-  /** 最初の版。見込みの段階だけで始める。 */
-  static open(command: OpportunityChangeValue) {
-    if (command.expected_revision !== 0 || command.stage !== "lead") {
-      return new ConflictError("invalid_opportunity_transition")
+  /** 最初の版。`stage` は `command` が指す段階の最新の版。 */
+  static open(command: OpportunityChangeValue, stage: OpportunityStageEntity) {
+    if (command.expected_revision !== 0) {
+      return new ConflictError("opportunity_revision_conflict")
     }
 
-    return new OpportunityEntity({ version: command })
+    return (
+      OpportunityEntity.refuse(command, stage, null) ?? new OpportunityEntity({ version: command })
+    )
   }
 
   get id() {
@@ -39,20 +35,44 @@ export class OpportunityEntity {
     return this.version.revision
   }
 
-  /** 次の版。 */
-  change(command: OpportunityChangeValue) {
-    if (
-      command.id !== this.id ||
-      command.expected_revision !== this.revision ||
-      !OpportunityEntity.NEXT_STAGES[this.version.stage].includes(command.stage)
-    ) {
-      return new ConflictError("invalid_opportunity_transition")
+  /** 次の版。`stage` は `command` が指す段階の最新の版。 */
+  change(command: OpportunityChangeValue, stage: OpportunityStageEntity) {
+    if (command.id !== this.id || command.expected_revision !== this.revision) {
+      return new ConflictError("opportunity_revision_conflict")
     }
 
     if (this.version.customer_id !== null && this.version.customer_id !== command.customer_id) {
-      return new ConflictError("invalid_opportunity_transition")
+      return new ConflictError("opportunity_customer_fixed")
     }
 
-    return new OpportunityEntity({ version: command })
+    return (
+      OpportunityEntity.refuse(command, stage, this.version.stage_id) ??
+      new OpportunityEntity({ version: command })
+    )
+  }
+
+  /** 段階で決まる規則に合わない版を断る理由。使わなくなった段階には、今そこにいる商談だけが残れる。 */
+  private static refuse(
+    command: OpportunityChangeValue,
+    stage: OpportunityStageEntity,
+    previousStageId: string | null,
+  ): ApplicationError | null {
+    if (stage.version.status === "inactive" && previousStageId !== stage.id) {
+      return new ConflictError("opportunity_stage_unavailable")
+    }
+
+    // 相手と日が決まらない受注は、どの取引先のどの期間にも数えられない。
+    if (
+      stage.version.outcome === "won" &&
+      (command.customer_id === null || command.close_on === null)
+    ) {
+      return new UnprocessableError("opportunity_won_incomplete")
+    }
+
+    if (stage.version.outcome !== "lost" && command.loss_reason !== undefined) {
+      return new UnprocessableError("opportunity_loss_reason_unexpected")
+    }
+
+    return null
   }
 }

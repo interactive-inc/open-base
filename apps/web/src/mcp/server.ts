@@ -32,6 +32,7 @@ import { registerCommitteeTools } from "@/mcp/tools/committee"
 import { registerAccidentTools } from "@/mcp/tools/accident"
 import { registerHealthTools } from "@/mcp/tools/health"
 import { registerObjectiveTools } from "@/mcp/tools/objective"
+import { registerOpportunityStageTools } from "@/mcp/tools/opportunity-stage"
 import { registerTargetTools } from "@/mcp/tools/target"
 import { registerBudgetTools } from "@/mcp/tools/budget"
 import { registerFixedAssetTools } from "@/mcp/tools/fixed-asset"
@@ -145,6 +146,7 @@ export function createToolServer(
   registerRoutineTools(server)
   registerProjectTools(server)
   registerCatalogTools(server)
+  registerOpportunityStageTools(server)
   registerActivityTools(server)
   registerRecruitmentTools(server)
   registerTaxTools(server)

@@ -7,32 +7,40 @@ import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { z } from "zod"
 
-/** 保存した版のJSONの形。見込みの金額を持たない頃の版は、未定として読む。 */
+/** 保存した版のJSONの形。 */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
   name: z.string(),
   customer_id: z.string().nullable(),
-  stage: z.enum(["lead", "qualified", "negotiating", "lost", "cancelled"]),
-  expected_close_on: z.string().nullable(),
-  amount_yen: z.number().nullable().default(null),
+  stage_id: z.string(),
+  close_on: z.string().nullable(),
+  amount_yen: z.number().nullable(),
   loss_reason: z.string().optional(),
   reason: z.string().optional(),
 })
 
 const storage = { table: opportunityCatalogRevisions, target: null }
 
+type OpportunityQuery = CatalogQuery & Readonly<{ stage_id?: string }>
+
 export class OpportunityRepository {
   constructor(private readonly c: Context) {}
-  list(query: CatalogQuery) {
+
+  /** 商談の最新の版か、一つの商談のすべての版を返す。`stage_id` は、返す版がその段階にいる商談に絞る。 */
+  list(query: OpportunityQuery) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(snapshot_json,'$.customer_id')=${search}`,
+        ...(query.stage_id === undefined
+          ? {}
+          : { scope: sql`json_extract(current.snapshot_json, '$.stage_id') = ${query.stage_id}` }),
       },
       query,
     )
   }
+
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */
   async load(id: string, key: string) {
     const loaded = await this.c.var.revisions.load(opportunityCatalogRevisions, {
@@ -72,8 +80,8 @@ export class OpportunityRepository {
       expected_revision: opportunity.version.expected_revision,
       name: opportunity.version.name,
       customer_id: opportunity.version.customer_id,
-      stage: opportunity.version.stage,
-      expected_close_on: opportunity.version.expected_close_on,
+      stage_id: opportunity.version.stage_id,
+      close_on: opportunity.version.close_on,
       amount_yen: opportunity.version.amount_yen,
       loss_reason: opportunity.version.loss_reason,
       reason: opportunity.version.reason,

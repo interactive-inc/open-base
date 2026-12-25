@@ -38,11 +38,6 @@ const outlook = new TargetOutlookValue({
     ends_on: "2027-09-30",
     amount_yen: 1000,
   },
-  probability: {
-    id: crypto.randomUUID(),
-    revision: 1,
-    rates: { lead: 10, qualified: 40, negotiating: 70 },
-  },
   as_of: "2027-06-15T01:00:00.000Z",
   as_of_date: "2027-06-15",
   forecast: { total_yen: 0, unpriced_count: 0, ordered_count: 0, lines: [] },
@@ -105,44 +100,4 @@ test("写しは有効な目標を管理できる人が最新の版を指定し�
     ConflictError,
     "target_cancelled",
   )
-})
-
-test("写しの時点の見通しと今の実績を、写しに残した値だけで比べる", () => {
-  const outlook = new TargetOutlookValue({
-    target: {
-      id: record.id,
-      revision: 2,
-      starts_on: "2027-04-01",
-      ends_on: "2027-09-30",
-      amount_yen: 1000,
-    },
-    probability: {
-      id: crypto.randomUUID(),
-      revision: 1,
-      rates: { lead: 10, qualified: 40, negotiating: 70 },
-    },
-    as_of: "2027-06-15T01:00:00.000Z",
-    as_of_date: "2027-06-15",
-    forecast: { total_yen: 300, unpriced_count: 0, ordered_count: 0, lines: [] },
-    actual: { total_yen: 200, other_currency_count: 0, orders: [] },
-    projected_yen: 500,
-    gap_yen: 500,
-  })
-
-  const snapshot = new TargetSnapshotEntity({
-    request: new TargetSnapshotRequestValue({ ...command, target_revision: 2 }),
-    takenBy: creator,
-    outlook,
-  })
-  expect(snapshot.compareWith({ actual: { ...outlook.actual, total_yen: 450 } })).toEqual({
-    snapshot_id: command.id,
-    as_of: outlook.as_of,
-    target_revision: 2,
-    probability_revision: 1,
-    forecast_yen: 300,
-    actual_yen_then: 200,
-    projected_yen: 500,
-    actual_yen_now: 450,
-    difference_yen: -50,
-  })
 })

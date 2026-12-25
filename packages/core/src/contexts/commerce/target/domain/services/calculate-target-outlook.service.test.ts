@@ -4,8 +4,6 @@ import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/d
 import { TargetOutlookValue } from "@open-base/core/commerce/target/domain/values/target-outlook.value"
 import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
 import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
-import { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
-import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
 
 function expectFailure(
   result: unknown,
@@ -31,24 +29,16 @@ const target: ConstructorParameters<typeof TargetChangeValue>[0] = {
   action: "amend",
   reason: "Sales plan",
 }
-const probability: ConstructorParameters<typeof TargetProbabilityChangeValue>[0] = {
-  id: crypto.randomUUID(),
-  expected_revision: 0,
-  starts_on: "2027-04-01",
-  ends_on: "2027-09-30",
-  rates: { lead: 10, qualified: 33, negotiating: 70 },
-  action: "define",
-  reason: "Sales plan",
-}
+const stageId = crypto.randomUUID()
+const lead = { stage_id: stageId, stage_name: "Lead", rate: 10 }
+const qualified = { stage_id: stageId, stage_name: "Qualified", rate: 33 }
+const negotiating = { stage_id: stageId, stage_name: "Negotiating", rate: 70 }
+const won = { stage_id: stageId, stage_name: "Won", rate: 100 }
 const targetOf = (fields: typeof target) =>
   new TargetEntity({ version: new TargetChangeValue(fields), createdBy: crypto.randomUUID() })
 
-const probabilityOf = (fields: typeof probability) =>
-  new TargetProbabilityEntity({ version: new TargetProbabilityChangeValue(fields) })
-
 const base = {
   target: targetOf(target),
-  probability: probabilityOf(probability),
   asOf: "2027-06-15T01:00:00.000Z",
   asOfDate: "2027-06-15",
 }
@@ -60,37 +50,44 @@ test("見込みは確度を掛けて1円未満を切り捨て、受注した商�
       {
         id: ids[2]!,
         revision: 3,
-        stage: "qualified",
-        expected_close_on: "2027-07-01",
+        ...qualified,
+        close_on: "2027-07-01",
         amount_yen: 1001,
       },
       {
         id: ids[1]!,
         revision: 1,
-        stage: "negotiating",
-        expected_close_on: "2027-09-30",
+        ...negotiating,
+        close_on: "2027-09-30",
         amount_yen: 300000,
       },
       {
         id: ids[3]!,
         revision: 2,
-        stage: "lead",
-        expected_close_on: "2027-04-01",
+        ...lead,
+        close_on: "2027-04-01",
         amount_yen: null,
       },
       {
         id: ids[4]!,
         revision: 5,
-        stage: "negotiating",
-        expected_close_on: "2027-05-01",
+        ...negotiating,
+        close_on: "2027-05-01",
         amount_yen: 900000,
       },
       {
         id: ids[5]!,
         revision: 1,
-        stage: "lead",
-        expected_close_on: "2027-10-01",
+        ...lead,
+        close_on: "2027-10-01",
         amount_yen: 500000,
+      },
+      {
+        id: ids[0]!,
+        revision: 2,
+        ...won,
+        close_on: "2027-06-01",
+        amount_yen: 5000,
       },
     ],
     orderedOpportunityIds: new Set([ids[4]!]),
@@ -129,7 +126,6 @@ test("見込みは確度を掛けて1円未満を切り捨て、受注した商�
     ends_on: "2027-09-30",
     amount_yen: 1000000,
   })
-  expect(outlook.probability).toEqual({ id: probability.id, revision: 1, rates: probability.rates })
   // 1001 円の 33% は 330.33 円で、330 円に切り捨てる。
   expect(
     outlook.forecast.lines.map((line) => [
@@ -138,11 +134,21 @@ test("見込みは確度を掛けて1円未満を切り捨て、受注した商�
       line.weighted_yen,
     ]),
   ).toEqual([
+    // 受注の台帳にまだ記録の無い受注は、全額を見込む。
+    [ids[0], 2, 5000],
     [ids[1], 1, 210000],
     [ids[2], 3, 330],
     [ids[3], 2, 0],
   ])
-  expect(outlook.forecast).toMatchObject({ total_yen: 210330, unpriced_count: 1, ordered_count: 1 })
+  expect(outlook.forecast.lines[2]).toEqual({
+    opportunity_id: ids[2],
+    opportunity_revision: 3,
+    ...qualified,
+    close_on: "2027-07-01",
+    amount_yen: 1001,
+    weighted_yen: 330,
+  })
+  expect(outlook.forecast).toMatchObject({ total_yen: 215330, unpriced_count: 1, ordered_count: 1 })
   expect(outlook.actual).toEqual({
     total_yen: 400000,
     other_currency_count: 1,
@@ -156,8 +162,8 @@ test("見込みは確度を掛けて1円未満を切り捨て、受注した商�
       },
     ],
   })
-  expect(outlook.projected_yen).toBe(610330)
-  expect(outlook.gap_yen).toBe(389670)
+  expect(outlook.projected_yen).toBe(615330)
+  expect(outlook.gap_yen).toBe(384670)
   expect(outlook.as_of).toBe(base.asOf)
 })
 
@@ -166,15 +172,15 @@ test("同じ入力から同じ結果を返し、入力の順序に左右され�
     {
       id: ids[2]!,
       revision: 1,
-      stage: "lead" as const,
-      expected_close_on: "2027-05-01",
+      ...lead,
+      close_on: "2027-05-01",
       amount_yen: 100,
     },
     {
       id: ids[1]!,
       revision: 1,
-      stage: "lead" as const,
-      expected_close_on: "2027-05-01",
+      ...lead,
+      close_on: "2027-05-01",
       amount_yen: 200,
     },
   ]
@@ -187,7 +193,7 @@ test("同じ入力から同じ結果を返し、入力の順序に左右され�
   )
 })
 
-test("組織と担当者の目標、期間の違う確度、安全な整数を超える額は計算しない", () => {
+test("組織と担当者の目標、安全な整数を超える額は計算しない", () => {
   const empty = { opportunities: [], orderedOpportunityIds: new Set<string>(), orders: [] }
   expectFailure(
     new CalculateTargetOutlookService().calculateTargetOutlook({
@@ -200,15 +206,6 @@ test("組織と担当者の目標、期間の違う確度、安全な整数を�
     }),
     ConflictError,
     "target_outlook_unattributed",
-  )
-  expectFailure(
-    new CalculateTargetOutlookService().calculateTargetOutlook({
-      ...base,
-      ...empty,
-      probability: probabilityOf({ ...probability, ends_on: "2027-12-31" }),
-    }),
-    ConflictError,
-    "target_probability_mismatch",
   )
   const big = Number.MAX_SAFE_INTEGER
   expectFailure(
@@ -235,20 +232,20 @@ test("組織と担当者の目標、期間の違う確度、安全な整数を�
     ConflictError,
     "target_outlook_overflow",
   )
-  const negotiating = new CalculateTargetOutlookService().calculateTargetOutlook({
+  const priced = new CalculateTargetOutlookService().calculateTargetOutlook({
     ...base,
     ...empty,
     opportunities: [
       {
         id: ids[1]!,
         revision: 1,
-        stage: "negotiating",
-        expected_close_on: "2027-05-01",
+        ...negotiating,
+        close_on: "2027-05-01",
         amount_yen: big,
       },
     ],
   })
-  expect(
-    !(negotiating instanceof ApplicationError) && negotiating.forecast.lines[0]?.weighted_yen,
-  ).toBe(Number((BigInt(big) * 70n) / 100n))
+  expect(!(priced instanceof ApplicationError) && priced.forecast.lines[0]?.weighted_yen).toBe(
+    Number((BigInt(big) * 70n) / 100n),
+  )
 })

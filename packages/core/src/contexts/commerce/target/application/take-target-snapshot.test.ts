@@ -6,9 +6,8 @@ import { CalculateTargetOutlookService } from "@open-base/core/commerce/target/d
 import { expect, test } from "vitest"
 import { TakeTargetSnapshot } from "@open-base/core/commerce/target/application/take-target-snapshot"
 import { TargetChangeValue } from "@open-base/core/commerce/target/domain/values/target-change.value"
-import { TargetProbabilityChangeValue } from "@open-base/core/commerce/target/domain/values/target-probability-change.value"
 import { TargetEntity } from "@open-base/core/commerce/target/domain/entities/target.entity"
-import { TargetProbabilityEntity } from "@open-base/core/commerce/target/domain/entities/target-probability.entity"
+import { TargetSnapshotTotalsValue } from "@open-base/core/commerce/target/domain/values/target-snapshot-totals.value"
 import type { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
 import { ReadTargetOutlook } from "@open-base/core/commerce/target/interface/queries/read-target-outlook"
 
@@ -40,17 +39,7 @@ const target = new TargetEntity({
   }),
   createdBy: creator,
 })
-const probability = new TargetProbabilityEntity({
-  version: new TargetProbabilityChangeValue({
-    id: crypto.randomUUID(),
-    expected_revision: 1,
-    starts_on: "2027-04-01",
-    ends_on: "2027-09-30",
-    rates: { lead: 10, qualified: 40, negotiating: 70 },
-    action: "revise",
-    reason: "Sales plan",
-  }),
-})
+const stage = { stage_id: crypto.randomUUID(), stage_name: "Negotiating", rate: 70 }
 const command = {
   id: crypto.randomUUID(),
   target_id: target.id,
@@ -66,20 +55,18 @@ const reader = {
   canReadSales: true,
 }
 
-const built = { target, probability }
-
 /** 商談一つを見込む見通し。 */
 function outlookOf() {
   const outlook = new CalculateTargetOutlookService().calculateTargetOutlook({
-    ...built,
+    target,
     asOf: reader.asOf,
     asOfDate: reader.asOfDate,
     opportunities: [
       {
         id: opportunityId,
         revision: 4,
-        stage: "negotiating",
-        expected_close_on: "2027-08-01",
+        ...stage,
+        close_on: "2027-08-01",
         amount_yen: 200000,
       },
     ],
@@ -97,14 +84,14 @@ type Built = Awaited<ReturnType<TargetOutlookAdapter["execute"]>>
 function fake(state: {
   built?: Built
   replay?: TargetSnapshotEntity
-  snapshots?: TargetSnapshotEntity[]
+  totals?: TargetSnapshotTotalsValue[]
 }) {
   const saved: TargetSnapshotEntity[] = []
   const reads: unknown[] = []
   const context = {
     targetSnapshotRepository: repositoryFake(TargetSnapshotRepository, {
       replay: async () => state.replay ?? null,
-      forTarget: async () => state.snapshots ?? [],
+      totalsFor: async () => state.totals ?? [],
       save: async (snapshot: TargetSnapshotEntity) => {
         saved.push(snapshot)
         return { id: snapshot.id, revision: 1 }
@@ -113,14 +100,14 @@ function fake(state: {
     targetOutlookAdapter: repositoryFake(TargetOutlookAdapter, {
       execute: async (props) => {
         reads.push(props)
-        return state.built ?? { ...built, outlook: outlookOf() }
+        return state.built ?? { target, outlook: outlookOf() }
       },
     }),
   }
   return { context, saved, reads }
 }
 
-test("写しは読んだ目標、確度、商談と受注の版を指す", async () => {
+test("写しは読んだ目標と商談の版を指し、段階の名前と確度を残す", async () => {
   const { context, saved, reads } = fake({})
   expect(
     await new TakeTargetSnapshot(unitContext, context).execute({
@@ -134,22 +121,20 @@ test("写しは読んだ目標、確度、商談と受注の版を指す", async
   })
   expect(reads).toEqual([{ ...reader, targetId: target.id, access: "manage" }])
   const outlook = saved[0]!.outlook
-  expect(outlook.probability.revision).toBe(2)
   expect(outlook.forecast.lines).toEqual([
     {
       opportunity_id: opportunityId,
       opportunity_revision: 4,
-      stage: "negotiating",
-      expected_close_on: "2027-08-01",
+      ...stage,
+      close_on: "2027-08-01",
       amount_yen: 200000,
-      rate: 70,
       weighted_yen: 140000,
     },
   ])
 })
 
 test("見通しを組み立てられなければ、その理由を返して保存しない", async () => {
-  const refused = fake({ built: new ConflictError("target_outlook_too_large") })
+  const refused = fake({ built: new ConflictError("target_outlook_overflow") })
   expectFailure(
     await new TakeTargetSnapshot(unitContext, refused.context).execute({
       ...command,
@@ -157,7 +142,7 @@ test("見通しを組み立てられなければ、その理由を返して保�
       key: crypto.randomUUID(),
     }),
     ConflictError,
-    "target_outlook_too_large",
+    "target_outlook_overflow",
   )
   expect(refused.saved).toEqual([])
 })
@@ -195,14 +180,15 @@ test("再送は見通しを読まず、指示が同じときだけ保存済み�
 })
 
 test("見通しを読むと、取った写しを今の実績と比べて返す", async () => {
-  const first = fake({})
-  await new TakeTargetSnapshot(unitContext, first.context).execute({
-    ...command,
-    ...reader,
-    key: crypto.randomUUID(),
-  })
-  const stored = first.saved[0]!
-  const { context } = fake({ snapshots: [stored] })
+  const totals = {
+    snapshot_id: command.id,
+    as_of: reader.asOf,
+    target_revision: 1,
+    forecast_yen: 140000,
+    actual_yen_then: 0,
+    projected_yen: 140000,
+  }
+  const { context } = fake({ totals: [new TargetSnapshotTotalsValue(totals)] })
   const result = await new ReadTargetOutlook(unitContext, context).execute({
     ...reader,
     targetId: target.id,
@@ -211,12 +197,5 @@ test("見通しを読むと、取った写しを今の実績と比べて返す",
     throw result
   }
   expect(result.outlook.projected_yen).toBe(140000)
-  expect(result.comparisons).toEqual([
-    expect.objectContaining({
-      snapshot_id: command.id,
-      projected_yen: 140000,
-      actual_yen_now: 0,
-      difference_yen: -140000,
-    }),
-  ])
+  expect(result.comparisons).toEqual([{ ...totals, actual_yen_now: 0, difference_yen: -140000 }])
 })

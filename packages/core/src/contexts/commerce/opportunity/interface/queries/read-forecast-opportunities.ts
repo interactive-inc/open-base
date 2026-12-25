@@ -1,61 +1,54 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { opportunityCatalogRevisions as opportunities } from "@open-base/core/database/schema/commerce/opportunity"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import {
+  opportunityCatalogRevisions as opportunities,
+  opportunityStageRevisions as stages,
+} from "@open-base/core/database/schema/commerce/opportunity"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const rowSchema = z.strictObject({
   id: z.string(),
   revision: z.number().int().positive(),
-  stage: z.enum(["lead", "qualified", "negotiating"]),
-  expected_close_on: z.iso.date(),
+  stage_id: z.string(),
+  stage_name: z.string(),
+  rate: z.number().int().min(0).max(100),
+  close_on: z.iso.date(),
   amount_yen: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
 })
 
 type Props = Readonly<{
   range: Readonly<{ from: string; to: string }>
-  limit: number
 }>
 
 /**
- * 営業目標の見込みに使う商談。成約予定日が `from` から `to` の日に入り、最新の版が見込み、商談化、交渉中のものを
- * 識別子の順に `limit` 件まで返す。`truncated` は上限を超えたこと。返す文は、読んだ後に商談の版が一つでも足されたら
- * 同じバッチ全体を取り消す。
+ * 営業目標の見込みに使う商談。最新の版の期日が `from` から `to` の日に入り、進行中か受注の段階にいるものを、段階の
+ * 最新の名前と確度とともに全て返す。順は決めない。失注の段階の商談は返さない。
  */
 export class ReadForecastOpportunities {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
-      toD1Statement(
-        this.c.env.DB,
-        sql`SELECT current.record_id AS id, current.revision AS revision,
-        json_extract(current.snapshot_json, '$.stage') AS stage,
-        json_extract(current.snapshot_json, '$.expected_close_on') AS expected_close_on,
+    const rows = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT current.record_id AS id, current.revision AS revision,
+        stage.record_id AS stage_id,
+        json_extract(stage.snapshot_json, '$.name') AS stage_name,
+        json_extract(stage.snapshot_json, '$.probability') AS rate,
+        json_extract(current.snapshot_json, '$.close_on') AS close_on,
         json_extract(current.snapshot_json, '$.amount_yen') AS amount_yen
       FROM ${opportunities} current
+      JOIN ${stages} stage ON stage.record_id = json_extract(current.snapshot_json, '$.stage_id')
+        AND stage.revision = (SELECT max(head.revision) FROM ${stages} head WHERE head.record_id = stage.record_id)
       WHERE current.revision = (
           SELECT max(latest.revision) FROM ${opportunities} latest WHERE latest.record_id = current.record_id
         )
-        AND json_extract(current.snapshot_json, '$.stage') IN ('lead', 'qualified', 'negotiating')
-        AND json_extract(current.snapshot_json, '$.expected_close_on') >= ${props.range.from}
-        AND json_extract(current.snapshot_json, '$.expected_close_on') <= ${props.range.to}
-      ORDER BY current.record_id LIMIT ${props.limit + 1}`,
-      ),
-      toD1Statement(this.c.env.DB, sql`SELECT count(*) AS revisions FROM ${opportunities}`),
-    ])
+        AND json_extract(current.snapshot_json, '$.close_on') >= ${props.range.from}
+        AND json_extract(current.snapshot_json, '$.close_on') <= ${props.range.to}
+        AND json_extract(stage.snapshot_json, '$.outcome') != 'lost'`,
+    ).all()
 
-    const rows = batch2[0]
-    const count = batch2[1]
-    const revisions = z.number().int().nonnegative().parse(count?.results[0]?.revisions)
-    const found = (rows?.results ?? []).map((row) => rowSchema.parse(row))
-
-    return {
-      opportunities: found.slice(0, props.limit),
-      truncated: found.length > props.limit,
-      guard: batchGuard(this.c.env.DB, sql`(SELECT count(*) FROM ${opportunities}) = ${revisions}`),
-    }
+    return rows.results.map((row) => rowSchema.parse(row))
   }
 }

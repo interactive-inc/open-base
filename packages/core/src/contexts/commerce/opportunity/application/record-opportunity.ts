@@ -1,11 +1,13 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 import type { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
+import type { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
 import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
 
 type Deps = Readonly<{
   opportunityRepository: OpportunityRepository
+  opportunityStageRepository: OpportunityStageRepository
 }>
 
 type Props = Readonly<{
@@ -13,8 +15,8 @@ type Props = Readonly<{
   expected_revision: number
   name: string
   customer_id: string | null
-  stage: "cancelled" | "lead" | "qualified" | "negotiating" | "lost"
-  expected_close_on: string | null
+  stage_id: string
+  close_on: string | null
   amount_yen?: number | null | undefined
   loss_reason?: string | undefined
   reason?: string | undefined
@@ -24,8 +26,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 商談の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。取引先が利用中かは、取引先を
- * 決めるときと、商談化か交渉に進めるときに確かめる。
+ * 商談の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。段階は最新の版を読んで確かめる。
+ * 取引先が利用中かは、取引先を決めるときと、失注でない段階へ移すときに確かめる。
  */
 export class RecordOpportunity {
   constructor(
@@ -41,8 +43,8 @@ export class RecordOpportunity {
       expected_revision: props.expected_revision,
       name: props.name,
       customer_id: props.customer_id,
-      stage: props.stage,
-      expected_close_on: props.expected_close_on,
+      stage_id: props.stage_id,
+      close_on: props.close_on,
       amount_yen: props.amount_yen ?? null,
       loss_reason: props.loss_reason,
       reason: props.reason,
@@ -60,15 +62,24 @@ export class RecordOpportunity {
       return new ConflictError("opportunity_revision_conflict")
     }
 
+    const stage = await this.deps.opportunityStageRepository.latest(props.stage_id)
+
+    if (stage === null) {
+      return new ConflictError("opportunity_stage_unavailable")
+    }
+
     const opportunity = loaded.latest
-      ? loaded.latest.change(command)
-      : OpportunityEntity.open(command)
+      ? loaded.latest.change(command, stage)
+      : OpportunityEntity.open(command, stage)
 
     if (opportunity instanceof ApplicationError) {
       return opportunity
     }
 
-    if (command.needsActiveCustomer(loaded.latest?.version ?? null) && !props.isCustomerActive) {
+    if (
+      command.needsActiveCustomer(loaded.latest?.version ?? null, stage.version) &&
+      !props.isCustomerActive
+    ) {
       return new ConflictError("opportunity_customer_unavailable")
     }
 

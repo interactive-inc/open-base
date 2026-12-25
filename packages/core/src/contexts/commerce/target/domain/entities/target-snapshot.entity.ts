@@ -14,7 +14,7 @@ type Props = Readonly<{
 }>
 
 /**
- * 見込みの写し。一度だけ記録し、版を足さない。写した見通しは、写した時点の目標、確度、商談、受注の版を指す。
+ * 見込みの写し。一度だけ記録し、版を足さない。写した見通しは、写した時点の目標、商談、受注の版を指し、段階の確度を持つ。
  * 写せるのは、有効な目標を管理できる人が、目標の最新の版を指定したときだけ。
  */
 export class TargetSnapshotEntity {
@@ -64,24 +64,5 @@ export class TargetSnapshotEntity {
   /** 一度だけ記録するので、いつも最初の版になる。 */
   get revision() {
     return 1
-  }
-
-  /** 写しの時点の見通しと、今の実績を比べる。写しの内容は読み直さず、写しに残した値だけを使う。 */
-  compareWith(current: Pick<TargetOutlookValue, "actual">) {
-    return {
-      snapshot_id: this.id,
-      /** 写しを取った時刻。 */
-      as_of: this.outlook.as_of,
-      target_revision: this.outlook.target.revision,
-      probability_revision: this.outlook.probability.revision,
-      /** 写しの時点の見込み、実績、その合計。 */
-      forecast_yen: this.outlook.forecast.total_yen,
-      actual_yen_then: this.outlook.actual.total_yen,
-      projected_yen: this.outlook.projected_yen,
-      /** 今の実績。 */
-      actual_yen_now: current.actual.total_yen,
-      /** 今の実績から写しの時点の見通しを引いた額。負なら見通しに届いていない。 */
-      difference_yen: current.actual.total_yen - this.outlook.projected_yen,
-    }
   }
 }

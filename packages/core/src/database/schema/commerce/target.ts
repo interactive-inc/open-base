@@ -1,13 +1,5 @@
 import { sql } from "drizzle-orm"
-import {
-  sqliteTable,
-  text,
-  integer,
-  primaryKey,
-  unique,
-  index,
-  uniqueIndex,
-} from "drizzle-orm/sqlite-core"
+import { sqliteTable, text, integer, primaryKey, unique, index } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
 const revisionColumns = () => ({
@@ -31,22 +23,6 @@ export const targetRevisions = sqliteTable("target_revisions", revisionColumns()
     sql`json_extract(${t.snapshotJson}, '$.ends_on')`,
   ),
 ])
-
-/** 期間の段階ごとの確度の版。定義と改定を追記する。一つの期間に一つだけ。 */
-export const targetProbabilityRevisions = sqliteTable(
-  "target_probability_revisions",
-  revisionColumns(),
-  (t) => [
-    primaryKey({ columns: [t.recordId, t.revision] }),
-    unique().on(t.actorAccountId, t.idempotencyKey),
-    uniqueIndex("target_probability_period_once")
-      .on(
-        sql`json_extract(${t.snapshotJson}, '$.starts_on')`,
-        sql`json_extract(${t.snapshotJson}, '$.ends_on')`,
-      )
-      .where(sql`${t.revision} = 1`),
-  ],
-)
 
 /** 見込みの写し。一度だけ記録し、版を足さない。 */
 export const targetSnapshotRevisions = sqliteTable(

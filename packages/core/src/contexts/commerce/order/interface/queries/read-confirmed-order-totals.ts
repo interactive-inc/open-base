@@ -2,7 +2,6 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { orderCatalogRevisions as orders } from "@open-base/core/database/schema/commerce/order"
-import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 確定して取り消していない受注の合意した総額。明細と取引先は返さない。版は常に1。 */
@@ -21,20 +20,26 @@ type Props = Readonly<{
   from: string
   before: string
   opportunityIds: readonly string[]
-  limit: number
 }>
 
+/** 一つの文に渡す商談の識別子の数。一つの値の大きさの上限（2MB）に収まるように分ける。 */
+const CHUNK = 10_000
+
 /**
- * 営業目標の実績に使う受注。確定した時刻が `from` 以上 `before` 未満で、取り消していない受注を識別子の順に `limit`
- * 件まで返す。`orderedOpportunityIds` は、指定の商談のうち確定して取り消していない受注を持つもの。`truncated` は
- * 上限を超えたこと。返す文は、読んだ後に受注の版が一つでも足されたら同じバッチ全体を取り消す。
+ * 営業目標の実績に使う受注。確定した時刻が `from` 以上 `before` 未満で、取り消していない受注を識別子の順に全て返す。
+ * `orderedOpportunityIds` は、指定の商談のうち確定して取り消していない受注を持つもの。
  */
 export class ReadConfirmedOrderTotals {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
+    const chunks = Array.from(
+      { length: Math.ceil(props.opportunityIds.length / CHUNK) },
+      (_, index) => props.opportunityIds.slice(index * CHUNK, (index + 1) * CHUNK),
+    )
+
+    const batch = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(
         this.c.env.DB,
         sql`SELECT first.record_id AS id,
@@ -44,32 +49,27 @@ export class ReadConfirmedOrderTotals {
         first.recorded_at AS confirmed_at
       FROM ${orders} first
       WHERE ${confirmed} AND first.recorded_at >= ${props.from} AND first.recorded_at < ${props.before}
-      ORDER BY first.record_id LIMIT ${props.limit + 1}`,
+      ORDER BY first.record_id`,
       ),
-      toD1Statement(
-        this.c.env.DB,
-        sql`SELECT DISTINCT json_extract(first.snapshot_json, '$.agreement.opportunity_id') AS opportunity_id
+      ...chunks.map((ids) =>
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT DISTINCT json_extract(first.snapshot_json, '$.agreement.opportunity_id') AS opportunity_id
       FROM ${orders} first
       WHERE ${confirmed} AND json_extract(first.snapshot_json, '$.agreement.opportunity_id') IN (
-        SELECT value FROM json_each(${JSON.stringify(props.opportunityIds)})
+        SELECT value FROM json_each(${JSON.stringify(ids)})
       )`,
+        ),
       ),
-      toD1Statement(this.c.env.DB, sql`SELECT count(*) AS revisions FROM ${orders}`),
     ])
 
-    const rows = batch2[0]
-    const ordered = batch2[1]
-    const count = batch2[2]
-    const revisions = z.number().int().nonnegative().parse(count?.results[0]?.revisions)
-    const found = (rows?.results ?? []).map((row) => rowSchema.parse(row))
-
     return {
-      orders: found.slice(0, props.limit),
-      truncated: found.length > props.limit,
+      orders: (batch[0]?.results ?? []).map((row) => rowSchema.parse(row)),
       orderedOpportunityIds: new Set(
-        (ordered?.results ?? []).map((row) => z.string().parse(row.opportunity_id)),
+        batch
+          .slice(1)
+          .flatMap((page) => page.results.map((row) => z.string().parse(row.opportunity_id))),
       ),
-      guard: batchGuard(this.c.env.DB, sql`(SELECT count(*) FROM ${orders}) = ${revisions}`),
     }
   }
 }

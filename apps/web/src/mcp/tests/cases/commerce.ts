@@ -1,11 +1,20 @@
 import type { ToolCase } from "@/mcp/tests/support/tool-cases"
 
+const stage = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "First meeting",
+  outcome: "open",
+  probability: 10,
+  position: 1,
+  status: "active",
+}
 const opportunity = {
   id: crypto.randomUUID(),
   name: "Example",
   customer_id: null,
-  stage: "lead",
-  expected_close_on: null,
+  stage_id: stage.id,
+  close_on: null,
   amount_yen: 120000,
   expected_revision: 0,
   reason: "Register",
@@ -133,6 +142,13 @@ export const commerceCases: ToolCase[] = [
     query: { due_by: "2027-03-31" },
   },
   {
+    tool: "opportunity_records",
+    args: { stage_id: stage.id },
+    method: "GET",
+    path: "/commerce/opportunities",
+    query: { stage_id: stage.id },
+  },
+  {
     tool: "activity_records",
     args: {
       references: [
@@ -159,6 +175,7 @@ export const commerceCases: ToolCase[] = [
 ]
 for (const [name, path, record] of [
   ["opportunity", "/commerce/opportunities", opportunity],
+  ["opportunity_stage", "/commerce/opportunities/stages", stage],
   [
     "order",
     "/commerce/orders",
@@ -208,6 +225,7 @@ commerceCases.push({
 })
 for (const [name, path, record] of [
   ["opportunity", "/commerce/opportunities", opportunity],
+  ["opportunity_stage", "/commerce/opportunities/stages", stage],
   ["activity", "/commerce/activities", activity],
 ] as const) {
   commerceCases.push({

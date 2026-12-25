@@ -3,6 +3,7 @@ import type { z } from "zod"
 import type { activityInputSchema } from "@/api/http/commerce/activity-input"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
+import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 
 const features = "activity,opportunity,contract,counterparty,person,organization"
 const path = "commerce/activities"
@@ -221,8 +222,8 @@ test("活動が指す人物、組織、商談は、活動を消すか付け替�
     expected_revision: 0,
     name: "Example",
     customer_id: null,
-    stage: "lead",
-    expected_close_on: null,
+    stage_id: (await registerOpportunityStage(call)).id,
+    close_on: null,
   })
   const targets = [
     { reference: await registerPerson(api), root: "external/people" },

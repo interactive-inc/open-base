@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
+import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 
 test("見積は提示条件と参照版を固定し、提出時の差替えと失注後の提出を拒否する", async () => {
   const { subjectOf, call, grant } = await employedApiFixture(
@@ -30,12 +31,14 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
     name: "Example service",
     code: "SVC",
   }
+  const open = await registerOpportunityStage(call)
+  const lost = await registerOpportunityStage(call, { outcome: "lost", probability: 0 })
   const lead = {
     id: crypto.randomUUID(),
     name: "Example",
     customer_id: party.id,
-    stage: "lead",
-    expected_close_on: null,
+    stage_id: lost.id,
+    close_on: null,
     expected_revision: 0,
     reason: "Register",
   }
@@ -69,8 +72,9 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
   }
   expect((await call(path, draft)).status).toBe(403)
   await grant("offering:read").run()
+  // 失注の段階にいる商談には、見積を出せない。
   expect((await call(path, draft)).status).toBe(409)
-  const qualified = { ...lead, stage: "qualified", expected_revision: 1 }
+  const qualified = { ...lead, stage_id: open.id, expected_revision: 1 }
   expect((await call("commerce/opportunities", qualified)).status).toBe(200)
   for (const [invalid, code] of [
     [{ customer_name: "Other" }, "quotation_customer_outdated"],
@@ -121,7 +125,7 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
       await call("commerce/opportunities", {
         ...qualified,
         expected_revision: 2,
-        stage: "lost",
+        stage_id: lost.id,
         loss_reason: "Budget",
       })
     ).status,

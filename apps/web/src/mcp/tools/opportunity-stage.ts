@@ -1,0 +1,51 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { segment } from "@/mcp/lib/segment"
+import { apiRequest } from "@/mcp/lib/api-request"
+import { opportunityStageInputSchema } from "@/api/http/commerce/opportunity-stage-input"
+
+/** 会社が決める商談の段階。商談は `catalogs.ts` の `opportunity` で扱う。 */
+export function registerOpportunityStageTools(server: McpServer) {
+  server.tool(
+    "opportunity_stage_records",
+    "List the stages this company defined for its sales opportunities, in their order. Each stage has an outcome (open, won or lost), a probability in whole percent that weights the sales target forecast, a position and a status. Read this before opportunity_save, which needs a stage_id. An empty list means no stage has been registered yet, and an opportunity cannot be recorded until one is. Set history with an ID to read every version.",
+    {
+      id: z.uuid().lowercase().optional(),
+      search: z.string().trim().min(1).max(200).optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest("/commerce/opportunities/stages", { query })),
+  )
+  server.tool(
+    "opportunity_stage_save",
+    "Register or amend a stage of sales opportunities only with explicit user intent. Expected revision 0 registers it. The company chooses its own names, order and probabilities, so ask instead of inventing them. Define one lost stage per kind of loss when the company wants to tell losses apart. A won stage has probability 100 and a lost stage 0. The outcome never changes after registration. A new name or probability applies at once to every opportunity in the stage and to the current forecast, while saved outlook snapshots keep the old ones. Reorder by changing position; two stages may share a position while you swap them. To stop using a stage, set it inactive: opportunities already in it stay and still count, but none can move into it. Retry with the same body and key.",
+    { idempotency_key: z.uuid().lowercase(), record: opportunityStageInputSchema },
+    { ...toolAnnotations.write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/commerce/opportunities/stages", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "opportunity_stage_delete",
+    "Delete a stage of sales opportunities with all its versions only with explicit user intent. A stage that any opportunity has ever been in is refused; set it inactive instead. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
+    toolAnnotations.destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`/commerce/opportunities/stages/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
+      ),
+  )
+}

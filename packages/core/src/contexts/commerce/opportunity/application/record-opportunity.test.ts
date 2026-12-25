@@ -1,23 +1,49 @@
-import { ConflictError } from "@open-base/core/lib/errors"
+import { ConflictError, UnprocessableError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { expect, test } from "vitest"
 import { RecordOpportunity } from "@open-base/core/commerce/opportunity/application/record-opportunity"
 import type { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
+import { OpportunityStageEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity-stage.entity"
+import { OpportunityStageChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-stage-change.value"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
+import { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
+
+type Stage = ConstructorParameters<typeof OpportunityStageChangeValue>[0]
+
+const stageOf = (extra: Partial<Stage>): Stage => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "Stage",
+  outcome: "open",
+  probability: 10,
+  position: 1,
+  status: "active",
+  ...extra,
+})
+
+const first = stageOf({})
+const second = stageOf({ probability: 50 })
+const retired = stageOf({ status: "inactive" })
+const won = stageOf({ outcome: "won", probability: 100 })
+const lost = stageOf({ outcome: "lost", probability: 0 })
+
+type Command = Parameters<RecordOpportunity["execute"]>[0]
 
 const command = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "New plan",
   customer_id: crypto.randomUUID(),
-  stage: "lead",
-  expected_close_on: null,
+  stage_id: first.id,
+  close_on: null,
   amount_yen: null,
-} as const
+}
 
-function fake() {
+/** `retiring` は、商談を置いた後に使わなくなった段階。 */
+function fake(retiring?: string) {
   const saved = new Map<string, OpportunityEntity>()
-  const deps = {
+  const stages = new Map([first, second, retired, won, lost].map((stage) => [stage.id, stage]))
+  const record = new RecordOpportunity(unitContext, {
     opportunityRepository: repositoryFake(OpportunityRepository, {
       load: async (_id: string, key: string) => ({
         replay: saved.get(key) ?? null,
@@ -28,31 +54,116 @@ function fake() {
         return { id: opportunity.id, revision: opportunity.revision }
       },
     }),
-  }
-  return { deps, saved }
+    opportunityStageRepository: repositoryFake(OpportunityStageRepository, {
+      latest: async (id: string) => {
+        const stage = stages.get(id)
+        return stage
+          ? new OpportunityStageEntity({
+              version: new OpportunityStageChangeValue({
+                ...stage,
+                status: id === retiring && saved.size > 0 ? "inactive" : stage.status,
+              }),
+            })
+          : null
+      },
+    }),
+  })
+  /** 今の最新の版に続けて、段階などを替えた版を足す。 */
+  const move = (change: Partial<Command>) =>
+    record.execute({
+      ...command,
+      expected_revision: saved.size,
+      isCustomerActive: true,
+      key: crypto.randomUUID(),
+      ...change,
+    })
+  return { record, saved, move }
 }
 
-test("今日利用中の取引先だけを商談に結び付ける", async () => {
-  const { deps, saved } = fake()
-  const record = new RecordOpportunity(unitContext, deps)
-  expect(await record.execute({ ...command, isCustomerActive: false, key: "first" })).toMatchObject(
-    {
-      constructor: ConflictError,
-      code: "opportunity_customer_unavailable",
-    },
-  )
-  expect(saved.size).toBe(0)
+test("どの段階からでも始められ、進める、飛ばす、戻す、受注と失注にする、進行中に戻す", async () => {
+  for (const stage of [first, second, lost]) {
+    expect(await fake().move({ stage_id: stage.id })).toEqual({ id: command.id, revision: 1 })
+  }
+  const { saved, move } = fake()
+  const path = [
+    { stage_id: second.id },
+    { stage_id: first.id },
+    { stage_id: won.id, close_on: "2027-04-01" },
+    { stage_id: first.id, close_on: "2027-05-01" },
+    { stage_id: lost.id, loss_reason: "Budget", close_on: "2027-05-01" },
+    { stage_id: second.id },
+  ]
+  for (const [index, step] of path.entries()) {
+    expect(await move(step)).toEqual({ id: command.id, revision: index + 1 })
+  }
+  expect([...saved.values()].map((item) => item.version.loss_reason)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    "Budget",
+    undefined,
+  ])
+})
+
+test("無い段階と使わなくなった段階には移せず、今そこにいる商談はほかの項目を直して出られる", async () => {
+  const unavailable = { constructor: ConflictError, code: "opportunity_stage_unavailable" }
+  expect(await fake().move({ stage_id: crypto.randomUUID() })).toMatchObject(unavailable)
+  expect(await fake().move({ stage_id: retired.id })).toMatchObject(unavailable)
+
+  const { move } = fake(first.id)
+  expect(await move({})).toMatchObject({ revision: 1 })
+  expect(await move({ name: "Renamed" })).toMatchObject({ revision: 2 })
+  expect(await move({ stage_id: second.id })).toMatchObject({ revision: 3 })
+  expect(await move({})).toMatchObject(unavailable)
+})
+
+test("受注には取引先と期日が要り、失注の理由は失注の段階だけが持ち、長くても断らない", async () => {
+  const incomplete = { constructor: UnprocessableError, code: "opportunity_won_incomplete" }
+  expect(await fake().move({ stage_id: won.id })).toMatchObject(incomplete)
   expect(
-    await record.execute({ ...command, customer_id: null, isCustomerActive: false, key: "first" }),
-  ).toEqual({
-    id: command.id,
+    await fake().move({ stage_id: won.id, close_on: "2027-04-01", customer_id: null }),
+  ).toMatchObject(incomplete)
+  expect(await fake().move({ stage_id: won.id, close_on: "2027-04-01" })).toMatchObject({
+    revision: 1,
+  })
+  expect(await fake().move({ loss_reason: "Budget" })).toMatchObject({
+    constructor: UnprocessableError,
+    code: "opportunity_loss_reason_unexpected",
+  })
+  expect(await fake().move({ stage_id: lost.id, loss_reason: "理由".repeat(5000) })).toMatchObject({
     revision: 1,
   })
 })
 
+test("取引先は一度決めたら替えず、決めるときと失注でない段階へ移すときに利用中かを確かめる", async () => {
+  const unavailable = { constructor: ConflictError, code: "opportunity_customer_unavailable" }
+  const { record, saved, move } = fake()
+  const inactive = { isCustomerActive: false }
+  const execute = (change: Partial<Command>) =>
+    record.execute({
+      ...command,
+      expected_revision: saved.size,
+      ...inactive,
+      key: crypto.randomUUID(),
+      ...change,
+    })
+  expect(await execute({})).toMatchObject(unavailable)
+  expect(saved.size).toBe(0)
+  expect(await execute({ customer_id: null })).toEqual({ id: command.id, revision: 1 })
+  expect(await move({})).toMatchObject({ revision: 2 })
+  expect(await move({ customer_id: crypto.randomUUID() })).toMatchObject({
+    constructor: ConflictError,
+    code: "opportunity_customer_fixed",
+  })
+  // 段階を替えない訂正と失注は、取引先が止まった後もできる。
+  expect(await execute({ name: "Renamed" })).toMatchObject({ revision: 3 })
+  expect(await execute({ stage_id: second.id })).toMatchObject(unavailable)
+  expect(await execute({ stage_id: lost.id })).toMatchObject({ revision: 4 })
+})
+
 test("同じ冪等キーの再送は、取引先が止まった後も保存済みの版を返し、内容が違えば拒否する", async () => {
-  const { deps, saved } = fake()
-  const record = new RecordOpportunity(unitContext, deps)
+  const { record, saved } = fake()
   await record.execute({ ...command, isCustomerActive: true, key: "first" })
   expect(await record.execute({ ...command, isCustomerActive: false, key: "first" })).toEqual({
     id: command.id,

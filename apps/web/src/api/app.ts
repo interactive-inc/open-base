@@ -55,16 +55,16 @@ import * as route47 from "@/routes/commerce.inventory.movements"
 import * as route48 from "@/routes/commerce.inventory.on-hand"
 import * as route49 from "@/routes/commerce.inventory.stocktakes"
 import * as route50 from "@/routes/commerce.inventory.valuation"
-import * as route52 from "@/routes/commerce.opportunities"
+import * as route54 from "@/routes/commerce.opportunities"
 import * as route51 from "@/routes/commerce.opportunities.$opportunity"
-import * as route53 from "@/routes/commerce.orders"
-import * as route54 from "@/routes/commerce.purchases"
-import * as route55 from "@/routes/commerce.quotations"
+import * as route53 from "@/routes/commerce.opportunities.stages"
+import * as route52 from "@/routes/commerce.opportunities.stages.$stage"
+import * as route55 from "@/routes/commerce.orders"
+import * as route56 from "@/routes/commerce.purchases"
+import * as route57 from "@/routes/commerce.quotations"
 import * as route62 from "@/routes/commerce.targets"
-import * as route57 from "@/routes/commerce.targets.$target"
-import * as route56 from "@/routes/commerce.targets.$target.outlook"
-import * as route59 from "@/routes/commerce.targets.probabilities"
-import * as route58 from "@/routes/commerce.targets.probabilities.$probability"
+import * as route59 from "@/routes/commerce.targets.$target"
+import * as route58 from "@/routes/commerce.targets.$target.outlook"
 import * as route61 from "@/routes/commerce.targets.snapshots"
 import * as route60 from "@/routes/commerce.targets.snapshots.$snapshot"
 import * as route63 from "@/routes/company.account-directory"
@@ -400,25 +400,25 @@ const routePart1 = createRouteApp()
   .get("/commerce/inventory/stocktakes", ...route49.GET)
   .post("/commerce/inventory/stocktakes", ...route49.POST)
   .get("/commerce/inventory/valuation", ...route50.GET)
-  .get("/commerce/opportunities", ...route52.GET)
-  .post("/commerce/opportunities", ...route52.POST)
+  .get("/commerce/opportunities", ...route54.GET)
+  .post("/commerce/opportunities", ...route54.POST)
+  .get("/commerce/opportunities/stages", ...route53.GET)
+  .post("/commerce/opportunities/stages", ...route53.POST)
+  .delete("/commerce/opportunities/stages/:stage", ...route52.DELETE)
   .delete("/commerce/opportunities/:opportunity", ...route51.DELETE)
-  .get("/commerce/orders", ...route53.GET)
-  .post("/commerce/orders", ...route53.POST)
-  .get("/commerce/purchases", ...route54.GET)
-  .post("/commerce/purchases", ...route54.POST)
-  .get("/commerce/quotations", ...route55.GET)
-  .post("/commerce/quotations", ...route55.POST)
+  .get("/commerce/orders", ...route55.GET)
+  .post("/commerce/orders", ...route55.POST)
+  .get("/commerce/purchases", ...route56.GET)
+  .post("/commerce/purchases", ...route56.POST)
+  .get("/commerce/quotations", ...route57.GET)
+  .post("/commerce/quotations", ...route57.POST)
   .get("/commerce/targets", ...route62.GET)
   .post("/commerce/targets", ...route62.POST)
-  .get("/commerce/targets/probabilities", ...route59.GET)
-  .post("/commerce/targets/probabilities", ...route59.POST)
-  .delete("/commerce/targets/probabilities/:probability", ...route58.DELETE)
   .get("/commerce/targets/snapshots", ...route61.GET)
   .post("/commerce/targets/snapshots", ...route61.POST)
   .delete("/commerce/targets/snapshots/:snapshot", ...route60.DELETE)
-  .delete("/commerce/targets/:target", ...route57.DELETE)
-  .get("/commerce/targets/:target/outlook", ...route56.GET)
+  .delete("/commerce/targets/:target", ...route59.DELETE)
+  .get("/commerce/targets/:target/outlook", ...route58.GET)
   .get("/company/account-directory", ...route63.GET)
 
 const routePart2 = createRouteApp()

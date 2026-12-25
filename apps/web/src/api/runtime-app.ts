@@ -59,17 +59,16 @@ const route47: RouteModuleLoader = () => import("@/routes/commerce.inventory.mov
 const route48: RouteModuleLoader = () => import("@/routes/commerce.inventory.on-hand")
 const route49: RouteModuleLoader = () => import("@/routes/commerce.inventory.stocktakes")
 const route50: RouteModuleLoader = () => import("@/routes/commerce.inventory.valuation")
-const route52: RouteModuleLoader = () => import("@/routes/commerce.opportunities")
+const route54: RouteModuleLoader = () => import("@/routes/commerce.opportunities")
 const route51: RouteModuleLoader = () => import("@/routes/commerce.opportunities.$opportunity")
-const route53: RouteModuleLoader = () => import("@/routes/commerce.orders")
-const route54: RouteModuleLoader = () => import("@/routes/commerce.purchases")
-const route55: RouteModuleLoader = () => import("@/routes/commerce.quotations")
+const route53: RouteModuleLoader = () => import("@/routes/commerce.opportunities.stages")
+const route52: RouteModuleLoader = () => import("@/routes/commerce.opportunities.stages.$stage")
+const route55: RouteModuleLoader = () => import("@/routes/commerce.orders")
+const route56: RouteModuleLoader = () => import("@/routes/commerce.purchases")
+const route57: RouteModuleLoader = () => import("@/routes/commerce.quotations")
 const route62: RouteModuleLoader = () => import("@/routes/commerce.targets")
-const route57: RouteModuleLoader = () => import("@/routes/commerce.targets.$target")
-const route56: RouteModuleLoader = () => import("@/routes/commerce.targets.$target.outlook")
-const route59: RouteModuleLoader = () => import("@/routes/commerce.targets.probabilities")
-const route58: RouteModuleLoader = () =>
-  import("@/routes/commerce.targets.probabilities.$probability")
+const route59: RouteModuleLoader = () => import("@/routes/commerce.targets.$target")
+const route58: RouteModuleLoader = () => import("@/routes/commerce.targets.$target.outlook")
 const route61: RouteModuleLoader = () => import("@/routes/commerce.targets.snapshots")
 const route60: RouteModuleLoader = () => import("@/routes/commerce.targets.snapshots.$snapshot")
 const route63: RouteModuleLoader = () => import("@/routes/company.account-directory")
@@ -451,25 +450,25 @@ const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> =
   ["GET", "/commerce/inventory/stocktakes", route49],
   ["POST", "/commerce/inventory/stocktakes", route49],
   ["GET", "/commerce/inventory/valuation", route50],
-  ["GET", "/commerce/opportunities", route52],
-  ["POST", "/commerce/opportunities", route52],
+  ["GET", "/commerce/opportunities", route54],
+  ["POST", "/commerce/opportunities", route54],
+  ["GET", "/commerce/opportunities/stages", route53],
+  ["POST", "/commerce/opportunities/stages", route53],
+  ["DELETE", "/commerce/opportunities/stages/:stage", route52],
   ["DELETE", "/commerce/opportunities/:opportunity", route51],
-  ["GET", "/commerce/orders", route53],
-  ["POST", "/commerce/orders", route53],
-  ["GET", "/commerce/purchases", route54],
-  ["POST", "/commerce/purchases", route54],
-  ["GET", "/commerce/quotations", route55],
-  ["POST", "/commerce/quotations", route55],
+  ["GET", "/commerce/orders", route55],
+  ["POST", "/commerce/orders", route55],
+  ["GET", "/commerce/purchases", route56],
+  ["POST", "/commerce/purchases", route56],
+  ["GET", "/commerce/quotations", route57],
+  ["POST", "/commerce/quotations", route57],
   ["GET", "/commerce/targets", route62],
   ["POST", "/commerce/targets", route62],
-  ["GET", "/commerce/targets/probabilities", route59],
-  ["POST", "/commerce/targets/probabilities", route59],
-  ["DELETE", "/commerce/targets/probabilities/:probability", route58],
   ["GET", "/commerce/targets/snapshots", route61],
   ["POST", "/commerce/targets/snapshots", route61],
   ["DELETE", "/commerce/targets/snapshots/:snapshot", route60],
-  ["DELETE", "/commerce/targets/:target", route57],
-  ["GET", "/commerce/targets/:target/outlook", route56],
+  ["DELETE", "/commerce/targets/:target", route59],
+  ["GET", "/commerce/targets/:target/outlook", route58],
   ["GET", "/company/account-directory", route63],
   ["GET", "/company/account-employee-links", route64],
   ["POST", "/company/account-employee-links", route64],

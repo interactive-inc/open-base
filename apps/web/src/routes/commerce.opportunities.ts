@@ -11,12 +11,15 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { opportunityInputSchema } from "@/api/http/commerce/opportunity-input"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
+import { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
+
+const querySchema = catalogQuerySchema.safeExtend({ stage_id: z.uuid().lowercase().optional() })
 
 // @authorization permission - 在籍と商談台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator("query", querySchema),
   async (c) => {
     const actor = await c.var.requireEmployedActor("opportunity:read")
     const context = withRevisionAccess(c, actor)
@@ -49,8 +52,10 @@ export const POST = factory.createHandlers(
     }
     const context = withRevisionAccess(c, actor)
     const repository = new OpportunityRepository(context)
+    const opportunityStageRepository = new OpportunityStageRepository(context)
     const recordOpportunity = new RecordOpportunity(context, {
       opportunityRepository: repository,
+      opportunityStageRepository,
     })
     const result = await recordOpportunity.execute({
       ...command,

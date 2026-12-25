@@ -2,11 +2,6 @@ import { z } from "zod"
 
 type Props = Readonly<{
   target: { id: string; revision: number; starts_on: string; ends_on: string; amount_yen: number }
-  probability: {
-    id: string
-    revision: number
-    rates: { lead: number; qualified: number; negotiating: number }
-  }
   as_of: string
   as_of_date: string
   forecast: {
@@ -16,8 +11,9 @@ type Props = Readonly<{
     lines: {
       opportunity_id: string
       opportunity_revision: number
-      stage: "lead" | "qualified" | "negotiating"
-      expected_close_on: string
+      stage_id: string
+      stage_name: string
+      close_on: string
       amount_yen: number | null
       rate: number
       weighted_yen: number
@@ -45,8 +41,6 @@ const revision = z.number().int().min(1).max(2147483647)
 /** 円の整数。浮動小数点の端数を持たない。 */
 const yen = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 
-const rate = z.number().int().min(0).max(100)
-
 const count = z.number().int().nonnegative()
 
 const schema = z.strictObject({
@@ -56,11 +50,6 @@ const schema = z.strictObject({
     starts_on: z.iso.date(),
     ends_on: z.iso.date(),
     amount_yen: yen,
-  }),
-  probability: z.strictObject({
-    id,
-    revision,
-    rates: z.strictObject({ lead: rate, qualified: rate, negotiating: rate }),
   }),
   /** 商談と受注を読んだ時刻と、その会社の日付。 */
   as_of: z.iso.datetime(),
@@ -76,10 +65,12 @@ const schema = z.strictObject({
       z.strictObject({
         opportunity_id: id,
         opportunity_revision: revision,
-        stage: z.enum(["lead", "qualified", "negotiating"]),
-        expected_close_on: z.iso.date(),
+        /** 読んだ時の段階と、その名前と確度。後で段階を直しても変わらない。 */
+        stage_id: id,
+        stage_name: z.string(),
+        close_on: z.iso.date(),
         amount_yen: yen.nullable(),
-        rate,
+        rate: z.number().int().min(0).max(100),
         weighted_yen: yen,
       }),
     ),
@@ -106,12 +97,11 @@ const schema = z.strictObject({
 })
 
 /**
- * 達成の見通し。計算に使った目標と確度の版、時点、見込みに数えた商談の版、実績に数えた受注を含め、同じ入力から
+ * 達成の見通し。計算に使った目標の版、時点、見込みに数えた商談の版と段階の確度、実績に数えた受注を含め、同じ入力から
  * 同じ結果を再現できるようにする。金額はすべて円の整数。
  */
 export class TargetOutlookValue {
   readonly target
-  readonly probability
   readonly as_of
   readonly as_of_date
   readonly forecast
@@ -123,7 +113,6 @@ export class TargetOutlookValue {
     const value = schema.parse(props)
 
     this.target = value.target
-    this.probability = value.probability
     this.as_of = value.as_of
     this.as_of_date = value.as_of_date
     this.forecast = value.forecast

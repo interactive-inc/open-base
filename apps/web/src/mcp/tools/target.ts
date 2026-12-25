@@ -5,7 +5,6 @@ import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
 import { targetInputSchema } from "@/api/http/commerce/target-input"
-import { targetProbabilityInputSchema } from "@/api/http/commerce/target-probability-input"
 import { targetSnapshotInputSchema } from "@/api/http/commerce/target-snapshot-input"
 
 const page = {
@@ -16,7 +15,7 @@ const page = {
   limit: z.number().int().min(1).max(100).optional(),
 }
 
-/** 営業目標、期間の確度、見込みの写しと達成の見通し。閲覧の範囲に入る目標だけを扱う。 */
+/** 営業目標、見込みの写しと達成の見通し。閲覧の範囲に入る目標だけを扱う。 */
 export function registerTargetTools(server: McpServer) {
   server.tool(
     "target_records",
@@ -46,29 +45,8 @@ export function registerTargetTools(server: McpServer) {
       ),
   )
   server.tool(
-    "target_probability_records",
-    "List the stage probabilities defined for each period. Rates are whole percentages for lead, qualified and negotiating opportunities. Set active_on to narrow to periods containing that date, and history with an ID to read every version.",
-    { ...page, active_on: z.iso.date().optional() },
-    toolAnnotations.readOnly,
-    async (query) => jsonResult(await apiRequest("/commerce/targets/probabilities", { query })),
-  )
-  server.tool(
-    "target_probability_save",
-    "Define or revise the stage probabilities of a period only with explicit user intent. A period has exactly one probability record and its dates never change; an outlook uses the record whose period equals the target's period. Rates are whole percentages from 0 to 100. Earlier snapshots keep the revision they used. Retry with the same body and key.",
-    { idempotency_key: z.uuid().lowercase(), record: targetProbabilityInputSchema },
-    { ...toolAnnotations.write, idempotentHint: true },
-    async ({ idempotency_key, record }) =>
-      jsonResult(
-        await apiRequest("/commerce/targets/probabilities", {
-          method: "POST",
-          json: record,
-          idempotencyKey: idempotency_key,
-        }),
-      ),
-  )
-  server.tool(
     "target_outlook",
-    "Show the attainment outlook of a company-wide sales target the caller may see. The forecast weights the yen amount of each open opportunity expected to close in the period by its stage probability, rounding down, and leaves out opportunities that already have a confirmed order. The actual sums the agreed totals of yen orders confirmed in the period and not cancelled. The result names the target and probability revisions, the time read and every opportunity and order revision used, and compares earlier snapshots with today's actual. Organization and employee targets have no outlook because opportunities and orders carry no owner. Requires opportunity and order read access.",
+    "Show the attainment outlook of a company-wide sales target the caller may see. The forecast weights the yen amount of each open or won opportunity whose close_on falls in the period by the probability of its stage (see opportunity_stage_records), rounding down, and leaves out opportunities that already have a confirmed order. The actual sums the agreed totals of yen orders confirmed in the period and not cancelled. The result names the target revision, the time read, every opportunity revision with its stage and rate, and every order used, and compares earlier snapshots with today's actual. Organization and employee targets have no outlook because opportunities and orders carry no owner. Requires opportunity and order read access.",
     { target_id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ target_id }) =>
@@ -76,14 +54,14 @@ export function registerTargetTools(server: McpServer) {
   )
   server.tool(
     "target_snapshot_records",
-    "List outlook snapshots of targets the caller may see. Each snapshot keeps the target, probability, opportunity and order revisions it was computed from and does not change when those records change later. Set target_id to narrow.",
+    "List outlook snapshots of targets the caller may see. Each snapshot keeps the target, opportunity and order revisions and the stage probabilities it was computed from and does not change when those records change later. The list gives totals only; set id to read one snapshot with every opportunity and order it counted. Set target_id to narrow.",
     { ...page, target_id: z.uuid().lowercase().optional() },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/targets/snapshots", { query })),
   )
   server.tool(
     "target_snapshot_save",
-    "Take a snapshot of the current outlook of a company-wide target only with explicit user intent, to compare later with the actual. Only the registrant or current owner can take one, naming the target's latest revision. If the target, probability, opportunities or orders change before it is saved, the snapshot is rejected and can be retried. Retry with the same body and key.",
+    "Take a snapshot of the current outlook of a company-wide target only with explicit user intent, to compare later with the actual. Only the registrant or current owner can take one, naming the target's latest revision. If the target changes before it is saved, the snapshot is rejected and can be retried. There is no limit on the number of opportunities or orders, but a snapshot too large for one record is refused with record_too_large. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: targetSnapshotInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -103,19 +81,6 @@ export function registerTargetTools(server: McpServer) {
     async ({ id, expected_revision }) =>
       jsonResult(
         await apiRequest(`/commerce/targets/${segment(id)}`, {
-          method: "DELETE",
-          query: { expected_revision },
-        }),
-      ),
-  )
-  server.tool(
-    "target_probability_delete",
-    "Delete a period's stage probabilities with all their versions. Probabilities used by an outlook snapshot are refused: delete the snapshot first. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
-    { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
-    toolAnnotations.destructive,
-    async ({ id, expected_revision }) =>
-      jsonResult(
-        await apiRequest(`/commerce/targets/probabilities/${segment(id)}`, {
           method: "DELETE",
           query: { expected_revision },
         }),

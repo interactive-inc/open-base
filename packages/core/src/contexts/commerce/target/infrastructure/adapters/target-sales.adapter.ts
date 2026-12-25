@@ -9,8 +9,8 @@ type Props = Readonly<{
   timeZone: string
 }>
 
-/** 見通しに数える商談と受注の、それぞれの上限。超えると見通しを出さない。 */
-const MAX_SOURCES = 500
+/** 閲覧の監査の一件に並べる受注の数。監査の一件に残せる大きさに収まるように分ける。 */
+const DISCLOSED = 1000
 
 /** 暦日を日数だけずらした UTC の0時の時刻。 */
 const midnight = (day: string, days: number) => {
@@ -21,37 +21,37 @@ const midnight = (day: string, days: number) => {
   return at.toISOString()
 }
 
-/** 見通しの元にする、期間の商談と確定した受注を読む。読んだ受注の版は監査に残す。 */
+/** 見通しの元にする、期間の商談と確定した受注を、件数によらず全て読む。読んだ受注の版は監査に残す。 */
 export class TargetSalesAdapter {
   constructor(private readonly c: Context) {}
 
   async execute(props: Props) {
-    const forecast = await new ReadForecastOpportunities(this.c).execute({
+    const opportunities = await new ReadForecastOpportunities(this.c).execute({
       range: { from: props.startsOn, to: props.endsOn },
-      limit: MAX_SOURCES,
     })
 
     const totals = await new ReadConfirmedOrderTotals(this.c).execute({
       from: midnight(props.startsOn, -1),
       before: midnight(props.endsOn, 2),
-      opportunityIds: forecast.opportunities.map((item) => item.id),
-      limit: MAX_SOURCES,
+      opportunityIds: opportunities.map((item) => item.id),
     })
 
-    await this.c.var.revisions.access.disclose(
-      "order",
-      totals.orders.map((order) => ({ id: order.id, revision: 1 })),
-    )
+    for (let offset = 0; offset < totals.orders.length; offset += DISCLOSED) {
+      await this.c.var.revisions.access.disclose(
+        "order",
+        totals.orders
+          .slice(offset, offset + DISCLOSED)
+          .map((order) => ({ id: order.id, revision: 1 })),
+      )
+    }
 
     return {
-      opportunities: forecast.opportunities,
+      opportunities,
       orderedOpportunityIds: totals.orderedOpportunityIds,
       orders: totals.orders.map((order) => ({
         ...order,
         confirmed_on: calendarDate(order.confirmed_at, props.timeZone),
       })),
-      /** 読める件数の上限を超えたか。超えたら見通しを出さない。 */
-      truncated: forecast.truncated || totals.truncated,
     }
   }
 }

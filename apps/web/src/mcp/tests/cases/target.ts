@@ -15,15 +15,6 @@ const target = {
   action: "register",
   reason: "Sales plan",
 }
-const probability = {
-  id: crypto.randomUUID(),
-  expected_revision: 0,
-  starts_on: "2027-04-01",
-  ends_on: "2027-09-30",
-  rates: { lead: 10, qualified: 40, negotiating: 70 },
-  action: "define",
-  reason: "Sales plan",
-}
 const snapshot = {
   id: crypto.randomUUID(),
   target_id: id,
@@ -46,21 +37,6 @@ export const targetCases: ToolCase[] = [
     method: "POST",
     path: "/commerce/targets",
     body: target,
-    headers: { "idempotency-key": key },
-  },
-  {
-    tool: "target_probability_records",
-    args: { active_on: "2027-05-01" },
-    method: "GET",
-    path: "/commerce/targets/probabilities",
-    query: { active_on: "2027-05-01" },
-  },
-  {
-    tool: "target_probability_save",
-    args: { idempotency_key: key, record: probability },
-    method: "POST",
-    path: "/commerce/targets/probabilities",
-    body: probability,
     headers: { "idempotency-key": key },
   },
   {
@@ -89,13 +65,6 @@ export const targetCases: ToolCase[] = [
     args: { id: target.id, expected_revision: 1 },
     method: "DELETE",
     path: `/commerce/targets/${target.id}`,
-    query: { expected_revision: "1" },
-  },
-  {
-    tool: "target_probability_delete",
-    args: { id: probability.id, expected_revision: 1 },
-    method: "DELETE",
-    path: `/commerce/targets/probabilities/${probability.id}`,
     query: { expected_revision: "1" },
   },
   {

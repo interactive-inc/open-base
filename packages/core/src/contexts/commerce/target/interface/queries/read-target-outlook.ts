@@ -44,11 +44,13 @@ export class ReadTargetOutlook {
       return built
     }
 
-    const snapshots = await this.sources.targetSnapshotRepository.forTarget(props.targetId)
+    const snapshots = await this.sources.targetSnapshotRepository.totalsFor(props.targetId)
 
     return {
       outlook: built.outlook,
-      comparisons: snapshots.map((snapshot) => snapshot.compareWith(built.outlook)),
+      comparisons: snapshots.map((snapshot) =>
+        snapshot.compareWith(built.outlook.actual.total_yen),
+      ),
     }
   }
 }
