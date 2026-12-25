@@ -141,6 +141,14 @@ WHERE NOT EXISTS (
     AND (record.command_id LIKE 'lifecycle:%:0' OR record.command_id LIKE 'initial-workforce:%')
 );
 --> statement-breakpoint
+-- 部署の操作のうち、理由と主体を残した台帳の版が無いもの。
+INSERT INTO company_dropped_table_check (missing)
+SELECT count(*) FROM company_organization_change_operations AS operation
+WHERE operation.operation_key IS NULL AND operation.request_fingerprint GLOB '*[1-9a-f]*'
+  AND NOT EXISTS (
+    SELECT 1 FROM company_resource_revisions AS record WHERE record.command_id = 'legacy-org:' || operation.id
+  );
+--> statement-breakpoint
 DROP TABLE company_dropped_table_check;
 --> statement-breakpoint
 DROP TABLE company_dropped_table_periods;

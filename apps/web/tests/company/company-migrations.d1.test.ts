@@ -554,6 +554,30 @@ test("期間と結び付けの表は、同じ事実が台帳にそろってい�
       managerEmployeeId: manager,
     }),
   ])
+
+  // 部署の操作が一つ、台帳に版を残していない。
+  const requested = id("f9")
+  await fill(database, [
+    insert(database, "company_organization_change_operations", {
+      id: requested,
+      request_fingerprint: "a".repeat(64),
+      expected_revision: 1,
+      change_count: 1,
+      resulting_revision: 2,
+      recorded_at: 1,
+    }),
+  ])
+  await expect(execSql(database, read(ledgerOnly))).rejects.toThrow(/CHECK constraint failed/)
+
+  await fill(database, [
+    version("organization-unit", id("74"), `legacy-org:${requested}`, {
+      organizationUnitId: unit,
+      code: "EXAMPLE",
+      officialName: "Example",
+      kind: "DEPARTMENT",
+      parentOrganizationUnitId: null,
+    }),
+  ])
   await execSql(database, read(ledgerOnly))
 
   const after = await rowsOf(database)
@@ -565,6 +589,12 @@ test("期間と結び付けの表は、同じ事実が台帳にそろってい�
     JSON.stringify({
       id: operation,
       request_fingerprint: "0".repeat(64),
+      organization_unit_id: unit,
+      recorded_at: 1,
+    }),
+    JSON.stringify({
+      id: requested,
+      request_fingerprint: "a".repeat(64),
       organization_unit_id: unit,
       recorded_at: 1,
     }),
