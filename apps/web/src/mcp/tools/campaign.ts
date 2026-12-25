@@ -48,7 +48,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_delete",
-    "Delete a campaign with its member list and all its versions; the leads and people on the list are kept. One that has campaigns under it is refused: move them first. To keep one that did not take place, save it as cancelled instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    "Delete a campaign with its member list and all its versions; the leads and people on the list are kept. One that has campaigns under it or that an activity refers to is refused: move those first. To keep one that did not take place, save it as cancelled instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

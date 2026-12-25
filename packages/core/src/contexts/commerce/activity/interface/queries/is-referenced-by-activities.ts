@@ -3,9 +3,12 @@ import { sql } from "drizzle-orm"
 import { activityReferences as references } from "@open-base/core/database/schema/commerce/activity"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
-type Props = Readonly<{ type: "person" | "organization" | "opportunity"; id: string }>
+type Props = Readonly<{
+  type: "person" | "organization" | "lead" | "opportunity" | "campaign"
+  id: string
+}>
 
-/** 社外の人物、組織、商談を、どれかの活動が指しているか。 */
+/** 社外の人物、組織、リード、商談、キャンペーンを、どれかの活動が指しているか。 */
 export class IsReferencedByActivities {
   constructor(private readonly c: Context) {
     Object.freeze(this)

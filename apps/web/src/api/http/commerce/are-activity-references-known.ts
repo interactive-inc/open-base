@@ -8,19 +8,23 @@ import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/w
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { AreKnownOrganizations } from "@open-base/core/external/organization/interface/queries/are-known-organizations"
 import { AreKnownPeople } from "@open-base/core/external/person/interface/queries/are-known-people"
+import { AreKnownCampaigns } from "@open-base/core/marketing/campaign/interface/queries/are-known-campaigns"
+import { AreKnownLeads } from "@open-base/core/marketing/lead/interface/queries/are-known-leads"
 
 type Actor = Readonly<{ permissionKeys: ReadonlySet<string> }>
 
 type Reference = Readonly<{
-  type: "person" | "organization" | "opportunity" | "contract" | "employee"
+  type: "person" | "organization" | "lead" | "opportunity" | "contract" | "campaign" | "employee"
   id: string
 }>
 
 const readers = {
   person: AreKnownPeople,
   organization: AreKnownOrganizations,
+  lead: AreKnownLeads,
   opportunity: AreKnownOpportunities,
   contract: AreKnownContracts,
+  campaign: AreKnownCampaigns,
 }
 
 /**
@@ -35,9 +39,9 @@ export async function areActivityReferencesKnown(
   const idsOf = (type: Reference["type"]) =>
     references.filter((reference) => reference.type === type).map((reference) => reference.id)
 
-  const types = (["person", "organization", "opportunity", "contract"] as const).filter(
-    (type) => idsOf(type).length > 0,
-  )
+  const types = (
+    ["person", "organization", "lead", "opportunity", "contract", "campaign"] as const
+  ).filter((type) => idsOf(type).length > 0)
 
   for (const type of types) {
     requireReadableFeature(c, actor, { key: type, message: `${type}_reference_forbidden` })

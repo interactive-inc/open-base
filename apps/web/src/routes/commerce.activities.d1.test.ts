@@ -1,11 +1,13 @@
 import { expect, test } from "vitest"
 import type { z } from "zod"
 import type { activityInputSchema } from "@/api/http/commerce/activity-input"
+import { campaignOf } from "@open-base/core/marketing/campaign/test/campaign.test-support"
+import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 
-const features = "activity,opportunity,contract,counterparty,person,organization"
+const features = "activity,opportunity,contract,counterparty,person,organization,lead,campaign"
 const path = "commerce/activities"
 
 type Api = Awaited<ReturnType<typeof employedApiFixture>>
@@ -154,7 +156,14 @@ test("指す記録は、その台帳を読める人だけが指せ、無い記�
   const contact = { type: "person", id: crypto.randomUUID() } as const
   expect((await call(path, refer("person"))).status).toBe(403)
   await grant("activity:write").run()
-  for (const type of ["person", "organization", "opportunity", "contract"] as const) {
+  for (const type of [
+    "person",
+    "organization",
+    "lead",
+    "opportunity",
+    "contract",
+    "campaign",
+  ] as const) {
     const reference = refer(type)
     expect(await answer(call(path, reference))).toMatchObject({
       status: 403,
@@ -204,19 +213,16 @@ test("活動の権限が無い人には、一覧も記録も削除も断る", as
   expect((await call(path, undefined, undefined, "person")).status).toBe(404)
 })
 
-test("活動が指す人物、組織、商談は、活動を消すか付け替えるまで消せない", async () => {
+test("活動が指す人物、組織、リード、キャンペーン、商談は、活動を消すか付け替えるまで消せない", async () => {
+  const written = ["activity", "person", "organization", "lead", "campaign", "opportunity"]
   const api = await employedApiFixture("/", features, [
-    "activity:read",
-    "activity:write",
-    "person:read",
-    "person:write",
-    "organization:read",
-    "organization:write",
-    "opportunity:read",
-    "opportunity:write",
     "opportunity:stage",
+    ...written.flatMap((key) => [`${key}:read`, `${key}:write`]),
   ])
   const { call } = api
+  const [lead, campaign] = [leadOf(), campaignOf()]
+  expect((await call("marketing/leads", lead)).status).toBe(200)
+  expect((await call("marketing/campaigns", campaign)).status).toBe(200)
   const opportunity = { type: "opportunity", id: crypto.randomUUID() } as const
   await call("commerce/opportunities", {
     id: opportunity.id,
@@ -232,8 +238,10 @@ test("活動が指す人物、組織、商談は、活動を消すか付け替�
   const targets = [
     { reference: await registerPerson(api), root: "external/people" },
     { reference: await registerOrganization(api), root: "external/organizations" },
+    { reference: { type: "lead", id: lead.id }, root: "marketing/leads" },
+    { reference: { type: "campaign", id: campaign.id }, root: "marketing/campaigns" },
     { reference: opportunity, root: "commerce/opportunities" },
-  ]
+  ] as const
   const activity = activityOf({ references: targets.map((target) => target.reference) })
   expect((await call(path, activity)).status).toBe(200)
   for (const { reference, root } of targets) {
@@ -244,7 +252,7 @@ test("活動が指す人物、組織、商談は、活動を消すか付け替�
   }
   const kept = { ...activity, expected_revision: 1, references: [opportunity] }
   expect((await call(path, kept)).status).toBe(200)
-  for (const { reference, root } of targets.slice(0, 2)) {
+  for (const { reference, root } of targets.slice(0, -1)) {
     expect((await deleteRecord(call, `${root}/${reference.id}`, 1)).status).toBe(200)
   }
   expect((await deleteRecord(call, `${path}/${activity.id}`, 2)).status).toBe(200)
@@ -343,5 +351,46 @@ test("相手ごとと期間ごとの件数は、活動を見られる人だけ�
     `${path}/counts?from=2020-01`,
   ]) {
     expect((await call(target)).status, target.slice(0, 60)).toBe(400)
+  }
+})
+
+test("リードへの電話を、人物と組織の無いまま記録し、リードとキャンペーンのどちらからも引ける", async () => {
+  const { call } = await employedApiFixture("/", features, [
+    "activity:read",
+    "activity:write",
+    "lead:read",
+    "lead:write",
+    "campaign:read",
+    "campaign:write",
+  ])
+  const [lead, campaign] = [leadOf(), campaignOf()]
+  expect((await call("marketing/leads", lead)).status).toBe(200)
+  expect((await call("marketing/campaigns", campaign)).status).toBe(200)
+  const references = [
+    { type: "lead", id: lead.id },
+    { type: "campaign", id: campaign.id },
+  ] as const
+  const missed = activityOf({
+    status: "done",
+    outcome: "absent",
+    activity_on: "2020-01-10",
+    references: [...references],
+  })
+  expect((await call(path, missed)).status).toBe(200)
+  for (const { type, id } of references) {
+    expect(await answer(call(`${path}?reference=${type}:${id}`))).toMatchObject({
+      data: [{ id: missed.id, references }],
+    })
+    expect(await answer(call(`${path}/summaries?reference=${type}:${id}`))).toMatchObject({
+      data: [
+        {
+          type,
+          id,
+          last_on: "2020-01-10",
+          next_on: null,
+          counts: [{ channel: "call", status: "done", outcome: "absent", count: 1 }],
+        },
+      ],
+    })
   }
 })

@@ -15,7 +15,14 @@ type Props = Readonly<{
   location: string | null
   references: ReadonlyArray<
     Readonly<{
-      type: "person" | "organization" | "opportunity" | "contract" | "employee"
+      type:
+        | "person"
+        | "organization"
+        | "lead"
+        | "opportunity"
+        | "contract"
+        | "campaign"
+        | "employee"
       id: string
     }>
   >
@@ -45,7 +52,7 @@ const schema = z
     references: z.array(
       z.discriminatedUnion("type", [
         z.strictObject({
-          type: z.enum(["person", "organization", "opportunity", "contract"]),
+          type: z.enum(["person", "organization", "lead", "opportunity", "contract", "campaign"]),
           id: z.uuid().lowercase(),
         }),
         z.strictObject({ type: z.literal("employee"), id: employeeId }),

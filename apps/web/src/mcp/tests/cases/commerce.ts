@@ -172,8 +172,8 @@ export const commerceCases: ToolCase[] = [
     tool: "activity_summary",
     args: {
       references: [
-        { type: "person", id: opportunity.id },
-        { type: "opportunity", id: opportunity.id },
+        { type: "lead", id: opportunity.id },
+        { type: "campaign", id: opportunity.id },
       ],
       from: "2026-01-01",
     },
@@ -181,7 +181,7 @@ export const commerceCases: ToolCase[] = [
     method: "GET",
     path: "/commerce/activities/summaries",
     query: {
-      reference: [`person:${opportunity.id}`, `opportunity:${opportunity.id}`],
+      reference: [`lead:${opportunity.id}`, `campaign:${opportunity.id}`],
       from: "2026-01-01",
     },
   },

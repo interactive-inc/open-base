@@ -7,11 +7,16 @@ type Deps = Readonly<{
   campaignRepository: CampaignRepository
 }>
 
-type Props = Readonly<{ id: string; expected_revision: number }>
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  /** 活動が指しているか。指す側は別の業務なので、入口が読んで渡す。 */
+  isReferenced: boolean
+}>
 
 /**
- * キャンペーンを、名簿と全ての版ごと消す。名簿に居たリードと人物は消さない。下にほかのキャンペーンを置いたものは消さず、
- * 先に置き直すまで断る。読んだ最新の版を前提にする。再送は無いキャンペーンとして返す。
+ * キャンペーンを、名簿と全ての版ごと消す。名簿に居たリードと人物は消さない。下にほかのキャンペーンを置いたものと、活動が
+ * 指すものは、先に置き直すまで断る。読んだ最新の版を前提にする。再送は無いキャンペーンとして返す。
  */
 export class DeleteCampaign {
   constructor(
@@ -37,7 +42,7 @@ export class DeleteCampaign {
       return new ConflictError("campaign_revision_conflict")
     }
 
-    if (await this.deps.campaignRepository.hasChildren(command.id)) {
+    if (props.isReferenced || (await this.deps.campaignRepository.hasChildren(command.id))) {
       return new ConflictError("campaign_referenced")
     }
 

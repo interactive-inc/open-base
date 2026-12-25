@@ -5,6 +5,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { IsReferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/is-referenced-by-activities"
 import { DeleteCampaign } from "@open-base/core/marketing/campaign/application/delete-campaign"
 import { CampaignRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign.repository"
 
@@ -13,7 +14,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍とキャンペーンの変更権限を検査し、読んだ最新の版でキャンペーンを全ての版ごと消す。下にほかのキャンペーンを置いたものは断る
+// @authorization permission - 在籍とキャンペーンの変更権限を検査し、読んだ最新の版でキャンペーンを全ての版ごと消す。下にほかのキャンペーンを置いたものと、活動が指すものは断る
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -23,9 +24,11 @@ export const DELETE = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const campaignRepository = new CampaignRepository(context)
     const deleteCampaign = new DeleteCampaign(context, { campaignRepository })
+    const id = c.req.valid("param").campaign
     const result = await deleteCampaign.execute({
-      id: c.req.valid("param").campaign,
+      id,
       ...c.req.valid("query"),
+      isReferenced: await new IsReferencedByActivities(context).execute({ type: "campaign", id }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

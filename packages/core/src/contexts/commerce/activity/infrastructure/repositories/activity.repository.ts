@@ -14,7 +14,15 @@ import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-t
 
 const referencesSchema = z.array(
   z.strictObject({
-    type: z.enum(["person", "organization", "opportunity", "contract", "employee"]),
+    type: z.enum([
+      "person",
+      "organization",
+      "lead",
+      "opportunity",
+      "contract",
+      "campaign",
+      "employee",
+    ]),
     id: z.string(),
   }),
 )

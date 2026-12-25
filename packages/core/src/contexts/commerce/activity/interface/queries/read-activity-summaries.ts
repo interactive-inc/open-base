@@ -8,7 +8,15 @@ import {
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const rowSchema = z.object({
-  type: z.enum(["person", "organization", "opportunity", "contract", "employee"]),
+  type: z.enum([
+    "person",
+    "organization",
+    "lead",
+    "opportunity",
+    "contract",
+    "campaign",
+    "employee",
+  ]),
   id: z.string(),
   last_on: z.string().nullable(),
   next_on: z.string().nullable(),

@@ -11,7 +11,7 @@ import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 export function registerActivityTools(server: McpServer) {
   server.tool(
     "activity_records",
-    "List activities (calls, emails, meetings, visits and tasks), planned or done, with the people, organizations, opportunities, contracts and participating employees they refer to. Names of the referred records are not returned. Pass references to list activities that refer to any of them. status planned returns the earliest day first; otherwise the latest day comes first. search needs an id, references, an owner or a period of up to a year. Lists return the first 500 characters of the notes; read one activity by id for the full notes before you change it.",
+    "List activities (calls, emails, meetings, visits and tasks), planned or done, with the people, organizations, leads, opportunities, contracts, campaigns and participating employees they refer to. Names of the referred records are not returned. Pass references to list activities that refer to any of them. status planned returns the earliest day first; otherwise the latest day comes first. search needs an id, references, an owner or a period of up to a year. Lists return the first 500 characters of the notes; read one activity by id for the full notes before you change it.",
     {
       id: z.uuid().lowercase().optional(),
       references: z.array(activityReferenceSchema).optional(),
@@ -41,7 +41,7 @@ export function registerActivityTools(server: McpServer) {
   )
   server.tool(
     "activity_save",
-    "Plan or record an activity, or change one, only with explicit user intent. It does not call, email or invite anyone. Expected revision 0 creates it. A change replaces every field and the previous content is not kept, so read the activity by id first and send all fields back with your change; after a 409 read again. references lists the counterpart first and needs at least one person, organization, opportunity or contract; add employees who took part as type employee. activity_on is the planned or actual day; when starts_at is given the day is taken from it in the company time zone. A done activity cannot be after today. outcome is only for a done call: connected, absent (the person was away), unanswered or refused. The owner must be an active employee when you set or change it. Retry with the same body and key.",
+    "Plan or record an activity, or change one, only with explicit user intent. It does not call, email or invite anyone. Expected revision 0 creates it. A change replaces every field and the previous content is not kept, so read the activity by id first and send all fields back with your change; after a 409 read again. references lists the counterpart first and needs at least one person, organization, lead, opportunity, contract or campaign; add employees who took part as type employee. For a call to a member of a campaign, refer to both the lead or person and the campaign. activity_on is the planned or actual day; when starts_at is given the day is taken from it in the company time zone. A done activity cannot be after today. outcome is only for a done call: connected, absent (the person was away), unanswered or refused. The owner must be an active employee when you set or change it. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: activityInputSchema },
     { ...toolAnnotations.destructive, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -55,7 +55,7 @@ export function registerActivityTools(server: McpServer) {
   )
   server.tool(
     "activity_summary",
-    "Summarize the activities of up to 100 people, organizations, opportunities, contracts or employees: for each, the last day something was done (last_on), the earliest day still planned, overdue ones included (next_on), and the number of activities by channel, status and call outcome. Calls that did not reach anyone have the outcome absent or unanswered. Pass from to look only at activities on or after that day. A record without activities, or one that does not exist, returns null days and no counts.",
+    "Summarize the activities of up to 100 people, organizations, leads, opportunities, contracts, campaigns or employees: for each, the last day something was done (last_on), the earliest day still planned, overdue ones included (next_on), and the number of activities by channel, status and call outcome. Calls that did not reach anyone have the outcome absent or unanswered. Pass from to look only at activities on or after that day. A record without activities, or one that does not exist, returns null days and no counts.",
     {
       references: z.array(activityReferenceSchema).min(1).max(100),
       from: z.iso.date().optional(),

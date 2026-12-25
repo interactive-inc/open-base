@@ -24,7 +24,14 @@ type Props = Readonly<{
   /** 指す記録。先頭が主な相手。 */
   references: ReadonlyArray<
     Readonly<{
-      type: "person" | "organization" | "opportunity" | "contract" | "employee"
+      type:
+        | "person"
+        | "organization"
+        | "lead"
+        | "opportunity"
+        | "contract"
+        | "campaign"
+        | "employee"
       id: string
     }>
   >

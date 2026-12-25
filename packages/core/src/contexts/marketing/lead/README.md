@@ -32,6 +32,8 @@
 
 `interface/queries/is-organization-referenced-by-leads` は、組織をリードのどれかの版が指しているかを答える。組織を消す入口が使う。
 
+`interface/queries/are-known-leads` は、渡したリードが全て記録されているかを答える。リードを指す活動の入口が使う。
+
 `interface/queries/read-lead-refusals` は、一覧と同じ条件に当たる全てのリードについて、対象外か、電話を断ったか、宣伝のメールを断ったかだけを返す。氏名、連絡先、断られた理由は返さないので、閲覧の監査は残さない。どの印で相手から外すかは、手段を知っている使う側が決める。`marketing/campaign` の名簿の入口が使う。
 
 ## 検証

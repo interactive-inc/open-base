@@ -53,6 +53,13 @@ test("無いリード、古い版、断られた記録、ほかからの参照�
     expect(failure).toMatchObject({ code })
     expect(deleted).toEqual([])
   }
+
+  const { deleted, useCase } = remove()
+  expect(await useCase.execute({ ...command, isReferenced: true })).toMatchObject({
+    constructor: ConflictError,
+    code: "lead_referenced",
+  })
+  expect(deleted).toEqual([])
 })
 
 test("読んだ後に消えたか版が進んだリードを、保存の失敗から分ける", async () => {

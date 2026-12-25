@@ -348,11 +348,11 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 活動 - Activity
 
-相手との電話、メール、打合せ、訪問と、そのための作業の、予定か済んだ記録。人物、組織、商談、契約のどれかを必ず指す。[[features/commerce/activities|活動]]
+相手との電話、メール、打合せ、訪問と、そのための作業の、予定か済んだ記録。人物、組織、リード、商談、契約、キャンペーンのどれかを必ず指す。[[features/commerce/activities|活動]]
 
 ## 指す記録 - ActivityReference
 
-活動の相手、用件、同席した従業員。種類（`person`、`organization`、`opportunity`、`contract`、`employee`）と識別子で表し、先頭が主な相手になる。
+活動の相手、用件、同席した従業員。種類（`person`、`organization`、`lead`、`opportunity`、`contract`、`campaign`、`employee`）と識別子で表し、先頭が主な相手になる。
 
 ## 見積 - Quotation
 
