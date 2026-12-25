@@ -5,7 +5,7 @@ import { bankAccountOf } from "@open-base/core/external/bank-account/test/bank-a
 const create = (extra: Parameters<typeof bankAccountOf>[0]) =>
   new BankAccountChangeValue(bankAccountOf(extra))
 
-test("番号は、先頭の0を残し、全角、空白、ハイフンの書き方だけをそろえる", () => {
+test("番号は、先頭の0を残し、全角、空白、ハイフン、見えない文字の書き方だけをそろえる", () => {
   const plain = bankAccountOf()
   expect(create(plain)).toMatchObject({ bank_code: "0000", branch_code: "001", number: "0012345" })
   expect(
@@ -16,6 +16,10 @@ test("番号は、先頭の0を残し、全角、空白、ハイフンの書き�
       number: "００1-2 345",
     }).equals(create(plain)),
   ).toBe(true)
+  // 全角の入力や書類からの写しで、ハイフンの代わりに入る記号と、見えない文字。
+  for (const mark of ["\u2010", "\u2013", "\u2212", "\u2500", "\u30fc", "\u200b", "\u200e"]) {
+    expect(create({ number: `001${mark}2345` }).number).toBe("0012345")
+  }
 })
 
 test("国外の口座は、BIC かその国の銀行の番号と、IBAN か口座番号で受ける", () => {

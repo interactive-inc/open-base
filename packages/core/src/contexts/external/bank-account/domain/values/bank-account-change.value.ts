@@ -90,10 +90,13 @@ export class BankAccountChangeValue {
   }
 
   /**
-   * 番号の書き方をそろえる。全角を半角に、小文字を大文字にし、区切りの空白とハイフンを除く。書き方が違っても、同じ口座を
-   * 二度登録したことに気づける。先頭の0は残る。
+   * 番号の書き方をそろえる。全角を半角に、小文字を大文字にし、区切りの空白とハイフン、ハイフンの代わりに打たれるマイナス、
+   * 罫線、長音と、写したときに紛れる見えない文字を除く。書き方が違っても、同じ口座を二度登録したことに気づける。先頭の0は残る。
    */
   static plainCode(this: void, value: string) {
-    return value.normalize("NFKC").toUpperCase().replaceAll(/[\s-]/gu, "")
+    return value
+      .normalize("NFKC")
+      .toUpperCase()
+      .replaceAll(/[\s\p{Pd}\u2212\u2500\u30fc\p{Cf}]/gu, "")
   }
 }
