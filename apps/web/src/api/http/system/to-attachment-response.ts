@@ -6,6 +6,32 @@ import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/v
 import type { AttachmentRangeValue } from "@open-base/core/system/attachment/domain/values/attachment-range.value"
 
 /**
+ * 本体を応答へ渡す。途中で失敗したら、応答も途中で切る。
+ *
+ * `pipeTo` の先に自作の `WritableStream` を挟まない。受け取る側が途中でやめるたびに、渡しかけの列が片付かずに残る。
+ */
+async function send(
+  content: ReadableStream<AttachmentBytes>,
+  response: WritableStream<AttachmentBytes>,
+): Promise<void> {
+  const writer = response.getWriter()
+
+  try {
+    for await (const chunk of content) {
+      await writer.write(chunk)
+      // 返し終えた列は、ごみ集めを待たずに手放す。待つと、数十MBがたまるまで片付かない。
+      chunk.buffer.transfer(0)
+    }
+
+    await writer.close()
+  } catch (cause) {
+    writer.abort(cause).catch(() => undefined)
+
+    throw cause
+  }
+}
+
+/**
  * 添付の本体を流して返す応答。HTMLやSVGも預かるので、どの種類も開いた画面の中で動かさず、ファイルとして保存させる。
  * 申告された元の種類は `x-attachment-content-type` で渡す。業務の記録に種類が無い添付も、受け取った側が見分けられる。
  *
@@ -21,19 +47,8 @@ export function toAttachmentResponse(
   }>,
 ): Response {
   const body = new FixedLengthStream(props.range.length)
-  const writer = body.writable.getWriter()
 
-  const sending = new WritableStream<AttachmentBytes>({
-    async write(chunk) {
-      await writer.write(chunk)
-      // 返し終えた列は、ごみ集めを待たずに手放す。待つと、数十MBがたまるまで片付かない。
-      chunk.buffer.transfer(0)
-    },
-    close: () => writer.close(),
-    abort: (cause) => writer.abort(cause),
-  })
-
-  props.content.pipeTo(sending).catch((cause: unknown) => {
+  send(props.content, body.writable).catch((cause: unknown) => {
     // 受け取る側が途中でやめた時は、本体の失敗ではないので記録しない。
     if (cause instanceof SystemAttachmentError) {
       console.error(
