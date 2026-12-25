@@ -12,12 +12,15 @@ import { fetchRemoteD1Rows } from "./fetch-remote-d1-rows"
 const ATTACHMENT_ID = /^[0-9A-Za-z-]{1,128}$/
 const DESTROYED_ACTION = "system.attachment.key.destroyed"
 
+/** 再適用の一文に並べる添付の数。D1の一文は100KBまでなので、識別子が128文字でも収まる数に分ける。 */
+const IDS_PER_STATEMENT = 500
+
 const zLedgerEntry = z.strictObject({
   eventId: z.string().min(1).max(256),
   requestId: z.uuid(),
   occurredAt: z.iso.datetime(),
   erasedAt: z.iso.datetime(),
-  attachmentIds: z.array(z.string().regex(ATTACHMENT_ID)).min(1).max(1000),
+  attachmentIds: z.array(z.string().regex(ATTACHMENT_ID)).min(1),
 })
 
 type ErasureLedgerEntry = z.infer<typeof zLedgerEntry>
@@ -31,7 +34,7 @@ const zAuditRow = z.object({
 
 const zDestroyedAfter = z.object({
   requestId: z.uuid(),
-  attachmentIds: z.array(z.string().regex(ATTACHMENT_ID)).min(1).max(1000),
+  attachmentIds: z.array(z.string().regex(ATTACHMENT_ID)).min(1),
   erasedAt: z.iso.datetime(),
 })
 
@@ -112,17 +115,26 @@ export function buildDestroyedAuditQuery(afterOccurredAtMs: number, limit: numbe
 }
 
 /**
- * 記録済みの破棄を再適用するSQL。包んだDEKが残る行だけを消し、既に消去済みの行は変えない。
- * 保全中の添付はDBのtriggerが拒否し、再適用全体を失敗させる。
+ * 記録済みの破棄を再適用するSQL。包んだDEKが残る行だけを消し、既に消去済みの行は変えないので、途中で止まっても
+ * 初めからやり直せる。保全中の添付はDBのtriggerが拒否し、そこで再適用を止める。
  */
-export function buildReapplyStatement(entry: ErasureLedgerEntry): string | Error {
+export function buildReapplyStatements(entry: ErasureLedgerEntry): ReadonlyArray<string> | Error {
   const parsed = zLedgerEntry.safeParse(entry)
   if (!parsed.success) {
     return new Error("ledger entry is invalid")
   }
   const erasedAt = Date.parse(parsed.data.erasedAt)
-  const ids = parsed.data.attachmentIds.map((id) => `'${id}'`).join(", ")
-  return `UPDATE system_attachments SET status = 'erased', wrapped_dek = NULL, wrapped_dek_iv = NULL, erased_at = coalesce(erased_at, ${erasedAt}) WHERE id IN (${ids}) AND wrapped_dek IS NOT NULL RETURNING id`
+  const statements: string[] = []
+  for (let start = 0; start < parsed.data.attachmentIds.length; start += IDS_PER_STATEMENT) {
+    const ids = parsed.data.attachmentIds
+      .slice(start, start + IDS_PER_STATEMENT)
+      .map((id) => `'${id}'`)
+      .join(", ")
+    statements.push(
+      `UPDATE system_attachments SET status = 'erased', wrapped_dek = NULL, wrapped_dek_iv = NULL, erased_at = coalesce(erased_at, ${erasedAt}) WHERE id IN (${ids}) AND wrapped_dek IS NOT NULL RETURNING id`,
+    )
+  }
+  return statements
 }
 
 type Query = (query: string) => Promise<ReadonlyArray<unknown>>
@@ -181,17 +193,19 @@ export async function reapplyErasures(input: {
   }
   const reapplied: string[] = []
   for (const entry of entries) {
-    const statement = buildReapplyStatement(entry)
-    if (statement instanceof Error) {
-      return statement
+    const statements = buildReapplyStatements(entry)
+    if (statements instanceof Error) {
+      return statements
     }
-    const rows = await input.query(statement)
-    for (const row of rows) {
-      const parsed = z.object({ id: z.string() }).safeParse(row)
-      if (!parsed.success) {
-        return new Error("reapply returned an invalid row")
+    for (const statement of statements) {
+      const rows = await input.query(statement)
+      for (const row of rows) {
+        const parsed = z.object({ id: z.string() }).safeParse(row)
+        if (!parsed.success) {
+          return new Error("reapply returned an invalid row")
+        }
+        reapplied.push(parsed.data.id)
       }
-      reapplied.push(parsed.data.id)
     }
   }
   return reapplied

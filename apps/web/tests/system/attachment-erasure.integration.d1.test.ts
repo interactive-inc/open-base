@@ -23,6 +23,7 @@ import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachme
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
+import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 // 読取資格は実時刻でも有効期間を確かめるため、実時刻を使う。
@@ -461,6 +462,47 @@ describe("添付DEKの破棄", () => {
     expect((await c.row(first)).status).toBe("erased")
     expect((await c.row(second)).status).toBe("erased")
     expect((await c.row(held)).wrappedDek).not.toBeNull()
+  })
+
+  test("1,000件を超える添付も一つの案件で消し、再送しても監査は一つだけ残す", async () => {
+    const c = await createFixture()
+    const owned = await insertPendingAttachments(c.context.env.DB, {
+      count: 2_000,
+      ownerAccountId: subjectAccountId,
+      at: now,
+    })
+    const { prepared, started } = await c.start(officerAccountId, {
+      kind: "account",
+      accountId: subjectAccountId,
+    })
+    expect(prepared.body.targetAttachmentIds).toEqual(owned.map((item) => item.attachment_id))
+    await c.decide(started.number, "approve")
+
+    expect(await c.execute(officerAccountId, started.number)).toMatchObject({ kind: "destroyed" })
+    expect(await c.execute(officerAccountId, started.number)).toMatchObject({ kind: "replayed" })
+    expect(
+      await c.context.env.DB.prepare(
+        "SELECT count(*) AS erased FROM system_attachments WHERE status = 'erased' AND wrapped_dek IS NULL",
+      ).first("erased"),
+    ).toBe(owned.length)
+    expect(
+      (await c.audits()).filter((audit) => audit.action === "system.attachment.key.destroyed"),
+    ).toHaveLength(1)
+  })
+
+  test("監査に残せないほど多い添付の申請は、大きさを理由に断り、何も残さない", async () => {
+    const c = await createFixture()
+    await insertPendingAttachments(c.context.env.DB, {
+      count: 7_000,
+      ownerAccountId: subjectAccountId,
+      at: now,
+    })
+    expect(
+      await c
+        .request(officerAccountId, { kind: "account", accountId: subjectAccountId })
+        .catch((cause: unknown) => cause),
+    ).toMatchObject({ code: "audit_too_large" })
+    expect(await c.audits()).toEqual([])
   })
 
   test("保全中の添付だけを指す申請と、承認後に保全された添付の破棄を拒否する", async () => {

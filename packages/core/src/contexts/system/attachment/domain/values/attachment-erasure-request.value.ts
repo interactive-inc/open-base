@@ -9,7 +9,6 @@ const scopeSchema = z.discriminatedUnion("kind", [
 
 const attachmentIdsSchema = z
   .array(z.string().min(1).max(64))
-  .max(1000)
   .refine(
     (ids) => ids.every((id, index) => index === 0 || (ids[index - 1] ?? "") < id),
     "attachment ids must be sorted and unique",

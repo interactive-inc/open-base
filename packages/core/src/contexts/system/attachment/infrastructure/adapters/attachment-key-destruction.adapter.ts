@@ -47,13 +47,8 @@ export class AttachmentKeyDestructionAdapter {
                 CASE WHEN ${preservedCondition(at.getTime())} THEN 1 ELSE 0 END AS preserved
          FROM system_attachments attachment
          WHERE ${target}
-         ORDER BY attachment.id
-         LIMIT 1001`,
+         ORDER BY attachment.id`,
       ).all<TargetRow>()
-
-      if (rows.results.length > 1000) {
-        return new Error("too many attachments for one erasure")
-      }
 
       return {
         erasable: rows.results
