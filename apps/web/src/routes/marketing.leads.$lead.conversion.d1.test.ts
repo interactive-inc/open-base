@@ -476,12 +476,14 @@ test("今ある相手を選ぶと、その記録を直さずに使い、連絡�
 
   const id = await open(fullLead({ fax: null, address: null }))
   const pointing = await open(leadOf({ organization_id: organization.id }))
+  const individual = await open(leadOf({ company_name: null, person_name: "Alex Example" }))
   const before = await counts()
   for (const [target, chosen, error] of [
     [id, { organization_id: crypto.randomUUID() }, "lead_organization_unavailable"],
     [id, { person_id: crypto.randomUUID() }, "lead_person_unavailable"],
-    // 今ある組織には法人番号を書かないので、渡されたら捨てずに断る。
-    [pointing, { corporate_number: "9999999999990" }, "lead_organization_known"],
+    // 新しく作る組織が無ければ、法人番号を捨てずに断る。
+    [pointing, { corporate_number: "9999999999990" }, "lead_corporate_number_unexpected"],
+    [individual, { corporate_number: "9999999999990" }, "lead_corporate_number_unexpected"],
   ] as const) {
     expect(await convert(target, { ...alone, ...chosen })).toMatchObject({
       status: 409,
@@ -502,7 +504,7 @@ test("今ある相手を選ぶと、その記録を直さずに使い、連絡�
     },
   })
   // 取り消した番号は新しい連絡先にし、もうある番号には拒否を足し、もう拒否を持つアドレスには何も足さない。
-  expect(await counts()).toEqual({ ...before, contact: (before.contact ?? 0) + 2, lead: 3 })
+  expect(await counts()).toEqual({ ...before, contact: (before.contact ?? 0) + 2, lead: 4 })
   expect((await versions("contact")).slice(-2)).toMatchObject([
     {
       id: phone.id,
@@ -668,6 +670,50 @@ test("二人が同時に始めても、どの保存の間に割り込まれて�
   const answers = await Promise.all([convert(id, conversion), convert(id, conversion)])
   expect(answers.map((answer) => answer.status).toSorted()).toEqual([200, 409])
   await expectSingles()
+})
+
+test("途中で止まった後か、終わった後に内容を変えて送ると、変えた内容を捨てずに断る", async () => {
+  const { send, convert, open, versions, counts, opportunityOf, call, db } = await setup()
+  const opportunity = opportunityOf(await registerOpportunityStage(call))
+  const conversion = { ...alone, corporate_number: "9999999999990", opportunity }
+  const changed = [
+    [
+      { ...conversion, opportunity: { ...opportunity, amount_yen: 1 } },
+      "lead_opportunity_recorded",
+    ],
+    [{ ...conversion, corporate_number: "9999999999999" }, "organization_ambiguous"],
+  ] as const
+  const id = await open(fullLead())
+  const key = crypto.randomUUID()
+  // 商談まで作り、リードを閉じる直前で止まる。
+  const stopped = interruptWritesFrom(db, 10, () => {
+    throw new Error("stopped")
+  })
+  expect(await convert(id, conversion, { key })).toMatchObject({ status: 500 })
+  stopped.mockRestore()
+  const made = await counts()
+  expect(made).toMatchObject({ opportunity: 1, lead: 1 })
+
+  for (const [another, error] of changed) {
+    expect(await convert(id, another, { key })).toMatchObject({ status: 409, body: { error } })
+  }
+  expect(await counts()).toEqual(made)
+
+  const started = await convert(id, conversion, { key })
+  expect(started).toMatchObject({ status: 200 })
+  for (const [another] of changed) {
+    expect(await convert(id, another, { key })).toMatchObject({
+      status: 409,
+      body: { error: "idempotency_key_reused" },
+    })
+  }
+
+  // 後で商談を直しても、始めたときの内容と比べて、同じ要求の再送だと分かる。
+  const [opened] = await versions("opportunity")
+  const corrected = { ...opened, expected_revision: 1, amount_yen: 1 }
+  expect(await send("commerce/opportunities", corrected)).toMatchObject({ status: 200 })
+  expect(await convert(id, conversion, { key })).toEqual(started)
+  expect(await counts()).toEqual({ ...made, opportunity: 2, lead: 2 })
 })
 
 test("始める途中で別の人がリードを直したら断り、読み直して始めれば、できた記録を使って終わる", async () => {

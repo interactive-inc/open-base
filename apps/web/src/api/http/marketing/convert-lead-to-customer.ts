@@ -5,7 +5,8 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import type { leadConversionSchema } from "@/api/http/marketing/lead-conversion-input"
 import { LeadConversionPlan } from "@/api/http/marketing/lead-conversion-plan"
 import { toHttpException } from "@/lib/to-http-exception"
-import { AreKnownOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/are-known-opportunities"
+import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
+import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { ReadCounterpartyOfSubject } from "@open-base/core/external/counterparty/interface/queries/read-counterparty-of-subject"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
@@ -46,7 +47,10 @@ export async function convertLeadToCustomer(c: HonoContext<HonoEnv>, props: Prop
     throw toHttpException(new NotFoundError("lead_not_found"))
   }
 
-  const organizationId = props.conversion.organization_id ?? lead.version.organization_id
+  // 法人番号は新しく作る組織にだけ書く。渡されたらリードの指す組織を使わず、再送でも番号の違いを見分ける。
+  const organizationId =
+    props.conversion.organization_id ??
+    (props.conversion.corporate_number === null ? lead.version.organization_id : null)
   const personId = props.conversion.person_id ?? lead.version.person_id
   const hasOrganization = (organizationId ?? lead.version.company_name) !== null
   const hasPerson = (personId ?? lead.version.person_name) !== null
@@ -71,12 +75,14 @@ export async function convertLeadToCustomer(c: HonoContext<HonoEnv>, props: Prop
     type: "organization",
     chosenId: organizationId,
     name: lead.version.company_name,
+    corporateNumber: props.conversion.corporate_number,
   })
   const person = await readParty(new PersonRepository(context), {
     ...props,
     type: "person",
     chosenId: personId,
     name: lead.version.person_name,
+    corporateNumber: null,
   })
   const subject = organization ?? person
 
@@ -93,9 +99,11 @@ export async function convertLeadToCustomer(c: HonoContext<HonoEnv>, props: Prop
   const opportunity =
     props.conversion.opportunity &&
     (await readOpportunity(context, {
+      opportunity: props.conversion.opportunity,
       leadId: props.id,
       leadRevision: props.conversion.expected_revision,
       counterpartyId: counterparty.id,
+      personId: person?.id ?? null,
     }))
 
   const answer = {
@@ -104,14 +112,14 @@ export async function convertLeadToCustomer(c: HonoContext<HonoEnv>, props: Prop
     organization_id: organization?.id ?? null,
     person_id: person?.id ?? null,
     counterparty_id: counterparty.id,
-    opportunity_id: opportunity?.id ?? null,
+    opportunity_id: opportunity?.requested.id ?? null,
   }
 
   if (loaded.replay) {
     const isSame =
       loaded.replay.isConversionOf({ ...props.conversion, ...answer }) &&
       counterparty.isRecorded &&
-      opportunity?.isRecorded !== false
+      (opportunity === null || opportunity.recorded?.isRecordOf(opportunity.requested))
 
     if (!isSame) {
       throw toHttpException(new ConflictError("idempotency_key_reused"))
@@ -172,8 +180,9 @@ export async function convertLeadToCustomer(c: HonoContext<HonoEnv>, props: Prop
 }
 
 /**
- * 相手の組織か人物。選んだものか、リードが指すものがあれば、記録されていることを確かめる。どちらも無ければ、リードと名前から
- * 決めた識別子のものにする。名前を含めるのは、名前を直して始め直したときに、前の相手の記録を使わないため。
+ * 相手の組織か人物。選んだものか、リードが指すものがあれば、記録されていることを確かめる。どちらも無ければ、リードと名前と
+ * 法人番号から決めた識別子のものにする。名前と法人番号を含めるのは、どちらかを直して始め直したときに、前の相手の記録を
+ * 使わないため。
  */
 async function readParty<Type extends "organization" | "person">(
   repository: OrganizationRepository | PersonRepository,
@@ -183,11 +192,14 @@ async function readParty<Type extends "organization" | "person">(
     type: Type
     chosenId: string | null
     name: string | null
+    corporateNumber: string | null
   }>,
 ) {
   const id =
     props.chosenId ??
-    (props.name === null ? null : await toDerivedUuid([props.type, props.id, props.name]))
+    (props.name === null
+      ? null
+      : await toDerivedUuid([props.type, props.id, props.name, props.corporateNumber ?? ""]))
 
   if (id === null) {
     return null
@@ -204,24 +216,35 @@ async function readParty<Type extends "organization" | "person">(
 }
 
 /**
- * 一緒に始める商談。識別子の元に、前に取引を始めていた最後の版を含める。取り消した後にもう一度始めたときに、前の商談を返さず、
- * 頼まれた商談を新しく作るため。今の版は含めない。途中で断られた後に、直されたリードを読み直して始めたときに、もうできた商談を
- * 使うため。
+ * 一緒に始める商談。頼まれた内容（`requested`）と、もう記録されていれば、その最初の版（`recorded`）。後で直された商談でも、
+ * 頼まれた内容で作ったものかを比べられる。
+ *
+ * 識別子の元に、前に取引を始めていた最後の版を含める。取り消した後にもう一度始めたときに、前の商談を返さず、頼まれた商談を
+ * 新しく作るため。今の版は含めない。途中で断られた後に、直されたリードを読み直して始めたときに、もうできた商談を使うため。
  */
 async function readOpportunity(
   context: Context,
-  props: Readonly<{ leadId: string; leadRevision: number; counterpartyId: string }>,
+  props: Readonly<{
+    opportunity: NonNullable<Props["conversion"]["opportunity"]>
+    leadId: string
+    leadRevision: number
+    counterpartyId: string
+    personId: string | null
+  }>,
 ) {
   const converted = await new ReadLastConvertedRevision(context).execute({
     id: props.leadId,
     revision: props.leadRevision,
   })
-  const id = await toDerivedUuid([
-    "opportunity",
-    props.leadId,
-    String(converted),
-    props.counterpartyId,
-  ])
 
-  return { id, isRecorded: await new AreKnownOpportunities(context).execute({ ids: [id] }) }
+  const requested = new OpportunityChangeValue({
+    ...props.opportunity,
+    id: await toDerivedUuid(["opportunity", props.leadId, String(converted), props.counterpartyId]),
+    expected_revision: 0,
+    customer_id: props.counterpartyId,
+    stakeholders: props.personId === null ? [] : [{ person_id: props.personId, role: null }],
+    lead_id: props.leadId,
+  })
+
+  return { requested, recorded: await new OpportunityRepository(context).first(requested.id) }
 }

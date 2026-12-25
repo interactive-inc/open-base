@@ -72,9 +72,18 @@ export class OpportunityRepository {
     })
 
     return {
-      replay: loaded.replay ? this.restore(loaded.replay.snapshot_json) : null,
-      latest: loaded.current ? this.restore(loaded.current.snapshot_json) : null,
+      replay: loaded.replay ? this.restore(JSON.parse(loaded.replay.snapshot_json)) : null,
+      latest: loaded.current ? this.restore(JSON.parse(loaded.current.snapshot_json)) : null,
     }
+  }
+
+  /** 最初の版。記録が無ければ null。 */
+  first(id: string) {
+    return this.c.var.revisions.snapshot(
+      opportunityCatalogRevisions,
+      { id, revision: 1 },
+      (stored) => this.restore(stored),
+    )
   }
 
   /** 最新の版の番号。記録が無ければ null。 */
@@ -122,9 +131,9 @@ export class OpportunityRepository {
     }
   }
 
-  private restore(json: string) {
+  private restore(stored: unknown) {
     return new OpportunityEntity({
-      version: new OpportunityChangeValue(rowSchema.parse(JSON.parse(json))),
+      version: new OpportunityChangeValue(rowSchema.parse(stored)),
     })
   }
 }

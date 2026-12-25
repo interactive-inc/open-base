@@ -9,10 +9,9 @@ import { toDerivedUuid } from "@open-base/core/lib/crypto/to-derived-uuid"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RecordOpportunity } from "@open-base/core/commerce/opportunity/application/record-opportunity"
 import { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
-import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
+import type { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
 import { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
-import { AreKnownOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/are-known-opportunities"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { RecordAffiliation } from "@open-base/core/external/affiliation/application/record-affiliation"
@@ -63,7 +62,11 @@ type Props = Readonly<{
   /** 取引先の主体にする、組織か人物。 */
   subject: Party
   counterparty: Readonly<{ id: string; isRecorded: boolean }>
-  opportunity: Readonly<{ id: string; isRecorded: boolean }> | null
+  /** 頼まれた商談と、もう記録されていれば、その最初の版。 */
+  opportunity: Readonly<{
+    requested: OpportunityChangeValue
+    recorded: OpportunityEntity | null
+  }> | null
   /** 会社の今日。 */
   today: CalendarDate
 }>
@@ -106,12 +109,12 @@ export class LeadConversionPlan {
   }
 
   private async organization(): Promise<PlannedRecord | null> {
-    // 今ある組織には書かない法人番号を、黙って捨てない。
+    // 新しく作る組織が無ければ、渡された法人番号を黙って捨てない。
     if (
-      this.props.lead.organization_id !== null &&
-      this.props.conversion.corporate_number !== null
+      this.props.conversion.corporate_number !== null &&
+      (this.props.lead.organization_id !== null || this.props.organization === null)
     ) {
-      throw toHttpException(new ConflictError("lead_organization_known"))
+      throw toHttpException(new ConflictError("lead_corporate_number_unexpected"))
     }
 
     if (this.props.organization === null || this.props.organization.isRecorded) {
@@ -332,47 +335,46 @@ export class LeadConversionPlan {
   }
 
   private async opportunity(): Promise<PlannedRecord | null> {
-    if (
-      this.props.conversion.opportunity === null ||
-      this.props.opportunity === null ||
-      this.props.opportunity.isRecorded
-    ) {
+    if (this.props.opportunity === null) {
       return null
     }
 
-    const command = {
-      ...this.props.conversion.opportunity,
-      id: this.props.opportunity.id,
-      expected_revision: 0,
-      customer_id: this.props.counterparty.id,
-      stakeholders:
-        this.props.person === null ? [] : [{ person_id: this.props.person.id, role: null }],
-      lead_id: this.props.lead.id,
+    const { requested, recorded } = this.props.opportunity
+
+    if (recorded !== null) {
+      // 途中で止まった依頼が作った商談と違う内容を、黙って捨てない。
+      if (!recorded.isRecordOf(requested)) {
+        throw toHttpException(new ConflictError("lead_opportunity_recorded"))
+      }
+
+      return null
     }
 
     const usable = {
       isCustomerActive:
         !this.props.counterparty.isRecorded ||
         (await new IsPartyActive(this.props.context).execute({
-          id: command.customer_id,
+          id: this.props.counterparty.id,
           role: "customer",
           date: this.props.today,
         })),
       isOwnerActive:
-        command.owner_employee_id === null ||
-        (await this.c.var.employees.allActiveOn([command.owner_employee_id], this.props.today)),
+        requested.owner_employee_id === null ||
+        (await this.c.var.employees.allActiveOn([requested.owner_employee_id], this.props.today)),
       isOrganizationUnitActive:
-        command.organization_unit_id === null ||
+        requested.organization_unit_id === null ||
         (await new ReadOrganizationUnits(this.c).isActiveOn(
-          command.organization_unit_id,
+          requested.organization_unit_id,
           this.props.today,
         )),
       isCampaignKnown:
-        command.campaign_id === null ||
-        (await new AreKnownCampaigns(this.props.context).execute({ ids: [command.campaign_id] })),
+        typeof requested.campaign_id !== "string" ||
+        (await new AreKnownCampaigns(this.props.context).execute({ ids: [requested.campaign_id] })),
     }
 
-    const stage = await new OpportunityStageRepository(this.props.context).latest(command.stage_id)
+    const stage = await new OpportunityStageRepository(this.props.context).latest(
+      requested.stage_id,
+    )
 
     const refusal =
       (stage === null && new ConflictError("opportunity_stage_unavailable")) ||
@@ -381,7 +383,7 @@ export class LeadConversionPlan {
       (!usable.isOrganizationUnitActive &&
         new ConflictError("opportunity_organization_unavailable")) ||
       (!usable.isCampaignKnown && new ConflictError("opportunity_campaign_unavailable")) ||
-      (stage && OpportunityEntity.open(new OpportunityChangeValue(command), stage))
+      (stage && OpportunityEntity.open(requested, stage))
 
     if (refusal instanceof ApplicationError) {
       throw toHttpException(refusal)
@@ -395,14 +397,17 @@ export class LeadConversionPlan {
           opportunityRepository: new OpportunityRepository(context),
           opportunityStageRepository: new OpportunityStageRepository(context),
         }).execute({
-          ...command,
+          ...requested,
           ...usable,
           key: this.c.var.uuid(),
           areStakeholdersKnown: true,
           isLeadKnown: true,
         }),
-      isRecorded: () =>
-        new AreKnownOpportunities(this.props.context).execute({ ids: [command.id] }),
+      isRecorded: async () => {
+        const first = await new OpportunityRepository(this.props.context).first(requested.id)
+
+        return first?.isRecordOf(requested) ?? false
+      },
     }
   }
 

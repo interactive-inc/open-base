@@ -13,7 +13,7 @@ export const leadConversionSchema = z
     expected_revision: z.number().int().min(1).max(2147483646),
     /** 相手の組織。null なら、リードが指す組織を使い、それも無ければ会社名から新しく作る。 */
     organization_id: id.nullable(),
-    /** 新しく作る組織の法人番号。今ある組織には書かないので、リードが組織を指していれば断る。 */
+    /** 新しく作る組織の法人番号。今ある組織には書かないので、リードが組織を指しているか、会社名が無ければ断る。 */
     corporate_number: z
       .string()
       .refine(OrganizationChangeValue.isCorporateNumber, "invalid corporate number")
