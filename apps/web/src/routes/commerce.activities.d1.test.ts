@@ -203,6 +203,49 @@ test("活動の権限が無い人には、一覧も記録も削除も断る", as
   expect((await call(path, undefined, undefined, "person")).status).toBe(404)
 })
 
+test("活動が指す人物、組織、商談は、活動を消すか付け替えるまで消せない", async () => {
+  const api = await employedApiFixture("/", features, [
+    "activity:read",
+    "activity:write",
+    "person:read",
+    "person:write",
+    "organization:read",
+    "organization:write",
+    "opportunity:read",
+    "opportunity:write",
+  ])
+  const { call } = api
+  const opportunity = { type: "opportunity", id: crypto.randomUUID() } as const
+  await call("commerce/opportunities", {
+    id: opportunity.id,
+    expected_revision: 0,
+    name: "Example",
+    customer_id: null,
+    stage: "lead",
+    expected_close_on: null,
+  })
+  const targets = [
+    { reference: await registerPerson(api), root: "external/people" },
+    { reference: await registerOrganization(api), root: "external/organizations" },
+    { reference: opportunity, root: "commerce/opportunities" },
+  ]
+  const activity = activityOf({ references: targets.map((target) => target.reference) })
+  expect((await call(path, activity)).status).toBe(200)
+  for (const { reference, root } of targets) {
+    expect(await deleteRecord(call, `${root}/${reference.id}`, 1)).toMatchObject({
+      status: 409,
+      error: `${reference.type}_referenced`,
+    })
+  }
+  const kept = { ...activity, expected_revision: 1, references: [opportunity] }
+  expect((await call(path, kept)).status).toBe(200)
+  for (const { reference, root } of targets.slice(0, 2)) {
+    expect((await deleteRecord(call, `${root}/${reference.id}`, 1)).status).toBe(200)
+  }
+  expect((await deleteRecord(call, `${path}/${activity.id}`, 2)).status).toBe(200)
+  expect((await deleteRecord(call, `commerce/opportunities/${opportunity.id}`, 1)).status).toBe(200)
+})
+
 test("一覧は知らない種類の記録と、範囲を決めない文字の検索を断る", async () => {
   const { call } = await employedApiFixture("/", features, ["activity:read"])
   const status = async (query: string) => (await call(`${path}?${query}`)).status

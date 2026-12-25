@@ -12,6 +12,7 @@
   - 直した履歴は残らない（`.docs/decisions/030-keep-only-the-current-row.md`）。一覧の `history` はなくなり、削除の応答から `deleted_revisions` がなくなる。
   - 一覧は、指す記録（`reference=person:<ID>` の形で繰り返せる）、担当、状態、種類、結果、期間で絞れる。文字の検索には、記録、担当、1年までの期間のどれかが要る。
   - `activity` は `opportunity` を有効にしなくても使え、`opportunity:read` を求めない。活動が指す種類ごとに、その台帳の参照権限が要る。
+  - 活動が指す社外の人物と組織も、活動を消すか付け替えるまで消せない（`person_referenced`、`organization_referenced`）。
   - このmigrationは、活動の最新の内容と商談への結び付き、作った人と最後に直した人を新しい表へ移し、`activity_catalog_revisions` を消す。前の版と理由は残らない。要るなら、当てる前に書き出す。活動の日には、前の `occurred_at` に書かれた日付を使う。当ててから新しい版を配備するまで、前の版では活動の読み書きと商談の削除が失敗する。続けて配備する。
 - 互換性のない変更。人事発令、雇用、所属、責任、部署を、会社の台帳だけで計算するようにした（`.docs/decisions/029-compute-personnel-actions-from-the-ledger.md`）。同じ事実を二重に持っていた期間の表、台帳と結び付ける表、一度きりの移行の表など28の表と、そのtriggerを消す。会社の台帳の表だけを写す利用側は、ほかの会社の表を写さずに済む。
   - 更新の前に `0090_company_one_time_records.sql` と `0091_company_ledger_only.sql` を当て、すぐ配備する。前の版のWorkerは消した表を読むので、当ててから配備が終わるまで会社の操作は失敗する。前の版には戻せないので、先にデータベースの写しを取る。
