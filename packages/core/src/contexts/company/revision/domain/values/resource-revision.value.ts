@@ -69,8 +69,29 @@ export class ResourceRevisionValue {
     Object.freeze(this)
   }
 
+  /** これから書く版。決まりの値だけを受け付ける。 */
   static create(
     props: CompanyResourceDraft,
+  ): ResourceRevisionValue | CompanyResourceValidationError {
+    return ResourceRevisionValue.validate(props, (candidate) =>
+      CompanyResourceAttributesValue.create(candidate),
+    )
+  }
+
+  /** 保存済みの版。取り込んだ古い記録が一つあるだけで一覧の全体が読めなくならないよう、決まりの外の雇用形態も受け付ける。 */
+  static restore(
+    props: CompanyResourceDraft,
+  ): ResourceRevisionValue | CompanyResourceValidationError {
+    return ResourceRevisionValue.validate(props, (candidate) =>
+      CompanyResourceAttributesValue.restore(candidate),
+    )
+  }
+
+  private static validate(
+    props: CompanyResourceDraft,
+    read: (
+      candidate: Parameters<(typeof CompanyResourceAttributesValue)["create"]>[0],
+    ) => CompanyResourceAttributesValue | CompanyResourceValidationError,
   ): ResourceRevisionValue | CompanyResourceValidationError {
     if (
       !ResourceRevisionValue.isType(props.type) ||
@@ -102,10 +123,7 @@ export class ResourceRevisionValue {
       return new CompanyResourceValidationError("invalid_period")
     }
 
-    const attributes = CompanyResourceAttributesValue.create({
-      type: props.type,
-      fields: props.attributes,
-    })
+    const attributes = read({ type: props.type, fields: props.attributes })
 
     if (attributes instanceof CompanyResourceValidationError) {
       return attributes

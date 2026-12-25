@@ -67,6 +67,24 @@ describe("版付き雇用と業務の期間履歴", () => {
     expect(old.attributes.status).toBe("RETIRED")
   })
 
+  test("取り込んだ古い版の雇用形態が決まりの外でも、決まりの値を書いた次の版で直せる", () => {
+    const imported = ResourceRevisionValue.restore({
+      ...resource(1, "2026-01-01").toProps(),
+      attributes: {
+        employeeId: "b4b9edaa-1e08-46d5-b0bc-1798cc369fd1",
+        employmentType: "UNKNOWN",
+        status: "ACTIVE",
+      },
+    })
+    if (imported instanceof Error) {
+      throw imported
+    }
+    expect(CompanyEmploymentResourceTimelineValue.create([imported])).toBeInstanceOf(Error)
+    expect(
+      CompanyEmploymentResourceTimelineValue.create([imported, resource(2, "2026-02-01")]),
+    ).toMatchObject({ revision: 2, employmentType: "FULL_TIME" })
+  })
+
   test("入社日の遡及訂正は隣接する同じ在籍状態を一つの期間として参照する", () => {
     expect(
       CompanyEmploymentResourceTimelineValue.create([

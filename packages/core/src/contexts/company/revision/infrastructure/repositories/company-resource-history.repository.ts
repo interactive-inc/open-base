@@ -92,7 +92,7 @@ export class CompanyResourceHistoryRepository {
           return new Error("Invalid Company resource attributes")
         }
 
-        const resource = ResourceRevisionValue.create({
+        const resource = ResourceRevisionValue.restore({
           organizationId: query.organizationId,
           type: change.resource_type,
           id: change.resource_id,

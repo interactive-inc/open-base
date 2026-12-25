@@ -44,6 +44,26 @@ test("契約区分・実在日・終了境界・閉じた属性契約を検査�
   }
 })
 
+test("取り込んだ古い版は決まりの外の雇用形態でも読み、書くときは断る", () => {
+  const imported = {
+    type: "employment" as const,
+    fields: { ...employment, employmentType: "UNKNOWN" },
+  }
+
+  expect(CompanyResourceAttributesValue.create(imported)).toMatchObject({
+    code: "invalid_resource",
+  })
+  expect(CompanyResourceAttributesValue.restore(imported)).toMatchObject({
+    fields: { employmentType: "UNKNOWN" },
+  })
+  expect(
+    CompanyResourceAttributesValue.restore({
+      type: "employment",
+      fields: { ...employment, status: "UNKNOWN" },
+    }),
+  ).toMatchObject({ code: "invalid_resource" })
+})
+
 for (const character of ["\n", "\t", "\u007f"]) {
   test(`保存するプロフィールは読み出しと同じ制御文字を拒否する（${JSON.stringify(character)}）`, () => {
     expect(

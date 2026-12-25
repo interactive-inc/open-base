@@ -11,6 +11,8 @@ type CompanyJsonObject = { readonly [key: string]: CompanyJson }
 
 type Props = Readonly<{ type: ResourceRevisionValue["type"]; fields: CompanyJsonObject }>
 
+type Candidate = Readonly<{ type: ResourceRevisionValue["type"]; fields: unknown }>
+
 const identifier = z.string().regex(/^\S{1,255}$/)
 
 const text = z.string().trim().min(1).max(2_000)
@@ -295,6 +297,12 @@ const schemas = {
   officer: z.custom((value) => CompanyOfficerAttributesValue.read(value) !== null),
 } satisfies Readonly<Record<ResourceRevisionValue["type"], z.ZodType>>
 
+/** 保存済みの版を読む形。取り込んだ古い記録は決まりの外の雇用形態を持つことがあるので、読むときだけ値を問わない。 */
+const storedSchemas = {
+  ...schemas,
+  employment: schemas.employment.extend({ employmentType: code }),
+}
+
 /** 資源の種別ごとに決めた項目だけを持つ、版の属性。保存した後に書き換えられないよう、入れ子まで凍結する。 */
 export class CompanyResourceAttributesValue {
   readonly type
@@ -306,8 +314,21 @@ export class CompanyResourceAttributesValue {
     Object.freeze(this)
   }
 
-  static create(
-    props: Readonly<{ type: ResourceRevisionValue["type"]; fields: unknown }>,
+  /** これから書く版の属性。決まりの値だけを受け付ける。 */
+  static create(props: Candidate): CompanyResourceAttributesValue | CompanyResourceValidationError {
+    return CompanyResourceAttributesValue.validate(props, schemas)
+  }
+
+  /** 保存済みの版の属性。取り込んだ古い記録の、決まりの外の雇用形態も受け付ける。 */
+  static restore(
+    props: Candidate,
+  ): CompanyResourceAttributesValue | CompanyResourceValidationError {
+    return CompanyResourceAttributesValue.validate(props, storedSchemas)
+  }
+
+  private static validate(
+    props: Candidate,
+    accepted: Readonly<Record<ResourceRevisionValue["type"], z.ZodType>>,
   ): CompanyResourceAttributesValue | CompanyResourceValidationError {
     if (
       !CompanyResourceAttributesValue.isJson(props.fields) ||
@@ -316,7 +337,7 @@ export class CompanyResourceAttributesValue {
       return new CompanyResourceValidationError("invalid_attributes")
     }
 
-    if (!schemas[props.type].safeParse(props.fields).success) {
+    if (!accepted[props.type].safeParse(props.fields).success) {
       return new CompanyResourceValidationError("invalid_resource")
     }
 

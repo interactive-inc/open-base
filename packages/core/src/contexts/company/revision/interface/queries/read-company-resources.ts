@@ -480,7 +480,7 @@ export class ReadCompanyResources {
       return new Error("Invalid Company attributes")
     }
 
-    return ResourceRevisionValue.create({
+    return ResourceRevisionValue.restore({
       organizationId: row.organization_id,
       type: row.resource_type,
       id: row.resource_id,

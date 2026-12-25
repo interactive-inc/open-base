@@ -56,7 +56,7 @@ export class CompanyResourceEffectiveHistoryValue {
     const resources: ResourceRevisionValue[] = []
 
     for (const resource of effective.versions) {
-      const entity = ResourceRevisionValue.create(resource)
+      const entity = ResourceRevisionValue.restore(resource)
 
       if (entity instanceof Error) {
         return entity
@@ -77,7 +77,7 @@ export class CompanyResourceEffectiveHistoryValue {
         return new CompanyResourceValidationError("invalid_resource")
       }
 
-      const envelope = ResourceRevisionValue.create({
+      const envelope = ResourceRevisionValue.restore({
         ...resource,
         attributes: replacement.attributes,
       })

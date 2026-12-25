@@ -48,6 +48,7 @@ export class CompanyEmploymentResourceTimelineValue {
     }
 
     const employeeId = first.attributes["employeeId"]
+    // 決まりの値を求めるのは最も新しい版だけにする。取り込んだ古い版が決まりの外でも、次の版で直せる。
     const employmentType = revisions.at(-1)?.attributes["employmentType"]
 
     if (typeof employeeId !== "string" || !EmploymentTypeValue.isType(employmentType)) {
@@ -61,8 +62,7 @@ export class CompanyEmploymentResourceTimelineValue {
         resource.type !== "employment" ||
         resource.organizationId !== first.organizationId ||
         resource.id !== first.id ||
-        resource.attributes["employeeId"] !== employeeId ||
-        !EmploymentTypeValue.isType(resource.attributes["employmentType"])
+        resource.attributes["employeeId"] !== employeeId
       ) {
         return new CompanyResourceValidationError("invalid_resource")
       }
