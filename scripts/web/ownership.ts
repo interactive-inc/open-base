@@ -185,6 +185,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
   "commerce/target": ["targets"],
   "commerce/contract": ["contracts"],
   "commerce/purchase": ["purchases"],
+  "commerce/signature": ["signatures"],
   "commerce/inventory": ["inventory"],
   "commerce/quotation": ["quotations"],
   "commerce/activity": ["activities"],

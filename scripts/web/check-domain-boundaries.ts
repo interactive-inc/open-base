@@ -99,6 +99,7 @@ const dependencies: Record<string, readonly string[]> = {
   "commerce/contract": ["system/attachment", "external/counterparty"],
   "commerce/activity": [],
   "commerce/purchase": ["system/workflow", "external/counterparty", "commerce/contract"],
+  "commerce/signature": ["system/attachment"],
   "commerce/inventory": ["catalog/offering", "commerce/order", "commerce/purchase"],
   "commerce/target": ["goal/objective", "commerce/opportunity", "commerce/order"],
   "work/project": [

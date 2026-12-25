@@ -402,6 +402,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 取引先と合意しようとしているか、締結した条件、期間、更新、解約を版で持つ記録。変更と更新は新しい版にし、締結した版は変えない。[[features/commerce/contracts|契約]]
 
+## 署名の記録 - SignatureEntity
+
+外の署名の製品か紙で署名する書類の一件。準備、送付、締結、取り消しのどれかの状態と、宛先、送った原本、外の書類の ID、署名した日、返ってきた書類を持つ。送った後は宛先と原本を変えない。署名が有効なことは表さない。`commerce/signature`。[[features/commerce/signatures|署名の記録]]
+
 ## 購買 - Purchase
 
 社内の依頼から、承認、取引先への発注、受領、検収、支払いの記録までを版で持つ記録。発注の明示事項と支払期日の上限は、発注日で選んだ規則の版で当てる。[[features/commerce/purchasing|購買と外注]]

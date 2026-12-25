@@ -38,6 +38,7 @@ import { ORDER_PERMISSION_ENTRIES } from "@open-base/core/commerce/order/permiss
 import { TARGET_PERMISSION_ENTRIES } from "@open-base/core/commerce/target/permissions"
 import { CONTRACT_PERMISSION_ENTRIES } from "@open-base/core/commerce/contract/permissions"
 import { PURCHASE_PERMISSION_ENTRIES } from "@open-base/core/commerce/purchase/permissions"
+import { SIGNATURE_PERMISSION_ENTRIES } from "@open-base/core/commerce/signature/permissions"
 import { TAX_PERMISSION_ENTRIES } from "@open-base/core/accounting/tax/permissions"
 import { JOURNAL_PERMISSION_ENTRIES } from "@open-base/core/accounting/journal/permissions"
 import { BUDGET_PERMISSION_ENTRIES } from "@open-base/core/accounting/budget/permissions"
@@ -120,6 +121,7 @@ export const PERMISSION_CATALOG = [
   ...TARGET_PERMISSION_ENTRIES,
   ...CONTRACT_PERMISSION_ENTRIES,
   ...PURCHASE_PERMISSION_ENTRIES,
+  ...SIGNATURE_PERMISSION_ENTRIES,
   ...TAX_PERMISSION_ENTRIES,
   ...JOURNAL_PERMISSION_ENTRIES,
   ...BUDGET_PERMISSION_ENTRIES,

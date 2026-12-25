@@ -182,6 +182,12 @@ export const operationRiskCatalog = {
   },
   "GET /commerce/quotations": { feature: "quotations", level: "medium" },
   "POST /commerce/quotations": { feature: "quotations", level: "medium" },
+  "GET /commerce/signatures": { feature: "signatures", level: "medium" },
+  "POST /commerce/signatures": { feature: "signatures", level: "medium" },
+  "GET /commerce/signatures/:signature/revisions/:revision/documents/:attachmentId": {
+    feature: "signatures",
+    level: "medium",
+  },
   "GET /commerce/targets": { feature: "sales-targets", level: "low" },
   "POST /commerce/targets": { feature: "sales-targets", level: "low" },
   "DELETE /commerce/targets/:target": { feature: "sales-targets", level: "low" },

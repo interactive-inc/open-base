@@ -39,6 +39,7 @@ import { ORDER_PERMISSION_KEYS } from "@open-base/core/commerce/order/permission
 import { TARGET_PERMISSION_KEYS } from "@open-base/core/commerce/target/permissions"
 import { CONTRACT_PERMISSION_KEYS } from "@open-base/core/commerce/contract/permissions"
 import { PURCHASE_PERMISSION_KEYS } from "@open-base/core/commerce/purchase/permissions"
+import { SIGNATURE_PERMISSION_KEYS } from "@open-base/core/commerce/signature/permissions"
 import { TAX_PERMISSION_KEYS } from "@open-base/core/accounting/tax/permissions"
 import { JOURNAL_PERMISSION_KEYS } from "@open-base/core/accounting/journal/permissions"
 import { BUDGET_PERMISSION_KEYS } from "@open-base/core/accounting/budget/permissions"
@@ -105,6 +106,7 @@ const PERMISSION_KEYS = [
   ...TARGET_PERMISSION_KEYS,
   ...CONTRACT_PERMISSION_KEYS,
   ...PURCHASE_PERMISSION_KEYS,
+  ...SIGNATURE_PERMISSION_KEYS,
   ...TAX_PERMISSION_KEYS,
   ...JOURNAL_PERMISSION_KEYS,
   ...BUDGET_PERMISSION_KEYS,

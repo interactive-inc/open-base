@@ -34,6 +34,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [営業](.docs/features/commerce/sales-pipeline.md)                         | `opportunity`、`quotation`、`order`                | 会社が決める段階と商談、見積、受注と取消                                         |
 | [活動](.docs/features/commerce/activities.md)                             | `activity`                                         | 電話、メール、打合せ、訪問の予定と記録、電話の結果                               |
 | [契約](.docs/features/commerce/contracts.md)                              | `contract`                                         | 契約の版、変更・更新・解約、期限の近い契約、原本                                 |
+| [署名の記録](.docs/features/commerce/signatures.md)                       | `signature`                                        | 書類の宛先と送付、署名した日、返ってきた書類、署名が済んでいるかの真偽           |
 | [購買と外注](.docs/features/commerce/purchasing.md)                       | `purchase`                                         | 依頼と承認、発注の明示事項、受領と検収、支払期日                                 |
 | [営業目標と予測](.docs/features/commerce/sales-targets.md)                | `target`                                           | 期間の目標、見込みと実績の見通し、見込みの写し                                   |
 | [案件と工数](.docs/features/work/client-project.md)                       | `project`                                          | 案件の引き受け、受注明細の分割、時間予実                                         |

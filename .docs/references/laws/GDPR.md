@@ -22,6 +22,7 @@ features:
   - sales-pipeline
   - quotations
   - orders
+  - signatures
   - activities
   - inquiries
   - surveys

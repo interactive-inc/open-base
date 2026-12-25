@@ -15,7 +15,7 @@
   ↑
 商い   commerce     opportunity → quotation → order
   ↑                 contract → purchase、inventory、target
-  ↑                 activity
+  ↑                 activity、signature
 集客   marketing    lead、campaign
   ↑
 土台   external     organization、person → affiliation → contact、counterparty

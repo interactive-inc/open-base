@@ -29,6 +29,7 @@ import { contactCases } from "@/mcp/tests/cases/contact"
 import { bankAccountCases } from "@/mcp/tests/cases/bank-account"
 import { creditLimitCases } from "@/mcp/tests/cases/credit-limit"
 import { screeningCases } from "@/mcp/tests/cases/screening"
+import { signatureCases } from "@/mcp/tests/cases/signature"
 import { leadCases } from "@/mcp/tests/cases/lead"
 import { campaignCases } from "@/mcp/tests/cases/campaign"
 import { inquiryCases } from "@/mcp/tests/cases/inquiry"
@@ -133,6 +134,7 @@ const cases = [
   bankAccountCases,
   creditLimitCases,
   screeningCases,
+  signatureCases,
   leadCases,
   campaignCases,
   inquiryCases,

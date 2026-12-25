@@ -44,6 +44,7 @@ import { registerContactTools } from "@/mcp/tools/contact"
 import { registerBankAccountTools } from "@/mcp/tools/bank-account"
 import { registerCreditLimitTools } from "@/mcp/tools/credit-limit"
 import { registerScreeningTools } from "@/mcp/tools/screening"
+import { registerSignatureTools } from "@/mcp/tools/signature"
 import { registerLeadTools } from "@/mcp/tools/lead"
 import { registerCampaignTools } from "@/mcp/tools/campaign"
 import { registerInquiryTools } from "@/mcp/tools/inquiry"
@@ -94,6 +95,7 @@ const featureTools = [
   ["bank-account", registerBankAccountTools],
   ["credit-limit", registerCreditLimitTools],
   ["screening", registerScreeningTools],
+  ["signature", registerSignatureTools],
   ["lead", registerLeadTools],
   ["campaign", registerCampaignTools],
   ["inquiry", registerInquiryTools],

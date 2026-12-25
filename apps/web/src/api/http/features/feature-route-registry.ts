@@ -32,6 +32,7 @@ export const featureRouteRegistry: Readonly<
     order: ["/commerce/orders"],
     contract: ["/commerce/contracts"],
     purchase: ["/commerce/purchases"],
+    signature: ["/commerce/signatures"],
     inventory: ["/commerce/inventory"],
     target: ["/commerce/targets"],
     project: ["/work/projects"],

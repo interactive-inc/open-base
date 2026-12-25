@@ -61,6 +61,7 @@ export const featureSlugs = [
   "sales-targets",
   "screenings",
   "shareholder-register",
+  "signatures",
   "skills-and-training",
   "surveys",
   "tasks",

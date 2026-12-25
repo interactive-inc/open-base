@@ -28,6 +28,8 @@
 
 ## 他のcontextへの公開
 
+`interface/queries/are-known-contacts` は、連絡先と版の組が全て記録されているかを読む。取り消しと有効期間は見ない。署名の宛先が連絡先の版を指すときに `commerce/signature` の入口が使う。
+
 `interface/queries/is-person-contact` は連絡先がある人物の連絡先であるかを読む。持ち主は最初の版から変えないので、最初の版の持ち主で判断する。問い合わせの相手に人物の連絡先を添えるときに `support/inquiry` が使う。
 
 `interface/queries/is-subject-contact` は連絡先が社外の人物か組織の使える連絡先かを読む。人物は人物の連絡先、組織は組織とその部署の連絡先に限り、所属の連絡先は含めない。指す版が最新で、取り消されておらず、指定の日に有効期間に入ることも確かめる。請求書が送る相手の連絡先を指すときに `accounting/invoice` が使う。

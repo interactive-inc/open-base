@@ -1,0 +1,145 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { SignatureDocumentAdapter } from "@open-base/core/commerce/signature/infrastructure/adapters/signature-document.adapter"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { and, sql } from "drizzle-orm"
+import { signatureRevisions as signatures } from "@open-base/core/database/schema/commerce/signature"
+import { SignatureEntity } from "@open-base/core/commerce/signature/domain/entities/signature.entity"
+import { SignatureChangeValue } from "@open-base/core/commerce/signature/domain/values/signature-change.value"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
+import { z } from "zod"
+
+/** 保存した版のJSONの形。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  name: z.string(),
+  subject: z
+    .strictObject({
+      type: z.enum(["opportunity", "quotation", "contract", "purchase"]),
+      id: z.string(),
+      revision: z.number(),
+    })
+    .nullable(),
+  signers: z.array(
+    z.strictObject({
+      name: z.string(),
+      contact: z.strictObject({ id: z.string(), revision: z.number() }).nullable(),
+      signed_on: z.string().nullable(),
+    }),
+  ),
+  documents: z.array(
+    z.strictObject({
+      role: z.enum(["original", "signed"]),
+      attachment_id: z.string(),
+      sha256: z.string(),
+      file_name: z.string(),
+      content_type: z.string(),
+      byte_size: z.number(),
+    }),
+  ),
+  external_document: z.strictObject({ service: z.string(), id: z.string() }).nullable(),
+  status: z.enum(["prepared", "sent", "completed", "cancelled"]),
+  sent_on: z.string().nullable(),
+  completed_on: z.string().nullable(),
+  reason: z.string(),
+})
+
+const storage = { table: signatures, target: "signature" }
+
+type SignatureQuery = CatalogQuery &
+  Readonly<{
+    status?: z.infer<typeof rowSchema>["status"]
+    subject_id?: string
+    external_document_id?: string
+  }>
+
+export class SignatureRepository {
+  constructor(private readonly c: Context) {}
+
+  /**
+   * 署名の記録の最新の版か、一つの記録のすべての版を返す。検索は、書類の題と宛先の名前を探す。項目の場所は、束縛した値で渡すと
+   * 索引が使われないので、文に直に書く。
+   */
+  list(query: SignatureQuery) {
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+      {
+        ...storage,
+        predicate: (search) =>
+          sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.signers') signer WHERE instr(lower(json_extract(signer.value, '$.name')), lower(${search})) > 0)`,
+        scope: and(
+          query.status === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`,
+          query.subject_id === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.subject.id') = ${query.subject_id}`,
+          query.external_document_id === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.external_document.id') = ${query.external_document_id}`,
+        ),
+      },
+      query,
+    )
+  }
+
+  /** 同じ冪等キーで記録した版と、最新の版を読む。 */
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.load(signatures, { id, key, compare: "latest" })
+
+    return {
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
+    }
+  }
+
+  /** 別の記録が、同じ外の書類を持つか。取り消した記録も数える。 */
+  async isExternalDocumentTaken(signature: SignatureChangeValue) {
+    return (
+      signature.external_document !== null &&
+      (await checkCondition(
+        this.c.env.DB,
+        sql`EXISTS (SELECT 1 FROM ${signatures} WHERE record_id != ${signature.id}
+          AND json_extract(snapshot_json, '$.external_document.id') = ${signature.external_document.id})`,
+      ))
+    )
+  }
+
+  /** 署名の記録の版を足し、足した書類の添付を同時に紐付ける。 */
+  async save(signature: SignatureEntity, key: string) {
+    const links = await new SignatureDocumentAdapter(this.c).prepareLinks(signature.addedDocuments)
+
+    if (links instanceof ApplicationError) {
+      return links
+    }
+
+    return this.c.var.revisions.save(storage, {
+      command: this.toRow(signature),
+      key,
+      references: links,
+    })
+  }
+
+  private toRow(signature: SignatureEntity): z.infer<typeof rowSchema> {
+    return {
+      id: signature.id,
+      expected_revision: signature.version.expected_revision,
+      name: signature.version.name,
+      subject: signature.version.subject,
+      signers: signature.version.signers,
+      documents: signature.version.documents,
+      external_document: signature.version.external_document,
+      status: signature.version.status,
+      sent_on: signature.version.sent_on,
+      completed_on: signature.version.completed_on,
+      reason: signature.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new SignatureEntity({
+      version: new SignatureChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
+      addedDocuments: [],
+    })
+  }
+}

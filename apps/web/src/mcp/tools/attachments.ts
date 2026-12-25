@@ -23,6 +23,7 @@ const linkedRecords = {
   expense: { path: "/accounting/expenses", attachments: "evidence" },
   journal_entry: { path: "/accounting/journals/entries", attachments: "evidence" },
   regulation: { path: "/governance/regulations", attachments: "documents" },
+  signature: { path: "/commerce/signatures", attachments: "documents" },
 } as const
 
 /** 添付の取り出し、未紐づけ添付の削除、保全（削除停止）とその解除を扱う。 */
@@ -43,9 +44,9 @@ export function registerAttachmentTools(server: McpServer) {
     "record_attachment_url",
     {
       description:
-        "Return the URL that saves an original or a receipt attached to a contract, an expense, a journal entry or a regulation. The content is not returned in the conversation: a signed-in person who can read that record opens the URL in a browser, and the download is audited. Take the ID, revision and attachment_id from the record tools; an attachment is found only under a revision that lists it. A person deciding an expense request can open its receipts with expense:read and application_number: use the expense_record_id and expense_record_revision of the request payload and an ID in evidence of its expense_terms.",
+        "Return the URL that saves an original or a receipt attached to a contract, an expense, a journal entry, a regulation or a signature record. The content is not returned in the conversation: a signed-in person who can read that record opens the URL in a browser, and the download is audited. Take the ID, revision and attachment_id from the record tools; an attachment is found only under a revision that lists it. A person deciding an expense request can open its receipts with expense:read and application_number: use the expense_record_id and expense_record_revision of the request payload and an ID in evidence of its expense_terms.",
       inputSchema: {
-        kind: z.enum(["contract", "expense", "journal_entry", "regulation"]),
+        kind: z.enum(["contract", "expense", "journal_entry", "regulation", "signature"]),
         id: z.uuid().lowercase().describe("ID of the record"),
         revision: z.number().int().min(1),
         attachment_id: z.uuid().lowercase(),

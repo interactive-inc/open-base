@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 契約書や注文書などを、だれに送り、だれが、いつ署名したかを、署名の記録として残せるようにした（`.docs/features/commerce/signatures.md`。機能キー `signature`、権限 `signature:read`・`signature:write`、危険度は中）。署名は外の製品か紙で行い、この機能は送信も、結果の受け取りも、証明書の検証もしない。使うには、更新の前に名前が `signatures` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
+  - APIは `GET`・`POST /api/commerce/signatures` と、書類を返す `GET /api/commerce/signatures/:signature/revisions/:revision/documents/:attachmentId`、MCPは `signature_records` と `signature_save`。書類を開くURLは `record_attachment_url` が示す。
+  - 準備（`prepared`）、送付（`sent`）、締結（`completed`）か取り消し（`cancelled`）の順に記録する。紙などで済んだ署名は、最初の版を締結にする。送った後は宛先と原本を変えられず、締結の後は返ってきた書類を足すだけになる。順番が入れ替わって届いた結果と、二度届いた結果は、理由ごとの409で断る。
+  - 外の製品が書類に付けた ID は、一つの記録だけが持つ（409の `signature_external_document_taken`）。
+  - 取引を進める前に確かめる利用側は、Coreの `IsSignatureCompleted` に見積か契約の識別子と版を渡すと、その版への署名が済んでいるかを真偽だけで受け取れる。このリポジトリの入口は、どの取引にも署名を求めない。
 - 互換性のない変更。商品・サービスのコード（`code`）を省けるようにし、説明（`description`）を足した（`.docs/features/catalog/offerings.md`）。APIは `/api/catalog/offerings`、MCPは `offering_save` と `offering_records`。一覧は、省いた項目を返さない。コードを必ず読む利用側は、無い場合も受ける。Coreの `RecordOffering` を直接呼ぶ利用側は、変えなくてよい。
 - リモートMCP（`/mcp`、`/connector`）は、設定で止めた機能の道具を一覧に出さない（`.docs/decisions/040-same-tools-for-everyone.md`）。これまでは出したままで、呼ぶと404だけを返していた。止めた機能の道具を直に呼ぶと、無い道具として断る。一覧はこれまでどおり、どのAccountにも同じで、ロールや権限では変わらない。使う権限が無いときは、呼んだときに断る。手元で動かす入口（標準入出力）は、全ての道具を出す。
 - どの一覧も、最後の記録まで読めるようにした。`offset` を、監査、通知、定期処理の記録、従業員の名簿は1万まで、ほかの一覧は10万までにしていて、それより後の記録を読めなかった。応答の形と並びは変わらない。
