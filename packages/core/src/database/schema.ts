@@ -16,8 +16,6 @@ import {
   collectionRecordLinks,
   collectionEmployeeLinks,
 } from "@open-base/core/database/schema/app/collection"
-import { companyWorkforceConnectionCompletions } from "@open-base/core/database/schema/company/workforce/connections"
-import { companyCalendarDays } from "@open-base/core/database/schema/company/workforce/calendar"
 import {
   companyAuditAppendGuard,
   companyAuditEventAppends,
@@ -344,8 +342,6 @@ export const schema = {
   collectionValues,
   collectionRecordLinks,
   collectionEmployeeLinks,
-  companyWorkforceConnectionCompletions,
-  companyCalendarDays,
   companyAuditAppendGuard,
   companyAuditEventAppends,
   offeringCatalogRevisions,

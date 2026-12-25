@@ -624,6 +624,13 @@
       "when": 1700000088000,
       "tag": "0089_company_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "6",
+      "when": 1700000089000,
+      "tag": "0090_company_one_time_records",
+      "breakpoints": true
     }
   ]
 }
