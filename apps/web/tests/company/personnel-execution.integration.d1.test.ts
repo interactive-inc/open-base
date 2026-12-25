@@ -15,7 +15,7 @@ import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-
 import { PrepareWorkflowReassignment } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-reassignment"
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
 
-async function createFixture(delegated = false, reassigned = false) {
+async function createFixture(delegated = false, reassigned = false, exclusive = false) {
   const c = await createGovernanceTaskTestContext()
   const assignment = c.resources.find((resource) => resource.type === "responsibility-assignment")
   const responsibility = c.resources.find((resource) => resource.type === "responsibility")
@@ -58,12 +58,26 @@ async function createFixture(delegated = false, reassigned = false) {
         holderType: "employee",
         holderId: last.employeeId,
         authorityScopeId: null,
+        delegationAllowed: true,
+      },
+    },
+    // 前の段階で判断する人は、代理を認めずに同じ責任を持つ。外すかどうかで、代理を認めるかが変わる。
+    {
+      ...assignment,
+      id: "assignment:final-first",
+      attributes: {
+        ...assignment.attributes,
+        responsibilityId: "responsibility:final",
+        holderType: "employee",
+        holderId: first.employeeId,
+        authorityScopeId: null,
       },
     },
   ])
   const steps: CompanyProcedureStep[] = ["APPROVE", "FINAL"].map((code) => ({
     ...c.step,
     key: code,
+    exclude_prior_deciders: exclusive && code === "FINAL",
     governance_authority: {
       organization_id: CompanyOrganizationIdValue.DEFAULT,
       responsibility_code: code,
@@ -107,7 +121,11 @@ async function createFixture(delegated = false, reassigned = false) {
       step,
       payload: action,
       subjectEmployeeId: target.employeeId,
-      excludedEmployeeIds: new Set([target.employeeId, c.creator.employeeId]),
+      excludedEmployeeIds: new Set([
+        target.employeeId,
+        c.creator.employeeId,
+        ...(step.exclude_prior_deciders ? [first.employeeId] : []),
+      ]),
       openedAt: c.at,
       dueAt: null,
       resolvedAt: c.at,
@@ -268,6 +286,18 @@ describe("人事発令の全段階の実行資格", () => {
 
     expect(
       await c.validator.prepare({ request: c.request, session: c.session, executedAt: c.at }),
+    ).toHaveLength(2)
+  })
+
+  test("前の段階で判断した人を外す段階は、開いたときと同じ人を外して資格を確かめる", async () => {
+    const c = await createFixture(false, false, true)
+
+    expect(
+      await c.validator.prepare({
+        request: c.request,
+        session: c.session,
+        executedAt: c.at,
+      }),
     ).toHaveLength(2)
   })
 

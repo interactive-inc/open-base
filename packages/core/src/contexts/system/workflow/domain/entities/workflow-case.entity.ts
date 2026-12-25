@@ -125,6 +125,21 @@ export class WorkflowCaseEntity {
       : null
   }
 
+  /** この段階より前の段階で判断した人と、その人に判断を委ねた人。 */
+  deciderAccountIdsBefore(taskKey: string): ReadonlyArray<string> {
+    const accountIds: string[] = []
+
+    for (const task of this.tasks) {
+      if (task.key === taskKey) {
+        return accountIds
+      }
+
+      accountIds.push(...task.deciderAccountIds)
+    }
+
+    return accountIds
+  }
+
   /**
    * 見て決めた段階に判断を一つ足す。段階が承認で閉じたら `nextTask` を開き、無ければ案件を承認にする。却下と
    * 差し戻しで閉じたら、案件も同じ状態にする。`nextTask` が失敗か、候補が多すぎるなどで開けないなら、段階が承認で

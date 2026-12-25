@@ -198,9 +198,7 @@ export class PrepareProcedureDecision {
       return representation
     }
 
-    const priorAccountIds = workflowCase.tasks
-      .filter((earlier) => earlier.key !== task.key)
-      .flatMap((earlier) => earlier.deciderAccountIds)
+    const priorAccountIds = workflowCase.deciderAccountIdsBefore(task.key)
 
     const deciderAccountIds = [
       ...priorAccountIds,

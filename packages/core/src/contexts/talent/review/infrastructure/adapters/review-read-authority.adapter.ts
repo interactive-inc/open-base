@@ -2,9 +2,12 @@ import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ReviewSession } from "@open-base/core/talent/review/domain/values/review-session.value"
 import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
+import { StepAuthoritySubjectService } from "@open-base/core/company/procedure/domain/services/step-authority-subject.service"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/procedure/interface/queries/revalidate-company-procedure-authority"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
@@ -35,32 +38,24 @@ export class ReviewReadAuthorityAdapter {
       return new ForbiddenError("review_not_visible")
     }
 
-    const tasks = await query.listTasks(proposal.caseId)
+    const workflowCase = await new FindWorkflowCase(this.c).execute({ caseId: proposal.caseId })
     const policy = CompanyProcedureDecisionValue.parse(JSON.parse(proposal.decisionPolicyJson))
 
-    if (tasks instanceof Error || policy instanceof Error) {
+    if (workflowCase === null || workflowCase instanceof Error || policy instanceof Error) {
       return new UnavailableError("review_authority_unavailable")
     }
 
-    const key = proposal.currentTaskKey ?? proposal.lastTaskKey
-    const round = proposal.currentTaskRound ?? proposal.lastTaskRound
-    const task = tasks.find((value) => value.key === key && value.round === round)
-    const step = policy.workflow?.steps.find((value) => value.key === key)
+    // 判断が終わっていれば、最後に判断した段階。
+    const task = workflowCase.tasks.at(-1)
+    const step = policy.workflow?.steps.find((value) => value.key === task?.key)
 
     if (task === undefined || step === undefined) {
       return new ForbiddenError("review_not_visible")
     }
 
-    const candidates = await query.listTaskCandidateAccountIds({
-      caseId: proposal.caseId,
-      taskKey: key,
-      round,
-      at: session.now(),
-    })
-
-    if (candidates instanceof Error) {
-      return new UnavailableError("review_authority_unavailable", undefined, { cause: candidates })
-    }
+    const candidates = task
+      .candidateAccountIdsAt(session.now())
+      .map((value) => new AccountIdValue({ value }).value)
 
     const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [...candidates, session.actor.accountId, proposal.createdByAccountId],
@@ -75,8 +70,8 @@ export class ReviewReadAuthorityAdapter {
       ? null
       : await query.findDelegation({
           caseId: proposal.caseId,
-          taskKey: key,
-          round,
+          taskKey: task.key,
+          round: task.round,
           actorAccountId: session.actor.accountId,
           candidateAccountIds: candidates,
           at: session.now(),
@@ -95,9 +90,14 @@ export class ReviewReadAuthorityAdapter {
 
     const representedAccountId = delegation?.representedAccountId ?? session.actor.accountId
 
+    const priorAccountIds = workflowCase
+      .deciderAccountIdsBefore(task.key)
+      .map((value) => new AccountIdValue({ value }).value)
+
     const people = await new CompanyEmployeeDirectory(this.c).findForAccountIds([
       representedAccountId,
       proposal.createdByAccountId,
+      ...priorAccountIds,
     ])
 
     if (people instanceof Error) {
@@ -125,18 +125,17 @@ export class ReviewReadAuthorityAdapter {
       return [guard]
     }
 
-    const subjectEmployeeId = WorkforceIdValue.restore("employee", sheet.employeeId)
-
     const valid = await new RevalidateCompanyProcedureAuthority(this.c).execute({
       step,
       task,
       payload: JSON.parse(proposal.bodyJson),
       representedAccountId,
-      authoritySubject: {
-        employeeId: subjectEmployeeId,
-        departmentCode: null,
-        excludedEmployeeIds: new Set([subjectEmployeeId]),
-      },
+      authoritySubject: new StepAuthoritySubjectService().resolve({
+        step,
+        applicantId: WorkforceIdValue.restore("employee", sheet.employeeId),
+        authoritySubject: null,
+        priorDeciderIds: priorAccountIds.flatMap((accountId) => employed.get(accountId)?.id ?? []),
+      }),
       decidedAt: session.now(),
     })
 

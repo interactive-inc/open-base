@@ -135,6 +135,18 @@ describe("WorkflowCaseEntity", () => {
     ])
   })
 
+  test("前の段階で判断した人を、その段階で判断した人を入れずに答える", async () => {
+    const first = ok(decide(ok(await proposed()), "a", { nextTask: task("final", ["c"]) }))
+    const opened = ok(decide(first, "b", { nextTask: task("final", ["c"]) }))
+    const closed = ok(decide(opened, "c", { taskKey: "final" }))
+    for (const workflowCase of [opened, closed]) {
+      expect(new Set(workflowCase.deciderAccountIdsBefore("final"))).toEqual(
+        new Set([account("a"), account("b")]),
+      )
+      expect(workflowCase.deciderAccountIdsBefore("review")).toEqual([])
+    }
+  })
+
   test("次の段階を決められない失敗は、段階が承認で閉じるときだけ断る", async () => {
     const nextTask = new Error("no candidate")
     const workflowCase = ok(await proposed())

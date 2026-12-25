@@ -1,8 +1,10 @@
-import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { StepAuthoritySubjectService } from "@open-base/core/company/procedure/domain/services/step-authority-subject.service"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import type { ProcedureAuthoritySubject } from "@open-base/core/company/procedure/domain/values/procedure-authority-subject.value"
 import { ReadProcedureParticipantsAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/read-procedure-participants.adapter"
@@ -73,15 +75,20 @@ export class RevalidateCompanyProcedureExecution {
       return new CompanyUnexpectedError("人の承認証跡を取得できません", { cause: evidence })
     }
 
+    const workflowCase = await new FindWorkflowCase(this.c).execute({ caseId: proposal.caseId })
+
+    if (workflowCase instanceof Error || workflowCase === null) {
+      return new CompanyUnexpectedError("承認の段階を取得できません", { cause: workflowCase })
+    }
+
+    const accountIds = [
+      props.executor.accountId,
+      proposal.createdByAccountId,
+      ...workflowCase.tasks.flatMap((task) => task.deciderAccountIds),
+    ].map((value) => new AccountIdValue({ value }).value)
+
     const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
-      accountIds: [
-        props.executor.accountId,
-        proposal.createdByAccountId,
-        ...evidence.attestations.flatMap((attestation) => [
-          attestation.actorAccountId,
-          attestation.representedAccountId,
-        ]),
-      ],
+      accountIds,
       employeeCodes: policy.employeeCodes,
     })
 
@@ -91,13 +98,7 @@ export class RevalidateCompanyProcedureExecution {
 
     // 承認した後に休職した人の承認も、判断したときと同じように認める。
     const employees = await new ReadProcedureParticipantsAdapter(this.c).execute({
-      accountIds: [
-        props.executor.accountId,
-        ...evidence.attestations.flatMap((attestation) => [
-          attestation.actorAccountId,
-          attestation.representedAccountId,
-        ]),
-      ],
+      accountIds,
       at: props.executedAt,
     })
 
@@ -105,7 +106,7 @@ export class RevalidateCompanyProcedureExecution {
       return new CompanyUnexpectedError("承認者の在籍を確認できません", { cause: employees })
     }
 
-    const latestTasks = new Map(evidence.tasks.map((task) => [task.key, task]))
+    const latestTasks = new Map(workflowCase.tasks.map((task) => [task.key, task]))
 
     if (
       latestTasks.size === 0 ||
@@ -130,6 +131,16 @@ export class RevalidateCompanyProcedureExecution {
         return new CompanyForbiddenError("承認段階が完了していません")
       }
 
+      // 段階を開いたときと同じ人を外す。違う人を外すと、責任者の決め方が変わったと誤って断る。
+      const authoritySubject = new StepAuthoritySubjectService().resolve({
+        step,
+        applicantId: employees.get(proposal.createdByAccountId)?.id ?? null,
+        authoritySubject: props.authoritySubject,
+        priorDeciderIds: workflowCase
+          .deciderAccountIdsBefore(task.key)
+          .flatMap((accountId) => employees.get(accountId)?.id ?? []),
+      })
+
       const approvals = new Set<EmployeeId>()
       const participants = new Set<EmployeeId>()
       const actors = new Set<EmployeeId>()
@@ -143,8 +154,8 @@ export class RevalidateCompanyProcedureExecution {
         if (
           actor === undefined ||
           represented === undefined ||
-          props.authoritySubject.excludedEmployeeIds.has(actor) ||
-          props.authoritySubject.excludedEmployeeIds.has(represented)
+          authoritySubject.excludedEmployeeIds.has(actor) ||
+          authoritySubject.excludedEmployeeIds.has(represented)
         ) {
           continue
         }
@@ -161,7 +172,7 @@ export class RevalidateCompanyProcedureExecution {
           task,
           payload: props.expectedPayload,
           representedAccountId: attestation.representedAccountId,
-          authoritySubject: props.authoritySubject,
+          authoritySubject,
           decidedAt: props.executedAt,
         })
 

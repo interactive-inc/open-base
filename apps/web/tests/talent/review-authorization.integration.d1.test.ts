@@ -211,6 +211,78 @@ test("退職した本人のシートは、評価者が読めて、承認は断�
   expect(await decide("reject")).toMatchObject({ status: "goals_rejected" })
 })
 
+test("前の段階で判断した人を外す段階でも、判断できる評価者はシートを読める", async () => {
+  const fixture = await reviewHttpFixture()
+  const responsibility = fixture.resources.find((each) => each.type === "responsibility")!
+  const assignment = fixture.resources.find((each) => each.type === "responsibility-assignment")!
+  // 前の段階で判断する人は、代理を認めずに同じ責任を持つ。外すかどうかで、代理を認めるかが変わる。
+  await fixture.write([
+    {
+      ...responsibility,
+      id: "responsibility:final",
+      attributes: { code: "FINAL", officialName: "Final approval" },
+    },
+    ...[1, 2].map((index) => ({
+      ...assignment,
+      id: `assignment:final-${index}`,
+      attributes: {
+        ...assignment.attributes,
+        responsibilityId: "responsibility:final",
+        holderType: "employee",
+        holderId: fixture.people[index]!.employeeId,
+        authorityScopeId: null,
+        delegationAllowed: index === 2,
+      },
+    })),
+  ])
+  const cycle = {
+    ...fixture.cycleInput,
+    id: crypto.randomUUID(),
+    reason: "二段階の承認",
+    goal_workflow: {
+      version: 1,
+      steps: [
+        { key: "first", name: "一次", approvers: [{ type: "employee", employee_code: "R2" }] },
+        {
+          key: "final",
+          name: "最終",
+          approvers: [],
+          exclude_prior_deciders: true,
+          governance_authority: {
+            organization_id: CompanyOrganizationIdValue.DEFAULT,
+            responsibility_code: "FINAL",
+            scope: null,
+          },
+        },
+      ],
+    },
+  }
+  const created = await fixture.call(0, "/talent/reviews/cycles", {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+    body: JSON.stringify(cycle),
+  })
+  expect(created.status).toBe(201)
+  const { id } = await fixture.createSheet(0, {
+    id: crypto.randomUUID(),
+    cycle_id: cycle.id,
+    goals: [fixture.goal],
+  })
+  const change = (index: number, input: Parameters<Fixture["change"]>[1]) =>
+    fixture.change(index, input, crypto.randomUUID(), id)
+  await change(0, { operation: "submit_goals", expected_revision: 1, reason: "提出" })
+  await change(1, {
+    operation: "decide",
+    action: "approve",
+    target: await fixture.target(id),
+    expected_revision: 2,
+    reason: "確認",
+  })
+
+  expect((await fixture.call(2, `/talent/reviews/sheets/${id}`)).status).toBe(200)
+  expect((await fixture.call(1, `/talent/reviews/sheets/${id}`)).status).toBe(403)
+})
+
 test("本人・評価者・無関係な利用者・全社閲覧者・管理者の閲覧範囲を分ける", async () => {
   const fixture = await reviewHttpFixture()
   const localKeys = REVIEW_PERMISSION_KEYS.filter((key) => key !== "review:read:all")

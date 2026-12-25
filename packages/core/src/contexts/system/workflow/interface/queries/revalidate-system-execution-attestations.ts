@@ -1,4 +1,3 @@
-import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/domain/values/system-decision-task-view.value"
 import type { SystemAttestationView } from "@open-base/core/system/workflow/domain/values/system-attestation-view.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
@@ -16,7 +15,6 @@ export class RevalidateSystemExecutionAttestations {
 
   async prepare(input: Readonly<{ caseId: string; executedAt: Date }>): Promise<
     | Readonly<{
-        tasks: ReadonlyArray<SystemDecisionTaskView>
         attestations: ReadonlyArray<SystemAttestationView>
         guard: D1PreparedStatement
       }>
@@ -38,14 +36,7 @@ export class RevalidateSystemExecutionAttestations {
         return new Error("execution evidence snapshot is missing")
       }
 
-      const query = new SystemProposals(this.c)
-      const tasks = await query.listTasks(input.caseId)
-
-      if (tasks instanceof Error) {
-        return tasks
-      }
-
-      const attestations = await query.listAttestations(input.caseId)
+      const attestations = await new SystemProposals(this.c).listAttestations(input.caseId)
 
       if (attestations instanceof Error) {
         return attestations
@@ -80,7 +71,6 @@ export class RevalidateSystemExecutionAttestations {
       const validIds = new Set(valid.results.map((row) => row.id))
 
       return {
-        tasks,
         attestations: attestations.filter((attestation) => validIds.has(attestation.id)),
         guard: toD1Statement(
           database,

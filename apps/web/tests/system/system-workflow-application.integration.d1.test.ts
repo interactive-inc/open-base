@@ -304,7 +304,6 @@ test.each([
   }
   const before = await prepare()
   expect(before.attestations).toHaveLength(1)
-  expect(before.tasks[0]?.outcome).toBe("approved")
   await f.database.batch([before.guard])
   expect((await prepare(new Date(500))).attestations).toHaveLength(0)
   if (change === "delegation") {
