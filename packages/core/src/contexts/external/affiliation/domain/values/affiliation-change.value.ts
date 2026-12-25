@@ -58,8 +58,9 @@ const schema = z
  * ければ null にし、推測の日を入れない。部署を指す所属は、部署の期間と比べるので開始日が要る。部署を登録していなければ、
  * 名刺などの部署の名前（department_name）をそのまま残せる。名前を省いた版は前の版の名前を引き継ぎ、null で外す。兼任は
  * 別の所属として持つ。人物、組織、部署は最初の版から変えず、異動は次の所属を足して終了日と終わり方で記録する。終わり方は、
- * 退任や退職（left）、同じ人物の同じ組織の次の所属への異動（transferred）、確かめていない終了（unknown）。誤って記録した
- * 所属は取消（voided）にし、版を足さない。自社が把握した情報で、社内の所属とは別に持つ。
+ * 退任や退職（left）、同じ人物の同じ組織の次の所属への異動（transferred）、確かめていない終了（unknown）。もう終わったことだけが
+ * 分かり、日が分からなければ、終わり方だけを入れて終了日を null にする。続いている所属は、どちらも null にする。誤って記録
+ * した所属は取消（voided）にし、版を足さない。自社が把握した情報で、社内の所属とは別に持つ。
  */
 export class AffiliationChangeValue {
   readonly id
@@ -133,7 +134,10 @@ export class AffiliationChangeValue {
     return affiliation.department_id === null || !affiliation.department_name
   }
 
-  /** 終了日が開始日より後で、部署を指すなら開始日があり、終わり方が終了日と対応し、異動先が自分でないか。 */
+  /**
+   * 終了日が開始日より後で、部署を指すなら開始日があり、終了日があれば終わり方もあるか。終了日が分からない終わりは、退職と
+   * 不明だけに許す。異動は、次の所属が始まる日と比べるので終了日が要り、自分を指さない。
+   */
   static isWellFormed(
     this: void,
     affiliation: {
@@ -149,8 +153,9 @@ export class AffiliationChangeValue {
         affiliation.ends_on === null ||
         affiliation.starts_on < affiliation.ends_on) &&
       (affiliation.starts_on !== null || affiliation.department_id === null) &&
-      (affiliation.ending === null) === (affiliation.ends_on === null) &&
-      (affiliation.ending?.type !== "transferred" || affiliation.ending.next_id !== affiliation.id)
+      (affiliation.ends_on === null || affiliation.ending !== null) &&
+      (affiliation.ending?.type !== "transferred" ||
+        (affiliation.ends_on !== null && affiliation.ending.next_id !== affiliation.id))
     )
   }
 }

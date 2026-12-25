@@ -904,6 +904,13 @@
       "when": 1700000128000,
       "tag": "0129_organization_kana_and_revenue",
       "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "6",
+      "when": 1700000129000,
+      "tag": "0130_affiliation_unknown_end",
+      "breakpoints": true
     }
   ]
 }

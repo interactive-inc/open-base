@@ -57,6 +57,19 @@ test("開始日が分からない所属は、始まりの無い期間として�
   expect(check(unknownStart, affiliationOf({ department_id: departmentId }))).toBeNull()
 })
 
+test("終わった日が分からない所属は、同じ所へ戻った後の所属とも重なりとみなさない", () => {
+  const over = affiliationOf({ ends_on: null, ending: { type: "left" } })
+  for (const other of [
+    affiliationOf(),
+    affiliationOf({ starts_on: null }),
+    affiliationOf({ starts_on: "2029-04-01" }),
+    affiliationOf({ ends_on: null, ending: { type: "unknown" } }),
+  ]) {
+    expect(checkAffiliationPeriodsService.checkPersonAffiliations(over, [other])).toBeNull()
+    expect(checkAffiliationPeriodsService.checkPersonAffiliations(other, [over])).toBeNull()
+  }
+})
+
 test("別の組織や部署の所属は兼任として重ねられ、自分の前の版とは比べない", () => {
   const current = affiliationOf()
   expect(
@@ -156,5 +169,12 @@ test("部署を指す所属は、部署が存在した期間に隙間なく含�
   ).toBe(true)
   expect(
     checkAffiliationPeriodsService.isWithinDepartment(affiliationOf({ starts_on: null }), periods),
+  ).toBe(false)
+  // 終わった日が分からなければ、始まった日に部署があったことだけを確かめる。
+  const over = affiliationOf({ ends_on: null, ending: { type: "left" } })
+  const closed = [new HalfOpenPeriod({ startsOn: "2027-04-01", endsOn: "2028-04-01" })]
+  expect(checkAffiliationPeriodsService.isWithinDepartment(over, closed)).toBe(true)
+  expect(
+    checkAffiliationPeriodsService.isWithinDepartment({ ...over, starts_on: "2028-04-01" }, closed),
   ).toBe(false)
 })

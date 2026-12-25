@@ -15,10 +15,14 @@ const valid = (value: unknown) => {
   }
 }
 
-test("所属の終了日と終わり方は一緒に記録し、終了日は開始日より後にする", () => {
+test("終了日には終わり方が要り、終わった日が分からない退職と不明は、終了日を null にできる", () => {
   expect(valid(affiliationOf())).toBe(true)
   expect(valid(affiliationOf({ ends_on: "2027-10-01" }))).toBe(false)
-  expect(valid(affiliationOf({ ending: { type: "left" } }))).toBe(false)
+  expect(valid(affiliationOf({ ending: { type: "left" } }))).toBe(true)
+  expect(valid(affiliationOf({ starts_on: null, ending: { type: "unknown" } }))).toBe(true)
+  expect(valid(affiliationOf({ ending: { type: "transferred", next_id: departmentId } }))).toBe(
+    false,
+  )
   expect(valid(affiliationOf({ ends_on: "2027-10-01", ending: { type: "left" } }))).toBe(true)
   expect(valid(affiliationOf({ ends_on: "2027-04-01", ending: { type: "unknown" } }))).toBe(false)
 })

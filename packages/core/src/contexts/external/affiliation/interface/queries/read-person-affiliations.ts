@@ -17,7 +17,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 渡した人物の全ての所属の識別子と、その日に続いている所属か。終わったものと取り消したものも返す。組織と役職は返さない。
+ * 渡した人物の全ての所属の識別子と、その日に続いている所属か。終わったものと取り消したものも返す。終わった日が分からない所属は、
+ * 続いていないとみなす。組織と役職は返さない。
  */
 export class ReadPersonAffiliations {
   constructor(private readonly c: Context) {
@@ -32,7 +33,10 @@ export class ReadPersonAffiliations {
           sql`SELECT affiliation.record_id AS id, person.value AS person_id,
               json_extract(affiliation.snapshot_json, '$.status') = 'active'
                 AND coalesce(json_extract(affiliation.snapshot_json, '$.starts_on') <= ${props.on}, 1)
-                AND coalesce(json_extract(affiliation.snapshot_json, '$.ends_on') > ${props.on}, 1) AS is_current
+                AND coalesce(
+                  json_extract(affiliation.snapshot_json, '$.ends_on') > ${props.on},
+                  json_type(affiliation.snapshot_json, '$.ending') = 'null'
+                ) AS is_current
             FROM json_each(${JSON.stringify(props.people)}) person
             CROSS JOIN ${affiliations} affiliation
               ON json_extract(affiliation.snapshot_json, '$.person_id') = person.value

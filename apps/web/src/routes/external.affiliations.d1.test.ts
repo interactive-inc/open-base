@@ -251,6 +251,34 @@ test("開始日が分からない所属を null で記録し、始まりの無�
   await expect(insert(placed)).rejects.toThrow(/CHECK constraint failed/)
 })
 
+test("終わった日が分からない所属を、終わり方だけで記録し、同じ所へ戻った後の所属も足せる", async () => {
+  const { status, failure, read } = await setup()
+  const { person, organization } = await seed(status)
+  const working = affiliationOf(person.id, organization.id, { starts_on: "2020-04-01" })
+  expect(await status(root, working)).toBe(200)
+  const returned = affiliationOf(person.id, organization.id, { starts_on: "2026-04-01" })
+  expect(await failure(root, returned)).toMatchObject({
+    status: 409,
+    message: "affiliation_overlap",
+  })
+  const over = { ...working, expected_revision: 1, ending: { type: "left" } }
+  expect(
+    await status(root, { ...over, ending: { type: "transferred", next_id: returned.id } }),
+  ).toBe(400)
+  const key = crypto.randomUUID()
+  expect(await status(root, over, key)).toBe(200)
+  expect(await status(root, over, key)).toBe(200)
+  expect(await status(root, returned)).toBe(200)
+  expect(await read<{ data: Json[] }>(`${root}?id=${working.id}`)).toMatchObject({
+    data: [{ revision: 2, ends_on: null, ending: { type: "left" } }],
+  })
+  // 日が分かって入れると、ほかの所属との重なりを確かめる。
+  expect(
+    await failure(root, { ...over, expected_revision: 2, ends_on: "2026-05-01" }),
+  ).toMatchObject({ status: 409, message: "affiliation_overlap" })
+  expect(await status(root, { ...over, expected_revision: 2, ends_on: "2025-04-01" })).toBe(200)
+})
+
 test("部署を指す所属は、その組織の部署が存在した期間に含まれ、異動先は同じ組織の終了日に始まる所属に限る", async () => {
   const { status, failure, read } = await setup()
   const { person, organization } = await seed(status)
