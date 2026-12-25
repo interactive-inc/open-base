@@ -74,7 +74,9 @@ export async function publishCompanyRoot(database: D1Database, props: Props) {
   if (change instanceof Error) {
     throw change
   }
-  const journal = await new CompanyResourceJournal(createContext(database)).prepare(change)
+  const journal = await new CompanyResourceJournal(
+    createContext({ env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" } }),
+  ).prepare(change)
   if (journal instanceof Error) {
     throw journal
   }

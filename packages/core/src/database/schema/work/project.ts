@@ -9,7 +9,7 @@ import {
 } from "drizzle-orm/sqlite-core"
 import { sql } from "drizzle-orm"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
-import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { employees } from "@open-base/core/database/schema/company/revision/today"
 
 export const projectRecords = sqliteTable(
   "project_records",

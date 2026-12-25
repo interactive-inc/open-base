@@ -1,4 +1,5 @@
-import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
+import { ReadCurrentOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-current-organization-units"
+import { ReadOrganizationUnitMembers } from "@open-base/core/company/organization/interface/queries/read-organization-unit-members"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -35,45 +36,38 @@ export const GET = companyFactory.createHandlers(
     }
     const code = context.req.valid("param").code
 
-    const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
-      env: {
-        DB: context.env.DB,
-        COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
-        ...(context.var.companyClock === undefined
-          ? {}
-          : { NOW: context.var.companyClock().toISOString() }),
-      },
-      var: context.var,
-    })
-    const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
-    if (organization instanceof Error) {
-      throw new CompanyReadUnavailableError(organization)
+    const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
+    const results = await Promise.all([
+      new ReadCurrentOrganizationUnits(c).execute(),
+      new ReadOrganizationUnitMembers(c).execute({ organizationUnitCode: code }),
+    ])
+    const units = results[0]
+    const members = results[1]
+    if (units instanceof Error) {
+      throw new CompanyReadUnavailableError(units)
     }
-    if (!organization.departments.some((unit) => unit.code === code)) {
+    if (members instanceof Error) {
+      throw new CompanyReadUnavailableError(members)
+    }
+    const unit = units.find((candidate) => candidate.code === code)
+    if (unit === undefined) {
       throw new CompanyOrganizationUnitNotFoundError()
     }
 
     return context.json(
-      [...organization.employeesByCode.values()]
-        .flatMap((employee) => {
-          const assignment = employee.assignments.find(
-            (candidate) => candidate.departmentCode === code,
-          )
-          return assignment === undefined
-            ? []
-            : [
-                {
-                  employee_code: employee.code,
-                  employee_name: employee.name,
-                  position: assignment.position,
-                  manager_employee_code: assignment.managerEmployeeCode,
-                  manager_employee_codes: assignment.managerEmployeeCodes,
-                  manager_employee_ids: assignment.managerEmployeeIds,
-                  is_manager: employee.code === organization.managerByDepartmentCode.get(code),
-                },
-              ]
-        })
-        .toSorted((left, right) => left.employee_code.localeCompare(right.employee_code)),
+      members.map((member) => {
+        const managerCodes = member.managers.flatMap((manager) => manager.code ?? []).toSorted()
+
+        return {
+          employee_code: member.code,
+          employee_name: member.name,
+          position: member.position,
+          manager_employee_code: member.managers.length === 1 ? (managerCodes[0] ?? null) : null,
+          manager_employee_codes: managerCodes,
+          manager_employee_ids: member.managers.map((manager) => manager.id).toSorted(),
+          is_manager: member.code === unit.managerEmployeeCode,
+        }
+      }),
       200,
     )
   },

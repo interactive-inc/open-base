@@ -336,7 +336,7 @@ export class CompanyEmploymentResourceProjection {
           this.c.env.DB,
           sql`INSERT INTO ${employments}
         (id, employee_id, contract_name, employment_type, hire_date, status, termination_date, created_at, updated_at)
-        SELECT ${props.resource.id}, ${timeline.employeeId}, coalesce(${props.resource.readNullableText("officialName") ?? null}, employee.official_name), ${timeline.employmentType}, ${startsOn}, ${status},
+        SELECT ${props.resource.id}, ${timeline.employeeId}, coalesce(${props.resource.readNullableText("officialName") ?? null}, employee.name), ${timeline.employmentType}, ${startsOn}, ${status},
           CASE WHEN ${endsOn} IS NULL THEN NULL ELSE date(${endsOn}, '-1 day') END, ${props.change.recordedAt}, ${props.change.recordedAt}
         FROM company_employees AS employee WHERE employee.id = ${timeline.employeeId}`,
         ),

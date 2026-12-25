@@ -7,6 +7,7 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 
 const identifiers = "0082_company_open_identifiers.sql"
 const input = "0083_personnel_action_input.sql"
+const today = "0088_company_today.sql"
 const read = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
 
 /** 指定した移行より前の全部の移行。 */
@@ -63,6 +64,7 @@ function insertHead(
   })
 }
 
+/** 今日の会社の表へ替える前の従業員の行。 */
 const employeeRow = (employeeId: string, code: string | null = null) => ({
   id: employeeId,
   official_name: "Example",
@@ -383,27 +385,74 @@ test("発令の内容の列を足しても、行、索引、trigger、viewを失
   await expect(add("f4", "not json")).rejects.toThrow(/CHECK constraint failed/)
 })
 
+test("今日の会社の表へ替えても、従業員の行、索引、trigger、viewを失わず、写した日を空にして始める", async () => {
+  const database = await filled(today)
+  const schema = await schemaOf(database)
+  const before = await rowsOf(database)
+  const employees = "company_employees"
+  const organizations = "company_organizations"
+  expect(before.get(employees)).toHaveLength(2)
+
+  await execSql(database, read(today))
+
+  const after = await rowsOf(database)
+  const parse = (row: string): Row => JSON.parse(row)
+  expect(after.get(employees)?.map(parse)).toEqual(
+    before.get(employees)?.map((row) => {
+      const { official_name: name, employee_code: code, ...kept } = parse(row)
+      return {
+        ...kept,
+        name,
+        code,
+        account_id: null,
+        status: "inactive",
+        employment_id: null,
+        removed_at: null,
+      }
+    }),
+  )
+  expect(after.get(organizations)?.map(parse)).toEqual(
+    before.get(organizations)?.map((row) => ({ ...parse(row), projected_on: null })),
+  )
+  for (const [table, contents] of before) {
+    if (table !== employees && table !== organizations) {
+      expect([table, after.get(table)]).toEqual([table, contents])
+    }
+  }
+  expect((await database.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
+
+  const migrated = await schemaOf(database)
+  expect([...schema.keys()].filter((key) => !migrated.has(key))).toEqual([
+    "index company_employees_employee_code_uniq",
+  ])
+})
+
 test("空白を含まない1から128文字のIDと、4種の雇用形態を受け付ける", async () => {
   const database = await createLocalD1Database()
+  const employ = (employeeId: string) =>
+    insert(database, "company_employees", {
+      id: employeeId,
+      name: "Example",
+      created_at: 1,
+      updated_at: 2,
+    }).run()
   for (const accepted of ["e", "employee:one", "従業員-1", "x".repeat(128)]) {
-    await insert(database, "company_employees", employeeRow(accepted)).run()
+    await employ(accepted)
   }
   for (const refused of ["", " ", "a b", "a\tb", "a\u3000b", "a\u00a0b", "x".repeat(129)]) {
-    await expect(insert(database, "company_employees", employeeRow(refused)).run()).rejects.toThrow(
-      /CHECK constraint failed/,
-    )
+    await expect(employ(refused)).rejects.toThrow(/CHECK constraint failed/)
   }
 
-  const employ = (type: string) =>
+  const contract = (type: string) =>
     insert(
       database,
       "company_employments",
       employmentRow(`employment:${type}`, "employee:one", type, "2024-12-31"),
     ).run()
   for (const type of ["FULL_TIME", "CONTRACT", "PART_TIME", "CONTRACTOR"]) {
-    await employ(type)
+    await contract(type)
   }
-  await expect(employ("OTHER")).rejects.toThrow(/CHECK constraint failed/)
+  await expect(contract("OTHER")).rejects.toThrow(/CHECK constraint failed/)
 })
 
 test("人物の外部アカウントは、有効なものの中で提供元、場所、識別子の組を一つに限る", async () => {

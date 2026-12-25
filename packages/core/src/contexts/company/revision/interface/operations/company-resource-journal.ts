@@ -1,6 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
+import { CompanyTodayAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-today.adapter"
 import { CompanyChangeConsistencyAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-change-consistency.adapter"
 import { CompareCompanyResourcePersistenceService } from "@open-base/core/company/revision/domain/services/compare-company-resource-persistence.service"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
@@ -58,7 +61,8 @@ export class CompanyResourceJournal {
   }
 
   /**
-   * 触れた記録の整合を確かめ、台帳に書く文を作る。どの入口も台帳へはこの文でしか書けないので、確かめを飛ばせない。
+   * 触れた記録の整合を確かめ、台帳に書く文と、今日の表を台帳に合わせる文を作る。どの入口も台帳へはこの文でしか
+   * 書けないので、確かめも今日の表の更新も飛ばせない。
    * 一つのバッチで複数の変更を続けて書くときは、先に書く変更を `earlier` に渡す。
    */
   async prepare(
@@ -77,6 +81,15 @@ export class CompanyResourceJournal {
       return new Error("D1 statement preparation is unavailable")
     }
 
+    const businessDate = new ResolveCompanyBusinessDateService().resolve({
+      now: this.c.var.now().toISOString(),
+      timeZone: this.c.env.COMPANY_TIME_ZONE,
+    })
+
+    if (businessDate instanceof Error) {
+      return businessDate
+    }
+
     const refused = await new CompanyChangeConsistencyAdapter(this.c).execute({ change, earlier })
 
     if (refused !== null) {
@@ -93,7 +106,16 @@ export class CompanyResourceJournal {
 
     return {
       fingerprint: journal.fingerprint,
-      statements: journal.statements.map(prepare),
+      statements: [
+        ...journal.statements.map(prepare),
+        // 今日の表は一つの会社だけを写し、会社を分ける列を持たない。
+        ...(change.organizationId === CompanyOrganizationIdValue.DEFAULT
+          ? new CompanyTodayAdapter(this.c).prepare({
+              date: businessDate,
+              touched: change.resources,
+            })
+          : []),
+      ],
       commit: prepare(journal.commit),
     }
   }
@@ -133,7 +155,7 @@ export class CompanyResourceJournal {
     if (change.expectedRevision === 0) {
       statements.push(
         database.insert(companyOrganizations).select(sql`
-          SELECT ${organizationId}, NULL, 0, '', '', ${change.recordedAt}, ${change.recordedAt}
+          SELECT ${organizationId}, NULL, 0, '', '', NULL, ${change.recordedAt}, ${change.recordedAt}
           WHERE NOT EXISTS (SELECT 1 FROM company_organizations WHERE id = ${organizationId})
         `),
       )

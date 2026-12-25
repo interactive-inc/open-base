@@ -1,6 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
 import { workforceChanges } from "@open-base/core/database/statements/company/workforce"
@@ -8,7 +7,6 @@ import { CompanyEmploymentResourceProjection } from "@open-base/core/company/emp
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /**
@@ -151,12 +149,6 @@ export class CompanyWorkforceResourceProjection {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    for (const resource of change.resources) {
-      if (resource.type === "person") {
-        statements.push(...this.personStatements(resource, change.recordedAt))
-      }
-    }
-
     const employeeHistories = new Map<string, ResourceRevisionValue[]>()
 
     for (const resource of change.resources.filter((resource) => resource.type === "employee")) {
@@ -174,11 +166,7 @@ export class CompanyWorkforceResourceProjection {
         return new CompanyResourceValidationError("invalid_resource")
       }
 
-      const prepared = await this.employeeStatements(
-        resource,
-        firstStaged.revision,
-        change.recordedAt,
-      )
+      const prepared = await this.employeeStatements(resource, firstStaged.revision)
 
       if (prepared instanceof Error) {
         return prepared
@@ -190,34 +178,10 @@ export class CompanyWorkforceResourceProjection {
     return statements
   }
 
-  private personStatements(
-    resource: ResourceRevisionValue,
-    recordedAt: number,
-  ): ReadonlyArray<D1PreparedStatement> {
-    if (resource.state === "void") {
-      return []
-    }
-
-    return [
-      toD1Statement(
-        this.c.env.DB,
-        sql`UPDATE ${employees}
-      SET official_name = ${resource.readText("officialName")}, email = ${resource.readNullableText("email") ?? null}, phone = ${resource.readNullableText("phone") ?? null}, updated_at = max(updated_at, ${recordedAt})
-      WHERE id IN (
-        SELECT binding.employee_id FROM ${companyWorkforceResourceBindings} AS binding
-        JOIN company_resource_heads AS employee ON employee.organization_id = binding.organization_id
-          AND employee.resource_type = 'employee' AND employee.resource_id = binding.resource_id
-        WHERE binding.resource_type = 'employee' AND binding.organization_id = ${resource.organizationId}
-          AND json_extract(employee.attributes_json, '$.personId') = ${resource.id}
-      )`,
-      ),
-    ]
-  }
-
+  /** 従業員の行は台帳に書く文が今日の表へ写すので、ここでは公開の記録との対応だけを進める。 */
   private async employeeStatements(
     resource: ResourceRevisionValue,
     firstStagedRevision: number,
-    recordedAt: number,
   ): Promise<ReadonlyArray<D1PreparedStatement> | Error> {
     const binding = await toD1Statement(
       this.c.env.DB,
@@ -234,64 +198,16 @@ export class CompanyWorkforceResourceProjection {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    if (resource.state === "void") {
-      return [
-        toD1Statement(
-          this.c.env.DB,
-          sql`UPDATE ${companyWorkforceResourceBindings} SET resource_revision = ${resource.revision}
-          WHERE resource_type = 'employee' AND resource_id = ${resource.id} AND organization_id = ${resource.organizationId}`,
-        ),
-      ]
-    }
-
-    const statements: D1PreparedStatement[] = []
-
-    if (binding === null) {
-      statements.push(
-        toD1Statement(
-          this.c.env.DB,
-          sql`INSERT INTO ${employees}
-        (id, official_name, employee_code, email, phone, created_at, updated_at)
-        SELECT ${resource.id}, json_extract(person.attributes_json, '$.officialName'), ${resource.readNullableText("employeeCode") ?? null},
-          json_extract(person.attributes_json, '$.email'), json_extract(person.attributes_json, '$.phone'), ${recordedAt}, ${recordedAt}
-        FROM company_resource_heads AS person
-        WHERE person.organization_id = ${resource.organizationId} AND person.resource_type = 'person'
-          AND person.resource_id = ${resource.readText("personId")} AND person.state = 'active'`,
-        ),
-      )
-
-      statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
-
-      statements.push(
-        toD1Statement(
-          this.c.env.DB,
-          sql`INSERT INTO ${companyWorkforceResourceBindings}
-        (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
-        VALUES ('employee', ${resource.id}, ${resource.organizationId}, ${resource.id}, ${resource.revision}, 0, NULL)`,
-        ),
-      )
-
-      return statements
-    }
-
-    statements.push(
+    return [
       toD1Statement(
         this.c.env.DB,
-        sql`UPDATE ${employees} SET employee_code = ${resource.readNullableText("employeeCode") ?? null}, updated_at = max(updated_at, ${recordedAt})
-      WHERE id = ${resource.id}`,
+        binding === null
+          ? sql`INSERT INTO ${companyWorkforceResourceBindings}
+              (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
+              VALUES ('employee', ${resource.id}, ${resource.organizationId}, ${resource.id}, ${resource.revision}, 0, NULL)`
+          : sql`UPDATE ${companyWorkforceResourceBindings} SET resource_revision = ${resource.revision}
+              WHERE resource_type = 'employee' AND resource_id = ${resource.id} AND organization_id = ${resource.organizationId}`,
       ),
-    )
-
-    statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
-
-    statements.push(
-      toD1Statement(
-        this.c.env.DB,
-        sql`UPDATE ${companyWorkforceResourceBindings} SET resource_revision = ${resource.revision}
-      WHERE resource_type = 'employee' AND resource_id = ${resource.id} AND organization_id = ${resource.organizationId}`,
-      ),
-    )
-
-    return statements
+    ]
   }
 }

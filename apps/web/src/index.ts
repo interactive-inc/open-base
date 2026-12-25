@@ -3,6 +3,7 @@ import { gateway } from "./worker/gateway"
 import type { Environment } from "./worker/environment"
 import { runScheduledAttachmentPurge } from "@/api/scheduled/run-attachment-purge"
 import { runScheduledAttachmentReconciliation } from "@/api/scheduled/run-attachment-reconciliation"
+import { runScheduledCompanyTodayRefresh } from "@/api/scheduled/run-company-today-refresh"
 import { runScheduledWhistleblowingIntakeNotice } from "@/api/scheduled/run-whistleblowing-intake-notice"
 import { executeServiceBindingRequest } from "@/api/http/auth/execute-service-binding-request"
 import { createRuntimeApp } from "@/api/runtime-app"
@@ -99,7 +100,14 @@ async function scheduled(controller: ScheduledController, env: Environment) {
   if (controller.cron === "*/5 * * * *") {
     const { remindReviews } = await import("./api/http/app/remind-reviews")
     const { monitorArchive } = await import("./api/http/app/monitor-archive")
-    await Promise.all([remindReviews(env), monitorArchive(env, "deliver")])
+    const results = await Promise.all([
+      runScheduledCompanyTodayRefresh({ env, clock: () => new Date() }),
+      remindReviews(env),
+      monitorArchive(env, "deliver"),
+    ])
+    if (results[0] instanceof Error) {
+      throw results[0]
+    }
     return
   }
   if (controller.cron === "17 * * * *") {

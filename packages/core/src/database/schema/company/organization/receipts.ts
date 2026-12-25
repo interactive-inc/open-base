@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
 import { check, foreignKey, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
-import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { employees } from "@open-base/core/database/schema/company/revision/today"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import {
   companyOrganizations,

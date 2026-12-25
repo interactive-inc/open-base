@@ -5,6 +5,7 @@ import { UpdateEmployeeName } from "@open-base/core/company/change/application/u
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EmployeeProfileRepository } from "@open-base/core/company/change/infrastructure/repositories/employee-profile.repository"
+import { ReadEmployeeExternalAccounts } from "@open-base/core/company/workforce/interface/queries/read-employee-external-accounts"
 import { ReadEmployeeProfileSnapshot } from "@open-base/core/company/workforce/interface/queries/read-employee-profile-snapshot"
 import {
   CompanyAuthenticationRequiredError,
@@ -80,6 +81,12 @@ export const GET = companyFactory.createHandlers(
     if (profile instanceof Error) {
       throw new CompanyReadUnavailableError(profile)
     }
+    const externalAccounts = await new ReadEmployeeExternalAccounts(c).execute({
+      employeeId: employee.id,
+    })
+    if (externalAccounts instanceof Error) {
+      throw new CompanyReadUnavailableError(externalAccounts)
+    }
     return context.json(
       {
         code: employee.employeeCode,
@@ -94,6 +101,7 @@ export const GET = companyFactory.createHandlers(
             : employee.employment?.status === "TERMINATED"
               ? "retired"
               : "active",
+        external_accounts: externalAccounts,
       },
       200,
     )

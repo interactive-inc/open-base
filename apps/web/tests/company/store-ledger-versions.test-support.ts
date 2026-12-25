@@ -1,12 +1,12 @@
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
-/** 業務の経路では作れない版を、台帳へ直接置く。会社の版は進めない。 */
+/** 業務の経路では作れない版を、台帳へ直接置く。会社の版は進めず、今日の表は台帳から読み直させる。 */
 export async function storeLedgerVersions(
   database: D1Database,
   versions: ReadonlyArray<CompanyResourceDraft>,
 ): Promise<void> {
-  await database.batch(
-    versions.flatMap((version) => {
+  await database.batch([
+    ...versions.flatMap((version) => {
       const values = [
         version.organizationId,
         version.type,
@@ -46,5 +46,6 @@ export async function storeLedgerVersions(
           .bind(...values),
       ]
     }),
-  )
+    database.prepare("UPDATE company_organizations SET projected_on = NULL"),
+  ])
 }

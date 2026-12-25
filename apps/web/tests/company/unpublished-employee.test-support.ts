@@ -85,7 +85,7 @@ export async function createUnpublishedEmployeeFixture() {
     // 既定の組織はmigrationが作る。無い構成だけで補い、既存の行は変えない。
     `INSERT OR IGNORE INTO company_organizations (id, revision, name, representative_name, created_at, updated_at)
     VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 0, 'Example', 'Example', 0, 0);
-    INSERT INTO company_employees (id, official_name, employee_code, email, phone, created_at, updated_at)
+    INSERT INTO company_employees (id, name, code, email, phone, created_at, updated_at)
     VALUES ('50737555-5956-4b7d-8755-4e3b9660f143', 'Current Person', 'LEDGER-001', 'you@example.com', NULL, 0, 0);
     INSERT INTO company_employments (id, employee_id, contract_name, employment_type, hire_date, termination_date, status, created_at, updated_at)
     VALUES ('decda03c-f38d-4899-9a9d-30a36ca6fc5e', '50737555-5956-4b7d-8755-4e3b9660f143', 'Confirmed Contract', 'PART_TIME', '2020-01-01', NULL, 'ACTIVE', 0, 0);
@@ -229,7 +229,9 @@ export async function createUnpublishedEmployeeFixture() {
     if (change instanceof Error) {
       throw change
     }
-    const journal = await new CompanyResourceJournal(createContext(database)).prepare(change)
+    const journal = await new CompanyResourceJournal(
+      createContext({ env: environment }, () => clock.now),
+    ).prepare(change)
     if (journal instanceof Error) {
       throw journal
     }

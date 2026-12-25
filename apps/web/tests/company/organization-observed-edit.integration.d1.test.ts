@@ -13,6 +13,7 @@ import {
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { createUnpublishedEmployeeFixture } from "@tests/company/unpublished-employee.test-support"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -26,6 +27,10 @@ const observedSchema = z.object({
 async function fixture() {
   const base = await createUnpublishedEmployeeFixture()
   await base.publish()
+  await publishCompanyRoot(base.database, {
+    actorAccountId: base.actor.accountId,
+    recordedAt: base.clock.now.getTime(),
+  })
   const company = openCompanyAccess({
     env: base.environment,
     var: {

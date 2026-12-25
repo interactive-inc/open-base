@@ -87,7 +87,7 @@ test("Systemのwebはpackage名で書いても下位コンテキスト、全体s
   for (const specifier of [
     "@open-base/core/company/workforce/interface/queries/directory",
     "@open-base/core/database/schema",
-    "@open-base/core/database/schema/company/workforce/employee",
+    "@open-base/core/database/schema/company/revision/today",
     "@/bindings",
     "@/api/app",
     "@/routes/company.employees",

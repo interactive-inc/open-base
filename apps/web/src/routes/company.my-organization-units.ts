@@ -1,4 +1,4 @@
-import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
+import { ReadEmployeeOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-employee-organization-units"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -27,49 +27,22 @@ export const GET = companyFactory.createHandlers(async (context) => {
     throw new CompanyDatabaseUnavailableError()
   }
 
-  const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
-    env: {
-      DB: context.env.DB,
-      COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
-      ...(context.var.companyClock === undefined
-        ? {}
-        : { NOW: context.var.companyClock().toISOString() }),
-    },
+  const units = await new ReadEmployeeOrganizationUnits({
+    env: { ...context.env, DB: context.env.DB },
     var: context.var,
-  })
-  const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
-  if (organization instanceof Error) {
-    throw new CompanyReadUnavailableError(organization)
+  }).execute({ employeeId: actor.employeeId })
+  if (units instanceof Error) {
+    throw new CompanyReadUnavailableError(units)
   }
 
-  const viewer = [...organization.employeesByCode.values()].find(
-    (employee) => employee.id === actor.employeeId,
+  return context.json(
+    {
+      data: units.map((unit) => ({
+        code: unit.code,
+        name: unit.name,
+        assignment_type: unit.assignmentType,
+      })),
+    },
+    200,
   )
-  if (viewer === undefined) {
-    return context.json({ data: [] }, 200)
-  }
-  const nameByCode = new Map(
-    organization.departments.map((department) => [department.code, department.name] as const),
-  )
-  const data = [...viewer.assignments]
-    .sort((left, right) => {
-      if (left.assignmentType === right.assignmentType) {
-        return left.departmentCode.localeCompare(right.departmentCode)
-      }
-      return left.assignmentType === "primary" ? -1 : 1
-    })
-    .flatMap((assignment) => {
-      const name = nameByCode.get(assignment.departmentCode)
-      return name === undefined
-        ? []
-        : [
-            {
-              code: assignment.departmentCode,
-              name,
-              assignment_type: assignment.assignmentType,
-            },
-          ]
-    })
-
-  return context.json({ data }, 200)
 })

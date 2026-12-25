@@ -1,4 +1,4 @@
-import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
+import { ReadCurrentOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-current-organization-units"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -32,46 +32,30 @@ export const GET = companyFactory.createHandlers(async (context) => {
     throw new CompanyDatabaseUnavailableError()
   }
 
-  const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
-    env: {
-      DB: context.env.DB,
-      COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
-      ...(context.var.companyClock === undefined
-        ? {}
-        : { NOW: context.var.companyClock().toISOString() }),
-    },
+  const units = await new ReadCurrentOrganizationUnits({
+    env: { ...context.env, DB: context.env.DB },
     var: context.var,
-  })
-  const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
-  if (organization instanceof Error) {
-    throw new CompanyReadUnavailableError(organization)
+  }).execute()
+  if (units instanceof Error) {
+    throw new CompanyReadUnavailableError(units)
   }
 
-  const memberCounts = new Map<string, number>()
-  for (const employee of organization.employeesByCode.values()) {
-    for (const unitCode of employee.departmentCodes) {
-      memberCounts.set(unitCode, (memberCounts.get(unitCode) ?? 0) + 1)
-    }
-  }
-  const nodes = new Map<string, TreeNode>()
-  for (const unit of organization.departments) {
-    nodes.set(unit.code, {
-      code: unit.code,
-      name: unit.name,
-      manager_employee_code: organization.managerByDepartmentCode.get(unit.code) ?? null,
-      member_count: memberCounts.get(unit.code) ?? 0,
-      children: [],
-    })
-  }
+  const nodes = new Map(
+    units.map((unit): [string, TreeNode] => [
+      unit.code,
+      {
+        code: unit.code,
+        name: unit.name,
+        manager_employee_code: unit.managerEmployeeCode,
+        member_count: unit.memberCount,
+        children: [],
+      },
+    ]),
+  )
   const roots: TreeNode[] = []
-  for (const unit of organization.departments) {
-    const node = nodes.get(unit.code)!
-    const parent = unit.parentCode === null ? undefined : nodes.get(unit.parentCode)
-    if (parent === undefined) {
-      roots.push(node)
-    } else {
-      parent.children.push(node)
-    }
+  for (const unit of units) {
+    const siblings = unit.parentCode === null ? roots : nodes.get(unit.parentCode)?.children
+    siblings?.push(nodes.get(unit.code)!)
   }
 
   return context.json(roots, 200)

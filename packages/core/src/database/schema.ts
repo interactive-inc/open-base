@@ -240,12 +240,18 @@ import {
   companyResourceRevisions,
   companyCommandReceipts,
 } from "@open-base/core/database/schema/company/revision"
+import {
+  companyAssignments,
+  companyExternalAccounts,
+  companyReportingLines,
+  companyUnits,
+  employees,
+} from "@open-base/core/database/schema/company/revision/today"
 import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import {
   companyBootstrapReceipts,
   companyProfileChangeReceipts,
 } from "@open-base/core/database/schema/company/organization/receipts"
-import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 import { tasks, taskRevisions, taskEvidence } from "@open-base/core/database/schema/work/task"
 import {
   systemAttachments,
@@ -500,6 +506,10 @@ export const schema = {
   companyBootstrapReceipts,
   companyProfileChangeReceipts,
   employees,
+  companyUnits,
+  companyAssignments,
+  companyReportingLines,
+  companyExternalAccounts,
   tasks,
   taskRevisions,
   taskEvidence,

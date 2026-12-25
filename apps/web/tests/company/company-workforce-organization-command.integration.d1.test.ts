@@ -325,15 +325,15 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
   ).toBe("EMP-ATOMIC")
   expect(
     await f.database
-      .prepare("SELECT official_name FROM company_employees WHERE id = ?")
+      .prepare("SELECT name FROM company_employees WHERE id = ?")
       .bind(employee.id)
-      .first<string>("official_name"),
+      .first<string>("name"),
   ).toBe("Updated Worker")
   expect(
     await f.database
-      .prepare("SELECT employee_code FROM company_employees WHERE id = ?")
+      .prepare("SELECT code FROM company_employees WHERE id = ?")
       .bind(employee.id)
-      .first<string>("employee_code"),
+      .first<string>("code"),
   ).toBe("EMP-ATOMIC")
   expect(
     await f.database
@@ -375,15 +375,15 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
   expect(await f.companyRevision()).toBe(revision + 1)
   expect(
     await f.database
-      .prepare("SELECT official_name FROM company_employees WHERE id = ?")
+      .prepare("SELECT name FROM company_employees WHERE id = ?")
       .bind(employee.id)
-      .first<string>("official_name"),
+      .first<string>("name"),
   ).toBe("Updated Worker")
   expect(
     await f.database
-      .prepare("SELECT employee_code FROM company_employees WHERE id = ?")
+      .prepare("SELECT code FROM company_employees WHERE id = ?")
       .bind(employee.id)
-      .first<string>("employee_code"),
+      .first<string>("code"),
   ).toBe("EMP-ATOMIC")
   await execSql(f.database, "DROP TRIGGER reject_employment_update")
   expect(

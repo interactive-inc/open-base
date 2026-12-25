@@ -69,7 +69,7 @@ test("労働力 snapshot の従業員の値は公開した Person と従業員�
 test("公開履歴へ接続済みの従業員は、表の列が食い違っても公開 resource の値を読む", async () => {
   const f = await createCompanyAssignmentResourceTestContext()
   await f.database
-    .prepare("UPDATE company_employees SET official_name = 'Stale Table Name' WHERE id = ?1")
+    .prepare("UPDATE company_employees SET name = 'Stale Table Name' WHERE id = ?1")
     .bind(f.creator.employeeId)
     .run()
   const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot()
@@ -87,7 +87,7 @@ test("公開履歴へ未接続の従業員は、接続までの原記録とし�
   const f = await createCompanyAssignmentResourceTestContext()
   await f.database
     .prepare(
-      `INSERT INTO company_employees (id, official_name, employee_code, email, phone, created_at, updated_at)
+      `INSERT INTO company_employees (id, name, code, email, phone, created_at, updated_at)
        VALUES ('31cf526f-0921-48a3-be38-c1458aaf2671', 'Unconnected Person', 'LEGACY-9', 'you@example.com', NULL, 0, 0)`,
     )
     .run()

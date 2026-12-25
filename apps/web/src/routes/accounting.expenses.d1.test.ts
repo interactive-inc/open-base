@@ -1,3 +1,4 @@
+import { endEmployment } from "@tests/company/end-employment.test-support"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
@@ -624,13 +625,7 @@ test("退職した人は経費を申請できず、承認済みの経費の払�
   await claim(approvedDraft)
   const pending = expense([await upload()])
   expect((await send(pending)).status).toBe(200)
-  await db
-    .prepare(`INSERT INTO company_employment_period_versions
- (period_id,revision,employee_id,starts_on,ends_on,is_void,recorded_by_action_id,recorded_at)
- SELECT period_id,revision+1,employee_id,date(starts_on,'-1 day'),starts_on,0,recorded_by_action_id,recorded_at
- FROM company_employment_period_versions WHERE employee_id=? ORDER BY revision DESC LIMIT 1`)
-    .bind(person.employeeId)
-    .run()
+  await endEmployment(db, person.employeeId)
   const retired = await send(expense([await upload()]))
   // 退職した人のセッションは、経費の権限を確かめる前に従業員として使えなくなる。
   expect(retired.status).toBe(401)

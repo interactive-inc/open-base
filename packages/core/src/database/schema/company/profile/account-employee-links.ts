@@ -2,7 +2,7 @@ import type { AccountIdValue } from "@open-base/core/system/identity/domain/valu
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
-import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { employees } from "@open-base/core/database/schema/company/revision/today"
 
 /** Companyが所有するSystem Accountと従業員台帳の1対1対応。 */
 export const accountEmployeeLinks = sqliteTable(

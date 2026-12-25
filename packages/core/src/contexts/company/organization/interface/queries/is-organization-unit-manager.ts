@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
+import { ReadCurrentOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-current-organization-units"
 
 type Props = Readonly<{
   employeeCode: string
@@ -13,17 +13,14 @@ export class IsOrganizationUnitManager {
   }
 
   async execute(props: Props): Promise<boolean | Error> {
-    const organization = await new CurrentOrganizationReadModelAdapter(
-      this.c,
-    ).loadCurrentOrganization()
+    const units = await new ReadCurrentOrganizationUnits(this.c).execute()
 
-    if (organization instanceof Error) {
-      return organization
-    }
-
-    return (
-      props.organizationUnitCode !== null &&
-      organization.managerByDepartmentCode.get(props.organizationUnitCode) === props.employeeCode
-    )
+    return units instanceof Error
+      ? units
+      : units.some(
+          (unit) =>
+            unit.code === props.organizationUnitCode &&
+            unit.managerEmployeeCode === props.employeeCode,
+        )
   }
 }

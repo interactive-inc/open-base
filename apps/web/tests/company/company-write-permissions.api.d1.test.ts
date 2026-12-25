@@ -80,7 +80,7 @@ async function fixture() {
         },
         body: JSON.stringify({ reason: "Confirmed change", resources }),
       },
-      { DB: database },
+      { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
     )
   const countRevisions = async () =>
     (

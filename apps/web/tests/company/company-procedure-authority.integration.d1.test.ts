@@ -59,7 +59,6 @@ describe("Company Taskの判断時点の資格", () => {
     const fixture = await createExternalIdentityImportTestContext()
     expect((await fixture.application.execute(fixture.input)).kind).toBe("applied")
     const database = fixture.database
-    await database.prepare("UPDATE company_employees SET employee_code = 'REVIEWER'").run()
     const accountId = new AccountIdValue({
       value: String(
         await database
@@ -145,7 +144,6 @@ describe("Company Taskの判断時点の資格", () => {
       dueAt: null,
       decidedAt: fixture.clock.at,
     }
-    // 投影tableだけを書き換えても公開履歴にないcodeでは判断できない。
     expect(await resolver.revalidate(input)).toBeInstanceOf(Error)
     await changeCode("REVIEWER")
     expect(await resolver.revalidate(input)).toBe(true)
@@ -160,20 +158,15 @@ describe("Company Taskの判断時点の資格", () => {
     await changeCode("REPLACED")
     expect(await resolver.revalidate(input)).toBeInstanceOf(Error)
     const failure = await database
-      .batch([
-        database.prepare("UPDATE company_employees SET official_name = 'Uncommitted Name'"),
-        guard,
-      ])
+      .batch([database.prepare("UPDATE company_employees SET name = 'Uncommitted Name'"), guard])
       .then(
         () => null,
         (cause: unknown) => cause,
       )
     expect(failure).toBeInstanceOf(Error)
-    expect(
-      await database
-        .prepare("SELECT official_name FROM company_employees")
-        .first<string>("official_name"),
-    ).toBe("Example Person")
+    expect(await database.prepare("SELECT name FROM company_employees").first<string>("name")).toBe(
+      "Example Person",
+    )
   })
 })
 

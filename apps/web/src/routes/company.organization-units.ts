@@ -2,7 +2,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import { CreateOrganizationUnit } from "@open-base/core/company/organization/application/create-organization-unit"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
+import { ReadCurrentOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-current-organization-units"
 import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
 import {
   CompanyAuthenticationRequiredError,
@@ -34,30 +34,23 @@ export const GET = companyFactory.createHandlers(async (context) => {
     throw new CompanyDatabaseUnavailableError()
   }
 
-  const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
-    env: {
-      DB: context.env.DB,
-      COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
-      ...(context.var.companyClock === undefined
-        ? {}
-        : { NOW: context.var.companyClock().toISOString() }),
-    },
+  const units = await new ReadCurrentOrganizationUnits({
+    env: { ...context.env, DB: context.env.DB },
     var: context.var,
-  })
-  const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
-  if (organization instanceof Error) {
-    throw new CompanyReadUnavailableError(organization)
+  }).execute()
+  if (units instanceof Error) {
+    throw new CompanyReadUnavailableError(units)
   }
 
   return context.json(
-    organization.departments.map((unit) => ({
+    units.map((unit) => ({
       id: unit.id,
       code: unit.code,
       name: unit.name,
       parent_code: unit.parentCode,
-      manager_employee_code: organization.managerByDepartmentCode.get(unit.code) ?? null,
-      organization_revision: organization.organizationRevision,
-      as_of: organization.asOf,
+      manager_employee_code: unit.managerEmployeeCode,
+      organization_revision: unit.organizationRevision,
+      as_of: unit.asOf,
     })),
     200,
   )

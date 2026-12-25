@@ -22,4 +22,6 @@
 - 書き込みには冪等キーと、読んだ時点の組織の版が要る。記録の版と会社の版が1ずつ進むこと、履歴を書き換えないことはD1でも確かめる。整合を確かめてから保存するまでの間の、ほかの保存は、会社の版が進んでいることで止まる。
 - 保存済みの版は `ResourceRevisionValue.restore` で読み、これから書く版は `create` で作る。取り込んだ古い記録が決まりの外の雇用形態を持っていても、一覧の全体を失敗させない。書くときは決まりの値を求める。
 - ある日の状態は、変わらない版から読む。履歴を書き換えない。
+- 会社の今日の状態は、台帳から作り直せる写しの表（従業員、部署、所属、上長、外部のアカウント）に置く。書くのは `CompanyTodayAdapter` だけで、`CompanyResourceJournal.prepare` の文と、日付が変わった後の `RefreshCompanyToday` が使う。表へ直接書かない。
+- 名簿、部署、所属、上長、部下は `ReadCompanyDay` で読む。日を渡せば過去の状態も同じ照会で読める。ほかのSQLに組み込むときは `CompanyDaySql` の CTE を使う。一日の状態を台帳から作る規則は `CompanyLedgerDaySql` に一度だけ書く。判断は `.docs/decisions/027-keep-todays-company-state-as-a-copy-of-the-ledger.md` に書く。
 - 記録の有効な期間は、全ての版と訂正から `CompanyResourceEffectivePeriodsValue` が組み立てる。訂正された版と、訂正のための取消を外す。SQLで期間を読むときは同じ規則の view `company_resource_effective_periods` を使い、`scripts/web/company-effective-periods-migration.test.ts` が二つの一致を確かめる。版を並べて期間を作る処理をほかに書かない。

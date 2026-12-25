@@ -124,14 +124,15 @@ async function fixture() {
 }
 
 describe("organization resources and the company period records", () => {
-  test("最上位の組織が公開履歴へ未接続でも、期間の台帳だけで組織を新設・改名できる", async () => {
+  test("最上位の組織が公開履歴に無いあいだは、組織を新設せずに断る", async () => {
     const f = await fixture()
-    expect(Number((await f.create("UNBOUND")).status)).toBe(201)
-    expect(Number((await f.rename("UNBOUND", "Renamed")).status)).toBe(200)
-    const found = await f.client["organization-units"][":code"].$get({ param: { code: "UNBOUND" } })
-    expect(await found.json()).toMatchObject({ name: "Renamed" })
-    expect((await f.snapshot()).resources).toEqual([])
-    expect(await f.state()).toMatchObject({ bindings: 0 })
+    const before = await f.state()
+    const refused = await f.create("UNCONNECTED")
+    expect(Number(refused.status)).toBe(422)
+    expect(await refused.json()).toMatchObject({ code: "unconnected_organization_unit" })
+    expect(await f.state()).toEqual(before)
+    await f.connect()
+    expect(Number((await f.create("UNCONNECTED")).status)).toBe(201)
   })
 
   test("公開履歴との対応は削除できない", async () => {
@@ -399,7 +400,9 @@ describe("organization resources and the company period records", () => {
     if (resource === undefined) {
       throw new Error("resource missing")
     }
-    const journalAdapter = new CompanyOrganizationResourceJournalAdapter(createContext(f.database))
+    const journalAdapter = new CompanyOrganizationResourceJournalAdapter(
+      createContext({ env: f.environment }),
+    )
     const original = journalAdapter.prepare.bind(journalAdapter)
     const interception = vi
       .spyOn(CompanyOrganizationResourceJournalAdapter.prototype, "prepare")

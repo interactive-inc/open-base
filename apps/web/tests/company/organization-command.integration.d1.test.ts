@@ -15,6 +15,7 @@ import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { type CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { createUnpublishedEmployeeFixture } from "@tests/company/unpublished-employee.test-support"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
@@ -112,7 +113,7 @@ async function fixture() {
         },
         body: JSON.stringify({ reason, resources }),
       },
-      { DB: database },
+      { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
     )
   const state = () =>
     database
@@ -214,7 +215,9 @@ describe("organization command receipts and boundaries", () => {
 
   test("初回receipt照会後に同じ依頼が確定しても保存済みの再送結果を返す", async () => {
     const f = await fixture()
-    const consistency = new CompanyChangeConsistencyAdapter(createContext(f.database))
+    const consistency = new CompanyChangeConsistencyAdapter(
+      createContext({ env: { DB: f.database, COMPANY_TIME_ZONE: "Asia/Tokyo" } }),
+    )
     const interception = vi
       .spyOn(CompanyChangeConsistencyAdapter.prototype, "execute")
       .mockImplementationOnce(async (props) => {
@@ -275,7 +278,9 @@ describe("organization command receipts and boundaries", () => {
     const f = await fixture()
     expect((await f.post([root], 0, "root-create")).status).toBe(201)
     const repository = new RevisionFixture({ database: f.database })
-    const consistency = new CompanyChangeConsistencyAdapter(createContext(f.database))
+    const consistency = new CompanyChangeConsistencyAdapter(
+      createContext({ env: { DB: f.database, COMPANY_TIME_ZONE: "Asia/Tokyo" } }),
+    )
     const competing = CompanyChangeValue.create({
       commandId: "competing-root",
       expectedRevision: 1,
@@ -371,6 +376,10 @@ describe("legacy organization routes stay inside their Company scope", () => {
   test("別organizationの管理者は既定組織の参照・変更・成功済み依頼の再送ができない", async () => {
     const f = await createUnpublishedEmployeeFixture()
     await f.publish()
+    await publishCompanyRoot(f.database, {
+      actorAccountId: f.actor.accountId,
+      recordedAt: f.clock.now.getTime(),
+    })
     const request = (path: string, method = "GET", body?: unknown) =>
       f.app.request(
         path,

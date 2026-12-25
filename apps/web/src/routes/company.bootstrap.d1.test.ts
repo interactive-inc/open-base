@@ -26,6 +26,7 @@ import { POST as companyBootstrapPOST } from "@/routes/company.bootstrap"
 import { GET as profileGET } from "@/routes/company.profile"
 import { GET as snapshotsGET } from "@/routes/company.organization-snapshots"
 import { GET as unitsGET, POST as unitsPOST } from "@/routes/company.organization-units"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { CompanyBootstrapRootSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-bootstrap-root-snapshot.adapter"
 import { SystemHTTPException } from "@/api/http/system/errors"
@@ -180,10 +181,9 @@ async function fixture() {
     },
   })
   expect(Number(root.status)).toBe(201)
+  const accountId = z.object({ account_id: z.string() }).parse(await root.json()).account_id
   const token = await new SystemAccessTokenAdapter(createContext(environment.DB)).issue({
-    accountId: new AccountIdValue({
-      value: z.object({ account_id: z.string() }).parse(await root.json()).account_id,
-    }).value,
+    accountId: new AccountIdValue({ value: accountId }).value,
     tokenVersion: 0,
     secret: environment.JWT_SECRET,
     now: clock.now,
@@ -194,6 +194,9 @@ async function fixture() {
   const headers = { authorization: `Bearer ${token}` }
   const post = (body = declaration, key = "company:first") =>
     client.company.bootstrap.$post({ header: { "idempotency-key": key }, json: body }, { headers })
+  /** 会社の初期化を通さずに、最上位の組織を公開履歴へ載せる。 */
+  const publishRoot = () =>
+    publishCompanyRoot(database, { actorAccountId: accountId, recordedAt: clock.now.getTime() })
   const createUnit = () =>
     client.company["organization-units"].$post(
       {
@@ -224,6 +227,7 @@ async function fixture() {
     client,
     headers,
     post,
+    publishRoot,
     createUnit,
     state,
     observedOn,
@@ -636,9 +640,11 @@ describe("Company bootstrap through System authentication", () => {
       )
       .bind(declaration.organization_name)
       .run()
+    await f.publishRoot()
     expect(Number((await f.createUnit()).status)).toBe(201)
+    const before = await f.state()
     expect(Number((await f.post()).status)).toBe(409)
-    expect(await f.state()).toMatchObject({ employees: 0, resources: 0, periods: 2 })
+    expect(await f.state()).toEqual(before)
   })
 
   test.each(["organization", "profile"])("確認直後の%s変更も同じbatchで検出する", async (kind) => {
@@ -651,7 +657,7 @@ describe("Company bootstrap through System authentication", () => {
         const guard = prepare(snapshot)
         interceptWriteBatch(f.database, async (statements, batch) => {
           if (kind === "organization") {
-            expect(Number((await f.createUnit()).status)).toBe(201)
+            await f.publishRoot()
           } else {
             await execSql(
               f.database,
@@ -669,7 +675,6 @@ describe("Company bootstrap through System authentication", () => {
     }
     expect(await f.state()).toMatchObject({
       employees: 0,
-      resources: 0,
       bootstraps: 0,
       periods: kind === "organization" ? 2 : 1,
     })

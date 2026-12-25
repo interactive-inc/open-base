@@ -1,3 +1,4 @@
+import { endEmployment } from "@tests/company/end-employment.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { URL } from "node:url"
 import { readFile as readLocalFile } from "node:fs/promises"
@@ -426,12 +427,7 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
       query: { appId: "library", collectionId: "loans" },
     }),
   ).toMatchObject({ records: [{ values: { borrower: observer.employeeId } }] })
-  await DB.prepare(`INSERT INTO company_employment_period_versions
- (period_id,revision,employee_id,starts_on,ends_on,is_void,recorded_by_action_id,recorded_at)
- SELECT period_id,revision+1,employee_id,date(starts_on,'-1 day'),starts_on,0,recorded_by_action_id,recorded_at
- FROM company_employment_period_versions WHERE employee_id=? ORDER BY revision DESC LIMIT 1`)
-    .bind(observer.employeeId)
-    .run()
+  await endEmployment(DB, observer.employeeId)
   expect(await failure(availability())).toBe(true)
   expect(await withNames(admin.accountId)).toMatchObject({
     records: [{ references: { borrower: [] } }],

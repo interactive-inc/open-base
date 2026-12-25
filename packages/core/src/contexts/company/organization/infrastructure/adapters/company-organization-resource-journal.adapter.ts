@@ -14,7 +14,7 @@ import { sql } from "drizzle-orm"
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-/** 接続済みの組織への既存writeを公開履歴へ反映し、新設組織は接続済みの親から引き継ぐ。 */
+/** 組織単位の変更を公開履歴へ書く文を作る。公開履歴に無い組織と、その下への新設は断る。 */
 export class CompanyOrganizationResourceJournalAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -48,11 +48,6 @@ export class CompanyOrganizationResourceJournalAdapter {
       }
 
       const connected = new Set(bindings.results.map((binding) => binding.organization_unit_id))
-
-      if (connected.size === 0) {
-        return []
-      }
-
       const newIds = new Set(change.organizationUnits.map((unit) => unit.id))
 
       for (const parentId of connected) {
@@ -66,12 +61,12 @@ export class CompanyOrganizationResourceJournalAdapter {
         }
       }
 
-      const periods = change.unitPeriods.filter((period) =>
-        connected.has(period.organizationUnitId),
-      )
-
-      if (periods.length === 0) {
-        return []
+      // 名簿と組織の木は公開履歴から作る。期間の台帳だけに残る組織は、どこにも現れない。
+      if (change.unitPeriods.some((period) => !connected.has(period.organizationUnitId))) {
+        return new CompanyValidationError(
+          "公開履歴へ接続していない組織は変更できません",
+          "unconnected_organization_unit",
+        )
       }
 
       const organization = await toD1Statement(
@@ -85,7 +80,7 @@ export class CompanyOrganizationResourceJournalAdapter {
         actorAccountId: change.actorAccountId,
         reason: change.reason,
         recordedAt: change.recordedAt,
-        resources: periods.map((period) => ({
+        resources: change.unitPeriods.map((period) => ({
           organizationId: CompanyOrganizationIdValue.DEFAULT,
           type: "organization-unit",
           id: period.periodId,
@@ -135,15 +130,13 @@ export class CompanyOrganizationResourceJournalAdapter {
 
       return [
         ...journal.statements,
-        ...[...newIds]
-          .filter((id) => connected.has(id))
-          .map((id) =>
-            toD1Statement(
-              this.c.env.DB,
-              sql`INSERT INTO ${companyOrganizationResourceBindings}
+        ...[...newIds].map((id) =>
+          toD1Statement(
+            this.c.env.DB,
+            sql`INSERT INTO ${companyOrganizationResourceBindings}
         (organization_unit_id, organization_id, recorded_at) VALUES (${id}, ${CompanyOrganizationIdValue.DEFAULT}, ${change.recordedAt})`,
-            ),
           ),
+        ),
         journal.commit,
       ]
     } catch (cause) {

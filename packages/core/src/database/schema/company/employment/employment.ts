@@ -1,4 +1,4 @@
-import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { employees } from "@open-base/core/database/schema/company/revision/today"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"

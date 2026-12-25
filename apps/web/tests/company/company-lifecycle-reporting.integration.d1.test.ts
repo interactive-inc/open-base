@@ -6,7 +6,7 @@ import { CompanyActorValue } from "@open-base/core/company/workforce/domain/valu
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle-read.adapter"
-import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
+import { ReadOrganizationUnitMembers } from "@open-base/core/company/organization/interface/queries/read-organization-unit-members"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
 import { EmployeeLifecycleStateValue } from "@open-base/core/company/personnel/domain/values/employee-lifecycle-state.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -15,69 +15,9 @@ import { GET } from "@/routes/company.employee-lifecycle.$code.state"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 
-async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
+async function createContext(reportingStartsOn = "2030-03-01") {
   const f = await createCompanyAssignmentResourceTestContext()
-  const assignment = legacy
-    ? {
-        ...f.assignment,
-        attributes: {
-          ...f.assignment.attributes,
-          organizationUnitId: "0190005f-0000-7000-8000-3e026079e0b5",
-        },
-      }
-    : await f.initializeAssignment()
-  if (legacy) {
-    expect(
-      Number(
-        (
-          await f.write([
-            {
-              organizationId: CompanyOrganizationIdValue.DEFAULT,
-              type: "organization-unit",
-              id: "0190005f-0000-7000-8000-0e0100000008",
-              revision: 1,
-              state: "active",
-              effectiveFrom: "2030-01-01",
-              effectiveTo: null,
-              attributes: {
-                organizationUnitId: assignment.attributes.organizationUnitId,
-                code: "TEAM",
-                officialName: "Example Team",
-                kind: "TEAM",
-                parentOrganizationUnitId: f.root.id,
-              },
-            },
-          ])
-        ).status,
-      ),
-    ).toBe(201)
-    await f.assignEmployeeCode()
-    const revision = await f.database
-      .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
-      .first<number>("revision")
-    await f.database.batch([
-      f.database
-        .prepare(`INSERT INTO company_organization_change_operations
-        (id, expected_revision, change_count, applied_count, resulting_revision, status, recorded_at, actor_account_id, reason)
-        VALUES ('1aa341cd-aeb9-472f-ac59-fedce3329f48', ?1, 1, 0, ?1 + 1, 'PENDING', 0, ?2, 'Record original assignment history')`)
-        .bind(revision, f.creator.accountId),
-      f.database
-        .prepare(`INSERT INTO company_organization_assignment_period_versions
-        (period_id, revision, employment_id, employee_id, organization_unit_id, assignment_type, position_title,
-         manager_employee_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        VALUES ('0190005f-0000-7000-8000-0e0100000005', 1, ?1, ?2, ?3, 'PRIMARY', 'Coordinator', ?4,
-          '2030-01-01', NULL, 0, '1aa341cd-aeb9-472f-ac59-fedce3329f48', 0)`)
-        .bind(
-          assignment.attributes.employmentId,
-          f.people[0]!.employeeId,
-          assignment.attributes.organizationUnitId,
-          f.people[1]!.employeeId,
-        ),
-      f.database.prepare(
-        "UPDATE company_organization_change_operations SET status = 'COMPLETED' WHERE id = '1aa341cd-aeb9-472f-ac59-fedce3329f48'",
-      ),
-    ])
-  }
+  const assignment = await f.initializeAssignment()
   await f.assignEmployeeCode(f.people[1]!.employeeId, "MANAGER-001")
   const relation = {
     organizationId: CompanyOrganizationIdValue.DEFAULT,
@@ -93,11 +33,9 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
       managerEmployeeId: f.people[1]!.employeeId,
     },
   }
-  if (!legacy) {
-    expect(
-      Number((await f.write([relation], await f.companyRevision(), "reporting:start")).status),
-    ).toBe(201)
-  }
+  expect(
+    Number((await f.write([relation], await f.companyRevision(), "reporting:start")).status),
+  ).toBe(201)
   const app = new Hono<CompanyHttpEnvironment>()
     .use("*", async (c, next) => {
       c.set(
@@ -141,28 +79,20 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
         concurrent_assignments: z.array(assignmentSchema),
       })
       .parse(await response.json())
-    const organization = await new CurrentOrganizationReadModelAdapter({
-      ...f.context,
-      env: f.context.env,
-      var: { ...f.context.var, now: () => new Date(`${date}T00:00:00Z`) },
-    }).loadCurrentOrganization()
-    if (organization instanceof Error) {
-      throw organization
-    }
-    const employee = organization.employeesByCode.get("EMPLOYEE-001")
-    expect(employee).toBeDefined()
     for (const assignment of [state.primary_assignment, ...state.concurrent_assignments]) {
-      const reference = employee?.assignments.find(
-        (candidate) => candidate.departmentCode === assignment.department_code,
-      )
-      expect(reference).toBeDefined()
+      const members = await new ReadOrganizationUnitMembers({
+        env: f.context.env,
+        var: { ...f.context.var, now: () => new Date(`${date}T00:00:00Z`) },
+      }).execute({ organizationUnitCode: assignment.department_code })
+      if (members instanceof Error) {
+        throw members
+      }
+      const managers = members.find((member) => member.code === "EMPLOYEE-001")?.managers
       expect(assignment).toMatchObject({
-        department_name: organization.departments.find(
-          (department) => department.code === reference?.departmentCode,
-        )?.name,
-        manager_employee_code: reference?.managerEmployeeCode,
-        manager_employee_codes: reference?.managerEmployeeCodes,
-        manager_employee_ids: reference?.managerEmployeeIds,
+        manager_employee_codes: managers
+          ?.flatMap((manager) => (manager.code === null ? [] : [manager.code]))
+          .toSorted(),
+        manager_employee_ids: managers?.map((manager) => manager.id).toSorted(),
       })
     }
     expect(state.primary_assignment.manager_employee_codes).toEqual(primaryCodes)
@@ -189,7 +119,7 @@ test("人事状態は公開所属と同じ組織の公開上長を組織参照�
 })
 
 test("組織番号・名称の変更と上長を同日予約しても主務・兼務の表示が組織参照と一致する", async () => {
-  const f = await createContext(false, "2030-07-01")
+  const f = await createContext("2030-07-01")
   const primaryUnit = {
     organizationId: CompanyOrganizationIdValue.DEFAULT,
     type: "organization-unit" as const,
@@ -286,12 +216,6 @@ test("組織番号・名称の変更と上長を同日予約しても主務・�
       },
     ])
   }
-})
-
-test("公開履歴へ未接続の所属でも、上長は人事状態と組織参照で一致する", async () => {
-  const f = await createContext(true)
-  await f.check("2030-06-01", ["MANAGER-001"])
-  expect(await f.publicAssignments("2030-06-01")).toEqual([])
 })
 
 test("上長の登録・変更・終了と主務・兼務を同じ基準日で解決する", async () => {

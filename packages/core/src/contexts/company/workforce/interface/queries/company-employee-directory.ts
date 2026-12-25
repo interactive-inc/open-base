@@ -1,36 +1,28 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
+import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/values/employee-directory-entry.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
-import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
-import { employees } from "@open-base/core/database/schema/company/workforce/employee"
-import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
+import { ReadCompanyDay } from "@open-base/core/company/revision/interface/queries/read-company-day"
 import { EmployeeSearchKeyValue } from "@open-base/core/company/workforce/domain/values/employee-search-key.value"
-import { z } from "zod"
 
-const employeeDirectoryRow = z.object({
-  id: z.string(),
-  official_name: z.string(),
-  employee_code: z.string().nullable(),
-  email: z.string().nullable(),
-  phone: z.string().nullable(),
-  employment_id: z.string().nullable(),
-  employment_status: z.enum(["ACTIVE", "ON_LEAVE", "TERMINATED"]).nullable(),
-  employment_valid: z.number().nullable(),
-  organization_unit_id: z.string().nullable(),
-  organization_unit_code: z.string().nullable(),
-  organization_unit_name: z.string().nullable(),
-  position_title: z.string().nullable(),
-  assignment_employment_id: z.string().nullable(),
-  assignment_count: z.number().nullable(),
-  unit_count: z.number().nullable(),
-})
-type EmployeeDirectoryRow = z.infer<typeof employeeDirectoryRow>
+type EmployeeDirectoryRow = Readonly<{
+  id: string
+  name: string
+  code: string | null
+  email: string | null
+  phone: string | null
+  account_id: AccountIdValue["value"] | null
+  status: "active" | "leave" | "retired" | "inactive"
+  employment_id: string | null
+  unit_id: string | null
+  unit_code: string | null
+  unit_name: string | null
+  position: string | null
+}>
 
 type CompanyEmployeeDirectoryPage = Readonly<{
   employees: ReadonlyArray<CompanyEmployeeDirectoryEntry>
@@ -41,263 +33,76 @@ type CompanyAccountEmployeeDirectoryEntry = Readonly<{
   employee: CompanyEmployeeDirectoryEntry
 }>
 
-/** 指定された暦日または会社営業日の期間履歴で、一覧と単体参照を揃える。 */
+/** 指定された暦日または会社営業日の名簿。一覧と単体参照が同じ規則で読む。 */
 export class CompanyEmployeeDirectory {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  /** 一覧と単体参照で共通に使う、会社営業日の在籍、主務、組織の時点。 */
-  static currentPeriodsSql(props: Readonly<{ businessDate: string }>): SQL {
-    return sql`${new CompanyEmploymentStateSql().execute({ businessDate: props.businessDate })},
-  current_employment AS (
-    SELECT employee_id, min(employment_id) AS id,
-           CASE min(status) WHEN 'active' THEN 'ACTIVE' WHEN 'leave' THEN 'ON_LEAVE' END AS status,
-           (count(*) = 1 AND count(status_period_id) = 1
-            AND min(status_starts_on >= employment_starts_on
-              AND (employment_ends_on IS NULL
-                OR (status_ends_on IS NOT NULL AND status_ends_on <= employment_ends_on)))) AS is_valid
-    FROM current_employment_states
-    GROUP BY employee_id
-    UNION ALL
-    SELECT period.employee_id, period.period_id AS id, 'TERMINATED' AS status, 1 AS is_valid
-    FROM latest_employment_periods AS period
-    WHERE period.is_void = 0 AND period.ends_on <= ${props.businessDate}
-      AND NOT EXISTS (
-        SELECT 1 FROM current_employment_states AS current
-        WHERE current.employee_id = period.employee_id
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM latest_employment_periods AS newer
-        WHERE newer.employee_id = period.employee_id AND newer.is_void = 0 AND newer.ends_on <= ${props.businessDate}
-          AND (newer.ends_on > period.ends_on OR (newer.ends_on = period.ends_on
-            AND (newer.starts_on > period.starts_on
-              OR (newer.starts_on = period.starts_on AND newer.period_id > period.period_id))))
-      )
-  ),
-  current_assignment AS (
-    SELECT assignment.employee_id,
-           min(assignment.organization_unit_id) AS organization_unit_id,
-           min(assignment.position_title) AS position_title,
-           min(assignment.employment_id) AS employment_id,
-           count(*) AS matching_count
-    FROM company_organization_assignment_period_versions AS assignment
-    WHERE assignment.assignment_type = 'PRIMARY'
-      AND assignment.is_void = 0
-      AND assignment.starts_on <= ${props.businessDate}
-      AND (assignment.ends_on IS NULL OR ${props.businessDate} < assignment.ends_on)
-      AND NOT EXISTS (
-        SELECT 1 FROM company_organization_assignment_period_versions AS newer
-        WHERE newer.period_id = assignment.period_id AND newer.revision > assignment.revision
-      )
-    GROUP BY assignment.employee_id
-  ),
-  current_unit AS (
-    SELECT unit.organization_unit_id, min(unit.code) AS code, min(unit.official_name) AS official_name,
-           count(*) AS matching_count
-    FROM company_organization_unit_period_versions AS unit
-    WHERE unit.is_void = 0
-      AND unit.starts_on <= ${props.businessDate}
-      AND (unit.ends_on IS NULL OR ${props.businessDate} < unit.ends_on)
-      AND NOT EXISTS (
-        SELECT 1 FROM company_organization_unit_period_versions AS newer
-        WHERE newer.period_id = unit.period_id AND newer.revision > unit.revision
-      )
-    GROUP BY unit.organization_unit_id
-  )`
-  }
-
-  findById(
+  async findById(
     employeeId: EmployeeId,
     asOf?: CalendarDate,
   ): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
-    return this.find(sql`employee.id = ${employeeId}`, asOf)
+    const employees = await this.findForEmployeeIds([employeeId], asOf)
+
+    return employees instanceof Error ? employees : (employees[0] ?? null)
   }
 
-  findByCode(
+  async findByCode(
     employeeCode: string,
     asOf?: CalendarDate,
   ): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
-    return this.find(sql`employee.employee_code = ${employeeCode}`, asOf)
+    // 番号は変えられる。一度でもその番号を持った従業員を台帳から選び、その日の番号で確かめる。
+    const rows = await this.findRows(
+      sql`SELECT resource_id AS id FROM company_resource_revisions
+        WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = 'employee'
+          AND json_extract(attributes_json, '$.employeeCode') = ${employeeCode}`,
+      asOf,
+    )
+
+    if (rows instanceof Error) {
+      return rows
+    }
+
+    const row = rows.find((employee) => employee.code === employeeCode)
+
+    return row === undefined ? null : this.toEntry(row)
   }
 
   async findForEmployeeIds(
     employeeIds: ReadonlyArray<EmployeeId>,
     asOf?: CalendarDate,
   ): Promise<ReadonlyArray<CompanyEmployeeDirectoryEntry> | Error> {
-    const unique = [...new Set(employeeIds)]
+    const rows = await this.findRows(
+      sql`SELECT value AS id FROM json_each(${JSON.stringify(employeeIds)})`,
+      asOf,
+    )
 
-    if (unique.length === 0) {
-      return []
-    }
-
-    const businessDate = this.businessDate(asOf)
-
-    if (businessDate instanceof Error) {
-      return businessDate
-    }
-
-    try {
-      const statements: D1PreparedStatement[] = []
-
-      // 営業日は断片の中で何度も束縛されるので、D1 の束縛数の上限に掛からないよう ID は JSON で渡す。
-      for (let offset = 0; offset < unique.length; offset += 99) {
-        const chunk = unique.slice(offset, offset + 99)
-
-        statements.push(
-          toD1Statement(
-            this.c.env.DB,
-            sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} ${this.selectSql()} ${this.fromSql()}
-             WHERE employee.id IN (SELECT value FROM json_each(${JSON.stringify(chunk)})) ORDER BY employee.id`,
-          ),
-        )
-      }
-
-      const batch2 = await this.c.env.DB.batch([this.bindingStatement(), ...statements])
-
-      const binding = batch2[0]
-      const snapshots = batch2.slice(1)
-      const bindingError = this.checkBindings(binding)
-
-      if (bindingError !== null) {
-        return bindingError
-      }
-
-      if (
-        snapshots.length !== statements.length ||
-        snapshots.some((snapshot) => !snapshot.success)
-      ) {
-        return new Error("failed to read Company employee snapshot")
-      }
-
-      const entries: CompanyEmployeeDirectoryEntry[] = []
-      const seen = new Set<EmployeeId>()
-
-      for (const snapshot of snapshots) {
-        for (const row of snapshot.results) {
-          const employee = this.restore(row)
-
-          if (employee instanceof Error) {
-            return employee
-          }
-
-          if (seen.has(employee.id)) {
-            return new Error("Company employee identity is ambiguous")
-          }
-
-          seen.add(employee.id)
-          entries.push(employee)
-        }
-      }
-
-      return entries
-    } catch (cause) {
-      return cause instanceof Error ? cause : new Error("failed to read Company employees")
-    }
+    return rows instanceof Error ? rows : rows.map((row) => this.toEntry(row))
   }
 
   async findForAccountIds(
     accountIds: ReadonlyArray<AccountIdValue["value"]>,
     asOf?: CalendarDate,
   ): Promise<ReadonlyArray<CompanyAccountEmployeeDirectoryEntry> | Error> {
-    const unique = [...new Set(accountIds)]
+    // 結び付きは移せる。一度でもそのアカウントを持った従業員を台帳から選び、その日のアカウントで確かめる。
+    const rows = await this.findRows(
+      sql`SELECT json_extract(attributes_json, '$.employeeId') AS id FROM company_resource_revisions
+        WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = 'account-employee-link'
+          AND json_extract(attributes_json, '$.accountId')
+            IN (SELECT value FROM json_each(${JSON.stringify(accountIds)}))`,
+      asOf,
+    )
 
-    if (unique.length === 0) {
-      return []
+    if (rows instanceof Error) {
+      return rows
     }
 
-    const businessDate = this.businessDate(asOf)
-
-    if (businessDate instanceof Error) {
-      return businessDate
-    }
-
-    const statements: D1PreparedStatement[] = []
-
-    // 営業日は断片の中で何度も束縛されるので、D1 の束縛数の上限に掛からないよう ID は JSON で渡す。
-    for (let offset = 0; offset < unique.length; offset += 99) {
-      const chunk = unique.slice(offset, offset + 99)
-
-      statements.push(
-        toD1Statement(
-          this.c.env.DB,
-          sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} ${this.selectSql()}, link.account_id
-         ${this.fromSql()}
-         JOIN company_account_employee_resource_bindings AS link ON link.employee_id = employee.id
-         JOIN company_resource_revisions AS link_revision
-           ON link_revision.organization_id = link.organization_id
-           AND link_revision.resource_type = 'account-employee-link'
-           AND link_revision.resource_id = link.resource_id
-           AND link_revision.revision = (
-             SELECT current_link.revision FROM company_resource_revisions AS current_link
-             WHERE current_link.organization_id = link.organization_id
-               AND current_link.resource_type = 'account-employee-link'
-               AND current_link.resource_id = link.resource_id
-               AND current_link.effective_from <= ${businessDate}
-             ORDER BY current_link.effective_from DESC, current_link.revision DESC LIMIT 1)
-           AND link_revision.state = 'active'
-           AND (link_revision.effective_to IS NULL OR ${businessDate} < link_revision.effective_to)
-           AND json_extract(link_revision.attributes_json, '$.accountId') = link.account_id
-           AND json_extract(link_revision.attributes_json, '$.employeeId') = link.employee_id
-         WHERE link.account_id IN (SELECT value FROM json_each(${JSON.stringify(chunk)})) ORDER BY link.account_id`,
-        ),
-      )
-    }
-
-    try {
-      const batch2 = await this.c.env.DB.batch([this.bindingStatement(), ...statements])
-
-      const binding = batch2[0]
-      const snapshots = batch2.slice(1)
-      const bindingError = this.checkBindings(binding)
-
-      if (bindingError !== null) {
-        return bindingError
-      }
-
-      if (
-        snapshots.length !== statements.length ||
-        snapshots.some((snapshot) => !snapshot.success)
-      ) {
-        return new Error("failed to read Company Account employee snapshot")
-      }
-
-      const entries: CompanyAccountEmployeeDirectoryEntry[] = []
-      const seen = new Set<AccountIdValue["value"]>()
-
-      for (const snapshot of snapshots) {
-        for (const row of snapshot.results) {
-          const link = z
-            .object({
-              account_id: z.custom<AccountIdValue["value"]>((value) =>
-                AccountIdValue.isValid(value),
-              ),
-            })
-            .safeParse(row)
-
-          if (!link.success) {
-            return link.error
-          }
-
-          if (seen.has(link.data.account_id)) {
-            return new Error("Company Account employee is ambiguous")
-          }
-
-          const employee = this.restore(row)
-
-          if (employee instanceof Error) {
-            return employee
-          }
-
-          seen.add(link.data.account_id)
-          entries.push({ accountId: link.data.account_id, employee })
-        }
-      }
-
-      return entries
-    } catch (cause) {
-      return cause instanceof Error ? cause : new Error("failed to read Company Account employees")
-    }
+    return rows.flatMap((row) =>
+      row.account_id !== null && accountIds.includes(row.account_id)
+        ? [{ accountId: row.account_id, employee: this.toEntry(row) }]
+        : [],
+    )
   }
 
   async list(
@@ -321,299 +126,110 @@ export class CompanyEmployeeDirectory {
       return new Error("invalid Company employee directory page")
     }
 
-    const businessDate = this.businessDate(asOf)
+    const source = this.source(sql`(${input.status} IS NULL OR employee.status = ${input.status})
+      AND (${input.organizationUnit} IS NULL OR ${input.organizationUnit} IN (unit.code, unit.name))`)
 
-    if (businessDate instanceof Error) {
-      return businessDate
-    }
+    const ordered = sql`${this.columns()} ${source} ORDER BY employee.code, employee.id`
+    const day = new ReadCompanyDay(this.c)
 
-    const conditions: SQL[] = []
-
-    if (input.organizationUnit !== null) {
-      conditions.push(
-        sql`(unit.code = ${input.organizationUnit} OR unit.official_name = ${input.organizationUnit})`,
-      )
-    }
-
-    if (input.status !== null) {
-      const status =
-        input.status === "active" ? "ACTIVE" : input.status === "leave" ? "ON_LEAVE" : "TERMINATED"
-
-      conditions.push(sql`(employment.status = ${status} OR employment.is_valid = 0)`)
-    }
-
-    const where = conditions.length === 0 ? sql`` : sql`WHERE ${sql.join(conditions, sql` AND `)}`
-    const source = sql`${this.fromSql()} ${where}`
-
-    try {
-      const batch2 = await this.c.env.DB.batch([
-        this.bindingStatement(),
-        toD1Statement(
-          this.c.env.DB,
-          sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} ${this.selectSql()} ${source}
-           ORDER BY employee.employee_code, employee.id${input.query === null ? sql` LIMIT ${input.limit} OFFSET ${input.offset}` : sql``}`,
-        ),
-        toD1Statement(
-          this.c.env.DB,
-          sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} SELECT count(*) AS total ${source}`,
-        ),
+    if (input.query === null) {
+      const page = await Promise.all([
+        day.execute<EmployeeDirectoryRow>({
+          selection: sql`${ordered} LIMIT ${input.limit} OFFSET ${input.offset}`,
+          asOf,
+        }),
+        day.execute<{ total: number }>({
+          selection: sql`SELECT count(*) AS total ${source}`,
+          asOf,
+        }),
       ])
 
-      const binding = batch2[0]
-      const snapshot = batch2.slice(1)
-      const bindingError = this.checkBindings(binding)
+      const rows = page[0]
+      const count = page[1]
 
-      if (bindingError !== null) {
-        return bindingError
+      if (rows instanceof Error) {
+        return rows
       }
 
-      const rows = snapshot[0]
-      const count = snapshot[1]
-
-      if (snapshot.length !== 2 || !rows?.success || !count?.success) {
-        return new Error("failed to read Company employee directory snapshot")
+      if (count instanceof Error) {
+        return count
       }
 
-      const total = z.object({ total: z.number().int().nonnegative() }).safeParse(count.results[0])
-
-      if (!total.success) {
-        return total.error
-      }
-
-      if (input.query === null) {
-        const employees: CompanyEmployeeDirectoryEntry[] = []
-
-        for (const row of rows.results) {
-          const employee = this.restore(row)
-
-          if (employee instanceof Error) {
-            return employee
-          }
-
-          employees.push(employee)
-        }
-
-        return { employees, total: total.data.total }
-      }
-
-      // SQLite は NFKC を持たないため、氏名と番号を共通の規則で照合してから件数とページを決める。
-      // 照合に当たった行だけを検査し、検索の対象外の行の不整合で検索全体を止めない。
-      const nameSearch = new EmployeeSearchKeyValue({ text: input.query })
-      const codeSearch = input.query.toLowerCase()
-
-      const matched = rows.results.filter((row) => {
-        const names = z
-          .object({ official_name: z.unknown(), employee_code: z.unknown() })
-          .safeParse(row)
-
-        if (!names.success) {
-          return false
-        }
-
-        const name = names.data.official_name
-        const code = names.data.employee_code
-
-        // 読み取れない氏名は一致扱いにしない。番号で当たった行は、ページに入れば後で検査する。
-        return (
-          (typeof name === "string" &&
-            new EmployeeSearchKeyValue({ text: name }).includes(nameSearch)) ||
-          (typeof code === "string" && code.toLowerCase().includes(codeSearch))
-        )
-      })
-
-      const page: CompanyEmployeeDirectoryEntry[] = []
-
-      for (const row of matched.slice(input.offset, input.offset + input.limit)) {
-        const employee = this.restore(row)
-
-        if (employee instanceof Error) {
-          return employee
-        }
-
-        page.push(employee)
-      }
-
-      return { employees: page, total: matched.length }
-    } catch (cause) {
-      return cause instanceof Error ? cause : new Error("failed to list Company employee directory")
-    }
-  }
-
-  private async find(
-    predicate: SQL,
-    asOf?: CalendarDate,
-  ): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
-    const businessDate = this.businessDate(asOf)
-
-    if (businessDate instanceof Error) {
-      return businessDate
+      return { employees: rows.map((row) => this.toEntry(row)), total: count[0]?.total ?? 0 }
     }
 
-    try {
-      const batch2 = await this.c.env.DB.batch([
-        this.bindingStatement(),
-        toD1Statement(
-          this.c.env.DB,
-          sql`${CompanyEmployeeDirectory.currentPeriodsSql({ businessDate })} ${this.selectSql()} ${this.fromSql()}
-           WHERE ${predicate} LIMIT 2`,
-        ),
-      ])
+    const rows = await day.execute<EmployeeDirectoryRow>({ selection: ordered, asOf })
 
-      const binding = batch2[0]
-      const rows = batch2[1]
-      const bindingError = this.checkBindings(binding)
-
-      if (bindingError !== null) {
-        return bindingError
-      }
-
-      if (rows === undefined || !rows.success) {
-        return new Error("failed to read Company employee directory")
-      }
-
-      if (rows.results.length === 0) {
-        return null
-      }
-
-      if (rows.results.length !== 1) {
-        return new Error("Company employee identity is ambiguous")
-      }
-
-      return this.restore(rows.results[0])
-    } catch (cause) {
-      return cause instanceof Error ? cause : new Error("failed to read Company employee directory")
+    if (rows instanceof Error) {
+      return rows
     }
-  }
 
-  /**
-   * 公開束縛が欠けた従業員の有無を読む1文。同じbatchの先頭に置き、別の往復を増やさずに同じ時点の状態で検査する。
-   * 結果は checkBindings で判定する。
-   */
-  private bindingStatement(): D1PreparedStatement {
-    return toD1Statement(
-      this.c.env.DB,
-      sql`SELECT 1 AS missing FROM ${employees} AS employee
-    WHERE NOT EXISTS (
-      SELECT 1 FROM ${companyWorkforceResourceBindings} AS binding
-      WHERE binding.resource_type = 'employee' AND binding.employee_id = employee.id
+    // SQLite は NFKC を持たないため、氏名と番号を共通の規則で照合してから件数とページを決める。
+    const nameSearch = new EmployeeSearchKeyValue({ text: input.query })
+    const codeSearch = input.query.toLowerCase()
+
+    const matched = rows.filter(
+      (row) =>
+        new EmployeeSearchKeyValue({ text: row.name }).includes(nameSearch) ||
+        row.code?.toLowerCase().includes(codeSearch) === true,
     )
-    LIMIT 1`,
-    )
+
+    return {
+      employees: matched
+        .slice(input.offset, input.offset + input.limit)
+        .map((row) => this.toEntry(row)),
+      total: matched.length,
+    }
   }
 
-  /** bindingStatement の結果を判定する。読めない結果も不完全として扱う。 */
-  private checkBindings(result: D1Result | undefined): Error | null {
-    if (result === undefined || !result.success) {
-      return new Error("failed to verify Company employee public bindings")
-    }
-
-    if (result.results.length !== 0) {
-      return new Error("Company employee public binding is incomplete")
-    }
-
-    return null
-  }
-
-  private businessDate(asOf?: CalendarDate) {
-    if (asOf !== undefined) {
-      return asOf
-    }
-
-    return new ResolveCompanyBusinessDateService().resolve({
-      now: this.c.var.now().toISOString(),
-      timeZone: this.c.env.COMPANY_TIME_ZONE,
+  /** `employees` は、従業員の識別子を `id` の一列で返す副問い合わせ。 */
+  private findRows(employees: SQL, asOf?: CalendarDate) {
+    return new ReadCompanyDay(this.c).execute<EmployeeDirectoryRow>({
+      employees,
+      selection: sql`${this.columns()} ${this.source(sql`true`)} ORDER BY employee.id`,
+      asOf,
     })
   }
 
-  private selectSql(): SQL {
-    return sql`SELECT employee.id, employee.official_name, employee.employee_code,
-      employee.email, employee.phone,
-      employment.id AS employment_id, employment.status AS employment_status,
-      employment.is_valid AS employment_valid,
-      assignment.organization_unit_id, assignment.position_title,
-      assignment.employment_id AS assignment_employment_id,
-      assignment.matching_count AS assignment_count,
-      unit.code AS organization_unit_code, unit.official_name AS organization_unit_name,
-      unit.matching_count AS unit_count`
+  private columns(): SQL {
+    return sql`SELECT employee.id, employee.name, employee.code, employee.email, employee.phone,
+      employee.account_id, employee.status, employee.employment_id,
+      unit.id AS unit_id, unit.code AS unit_code, unit.name AS unit_name, assignment.position`
   }
 
-  private fromSql(): SQL {
-    return sql`FROM current_employees AS employee
-      LEFT JOIN current_employment AS employment ON employment.employee_id = employee.id
-      LEFT JOIN current_assignment AS assignment ON assignment.employee_id = employee.id
-      LEFT JOIN current_unit AS unit ON unit.organization_unit_id = assignment.organization_unit_id`
+  private source(condition: SQL): SQL {
+    return sql`FROM day_employees AS employee
+      LEFT JOIN day_assignments AS assignment
+        ON assignment.employee_id = employee.id AND assignment.type = 'primary'
+      LEFT JOIN day_units AS unit ON unit.id = assignment.unit_id
+      WHERE ${condition}`
   }
 
-  private restore(value: unknown): CompanyEmployeeDirectoryEntry | Error {
-    const parsed = employeeDirectoryRow.safeParse(value)
-
-    if (!parsed.success) {
-      return parsed.error
-    }
-
-    const row = parsed.data
-
-    if (!this.isConsistent(row)) {
-      return new Error(
-        "Company employee directory contains an incomplete or ambiguous period snapshot",
-      )
-    }
-
+  private toEntry(row: EmployeeDirectoryRow): CompanyEmployeeDirectoryEntry {
     return Object.freeze({
       id: WorkforceIdValue.restore("employee", row.id),
-      officialName: row.official_name,
-      employeeCode: row.employee_code,
+      officialName: row.name,
+      employeeCode: row.code,
       email: row.email,
       phone: row.phone,
       employment:
-        row.employment_id === null || row.employment_status === null
+        row.employment_id === null || row.status === "inactive"
           ? null
           : Object.freeze({
               id: WorkforceIdValue.restore("employment", row.employment_id),
-              status: row.employment_status,
+              status: ({ active: "ACTIVE", leave: "ON_LEAVE", retired: "TERMINATED" } as const)[
+                row.status
+              ],
             }),
       primaryAssignment:
-        row.organization_unit_id === null ||
-        row.organization_unit_code === null ||
-        row.organization_unit_name === null
+        row.unit_id === null || row.unit_code === null || row.unit_name === null
           ? null
           : Object.freeze({
-              organizationUnitId: row.organization_unit_id,
-              organizationUnitCode: row.organization_unit_code,
-              organizationUnitName: row.organization_unit_name,
-              positionTitle: row.position_title,
+              organizationUnitId: row.unit_id,
+              organizationUnitCode: row.unit_code,
+              organizationUnitName: row.unit_name,
+              positionTitle: row.position,
             }),
     })
-  }
-
-  private isConsistent(row: EmployeeDirectoryRow): boolean {
-    if ((row.employment_id === null) !== (row.employment_status === null)) {
-      return false
-    }
-
-    if (row.employment_id !== null && row.employment_valid !== 1) {
-      return false
-    }
-
-    if ((row.organization_unit_id === null) !== (row.organization_unit_code === null)) {
-      return false
-    }
-
-    if ((row.organization_unit_id === null) !== (row.organization_unit_name === null)) {
-      return false
-    }
-
-    if (row.assignment_count === null) {
-      return row.organization_unit_id === null
-    }
-
-    if (row.assignment_count !== 1 || row.unit_count !== 1) {
-      return false
-    }
-
-    return (
-      row.assignment_employment_id === row.employment_id &&
-      (row.employment_status === "ACTIVE" || row.employment_status === "ON_LEAVE")
-    )
   }
 }

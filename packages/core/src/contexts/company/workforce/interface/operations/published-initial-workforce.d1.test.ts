@@ -27,9 +27,7 @@ const item = {
 async function rows(database: D1Database) {
   const read = async (sql: string) => (await database.prepare(sql).all()).results
   return {
-    employees: await read(
-      "SELECT id, official_name, employee_code, email, phone FROM company_employees",
-    ),
+    employees: await read("SELECT id, name, code, email, phone FROM company_employees"),
     employments: await read(
       "SELECT id, employee_id, contract_name, employment_type, hire_date, status, termination_date FROM company_employments",
     ),
@@ -55,7 +53,9 @@ async function published() {
   const database = await createLocalD1Database()
   const actionId = "f3b1c5a7-2d4e-4f60-8a9b-1c2d3e4f5a6b"
   const recordedAt = Math.floor(item.occurredAt.getTime() / 1000)
-  const workforce = await new PublishedInitialWorkforce(createContext(database)).prepare({
+  const workforce = await new PublishedInitialWorkforce(
+    createContext({ env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" } }),
+  ).prepare({
     ...item,
     commandId: `initial-workforce:${item.operationId}`,
     recordedAt: item.occurredAt.getTime(),

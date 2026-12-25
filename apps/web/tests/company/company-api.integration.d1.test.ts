@@ -245,10 +245,10 @@ describe("canonical Company API", () => {
     expect(await updated.json()).toMatchObject({ organizationRevision: 2 })
     expect(
       await database
-        .prepare("SELECT official_name, employee_code FROM company_employees WHERE id = ?")
+        .prepare("SELECT name, code FROM company_employees WHERE id = ?")
         .bind(employee.id)
         .first(),
-    ).toMatchObject({ official_name: "Updated Person", employee_code: "E002" })
+    ).toMatchObject({ name: "Updated Person", code: "E002" })
     expect(
       await database
         .prepare("SELECT status FROM company_employments WHERE id = ?")

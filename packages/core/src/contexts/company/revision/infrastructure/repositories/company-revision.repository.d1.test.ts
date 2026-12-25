@@ -199,9 +199,12 @@ async function counts(database: D1Database) {
 test("主体の資格を確かめ直す文が断れば、何も残さず、理由をcauseに残す", async () => {
   const { database } = await fixture()
   const before = await counts(database)
-  const c = openCompanyAccess(createContext(database), {
-    guards: [database.prepare("SELECT json_extract('{}', 'company_actor_changed')")],
-  })
+  const c = openCompanyAccess(
+    createContext({ env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" } }),
+    {
+      guards: [database.prepare("SELECT json_extract('{}', 'company_actor_changed')")],
+    },
+  )
   const refused = await new OpenCompanyRevisions(c).append(command([person]))
   if (refused.kind !== "unavailable") {
     throw new Error(`unexpected result: ${refused.kind}`)
@@ -214,7 +217,9 @@ test("主体を渡していない実行環境からは保存しない", async ()
   const { database } = await fixture()
   const before = await counts(database)
   expect(
-    await new OpenCompanyRevisions(createContext(database)).append(command([person])),
+    await new OpenCompanyRevisions(
+      createContext({ env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" } }),
+    ).append(command([person])),
   ).toMatchObject({ kind: "unavailable", cause: { code: "revision_access_required" } })
   expect(await counts(database)).toEqual(before)
 })

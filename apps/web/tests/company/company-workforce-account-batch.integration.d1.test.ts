@@ -29,7 +29,7 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
       SELECT json_extract(value, '$.accountId'), json_extract(value, '$.status'), 0, 0, 0 FROM json_each(?1)`)
       .bind(input),
     database
-      .prepare(`INSERT INTO company_employees (id, official_name, created_at, updated_at)
+      .prepare(`INSERT INTO company_employees (id, name, created_at, updated_at)
       SELECT json_extract(value, '$.employeeId'), 'Member', 0, 0 FROM json_each(?1)`)
       .bind(input),
     database

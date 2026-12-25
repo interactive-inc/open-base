@@ -59,14 +59,29 @@ test("等級と役職の限定資格は他の定義を読まず変更せず、�
     headers: { ...headers, "if-match": "0", "idempotency-key": "grade:create" },
     body: JSON.stringify({ reason: "Confirmed grade", resources: [grade] }),
   }
-  expect((await app.request("/definitions", create, { DB: database })).status).toBe(201)
-  expect((await app.request("/definitions", create, { DB: database })).status).toBe(200)
+  expect(
+    (await app.request("/definitions", create, { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" }))
+      .status,
+  ).toBe(201)
+  expect(
+    (await app.request("/definitions", create, { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" }))
+      .status,
+  ).toBe(200)
   for (const suffix of ["", "?type=position", "?id=grade:test"]) {
-    expect((await app.request(`/definitions${suffix}`, { headers }, { DB: database })).status).toBe(
-      403,
-    )
+    expect(
+      (
+        await app.request(
+          `/definitions${suffix}`,
+          { headers },
+          { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
+        )
+      ).status,
+    ).toBe(403)
   }
-  expect((await app.request("/people", { headers }, { DB: database })).status).toBe(403)
+  expect(
+    (await app.request("/people", { headers }, { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" }))
+      .status,
+  ).toBe(403)
   expect(
     (
       await app.request(
@@ -90,14 +105,14 @@ test("等級と役職の限定資格は他の定義を読まず変更せず、�
             ],
           }),
         },
-        { DB: database },
+        { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
       )
     ).status,
   ).toBe(403)
   const read = await app.request(
     "/definitions?type=grade&organization_revision=1",
     { headers },
-    { DB: database },
+    { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
   )
   expect(read.status).toBe(200)
   expect(await read.json()).toMatchObject({ resources: [{ type: "grade", id: "grade:test" }] })
@@ -112,7 +127,10 @@ test("等級と役職の限定資格は他の定義を読まず変更せず、�
       ],
     }),
   }
-  expect((await app.request("/definitions", mixed, { DB: database })).status).toBe(403)
+  expect(
+    (await app.request("/definitions", mixed, { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" }))
+      .status,
+  ).toBe(403)
   for (const version of [2, 3]) {
     const changed = { ...grade, revision: version, state: version === 3 ? "void" : "active" }
     const response = await app.request(
@@ -126,16 +144,25 @@ test("等級と役職の限定資格は他の定義を読まず変更せず、�
         },
         body: JSON.stringify({ reason: "Confirmed change", resources: [changed] }),
       },
-      { DB: database },
+      { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
     )
     expect(response.status).toBe(201)
   }
   state.permissions = []
-  expect((await app.request("/definitions", create, { DB: database })).status).toBe(403)
+  expect(
+    (await app.request("/definitions", create, { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" }))
+      .status,
+  ).toBe(403)
   state.permissions = ["master:position:write"]
-  expect((await app.request("/definitions?type=grade", { headers }, { DB: database })).status).toBe(
-    403,
-  )
+  expect(
+    (
+      await app.request(
+        "/definitions?type=grade",
+        { headers },
+        { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
+      )
+    ).status,
+  ).toBe(403)
   expect(
     (
       await app.request(
@@ -148,15 +175,25 @@ test("等級と役職の限定資格は他の定義を読まず変更せず、�
             resources: [{ ...grade, type: "position", id: "position:test" }],
           }),
         },
-        { DB: database },
+        { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
       )
     ).status,
   ).toBe(201)
-  const positions = await app.request("/definitions?type=position", { headers }, { DB: database })
+  const positions = await app.request(
+    "/definitions?type=position",
+    { headers },
+    { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
+  )
   expect(positions.status).toBe(200)
   expect(await positions.json()).toMatchObject({ resources: [{ type: "position" }] })
   state.organizationId = "01900060-0000-7000-8000-12268fccf2cc"
   expect(
-    (await app.request("/definitions?type=position", { headers }, { DB: database })).status,
+    (
+      await app.request(
+        "/definitions?type=position",
+        { headers },
+        { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
+      )
+    ).status,
   ).toBe(403)
 })

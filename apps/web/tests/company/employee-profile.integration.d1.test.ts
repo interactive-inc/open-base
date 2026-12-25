@@ -3,7 +3,7 @@ import { setCompanyExecution } from "@tests/company/company-execution.test-suppo
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { EmployeeTextValue } from "@open-base/core/company/kernel/domain/values/employee-text.value"
-import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/current-organization-read-model.adapter"
+import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { POST as POST_PEOPLE } from "@/routes/company.people"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -177,9 +177,9 @@ async function fixture() {
       .first<{ revisions: number; receipts: number; organization_revision: number }>()
   const rows = () =>
     database
-      .prepare("SELECT official_name, email, phone FROM company_employees WHERE id = ?1")
+      .prepare("SELECT name, email, phone FROM company_employees WHERE id = ?1")
       .bind(employeeId)
-      .first<{ official_name: string; email: string | null; phone: string | null }>()
+      .first<{ name: string; email: string | null; phone: string | null }>()
   return { database, clock, actors, actor, read, version, write, counts, rows, app, environment }
 }
 
@@ -207,7 +207,7 @@ describe("employee profile writes share the public Person history", () => {
       await (await context.read("/company/employee-directory/PROFILE-001")).json(),
     ).toMatchObject({ name: "Changed Person" })
     expect(await context.rows()).toEqual({
-      official_name: "Changed Person",
+      name: "Changed Person",
       email: "you@example.com",
       phone: "010-1000-1000",
     })
@@ -257,7 +257,7 @@ describe("employee profile writes share the public Person history", () => {
       (await context.write({ phone: "020-2000-2000", profile: await context.version() })).status,
     ).toBe(200)
     expect(await context.rows()).toEqual({
-      official_name: "Changed Person",
+      name: "Changed Person",
       email: "you@example.com",
       phone: "020-2000-2000",
     })
@@ -385,7 +385,7 @@ describe("employee profile writes share the public Person history", () => {
       ).status,
     ).toBe(503)
     expect(await context.counts()).toEqual(before)
-    expect(await context.rows()).toMatchObject({ official_name: "Example Person" })
+    expect(await context.rows()).toMatchObject({ name: "Example Person" })
     await execSql(context.database, "DROP TRIGGER reject_profile_update;")
     expect(
       (
@@ -410,7 +410,7 @@ describe("employee profile writes share the public Person history", () => {
         )
       ).status,
     ).toBe(200)
-    expect(await context.rows()).toMatchObject({ official_name: name })
+    expect(await context.rows()).toMatchObject({ name: name })
   })
 
   test("営業日を越えた未保存の編集を拒否し、前日の成功操作は再送できる", async () => {
@@ -460,7 +460,7 @@ describe("employee profile writes share the public Person history", () => {
     try {
       expect((await context.write({ phone: null, profile })).status).toBe(409)
       expect(await context.rows()).toEqual({
-        official_name: "Example Person",
+        name: "Example Person",
         email: "changed@example.com",
         phone: "010-1000-1000",
       })
@@ -513,7 +513,7 @@ describe("employee profile writes share the public Person history", () => {
       200,
     )
     expect(await context.rows()).toEqual({
-      official_name: "Example Person",
+      name: "Example Person",
       email: "you@example.com",
       phone: null,
     })
@@ -532,7 +532,7 @@ describe("employee profile writes share the public Person history", () => {
     const context = await fixture()
     await execSql(
       context.database,
-      "INSERT INTO company_employees (id, official_name, employee_code, email, phone, created_at, updated_at) VALUES ('f16bf60f-1a1b-4eaf-96be-b9006f755c00', 'Legacy Person', 'LEGACY-001', NULL, NULL, 0, 0);",
+      "INSERT INTO company_employees (id, name, code, email, phone, created_at, updated_at) VALUES ('f16bf60f-1a1b-4eaf-96be-b9006f755c00', 'Legacy Person', 'LEGACY-001', NULL, NULL, 0, 0);",
     )
     context.actors.current = CompanyActorValue.restore({
       accountId: "e419466c-18a7-4fec-a665-7bf591769bf4",
@@ -742,7 +742,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
       directoryName: "Corrected Person",
     })
     expect(await context.rows()).toEqual({
-      official_name: "Corrected Person",
+      name: "Corrected Person",
       email: "corrected@example.com",
       phone: "040-4000-4000",
     })
@@ -852,7 +852,7 @@ for (const character of ["\n", "\t", "\u007f"]) {
 }
 
 async function readOrganization(context: Awaited<ReturnType<typeof fixture>>) {
-  return new CurrentOrganizationReadModelAdapter({
+  return new ReadCanonicalOrganizationState({
     env: {
       DB: context.database,
       COMPANY_TIME_ZONE: "Asia/Tokyo",
@@ -867,7 +867,7 @@ async function readOrganization(context: Awaited<ReturnType<typeof fixture>>) {
         externalRequestId: null,
       },
     },
-  }).loadCurrentOrganization()
+  }).execute()
 }
 
 test("過去に保存された不正な電話番号は、有効な新しい人物の版で訂正して組織の参照を復旧できる", async () => {
@@ -958,7 +958,9 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
   if (beforeOrganization instanceof Error) {
     throw beforeOrganization
   }
-  expect(beforeOrganization.employeesByCode.get("OTHER-002")?.name).toBe("Other Person")
+  expect(beforeOrganization.employees.map((employee) => employee.employeeId)).toContain(
+    otherEmployeeId,
+  )
   const beforeCounts = await context.counts()
   if (beforeCounts === null) {
     throw new Error("missing revision counts")
@@ -1014,12 +1016,14 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
     context.environment,
   )
   expect(corrected.status).toBe(201)
-  expect(await context.rows()).toMatchObject({ official_name: "例示 太郎", phone: "010-1234-5678" })
+  expect(await context.rows()).toMatchObject({ name: "例示 太郎", phone: "010-1234-5678" })
   const repairedOrganization = await readOrganization(context)
   if (repairedOrganization instanceof Error) {
     throw repairedOrganization
   }
-  expect(repairedOrganization.employeesByCode.get("OTHER-002")?.name).toBe("Other Person")
+  expect(repairedOrganization.employees.map((employee) => employee.employeeId)).toContain(
+    otherEmployeeId,
+  )
   expect(await context.counts()).toEqual({
     revisions: beforeCounts.revisions + 2,
     receipts: beforeCounts.receipts + 2,

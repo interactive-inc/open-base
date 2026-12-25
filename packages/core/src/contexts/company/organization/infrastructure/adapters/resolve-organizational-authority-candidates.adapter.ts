@@ -1,10 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
 import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-canonical-organization-authority.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-reporting-relations-read.adapter"
-import { ListEmployeeIdentifiers } from "@open-base/core/company/workforce/interface/queries/list-employee-identifiers"
+import { ReadCompanyDay } from "@open-base/core/company/revision/interface/queries/read-company-day"
 import {
   CompanyOperationError,
   CompanyConflictError,
@@ -110,25 +109,20 @@ export class ResolveOrganizationalAuthorityCandidatesAdapter {
     }
 
     try {
-      const employeeIds = await new ListEmployeeIdentifiers(this.c).execute()
+      const employeeRows = await new ReadCompanyDay(this.c).execute<
+        Readonly<{ id: EmployeeId; code: string | null }>
+      >({
+        selection: sql`SELECT id, code FROM day_employees`,
+        asOf: CalendarDateValue.restore(snapshot.asOf),
+      })
 
-      const directory = await new CompanyEmployeeDirectory(this.c).findForEmployeeIds(
-        employeeIds.map((employee) => employee.id),
-        CalendarDateValue.restore(snapshot.asOf),
-      )
-
-      if (directory instanceof Error) {
+      if (employeeRows instanceof Error) {
         return new CompanyUnavailableError(
           "従業員情報を読み出せません",
           "organization_snapshot_unavailable",
-          { cause: directory },
+          { cause: employeeRows },
         )
       }
-
-      const employeeRows = directory.map((employee) => ({
-        id: employee.id,
-        code: employee.employeeCode,
-      }))
 
       const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
         this.c,

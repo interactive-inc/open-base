@@ -1,5 +1,4 @@
-import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
-import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/read-company-snapshot-employees.adapter"
+import { ReadDirectReports } from "@open-base/core/company/organization/interface/queries/read-direct-reports"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -28,52 +27,24 @@ export const GET = companyFactory.createHandlers(async (context) => {
     throw new CompanyDatabaseUnavailableError()
   }
 
-  const companyContext = {
-    env: {
-      DB: context.env.DB,
-      COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE,
-      ...(context.var.companyClock === undefined
-        ? {}
-        : { NOW: context.var.companyClock().toISOString() }),
-    },
+  const reports = await new ReadDirectReports({
+    env: { ...context.env, DB: context.env.DB },
     var: context.var,
-  }
-  const readCanonicalOrganizationState = new ReadCanonicalOrganizationState(companyContext)
-  const organization = await readCanonicalOrganizationState.execute()
-  if (organization instanceof Error) {
-    throw new CompanyReadUnavailableError(organization)
+  }).execute({ managerEmployeeId: actor.employeeId })
+  if (reports instanceof Error) {
+    throw new CompanyReadUnavailableError(reports)
   }
 
-  const reportIds = new Set(
-    organization.managementRelations
-      .filter((relation) => relation.managerEmployeeId === actor.employeeId)
-      .map((relation) => relation.employeeId),
+  return context.json(
+    {
+      data: reports.map((report) => ({
+        employee_id: report.id,
+        code: report.code,
+        name: report.name,
+        dept_name: report.organizationUnitName,
+        position: report.position,
+      })),
+    },
+    200,
   )
-  const readCompanySnapshotEmployeesAdapter = new ReadCompanySnapshotEmployeesAdapter(
-    companyContext,
-  )
-  const employees = await readCompanySnapshotEmployeesAdapter.read({
-    employeeIds: organization.employees
-      .filter((employee) => employee.status === "ACTIVE" && reportIds.has(employee.employeeId))
-      .map((employee) => employee.employeeId),
-    asOf: organization.organization.asOf,
-    organizationRevision: organization.organization.revision,
-    companyRevision: organization.companyRevision,
-  })
-  if (employees instanceof Error) {
-    throw new CompanyReadUnavailableError(employees)
-  }
-  const data = employees
-    .toSorted((left, right) =>
-      (left.employeeCode ?? left.id).localeCompare(right.employeeCode ?? right.id),
-    )
-    .map((employee) => ({
-      employee_id: employee.id,
-      code: employee.employeeCode,
-      name: employee.officialName,
-      dept_name: employee.primaryAssignment?.organizationUnitName ?? null,
-      position: employee.primaryAssignment?.positionTitle ?? null,
-    }))
-
-  return context.json({ data }, 200)
 })

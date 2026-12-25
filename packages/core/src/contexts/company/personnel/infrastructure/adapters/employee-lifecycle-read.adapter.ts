@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
+import { CompanyDaySql } from "@open-base/core/company/revision/interface/queries/company-day-sql"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
@@ -81,14 +81,16 @@ export class EmployeeLifecycleReadAdapter {
       const results2 = await Promise.all([
         toD1Statement(
           this.c.env.DB,
-          sql`${new CompanyEmploymentStateSql().execute({ businessDate: asOf })} SELECT employee.id, employee.employee_code AS code,
+          sql`${new CompanyDaySql().execute({
+            date: asOf,
+            employees: sql`SELECT value AS id FROM json_each(${JSON.stringify(ids)})`,
+          })} SELECT employee.id, employee.code,
                       COALESCE(revision.revision, 0) AS employee_revision,
                       COALESCE((SELECT revision FROM company_organization_lifecycle_states WHERE id = 1), 0)
                         AS organization_revision
-               FROM current_employees AS employee
+               FROM day_employees AS employee
                LEFT JOIN company_employee_lifecycle_revisions AS revision
-                 ON revision.employee_id = employee.id
-               WHERE employee.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+                 ON revision.employee_id = employee.id`,
         ).all<EmployeeRow>(),
         toD1Statement(
           this.c.env.DB,
@@ -154,7 +156,7 @@ export class EmployeeLifecycleReadAdapter {
                         ELSE 'concurrent'
                       END AS assignment_type,
                       current.position_title,
-                      current.manager_employee_id, manager.employee_code AS manager_employee_code,
+                      current.manager_employee_id, manager.code AS manager_employee_code,
                       current.starts_on, current.ends_on
                FROM company_organization_assignment_period_versions AS current
                LEFT JOIN company_employees AS manager ON manager.id = current.manager_employee_id

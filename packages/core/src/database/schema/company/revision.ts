@@ -17,6 +17,8 @@ export const companyOrganizations = sqliteTable("company_organizations", {
   revision: integer("revision").notNull().default(0),
   name: text("name").notNull(),
   representativeName: text("representative_name").notNull(),
+  /** 今日の表（従業員、部署、所属、上長、外部のアカウント）が写している日。null の間は台帳から読む。 */
+  projectedOn: text("projected_on"),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 })
@@ -129,6 +131,14 @@ export const companyResourceRevisions = sqliteTable(
         table.resourceType,
       )
       .where(sql`json_extract(${table.attributesJson}, '$.employeeId') IS NOT NULL`),
+    /** 一人の人物に関わる記録を引く索引。 */
+    index("company_resource_revisions_person_lookup_idx")
+      .on(
+        table.organizationId,
+        sql`json_extract(${table.attributesJson}, '$.personId')`,
+        table.resourceType,
+      )
+      .where(sql`json_extract(${table.attributesJson}, '$.personId') IS NOT NULL`),
     index("company_resource_revisions_manager_lookup_idx")
       .on(table.organizationId, sql`json_extract(${table.attributesJson}, '$.managerEmployeeId')`)
       .where(sql`json_extract(${table.attributesJson}, '$.managerEmployeeId') IS NOT NULL`),

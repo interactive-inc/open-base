@@ -7,7 +7,7 @@ test("保全記録の所属・参照先と不変性をDBで強制し、元台帳
   const db = await createLocalD1Database()
   await execSql(
     db,
-    `INSERT INTO company_employees (id, official_name, created_at, updated_at)
+    `INSERT INTO company_employees (id, name, created_at, updated_at)
      VALUES ('9e174baf-3240-4253-9cba-16bc3e431cca', 'Employee', 0, 0);
      INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
      VALUES ('a63d1b89-54f5-4001-8ed7-f2077c91340d', 'active', 0, 0, 0);`,

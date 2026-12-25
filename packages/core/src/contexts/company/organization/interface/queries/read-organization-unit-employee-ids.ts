@@ -1,42 +1,26 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
+import type { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
+import { ReadCompanyDay } from "@open-base/core/company/revision/interface/queries/read-company-day"
+import { sql } from "drizzle-orm"
 
 type Props = Readonly<{ organizationUnitCode: string }>
 
 /**
- * 組織の単位に所属する（主務と兼務）在籍中の従業員を会社営業日の組織から返す。
- * 下位の単位は含まない。単位が存在しない場合は空配列を返す。
+ * 部署に所属する（主務と兼務）在籍中と休職中の従業員を、会社の営業日の状態から返す。
+ * 下位の部署は含まない。部署が無ければ空の配列を返す。
  */
 export class ReadOrganizationUnitEmployeeIds {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<Array<EmployeeId> | Error> {
-    const snapshot = await new ReadCanonicalOrganizationState(this.c).execute()
+  async execute(props: Props): Promise<ReadonlyArray<EmployeeId> | CompanyUnavailableError> {
+    const employees = await new ReadCompanyDay(this.c).execute<{ id: EmployeeId }>({
+      selection: sql`SELECT DISTINCT employee_id AS id FROM day_assignments
+        WHERE unit_id IN (SELECT id FROM day_units WHERE code = ${props.organizationUnitCode}) ORDER BY id`,
+    })
 
-    if (snapshot instanceof Error) {
-      return snapshot
-    }
-
-    const unitIds = new Set(
-      snapshot.organization.units
-        .filter((unit) => unit.code === props.organizationUnitCode)
-        .map((unit) => unit.organizationUnitId),
-    )
-
-    return snapshot.employees
-      .filter(
-        (employee) =>
-          employee.employmentId !== null &&
-          (employee.status === "ACTIVE" || employee.status === "ON_LEAVE") &&
-          [
-            ...(employee.primaryAssignment === null ? [] : [employee.primaryAssignment]),
-            ...employee.concurrentAssignments,
-          ].some((assignment) => unitIds.has(assignment.organizationUnitId)),
-      )
-      .map((employee) => employee.employeeId)
-      .toSorted()
+    return employees instanceof Error ? employees : employees.map((employee) => employee.id)
   }
 }

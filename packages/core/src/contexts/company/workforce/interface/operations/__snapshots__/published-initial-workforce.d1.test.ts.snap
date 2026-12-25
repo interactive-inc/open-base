@@ -39,10 +39,10 @@ exports[`公開 resource を正本とする初回雇用が書く行を固定す�
   ],
   "employees": [
     {
+      "code": "one",
       "email": "you@example.com",
-      "employee_code": "one",
       "id": "8d0f7b9e-3c4a-4f1b-9e2d-6a5b4c3d2e10",
-      "official_name": "Example Person",
+      "name": "Example Person",
       "phone": null,
     },
   ],

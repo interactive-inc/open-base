@@ -1,6 +1,5 @@
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
-import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import * as myDirectReports from "@/routes/company.my-direct-reports"
@@ -346,54 +345,6 @@ describe("Company reporting graph through organization changes", () => {
     }
   })
 
-  test("reporting reads reject a change during directory loading and recover on a fresh read", async () => {
-    const f = await fixture()
-    const relation = f.relation("report:directory-race", 0, 1)
-    expect(Number((await f.write([relation], "directory-initial")).status)).toBe(201)
-    f.setNow("2030-06-01")
-    const reader = new CompanyEmployeeDirectory(f.context)
-    const read = reader.findForEmployeeIds.bind(reader)
-    const raced = vi
-      .spyOn(CompanyEmployeeDirectory.prototype, "findForEmployeeIds")
-      .mockImplementation(async (ids) => {
-        const result = await read(ids)
-        expect(
-          Number(
-            (
-              await f.write(
-                [{ ...f.relation(relation.id, 0, 2), revision: 2 }],
-                "directory-change",
-                f.revision + 1,
-              )
-            ).status,
-          ),
-        ).toBe(201)
-        return result
-      })
-    try {
-      expect(
-        Number(
-          (
-            await f.client["reporting-lines"][":employeeCode"].$get({
-              param: { employeeCode: f.people[0]!.employeeId },
-            })
-          ).status,
-        ),
-      ).toBe(503)
-    } finally {
-      raced.mockRestore()
-    }
-    const retried = await f.client["reporting-lines"][":employeeCode"].$get({
-      param: { employeeCode: f.people[0]!.employeeId },
-    })
-    expect(Number(retried.status)).toBe(200)
-    const nodes = z.array(z.object({ employee_id: z.string() })).parse(await retried.json())
-    expect(nodes.map((node) => node.employee_id)).toEqual([
-      f.people[0]!.employeeId,
-      f.people[2]!.employeeId,
-    ])
-  })
-
   test("public reporting relations reach employee management authority", async () => {
     const f = await fixture()
     const relation = f.relation("report:manager", 0, 1)
@@ -691,13 +642,13 @@ describe("Company reporting graph through organization changes", () => {
     ).toBe(201)
     const employeeId = f.people[0]!.employeeId
     const before = await f.database
-      .prepare("SELECT official_name FROM company_employees WHERE id = ?")
+      .prepare("SELECT name FROM company_employees WHERE id = ?")
       .bind(employeeId)
-      .first<string>("official_name")
+      .first<string>("name")
     const rejected = await f.database
       .batch([
         f.database
-          .prepare("UPDATE company_employees SET official_name = 'Uncommitted Name' WHERE id = ?")
+          .prepare("UPDATE company_employees SET name = 'Uncommitted Name' WHERE id = ?")
           .bind(employeeId),
         ...task.guards,
       ])
@@ -708,9 +659,9 @@ describe("Company reporting graph through organization changes", () => {
     expect(rejected).toBeInstanceOf(Error)
     expect(
       await f.database
-        .prepare("SELECT official_name FROM company_employees WHERE id = ?")
+        .prepare("SELECT name FROM company_employees WHERE id = ?")
         .bind(employeeId)
-        .first<string>("official_name"),
+        .first<string>("name"),
     ).toBe(before)
     const current = new RevalidateCompanyProcedureAuthority(f.context)
     expect(

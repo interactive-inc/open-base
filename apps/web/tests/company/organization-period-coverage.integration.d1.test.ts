@@ -231,7 +231,7 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
     const f = await fixture()
     await execSql(
       f.database,
-      "INSERT INTO company_employees (id, official_name, employee_code, created_at, updated_at) VALUES ('1953cffc-119b-42c7-bbab-82c56499e4ac', 'Other Member', 'OTHER', 0, 0); INSERT INTO company_employments (id, employee_id, contract_name, employment_type, hire_date, status, created_at, updated_at) VALUES ('8c13d695-9339-4f3e-a451-d2657893dbca', '1953cffc-119b-42c7-bbab-82c56499e4ac', 'Other Member', 'PART_TIME', '2020-01-01', 'ACTIVE', 0, 0);",
+      "INSERT INTO company_employees (id, name, code, created_at, updated_at) VALUES ('1953cffc-119b-42c7-bbab-82c56499e4ac', 'Other Member', 'OTHER', 0, 0); INSERT INTO company_employments (id, employee_id, contract_name, employment_type, hire_date, status, created_at, updated_at) VALUES ('8c13d695-9339-4f3e-a451-d2657893dbca', '1953cffc-119b-42c7-bbab-82c56499e4ac', 'Other Member', 'PART_TIME', '2020-01-01', 'ACTIVE', 0, 0);",
     )
     await f.operation((id) => [
       f.assignment(id, {

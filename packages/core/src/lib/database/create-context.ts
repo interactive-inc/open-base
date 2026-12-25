@@ -1,11 +1,10 @@
 import type { D1Connection } from "@open-base/core/lib/d1/d1-connection"
 import { RevisionStore } from "@open-base/core/lib/d1/revision-store"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-context"
 import { drizzle } from "drizzle-orm/d1"
 
 /** D1の接続と、入口が既に決めた実行環境の一部。 */
-type Source = SystemD1Context & Readonly<{ var?: Readonly<Partial<Context["var"]>> }>
+type Source = Readonly<{ env: Context["env"]; var?: Readonly<Partial<Context["var"]>> }>
 
 function hasExecutionContext(source: Source): source is Context {
   const variables = source.var

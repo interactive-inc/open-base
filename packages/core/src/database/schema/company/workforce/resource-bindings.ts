@@ -8,7 +8,7 @@ import {
   text,
   unique,
 } from "drizzle-orm/sqlite-core"
-import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { employees } from "@open-base/core/database/schema/company/revision/today"
 import { companyResourceHeads } from "@open-base/core/database/schema/company/revision"
 
 export const companyWorkforceResourceBindings = sqliteTable(

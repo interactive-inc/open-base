@@ -610,6 +610,13 @@
       "when": 1700000086000,
       "tag": "0087_company_ledger_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "6",
+      "when": 1700000087000,
+      "tag": "0088_company_today",
+      "breakpoints": true
     }
   ]
 }

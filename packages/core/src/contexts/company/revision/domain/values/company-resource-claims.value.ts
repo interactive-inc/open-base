@@ -226,7 +226,7 @@ export class CompanyResourceClaimsValue {
     return [this.provide(this.version.type, this.version.id)]
   }
 
-  /** ほかの記録と同じ日に占められないもの。席、主務、等級、部署のコードなど。 */
+  /** ほかの記録と同じ日に占められないもの。席、主務、等級、社員番号、部署のコードなど。 */
   get seats(): ReadonlyArray<string> {
     const seat = (name: string, ...attributes: ReadonlyArray<string>) =>
       JSON.stringify([
@@ -236,6 +236,8 @@ export class CompanyResourceClaimsValue {
       ])
 
     switch (this.version.type) {
+      case "employee":
+        return this.version.readText("employeeCode") === null ? [] : [seat("code", "employeeCode")]
       case "employment":
         return this.version.readText("status") === "TERMINATED"
           ? []
@@ -284,6 +286,8 @@ export class CompanyResourceClaimsValue {
     }
 
     switch (this.version.type) {
+      case "employee":
+        return [by("employeeCode")]
       case "employment":
       case "assignment":
         return [by("employeeId")]

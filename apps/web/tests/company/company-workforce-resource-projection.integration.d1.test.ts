@@ -132,7 +132,7 @@ async function fixture(companyActor = actor) {
         },
         body: JSON.stringify({ reason: "Record confirmed workforce facts", resources: [resource] }),
       },
-      { DB: database },
+      { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
     )
   const writeBatch = (
     resources: Resource[],
@@ -168,7 +168,7 @@ async function fixture(companyActor = actor) {
           resources,
         }),
       },
-      { DB: database },
+      { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
     )
   const context = (now: string) => ({
     env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo", NOW: now },
@@ -232,13 +232,13 @@ async function fixture(companyActor = actor) {
             evidenceReferences,
           }),
         },
-        { DB: database },
+        { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
       ),
     readCorrectionTarget: (throughRevision?: number) =>
       app.request(
         `/company/employment-start-corrections?employment_id=${employment.id}${throughRevision === undefined ? "" : `&organization_revision=${throughRevision}`}`,
         { headers: { "x-company-organization-id": organizationId } },
-        { DB: database },
+        { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
       ),
     directory: (now: string) =>
       new CompanyEmployeeDirectory({
@@ -256,7 +256,7 @@ async function fixture(companyActor = actor) {
         {
           headers: { "x-company-organization-id": organizationId },
         },
-        { DB: database },
+        { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
       ),
     listPersonnelActions: () =>
       new PersonnelActionAdapter(lifecycleContext).listForEmployee({
@@ -1661,15 +1661,6 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         snapshot.members.find((member) => member.employee.id === employeeId)?.employee.officialName,
       ).toBe("")
       expect(await f.organization()).toMatchObject({ code: "invalid_employee" })
-      for (const path of [
-        "/company/organization-tree",
-        "/company/my-direct-reports",
-        "/company/reporting-lines/OTHER-001",
-      ]) {
-        const response = await f.readOrganization(path)
-        expect(response.status).toBe(503)
-        expect(await response.json()).toMatchObject({ code: "company_read_unavailable" })
-      }
     },
   )
 

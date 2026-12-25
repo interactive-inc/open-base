@@ -12,6 +12,7 @@ import {
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { sql } from "drizzle-orm"
+import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
   organizationAssignmentPeriodVersions,
@@ -267,10 +268,8 @@ export class ReadEmployeeLifecycle {
         new ReadOrganizationUnits(this.c).readSnapshot(asOf),
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT id, employee_code AS code
-           FROM company_employees
-           WHERE employee_code IS NOT NULL
-           ORDER BY id`,
+          sql`${new CompanyEmployeeProfileSql().execute({ businessDate: asOf })}
+           SELECT id, employee_code AS code FROM employee_profiles WHERE employee_code IS NOT NULL ORDER BY id`,
         ).all<{
           id: EmployeeId
           code: string

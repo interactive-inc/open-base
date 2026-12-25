@@ -13,7 +13,7 @@ const WRITES_WORKFORCE_TABLE =
   /(?:INSERT(?:\s+OR\s+[A-Z]+)?\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:company_(?:employees|employments|account_employee_links)\b|\$\{(?:employees|employments|accountEmployeeLinks)\})|\.(?:insert|update|delete)\(\s*(?:employees|employments|accountEmployeeLinks)\s*\)/u
 
 /**
- * 従業員、雇用、Account との対応の表は、公開 resource の投影として書く。
+ * 従業員、雇用、Account との対応の表は、公開 resource から作る。
  *
  * 表を手で書く実装が増えると、同じ事実を公開履歴と表の二か所へ別々に書く状態へ戻る。表へ書く
  * 製品のコードを次の 4 つに固定し、増やすときはこの一覧と理由を一緒に変える。
@@ -21,8 +21,8 @@ const WRITES_WORKFORCE_TABLE =
 const ALLOWED_WRITERS = [
   // 公開した雇用を、雇用の表と期間へ投影する。
   "packages/core/src/contexts/company/employment/interface/operations/company-employment-resource-projection.ts",
-  // 公開した人、従業員、Account との対応を表へ投影する。
-  "packages/core/src/contexts/company/workforce/interface/operations/company-workforce-resource-projection.ts",
+  // 台帳から、今日の従業員の表を作り直す。
+  "packages/core/src/contexts/company/revision/infrastructure/adapters/company-today.adapter.ts",
   // 訂正で元の発令を戻す段階に、子の期間を開き直せるよう雇用の終わりだけを動かす。
   "packages/core/src/database/statements/company/employment/employment-changes.ts",
   // 会社の初期構築の、Account と従業員の対応の挿入。

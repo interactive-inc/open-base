@@ -8,7 +8,10 @@ export class RevisionFixture {
   readonly findMany
   readonly write
   constructor(context: { database: D1Database }) {
-    const c = openCompanyAccess(createContext(context.database))
+    const c = openCompanyAccess(
+      createContext({ env: { DB: context.database, COMPANY_TIME_ZONE: "Asia/Tokyo" } }),
+    )
+
     const resources = new ReadCompanyResources(c)
     const revisions = new OpenCompanyRevisions(c)
 

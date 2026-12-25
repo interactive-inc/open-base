@@ -255,9 +255,9 @@ describe("外部identityとCompany正本の同期", () => {
         ).toBe(0)
         expect(
           await c.database
-            .prepare("SELECT official_name, email FROM company_employees")
+            .prepare("SELECT name, email FROM company_employees")
             .first<Record<string, unknown>>(),
-        ).toEqual({ official_name: "Example Person", email: "you@example.com" })
+        ).toEqual({ name: "Example Person", email: "you@example.com" })
         expect(
           await c.database
             .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
@@ -396,9 +396,7 @@ describe("外部identityとCompany正本の同期", () => {
       }),
     ).toMatchObject({ kind: "conflict", reason: "explicit_account_link_required" })
     expect(
-      await c.database
-        .prepare("SELECT official_name FROM company_employees")
-        .first<string>("official_name"),
+      await c.database.prepare("SELECT name FROM company_employees").first<string>("name"),
     ).toBe(identity.name)
     expect(
       await c.database
@@ -505,9 +503,9 @@ describe("外部identityとCompany正本の同期", () => {
     expect((await c.application.execute(next)).kind).toBe("unavailable")
     expect(
       await c.database
-        .prepare("SELECT official_name, email FROM company_employees")
+        .prepare("SELECT name, email FROM company_employees")
         .first<Record<string, unknown>>(),
-    ).toEqual({ official_name: "Example Person", email: "you@example.com" })
+    ).toEqual({ name: "Example Person", email: "you@example.com" })
     expect(
       await c.database
         .prepare("SELECT email FROM system_identity_profiles")
@@ -686,9 +684,9 @@ describe("外部identityとCompany正本の同期", () => {
     })
     expect(
       await c.database
-        .prepare("SELECT official_name, email FROM company_employees")
+        .prepare("SELECT name, email FROM company_employees")
         .first<Record<string, unknown>>(),
-    ).toEqual({ official_name: "Updated Person", email: "updated@example.com" })
+    ).toEqual({ name: "Updated Person", email: "updated@example.com" })
     expect(
       await c.database
         .prepare("SELECT display_name FROM company_account_profiles")
@@ -739,9 +737,9 @@ describe("外部identityとCompany正本の同期", () => {
       expect(await c.application.execute(old)).toMatchObject({ kind: "conflict" })
       expect(
         await c.database
-          .prepare("SELECT official_name FROM company_employees")
+          .prepare("SELECT name FROM company_employees")
           .first<Record<string, unknown>>(),
-      ).toEqual({ official_name: "Updated Person" })
+      ).toEqual({ name: "Updated Person" })
     },
   )
 

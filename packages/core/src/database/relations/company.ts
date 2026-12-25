@@ -2,7 +2,7 @@ import { relations } from "drizzle-orm"
 import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
 import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
 import { accountEmployeeLinks } from "@open-base/core/database/schema/company/profile/account-employee-links"
-import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { employees } from "@open-base/core/database/schema/company/revision/today"
 import {
   employmentAttributes,
   employments,

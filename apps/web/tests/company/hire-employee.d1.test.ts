@@ -233,7 +233,7 @@ test("権限を付与できるロールは登録と同時に渡せず、ほか�
   const api = await createRegistrationApi()
   const registrations = () =>
     api.db
-      .prepare("SELECT count(*) AS total FROM company_employees WHERE employee_code = 'E900'")
+      .prepare("SELECT count(*) AS total FROM company_employees WHERE code = 'E900'")
       .first<number>("total")
   const refused = await api.register({ role: "root" })
 

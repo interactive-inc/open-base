@@ -33,9 +33,9 @@ export class CompanyAuthoritySnapshotAdapter {
     ) ORDER BY resource_type, resource_id
   )),
   (SELECT count(*) FROM company_employees),
-  (SELECT json_group_array(json_array(id, employee_code)) FROM (
-    SELECT id, employee_code FROM company_employees
-    WHERE employee_code IN (SELECT value FROM json_each(${references}, '$.employeeCodes'))
+  (SELECT json_group_array(json_array(id, code)) FROM (
+    SELECT id, code FROM company_employees
+    WHERE code IN (SELECT value FROM json_each(${references}, '$.employeeCodes'))
       OR id IN (
         SELECT employee_id FROM company_account_employee_resource_bindings
         WHERE account_id IN (SELECT value FROM json_each(${references}, '$.accountIds'))

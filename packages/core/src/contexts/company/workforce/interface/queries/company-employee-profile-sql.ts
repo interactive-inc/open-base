@@ -58,9 +58,9 @@ export class CompanyEmployeeProfileSql {
   ),
   employee_profiles AS (
     SELECT employee.id,
-      CASE WHEN connected.employee_id IS NULL THEN employee.employee_code
+      CASE WHEN connected.employee_id IS NULL THEN employee.code
         ELSE published.employee_code END AS employee_code,
-      CASE WHEN connected.employee_id IS NULL THEN employee.official_name
+      CASE WHEN connected.employee_id IS NULL THEN employee.name
         ELSE published.official_name END AS official_name,
       CASE WHEN connected.employee_id IS NULL THEN employee.email ELSE published.email END AS email,
       CASE WHEN connected.employee_id IS NULL THEN employee.phone ELSE published.phone END AS phone
