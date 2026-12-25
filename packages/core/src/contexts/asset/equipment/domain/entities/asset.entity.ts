@@ -12,7 +12,12 @@ type Props = Readonly<{
   inspection: NonNullable<AssetChangeValue["inspection"]> | null
 }>
 
-type Actor = Readonly<{ employeeId: string; now: Date }>
+type Actor = Readonly<{
+  employeeId: string
+  now: Date
+  /** 会社の暦日。 */
+  today: string
+}>
 
 /**
  * 備品か施設の版。貸し出せるのは使える備品だけで、貸与中は廃棄できない。廃棄した記録には版を足さず、管理番号と種類は
@@ -84,7 +89,7 @@ export class AssetEntity {
       return null
     }
 
-    const status = this.statusAfter(command, context.now)
+    const status = this.statusAfter(command, context.today)
 
     if (status === null) {
       return null
@@ -105,12 +110,12 @@ export class AssetEntity {
   }
 
   /** 版を足した後の状態。今の状態から進めない版なら null。 */
-  private statusAfter(command: AssetChangeValue, now: Date): Props["status"] | null {
+  private statusAfter(command: AssetChangeValue, today: string): Props["status"] | null {
     switch (command.action) {
       case "register":
         return null
       case "lend":
-        return this.canLend(command, now) ? "lent" : null
+        return this.canLend(command, today) ? "lent" : null
       case "return":
         return this.status === "lent" ? "available" : null
       case "repair":
@@ -125,13 +130,13 @@ export class AssetEntity {
     }
   }
 
-  private canLend(command: AssetChangeValue, now: Date) {
+  private canLend(command: AssetChangeValue, today: string) {
     return (
       this.version.kind === "equipment" &&
       this.status === "available" &&
       command.holder_id !== null &&
       command.due_on !== null &&
-      command.due_on >= now.toISOString().slice(0, 10)
+      command.due_on >= today
     )
   }
 }

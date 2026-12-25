@@ -70,7 +70,7 @@ export class RecordAsset {
         : new ConflictError("idempotency_key_reused")
     }
 
-    const actor = { employeeId: props.employeeId, now: props.now }
+    const actor = { employeeId: props.employeeId, now: props.now, today: props.today }
 
     const asset = loaded.latest
       ? loaded.latest.change(command, actor)

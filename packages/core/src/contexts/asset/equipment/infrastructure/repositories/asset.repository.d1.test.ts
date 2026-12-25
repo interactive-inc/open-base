@@ -29,7 +29,11 @@ test("点検の結果で絞る索引は備品の入ったDBに当たり、結果
     .bind(accountId)
     .run()
 
-  const actor = { employeeId: crypto.randomUUID(), now: new Date("2027-04-01T00:00:00.000Z") }
+  const actor = {
+    employeeId: crypto.randomUUID(),
+    now: new Date("2027-04-01T00:00:00.000Z"),
+    today: "2027-04-01",
+  }
   const unit = {
     id: crypto.randomUUID(),
     tag: "UNIT-1",

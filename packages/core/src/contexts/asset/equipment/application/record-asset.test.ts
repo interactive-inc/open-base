@@ -72,6 +72,28 @@ test("在籍しない人には貸し出さず、貸出の再送は相手が退�
   })
 })
 
+test("返却期限は会社の今日から選べ、UTCではまだ前の日の時刻でも昨日を断る", async () => {
+  const { deps } = fake()
+  const record = new RecordAsset(unitContext, deps)
+  const morning = { ...command, ...facts, now: new Date("2027-01-09T23:00:00.000Z") }
+  await record.execute({ ...morning, key: "register" })
+  const lend = {
+    ...morning,
+    expected_revision: 1,
+    action: "lend",
+    holder_id: crypto.randomUUID(),
+    key: "lend",
+  } as const
+  expect(await record.execute({ ...lend, due_on: "2027-01-09" })).toMatchObject({
+    constructor: ConflictError,
+    code: "asset_unavailable",
+  })
+  expect(await record.execute({ ...lend, due_on: "2027-01-10" })).toEqual({
+    id: command.id,
+    revision: 2,
+  })
+})
+
 test("終わっていない予約がある施設は修理にせず、修理の再送は予約の有無を問わない", async () => {
   const { deps, saved } = fake()
   const record = new RecordAsset(unitContext, deps)
