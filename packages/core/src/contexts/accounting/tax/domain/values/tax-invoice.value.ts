@@ -44,7 +44,7 @@ export class TaxInvoiceValue {
     currency: z.literal("JPY"),
     price_basis: z.enum(["exclusive", "inclusive"]),
     rounding: z.enum(["floor", "ceil", "half_up"]),
-    lines: z.array(z.custom<Props["lines"][number]>(TaxLineValue.isValid)).min(1).max(1000),
+    lines: z.array(z.custom<Props["lines"][number]>(TaxLineValue.isValid)).min(1),
   })
 
   readonly currency

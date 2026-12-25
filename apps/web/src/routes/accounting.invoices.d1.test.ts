@@ -521,6 +521,32 @@ test("入金は一部の入金、払い過ぎ、複数の請求書への消し�
   expect((await send("payments", changed)).status).toBe(409)
 })
 
+test("一件の入金を、100枚を超える請求書へ一度に消し込む", async () => {
+  const { send, issue, insert, db, receivables, read } = await setup()
+  const first = await issue(invoice([line(100)]))
+  const versions = await db
+    .prepare("SELECT snapshot_json FROM invoice_revisions WHERE record_id = ? ORDER BY revision")
+    .bind(first.id)
+    .all<{ snapshot_json: string }>()
+  const ids = Array.from({ length: 150 }, () => crypto.randomUUID())
+  for (const id of ids) {
+    for (const [index, version] of versions.results.entries()) {
+      await insert("invoice_revisions", id, index + 1, { ...JSON.parse(version.snapshot_json), id })
+    }
+  }
+  expect(await receivables("?limit=1")).toMatchObject([{ outstanding_minor: 110 }])
+  const paid = payment(
+    151 * 110,
+    [first.id, ...ids].map((invoice_id) => ({ invoice_id, amount_minor: 110 })),
+  )
+  const saved = await send("payments", paid)
+  expect(saved.status, await saved.clone().text()).toBe(200)
+  expect(await receivables()).toEqual([])
+  expect(await read("payments", `?id=${paid.id}`)).toMatchObject({
+    data: [{ allocations: paid.allocations }],
+  })
+})
+
 test("同じ請求書への同時の消し込みは、残りを超える方をデータベースが拒否する", async () => {
   const { send, issue, receivables, insert } = await setup()
   const target = await issue(invoice([line(1000)]))

@@ -82,8 +82,10 @@ export class InvoicePaymentEntity {
   }
 
   private static checkAllocations(command: PaymentChangeValue, targets: readonly Target[]) {
+    const known = new Map(targets.map((target) => [target.id, target]))
+
     for (const allocation of command.allocations) {
-      const target = targets.find((item) => item.id === allocation.invoice_id)
+      const target = known.get(allocation.invoice_id)
 
       if (
         !target ||

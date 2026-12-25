@@ -24,7 +24,9 @@ export class PaymentChangeValue {
   private static readonly date = z.iso
     .date()
     .refine((value) => value >= "1900-01-01", "date out of range")
+  /** 一覧に一行で出すので、200字まで。 */
   private static readonly text = z.string().trim().min(1).max(200)
+  /** 履歴に並べて読む文なので、1000字まで。 */
   private static readonly note = z.string().trim().min(1).max(1000)
   private static readonly positiveMinor = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
   private static readonly revision = z.number().int().min(1).max(2147483647)
@@ -61,7 +63,7 @@ export class PaymentChangeValue {
       amount_minor: PaymentChangeValue.positiveMinor,
       method: z.enum(["bank_transfer", "cash", "other"]),
       reference: PaymentChangeValue.text.nullable(),
-      allocations: z.array(PaymentChangeValue.allocation).max(100),
+      allocations: z.array(PaymentChangeValue.allocation),
       status: z.enum(["active", "voided"]),
       change: PaymentChangeValue.change,
       reason: PaymentChangeValue.note,

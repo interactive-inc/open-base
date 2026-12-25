@@ -27,5 +27,5 @@ export const taxCalculationInputSchema = z.strictObject({
   currency: z.literal("JPY"),
   price_basis: z.enum(["exclusive", "inclusive"]),
   rounding: z.enum(["floor", "ceil", "half_up"]).optional(),
-  lines: z.array(line).min(1).max(1000),
+  lines: z.array(line).min(1),
 })

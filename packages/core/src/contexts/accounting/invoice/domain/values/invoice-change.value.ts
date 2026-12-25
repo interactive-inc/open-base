@@ -56,7 +56,9 @@ export class InvoiceChangeValue {
   private static readonly date = z.iso
     .date()
     .refine((value) => value >= "1900-01-01", "date out of range")
+  /** 帳票に一行で出すので、200字まで。 */
   private static readonly text = z.string().trim().min(1).max(200)
+  /** 帳票の備考と履歴に出す文なので、1000字まで。 */
   private static readonly note = z.string().trim().min(1).max(1000)
   private static readonly minor = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
   private static readonly revision = z.number().int().min(1).max(2147483647)
@@ -88,12 +90,12 @@ export class InvoiceChangeValue {
   private static readonly line = z
     .strictObject({
       description: InvoiceChangeValue.text,
-      quantity: z.number().int().positive().max(1000000),
+      quantity: z.number().int().positive(),
       unit_minor: InvoiceChangeValue.minor,
       discount_minor: InvoiceChangeValue.minor,
       amount_minor: InvoiceChangeValue.minor,
       tax: InvoiceChangeValue.lineTax,
-      order_line: z.number().int().min(1).max(50).nullable(),
+      order_line: z.number().int().min(1).nullable(),
     })
     .refine(
       (line) =>
@@ -165,7 +167,7 @@ export class InvoiceChangeValue {
       issued_on: InvoiceChangeValue.date,
       due_on: InvoiceChangeValue.date.nullable(),
       price_basis: z.enum(["exclusive", "inclusive"]),
-      lines: z.array(InvoiceChangeValue.line).min(1).max(1000),
+      lines: z.array(InvoiceChangeValue.line).min(1),
       note: InvoiceChangeValue.note.nullable(),
       status: z.enum(["draft", "issued", "voided", "discarded"]),
       change: InvoiceChangeValue.change,

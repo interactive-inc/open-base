@@ -26,9 +26,9 @@ export const invoicePaymentInputSchema = z
     amount_minor: positiveMinor,
     method: z.enum(["bank_transfer", "cash", "other"]),
     reference: text.nullable(),
-    allocations: z
-      .array(z.strictObject({ invoice_id: z.uuid().lowercase(), amount_minor: positiveMinor }))
-      .max(100),
+    allocations: z.array(
+      z.strictObject({ invoice_id: z.uuid().lowercase(), amount_minor: positiveMinor }),
+    ),
     status: z.enum(["active", "voided"]),
     change,
     reason: note,

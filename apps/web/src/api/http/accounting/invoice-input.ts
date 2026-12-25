@@ -14,7 +14,7 @@ const token = z.string().regex(/^[a-z][a-z_]{0,39}$/)
 const line = z
   .strictObject({
     description: text,
-    quantity: z.number().int().positive().max(1000000),
+    quantity: z.number().int().positive(),
     unit_minor: minor,
     discount_minor: minor,
     amount_minor: minor,
@@ -24,7 +24,7 @@ const line = z
       date_basis: token,
       transitional: z.record(token, z.string().min(1).max(40)).nullable(),
     }),
-    order_line: z.number().int().min(1).max(50).nullable(),
+    order_line: z.number().int().min(1).nullable(),
   })
   .refine(
     (value) =>
@@ -80,7 +80,7 @@ export const invoiceInputSchema = z
     issued_on: date,
     due_on: date.nullable(),
     price_basis: z.enum(["exclusive", "inclusive"]),
-    lines: z.array(line).min(1).max(1000),
+    lines: z.array(line).min(1),
     note: note.nullable(),
     status: z.enum(["draft", "issued", "voided", "discarded"]),
     change,
