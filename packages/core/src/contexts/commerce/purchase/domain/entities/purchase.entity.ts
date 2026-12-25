@@ -33,9 +33,6 @@ type Entry = Readonly<{
  * 発注した後の受領、検査、協議、支払の記録、変更、訂正を新しい版として足す。
  */
 export class PurchaseEntity {
-  /** 申請の本文の上限。承認の画面に一度に出せる大きさに抑える。 */
-  private static readonly MAX_TERMS_LENGTH = 10000
-
   readonly version
   readonly requestedBy
   readonly approval
@@ -158,12 +155,6 @@ export class PurchaseEntity {
 
   /** 発注日の規則に当てて、記録する版を作る。取り消す版には規則の検査を当てない。 */
   private static record(command: PurchaseChangeValue, props: Omit<Props, "version" | "rule">) {
-    const payload = command.approvalPayload
-
-    if (payload && payload.purchase_terms.length > PurchaseEntity.MAX_TERMS_LENGTH) {
-      return new ConflictError("purchase_terms_too_long")
-    }
-
     const rule = PurchaseRuleValue.determine(command)
 
     if (command.status !== "cancelled" && command.notice !== null) {

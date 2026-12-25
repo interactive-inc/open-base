@@ -27,6 +27,7 @@ export class ShiftChangeValue {
     .strictObject({
       id: z.uuid().lowercase(),
       expected_revision: z.number().int().nonnegative().max(2147483646),
+      /** 承認する人が一覧で読む文なので、500字まで。 */
       reason: z.string().trim().min(1).max(500),
       application_number: z.number().int().positive().optional(),
       action: z.enum([

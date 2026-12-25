@@ -193,7 +193,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
 // @authorization owner - 本人の未確定手続だけを新しいProposal版へ更新する
 export const PUT = factory.createHandlers(
   verifyBearer,
-  zValidator("json", z.object({ payload: jsonPayloadSchema(10_000) })),
+  zValidator("json", z.object({ payload: jsonPayloadSchema })),
   async (c) => {
     const session = c.var.session
     if (session === null) {

@@ -44,7 +44,7 @@ export const POST = factory.createHandlers(
       name: z.string().min(1).max(500),
       category: z.string().min(1).max(200),
       description: z.string().max(3_000).nullable().optional(),
-      schema_json: jsonPayloadSchema(10_000),
+      schema_json: jsonPayloadSchema,
       approver_roles: z.array(z.string().max(100)).max(20).optional(),
       completion_operation_key: z.literal("system.attachment.erase").optional(),
     }),

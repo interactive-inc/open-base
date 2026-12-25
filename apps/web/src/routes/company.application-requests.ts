@@ -136,7 +136,7 @@ export const POST = factory.createHandlers(
     "json",
     z.object({
       template_code: codeSchema,
-      payload: jsonPayloadSchema(10_000),
+      payload: jsonPayloadSchema,
     }),
   ),
   async (c) => {

@@ -146,6 +146,50 @@ test("打刻漏れは承認前に勤務時間を確定せず、訂正後に旧�
   expect(await get(path, request.id)).toMatchObject({ status: "closed", worked_ms: 27000000 })
 })
 
+test("休憩の多い訂正も、本文の長さで断らず、承認を受けて反映する", async () => {
+  const { call, fixture } = await employedApiFixture(
+    "/",
+    "shift,schedule,leave",
+    ["shift:read", "shift:write"],
+    0,
+  )
+  const { submit, approve } = await prepareReview(fixture, call, "attendance_review")
+  const at = (second: number) =>
+    new Date(Date.parse(interval.starts_at) + second * 1000).toISOString()
+  const breaks = Array.from({ length: 200 }, (_, index) => ({
+    start: at(index * 60 + 30),
+    end: at(index * 60 + 60),
+  }))
+  const request = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    action: "correct",
+    correction: { ...interval, breaks },
+    reason: "Missing punch",
+  }
+  expect((await call(path, request)).status).toBe(200)
+  const read = async () => {
+    const result: { data: { approval_payload: { attendance_record: string } }[] } = await (
+      await call(path + "?id=" + request.id)
+    ).json()
+    return result.data[0]!
+  }
+  const payload = (await read()).approval_payload
+  expect(payload.attendance_record.length).toBeGreaterThan(10_000)
+  const decision = await submit(payload)
+  await approve(decision, 1)
+  await approve(decision, 2)
+  const apply = {
+    id: request.id,
+    action: "apply",
+    application_number: decision.id,
+    expected_revision: 1,
+    reason: "Approved",
+  }
+  expect((await call(path, apply, undefined, undefined, procedure)).status).toBe(200)
+  expect(await read()).toMatchObject({ status: "closed", breaks, worked_ms: 22800000 })
+})
+
 test("休暇の届出、日程変更、取得と取消を予定と分離する", async () => {
   const { call } = await employedApiFixture("/", "shift,schedule,leave", [
     "leave:read",

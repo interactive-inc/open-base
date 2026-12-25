@@ -24,12 +24,6 @@ type Props = Readonly<{
 
 /** 勤務の版。打刻で始まりと休憩と終わりを足し、訂正、締め、無効は本人以外の承認を受けてから反映する。 */
 export class ShiftEntity {
-  /** 一回の勤務で打刻できる休憩の数。 */
-  private static readonly MAX_PUNCHED_BREAKS = 48
-
-  /** 承認に回す本文の長さの上限。申請の本文に入らない訂正は、承認を受けられないので断る。 */
-  private static readonly MAX_PAYLOAD_LENGTH = 10000
-
   readonly version
   readonly employeeId
   readonly timeZone
@@ -192,7 +186,7 @@ export class ShiftEntity {
   /** 訂正、締め、無効を申請する。 */
   private request(command: ShiftChangeValue, time: string) {
     if (command.action === "void") {
-      return this.pend(command, { action: "void", timeline: null })
+      return this.next(command, { pending: { action: "void", timeline: null } })
     }
 
     if (command.action !== "correct" && command.action !== "close") {
@@ -209,15 +203,7 @@ export class ShiftEntity {
       return null
     }
 
-    return this.pend(command, { action: command.action, timeline })
-  }
-
-  private pend(command: ShiftChangeValue, pending: NonNullable<Props["pending"]>) {
-    const next = this.next(command, { pending })
-
-    return JSON.stringify(next.approvalPayload).length > ShiftEntity.MAX_PAYLOAD_LENGTH
-      ? null
-      : next
+    return this.next(command, { pending: { action: command.action, timeline } })
   }
 
   /** 休憩と退勤の打刻。前の打刻より後の時刻だけを足す。 */
@@ -225,8 +211,7 @@ export class ShiftEntity {
     const last = this.breaks.at(-1)
 
     if (command.action === "break_start" && this.status === "working" && this.startsAt) {
-      return time <= (last?.end ?? this.startsAt) ||
-        this.breaks.length >= ShiftEntity.MAX_PUNCHED_BREAKS
+      return time <= (last?.end ?? this.startsAt)
         ? null
         : this.next(command, {
             breaks: [...this.breaks, { start: time, end: null }],

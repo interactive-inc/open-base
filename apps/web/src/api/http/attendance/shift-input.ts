@@ -7,7 +7,7 @@ const instant = z.iso
 const timelineSchema = z.strictObject({
   starts_at: instant,
   ends_at: instant,
-  breaks: z.array(z.strictObject({ start: instant, end: instant })).max(64),
+  breaks: z.array(z.strictObject({ start: instant, end: instant })),
 })
 export const shiftInputSchema = z
   .strictObject({

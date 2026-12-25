@@ -8,9 +8,6 @@ type Props = Readonly<{ version: QuotationChangeValue }>
  * 版を足さない。
  */
 export class QuotationEntity {
-  /** 承認に回す本文の長さの上限。 */
-  private static readonly MAX_PAYLOAD_LENGTH = 10000
-
   readonly version
 
   constructor(props: Props) {
@@ -62,13 +59,7 @@ export class QuotationEntity {
       return new ConflictError("invalid_quotation_transition")
     }
 
-    const next = new QuotationEntity({ version: command })
-
-    if (JSON.stringify(next.approvalPayload).length > QuotationEntity.MAX_PAYLOAD_LENGTH) {
-      return new ConflictError("invalid_quotation_transition")
-    }
-
-    return next
+    return new QuotationEntity({ version: command })
   }
 
   /** 状態を進められる版か。提出は下書きからだけで、提出と取り下げは直前の版と同じ条件に限る。 */

@@ -1,8 +1,11 @@
 import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import type { SystemJsonValue } from "@open-base/core/system/audit/domain/values/system-json-value.value"
 
+/** 申請の本文を保存する列の上限。業務は本文の長さを自分で測らず、ここで断る。 */
 const maximumJsonBytes = 1_000_000
+/** 入れ子を再帰でたどるので、積み重ねがあふれない深さまで。 */
 const maximumJsonDepth = 100
+/** 小さい要素を大量に並べた本文で、一つの要求が計算の時間を使い切らないための上限。 */
 const maximumWorkUnits = 200_000
 const textEncoder = new TextEncoder()
 

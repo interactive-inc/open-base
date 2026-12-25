@@ -98,6 +98,7 @@ const systemContextMiddleware = factory.createMiddleware(async (c, next) => {
   await next()
 })
 
+/** 大きい要求でサーバーを止められないための上限。業務の記録の件数と長さは、これだけで断る。 */
 const globalBodyLimit = bodyLimit({ maxSize: 1_000_000 })
 
 const globalBodyLimitExceptAuditExport = factory.createMiddleware(async (c, next) => {

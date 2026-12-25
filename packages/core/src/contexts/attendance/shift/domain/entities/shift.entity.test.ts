@@ -76,3 +76,18 @@ test("休憩の重複、期間外と未来の訂正を拒否する", () => {
     ),
   ).toBeNull()
 })
+
+test("休憩の回数で打刻、締め、訂正を断らない", () => {
+  const count = 200
+  let shift = punch(null, "clock_in", 0)!
+  for (let index = 0; index < count; index += 1) {
+    shift = punch(shift, "break_start", index * 2000 + 1000)!
+    shift = punch(shift, "break_end", index * 2000 + 2000)!
+  }
+  const recorded = punch(shift, "clock_out", count * 2000 + 1000)!
+  expect(recorded.breaks).toHaveLength(count)
+  expect(recorded.workedMs).toBe(count * 1000 + 1000)
+  const closing = punch(recorded, "close", count * 2000 + 2000)!
+  expect(closing.pending?.timeline?.breaks).toHaveLength(count)
+  expect(closing.approvalPayload?.attendance_record).toContain(shift.breaks.at(-1)!.start)
+})

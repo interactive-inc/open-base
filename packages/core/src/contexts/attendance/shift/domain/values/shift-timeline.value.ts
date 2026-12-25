@@ -16,9 +16,9 @@ export class ShiftTimelineValue {
   private static readonly schema = z.strictObject({
     starts_at: ShiftTimelineValue.instant,
     ends_at: ShiftTimelineValue.instant,
-    breaks: z
-      .array(z.strictObject({ start: ShiftTimelineValue.instant, end: ShiftTimelineValue.instant }))
-      .max(64),
+    breaks: z.array(
+      z.strictObject({ start: ShiftTimelineValue.instant, end: ShiftTimelineValue.instant }),
+    ),
   })
 
   readonly starts_at

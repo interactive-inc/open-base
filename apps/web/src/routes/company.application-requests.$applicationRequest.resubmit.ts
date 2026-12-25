@@ -15,7 +15,7 @@ import { z } from "zod"
 // @authorization owner - 本人のリソースに限定する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", z.object({ payload: jsonPayloadSchema(10_000) })),
+  zValidator("json", z.object({ payload: jsonPayloadSchema })),
   async (c) => {
     const session = c.var.session
     if (session === null) {
