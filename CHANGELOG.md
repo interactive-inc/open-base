@@ -12,8 +12,11 @@
   - 発令を確かめてから確定するまでの間に会社の別の変更が保存されると、関わりが無くても409の `personnel_action_stale` で断る。APIとMCPは一度だけ自分で実行し直す。Coreを直接使う利用側は、確かめる所からやり直す。
   - 発令が作る上長の関係を、部署ごとでなく所属ごとに分けた。同じ部署の主務と兼務に別の上長を置ける。退職しても、ほかの上長へ替わることが決まっている先の期間は残る。上長の関係の従業員を変える変更は、422の `owner_changed` で断る。
   - 発令が作った責任も、会社のAPIから持ち主と範囲を変えられる。
-  - 台帳に無い記録のための符号 `unconnected_employee` はもう返らない。発令の訂正は、元の発令が台帳に版を残していなければ409の `personnel_action_unavailable` で断る。
+  - 台帳に無い記録のための符号 `unconnected_employee` はもう返らない。発令の訂正は、元の発令が台帳に版を残していなければ409の `personnel_action_unavailable` で断る。今と同じ上長や役職を指定した発令と、会社のAPIで雇用を変えたときに残る発令が当たる。正しい内容は、新しい発令か会社のAPIで記録する。
   - 訂正をもう一度訂正すると、最初の発令までの版を全て外してから、直した内容を当てる。これまでは直前の訂正だけを外したので、誤っていた最初の発令の期間が履歴に戻ったり、退職日や休職日を後ろへ直せずに断ったりしていた。
+  - 発令を断る409の符号が一部変わる。勤務していない上長は `manager_not_active` から、責任を持つ部署からの異動と所属の終了は `assignment_period_conflict` から、`personnel_action_invalid_transition` になる。所属を始める発令で上長が輪になるときは `manager_cycle`、同じ発令をもう一度訂正したときは `personnel_action_already_corrected` になる。
+  - 休職と、部署の責任を始める発令で、上長の関係が外れなくなった。後に再入社や次の所属がある退職と所属の終了も訂正できる。
+  - `GET /api/company/employee-lifecycle/{code}/state` の所属の `starts_on` と `ends_on` は、上長の変更で分かれず、所属の期間を返す。`period_id` は台帳の記録のIDになる。
   - 会社の状態を読む途中で会社の版が進んでも、`organization_revision_conflict` で断らず、読めた版で答える。一人の氏名や電話番号が壊れていても、ほかの人の参照は止まらない。
   - 判断資格の証拠から `lifecycle_assignment` をなくした。`subject_assignment` の項目は `_` 区切りの名前になり、上長を含まない。
   - `GET /api/company/my-profile` と `GET /api/company/employee-directory/{code}` の `profile` は、必ず値を返す。
