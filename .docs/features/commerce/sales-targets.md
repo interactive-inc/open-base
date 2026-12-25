@@ -35,7 +35,7 @@ reviewed: 2026-12-26
 - 期間の途中で見込みの写しを取り、後の実績と比べる。見通しを読むと、取った写しの見通しを今の実績と比べた結果も返す。
 - 誤って立てた目標と写しを全ての版ごと消す。目標を消すと、その目標の写しも一緒に消える（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
 
-APIは `/api/commerce/targets`、`/api/commerce/targets/snapshots`、`/api/commerce/targets/:target/outlook`、消すときは `DELETE /api/commerce/targets/:target`、`DELETE /api/commerce/targets/snapshots/:snapshot`（`expected_revision` に読んだ最新の版）を使う。MCPは `target_records`、`target_save`、`target_delete`、`target_outlook`、`target_snapshot_records`、`target_snapshot_save`、`target_snapshot_delete` を使う。期間で絞るときは目標の一覧の `active_on` に日付を指定する。写しの一覧は合計だけを返し、数えた商談の行は `id` を指定したときに返す。
+APIは `/api/commerce/targets`、`/api/commerce/targets/snapshots`、`/api/commerce/targets/:target/outlook`、消すときは `DELETE /api/commerce/targets/:target`、`DELETE /api/commerce/targets/snapshots/:snapshot`（`expected_revision` に読んだ最新の版）を使う。MCPは `target_records`、`target_save`、`target_delete`、`target_outlook`、`target_snapshot_records`、`target_snapshot_save`、`target_snapshot_delete` を使う。期間で絞るときは目標の一覧の `active_on` に日付を指定する。写しの一覧は合計だけを返し、数えた商談の行は `id` を指定したときに返す。行を読むには、見通しと同じく商談の参照権限（`opportunity:read`）が要る。
 
 ## 業務の規則
 

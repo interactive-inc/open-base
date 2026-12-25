@@ -530,7 +530,7 @@ test("担当者の目標は本人の商談、組織の目標は今日その下�
 })
 
 test("見通しと写しには商談の参照権限が要り、組織を読めなければ部署を数え漏らさずに断る", async () => {
-  const { as, call, period, db, owner, member } = await setup(["target:read", "target:write"])
+  const { as, call, read, period, db, owner, member } = await setup(["target:read", "target:write"])
   const goal = target(period, owner.employeeId, { visibility: { viewer_ids: [member.employeeId] } })
   expect((await as(owner, targets, goal)).status).toBe(200)
   const snapshot = { id: crypto.randomUUID(), target_id: goal.id, target_revision: 1 }
@@ -545,6 +545,15 @@ test("見通しと写しには商談の参照権限が要り、組織を読め�
     expect(await refusal(await as(member, path))).toEqual(forbidden)
   }
   expect(await refusal(await as(member, snapshots, snapshot))).toEqual(forbidden)
+
+  // 写しは合計だけの一覧なら読め、数えた商談の行を返す読み方は、写しの有無を答えずに断る。
+  expect((await as(owner, snapshots, snapshot)).status).toBe(200)
+  const listed = await read(member, `${snapshots}?target_id=${goal.id}`)
+  expect(listed.map((row) => row.id)).toEqual([snapshot.id])
+  expect(JSON.stringify(listed)).not.toContain('"lines"')
+  for (const id of [snapshot.id, crypto.randomUUID()]) {
+    expect(await refusal(await as(member, `${snapshots}?id=${id}`))).toEqual(forbidden)
+  }
 
   // 商談の機能が無ければ目標の機能も無効になり、受注の機能は無くてよい。
   expect((await call(outlookPath, undefined, undefined, "target,opportunity")).status).toBe(200)

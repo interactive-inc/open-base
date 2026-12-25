@@ -54,7 +54,7 @@ export function registerTargetTools(server: McpServer) {
   )
   server.tool(
     "target_snapshot_records",
-    "List outlook snapshots of targets the caller may see. Each snapshot keeps the target and opportunity revisions and the stage probabilities it was computed from and does not change when those records change later. The list gives totals only; set id to read one snapshot with every opportunity it counted. In old snapshots whose actual was summed from orders, the lines of the actual have a null revision and close_on. Set target_id to narrow.",
+    "List outlook snapshots of targets the caller may see. Each snapshot keeps the target and opportunity revisions and the stage probabilities it was computed from and does not change when those records change later. The list gives totals only; set id to read one snapshot with every opportunity it counted, which requires opportunity read access. In old snapshots whose actual was summed from orders, the lines of the actual have a null revision and close_on. Set target_id to narrow.",
     { ...page, target_id: z.uuid().lowercase().optional() },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/commerce/targets/snapshots", { query })),
