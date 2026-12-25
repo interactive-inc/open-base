@@ -6,7 +6,7 @@ import type { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/
 type Props = Readonly<{
   id: string
   baseRevision: number
-  /** 消去した問い合わせでは、件名、内容、台帳にいない相手の名前と住所、理由が null になる。 */
+  /** 消去した問い合わせでは、件名、内容、台帳にいない相手の法人番号のほかの項目、書いた理由が null になる。 */
   subject: string | null
   body: string | null
   channel: "other" | "email" | "in_person" | "phone" | "form" | "chat"
@@ -19,13 +19,18 @@ type Props = Readonly<{
     | {
         type: "unknown"
         name: string | null
+        organization_name: string | null
+        title: string | null
+        email: string | null
+        phone: string | null
         address: string | null
         corporate_number: string | null
       }
   customerType: "consumer" | "business" | null
   assigneeId: string | null
   status: InquiryChangeValue["status"]
-  reason: string | null
+  /** 書かなかった版では省く。 */
+  reason?: string | null | undefined
 }>
 
 /**
@@ -148,13 +153,24 @@ export class InquiryEntity {
     )
   }
 
-  /** 自由記述に個人番号に見える並びがあるか。台帳にいない相手の名前と住所も確かめる。 */
+  /**
+   * 自由記述に個人番号に見える並びがあるか。台帳にいない相手の名前、会社名、役職、メールアドレス、住所も確かめる。電話は
+   * 確かめない。国番号から続けて書いた携帯電話の番号は12桁になり、約10件に1件は検査用数字が偶然に合う。
+   */
   private get hasIndividualNumber() {
     const requester =
-      this.requester.type === "unknown" ? [this.requester.name, this.requester.address] : []
+      this.requester.type === "unknown"
+        ? [
+            this.requester.name,
+            this.requester.organization_name,
+            this.requester.title,
+            this.requester.email,
+            this.requester.address,
+          ]
+        : []
 
     return [this.subject, this.body, this.reason, ...requester].some(
-      (text) => text !== null && IndividualNumberValue.findIn(text) !== null,
+      (text) => typeof text === "string" && IndividualNumberValue.findIn(text) !== null,
     )
   }
 

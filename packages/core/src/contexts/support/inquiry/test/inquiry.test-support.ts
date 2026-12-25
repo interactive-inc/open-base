@@ -25,6 +25,23 @@ export function nextId() {
   return `dddddddd-dddd-4ddd-8ddd-${sequence.toString(16).padStart(12, "0")}`
 }
 
+/** 台帳にいない相手。 */
+export function requesterOf(
+  extra: Partial<Extract<InquiryChangeValue["requester"], { type: "unknown" }>> = {},
+) {
+  return {
+    type: "unknown" as const,
+    name: "Alex Example",
+    organization_name: "Example Trading",
+    title: null,
+    email: "you@example.com",
+    phone: null,
+    address: null,
+    corporate_number: corporateNumber,
+    ...extra,
+  }
+}
+
 /** 台帳にいない相手からの、新規の問い合わせ。 */
 export function inquiryOf(extra: Partial<InquiryChangeValue> = {}): Readonly<InquiryChangeValue> {
   return {
@@ -34,12 +51,7 @@ export function inquiryOf(extra: Partial<InquiryChangeValue> = {}): Readonly<Inq
     body: "The delivery has not arrived yet.",
     channel: "email",
     received_at: "2027-04-10T00:00:00.000Z",
-    requester: {
-      type: "unknown",
-      name: "Example Trading",
-      address: "you@example.com",
-      corporate_number: corporateNumber,
-    },
+    requester: requesterOf(),
     customer_type: null,
     assignee_id: null,
     status: "new",

@@ -14,14 +14,24 @@ const revisionColumns = () => ({
   snapshotJson: text("snapshot_json").notNull(),
 })
 
-/** 問い合わせの版。件名、内容、経路、受け付けた日時、相手、相手の区分、担当者、状態を追記する。 */
+/**
+ * 問い合わせの版。件名、内容、経路、受け付けた日時、相手、相手の区分、担当者、状態を追記する。索引は、相手と担当者で引くためと、
+ * 受け付けた日時の順に並べるために持つ。日時は時差を含めて受け取ったまま残すので、時刻に直して並べる。
+ */
 export const inquiryRevisions = sqliteTable("inquiry_revisions", revisionColumns(), (t) => [
   primaryKey({ columns: [t.recordId, t.revision] }),
   unique().on(t.actorAccountId, t.idempotencyKey),
   index("inquiry_requester_person").on(
     sql`json_extract(${t.snapshotJson}, '$.requester.person_id')`,
   ),
+  index("inquiry_requester_organization")
+    .on(sql`json_extract(${t.snapshotJson}, '$.requester.organization_id')`)
+    .where(sql`json_extract(${t.snapshotJson}, '$.requester.organization_id') IS NOT NULL`),
+  index("inquiry_requester_counterparty")
+    .on(sql`json_extract(${t.snapshotJson}, '$.requester.counterparty_id')`)
+    .where(sql`json_extract(${t.snapshotJson}, '$.requester.counterparty_id') IS NOT NULL`),
   index("inquiry_assignee").on(sql`json_extract(${t.snapshotJson}, '$.assignee_id')`),
+  index("inquiry_received").on(sql`julianday(json_extract(${t.snapshotJson}, '$.received_at'))`),
 ])
 
 /** 対応の経過。回答と社内のメモを一件ずつ追記し、版を足さない。訂正は訂正する記録を指す新しい記録で持つ。 */

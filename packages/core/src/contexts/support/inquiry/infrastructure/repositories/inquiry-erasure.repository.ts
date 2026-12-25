@@ -32,8 +32,8 @@ const columns = {
 }
 
 /**
- * 問い合わせの内容の消去の保存先。消去の記録を先に入れ、同じバッチで版の件名、内容、台帳にいない相手の名前と住所、
- * 理由と、経過の本文、結び付けと事案の理由を null に置き換える。表のtriggerは消去の記録がある問い合わせの、この
+ * 問い合わせの内容の消去の保存先。消去の記録を先に入れ、同じバッチで版の件名、内容、理由、台帳にいない相手の法人番号の
+ * ほかの項目と、経過の本文、結び付けと事案の理由を null に置き換える。表のtriggerは消去の記録がある問い合わせの、この
  * 置き換えだけを許し、消した問い合わせに記録を足させない。
  */
 export class InquiryErasureRepository {
@@ -105,7 +105,8 @@ export class InquiryErasureRepository {
         this.c.env.DB,
         sql`UPDATE ${inquiries} SET snapshot_json = json_replace(snapshot_json,
           '$.subject', NULL, '$.body', NULL, '$.reason', NULL,
-          '$.requester.name', NULL, '$.requester.address', NULL)
+          '$.requester.name', NULL, '$.requester.organization_name', NULL, '$.requester.title', NULL,
+          '$.requester.email', NULL, '$.requester.phone', NULL, '$.requester.address', NULL)
           WHERE ${inquiries.recordId} = ${erasure.inquiryId}`,
       ),
       toD1Statement(

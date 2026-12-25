@@ -8,6 +8,7 @@ import {
   linkOf,
   organizationId,
   personId,
+  requesterOf,
   savedInquiryOf,
   savedLinkOf,
 } from "@open-base/core/support/inquiry/test/inquiry.test-support"
@@ -68,9 +69,7 @@ test("法人番号の一致による確定は、名乗った番号と組織の�
   expect(inquiryLinkCorporateNumberMismatch).toMatchObject({
     code: "inquiry_link_corporate_number_mismatch",
   })
-  const unnumbered = inquiryOf({
-    requester: { type: "unknown", name: "Example", address: null, corporate_number: null },
-  })
+  const unnumbered = inquiryOf({ requester: requesterOf({ corporate_number: null }) })
   const inquiryLinkCorporateNumberMissing = change(null, byNumber(unnumbered.id), unnumbered, {
     confirmedByHuman: true,
     organizationCorporateNumber: corporateNumber,

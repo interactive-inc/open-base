@@ -21,7 +21,7 @@ const schema = z
     kind: z.enum(["response", "note"]),
     channel: channel.nullable(),
     corrects_id: id.nullable(),
-    body: z.string().trim().min(1).max(20000),
+    body: z.string().trim().min(1),
   })
   .refine(
     (value) => (value.kind === "response") === (value.channel !== null),

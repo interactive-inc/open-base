@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql, type SQL } from "drizzle-orm"
+import { sql, type SQL, type SQLWrapper } from "drizzle-orm"
 import {
   inquiryEntries as entries,
   inquiryErasures as erasures,
@@ -77,16 +77,18 @@ export class InquiryDisclosureAdapter {
     const inquiryIds = (ids?.results ?? []).map((row) => row.record_id)
     const selected = JSON.stringify(inquiryIds)
 
-    const ofSelected = (table: SQL, path: string) =>
+    const ofSelected = (table: SQLWrapper, inquiryId: SQL) =>
       sql`SELECT record_id, revision, actor_account_id, recorded_at, snapshot_json FROM ${table}
-        WHERE json_extract(snapshot_json, ${path}) IN (SELECT value FROM json_each(${selected}))
+        WHERE ${inquiryId} IN (SELECT value FROM json_each(${selected}))
         ORDER BY record_id, revision`
 
+    const subject = sql`json_extract(snapshot_json, '$.inquiry_id')`
+
     const batch2 = await this.c.env.DB.batch<Row>([
-      toD1Statement(this.c.env.DB, ofSelected(sql`${inquiries}`, "$.id")),
-      toD1Statement(this.c.env.DB, ofSelected(sql`${entries}`, "$.inquiry_id")),
-      toD1Statement(this.c.env.DB, ofSelected(sql`${links}`, "$.inquiry_id")),
-      toD1Statement(this.c.env.DB, ofSelected(sql`${harassment}`, "$.inquiry_id")),
+      toD1Statement(this.c.env.DB, ofSelected(inquiries, sql`record_id`)),
+      toD1Statement(this.c.env.DB, ofSelected(entries, subject)),
+      toD1Statement(this.c.env.DB, ofSelected(links, subject)),
+      toD1Statement(this.c.env.DB, ofSelected(harassment, subject)),
       toD1Statement(
         this.c.env.DB,
         sql`SELECT inquiry_id AS record_id, revision, actor_account_id, erased_at AS recorded_at,

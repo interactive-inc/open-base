@@ -1,7 +1,6 @@
 import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { omitKeys } from "@open-base/core/lib/utils"
-import { sql, type SQL } from "drizzle-orm"
+import { and, not, sql, type SQL } from "drizzle-orm"
 import {
   inquiryErasures as erasures,
   inquiryHarassmentRevisions as harassment,
@@ -25,7 +24,8 @@ const status = z.enum([
 
 /**
  * 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。消去した問い合わせでは、件名、内容、台帳にいない相手の
- * 名前と住所、理由が null になる。
+ * 法人番号のほかの項目、書いた理由が null になる。台帳にいない相手の会社名、役職、メールアドレス、電話は、それらを分けて
+ * 持つ前の版には無い。
  */
 const recordSchema = z.strictObject({
   id,
@@ -46,6 +46,10 @@ const recordSchema = z.strictObject({
     z.strictObject({
       type: z.literal("unknown"),
       name: z.string().nullable(),
+      organization_name: z.string().nullable().default(null),
+      title: z.string().nullable().default(null),
+      email: z.string().nullable().default(null),
+      phone: z.string().nullable().default(null),
       address: z.string().nullable(),
       corporate_number: z.string().nullable(),
     }),
@@ -53,10 +57,9 @@ const recordSchema = z.strictObject({
   customer_type: z.enum(["consumer", "business"]).nullable(),
   assignee_id: id.nullable(),
   status,
-  reason: z.string().nullable(),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().nullable().optional(),
 })
-
-type InquiryRecord = z.infer<typeof recordSchema>
 
 const storage = { table: inquiries, target: "inquiry" }
 
@@ -79,44 +82,43 @@ type InquiryState = Readonly<{
   erased: boolean
 }>
 
+/** 番号の書き方で違う記号。番号を比べるときに除く。 */
+const NUMBER_SYMBOLS = [" ", "-", "(", ")", "+", ".", "/", "ー", "‐", "−"]
+
 export class InquiryRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 問い合わせの版を一覧する。相手、担当者、状態で絞り、検索語は件名に一致させる。引き上げた事案を読めない人には、
-   * 引き上げた事案の問い合わせを返さない。読んだ識別子と版を監査に残し、件名と検索語は残さない。
+   * 問い合わせの版を、受け付けた日時の順に一覧する。終了していない状態で絞ると、次に対応する問い合わせから古い順に、ほかは
+   * 新しい順に返す。相手、担当者、状態で絞り、検索語は件名と、台帳にいない相手の名前、会社名、メールアドレス、電話の一部に
+   * 一致させる。引き上げた事案を読めない人には、引き上げた事案の問い合わせを返さない。読んだ識別子と版を監査に残し、件名、
+   * 相手、検索語は残さない。
    */
   list(query: InquiryQuery, canReadEscalated: boolean) {
-    const page = omitKeys(query, [
-      "person_id",
-      "organization_id",
-      "counterparty_id",
-      "employee_id",
-      "assignee_id",
-      "status",
-    ])
+    const direction = query.status === undefined || query.status === "closed" ? sql`DESC` : sql`ASC`
 
-    const field = (path: string, value: string | undefined) =>
-      value === undefined ? [] : [sql`json_extract(current.snapshot_json, ${path}) = ${value}`]
-
-    const filters: SQL[] = [
-      ...field("$.requester.person_id", query.person_id),
-      ...field("$.requester.organization_id", query.organization_id),
-      ...field("$.requester.counterparty_id", query.counterparty_id),
-      ...field("$.requester.employee_id", query.employee_id),
-      ...field("$.assignee_id", query.assignee_id),
-      ...field("$.status", query.status),
-      ...(canReadEscalated ? [] : [sql`NOT ${this.escalated}`]),
-    ]
-
-    return this.c.var.revisions.read<InquiryRecord>(
+    return this.c.var.revisions.read<z.input<typeof recordSchema>>(
       {
         ...storage,
-        predicate: (search) =>
-          sql`instr(lower(coalesce(json_extract(current.snapshot_json, '$.subject'), '')), lower(${search})) > 0`,
-        scope: filters.length ? sql.join(filters, sql` AND `) : undefined,
+        order: sql`julianday(${this.at("$.received_at")}) ${direction}`,
+        predicate: (search) => this.matching(search),
+        scope: and(
+          this.same("$.requester.person_id", query.person_id),
+          this.same("$.requester.organization_id", query.organization_id),
+          this.same("$.requester.counterparty_id", query.counterparty_id),
+          this.same("$.requester.employee_id", query.employee_id),
+          this.same("$.assignee_id", query.assignee_id),
+          this.same("$.status", query.status),
+          canReadEscalated ? undefined : not(this.escalated),
+        ),
       },
-      page,
+      {
+        id: query.id,
+        search: query.search,
+        history: query.history,
+        offset: query.offset,
+        limit: query.limit,
+      },
     )
   }
 
@@ -188,6 +190,34 @@ export class InquiryRepository {
     }
 
     return this.c.var.revisions.save(storage, { command, key })
+  }
+
+  /** 検索語を一部に含む版に絞る条件。電話は、番号の書き方の違いを無視して比べる。 */
+  private matching(search: string): SQL {
+    const number = this.withoutSymbols(sql`${search.normalize("NFKC")}`)
+
+    return sql`(instr(lower(${this.at("$.subject")}), lower(${search})) > 0
+      OR instr(lower(${this.at("$.requester.name")}), lower(${search})) > 0
+      OR instr(lower(${this.at("$.requester.organization_name")}), lower(${search})) > 0
+      OR instr(lower(${this.at("$.requester.email")}), lower(${search})) > 0
+      OR (${number} <> '' AND instr(${this.withoutSymbols(this.at("$.requester.phone"))}, ${number}) > 0))`
+  }
+
+  /** 項目が値と同じ版に絞る条件。 */
+  private same(path: string, value: string | undefined): SQL | undefined {
+    return value === undefined ? undefined : sql`${this.at(path)} = ${value}`
+  }
+
+  /** 版の一つの項目。項目の場所は、束縛した値で渡すと索引が使われないので、文に直に書く。 */
+  private at(path: string): SQL {
+    return sql`json_extract(current.snapshot_json, ${sql.raw(`'${path}'`)})`
+  }
+
+  private withoutSymbols(number: SQL): SQL {
+    return NUMBER_SYMBOLS.reduce(
+      (rest, symbol) => sql`replace(${rest}, ${sql.raw(`'${symbol}'`)}, '')`,
+      number,
+    )
   }
 
   /** 問い合わせの行 `current` に、引き上げた事案があるか。 */

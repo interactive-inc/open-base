@@ -25,7 +25,7 @@ const page = { id: z.uuid().lowercase().optional(), history: z.boolean().optiona
 export function registerInquiryTools(server: McpServer) {
   server.tool(
     "support_inquiry_records",
-    "List inquiries: subject, channel, received time, requester (an external person with an optional contact channel, organization, counterparty, employee, or an unknown requester whose name and address are kept as given), consumer or business, assignee principal and status (new, in_progress, waiting_on_customer, resolved, closed, reopened). Filter by requester, assignee or status; search matches the subject. Inquiries with an escalated harassment case are hidden unless you hold inquiry:escalated:read. Reads record the inquiry IDs and revisions in the audit.",
+    "List inquiries in the order they were received: oldest first when filtered by a status other than closed, so the next one to handle comes first, and newest first otherwise. Each has a subject, body (empty when nothing was written), channel, received time, requester (an external person with an optional contact channel, organization, counterparty, employee, or an unknown requester whose name, company, title, email, phone and address are kept as given; a field missing from an older record means null), consumer or business, assignee principal and status (new, in_progress, waiting_on_customer, resolved, closed, reopened). Filter by requester, assignee or status; search matches the subject and the unknown requester's name, company, email or phone, ignoring symbols in phone numbers. Inquiries with an escalated harassment case are hidden unless you hold inquiry:escalated:read. Reads record the inquiry IDs and revisions in the audit.",
     {
       ...page,
       search: z.string().trim().min(1).max(200).optional(),
@@ -43,7 +43,7 @@ export function registerInquiryTools(server: McpServer) {
   )
   server.tool(
     "support_inquiry_save",
-    "Record an inquiry or a new version of it only with explicit user intent. Expected revision 0 records it with status new; subject, body, channel, received time and requester never change afterwards. Status moves new or reopened to in_progress, waiting_on_customer, resolved or closed; resolved or closed only to reopened, which continues the same inquiry. Assignee must be an active human or agent principal. Text containing a 12-digit personal number is rejected. Do not record whistleblowing reports here. Retry with the same body and key.",
+    "Record an inquiry or a new version of it only with explicit user intent. Expected revision 0 records it with status new; subject, body, channel, received time and requester never change afterwards. Send an empty body when the requester wrote nothing. An unknown requester needs at least one of name, organization_name, email or phone. Reason is optional. Status moves new or reopened to in_progress, waiting_on_customer, resolved or closed; resolved or closed only to reopened, which continues the same inquiry. Assignee must be an active human or agent principal. Text containing a 12-digit personal number is rejected; the phone field is not checked. Do not record whistleblowing reports here. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: inquiryInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -130,7 +130,7 @@ export function registerInquiryTools(server: McpServer) {
   )
   server.tool(
     "support_inquiry_erase",
-    "Erase the text of an inquiry only with explicit user intent: subject, body, reasons, the unknown requester's name and address, entry bodies and link and harassment reasons become null, and a tombstone keeps the basis, actor and time. basis retention_expired needs a closed inquiry past the retention period set by the deployment; basis individual_number removes a personal number that slipped in, at any status. High risk and irreversible. Retry with the same body and key.",
+    "Erase the text of an inquiry only with explicit user intent: subject, body, reasons, everything the unknown requester gave except the corporate number, entry bodies and link and harassment reasons become null, and a tombstone keeps the basis, actor and time. basis retention_expired needs a closed inquiry past the retention period set by the deployment; basis individual_number removes a personal number that slipped in, at any status. High risk and irreversible. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: inquiryErasureInputSchema },
     toolAnnotations.destructive,
     async ({ idempotency_key, record }) =>

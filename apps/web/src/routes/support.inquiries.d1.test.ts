@@ -54,6 +54,19 @@ async function setup(
   return { ...api, at, send, status, failure, read, later }
 }
 
+/** 台帳にいない相手。 */
+const requesterOf = (extra: Json = {}): Json => ({
+  type: "unknown",
+  name: " Alex Example ",
+  organization_name: "Example Trading",
+  title: "Buyer",
+  email: "you@example.com",
+  phone: "+81 90-0000-1234",
+  address: "1-1 Example",
+  corporate_number: null,
+  ...extra,
+})
+
 function inquiryOf(at: Date, extra: Json = {}): Json & { id: string } {
   return {
     id: crypto.randomUUID(),
@@ -62,12 +75,7 @@ function inquiryOf(at: Date, extra: Json = {}): Json & { id: string } {
     body: "The delivery has not arrived yet.",
     channel: "email",
     received_at: new Date(at.getTime() - 3_600_000).toISOString(),
-    requester: {
-      type: "unknown",
-      name: " Alex Example ",
-      address: "you@example.com",
-      corporate_number: null,
-    },
+    requester: requesterOf(),
     customer_type: null,
     assignee_id: null,
     status: "new",
@@ -140,17 +148,76 @@ test("問い合わせは機能と参照の権限を求め、相手の人物に�
   expect(data.map((row) => row.id)).toEqual([ofPerson.id])
 })
 
-test("相手が台帳にいなくても受け付け、名前は受け取ったまま残し、相手の連絡先は人物のものに限る", async () => {
+test("内容も理由も無い問い合わせを受けて終えられ、名乗らなかった項目は null で残す", async () => {
+  const { status, failure, read, at, send } = await setup()
+  const inquiry = inquiryOf(at, {
+    subject: "Brochure request",
+    body: "",
+    reason: undefined,
+    requester: {
+      type: "unknown",
+      organization_name: "Example Trading",
+      phone: "＋81 90 0000 1234",
+    },
+  })
+  expect(await status(root, inquiry)).toBe(200)
+  const closed = { ...inquiry, expected_revision: 1, status: "closed" }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await (await send(root, closed, key)).json()).toEqual({ id: inquiry.id, revision: 2 })
+  }
+  expect(await (await send(root, { ...closed, reason: "Sent" }, key)).json()).toMatchObject({
+    error: "idempotency_key_reused",
+  })
+  const { data } = await read<{ data: Json[] }>(`${root}?id=${inquiry.id}&history=true`)
+  expect(data.map((row) => row.status)).toEqual(["closed", "new"])
+  for (const row of data) {
+    expect(row).not.toHaveProperty("reason")
+    expect(row).toMatchObject({
+      body: "",
+      requester: {
+        type: "unknown",
+        name: null,
+        organization_name: "Example Trading",
+        title: null,
+        email: null,
+        phone: "+81 90 0000 1234",
+        address: null,
+        corporate_number: null,
+      },
+    })
+  }
+  // 読んだ記録をそのまま送り返しても、同じ相手とみなす。
+  expect(
+    await status(root, {
+      ...closed,
+      requester: data[0]?.requester,
+      expected_revision: 2,
+      status: "reopened",
+    }),
+  ).toBe(200)
+  expect(
+    await failure(root, {
+      ...closed,
+      requester: { type: "unknown", organization_name: "Example Trading" },
+      expected_revision: 3,
+      status: "in_progress",
+    }),
+  ).toMatchObject({ status: 409, message: "inquiry_content_fixed" })
+  expect(
+    await status(
+      root,
+      inquiryOf(at, { requester: { type: "unknown", title: "Buyer", address: "1-1 Example" } }),
+    ),
+  ).toBe(400)
+})
+
+test("相手が台帳にいなくても受け付け、名乗った値は受け取ったまま残し、相手の連絡先は人物のものに限る", async () => {
   const { status, failure, read, at } = await setup()
   const inquiry = inquiryOf(at)
   expect(await status(root, inquiry)).toBe(200)
   const { data } = await read<{ data: Array<{ requester: Json }> }>(`${root}?id=${inquiry.id}`)
-  expect(data[0]?.requester).toEqual({
-    type: "unknown",
-    name: " Alex Example ",
-    address: "you@example.com",
-    corporate_number: null,
-  })
+  expect(data[0]?.requester).toEqual(requesterOf())
   const person = {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -378,6 +445,22 @@ test("対応の経過は追記だけで、訂正は元の記録を残して一�
   expect((await send(root, undefined)).status).toBe(200)
 })
 
+test("対応の経過は、識別子の順でなく記録した順に返す", async () => {
+  const { status, read, at, send, later } = await setup()
+  const inquiry = inquiryOf(at)
+  expect(await status(root, inquiry)).toBe(200)
+  const entries = `${root}/${inquiry.id}/entries`
+  const ids = Array.from({ length: 3 }, () => crypto.randomUUID())
+    .toSorted()
+    .toReversed()
+  for (const [day, id] of ids.entries()) {
+    const response = await send(entries, entryOf(inquiry.id, { id }), undefined, later(day))
+    expect(response.status).toBe(200)
+  }
+  const { data } = await read<{ data: Array<{ id: string }> }>(entries)
+  expect(data.map((row) => row.id)).toEqual(ids)
+})
+
 test("自由記述に検査用数字の合う個人番号の並びがあれば拒否し、合わない並びは受け付ける", async () => {
   const { status, failure, at } = await setup()
   expect(
@@ -387,16 +470,15 @@ test("自由記述に検査用数字の合う個人番号の並びがあれば�
     await failure(
       root,
       inquiryOf(at, {
-        requester: {
-          type: "unknown",
-          name: "Alex",
-          address: "１２３４５６７８９０１８",
-          corporate_number: null,
-        },
+        requester: requesterOf({ address: "１２３４５６７８９０１８" }),
       }),
     ),
   ).toMatchObject({ status: 422, message: "inquiry_individual_number_detected" })
-  const inquiry = inquiryOf(at, { body: "Order 1234-5678-9017 is late." })
+  // 国番号の付いた電話番号は、検査用数字が偶然に合うことがある。
+  const inquiry = inquiryOf(at, {
+    body: "Order 1234-5678-9017 is late.",
+    requester: requesterOf({ phone: individualNumber }),
+  })
   expect(await status(root, inquiry)).toBe(200)
   expect(
     await failure(
@@ -431,12 +513,7 @@ test("台帳にいない相手の結び付けは提案から始め、確定は�
   }
   expect(await status("external/people", person)).toBe(200)
   const inquiry = inquiryOf(at, {
-    requester: {
-      type: "unknown",
-      name: "Example Trading",
-      address: null,
-      corporate_number: corporateNumber,
-    },
+    requester: requesterOf({ corporate_number: corporateNumber }),
   })
   expect(await status(root, inquiry)).toBe(200)
   const links = `${root}/${inquiry.id}/links`
@@ -769,7 +846,16 @@ test("消去は保存期間を過ぎた終了した問い合わせか個人番�
   )
   for (const row of data) {
     expect(row).toMatchObject({ subject: null, body: null, reason: null, channel: "email" })
-    expect(row.requester).toMatchObject({ type: "unknown", name: null, address: null })
+    expect(row.requester).toEqual({
+      type: "unknown",
+      name: null,
+      organization_name: null,
+      title: null,
+      email: null,
+      phone: null,
+      address: null,
+      corporate_number: null,
+    })
   }
   const entries = await read<{ data: Json[] }>(`${root}/${inquiry.id}/entries`)
   expect(entries.data[0]).toMatchObject({ body: null, kind: "note" })

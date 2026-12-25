@@ -34,13 +34,14 @@ export class InquiryEntryRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 問い合わせの経過を一覧する。訂正された記録も残して返し、訂正は `corrects_id` で元の記録を指す。本文で検索しない。
-   * 読んだ記録の識別子だけを監査に残す。
+   * 問い合わせの経過を、記録した順に一覧する。訂正された記録も残して返し、訂正は `corrects_id` で元の記録を指す。本文で
+   * 検索しない。読んだ記録の識別子だけを監査に残す。
    */
   list(inquiryId: string, query: InquiryEntryQuery) {
     return this.c.var.revisions.read<InquiryEntryRecord>(
       {
         ...storage,
+        order: sql`current.recorded_at`,
         predicate: () => sql`0`,
         scope: sql`json_extract(current.snapshot_json, '$.inquiry_id') = ${inquiryId}`,
       },

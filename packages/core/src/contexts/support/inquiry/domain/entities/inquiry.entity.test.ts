@@ -8,6 +8,7 @@ import {
   nextOf,
   now,
   principalId,
+  requesterOf,
   savedInquiryOf,
 } from "@open-base/core/support/inquiry/test/inquiry.test-support"
 
@@ -78,19 +79,16 @@ test("状態は遷移の範囲で進め、担当者が替わった版だけが�
   expect(change(closed, nextOf(closed, { status: "reopened" }), now)).toBeInstanceOf(InquiryEntity)
 })
 
-test("件名、内容、理由、台帳にいない相手の名前と住所に個人番号に見える並びがあれば受け付けない", () => {
+test("件名、内容、理由、台帳にいない相手の電話のほかの項目に個人番号に見える並びがあれば受け付けない", () => {
   for (const extra of [
     { subject: `No ${individualNumber}` },
     { body: individualNumber },
     { reason: individualNumber },
-    {
-      requester: {
-        type: "unknown" as const,
-        name: "Alex",
-        address: individualNumber,
-        corporate_number: null,
-      },
-    },
+    { requester: requesterOf({ name: individualNumber }) },
+    { requester: requesterOf({ organization_name: individualNumber }) },
+    { requester: requesterOf({ title: individualNumber }) },
+    { requester: requesterOf({ email: individualNumber }) },
+    { requester: requesterOf({ address: individualNumber }) },
   ]) {
     const inquiryIndividualNumberDetected = change(null, inquiryOf(extra), now)
     expect(inquiryIndividualNumberDetected).toBeInstanceOf(UnprocessableError)
@@ -98,6 +96,20 @@ test("件名、内容、理由、台帳にいない相手の名前と住所に�
       code: "inquiry_individual_number_detected",
     })
   }
+  expect(
+    change(null, inquiryOf({ requester: requesterOf({ phone: individualNumber }) }), now),
+  ).toBeInstanceOf(InquiryEntity)
+})
+
+test("内容と理由が無くても受け付けて終えられ、理由の無い版の再送を同じ版と見分ける", () => {
+  const inquiry = inquiryOf({ body: "", reason: undefined })
+  expect(change(null, inquiry, now)).toBeInstanceOf(InquiryEntity)
+  const closed = nextOf(inquiry, { status: "closed", reason: undefined })
+  expect(change(inquiry, closed, now)).toBeInstanceOf(InquiryEntity)
+  expect(savedInquiryOf(closed).isSameAs(new InquiryChangeValue(closed))).toBe(true)
+  expect(
+    savedInquiryOf(closed).isSameAs(new InquiryChangeValue({ ...closed, reason: "Answered" })),
+  ).toBe(false)
 })
 
 test("新規と再開からは対応、返事待ち、解決、終了へ進め、終了からは再開だけができる", () => {

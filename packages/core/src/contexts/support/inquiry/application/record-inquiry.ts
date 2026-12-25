@@ -31,11 +31,20 @@ type Props = Readonly<{
     | { type: "organization"; organization_id: string }
     | { type: "counterparty"; counterparty_id: string }
     | { type: "employee"; employee_id: string }
-    | { type: "unknown"; name: string; address: string | null; corporate_number: string | null }
+    | {
+        type: "unknown"
+        name: string | null
+        organization_name: string | null
+        title: string | null
+        email: string | null
+        phone: string | null
+        address: string | null
+        corporate_number: string | null
+      }
   customer_type: "consumer" | "business" | null
   assignee_id: string | null
   status: "closed" | "in_progress" | "reopened" | "new" | "waiting_on_customer" | "resolved"
-  reason: string
+  reason?: string | undefined
   key: string
   now: Date
   /** 引き上げた事案を読めるか。読めない人は引き上げた事案の問い合わせを無いものとして扱う。 */

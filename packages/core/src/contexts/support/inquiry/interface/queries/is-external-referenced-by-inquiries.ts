@@ -6,13 +6,17 @@ import {
 } from "@open-base/core/database/schema/support/inquiry"
 import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 
+/** 相手の種類ごとの、問い合わせの相手と結び付け先の項目。束縛した値で渡すと索引が使われないので、文に直に書く。 */
 const requester = {
-  person: "$.requester.person_id",
-  organization: "$.requester.organization_id",
-  contact: "$.requester.contact_id",
-  counterparty: "$.requester.counterparty_id",
+  person: sql`'$.requester.person_id'`,
+  organization: sql`'$.requester.organization_id'`,
+  contact: sql`'$.requester.contact_id'`,
+  counterparty: sql`'$.requester.counterparty_id'`,
 } as const
-const target = { person: "$.target.person_id", organization: "$.target.organization_id" } as const
+const target = {
+  person: sql`'$.target.person_id'`,
+  organization: sql`'$.target.organization_id'`,
+} as const
 
 type Props = Readonly<{ type: keyof typeof requester; id: string }>
 
