@@ -198,7 +198,7 @@ if (profile.ok && profile.status === 200) console.log(profile.body)
 
 ## CLIとMCP
 
-ローカルでは、ルートの `.mcp.json` が `apps/web/local-mcp.ts` をNode.jsとtsxで起動し、標準入出力で通信します。ツールの一覧取得に認証設定は不要です。業務操作には `portless` で起動したローカル API と、初期化後に `pnpm --dir apps/cli start login` で取得した本人のセッションを使います。接続先は `https://base.localhost` に固定し、資格情報を `.mcp.json` に書き込みません。ローカルのHTTPS接続にはOSが信頼する証明書を使います。
+ローカルでは、ルートの `.mcp.json` が `apps/web/local-mcp.ts` をNode.jsとtsxで起動し、標準入出力で通信します。ツールの一覧取得に認証設定は不要で、止めた機能のツールも含む全てが出ます。業務操作には `portless` で起動したローカル API と、初期化後に `pnpm --dir apps/cli start login` で取得した本人のセッションを使います。接続先は `https://base.localhost` に固定し、資格情報を `.mcp.json` に書き込みません。ローカルのHTTPS接続にはOSが信頼する証明書を使います。
 
 CLIはアカウントと従業員の管理に使います。`base` コマンド、`BASE_API` などの環境変数を使用します。API接続先ごとに認証情報を分けて保存します。
 
@@ -207,7 +207,7 @@ pnpm --dir apps/cli start --help
 pnpm --dir apps/cli start login --help
 ```
 
-リモートMCPはステートレスなStreamable HTTPで、各POSTにBearerを要求します。MCPからはブラウザのCookieやホストのローカルファイルを使いません。ツール呼び出しは同じWorker内の業務APIを経由し、APIの認可・監査・競合処理を適用します。
+リモートMCPはステートレスなStreamable HTTPで、各POSTにBearerを要求します。MCPからはブラウザのCookieやホストのローカルファイルを使いません。ツール呼び出しは同じWorker内の業務APIを経由し、APIの認可・監査・競合処理を適用します。ツールの一覧は、どのアカウントにも同じものを返します。使う権限が無いツールは、呼んだときに断ります。一覧から消えるのは、`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` で止めた機能のツールだけです。
 
 - `CONNECTION_PROFILE=access` が既定です。`/api` と `/mcp` をAccessで保護します。
 - `both` は `/connector` 完全一致だけを専用の認証に切り替えます。

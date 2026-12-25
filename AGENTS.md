@@ -78,6 +78,7 @@
 - 重要な変更に監査、actor chain、理由、証拠、再構成可能な履歴を持つ。
 - 業務の操作はAPIが全て備える。どの入口でも同じapplication ruleを適用する。
 - 書き込み（作成、変更、取消など）はAPIとMCPで行う。CLIの範囲は `.docs/decisions/017-cli-manages-accounts-and-employees.md` に従う。業務用の一覧・編集画面は持たない。
+- MCPの道具の一覧は、どのAccountにも同じものを返し、ロールや権限で変えない。使う権限が無ければ、呼ばれたときに断る。一覧から消すのは機能の設定で止めた機能の道具だけで、機能のキーと並べて `apps/web/src/mcp/server.ts` に登録する（`.docs/decisions/040-same-tools-for-everyone.md`）。
 - 人の判断（承認、却下、差し戻し）だけは例外で、Webのサイドバーの無い専用の画面（`/decisions/...`）で行う。MCPは判断をせず、その画面のURLを示す。判断のAPIは、パスワード・パスキー・OIDCでサインインした画面からの要求だけを受け付け、それ以外の主体には判断を記録せずに画面のURLを返す。
 - 危険度が低い業務の記録は `CatalogStorage` の `target` を `null` にし、監査を残さない。見られる人で書き込みの権限があれば誰でも消せる。例外は `.docs/decisions/015-work-records-leave-no-log.md` に従う。
 - 認可、失敗、競合、再試行をテストする。外部連携のtimeout、重複、順序逆転、部分失敗も安全側に扱う。

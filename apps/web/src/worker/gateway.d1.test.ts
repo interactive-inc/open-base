@@ -4,6 +4,7 @@ import { createSystemExternalAccessToken } from "@tests/system/create-system-ext
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
 import { createAttachmentUpload } from "@tests/system/create-attachment-upload.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { grantPermissions } from "@tests/grant-permissions"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
 import { gateway } from "./gateway"
@@ -138,6 +139,62 @@ test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効�
     .run()
   expect((await call("/mcp", normal)).status).toBe(401)
   expect((await call("/connector", special)).status).toBe(401)
+}, 30000)
+
+test("道具の一覧はどのAccountにも同じで、設定で止めた機能の道具だけが消える", async () => {
+  const { DB, id, env, issue } = await externalAccount()
+  const token = await issue(audience)
+  const call = async (settings: Partial<Environment>, method: string, params: object = {}) => {
+    const response = await gateway.fetch(
+      new Request(origin + "/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      }),
+      { ...env, ...settings },
+      ctx,
+    )
+    expect(response.status).toBe(200)
+    const { result } = (await response.json()) as {
+      result: {
+        isError?: boolean
+        content: { text: string }[]
+        tools: { name: string }[]
+      }
+    }
+    return result
+  }
+  const names = async (settings: Partial<Environment>) =>
+    (await call(settings, "tools/list")).tools.map((tool) => tool.name)
+
+  const leads = { ENABLED_OPT_IN_APPS: "lead" }
+  const all = { ENABLED_OPT_IN_APPS: "all" }
+  const offered = await names(leads)
+  expect(offered).toContain("lead_records")
+  expect(offered).toContain("review_cycles_list")
+  expect(offered).toContain("accounts_list")
+  expect(offered).not.toContain("campaign_records")
+  expect(await names(all)).toContain("campaign_records")
+  expect(await names({ ...leads, DISABLED_DEFAULT_APPS: "review" })).toEqual(
+    offered.filter((name) => !name.startsWith("review_")),
+  )
+
+  // ロールの無いAccountにも道具は出る。使う権限が無ければ、呼んだときにAPIが断る。
+  const refused = await call(leads, "tools/call", { name: "accounts_list", arguments: {} })
+  expect(refused.isError).toBe(true)
+  expect(refused.content[0]?.text).toContain("403")
+  await grantPermissions(DB, id, ["system:admin"])
+  expect(await names(leads)).toEqual(offered)
+  const allowed = await call(leads, "tools/call", { name: "accounts_list", arguments: {} })
+  expect(allowed.isError ?? false).toBe(false)
+
+  const off = await call(leads, "tools/call", { name: "campaign_records", arguments: {} })
+  expect(off.isError).toBe(true)
+  expect(off.content[0]?.text).toContain("not found")
 }, 30000)
 
 test("預けたHTMLは、入口を通っても保存だけができる見出しで返し、ほかの応答は保存させない", async () => {

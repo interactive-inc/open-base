@@ -1243,8 +1243,8 @@ test("未導入の現場アプリはどの入口でも無効になり、再有�
   env.ENABLED_OPT_IN_APPS = "none"
   const args = { query: { appId: "library", collectionId: "books" } }
   expect((await directSearch(env, direct, "books")).status).toBe(404)
-  await expectRejected(invokeToken(direct, "collection_search", args), "404")
-  await expectRejected(invokeToken(connector, "collection_search", args, "/connector"), "404")
+  await expectRejected(invokeToken(direct, "collection_search", args), "not found")
+  await expectRejected(invokeToken(connector, "collection_search", args, "/connector"), "not found")
   env.ENABLED_OPT_IN_APPS = "collection"
   expect(await invokeToken(direct, "collection_search", args)).toMatchObject({
     records: [{ recordId: "b1" }],

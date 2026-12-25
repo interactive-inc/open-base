@@ -59,34 +59,97 @@ import { notificationCases } from "@/mcp/tests/cases/notifications"
 import { workItemCases } from "@/mcp/tests/cases/tasks"
 import { routineCases } from "@/mcp/tests/cases/routine"
 import { createMcpTestClient } from "@/mcp/tests/support/mcp-test-client"
+import { createToolServer } from "@/mcp/server"
+import { featureRouteRegistry } from "@/api/http/features/feature-route-registry"
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 
-/** 個別の試験を持つ既存のツール。 */
-const coveredElsewhere = new Set([
-  "attachments_upload",
-  "foundation_request",
-  "review_cycles_list",
-  "review_cycles_show",
-  "review_cycles_create",
-  "review_sheets_list",
-  "review_sheets_create",
-  "review_sheets_show",
-  "review_sheets_history",
-  "review_sheets_command",
-  "routine_record",
-  "routine_definitions",
-  "routine_save_definition",
-  "routine_delete_definition",
-  "routine_delete_run",
-  "routine_runs",
-  "project_records",
-  "project_save",
-  "counterparty_records",
-  "counterparty_save",
-  "offering_records",
-  "offering_save",
-  "decision_url",
-  "record_attachment_url",
+/** 個別の試験を持つ既存のツールと、その道。機能に属さないものと、道を引数で受けるものは `null`。 */
+const coveredElsewhere = new Map<string, string | null>([
+  ["attachments_upload", null],
+  ["foundation_request", null],
+  ["review_cycles_list", "/talent/reviews/cycles"],
+  ["review_cycles_show", "/talent/reviews/cycles"],
+  ["review_cycles_create", "/talent/reviews/cycles"],
+  ["review_sheets_list", "/talent/reviews/sheets"],
+  ["review_sheets_create", "/talent/reviews/sheets"],
+  ["review_sheets_show", "/talent/reviews/sheets"],
+  ["review_sheets_history", "/talent/reviews/sheets"],
+  ["review_sheets_command", "/talent/reviews/sheets"],
+  ["routine_record", "/work/routines/runs"],
+  ["routine_definitions", "/work/routines/definitions"],
+  ["routine_save_definition", "/work/routines/definitions"],
+  ["routine_delete_definition", "/work/routines/definitions"],
+  ["routine_delete_run", "/work/routines/runs"],
+  ["routine_runs", "/work/routines/runs"],
+  ["project_records", "/work/projects"],
+  ["project_save", "/work/projects"],
+  ["counterparty_records", "/external/counterparties"],
+  ["counterparty_save", "/external/counterparties"],
+  ["offering_records", "/catalog/offerings"],
+  ["offering_save", "/catalog/offerings"],
+  ["decision_url", null],
+  ["record_attachment_url", null],
 ])
+
+/** 要求の試験がある全てのツール。 */
+const cases = [
+  accountCases,
+  applicationCases,
+  attachmentCases,
+  recordCases,
+  auditCases,
+  companyAdminCases,
+  companySelfCases,
+  companyUnitCases,
+  companyRecordCases,
+  connectorCases,
+  iamCases,
+  collectionCases,
+  commerceCases,
+  recognitionCases,
+  recruitmentCases,
+  taxCases,
+  journalCases,
+  invoiceCases,
+  expenseCases,
+  announcementCases,
+  licenseCases,
+  vehicleCases,
+  inventoryCases,
+  drivingCases,
+  committeeCases,
+  accidentCases,
+  healthCases,
+  objectiveCases,
+  targetCases,
+  budgetCases,
+  fixedAssetCases,
+  regulationCases,
+  organizationCases,
+  personCases,
+  affiliationCases,
+  contactCases,
+  bankAccountCases,
+  creditLimitCases,
+  screeningCases,
+  leadCases,
+  campaignCases,
+  inquiryCases,
+  privacyCases,
+  incidentCases,
+  shareholderCases,
+  resolutionCases,
+  planCases,
+  projectCases,
+  documentCases,
+  equipmentCases,
+  attendanceCases,
+  developmentCases,
+  notificationCases,
+  workItemCases,
+  routineCases,
+].flat()
 
 /** 書き込みのツールは明示の意図を求め、step-up が要るものは人がCLIで取ったトークンを受ける。 */
 test("every MCP tool has a request case and states intent and step-up", async () => {
@@ -98,63 +161,6 @@ test("every MCP tool has a request case and states intent and step-up", async ()
   })
   try {
     const { tools } = await client.listTools()
-    const cases = [
-      accountCases,
-      applicationCases,
-      attachmentCases,
-      recordCases,
-      auditCases,
-      companyAdminCases,
-      companySelfCases,
-      companyUnitCases,
-      companyRecordCases,
-      connectorCases,
-      iamCases,
-      collectionCases,
-      commerceCases,
-      recognitionCases,
-      recruitmentCases,
-      taxCases,
-      journalCases,
-      invoiceCases,
-      expenseCases,
-      announcementCases,
-      licenseCases,
-      vehicleCases,
-      inventoryCases,
-      drivingCases,
-      committeeCases,
-      accidentCases,
-      healthCases,
-      objectiveCases,
-      targetCases,
-      budgetCases,
-      fixedAssetCases,
-      regulationCases,
-      organizationCases,
-      personCases,
-      affiliationCases,
-      contactCases,
-      bankAccountCases,
-      creditLimitCases,
-      screeningCases,
-      leadCases,
-      campaignCases,
-      inquiryCases,
-      privacyCases,
-      incidentCases,
-      shareholderCases,
-      resolutionCases,
-      planCases,
-      projectCases,
-      documentCases,
-      equipmentCases,
-      attendanceCases,
-      developmentCases,
-      notificationCases,
-      workItemCases,
-      routineCases,
-    ].flat()
     const tested = new Set(cases.map((item) => item.tool))
     expect(
       tools
@@ -185,3 +191,38 @@ test("every MCP tool has a request case and states intent and step-up", async ()
     await rm(directory, { recursive: true, force: true })
   }
 }, 15_000)
+
+/** 設定で機能を止めたときに、リモートMCPが出す道具の名前。 */
+async function offered(disabledFeatures: ReadonlyArray<string>) {
+  const server = createToolServer({ disabledFeatures: new Set(disabledFeatures) })
+  const client = new Client({ name: "feature-test", version: "1" })
+  const [near, far] = InMemoryTransport.createLinkedPair()
+  await Promise.all([server.connect(far), client.connect(near)])
+  try {
+    const { tools } = await client.listTools()
+    return tools.map((tool) => tool.name)
+  } finally {
+    await client.close()
+  }
+}
+
+/** 道具を足した人が機能に結び忘れると、止めた機能の道具が残る。 */
+test("a feature turned off takes exactly its own tools off the list", async () => {
+  const paths = new Map([
+    ...coveredElsewhere,
+    ...cases.map((item) => [item.tool, item.path] as const),
+  ])
+  const all = await offered([])
+  for (const [feature, prefixes] of Object.entries({
+    ...featureRouteRegistry.optIn,
+    ...featureRouteRegistry.default,
+  })) {
+    const left = new Set(await offered([feature]))
+    expect({ feature, removed: all.filter((name) => !left.has(name)) }).toEqual({
+      feature,
+      removed: all.filter((name) =>
+        prefixes.some((prefix) => `${paths.get(name)}/`.startsWith(`${prefix}/`)),
+      ),
+    })
+  }
+}, 30_000)

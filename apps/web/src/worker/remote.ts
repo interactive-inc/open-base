@@ -3,6 +3,7 @@ import { requestChannel } from "@/lib/request-channel"
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"
 import { decodeJwt } from "jose"
 import { createToolServer } from "@/mcp/server"
+import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { buildRequest } from "@/mcp/lib/build-request"
 import { clients } from "@/mcp/lib/tool-clients"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -94,19 +95,25 @@ export async function remote(
       },
     },
     async () => {
-      const server = createToolServer(
-        undefined,
-        env.OPERATION_LOGS === "1"
-          ? (target) =>
-              observeTools(
-                target,
-                connector ? "connector" : "mcp",
-                request.headers.get("cf-ray") ?? undefined,
-                tracing,
-                env.OPERATION_METRICS,
-              )
-          : undefined,
-      )
+      const server = createToolServer({
+        disabledFeatures: new Set(
+          resolveDisabledFeatureKeys({
+            enabledOptInApps: env.ENABLED_OPT_IN_APPS,
+            disabledDefaultApps: env.DISABLED_DEFAULT_APPS,
+          }),
+        ),
+        instrument:
+          env.OPERATION_LOGS === "1"
+            ? (target) =>
+                observeTools(
+                  target,
+                  connector ? "connector" : "mcp",
+                  request.headers.get("cf-ray") ?? undefined,
+                  tracing,
+                  env.OPERATION_METRICS,
+                )
+            : undefined,
+      })
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,

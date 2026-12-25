@@ -12,7 +12,8 @@ const zAppFeatureAvailability = z.object({
 // @authorization authenticated - ログインしていれば誰でも読める共有データ
 /**
  * GET /features — 機能ゲートの現在の状態（無効な機能キーの一覧）。
- * web がナビゲーションと画面の出し分けに使う。強制自体は各ルート前段の feature gate が担う。
+ * 利用側が画面の出し分けに使う。リモートMCPも同じ設定を読み、止めた機能の道具を一覧から消す。
+ * 強制自体は各ルート前段の feature gate が担う。
  */
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session

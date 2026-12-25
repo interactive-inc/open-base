@@ -51,7 +51,14 @@ const deletable: Partial<Record<string, string>> = {
     "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, expense, journal entry, tax profile, client project, license, inquiry or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty. The deletion is kept in the audit log.",
 }
 
-export function registerCatalogTools(server: McpServer) {
+/** 名前が機能のキーと違う台帳と、その機能。 */
+const featureOf: Partial<Record<string, string>> = {
+  survey_response: "survey",
+  price_list: "offering",
+}
+
+/** 版で持つ台帳の道具を、設定で止めた機能の分を除いて登録する。 */
+export function registerCatalogTools(server: McpServer, disabledFeatures: ReadonlySet<string>) {
   for (const [catalog, schema, description] of [
     [
       "opportunity",
@@ -149,6 +156,9 @@ export function registerCatalogTools(server: McpServer) {
       "price lists (search by name), one for each region or sales channel with its own prices. A list has only a name and a status; the amounts are the prices of offerings that point at it. An inactive list cannot be used in a new quotation, while quotations already submitted can still be ordered. The reason is optional",
     ],
   ] as const) {
+    if (disabledFeatures.has(featureOf[catalog] ?? catalog)) {
+      continue
+    }
     const path = {
       counterparty: "/external/counterparties",
       survey_response: "/talent/responses",

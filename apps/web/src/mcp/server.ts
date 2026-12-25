@@ -58,16 +58,73 @@ import { apiRequest } from "@/mcp/lib/api-request.ts"
 import { organizationId } from "@/mcp/lib/organization-id"
 import { stepUpToken } from "@/mcp/lib/step-up-token"
 
-export function createToolServer(
-  uploadAttachment?: (path: string) => Promise<string>,
-  instrument?: (server: McpServer) => McpServer,
-) {
+/**
+ * 機能のキーと、その機能の道具を登録する関数。設定で止めた機能の道具は登録しない。
+ * 台帳の道具（catalogs）は一つの関数が多くの機能の分を登録するので、機能の見分けも関数の中で行う。
+ */
+const featureTools = [
+  ["review", registerReviewTools],
+  ["collection", registerCollectionTools],
+  ["routine", registerRoutineTools],
+  ["project", registerProjectTools],
+  ["opportunity", registerOpportunityStageTools],
+  ["activity", registerActivityTools],
+  ["recruitment", registerRecruitmentTools],
+  ["tax", registerTaxTools],
+  ["journal", registerJournalTools],
+  ["invoice", registerInvoiceTools],
+  ["expense", registerExpenseTools],
+  ["announcement", registerAnnouncementTools],
+  ["license", registerLicenseTools],
+  ["vehicle", registerVehicleTools],
+  ["inventory", registerInventoryTools],
+  ["driving", registerDrivingTools],
+  ["committee", registerCommitteeTools],
+  ["accident", registerAccidentTools],
+  ["health", registerHealthTools],
+  ["objective", registerObjectiveTools],
+  ["target", registerTargetTools],
+  ["budget", registerBudgetTools],
+  ["fixed-asset", registerFixedAssetTools],
+  ["regulation", registerRegulationTools],
+  ["organization", registerOrganizationTools],
+  ["person", registerPersonTools],
+  ["affiliation", registerAffiliationTools],
+  ["contact", registerContactTools],
+  ["bank-account", registerBankAccountTools],
+  ["credit-limit", registerCreditLimitTools],
+  ["screening", registerScreeningTools],
+  ["lead", registerLeadTools],
+  ["campaign", registerCampaignTools],
+  ["inquiry", registerInquiryTools],
+  ["privacy", registerPrivacyTools],
+  ["incident", registerIncidentTools],
+  ["shareholder", registerShareholderTools],
+  ["resolution", registerResolutionTools],
+  ["plan", registerPlanTools],
+] as const
+
+type Props = Readonly<{
+  /** 設定で止めた機能のキー。 */
+  disabledFeatures: ReadonlySet<string>
+  /** 手元のファイルを預ける手段。あるときだけ、預ける道具を出す。 */
+  uploadAttachment?: (path: string) => Promise<string>
+  /** 道具の呼び出しを測るために、登録先を包む。 */
+  instrument?: (server: McpServer) => McpServer
+}>
+
+/**
+ * 道具を登録したMCPサーバーを作る。一覧は、どのAccountにも同じものを返す。
+ * 使う権限があるかは、呼ばれたときにAPIが確かめて断る。
+ */
+export function createToolServer(props: Props) {
   const target = new McpServer({
     name: "open-base",
     version: "0.1.0",
   })
 
-  const server = instrument?.(target) ?? target
+  const server = props.instrument?.(target) ?? target
+  const uploadAttachment = props.uploadAttachment
   if (uploadAttachment) {
     server.tool(
       "attachments_upload",
@@ -145,46 +202,12 @@ export function createToolServer(
     },
   )
 
-  registerReviewTools(server)
-  registerCollectionTools(server)
-  registerRoutineTools(server)
-  registerProjectTools(server)
-  registerCatalogTools(server)
-  registerOpportunityStageTools(server)
-  registerActivityTools(server)
-  registerRecruitmentTools(server)
-  registerTaxTools(server)
-  registerJournalTools(server)
-  registerInvoiceTools(server)
-  registerExpenseTools(server)
-  registerAnnouncementTools(server)
-  registerLicenseTools(server)
-  registerVehicleTools(server)
-  registerInventoryTools(server)
-  registerDrivingTools(server)
-  registerCommitteeTools(server)
-  registerAccidentTools(server)
-  registerHealthTools(server)
-  registerObjectiveTools(server)
-  registerTargetTools(server)
-  registerBudgetTools(server)
-  registerFixedAssetTools(server)
-  registerRegulationTools(server)
-  registerOrganizationTools(server)
-  registerPersonTools(server)
-  registerAffiliationTools(server)
-  registerContactTools(server)
-  registerBankAccountTools(server)
-  registerCreditLimitTools(server)
-  registerScreeningTools(server)
-  registerLeadTools(server)
-  registerCampaignTools(server)
-  registerInquiryTools(server)
-  registerPrivacyTools(server)
-  registerIncidentTools(server)
-  registerShareholderTools(server)
-  registerResolutionTools(server)
-  registerPlanTools(server)
+  registerCatalogTools(server, props.disabledFeatures)
+  for (const [feature, register] of featureTools) {
+    if (!props.disabledFeatures.has(feature)) {
+      register(server)
+    }
+  }
   registerDecisionTools(server)
   registerAccountTools(server)
   registerIamTools(server)

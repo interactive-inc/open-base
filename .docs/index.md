@@ -89,6 +89,7 @@
 - [[decisions/037-price-lists-hold-only-a-name|価格表は名前だけを持ち、出した見積の条件は後の価格で変えない]]
 - [[decisions/038-waive-approvals-by-deployment-setting|承認を省く範囲は配備の設定で決め、省いた根拠を記録に残す]]
 - [[decisions/039-return-linked-files-through-their-record|記録に結んだファイルは、その記録を持つ業務が返す]]
+- [[decisions/040-same-tools-for-everyone|道具の一覧は誰にも同じにし、機能の設定で消す]]
 
 ## 機能の候補
 
