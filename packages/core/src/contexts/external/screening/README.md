@@ -24,7 +24,7 @@
 
 ## 他のcontextへの公開
 
-- `interface/queries/is-party-cleared` は、ある日に相手の確認が済んでいるかを真偽だけで答える。取引を進める前に確かめる利用側の入口が使う。
+- `interface/queries/is-party-cleared` は、ある日に相手の確認が済んでいるかを真偽だけで答える。同じ日の結果が食い違えば、済んだことにしない。取引を進める前に確かめる利用側の入口が使う。
 - `interface/queries/is-party-referenced-by-screenings` は、組織か人物に確認があるかを答える。組織と人物を消す入口が使う。
 
 ## 検証

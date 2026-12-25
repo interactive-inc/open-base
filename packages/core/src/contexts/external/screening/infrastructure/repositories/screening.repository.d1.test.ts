@@ -139,23 +139,33 @@ test("確認が済んでいるのは、その日までに確認した一番新�
   expect(await isCleared(subject, "2027-06-01")).toBe(false)
   expect(await isCleared(subject, "2027-07-01")).toBe(false)
 
-  // 同じ日の結果が二つあれば後から記録した方を取り、期限を決めていない結果は切れない。
-  const later = await save(
-    { subject, ...cleared, checked_on: "2027-06-01", valid_until: null },
-    "2027-06-02T00:00:00.000Z",
-  )
+  // 直した後の結果だけを見る。期限を決めていない結果は切れない。
+  await save({ ...concern, result: "clear", valid_until: null, expected_revision: 1 })
   expect(await isCleared(subject, "2099-01-01")).toBe(true)
+})
 
-  // 直した後の結果だけを見て、取り消した結果は数えない。
-  await save({ ...later, result: "concern", expected_revision: 1 }, "2027-06-03T00:00:00.000Z")
-  expect(await isCleared(subject, "2027-07-01")).toBe(false)
-  for (const record of [
-    { id: later.id, expected_revision: 2 },
-    { id: concern.id, expected_revision: 1 },
-  ]) {
-    await save({ ...record, subject, status: "cancelled" })
+test("同じ日の結果が食い違えば、どの順に記録しても、懸念の無い方を後から直しても、済んだことにしない", async () => {
+  const { save, isCleared } = await setup()
+  for (const [first, second] of [
+    ["clear", "concern"],
+    ["concern", "clear"],
+  ] as const) {
+    const subject = { type: "person", id: crypto.randomUUID() } as const
+    const ids = { clear: crypto.randomUUID(), concern: crypto.randomUUID() }
+    await save({ ...cleared, id: ids[first], subject, result: first }, "2027-04-01T01:00:00.000Z")
+    await save({ ...cleared, id: ids[second], subject, result: second }, "2027-04-01T02:00:00.000Z")
+    expect(await isCleared(subject, "2027-04-01")).toBe(false)
+
+    await save(
+      { ...cleared, id: ids.clear, subject, note: "Typo", expected_revision: 1 },
+      "2027-04-02T00:00:00.000Z",
+    )
+    expect(await isCleared(subject, "2027-04-02")).toBe(false)
+
+    // 誤っていた懸念を取り消せば、残った結果で答える。
+    await save({ id: ids.concern, subject, status: "cancelled", expected_revision: 1 })
+    expect(await isCleared(subject, "2027-04-02")).toBe(true)
   }
-  expect(await isCleared(subject, "2027-07-01")).toBe(true)
 })
 
 test("結果を一度でも付けた記録は、取り消した後も、直に消そうとしても残る", async () => {
