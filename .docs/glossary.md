@@ -150,6 +150,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 取引先が指す社外の組織か社外の人物。最初の版から変えず、一つの組織か人物を二つの取引先から指さない。
 
+## 取引先の口座 - BankAccountEntity
+
+取引先に払うときの振込先の一件。銀行、支店、種類、番号、名義を持ち、番号を変えると前の番号が理由とともに履歴に残る。送金はしない。`external/bank-account`。[[features/external/bank-accounts|取引先の口座]]
+
 ## 社外の連絡先 - ContactEntity
 
 社外の人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所の一件。用途と有効期間を持つ。旧い社外担当者を人物、所属、連絡先に分けたもの。`external/contact`。[[features/external/contacts|社外の連絡先]]

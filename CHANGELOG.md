@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 取引先に払うときの振込先を、取引先の口座として記録できるようにした（機能キー `bank-account`、権限 `bank_account:read` と `bank_account:write`、危険度は中）。前提の `counterparty` が無効なら無効になる。使うには、更新の前に名前が `bank_accounts` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。送金はしない。
+  - APIは `GET`・`POST /api/external/bank-accounts` と `DELETE /api/external/bank-accounts/:bankAccount`、MCPは `bank_account_records`、`bank_account_save`、`bank_account_delete`。
+  - 権限は取引先と別で、取引先を読める人にも、口座の中身と、口座があることを返さない。登録、訂正、削除にも参照の権限が要る。番号と名義は監査に残さない。
+  - 登録と訂正には理由が必ず要り、前の番号は履歴に残る。番号は先頭の0を残し、国内の銀行は4桁、支店は3桁に限る。国外の口座は、BICかその国の銀行の番号と、IBANか口座番号で受ける。同じ取引先の同じ使用中の口座は、409の `bank_account_duplicate` で断る。
+  - 口座のある取引先は `counterparty_referenced` で消さない。Coreの `DeleteCustomer` を直接呼ぶ利用側は、`IsCounterpartyReferencedByBankAccounts` の答えも `isReferenced` に含める。
 - 作業依頼の内容、受入条件、成果に、CRが重なった改行（`\r\r\n`）が入っていると、出した成果の要約値が合わず、承認できなくなる誤りを直した。重なったCRも一つの改行にそろえる。
 - チームと同じ識別子の部署を台帳に書く変更を、422の `unit_id_in_use` で断る。これまでは、チームの名前と置き場所が部署の値に書き換わっていた。
 - 互換性のない変更。問い合わせの版が、そこから生まれたリード（`lead_id`）と商談（`opportunity_id`）を指せるようにした。新しい版を配備する前に、名前が `inquiry_lead_and_opportunity` で終わるmigrationを当てる。行は変わらない。

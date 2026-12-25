@@ -5,6 +5,7 @@
 export const featurePrerequisites: Readonly<Record<string, ReadonlyArray<string>>> = {
   affiliation: ["person", "organization"],
   contact: ["person", "organization", "affiliation"],
+  "bank-account": ["counterparty"],
   quotation: ["opportunity"],
   order: ["quotation"],
   contract: ["counterparty"],

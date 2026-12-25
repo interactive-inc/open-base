@@ -331,6 +331,9 @@ export const operationRiskCatalog = {
     level: "low",
   },
 
+  "GET /external/bank-accounts": { feature: "bank-accounts", level: "medium" },
+  "POST /external/bank-accounts": { feature: "bank-accounts", level: "medium" },
+  "DELETE /external/bank-accounts/:bankAccount": { feature: "bank-accounts", level: "medium" },
   "GET /external/contacts": { feature: "contacts", level: "medium" },
   "POST /external/contacts": { feature: "contacts", level: "medium" },
   "DELETE /external/contacts/:contact": { feature: "contacts", level: "medium" },

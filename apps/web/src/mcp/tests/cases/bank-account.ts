@@ -1,0 +1,42 @@
+import type { ToolCase } from "@/mcp/tests/support/tool-cases"
+
+const key = crypto.randomUUID()
+const account = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  counterparty_id: crypto.randomUUID(),
+  bank_code: "0000",
+  bank_name: "Example Bank",
+  branch_code: "001",
+  branch_name: "Head Office",
+  type: "ordinary",
+  number: "0012345",
+  holder_name: "Example Holdings",
+  status: "active",
+  reason: "Confirmed by phone",
+}
+
+export const bankAccountCases: ToolCase[] = [
+  {
+    tool: "bank_account_records",
+    args: { counterparty_id: account.counterparty_id, status: "active", search: "Example" },
+    method: "GET",
+    path: "/external/bank-accounts",
+    query: { counterparty_id: account.counterparty_id, status: "active", search: "Example" },
+  },
+  {
+    tool: "bank_account_save",
+    args: { idempotency_key: key, record: account },
+    method: "POST",
+    path: "/external/bank-accounts",
+    body: account,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "bank_account_delete",
+    args: { id: account.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/external/bank-accounts/${account.id}`,
+    query: { expected_revision: "1" },
+  },
+]

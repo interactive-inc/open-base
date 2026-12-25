@@ -19,6 +19,7 @@
 集客   marketing    lead、campaign
   ↑
 土台   external     organization、person → affiliation → contact、counterparty
+                    bank-account
        catalog、goal
   ↑
 会社   company

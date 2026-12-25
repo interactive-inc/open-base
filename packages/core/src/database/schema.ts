@@ -22,6 +22,7 @@ import {
 } from "@open-base/core/database/schema/company/audit/audit-appends"
 import { offeringCatalogRevisions } from "@open-base/core/database/schema/catalog/offering"
 import { counterpartyCatalogRevisions } from "@open-base/core/database/schema/external/counterparty"
+import { bankAccountRevisions } from "@open-base/core/database/schema/external/bank-account"
 import {
   contactCatalogRevisions,
   contactRevisions,
@@ -342,6 +343,7 @@ export const schema = {
   companyAuditEventAppends,
   offeringCatalogRevisions,
   counterpartyCatalogRevisions,
+  bankAccountRevisions,
   contactCatalogRevisions,
   contactRevisions,
   affiliationRevisions,

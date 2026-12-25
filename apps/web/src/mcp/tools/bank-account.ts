@@ -1,0 +1,51 @@
+import { bankAccountInputSchema } from "@/api/http/external/bank-account-input"
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { toolAnnotations } from "@/mcp/lib/tool-annotations"
+import { jsonResult } from "@/mcp/lib/json-result"
+import { segment } from "@/mcp/lib/segment"
+import { apiRequest } from "@/mcp/lib/api-request"
+
+const root = "/external/bank-accounts"
+
+/** 取引先の口座。銀行、支店、種類、番号、名義を持つ。送金はしない。 */
+export function registerBankAccountTools(server: McpServer) {
+  server.tool(
+    "bank_account_records",
+    "List the bank accounts you pay your counterparties into: bank, branch, type, number and holder name, one record per account. Filter by counterparty_id and status; search matches a part of the holder name or the bank name, never the number. The history of one account keeps every earlier number with the reason it changed. This never sends money or contacts a bank. Reads record the account IDs and revisions in the audit, never numbers, holder names or search words.",
+    {
+      id: z.uuid().lowercase().optional(),
+      counterparty_id: z.uuid().lowercase().optional(),
+      status: z.enum(["active", "closed"]).optional(),
+      search: z.string().trim().min(1).max(200).optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest(root, { query })),
+  )
+  server.tool(
+    "bank_account_save",
+    "Record or correct a counterparty's bank account only with explicit user intent. Expected revision 0 records it. A changed number is a common start of payment fraud: before saving one, confirm it with the counterparty through a contact you already know, not through the message that asked for the change, and write how you confirmed it in reason, which is always required. Send every field and null for what is unknown. Keep leading zeros. In Japan bank_code has 4 digits and branch_code 3 digits. For an account in another country put the BIC, or the bank number used in that country, in bank_code, the IBAN or account number in number, and null in branch_code. type is ordinary, checking, savings or other. The counterparty never changes; the same active account of the same counterparty is refused. Close an account that is no longer used. Retry with the same body and key.",
+    { idempotency_key: z.uuid().lowercase(), record: bankAccountInputSchema },
+    { ...toolAnnotations.write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
+      ),
+  )
+  server.tool(
+    "bank_account_delete",
+    "Delete a bank account recorded by mistake, or one its holder asked you to erase, with all its versions and earlier numbers. Close an account that is only no longer used instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without the number or the holder name.",
+    { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
+    toolAnnotations.destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`${root}/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
+      ),
+  )
+}

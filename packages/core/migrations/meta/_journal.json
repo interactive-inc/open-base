@@ -736,6 +736,13 @@
       "when": 1700000104000,
       "tag": "0105_inquiry_lead_and_opportunity",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "6",
+      "when": 1700000105000,
+      "tag": "0106_bank_accounts",
+      "breakpoints": true
     }
   ]
 }

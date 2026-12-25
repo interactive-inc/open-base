@@ -15,7 +15,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 [分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
 
-新規環境では `packages/core/migrations` のマイグレーションを番号順にすべて適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`affiliation` は `person` と `organization`、`contact` は `person`、`organization`、`affiliation`、`quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`budget` と `fixed-asset` は `journal`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。取引先を登録するには、主体にする `organization` か `person` も有効にし、その参照の権限を付けます。
+新規環境では `packages/core/migrations` のマイグレーションを番号順にすべて適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`affiliation` は `person` と `organization`、`contact` は `person`、`organization`、`affiliation`、`bank-account` は `counterparty`、`quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`budget` と `fixed-asset` は `journal`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。取引先を登録するには、主体にする `organization` か `person` も有効にし、その参照の権限を付けます。
 
 | 業務                                                                      | 機能キー                                           | 主な操作                                                                         |
 | ------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -25,6 +25,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [採用](.docs/features/talent/recruitment.md)                              | `recruitment`                                      | 求人と労働条件、選考と評価、内定、引き渡し、消去                                 |
 | [勤怠と休暇](.docs/features/attendance/attendance-shifts.md)              | `shift`、`schedule`、`leave`                       | 出退勤と休憩、訂正と締め、勤務予定、残業申請、休暇                               |
 | [取引先と商品](.docs/features/external/customers.md)                      | `counterparty`、`offering`                         | 組織か人物を主体にした取引先、商品・サービス、提供期間と価格                     |
+| [取引先の口座](.docs/features/external/bank-accounts.md)                  | `bank-account`                                     | 振込先の番号と名義、変えた理由と前の番号                                         |
 | [社外の組織と人物](.docs/features/external/external-organizations.md)     | `organization`、`person`、`affiliation`、`contact` | 社外の組織と部署の木、組織図、人物、所属と決裁の役割、連絡先と宣伝のメールの同意 |
 | [リード](.docs/features/marketing/leads.md)                               | `lead`                                             | 取引の前の相手、担当と状態、重複の印、電話と宣伝の拒否                           |
 | [キャンペーン](.docs/features/marketing/campaigns.md)                     | `campaign`                                         | 声掛けの企画、手段と期間、相手の名簿と進み具合                                   |

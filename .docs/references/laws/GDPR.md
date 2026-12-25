@@ -13,6 +13,7 @@ features:
   - workforce
   - recruitment
   - customers
+  - bank-accounts
   - contacts
   - leads
   - campaigns

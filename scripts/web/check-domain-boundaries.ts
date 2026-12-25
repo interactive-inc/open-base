@@ -86,6 +86,7 @@ const dependencies: Record<string, readonly string[]> = {
   "external/affiliation": ["external/organization", "external/person"],
   "external/contact": ["external/organization", "external/person", "external/affiliation"],
   "external/counterparty": ["external/organization", "external/person"],
+  "external/bank-account": [],
   "catalog/offering": [],
   "goal/objective": ["company/organization", "company/workforce", "company/kernel"],
   "marketing/lead": [],

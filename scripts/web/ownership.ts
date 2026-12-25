@@ -124,6 +124,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
   "system/notification": ["notifications"],
   "system/workflow": ["proposals"],
   "external/counterparty": ["counterparties"],
+  "external/bank-account": ["bank-accounts"],
   "external/contact": ["contacts"],
   "external/organization": ["organizations"],
   "external/person": ["people"],
