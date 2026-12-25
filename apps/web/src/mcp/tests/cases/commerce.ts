@@ -160,7 +160,7 @@ export const commerceCases: ToolCase[] = [
       ],
       status: "planned",
     },
-    rejectedArgs: [{ references: [{ type: "offering", id: opportunity.id }] }],
+    rejectedArgs: [{ references: [] }, { references: [{ type: "offering", id: opportunity.id }] }],
     method: "GET",
     path: "/commerce/activities",
     query: {

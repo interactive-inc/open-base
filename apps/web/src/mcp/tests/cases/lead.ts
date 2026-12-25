@@ -38,6 +38,7 @@ export const leadCases: ToolCase[] = [
       min_employee_count: 100,
       after: lead.id,
     },
+    rejectedArgs: [{ ids: [] }],
     method: "GET",
     path: "/marketing/leads",
     query: {

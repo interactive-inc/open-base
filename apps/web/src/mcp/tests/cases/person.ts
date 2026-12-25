@@ -30,6 +30,7 @@ export const personCases: ToolCase[] = [
   {
     tool: "external_person_records",
     args: { ids: [personId], search: "Alex" },
+    rejectedArgs: [{ ids: [] }],
     method: "GET",
     path: "/external/people",
     query: { ids: personId, search: "Alex" },

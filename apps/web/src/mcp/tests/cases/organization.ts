@@ -47,6 +47,7 @@ export const organizationCases: ToolCase[] = [
   {
     tool: "external_organization_records",
     args: { ids: [organizationId], search: "Example" },
+    rejectedArgs: [{ ids: [] }],
     method: "GET",
     path: root,
     query: { ids: organizationId, search: "Example" },

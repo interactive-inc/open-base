@@ -28,7 +28,7 @@ export function registerOrganizationTools(server: McpServer) {
     "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number, status, and what your company found out about them (website, region, industry, employee_count, capital_yen, established_year; absent or null when unknown). These are not your company's own organization units. Search matches the name, an alias or the exact corporate number; set history with an ID to read every version. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system). ids returns those organizations at once, for example the ones activities refer to.",
     {
       ...page,
-      ids: z.array(z.uuid().lowercase()).optional(),
+      ids: z.array(z.uuid().lowercase()).min(1).optional(),
       search: z.string().trim().min(1).max(200).optional(),
       link_kind: z
         .string()

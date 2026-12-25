@@ -14,7 +14,7 @@ export function registerActivityTools(server: McpServer) {
     "List activities (calls, emails, meetings, visits and tasks), planned or done, with the people, organizations, leads, opportunities, contracts, campaigns and participating employees they refer to. Names of the referred records are not returned. Pass references to list activities that refer to any of them. status planned returns the earliest day first; otherwise the latest day comes first. search needs an id, references, an owner or a period of up to a year. Lists return the first 500 characters of the notes; read one activity by id for the full notes before you change it.",
     {
       id: z.uuid().lowercase().optional(),
-      references: z.array(activityReferenceSchema).optional(),
+      references: z.array(activityReferenceSchema).min(1).optional(),
       owner_employee_id: z
         .string()
         .regex(/^\S{1,128}$/)

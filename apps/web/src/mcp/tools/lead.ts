@@ -15,7 +15,7 @@ export function registerLeadTools(server: McpServer) {
     "List leads: companies or people you may approach but have not confirmed yet, with how to reach them, where they came from, their status, and whether they refused calls or marketing email. Before saving a new lead, look for the same one by phone, email, organization_id and search. phone matches the whole phone or mobile number ignoring symbols, but not a number written with a country code against one without it; email matches the whole address ignoring case; search matches a part of the company or person name. unassigned returns leads nobody is in charge of. ids returns those leads at once, for example the members of a campaign. duplicate_of_id returns the leads merged into that one. To read on, pass next_after as after; the history of one lead uses offset instead. Never call a lead that has call_refusal, and never send marketing email after a marketing_email refusal. Reads record the lead IDs and revisions in the audit, never names, numbers, addresses or search words.",
     {
       id: z.uuid().lowercase().optional(),
-      ids: z.array(z.uuid().lowercase()).optional(),
+      ids: z.array(z.uuid().lowercase()).min(1).optional(),
       search: z.string().trim().min(1).max(200).optional(),
       phone: z.string().trim().min(1).optional(),
       email: z.string().trim().min(1).optional(),

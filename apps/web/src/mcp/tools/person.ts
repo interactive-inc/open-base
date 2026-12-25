@@ -26,7 +26,7 @@ export function registerPersonTools(server: McpServer) {
     "List people outside your company with name, optional kana reading, aliases, external links and status. Search matches the name, the reading or an alias. Set link_kind and link_id together to find the person whose latest version holds that external link (an ID in another system; email IDs match case-insensitively). ids returns those people at once, for example the members of a campaign. Reads record the person IDs and revisions in the audit, never names, search words or links. Set history with an ID to read every version.",
     {
       ...page,
-      ids: z.array(z.uuid().lowercase()).optional(),
+      ids: z.array(z.uuid().lowercase()).min(1).optional(),
       search: z.string().trim().min(1).max(200).optional(),
       link_kind: z
         .string()
