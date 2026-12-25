@@ -26,7 +26,7 @@ export const activityQuerySchema = z
     to: z.iso.date().optional(),
     search: z.string().trim().min(1).optional(),
     /** 飛ばす行も読むので、それより古い活動は期間で絞って読む。 */
-    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    offset: z.coerce.number().int().min(0).default(0),
     /** 本文の先頭が付くので、一回の応答の大きさを抑える。 */
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })

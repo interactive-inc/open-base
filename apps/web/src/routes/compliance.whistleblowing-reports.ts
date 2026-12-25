@@ -7,7 +7,7 @@ import { requireWhistleblowingHandler } from "@/api/http/compliance/require-whis
 import { WhistleblowingReportRevisionRepository } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report-revision.repository"
 
 const querySchema = z.strictObject({
-  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   status: z.enum(["received", "investigating", "closed"]).optional(),
   kind: z

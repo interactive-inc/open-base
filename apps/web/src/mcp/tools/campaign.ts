@@ -30,7 +30,7 @@ export function registerCampaignTools(server: McpServer) {
       starts_from: z.iso.date().optional(),
       starts_until: z.iso.date().optional(),
       history: z.boolean().optional(),
-      offset: z.number().int().min(0).max(100000).optional(),
+      offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
     toolAnnotations.readOnly,
@@ -80,7 +80,7 @@ export function registerCampaignTools(server: McpServer) {
         .string()
         .regex(/^\S{1,128}$/)
         .optional(),
-      offset: z.number().int().min(0).max(100000).optional(),
+      offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
     toolAnnotations.readOnly,

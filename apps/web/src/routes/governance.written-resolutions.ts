@@ -20,7 +20,7 @@ const meetingBodySchema = z.enum(["shareholders", "board", "audit_board"])
 
 const querySchema = z.strictObject({
   body: meetingBodySchema.optional(),
-  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 

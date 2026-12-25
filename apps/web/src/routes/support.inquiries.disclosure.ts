@@ -7,7 +7,7 @@ import { InquiryDisclosureAdapter } from "@open-base/core/support/inquiry/infras
 
 const querySchema = z.strictObject({
   person_id: z.uuid().lowercase(),
-  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(50).default(50),
 })
 

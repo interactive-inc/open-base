@@ -28,7 +28,7 @@ export function registerActivityTools(server: McpServer) {
       from: z.iso.date().optional(),
       to: z.iso.date().optional(),
       search: z.string().trim().min(1).optional(),
-      offset: z.number().int().min(0).max(100000).optional(),
+      offset: z.number().int().min(0).optional(),
       limit: z.number().int().min(1).max(100).optional(),
     },
     toolAnnotations.readOnly,

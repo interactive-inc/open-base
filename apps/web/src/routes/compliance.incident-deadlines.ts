@@ -9,7 +9,7 @@ import { IncidentDeadlinesValue } from "@open-base/core/compliance/incident/doma
 
 const querySchema = z.strictObject({
   within_days: z.coerce.number().int().min(0).max(90).default(3),
-  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 

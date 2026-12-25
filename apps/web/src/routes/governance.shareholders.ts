@@ -12,7 +12,7 @@ import { ShareholderRepository } from "@open-base/core/governance/shareholder/in
 
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),
-  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 

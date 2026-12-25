@@ -14,7 +14,7 @@ import { ShareholderMovementRepository } from "@open-base/core/governance/shareh
 const querySchema = z.strictObject({
   id: z.uuid().lowercase().optional(),
   history: z.enum(["true", "false"]).optional(),
-  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 

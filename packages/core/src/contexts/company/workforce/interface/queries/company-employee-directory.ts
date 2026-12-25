@@ -120,8 +120,7 @@ export class CompanyEmployeeDirectory {
       input.limit < 1 ||
       input.limit > 100 ||
       !Number.isSafeInteger(input.offset) ||
-      input.offset < 0 ||
-      input.offset > 10_000
+      input.offset < 0
     ) {
       return new Error("invalid Company employee directory page")
     }

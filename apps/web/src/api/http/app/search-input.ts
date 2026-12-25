@@ -47,5 +47,5 @@ export const searchInputSchema = z.strictObject({
     .default([]),
   sort: z.strictObject({ field: appKeySchema, direction: z.enum(["asc", "desc"]) }).optional(),
   limit: z.int().min(1).max(100).default(50),
-  offset: z.int().min(0).max(100000).default(0),
+  offset: z.int().min(0).default(0),
 })

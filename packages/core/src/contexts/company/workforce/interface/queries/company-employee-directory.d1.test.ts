@@ -174,7 +174,9 @@ test("一覧は状態で絞り、氏名と番号の検索は表記の揺れを�
     total: 3,
     employees: [{ employeeCode: "E002" }],
   })
-  expect(await reader.list({ ...page, offset: 3 })).toEqual({ total: 3, employees: [] })
+  for (const offset of [3, 10_001]) {
+    expect(await reader.list({ ...page, offset })).toEqual({ total: 3, employees: [] })
+  }
   expect(await reader.list({ ...page, query: "みほん" })).toMatchObject({
     total: 1,
     employees: [{ officialName: "ミホン 次郎" }],

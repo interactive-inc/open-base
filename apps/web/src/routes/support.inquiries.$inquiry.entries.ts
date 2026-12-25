@@ -16,7 +16,7 @@ const isInquiryVisibleService = new IsInquiryVisibleService()
 
 const params = z.strictObject({ inquiry: z.uuid().lowercase() })
 const querySchema = z.strictObject({
-  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 

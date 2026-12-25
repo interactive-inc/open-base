@@ -30,7 +30,7 @@ const querySchema = z
       .regex(/^\S{1,128}$/)
       .optional(),
     /** 飛ばす行も読むので、奥は状態と担当で絞って読む。 */
-    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    offset: z.coerce.number().int().min(0).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine(

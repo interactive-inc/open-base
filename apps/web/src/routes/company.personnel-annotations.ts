@@ -23,7 +23,7 @@ export const GET = companyFactory.createHandlers(
         employee_id: z.string().optional(),
         kind: z.string().optional(),
         limit: z.coerce.number().int().min(1).max(100).default(100),
-        offset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
+        offset: z.coerce.number().int().min(0).default(0),
       })
       .refine((query) => (query.employee_code === undefined) !== (query.employee_id === undefined)),
     (validation) => {

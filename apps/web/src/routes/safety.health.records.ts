@@ -16,7 +16,7 @@ import { HealthRecordRepository } from "@open-base/core/safety/health/infrastruc
 const querySchema = z.strictObject({
   type: z.enum(["checkup", "interview", "stress_check_round", "stress_check_result"]),
   employee_id: z.uuid().lowercase().optional(),
-  offset: z.coerce.number().int().min(0).max(100000).default(0),
+  offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 

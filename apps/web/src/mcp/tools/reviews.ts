@@ -84,7 +84,7 @@ const command = z.discriminatedUnion("operation", [
 ])
 const page = {
   limit: z.number().int().min(1).max(100).optional(),
-  offset: z.number().int().min(0).max(100000).optional(),
+  offset: z.number().int().min(0).optional(),
 }
 const result = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }],

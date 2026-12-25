@@ -22,7 +22,7 @@ export function registerNotificationTools(server: McpServer) {
     input: {
       read: z.boolean().optional(),
       limit: z.number().int().min(1).max(100).optional(),
-      offset: z.number().int().min(0).max(10_000).optional(),
+      offset: z.number().int().min(0).optional(),
     },
     request: (query) => ({ path: "/system/notifications", query }),
   })
