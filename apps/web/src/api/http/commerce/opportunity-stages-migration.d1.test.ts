@@ -18,10 +18,8 @@ const names = readdirSync(directory)
 const target = names.findIndex((name) => name.endsWith("_opportunity_stages.sql"))
 const read = (name: string) => readFileSync(join(directory, name), "utf8")
 const prior = names.slice(0, target).map(read).join("\n")
-const migration = names
-  .slice(target, target + 1)
-  .map(read)
-  .join("\n")
+/** 移した版は今のコードで読むので、後に続く移行も当てる。 */
+const migration = names.slice(target).map(read).join("\n")
 
 type Version = Readonly<{ id: string; expected_revision: number }>
 
@@ -151,6 +149,14 @@ test("記録のある会社には前の五つの段階を行として移し、�
   expect(history[2]).toMatchObject({ close_on: "2027-06-01", customer_id: customer })
   expect(history[3]).toMatchObject({ amount_yen: 1000, reason: "Budget found" })
   expect(history[4]).toMatchObject({ amount_yen: null, customer_id: null })
+  // 担当と関係者を持たない版は、どれも決まっていないものとして読む。
+  for (const version of history) {
+    expect(version).toMatchObject({
+      owner_employee_id: null,
+      organization_unit_id: null,
+      stakeholders: [],
+    })
+  }
   expect((await repository.load(deal, crypto.randomUUID())).latest).toMatchObject({ revision: 5 })
   expect(
     await new ReadForecastOpportunities(context).execute({

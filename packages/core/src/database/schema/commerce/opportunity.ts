@@ -24,7 +24,9 @@ export const opportunityStageRevisions = sqliteTable(
   ],
 )
 
-/** 商談の版。段階の索引は、段階で絞る一覧と、段階を消す前の確かめに使う。 */
+/**
+ * 商談の版。段階、担当の従業員、担当の部署の索引は、それぞれで絞る一覧に使う。段階の索引は、段階を消す前の確かめにも使う。
+ */
 export const opportunityCatalogRevisions = sqliteTable(
   "opportunity_catalog_revisions",
   revisionColumns(),
@@ -32,6 +34,14 @@ export const opportunityCatalogRevisions = sqliteTable(
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
     index("opportunity_stage").on(sql`json_extract(${t.snapshotJson}, '$.stage_id')`, t.recordId),
+    index("opportunity_owner").on(
+      sql`json_extract(${t.snapshotJson}, '$.owner_employee_id')`,
+      t.recordId,
+    ),
+    index("opportunity_organization_unit").on(
+      sql`json_extract(${t.snapshotJson}, '$.organization_unit_id')`,
+      t.recordId,
+    ),
     index("opportunity_close_on").on(sql`json_extract(${t.snapshotJson}, '$.close_on')`),
   ],
 )

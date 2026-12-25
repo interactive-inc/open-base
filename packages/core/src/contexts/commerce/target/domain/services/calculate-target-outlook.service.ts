@@ -39,8 +39,8 @@ export class CalculateTargetOutlookService {
   /**
    * 期間の達成の見通しを計算する。見込みは、期日が期間に入り、確定した受注を持たない商談の金額に、段階の確度を掛けて
    * 1円未満を切り捨てた額の合計。受注の段階の確度は100なので、受注の台帳にまだ記録の無い商談は全額を数える。実績は、期間の
-   * 日に確定した円の受注の合意した総額の合計。商談と受注に担当が無いため、会社全体の目標だけを計算し、組織と担当者の目標は
-   * 計算しない。
+   * 日に確定した円の受注の合意した総額の合計。実績を数える受注に担当が無いため、会社全体の目標だけを計算し、組織と担当者の
+   * 目標は計算しない。
    */
   calculateTargetOutlook(input: TargetOutlookInput): TargetOutlookValue | ConflictError {
     const target = input.target.version

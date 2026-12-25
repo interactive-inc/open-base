@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity"
 import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
 import { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
@@ -16,26 +16,36 @@ const rowSchema = z.strictObject({
   stage_id: z.string(),
   close_on: z.string().nullable(),
   amount_yen: z.number().nullable(),
+  owner_employee_id: z.string().nullable(),
+  organization_unit_id: z.string().nullable(),
+  stakeholders: z.array(z.strictObject({ person_id: z.string(), role: z.string().nullable() })),
   loss_reason: z.string().optional(),
   reason: z.string().optional(),
 })
 
 const storage = { table: opportunityCatalogRevisions, target: null }
 
-type OpportunityQuery = CatalogQuery & Readonly<{ stage_id?: string }>
+type OpportunityQuery = CatalogQuery &
+  Readonly<{ stage_id?: string; owner_employee_id?: string; organization_unit_id?: string }>
 
 export class OpportunityRepository {
   constructor(private readonly c: Context) {}
 
-  /** 商談の最新の版か、一つの商談のすべての版を返す。`stage_id` は、返す版がその段階にいる商談に絞る。 */
+  /**
+   * 商談の最新の版か、一つの商談のすべての版を返す。段階と担当で絞るときは、返す版の値を比べる。検索語は名前のほか、
+   * 取引先と関係者の識別子に一致させる。
+   */
   list(query: OpportunityQuery) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
-        predicate: (search) => sql`json_extract(snapshot_json,'$.customer_id')=${search}`,
-        ...(query.stage_id === undefined
-          ? {}
-          : { scope: sql`json_extract(current.snapshot_json, '$.stage_id') = ${query.stage_id}` }),
+        predicate: (search) =>
+          sql`json_extract(current.snapshot_json,'$.customer_id')=${search} OR EXISTS (SELECT 1 FROM json_each(current.snapshot_json,'$.stakeholders') stakeholder WHERE json_extract(stakeholder.value,'$.person_id')=${search})`,
+        scope: and(
+          this.same("$.stage_id", query.stage_id),
+          this.same("$.owner_employee_id", query.owner_employee_id),
+          this.same("$.organization_unit_id", query.organization_unit_id),
+        ),
       },
       query,
     )
@@ -74,6 +84,13 @@ export class OpportunityRepository {
     return this.c.var.revisions.delete(storage, command)
   }
 
+  /** 項目が値と同じ版に絞る条件。項目の場所は、束縛した値で渡すと索引が使われないので、文に直に書く。 */
+  private same(path: string, value: string | undefined) {
+    return value === undefined
+      ? undefined
+      : sql`json_extract(current.snapshot_json, ${sql.raw(`'${path}'`)}) = ${value}`
+  }
+
   private toRow(opportunity: OpportunityEntity): z.infer<typeof rowSchema> {
     return {
       id: opportunity.id,
@@ -83,6 +100,9 @@ export class OpportunityRepository {
       stage_id: opportunity.version.stage_id,
       close_on: opportunity.version.close_on,
       amount_yen: opportunity.version.amount_yen,
+      owner_employee_id: opportunity.version.owner_employee_id,
+      organization_unit_id: opportunity.version.organization_unit_id,
+      stakeholders: opportunity.version.stakeholders,
       loss_reason: opportunity.version.loss_reason,
       reason: opportunity.version.reason,
     }

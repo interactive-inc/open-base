@@ -43,6 +43,9 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     customer_id: party.id,
     stage_id: (await registerOpportunityStage(call)).id,
     close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
     expected_revision: 0,
     reason: "Register",
   }

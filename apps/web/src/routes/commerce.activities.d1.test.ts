@@ -224,6 +224,9 @@ test("活動が指す人物、組織、商談は、活動を消すか付け替�
     customer_id: null,
     stage_id: (await registerOpportunityStage(call)).id,
     close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
   })
   const targets = [
     { reference: await registerPerson(api), root: "external/people" },

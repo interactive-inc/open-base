@@ -39,6 +39,9 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
     customer_id: party.id,
     stage_id: lost.id,
     close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
     expected_revision: 0,
     reason: "Register",
   }

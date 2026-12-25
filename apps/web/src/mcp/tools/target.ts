@@ -46,7 +46,7 @@ export function registerTargetTools(server: McpServer) {
   )
   server.tool(
     "target_outlook",
-    "Show the attainment outlook of a company-wide sales target the caller may see. The forecast weights the yen amount of each open or won opportunity whose close_on falls in the period by the probability of its stage (see opportunity_stage_records), rounding down, and leaves out opportunities that already have a confirmed order. The actual sums the agreed totals of yen orders confirmed in the period and not cancelled. The result names the target revision, the time read, every opportunity revision with its stage and rate, and every order used, and compares earlier snapshots with today's actual. Organization and employee targets have no outlook because opportunities and orders carry no owner. Requires opportunity and order read access.",
+    "Show the attainment outlook of a company-wide sales target the caller may see. The forecast weights the yen amount of each open or won opportunity whose close_on falls in the period by the probability of its stage (see opportunity_stage_records), rounding down, and leaves out opportunities that already have a confirmed order. The actual sums the agreed totals of yen orders confirmed in the period and not cancelled. The result names the target revision, the time read, every opportunity revision with its stage and rate, and every order used, and compares earlier snapshots with today's actual. Organization and employee targets have no outlook because orders carry no owner. Requires opportunity and order read access.",
     { target_id: z.uuid().lowercase() },
     toolAnnotations.readOnly,
     async ({ target_id }) =>

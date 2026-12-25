@@ -10,9 +10,15 @@ type Props = Readonly<{
   stage_id: string
   close_on: string | null
   amount_yen: number | null
+  owner_employee_id: string | null
+  organization_unit_id: string | null
+  stakeholders: ReadonlyArray<Readonly<{ person_id: string; role: string | null }>>
   loss_reason?: string | undefined
   reason?: string | undefined
 }>
+
+/** 会社の従業員と組織の単位のIDの形に合わせる。UUIDとは限らない。 */
+const workforceId = z.string().regex(/^\S{1,128}$/)
 
 const schema = z.strictObject({
   id: z.uuid().lowercase(),
@@ -25,6 +31,19 @@ const schema = z.strictObject({
   close_on: z.iso.date().nullable(),
   /** 見込みの金額。円の整数。未定なら null。営業目標の見込みは、この額に段階の確度を掛けて数える。 */
   amount_yen: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
+  /** 担当の従業員。 */
+  owner_employee_id: workforceId.nullable(),
+  /** 担当の部署。担当の従業員の所属とは別に持ち、従業員が異動しても変わらない。 */
+  organization_unit_id: workforceId.nullable(),
+  /** 商談に関わる社外の人物。先頭が主な相手で、役割は名前の横に一行で出すため200字までにする。 */
+  stakeholders: z
+    .array(
+      z.strictObject({
+        person_id: z.uuid().lowercase(),
+        role: z.string().trim().min(1).max(200).nullable(),
+      }),
+    )
+    .refine((items) => OpportunityChangeValue.hasDistinctPeople(items), "duplicate stakeholder"),
   /** 失注の理由。失注の段階のときだけ書ける。 */
   loss_reason: z.string().trim().min(1).optional(),
   /** 理由。省ける。書いたときは版に残す。 */
@@ -40,6 +59,9 @@ export class OpportunityChangeValue {
   readonly stage_id
   readonly close_on
   readonly amount_yen
+  readonly owner_employee_id
+  readonly organization_unit_id
+  readonly stakeholders
   readonly loss_reason
   readonly reason
 
@@ -53,6 +75,9 @@ export class OpportunityChangeValue {
     this.stage_id = value.stage_id
     this.close_on = value.close_on
     this.amount_yen = value.amount_yen
+    this.owner_employee_id = value.owner_employee_id
+    this.organization_unit_id = value.organization_unit_id
+    this.stakeholders = value.stakeholders
     this.loss_reason = value.loss_reason
     this.reason = value.reason
     Object.freeze(this)
@@ -75,8 +100,26 @@ export class OpportunityChangeValue {
     )
   }
 
+  /** 前の版と違う従業員を担当にするか。担当にする版だけで、在籍を確かめる。 */
+  changesOwner(previous: OpportunityChangeValue | null) {
+    return this.owner_employee_id !== null && this.owner_employee_id !== previous?.owner_employee_id
+  }
+
+  /** 前の版と違う部署を担当にするか。担当にする版だけで、今日ある部署かを確かめる。 */
+  changesOrganizationUnit(previous: OpportunityChangeValue | null) {
+    return (
+      this.organization_unit_id !== null &&
+      this.organization_unit_id !== previous?.organization_unit_id
+    )
+  }
+
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: OpportunityChangeValue) {
     return sameJson(this, other)
+  }
+
+  /** 同じ人物を二度入れていないか。 */
+  static hasDistinctPeople(this: void, stakeholders: ReadonlyArray<{ person_id: string }>) {
+    return new Set(stakeholders.map((item) => item.person_id)).size === stakeholders.length
   }
 }

@@ -1,5 +1,10 @@
 import { z } from "zod"
+import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
 
+/** 会社の従業員と組織の単位のIDの形。 */
+const workforceId = z.string().regex(/^\S{1,128}$/)
+
+/** 商談の一つの版。直すときも、担当と関係者を必ず送る。書き忘れて前の担当と関係者を消すことを防ぐ。 */
 export const opportunityInputSchema = z.strictObject({
   id: z.uuid().lowercase(),
   expected_revision: z.number().int().min(0).max(2147483646),
@@ -11,6 +16,19 @@ export const opportunityInputSchema = z.strictObject({
   close_on: z.iso.date().nullable(),
   /** 見込みの金額。円の整数。未定なら null。営業目標の見込みは、この額に段階の確度を掛けて数える。 */
   amount_yen: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable().default(null),
+  /** 担当の従業員。決まっていなければ null。 */
+  owner_employee_id: workforceId.nullable(),
+  /** 担当の部署（組織の単位）。決まっていなければ null。 */
+  organization_unit_id: workforceId.nullable(),
+  /** 商談に関わる社外の人物と、この商談での役割。先頭が主な相手で、いなければ空にする。 */
+  stakeholders: z
+    .array(
+      z.strictObject({
+        person_id: z.uuid().lowercase(),
+        role: z.string().trim().min(1).max(200).nullable(),
+      }),
+    )
+    .refine(OpportunityChangeValue.hasDistinctPeople, "duplicate stakeholder"),
   /** 失注の理由。失注の段階のときだけ書ける。 */
   loss_reason: z.string().trim().min(1).optional(),
   /** 理由。省ける。書いたときは版に残す。 */

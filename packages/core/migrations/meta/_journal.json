@@ -694,6 +694,13 @@
       "when": 1700000098000,
       "tag": "0099_opportunity_stages",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "6",
+      "when": 1700000099000,
+      "tag": "0100_opportunity_owner_and_stakeholders",
+      "breakpoints": true
     }
   ]
 }

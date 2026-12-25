@@ -62,6 +62,9 @@ async function setup() {
     customer_id: party.id,
     stage_id: (await registerOpportunityStage(api.call)).id,
     close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
     expected_revision: 0,
     reason: "Register",
   }

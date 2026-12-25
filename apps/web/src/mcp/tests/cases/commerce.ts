@@ -16,6 +16,9 @@ const opportunity = {
   stage_id: stage.id,
   close_on: null,
   amount_yen: 120000,
+  owner_employee_id: "employee-1",
+  organization_unit_id: "unit-1",
+  stakeholders: [{ person_id: crypto.randomUUID(), role: "Buyer" }],
   expected_revision: 0,
   reason: "Register",
 }
@@ -143,10 +146,10 @@ export const commerceCases: ToolCase[] = [
   },
   {
     tool: "opportunity_records",
-    args: { stage_id: stage.id },
+    args: { stage_id: stage.id, owner_employee_id: "employee-1", organization_unit_id: "unit-1" },
     method: "GET",
     path: "/commerce/opportunities",
-    query: { stage_id: stage.id },
+    query: { stage_id: stage.id, owner_employee_id: "employee-1", organization_unit_id: "unit-1" },
   },
   {
     tool: "activity_records",

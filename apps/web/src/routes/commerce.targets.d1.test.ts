@@ -250,6 +250,9 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
     stage_id: leadStage.id,
     close_on: shift(today, 10),
     amount_yen: 100000,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
     expected_revision: 0,
     reason: "Register",
     ...extra,
@@ -471,7 +474,7 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
     .all<{ action: string }>()
   expect(new Set(audited.results.map((row) => row.action))).toEqual(new Set(["order.records.read"]))
 
-  // 組織と担当者の目標は、商談と受注に担当が無いため見通しを出さない。
+  // 組織と担当者の目標は、受注に担当が無いため見通しを出さない。
   const personal = target(period, owner.employeeId, {
     scope: { kind: "employee", employee_id: member.employeeId },
   })

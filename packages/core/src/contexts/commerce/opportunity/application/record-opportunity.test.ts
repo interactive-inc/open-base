@@ -37,6 +37,17 @@ const command = {
   stage_id: first.id,
   close_on: null,
   amount_yen: null,
+  owner_employee_id: null,
+  organization_unit_id: null,
+  stakeholders: [],
+}
+
+/** 入口が読んだ答え。取引先、担当、関係者のどれも使える。 */
+const available = {
+  isCustomerActive: true,
+  isOwnerActive: true,
+  isOrganizationUnitActive: true,
+  areStakeholdersKnown: true,
 }
 
 /** `retiring` は、商談を置いた後に使わなくなった段階。 */
@@ -72,8 +83,8 @@ function fake(retiring?: string) {
   const move = (change: Partial<Command>) =>
     record.execute({
       ...command,
+      ...available,
       expected_revision: saved.size,
-      isCustomerActive: true,
       key: crypto.randomUUID(),
       ...change,
     })
@@ -138,16 +149,8 @@ test("受注には取引先と期日が要り、失注の理由は失注の段�
 
 test("取引先は一度決めたら替えず、決めるときと失注でない段階へ移すときに利用中かを確かめる", async () => {
   const unavailable = { constructor: ConflictError, code: "opportunity_customer_unavailable" }
-  const { record, saved, move } = fake()
-  const inactive = { isCustomerActive: false }
-  const execute = (change: Partial<Command>) =>
-    record.execute({
-      ...command,
-      expected_revision: saved.size,
-      ...inactive,
-      key: crypto.randomUUID(),
-      ...change,
-    })
+  const { saved, move } = fake()
+  const execute = (change: Partial<Command>) => move({ isCustomerActive: false, ...change })
   expect(await execute({})).toMatchObject(unavailable)
   expect(saved.size).toBe(0)
   expect(await execute({ customer_id: null })).toEqual({ id: command.id, revision: 1 })
@@ -162,24 +165,67 @@ test("取引先は一度決めたら替えず、決めるときと失注でな�
   expect(await execute({ stage_id: lost.id })).toMatchObject({ revision: 4 })
 })
 
-test("同じ冪等キーの再送は、取引先が止まった後も保存済みの版を返し、内容が違えば拒否する", async () => {
+test("担当の従業員と部署は変えるときだけ確かめ、退職や廃止の後もほかの項目を直せて外せる", async () => {
+  for (const [field, answer, code] of [
+    ["owner_employee_id", "isOwnerActive", "opportunity_owner_unavailable"],
+    ["organization_unit_id", "isOrganizationUnitActive", "opportunity_organization_unavailable"],
+  ] as const) {
+    const { saved, move } = fake()
+    const execute = (change: Partial<Command>) => move({ [answer]: false, ...change })
+    const unavailable = { constructor: ConflictError, code }
+    expect(await execute({ [field]: "a:1" })).toMatchObject(unavailable)
+    expect(saved.size).toBe(0)
+    expect(await move({ [field]: "a:1" })).toMatchObject({ revision: 1 })
+    expect(await execute({ [field]: "a:1", name: "Renamed" })).toMatchObject({ revision: 2 })
+    expect(await execute({ [field]: "a:2" })).toMatchObject(unavailable)
+    expect(await execute({ [field]: null })).toMatchObject({ revision: 3 })
+    expect([...saved.values()].map((item) => item.version[field])).toEqual(["a:1", "a:1", null])
+  }
+})
+
+test("関係者は何人でも並びのまま残し、記録の無い人物は断り、同じ人物は二度入れない", async () => {
+  const stakeholders = Array.from({ length: 1000 }, (_, index) => ({
+    person_id: crypto.randomUUID(),
+    role: index === 0 ? "Decision maker" : null,
+  }))
+  const { saved, move } = fake()
+  expect(await move({ stakeholders, areStakeholdersKnown: false })).toMatchObject({
+    constructor: ConflictError,
+    code: "opportunity_stakeholder_unavailable",
+  })
+  await expect(move({ stakeholders: [...stakeholders, stakeholders[0]!] })).rejects.toThrow(
+    "duplicate stakeholder",
+  )
+  expect(saved.size).toBe(0)
+  expect(await move({ stakeholders })).toMatchObject({ revision: 1 })
+  expect([...saved.values()][0]!.version.stakeholders).toEqual(stakeholders)
+})
+
+test("同じ冪等キーの再送は、取引先や担当が使えなくなった後も保存済みの版を返し、内容が違えば拒否する", async () => {
   const { record, saved } = fake()
-  await record.execute({ ...command, isCustomerActive: true, key: "first" })
-  expect(await record.execute({ ...command, isCustomerActive: false, key: "first" })).toEqual({
+  const owned = { ...command, owner_employee_id: "employee:1" }
+  const unavailable = {
+    isCustomerActive: false,
+    isOwnerActive: false,
+    isOrganizationUnitActive: false,
+    areStakeholdersKnown: false,
+  }
+  await record.execute({ ...owned, ...available, key: "first" })
+  expect(await record.execute({ ...owned, ...unavailable, key: "first" })).toEqual({
     id: command.id,
     revision: 1,
   })
-  expect(
-    await record.execute({ ...command, name: "Other", isCustomerActive: false, key: "first" }),
-  ).toMatchObject({
-    constructor: ConflictError,
-    code: "idempotency_key_reused",
-  })
-  expect(await record.execute({ ...command, isCustomerActive: false, key: "other" })).toMatchObject(
-    {
+  for (const change of [{ name: "Other" }, { owner_employee_id: null }]) {
+    expect(
+      await record.execute({ ...owned, ...change, ...unavailable, key: "first" }),
+    ).toMatchObject({
       constructor: ConflictError,
-      code: "opportunity_revision_conflict",
-    },
-  )
+      code: "idempotency_key_reused",
+    })
+  }
+  expect(await record.execute({ ...owned, ...unavailable, key: "other" })).toMatchObject({
+    constructor: ConflictError,
+    code: "opportunity_revision_conflict",
+  })
   expect(saved.size).toBe(1)
 })

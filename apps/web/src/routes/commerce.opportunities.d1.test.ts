@@ -1,4 +1,8 @@
 import { expect, test } from "vitest"
+import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
@@ -29,6 +33,9 @@ test("商談を作り、受注と失注にし、進行中に戻すのを、版�
     customer_id: null,
     stage_id: crypto.randomUUID(),
     close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
     expected_revision: 0,
   }
   const party = { id: crypto.randomUUID(), name: "Buyer", status: "active", expected_revision: 0 }
@@ -81,6 +88,139 @@ test("商談を作り、受注と失注にし、進行中に戻すのを、版�
       { stage_id: first.id, amount_yen: null },
     ],
   })
+})
+
+test("担当の従業員と部署で商談を絞り、どちらも変えるときだけ今日あるものかを確かめる", async () => {
+  const { call, db, fixture, person } = await employedApiFixture("/", features, [
+    "opportunity:read",
+    "opportunity:write",
+  ])
+  const save = async (body: unknown, now?: string) => {
+    const response = await call(path, body, undefined, features, undefined, person, now)
+    return { status: response.status, ...((await response.json()) as Record<string, unknown>) }
+  }
+  const idsOf = async (query: string) =>
+    ((await (await call(`${path}?${query}`)).json()) as { data: { id: string }[] }).data.map(
+      (item) => item.id,
+    )
+  const owner = fixture.people[0]!.employeeId
+  const { organizationUnitId: unit } = await publishCompanyRoot(db, {
+    actorAccountId: fixture.creator.accountId,
+    recordedAt: fixture.at.getTime(),
+  })
+  const deal = {
+    id: crypto.randomUUID(),
+    name: "Example",
+    customer_id: null,
+    stage_id: (await registerOpportunityStage(call)).id,
+    close_on: null,
+    owner_employee_id: owner,
+    organization_unit_id: unit,
+    stakeholders: [],
+    expected_revision: 0,
+  }
+  for (const [change, error] of [
+    [{ owner_employee_id: "employee:1" }, "opportunity_owner_unavailable"],
+    [{ organization_unit_id: "unit:1" }, "opportunity_organization_unavailable"],
+  ] as const) {
+    expect(await save({ ...deal, ...change })).toMatchObject({ status: 409, error })
+  }
+  expect((await call(path, { ...deal, owner_employee_id: undefined })).status).toBe(400)
+  expect(await save(deal)).toMatchObject({ status: 200, revision: 1 })
+  const other = { ...deal, id: crypto.randomUUID(), owner_employee_id: person.employeeId }
+  expect(await save({ ...other, organization_unit_id: null })).toMatchObject({ status: 200 })
+  expect(await idsOf(`owner_employee_id=${owner}`)).toEqual([deal.id])
+  expect(await idsOf(`organization_unit_id=${unit}`)).toEqual([deal.id])
+  expect(await idsOf(`owner_employee_id=${person.employeeId}`)).toEqual([other.id])
+  expect(
+    await idsOf(`owner_employee_id=${person.employeeId}&organization_unit_id=${unit}`),
+  ).toEqual([])
+
+  // 担当の雇用が終わった後も、担当を替えない版は足せる。新しく担当にはできない。
+  const found = await new RevisionFixture({ database: db }).findMany({
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
+    types: ["employment"],
+    employmentEmployeeIds: [owner],
+  })
+  const employment = found.ok ? found.resources[0]! : expect.fail()
+  const dayAfter = (days: number) => new Date(fixture.at.getTime() + days * 86400000).toISOString()
+  await fixture.write([
+    {
+      ...employment,
+      revision: employment.revision + 1,
+      effectiveTo: CalendarDateValue.restore(dayAfter(10).slice(0, 10)),
+    },
+  ])
+  const renamed = { ...deal, name: "Renamed", expected_revision: 1 }
+  expect(await save(renamed, dayAfter(20))).toMatchObject({ status: 200, revision: 2 })
+  expect(
+    await save({ ...other, owner_employee_id: owner, expected_revision: 1 }, dayAfter(20)),
+  ).toMatchObject({ status: 409, error: "opportunity_owner_unavailable" })
+
+  // 同じ版を同時に直した二つは、片方だけが残る。
+  const next = { ...renamed, owner_employee_id: person.employeeId, expected_revision: 2 }
+  const attempts = await Promise.all([save(next), save({ ...next, name: "Raced" })])
+  expect(attempts.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect(await idsOf(`owner_employee_id=${owner}`)).toEqual([])
+})
+
+test("関係者は人物の台帳を読める人だけが入れ、関係者になった人物は、外した後も商談を消すまで消せない", async () => {
+  const { call, grant } = await employedApiFixture("/", `${features},person`, [
+    "opportunity:read",
+    "opportunity:write",
+    "person:write",
+  ])
+  const answer = async (body: unknown, enabled?: string) => {
+    const response = await call(path, body, undefined, enabled)
+    return { status: response.status, ...((await response.json()) as Record<string, unknown>) }
+  }
+  const people = [crypto.randomUUID(), crypto.randomUUID()]
+  const stakeholders = [
+    { person_id: people[0], role: "Decision maker" },
+    { person_id: people[1], role: null },
+  ]
+  // 取引先が決まる前の商談にも、関係者を入れられる。
+  const deal = {
+    id: crypto.randomUUID(),
+    name: "Example",
+    customer_id: null,
+    stage_id: (await registerOpportunityStage(call)).id,
+    close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders,
+    expected_revision: 0,
+  }
+  const forbidden = { status: 403, error: "person_reference_forbidden" }
+  expect(await answer(deal)).toMatchObject(forbidden)
+  await grant("person:read").run()
+  expect(await answer(deal, features)).toMatchObject(forbidden)
+  expect(await answer(deal)).toMatchObject({
+    status: 409,
+    error: "opportunity_stakeholder_unavailable",
+  })
+  for (const id of people) {
+    const record = { id, expected_revision: 0, name: "Example", kana: null, status: "active" }
+    expect((await call("external/people", record)).status).toBe(200)
+  }
+  for (const wrong of [undefined, [...stakeholders, stakeholders[0]]]) {
+    expect((await call(path, { ...deal, stakeholders: wrong })).status).toBe(400)
+  }
+  expect(await answer(deal)).toMatchObject({ status: 200, revision: 1 })
+  const search = async (word: string) => (await call(`${path}?search=${word}`)).json()
+  expect(await search(people[1]!)).toMatchObject({ data: [{ id: deal.id, stakeholders }] })
+  expect(await search(crypto.randomUUID())).toMatchObject({ data: [] })
+  expect(await answer({ ...deal, stakeholders: [], expected_revision: 1 })).toMatchObject({
+    status: 200,
+  })
+  const remove = (id: string) => deleteRecord(call, `external/people/${id}`, 1)
+  for (const id of people) {
+    expect(await remove(id)).toMatchObject({ status: 409, error: "person_referenced" })
+  }
+  expect((await deleteRecord(call, `${path}/${deal.id}`, 2)).status).toBe(200)
+  for (const id of people) {
+    expect((await remove(id)).status).toBe(200)
+  }
 })
 
 test("段階は会社が並べ、使う段階を替えても今いる商談は残り、商談が指す段階は消せない", async () => {
@@ -140,6 +280,9 @@ test("段階は会社が並べ、使う段階を替えても今いる商談は�
     customer_id: null,
     stage_id: first.id,
     close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
   }
   expect((await call(path, deal)).status).toBe(200)
   expect((await save({ ...moved, expected_revision: 3, status: "inactive" })).status).toBe(200)
@@ -228,6 +371,9 @@ test("商談、活動、取引先は理由を省いて書けて消せ、指す�
     customer_id: null,
     stage_id: (await registerOpportunityStage(call)).id,
     close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
     expected_revision: 0,
   }
   expect((await call("commerce/opportunities", opportunity)).status).toBe(200)

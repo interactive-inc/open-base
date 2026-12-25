@@ -62,22 +62,25 @@ const stage = new OpportunityStageEntity({
   }),
 })
 
-test("段階で絞る一覧、期間の見込み、段階を消す前の確かめは、商談の全件を読まずに索引で引く", async () => {
+test("段階と担当で絞る一覧、期間の見込み、段階を消す前の確かめは、商談の全件を読まずに索引で引く", async () => {
   const { issued, context, planOf } = await setup()
-  await new OpportunityRepository(context).list({
-    stage_id: stage.id,
-    history: false,
-    offset: 0,
-    limit: 50,
-  })
+  for (const [condition, index] of [
+    [{ stage_id: stage.id }, "opportunity_stage"],
+    [{ owner_employee_id: "employee:1" }, "opportunity_owner"],
+    [{ organization_unit_id: "unit:1" }, "opportunity_organization_unit"],
+  ] as const) {
+    await new OpportunityRepository(context).list({
+      ...condition,
+      history: false,
+      offset: 0,
+      limit: 50,
+    })
+    expect(await planOf(issued.at(-1)!)).toContain(`SEARCH current USING INDEX ${index} (<expr>=?)`)
+  }
   await new ReadForecastOpportunities(context).execute({
     range: { from: "2027-04-01", to: "2027-06-30" },
   })
-  expect(issued).toHaveLength(2)
-  expect(await planOf(issued[0]!)).toContain(
-    "SEARCH current USING INDEX opportunity_stage (<expr>=?)",
-  )
-  expect(await planOf(issued[1]!)).toContain(
+  expect(await planOf(issued.at(-1)!)).toContain(
     "SEARCH current USING INDEX opportunity_close_on (<expr>>? AND <expr><?)",
   )
   expect(
@@ -100,6 +103,9 @@ test("確かめた後に消された段階を指す商談は、データベー�
       stage_id: stage.id,
       close_on: null,
       amount_yen: null,
+      owner_employee_id: null,
+      organization_unit_id: null,
+      stakeholders: [],
     }),
     stage,
   )

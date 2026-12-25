@@ -8,13 +8,24 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
+import { AreKnownPeople } from "@open-base/core/external/person/interface/queries/are-known-people"
 import { opportunityInputSchema } from "@/api/http/commerce/opportunity-input"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
-const querySchema = catalogQuerySchema.safeExtend({ stage_id: z.uuid().lowercase().optional() })
+const workforceId = z
+  .string()
+  .regex(/^\S{1,128}$/)
+  .optional()
+
+const querySchema = catalogQuerySchema.safeExtend({
+  stage_id: z.uuid().lowercase().optional(),
+  owner_employee_id: workforceId,
+  organization_unit_id: workforceId,
+})
 
 // @authorization permission - 在籍と商談台帳の参照権限を検査する
 export const GET = factory.createHandlers(
@@ -33,7 +44,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と商談台帳の変更権限を検査する
+// @authorization permission - 在籍と商談台帳の変更権限を検査し、取引先と関係者を入れるときは、その台帳の参照権限も求める。担当の従業員と部署は、変えるときに今日あることを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", opportunityInputSchema),
@@ -49,6 +60,10 @@ export const POST = factory.createHandlers(
         key: "counterparty",
         message: "customer_reference_forbidden",
       })
+    }
+    const people = command.stakeholders.map((stakeholder) => stakeholder.person_id)
+    if (people.length > 0) {
+      requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
     const context = withRevisionAccess(c, actor)
     const repository = new OpportunityRepository(context)
@@ -67,6 +82,20 @@ export const POST = factory.createHandlers(
           role: "customer",
           date: actor.now.toISOString().slice(0, 10),
         })),
+      isOwnerActive:
+        command.owner_employee_id !== null &&
+        (await c.var.employees.allActiveOn(
+          [command.owner_employee_id],
+          c.var.businessDateOf(actor.now.toISOString()),
+        )),
+      isOrganizationUnitActive:
+        command.organization_unit_id !== null &&
+        (await new ReadOrganizationUnits(c).isActiveOn(
+          command.organization_unit_id,
+          c.var.businessDateOf(actor.now.toISOString()),
+        )),
+      areStakeholdersKnown:
+        people.length === 0 || (await new AreKnownPeople(context).execute({ ids: people })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
