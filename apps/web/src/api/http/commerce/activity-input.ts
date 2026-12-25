@@ -1,3 +1,4 @@
+import { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
 import { activityReferenceSchema } from "@/api/http/commerce/activity-reference.schema"
 import { z } from "zod"
 
@@ -23,22 +24,6 @@ export const activityInputSchema = z
     notes: z.string(),
   })
   .refine(
-    (item) => item.outcome === null || (item.channel === "call" && item.status === "done"),
-    "provide an outcome only for a finished call",
-  )
-  .refine(
-    (item) =>
-      item.ends_at === null ||
-      (item.starts_at !== null && Date.parse(item.starts_at) <= Date.parse(item.ends_at)),
-    "end after the start",
-  )
-  .refine(
-    (item) => item.references.some((reference) => reference.type !== "employee"),
-    "refer to at least one record other than an employee",
-  )
-  .refine(
-    (item) =>
-      new Set(item.references.map((reference) => `${reference.type}:${reference.id}`)).size ===
-      item.references.length,
-    "refer to each record once",
+    ActivityChangeValue.isConsistent,
+    "inconsistent activity: give an outcome only for a done call, end after the start, and refer to each record once and to at least one other than an employee",
   )

@@ -47,27 +47,10 @@ const schema = z
     ),
     notes: z.string(),
   })
-  .refine(
-    (item) => item.outcome === null || (item.channel === "call" && item.status === "done"),
-    "provide an outcome only for a finished call",
-  )
-  .refine(
-    (item) => item.ends_at === null || (item.starts_at !== null && item.starts_at <= item.ends_at),
-    "end after the start",
-  )
-  .refine(
-    (item) => item.references.some((reference) => reference.type !== "employee"),
-    "refer to at least one record other than an employee",
-  )
-  .refine(
-    (item) =>
-      new Set(item.references.map((reference) => `${reference.type}:${reference.id}`)).size ===
-      item.references.length,
-    "refer to each record once",
-  )
+  .refine((activity) => ActivityChangeValue.isConsistent(activity), "inconsistent activity")
 
 /**
- * 利用者が送る活動の全ての項目。相手か用件を必ず一つ以上指し、同席した社員だけの活動は受け付けない。結果は、済みの
+ * 利用者が送る活動の全ての項目。相手か用件を必ず一つ以上指し、同席した従業員だけの活動は受け付けない。結果は、済みの
  * 電話だけが持つ。
  */
 export class ActivityChangeValue {
@@ -112,5 +95,24 @@ export class ActivityChangeValue {
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: ActivityChangeValue) {
     return sameJson(this, other)
+  }
+
+  /** 結果は済みの電話だけが持ち、終わりは開始の後にあり、従業員のほかに一つ以上を、同じ記録は一度だけ指すか。 */
+  static isConsistent(
+    this: void,
+    activity: Pick<
+      Props,
+      "channel" | "status" | "outcome" | "starts_at" | "ends_at" | "references"
+    >,
+  ) {
+    return (
+      (activity.outcome === null || (activity.channel === "call" && activity.status === "done")) &&
+      (activity.ends_at === null ||
+        (activity.starts_at !== null &&
+          Date.parse(activity.starts_at) <= Date.parse(activity.ends_at))) &&
+      activity.references.some((reference) => reference.type !== "employee") &&
+      new Set(activity.references.map((reference) => `${reference.type}:${reference.id}`)).size ===
+        activity.references.length
+    )
   }
 }
