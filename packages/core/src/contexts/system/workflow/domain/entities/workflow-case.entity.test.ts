@@ -58,6 +58,7 @@ async function proposed(
   return WorkflowCaseEntity.propose({
     id: new SystemCaseIdValue({ value: testLiteralId("case") }).value,
     proposal,
+    subject: { context: "records", kind: "entry", id: "entry", version: "1" },
     firstTask: task("review", ["a", "b"]),
     ...props,
   })
@@ -100,12 +101,12 @@ const grant = (operationKey: string, grantedTo = "creator") =>
   )
 
 describe("WorkflowCaseEntity", () => {
-  test("案件は提案の版と最初の段階を持って始まり、対象を省くと提案そのものを指す", async () => {
+  test("案件は提案の版、渡した対象、最初の段階を持って始まる", async () => {
     const workflowCase = ok(await proposed())
     expect(workflowCase).toMatchObject({
       status: "pending",
       stored: null,
-      subject: { context: "system", kind: "proposal", id: testLiteralId("series"), version: "1" },
+      subject: { context: "records", kind: "entry", id: "entry", version: "1" },
     })
     expect(workflowCase.pendingTask?.key).toBe("review")
     expect(workflowCase.changes.map((change) => change.kind)).toEqual(["proposed", "task_opened"])

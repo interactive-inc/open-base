@@ -842,7 +842,6 @@ export const operationRiskCatalog = {
     feature: "roles-and-permissions",
     level: "critical",
   },
-  "GET /system/proposals/:number/versions/:version": { feature: "approvals", level: "medium" },
   "GET /system/roles": { feature: "roles-and-permissions", level: "medium" },
   "POST /system/roles": { feature: "roles-and-permissions", level: "critical" },
   "GET /system/roles/:roleId": { feature: "roles-and-permissions", level: "medium" },

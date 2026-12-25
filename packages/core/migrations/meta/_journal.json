@@ -883,6 +883,20 @@
       "when": 1700000125000,
       "tag": "0126_record_files",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "6",
+      "when": 1700000126000,
+      "tag": "0127_application_case_subject",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "6",
+      "when": 1700000127000,
+      "tag": "0128_remove_proposal_history_permissions",
+      "breakpoints": true
     }
   ]
 }

@@ -75,10 +75,4 @@ export const recordCases: ReadonlyArray<ToolCase> = [
     method: "POST",
     path: "/company/personal-data-erasure-requests/12/execute",
   },
-  {
-    tool: "proposal_versions_show",
-    args: { number: 3, version: 2 },
-    method: "GET",
-    path: "/system/proposals/3/versions/2",
-  },
 ]

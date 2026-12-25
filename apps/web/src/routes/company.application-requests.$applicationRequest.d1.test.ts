@@ -513,6 +513,54 @@ test("差し戻した後に手続きを直しても、直した後の判断者�
   expect(await f.decide(2, "approve")).toMatchObject({ status: "approved" })
 })
 
+test("出し直す前の版は、申請者、判断した人、全ての申請を読む人だけが、版を指定して読める", async () => {
+  const f = await setupReassigned()
+  await f.decide(1, "reject")
+  const steps = [
+    { key: "review", name: "Review", approvers: [{ type: "employee", employee_code: "R3" }] },
+  ]
+  await f.as(
+    3,
+    "company/application-templates/health_review/workflow",
+    { version: 1, expected_revision: 1, steps },
+    "PUT",
+  )
+  await f.as(0, `${f.path}/resubmit`, { payload: { ...terms, health_terms: "revised" } })
+  await f.env.DB.prepare(
+    `UPDATE system_role_bindings SET revoked_at = created_at + 1
+     WHERE account_id = (SELECT created_by_account_id FROM system_cases LIMIT 1)`,
+  ).run()
+
+  for (const index of [0, 1, 3]) {
+    const previous = await f.as(index, `${f.path}?version=1`)
+    expect(await previous.json()).toMatchObject({
+      id: f.id,
+      payload: terms,
+      status: "pending",
+      current_step: "returned:review",
+      can_decide: false,
+      decision_target: { proposal_version: 1 },
+      workflow: { returned: true, approvals: [{ action: "return" }] },
+    })
+  }
+  // 出し直した版で判断する人でも、判断していない前の版は読めない。
+  expect((await f.as(2, `${f.path}?version=1`)).status).toBe(403)
+  expect(await (await f.as(2, f.path)).json()).toMatchObject({
+    payload: { health_terms: "revised" },
+    can_decide: true,
+    decision_target: { proposal_version: 2 },
+  })
+  expect((await f.as(0, `${f.path}?version=3`)).status).toBe(404)
+  expect((await f.as(0, `${f.path}?version=0`)).status).toBe(400)
+
+  await f.as(0, f.path, undefined, "DELETE")
+  expect((await f.as(0, f.path)).status).toBe(404)
+  expect(await (await f.as(0, `${f.path}?version=2`)).json()).toMatchObject({
+    status: "withdrawn",
+    can_decide: false,
+  })
+})
+
 type Fixture = Awaited<ReturnType<typeof employedApiFixture>>["fixture"]
 
 /** 入口の実行し直しを通さずに、操作だけを呼ぶ実行環境。 */

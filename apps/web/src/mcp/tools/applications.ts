@@ -65,11 +65,15 @@ export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_requests_show",
     description:
-      "Get an application request by number, including its payload and approval history.",
+      "Get an application request by number, including its payload and approval history. Pass version to read what was submitted before a resubmission; decision_target.proposal_version is the version you are reading.",
     annotations: toolAnnotations.readOnly,
-    input: { application_id: applicationId },
-    request: ({ application_id }) => ({
+    input: {
+      application_id: applicationId,
+      version: positiveIntText.optional().describe("Earlier version; the latest when omitted"),
+    },
+    request: ({ application_id, version }) => ({
       path: `/company/application-requests/${segment(application_id)}`,
+      query: { version },
     }),
   })
   registerApiTool(server, {

@@ -31,7 +31,7 @@ const zAppApplicationWorkflowProgress = z.object({
       key: z.string(),
       name: z.string(),
       rejection_behavior: z.enum(["reject", "return"]),
-      status: z.enum(["waiting", "pending", "approved", "rejected", "returned"]),
+      status: z.enum(["waiting", "pending", "approved", "rejected", "returned", "cancelled"]),
     }),
   ),
   approvals: z.array(zAppApplicationWorkflowApproval),
@@ -59,7 +59,8 @@ export const zAppApplication = z.object({
     .nullable()
     .default(null),
   target_department: z.object({ code: z.string(), name: z.string() }).nullable().default(null),
-  status: z.enum(["pending", "approved", "rejected"]),
+  /** 取り下げた申請は、版を指定して前の版を読むときだけ返る。 */
+  status: z.enum(["pending", "approved", "rejected", "withdrawn"]),
   current_step: z.string().nullable(),
   payload: z.unknown(),
   created_at: z.string(),

@@ -38,7 +38,6 @@ const actions = Object.freeze({
   systemPasswordCredentialReset: "system.password_credential.reset",
   systemPrincipalCreated: "system.principal.created",
   systemPrincipalRenamed: "system.principal.renamed",
-  systemProposalHistoryRead: "system.proposal.history.read",
   systemRecordDisclosed: "system.record.disclosed",
   systemRecordDisclosurePolicyPublished: "system.record.disclosure_policy.published",
   systemRecordDossierExported: "system.record.dossier.exported",

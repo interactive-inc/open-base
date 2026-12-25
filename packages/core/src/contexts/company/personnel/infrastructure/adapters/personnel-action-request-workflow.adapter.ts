@@ -58,12 +58,7 @@ export class PersonnelActionRequestWorkflowAdapter {
       procedureKey: PersonnelActionRequestWorkflowAdapter.procedureKey,
       completionOperationKey: PersonnelActionRequestWorkflowAdapter.operationKey,
       body: props.body,
-      subject: {
-        context: "company",
-        kind: "personnel-action-request",
-        id: props.request.id,
-        version: "1",
-      },
+      subject: null,
       seriesId: props.request.systemProposalSeriesId,
       previousCaseId: null,
       applicant: {

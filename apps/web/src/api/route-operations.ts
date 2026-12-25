@@ -455,7 +455,6 @@ export const routeOperations = {
   "GET /system/principals/:principalId/machine-credentials": "permission",
   "POST /system/principals/:principalId/machine-credentials": "permission",
   "DELETE /system/principals/:principalId/machine-credentials/:credentialId": "permission",
-  "GET /system/proposals/:number/versions/:version": "service",
   "GET /system/roles": "permission",
   "POST /system/roles": "permission",
   "GET /system/roles/:roleId": "permission",

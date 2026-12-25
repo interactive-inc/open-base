@@ -1,5 +1,6 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { UndecidableWorkflowStepError } from "@open-base/core/company/procedure/domain/errors"
+import { ApplicationSubjectValue } from "@open-base/core/company/procedure/domain/values/application-subject.value"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import type { ProcedureAuthoritySubject } from "@open-base/core/company/procedure/domain/values/procedure-authority-subject.value"
 import { ReadProcedureParticipantsAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/read-procedure-participants.adapter"
@@ -27,7 +28,7 @@ type Props = Readonly<{
   /** 呼ぶ業務が承認の後に行う操作。普通の申請では null。違う操作の手続きは断る。 */
   completionOperationKey: string | null
   body: unknown
-  /** 案件の対象。業務の側の記録と、その版を指す。null なら提案そのものを対象にする。 */
+  /** 業務が自分の記録を案件の対象にするとき、その記録と版を渡す。null なら申請の案件になる。 */
   subject: Readonly<{ context: string; kind: string; id: string; version: string }> | null
   /** 新しい申請の系列。再送を見分けるときに渡し、null なら採番する。 */
   seriesId: string | null
@@ -123,8 +124,10 @@ export class PrepareProcedureStart {
       return new UnexpectedError("failed to load the previous System case", { cause: previous })
     }
 
+    const seriesId = previous?.proposal.seriesId ?? props.seriesId ?? this.c.var.uuid()
+
     const started = await new PrepareWorkflowStart(this.c).execute({
-      seriesId: props.seriesId ?? undefined,
+      seriesId,
       previous,
       procedureKey: procedure.key,
       procedureRevision: procedure.revision,
@@ -132,7 +135,12 @@ export class PrepareProcedureStart {
       createdByAccountId: props.applicant.accountId,
       createdAt: props.startedAt,
       firstTask: first.task,
-      subject: props.subject ?? undefined,
+      subject:
+        props.subject ??
+        new ApplicationSubjectValue({
+          seriesId,
+          version: (previous?.proposal.version ?? 0) + 1,
+        }),
     })
 
     // 候補が多すぎるなどで最初の段階を開けない。手続きを直せば出せる。

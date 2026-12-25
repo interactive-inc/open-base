@@ -79,23 +79,16 @@ export class WorkflowCaseEntity {
     Object.freeze(this)
   }
 
-  /** 提案の版を出し、最初の段階を開く。`subject` を省くと、提案そのものを対象にする。 */
+  /** 提案の版を出し、最初の段階を開く。 */
   static propose(
     props: Readonly<{
       id: Props["id"]
       proposal: ProposalEntity
-      subject?: Props["subject"]
+      subject: Props["subject"]
       firstTask: ResolvedDecisionTask
     }>,
   ): WorkflowCaseEntity | InvalidSystemWorkflowError {
-    const subject = subjectSchema.safeParse(
-      props.subject ?? {
-        context: "system",
-        kind: "proposal",
-        id: props.proposal.seriesId,
-        version: String(props.proposal.version),
-      },
-    )
+    const subject = subjectSchema.safeParse(props.subject)
 
     if (!subject.success) {
       return new InvalidSystemWorkflowError("invalid_shape", subject.error)

@@ -38,10 +38,15 @@ export const applicationCases: ReadonlyArray<ToolCase> = [
   },
   {
     tool: "application_requests_show",
-    args: { application_id: "12" },
-    rejectedArgs: [{ application_id: "../admin" }, { application_id: "0x10" }],
+    args: { application_id: "12", version: "2" },
+    rejectedArgs: [
+      { application_id: "../admin" },
+      { application_id: "0x10" },
+      { application_id: "12", version: "0" },
+    ],
     method: "GET",
     path: "/company/application-requests/12",
+    query: { version: "2" },
   },
   {
     tool: "application_requests_admin_list",

@@ -24,7 +24,7 @@ export class ReviewReadAuthorityAdapter {
     }
 
     const query = new SystemProposals(this.c).withVisibility({
-      visibleSubjectContexts: ["performance-review"],
+      visibleSubject: { context: "performance-review", kind: "review-sheet" },
     })
 
     const proposal = await query.findByNumber(sheet.approval.number)

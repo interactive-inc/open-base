@@ -310,53 +310,52 @@ import * as route305 from "@/routes/system.principals"
 import * as route304 from "@/routes/system.principals.$principalId"
 import * as route303 from "@/routes/system.principals.$principalId.machine-credentials"
 import * as route302 from "@/routes/system.principals.$principalId.machine-credentials.$credentialId"
-import * as route306 from "@/routes/system.proposals.$number.versions.$version"
-import * as route308 from "@/routes/system.roles"
-import * as route307 from "@/routes/system.roles.$roleId"
-import * as route309 from "@/routes/system.step-up-grants"
-import * as route311 from "@/routes/talent.development"
-import * as route310 from "@/routes/talent.development.$development"
-import * as route313 from "@/routes/talent.meetings"
-import * as route312 from "@/routes/talent.meetings.$meeting"
-import * as route315 from "@/routes/talent.recognition"
-import * as route314 from "@/routes/talent.recognition.$recognition"
-import * as route316 from "@/routes/talent.recruitments.applications"
-import * as route317 from "@/routes/talent.recruitments.erasures"
-import * as route318 from "@/routes/talent.recruitments.postings"
-import * as route320 from "@/routes/talent.responses"
-import * as route319 from "@/routes/talent.responses.$response"
-import * as route322 from "@/routes/talent.reviews.cycles"
-import * as route321 from "@/routes/talent.reviews.cycles.$cycle"
-import * as route326 from "@/routes/talent.reviews.sheets"
-import * as route325 from "@/routes/talent.reviews.sheets.$sheet"
-import * as route323 from "@/routes/talent.reviews.sheets.$sheet.commands"
-import * as route324 from "@/routes/talent.reviews.sheets.$sheet.history"
-import * as route328 from "@/routes/talent.surveys"
-import * as route327 from "@/routes/talent.surveys.$survey"
-import * as route331 from "@/routes/work.plans.phases"
-import * as route330 from "@/routes/work.plans.phases.$phase"
-import * as route329 from "@/routes/work.plans.phases.$phase.impact"
-import * as route333 from "@/routes/work.plans.reports"
-import * as route332 from "@/routes/work.plans.reports.$report"
-import * as route335 from "@/routes/work.projects"
-import * as route334 from "@/routes/work.projects.$record"
-import * as route338 from "@/routes/work.routines.definitions"
-import * as route337 from "@/routes/work.routines.definitions.$slug"
-import * as route336 from "@/routes/work.routines.definitions.$slug.replacement"
-import * as route340 from "@/routes/work.routines.runs"
-import * as route339 from "@/routes/work.routines.runs.$run"
-import * as route352 from "@/routes/work.tasks"
-import * as route351 from "@/routes/work.tasks.$task"
-import * as route341 from "@/routes/work.tasks.$task.accept"
-import * as route342 from "@/routes/work.tasks.$task.approve"
-import * as route343 from "@/routes/work.tasks.$task.cancel"
-import * as route344 from "@/routes/work.tasks.$task.evidence.$attachmentId"
-import * as route347 from "@/routes/work.tasks.$task.handovers"
-import * as route345 from "@/routes/work.tasks.$task.handovers.accept"
-import * as route346 from "@/routes/work.tasks.$task.handovers.decline"
-import * as route348 from "@/routes/work.tasks.$task.history"
-import * as route349 from "@/routes/work.tasks.$task.results"
-import * as route350 from "@/routes/work.tasks.$task.return"
+import * as route307 from "@/routes/system.roles"
+import * as route306 from "@/routes/system.roles.$roleId"
+import * as route308 from "@/routes/system.step-up-grants"
+import * as route310 from "@/routes/talent.development"
+import * as route309 from "@/routes/talent.development.$development"
+import * as route312 from "@/routes/talent.meetings"
+import * as route311 from "@/routes/talent.meetings.$meeting"
+import * as route314 from "@/routes/talent.recognition"
+import * as route313 from "@/routes/talent.recognition.$recognition"
+import * as route315 from "@/routes/talent.recruitments.applications"
+import * as route316 from "@/routes/talent.recruitments.erasures"
+import * as route317 from "@/routes/talent.recruitments.postings"
+import * as route319 from "@/routes/talent.responses"
+import * as route318 from "@/routes/talent.responses.$response"
+import * as route321 from "@/routes/talent.reviews.cycles"
+import * as route320 from "@/routes/talent.reviews.cycles.$cycle"
+import * as route325 from "@/routes/talent.reviews.sheets"
+import * as route324 from "@/routes/talent.reviews.sheets.$sheet"
+import * as route322 from "@/routes/talent.reviews.sheets.$sheet.commands"
+import * as route323 from "@/routes/talent.reviews.sheets.$sheet.history"
+import * as route327 from "@/routes/talent.surveys"
+import * as route326 from "@/routes/talent.surveys.$survey"
+import * as route330 from "@/routes/work.plans.phases"
+import * as route329 from "@/routes/work.plans.phases.$phase"
+import * as route328 from "@/routes/work.plans.phases.$phase.impact"
+import * as route332 from "@/routes/work.plans.reports"
+import * as route331 from "@/routes/work.plans.reports.$report"
+import * as route334 from "@/routes/work.projects"
+import * as route333 from "@/routes/work.projects.$record"
+import * as route337 from "@/routes/work.routines.definitions"
+import * as route336 from "@/routes/work.routines.definitions.$slug"
+import * as route335 from "@/routes/work.routines.definitions.$slug.replacement"
+import * as route339 from "@/routes/work.routines.runs"
+import * as route338 from "@/routes/work.routines.runs.$run"
+import * as route351 from "@/routes/work.tasks"
+import * as route350 from "@/routes/work.tasks.$task"
+import * as route340 from "@/routes/work.tasks.$task.accept"
+import * as route341 from "@/routes/work.tasks.$task.approve"
+import * as route342 from "@/routes/work.tasks.$task.cancel"
+import * as route343 from "@/routes/work.tasks.$task.evidence.$attachmentId"
+import * as route346 from "@/routes/work.tasks.$task.handovers"
+import * as route344 from "@/routes/work.tasks.$task.handovers.accept"
+import * as route345 from "@/routes/work.tasks.$task.handovers.decline"
+import * as route347 from "@/routes/work.tasks.$task.history"
+import * as route348 from "@/routes/work.tasks.$task.results"
+import * as route349 from "@/routes/work.tasks.$task.return"
 
 const routePart0 = createRouteApp()
   .get("/accounting/billing-plans", ...route0.GET)
@@ -904,75 +903,74 @@ const routePart35 = createRouteApp()
   .get("/system/principals/:principalId/machine-credentials", ...route303.GET)
   .post("/system/principals/:principalId/machine-credentials", ...route303.POST)
   .delete("/system/principals/:principalId/machine-credentials/:credentialId", ...route302.DELETE)
-  .get("/system/proposals/:number/versions/:version", ...route306.GET)
-  .get("/system/roles", ...route308.GET)
-  .post("/system/roles", ...route308.POST)
-  .get("/system/roles/:roleId", ...route307.GET)
-  .patch("/system/roles/:roleId", ...route307.PATCH)
-  .delete("/system/roles/:roleId", ...route307.DELETE)
-  .post("/system/step-up-grants", ...route309.POST)
-  .get("/talent/development", ...route311.GET)
-  .post("/talent/development", ...route311.POST)
-  .delete("/talent/development/:development", ...route310.DELETE)
-  .get("/talent/meetings", ...route313.GET)
-  .post("/talent/meetings", ...route313.POST)
-  .delete("/talent/meetings/:meeting", ...route312.DELETE)
-  .get("/talent/recognition", ...route315.GET)
-  .post("/talent/recognition", ...route315.POST)
-  .delete("/talent/recognition/:recognition", ...route314.DELETE)
-  .get("/talent/recruitments/applications", ...route316.GET)
-  .post("/talent/recruitments/applications", ...route316.POST)
-  .get("/talent/recruitments/erasures", ...route317.GET)
-  .post("/talent/recruitments/erasures", ...route317.POST)
-  .get("/talent/recruitments/postings", ...route318.GET)
-  .post("/talent/recruitments/postings", ...route318.POST)
-  .get("/talent/responses", ...route320.GET)
-  .post("/talent/responses", ...route320.POST)
-  .delete("/talent/responses/:response", ...route319.DELETE)
-  .get("/talent/reviews/cycles", ...route322.GET)
-  .post("/talent/reviews/cycles", ...route322.POST)
-  .get("/talent/reviews/cycles/:cycle", ...route321.GET)
-  .get("/talent/reviews/sheets", ...route326.GET)
-  .post("/talent/reviews/sheets", ...route326.POST)
-  .get("/talent/reviews/sheets/:sheet", ...route325.GET)
-  .post("/talent/reviews/sheets/:sheet/commands", ...route323.POST)
-  .get("/talent/reviews/sheets/:sheet/history", ...route324.GET)
-  .get("/talent/surveys", ...route328.GET)
-  .post("/talent/surveys", ...route328.POST)
-  .delete("/talent/surveys/:survey", ...route327.DELETE)
-  .get("/work/plans/phases", ...route331.GET)
-  .post("/work/plans/phases", ...route331.POST)
-  .delete("/work/plans/phases/:phase", ...route330.DELETE)
-  .get("/work/plans/phases/:phase/impact", ...route329.GET)
+  .get("/system/roles", ...route307.GET)
+  .post("/system/roles", ...route307.POST)
+  .get("/system/roles/:roleId", ...route306.GET)
+  .patch("/system/roles/:roleId", ...route306.PATCH)
+  .delete("/system/roles/:roleId", ...route306.DELETE)
+  .post("/system/step-up-grants", ...route308.POST)
+  .get("/talent/development", ...route310.GET)
+  .post("/talent/development", ...route310.POST)
+  .delete("/talent/development/:development", ...route309.DELETE)
+  .get("/talent/meetings", ...route312.GET)
+  .post("/talent/meetings", ...route312.POST)
+  .delete("/talent/meetings/:meeting", ...route311.DELETE)
+  .get("/talent/recognition", ...route314.GET)
+  .post("/talent/recognition", ...route314.POST)
+  .delete("/talent/recognition/:recognition", ...route313.DELETE)
+  .get("/talent/recruitments/applications", ...route315.GET)
+  .post("/talent/recruitments/applications", ...route315.POST)
+  .get("/talent/recruitments/erasures", ...route316.GET)
+  .post("/talent/recruitments/erasures", ...route316.POST)
+  .get("/talent/recruitments/postings", ...route317.GET)
+  .post("/talent/recruitments/postings", ...route317.POST)
+  .get("/talent/responses", ...route319.GET)
+  .post("/talent/responses", ...route319.POST)
+  .delete("/talent/responses/:response", ...route318.DELETE)
+  .get("/talent/reviews/cycles", ...route321.GET)
+  .post("/talent/reviews/cycles", ...route321.POST)
+  .get("/talent/reviews/cycles/:cycle", ...route320.GET)
+  .get("/talent/reviews/sheets", ...route325.GET)
+  .post("/talent/reviews/sheets", ...route325.POST)
+  .get("/talent/reviews/sheets/:sheet", ...route324.GET)
+  .post("/talent/reviews/sheets/:sheet/commands", ...route322.POST)
+  .get("/talent/reviews/sheets/:sheet/history", ...route323.GET)
+  .get("/talent/surveys", ...route327.GET)
+  .post("/talent/surveys", ...route327.POST)
+  .delete("/talent/surveys/:survey", ...route326.DELETE)
+  .get("/work/plans/phases", ...route330.GET)
+  .post("/work/plans/phases", ...route330.POST)
+  .delete("/work/plans/phases/:phase", ...route329.DELETE)
+  .get("/work/plans/phases/:phase/impact", ...route328.GET)
+  .get("/work/plans/reports", ...route332.GET)
 
 const routePart36 = createRouteApp()
-  .get("/work/plans/reports", ...route333.GET)
-  .post("/work/plans/reports", ...route333.POST)
-  .delete("/work/plans/reports/:report", ...route332.DELETE)
-  .get("/work/projects", ...route335.GET)
-  .post("/work/projects", ...route335.POST)
-  .delete("/work/projects/:record", ...route334.DELETE)
-  .get("/work/routines/definitions", ...route338.GET)
-  .post("/work/routines/definitions", ...route338.POST)
-  .delete("/work/routines/definitions/:slug", ...route337.DELETE)
-  .post("/work/routines/definitions/:slug/replacement", ...route336.POST)
-  .get("/work/routines/runs", ...route340.GET)
-  .post("/work/routines/runs", ...route340.POST)
-  .delete("/work/routines/runs/:run", ...route339.DELETE)
-  .get("/work/tasks", ...route352.GET)
-  .post("/work/tasks", ...route352.POST)
-  .get("/work/tasks/:task", ...route351.GET)
-  .delete("/work/tasks/:task", ...route351.DELETE)
-  .post("/work/tasks/:task/accept", ...route341.POST)
-  .post("/work/tasks/:task/approve", ...route342.POST)
-  .post("/work/tasks/:task/cancel", ...route343.POST)
-  .get("/work/tasks/:task/evidence/:attachmentId", ...route344.GET)
-  .post("/work/tasks/:task/handovers", ...route347.POST)
-  .post("/work/tasks/:task/handovers/accept", ...route345.POST)
-  .post("/work/tasks/:task/handovers/decline", ...route346.POST)
-  .get("/work/tasks/:task/history", ...route348.GET)
-  .post("/work/tasks/:task/results", ...route349.POST)
-  .post("/work/tasks/:task/return", ...route350.POST)
+  .post("/work/plans/reports", ...route332.POST)
+  .delete("/work/plans/reports/:report", ...route331.DELETE)
+  .get("/work/projects", ...route334.GET)
+  .post("/work/projects", ...route334.POST)
+  .delete("/work/projects/:record", ...route333.DELETE)
+  .get("/work/routines/definitions", ...route337.GET)
+  .post("/work/routines/definitions", ...route337.POST)
+  .delete("/work/routines/definitions/:slug", ...route336.DELETE)
+  .post("/work/routines/definitions/:slug/replacement", ...route335.POST)
+  .get("/work/routines/runs", ...route339.GET)
+  .post("/work/routines/runs", ...route339.POST)
+  .delete("/work/routines/runs/:run", ...route338.DELETE)
+  .get("/work/tasks", ...route351.GET)
+  .post("/work/tasks", ...route351.POST)
+  .get("/work/tasks/:task", ...route350.GET)
+  .delete("/work/tasks/:task", ...route350.DELETE)
+  .post("/work/tasks/:task/accept", ...route340.POST)
+  .post("/work/tasks/:task/approve", ...route341.POST)
+  .post("/work/tasks/:task/cancel", ...route342.POST)
+  .get("/work/tasks/:task/evidence/:attachmentId", ...route343.GET)
+  .post("/work/tasks/:task/handovers", ...route346.POST)
+  .post("/work/tasks/:task/handovers/accept", ...route344.POST)
+  .post("/work/tasks/:task/handovers/decline", ...route345.POST)
+  .get("/work/tasks/:task/history", ...route347.GET)
+  .post("/work/tasks/:task/results", ...route348.POST)
+  .post("/work/tasks/:task/return", ...route349.POST)
 
 export const app = createAppBase()
   .route("/", routePart0)

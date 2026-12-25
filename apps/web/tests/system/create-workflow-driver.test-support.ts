@@ -1,3 +1,4 @@
+import { ApplicationSubjectValue } from "@open-base/core/company/procedure/domain/values/application-subject.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PrepareWorkflowCancellation } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-cancellation"
 import { PrepareWorkflowDecision } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-decision"
@@ -5,11 +6,15 @@ import { PrepareWorkflowStart } from "@open-base/core/system/workflow/interface/
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
 import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 
-type StartProps = Omit<Parameters<PrepareWorkflowStart["execute"]>[0], "previous">
+type StartProps = Omit<
+  Parameters<PrepareWorkflowStart["execute"]>[0],
+  "previous" | "seriesId" | "subject"
+> &
+  Partial<Pick<Parameters<PrepareWorkflowStart["execute"]>[0], "seriesId" | "subject">>
 
 type DecisionProps = Omit<Parameters<PrepareWorkflowDecision["execute"]>[0], "workflowCase">
 
-/** 業務の入口と同じ順に、案件を読み、文を作り、一つのバッチで保存する。 */
+/** 業務の入口と同じ順に、案件を読み、文を作り、一つのバッチで保存する。対象を省くと、会社の申請の案件にする。 */
 export function createWorkflowDriver(context: Context) {
   const find = async (caseId: string) => {
     const workflowCase = await new FindWorkflowCase(context).execute({ caseId })
@@ -23,9 +28,15 @@ export function createWorkflowDriver(context: Context) {
     props: StartProps &
       Readonly<{ previousCaseId?: string; guards?: ReadonlyArray<D1PreparedStatement> }>,
   ) => {
+    const previous = props.previousCaseId === undefined ? null : await find(props.previousCaseId)
+    const seriesId = previous?.proposal.seriesId ?? props.seriesId ?? crypto.randomUUID()
     const prepared = await new PrepareWorkflowStart(context).execute({
       ...props,
-      previous: props.previousCaseId === undefined ? null : await find(props.previousCaseId),
+      previous,
+      seriesId,
+      subject:
+        props.subject ??
+        new ApplicationSubjectValue({ seriesId, version: (previous?.proposal.version ?? 0) + 1 }),
     })
     if (prepared instanceof Error) {
       return prepared

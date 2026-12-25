@@ -10,8 +10,6 @@ export const SYSTEM_FEATURE_PERMISSION_KEYS = [
   "audit:export",
   "notification:send",
   "batch:view",
-  "system:procedure:read",
-  "system:procedure:read:all",
   "system:work:read",
   "system:work:create",
   "system:work:perform",
@@ -26,8 +24,6 @@ export const SystemFeaturePermission = Object.freeze({
   AUDIT_READ: PermissionValue.known("audit:read"),
   AUDIT_EXPORT: PermissionValue.known("audit:export"),
   NOTIFICATION_SEND: PermissionValue.known("notification:send"),
-  PROCEDURE_READ: PermissionValue.known("system:procedure:read"),
-  PROCEDURE_READ_ALL: PermissionValue.known("system:procedure:read:all"),
   WORK_READ: PermissionValue.known("system:work:read"),
   WORK_CREATE: PermissionValue.known("system:work:create"),
   WORK_PERFORM: PermissionValue.known("system:work:perform"),
@@ -49,18 +45,6 @@ type PermissionEntry = {
  * System権限は機能ゲートで止められないので featureKey は常に null にする。
  */
 export const SYSTEM_FEATURE_PERMISSION_ENTRIES = [
-  {
-    key: "system:procedure:read",
-    category: "procedure",
-    featureKey: null,
-    description: "自分が申請・判断した提案の履歴を閲覧する",
-  },
-  {
-    key: "system:procedure:read:all",
-    category: "procedure",
-    featureKey: null,
-    description: "提案履歴の閲覧範囲を全件へ広げる",
-  },
   {
     key: "account:manage",
     category: "iam",

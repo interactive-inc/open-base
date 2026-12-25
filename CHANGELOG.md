@@ -4,6 +4,13 @@
 
 ## 未リリース
 
+- 互換性のない変更。申請の前の版を、提案の履歴の道でなく、申請の詳細で読むようにした。更新の前に、名前が `application_case_subject` と `remove_proposal_history_permissions` で終わるmigrationを当てる。
+  - `GET /api/company/application-requests/:applicationRequest` とMCPの `application_requests_show` が、`version` で前の版を返す。読めるのは、その版を出した人、その版で判断した人、`application:read:all` を持つ人だけ。取り下げた申請は、版を指定したときだけ `status` が `withdrawn` で返る。
+  - 人事変更と個人データの消去の申請も、同じ決まりで前の版を読める。これまでは、人事変更だけ前の版を読めなかった。
+  - `GET /api/system/proposals/:number/versions/:version`、MCPの `proposal_versions_show`、権限の `system:procedure:read` と `system:procedure:read:all` を無くした。二つの権限だけで前の版を読んでいた人には、`application:read:all` を付ける。migrationは、ロールに付いた二つの権限の行を消す。
+  - 申請の案件の対象を、申請の系列と版を指す一つの形にそろえた。migrationは、人事変更と普通の申請の案件の対象だけを、判断を待つものも終わったものも書き直し、要約値、状態、時刻は変えない。
+  - migrationを当ててから新しい版を配備するまでに、前の版が受け付けた申請は、前の形の対象になり、新しい版では見つからない。その間は申請を止めるか、配備の後に、名前が `application_case_subject` で終わるmigrationのSQLをもう一度流す。何度流しても結果は同じ。
+  - Coreを直接呼ぶ利用側は、`PrepareWorkflowStart` に `seriesId` と `subject` を必ず渡す。`SystemProposals` の `visibleSubjectContexts` は、対象の種類まで指す `visibleSubject` に替わった。
 - 互換性のない変更。会社の手続きで申請を出すときと判断するときの確かめを一つにし、申請、人事変更、評価が同じ物を使うようにした。migrationは無い。
   - 休職している人の承認を、人事変更の発令でも数える。これまでは、承認を済ませた後の発令が403になった。休職している評価者から判断を任された人も、評価票を読んで判断できる。
   - 差し戻された申請を、手続きを公開し直した後でも出し直せる。段階と判断者は、手続きの今の版で決め直す。これまでは500になった。

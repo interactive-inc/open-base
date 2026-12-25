@@ -1,14 +1,8 @@
+import { ApplicationSubjectValue } from "@open-base/core/company/procedure/domain/values/application-subject.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
-import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 
+/** 会社の申請の案件だけを読む。評価など、ほかの業務の案件は番号を知っていても見つからない。 */
 export function systemProposalQuery(c: Context) {
-  return new SystemProposals(c).withVisibility({
-    visibleCompletionOperationKeys: [
-      null,
-      "company.personnel-action.apply",
-      "system.record.preserve",
-      AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY,
-    ],
-  })
+  return new SystemProposals(c).withVisibility({ visibleSubject: ApplicationSubjectValue.TYPE })
 }

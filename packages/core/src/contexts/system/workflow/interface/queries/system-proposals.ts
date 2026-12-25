@@ -76,6 +76,7 @@ type ProposalRow = Readonly<{
   created_at: number
   case_id: string
   subject_context: string
+  subject_kind: string
   status: SystemProposalView["status"]
   updated_at: number
   current_task_key: string | null
@@ -120,6 +121,7 @@ const proposalSelect = sql`SELECT
   proposal.created_at,
   workflow_case.id AS case_id,
   workflow_case.subject_context,
+  workflow_case.subject_kind,
   workflow_case.status,
   workflow_case.updated_at,
   current_task.task_key AS current_task_key,
@@ -154,7 +156,7 @@ LEFT JOIN system_decision_tasks AS current_task
   ON current_task.case_id = workflow_case.id AND current_task.outcome IS NULL`
 type OperationOptions = Readonly<{
   visibleCompletionOperationKeys?: ReadonlyArray<string | null>
-  visibleSubjectContexts?: ReadonlyArray<string>
+  visibleSubject?: Readonly<{ context: string; kind: string }>
 }>
 
 /** Systemの判断正本だけを読み、Company表示や業務意味を組み立てないquery adapter。 */
@@ -198,25 +200,7 @@ export class SystemProposals {
            AND proposal.created_by_account_id = ${input.creatorAccountId}`,
       ).first<ProposalRow>()
 
-      if (row === null) {
-        return null
-      }
-
-      if (
-        options.visibleSubjectContexts !== undefined &&
-        !options.visibleSubjectContexts.includes(row.subject_context)
-      ) {
-        return null
-      }
-
-      if (
-        options.visibleCompletionOperationKeys !== undefined &&
-        !options.visibleCompletionOperationKeys.includes(row.completion_operation_key)
-      ) {
-        return null
-      }
-
-      return this.restoreProposal(row)
+      return row === null || !this.isVisible(options, row) ? null : this.restoreProposal(row)
     } catch (cause) {
       return cause instanceof Error
         ? cause
@@ -249,13 +233,7 @@ export class SystemProposals {
            ))`,
       ).first<ProposalRow>()
 
-      return row === null ||
-        (options.visibleSubjectContexts !== undefined &&
-          !options.visibleSubjectContexts.includes(row.subject_context)) ||
-        (options.visibleCompletionOperationKeys !== undefined &&
-          !options.visibleCompletionOperationKeys.includes(row.completion_operation_key))
-        ? null
-        : this.restoreProposal(row)
+      return row === null || !this.isVisible(options, row) ? null : this.restoreProposal(row)
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to load system proposal", { cause })
     }
@@ -274,13 +252,11 @@ export class SystemProposals {
          )`,
       ]
 
-      if (options.visibleSubjectContexts !== undefined) {
-        if (options.visibleSubjectContexts.length === 0) {
-          return { proposals: [], total: 0 }
-        }
-
+      if (options.visibleSubject !== undefined) {
+        // `+` を付けないと、対象の索引から全ての案件を読み、人や状態で絞る索引が使われない。
         conditions.push(
-          sql`workflow_case.subject_context IN (SELECT value FROM json_each(${JSON.stringify(options.visibleSubjectContexts)}))`,
+          sql`+workflow_case.subject_context = ${options.visibleSubject.context}`,
+          sql`+workflow_case.subject_kind = ${options.visibleSubject.kind}`,
         )
       }
 
@@ -554,6 +530,16 @@ export class SystemProposals {
         ? cause
         : new Error("failed to list System task candidates", { cause })
     }
+  }
+
+  private isVisible(options: OperationOptions, row: ProposalRow): boolean {
+    return (
+      (options.visibleSubject === undefined ||
+        (options.visibleSubject.context === row.subject_context &&
+          options.visibleSubject.kind === row.subject_kind)) &&
+      (options.visibleCompletionOperationKeys === undefined ||
+        options.visibleCompletionOperationKeys.includes(row.completion_operation_key))
+    )
   }
 
   private restoreProposal(row: ProposalRow): SystemProposalView | Error {

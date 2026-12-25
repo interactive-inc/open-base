@@ -63,7 +63,7 @@ async function permissions(fixture: Fixture, index: number, keys: ReadonlyArray<
     .run()
 }
 
-test("評価権限を失った過去の判断者へ共通履歴APIからも評価を開示しない", async () => {
+test("評価権限を失った過去の判断者へ、申請の番号としても評価を開示しない", async () => {
   const fixture = await reviewHttpFixture()
   const submitted = await fixture.change(0, {
     operation: "submit_goals",
@@ -77,23 +77,23 @@ test("評価権限を失った過去の判断者へ共通履歴APIからも評�
     expected_revision: 2,
     reason: "確認",
   })
-  await permissions(fixture, 1, ["system:procedure:read"])
+  await permissions(fixture, 1, ["application:read:all"])
   expect((await fixture.call(1, `/talent/reviews/sheets/${fixture.sheet.id}`)).status).toBe(403)
   expect(
-    (await fixture.call(1, `/system/proposals/${submitted.approval!.number}/versions/1`)).status,
+    (await fixture.call(1, `/company/application-requests/${submitted.approval!.number}`)).status,
   ).toBe(404)
 })
 
-test("共通の全件閲覧権限でも無関係な評価と無効化した業務の内容は開示しない", async () => {
+test("全ての申請を読む権限でも、無関係な評価と無効化した業務の内容は開示しない", async () => {
   const fixture = await reviewHttpFixture()
   const submitted = await fixture.change(0, {
     operation: "submit_goals",
     expected_revision: 1,
     reason: "提出",
   })
-  await permissions(fixture, 3, ["system:procedure:read", "system:procedure:read:all"])
+  await permissions(fixture, 3, ["application:read:all"])
   expect((await fixture.call(3, `/talent/reviews/sheets/${fixture.sheet.id}`)).status).toBe(403)
-  const path = `/system/proposals/${submitted.approval!.number}/versions/1`
+  const path = `/company/application-requests/${submitted.approval!.number}?version=1`
   expect((await fixture.call(3, path)).status).toBe(404)
   expect((await fixture.call(3, path, undefined, { DISABLED_DEFAULT_APPS: "review" })).status).toBe(
     404,

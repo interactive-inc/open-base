@@ -6,7 +6,7 @@ import { segment } from "@/mcp/lib/segment"
 import { positiveIntText } from "@/lib/positive-int-text"
 import { intentNote } from "@/mcp/lib/intent-note"
 
-/** 個人情報の消去の申請と実行、案件の版の閲覧を扱う。 */
+/** 個人情報の消去の申請と実行を扱う。 */
 export function registerRecordTools(server: McpServer) {
   registerApiTool(server, {
     name: "personal_data_erasure_requests_create",
@@ -38,19 +38,6 @@ export function registerRecordTools(server: McpServer) {
     request: ({ application_id }) => ({
       path: `/company/personal-data-erasure-requests/${segment(application_id)}/execute`,
       method: "POST",
-    }),
-  })
-  registerApiTool(server, {
-    name: "proposal_versions_show",
-    description:
-      "Read one version of a System case proposal. Cases of other contexts are disclosed by their owners.",
-    annotations: toolAnnotations.readOnly,
-    input: {
-      number: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-      version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    },
-    request: ({ number, version }) => ({
-      path: `/system/proposals/${segment(number)}/versions/${segment(version)}`,
     }),
   })
 }

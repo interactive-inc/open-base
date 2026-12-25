@@ -6,8 +6,8 @@ import { SystemCaseIdValue } from "@open-base/core/system/workflow/domain/values
 import { WorkflowCaseRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow-case.repository"
 
 type Props = Readonly<{
-  /** 新しい系列の識別子。再送を見分けるときに渡し、省くと採番する。前の案件を渡したときは使わない。 */
-  seriesId?: string
+  /** 提案の系列。前の案件を渡したときは、その案件の系列になる。 */
+  seriesId: string
   /** 出し直す前の版の案件。新しく出すときは null。 */
   previous: WorkflowCaseEntity | null
   procedureKey: string
@@ -16,8 +16,8 @@ type Props = Readonly<{
   createdByAccountId: string
   createdAt: Date
   firstTask: ResolvedDecisionTask
-  /** 業務の側の対象。省くと、提案そのものを対象にする。 */
-  subject?: WorkflowCaseEntity["subject"]
+  /** 案件の対象。案件を扱う業務が、自分の記録とその版を渡す。 */
+  subject: WorkflowCaseEntity["subject"]
 }>
 
 /**
@@ -42,7 +42,7 @@ export class PrepareWorkflowStart {
 
     const proposal = await ProposalEntity.create({
       id: this.c.var.uuid(),
-      seriesId: superseded?.proposal.seriesId ?? props.seriesId ?? this.c.var.uuid(),
+      seriesId: superseded?.proposal.seriesId ?? props.seriesId,
       version: (superseded?.proposal.version ?? 0) + 1,
       procedureKey: props.procedureKey,
       procedureRevision: props.procedureRevision,

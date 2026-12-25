@@ -222,14 +222,11 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
     await f.database
       .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'review:read'")
       .run()
-    for (const permission of ["system:procedure:read", "system:procedure:read:all"]) {
-      await f.database
-        .prepare(
-          "INSERT INTO system_iam_role_permissions (role_id, permission_key) SELECT id, ? FROM system_iam_roles WHERE key = 'custom:review-test'",
-        )
-        .bind(permission)
-        .run()
-    }
+    await f.database
+      .prepare(
+        "INSERT INTO system_iam_role_permissions (role_id, permission_key) SELECT id, 'application:read:all' FROM system_iam_roles WHERE key = 'custom:review-test'",
+      )
+      .run()
     for (const name of ["review_sheets_show", "review_sheets_history"]) {
       expect((await first.callTool({ name, arguments: { sheet_id: sheetId } })).isError).toBe(true)
     }
@@ -239,7 +236,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
       (
         await first.callTool({
           name: "foundation_request",
-          arguments: { path: `/system/proposals/${approval.number}/versions/1` },
+          arguments: { path: `/company/application-requests/${approval.number}` },
         })
       ).isError,
     ).toBe(true)
