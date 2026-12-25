@@ -107,18 +107,16 @@ export class TargetEntity {
   opportunityAssignee(
     organizationUnits: ReadonlyArray<Readonly<{ id: string; parentId: string | null }>>,
   ) {
-    const scope = this.version.scope
-
-    if (scope.kind === "company") {
+    if (this.version.scope.kind === "company") {
       return null
     }
 
-    if (scope.kind === "employee") {
-      return { employeeId: scope.employee_id }
+    if (this.version.scope.kind === "employee") {
+      return { employeeId: this.version.scope.employee_id }
     }
 
     const children = groupBy(organizationUnits, (unit) => unit.parentId)
-    const ids = new Set([scope.organization_id])
+    const ids = new Set([this.version.scope.organization_id])
 
     // 足した部署も続けてたどるので、何段下でも一巡で集まる。
     for (const id of ids) {
