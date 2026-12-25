@@ -68,9 +68,7 @@ export function createToolServer(
       "attachments_upload",
       "Upload a local file (receipt, certificate) and get an attachment_id to submit with a record. The file is read from the machine running this MCP server.",
       {
-        file_path: z
-          .string()
-          .describe("Absolute path to a local file (.pdf, .jpg, .jpeg, .png, .heic)"),
+        file_path: z.string().describe("Absolute path to a local file of any type"),
       },
       async (args) => {
         const attachmentId = await uploadAttachment(args.file_path)

@@ -3,6 +3,8 @@ import { expect, test } from "vitest"
 import { createSystemExternalAccessToken } from "@tests/system/create-system-external-access-token.test-support"
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
+import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
+import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
 import { gateway } from "./gateway"
 import type { Environment } from "./environment"
 
@@ -12,7 +14,8 @@ const resource = origin + "/connector"
 const audience = origin + "/api"
 const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} }
 
-test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効を区別する", async () => {
+/** 外部のIDと結び付いたAccountと、その外部IDの資格を宛先ごとに発行する関数。 */
+async function externalAccount() {
   const DB = await createLocalD1Database()
   const key = await createSystemIdentityTestKey()
   const id = crypto.randomUUID()
@@ -47,6 +50,11 @@ test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効�
       audience: aud,
       claims: { email: "you@example.com", email_verified: true, name: "Example" },
     })
+  return { DB, id, env, issue }
+}
+
+test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効を区別する", async () => {
+  const { DB, id, env, issue } = await externalAccount()
   const normal = await issue(audience),
     special = await issue(resource),
     mixed = await issue([resource, audience])
@@ -129,6 +137,46 @@ test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効�
     .run()
   expect((await call("/mcp", normal)).status).toBe(401)
   expect((await call("/connector", special)).status).toBe(401)
+}, 30000)
+
+test("預けたHTMLは、入口を通っても保存だけができる見出しで返し、ほかの応答は保存させない", async () => {
+  const account = await externalAccount()
+  const env: Environment = {
+    ...account.env,
+    ATTACHMENTS: new SystemAttachmentTestBucket() as unknown as R2Bucket,
+    ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+    ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
+  }
+  const authorization = "Bearer " + (await account.issue(audience))
+  const form = new FormData()
+  form.set("file", new File(["<script>alert(1)</script>"], "page.html", { type: "text/html" }))
+  const uploaded = await gateway.fetch(
+    new Request(origin + "/api/system/attachments", {
+      method: "POST",
+      headers: { authorization, origin },
+      body: form,
+    }),
+    env,
+    ctx,
+  )
+  expect(uploaded.status).toBe(201)
+  expect(uploaded.headers.get("cache-control")).toBe("no-store")
+  const { id } = (await uploaded.json()) as { id: string }
+  const response = await gateway.fetch(
+    new Request(origin + "/api/system/attachments/" + id, { headers: { authorization } }),
+    env,
+    ctx,
+  )
+  expect(response.status).toBe(200)
+  expect(Object.fromEntries(response.headers)).toMatchObject({
+    "content-type": "application/octet-stream",
+    "content-disposition": "attachment; filename*=UTF-8''page.html",
+    "content-security-policy": "sandbox",
+    "x-content-type-options": "nosniff",
+    "cache-control": "private, no-store, no-transform",
+    "x-attachment-content-type": "text/html",
+  })
+  expect(await response.text()).toBe("<script>alert(1)</script>")
 }, 30000)
 
 test("デバイス承認を経たCLIセッションをAPIとMCPで照合し、失効後は拒否する", async () => {

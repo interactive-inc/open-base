@@ -92,7 +92,7 @@ describe("添付の保管と取り出し", () => {
     expect(new TextDecoder().decode(bytes)).not.toContain("領収書")
   })
 
-  test("許可していない形式と上限超過を拒否する", async () => {
+  test("種類の書式の崩れと上限超過を拒否する", async () => {
     const bucket = new SystemAttachmentTestBucket()
 
     const context = await createAttachmentContext(bucket)
@@ -100,8 +100,8 @@ describe("添付の保管と取り出し", () => {
     const rejectedType = await storeTestAttachment(context, {
       storage: context,
       ownerAccountId,
-      fileName: "script.exe",
-      contentType: "application/octet-stream",
+      fileName: "receipt.pdf",
+      contentType: "text/html\r\nx-injected: 1",
       content: receiptBytes(),
       now,
     })

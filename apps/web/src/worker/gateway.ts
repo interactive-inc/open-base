@@ -114,7 +114,10 @@ gateway.use("*", async (c, next) => {
       }),
     )
   }
-  c.header("Cache-Control", "no-store")
+  // 添付の本体のように、もっと厳しい指定を付けた応答は、そのまま返す。
+  if (!c.res.headers.get("Cache-Control")?.includes("no-store")) {
+    c.header("Cache-Control", "no-store")
+  }
 })
 gateway.on(["GET", "POST"], "/api/auth/*", async (c) => {
   const response = await authentication(c.req.raw, c.env).handler(c.req.raw)

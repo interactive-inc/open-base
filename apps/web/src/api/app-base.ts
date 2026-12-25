@@ -181,7 +181,7 @@ export function createAppBase() {
         "*",
         cors({
           origin: (origin, c) => resolveAllowedOrigin(origin, c.env.CORS_ORIGIN),
-          exposeHeaders: ["X-Request-ID", "Content-Disposition"],
+          exposeHeaders: ["X-Request-ID", "Content-Disposition", "X-Attachment-Content-Type"],
         }),
       )
       .use("*", globalBodyLimitExceptAuditExport)

@@ -2,6 +2,7 @@ import { AccountIdValue } from "@open-base/core/system/identity/domain/values/ac
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
+import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { expect, test } from "vitest"
 import { createSystemWorkTestFixture } from "@tests/system/create-system-work-test-fixture.test-support"
 import { systemFactory } from "@/api/http/system/system-factory"
@@ -485,11 +486,12 @@ test("未認証、主体の偽装、machine依頼、入力の余分な項目を�
   })
 })
 
-async function evidenceFixture() {
+async function evidenceFixture(
+  file = { name: "evidence.pdf", type: "application/pdf", content: "%PDF-1.7 確認の根拠" },
+) {
   const f = await fixture()
   const form = new FormData()
-  const plaintext = "%PDF-1.7 確認の根拠"
-  form.set("file", new File([plaintext], "evidence.pdf", { type: "application/pdf" }))
+  form.set("file", new File([file.content], file.name, { type: file.type }))
   const upload = await f.request("/system/attachments", {
     method: "POST",
     headers: {
@@ -515,7 +517,7 @@ async function evidenceFixture() {
     ...f,
     uploaded: { id: uploaded.id, sha256: uploaded.sha256 },
     submitted,
-    plaintext,
+    plaintext: file.content,
     path,
   }
 }
@@ -530,7 +532,6 @@ test("証拠の本文を参加者だけに開示し、内容と版を開示監�
     headers: f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"),
   })
   expect(response.status).toBe(200)
-  expect(response.headers.get("cache-control")).toBe("no-store")
   expect(await response.text()).toBe(f.plaintext)
   const row = await f.db
     .prepare(
@@ -543,6 +544,101 @@ test("証拠の本文を参加者だけに開示し、内容と版を開示監�
     byteSize: new TextEncoder().encode(f.plaintext).byteLength,
     revision: 3,
   })
+})
+
+test.each([
+  {
+    name: "evidence.html",
+    type: "text/html",
+    content: "<!doctype html><script>document.title = 'ran'</script>",
+  },
+  {
+    name: "evidence.svg",
+    type: "image/svg+xml",
+    content: `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`,
+  },
+])("証拠の$typeは、画面の中で動かない見出しで返す", async (file) => {
+  const f = await evidenceFixture(file)
+  const response = await f.request(f.path, {
+    headers: f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"),
+  })
+  expect(response.status).toBe(200)
+  expect(Object.fromEntries(response.headers)).toMatchObject({
+    "content-type": "application/octet-stream",
+    "content-disposition": `attachment; filename*=UTF-8''${file.name}`,
+    "content-security-policy": "sandbox",
+    "x-content-type-options": "nosniff",
+    "cache-control": "private, no-store, no-transform",
+    "x-attachment-content-type": file.type,
+  })
+  expect(await response.text()).toBe(file.content)
+})
+
+test("数百件の証拠を一度に提出でき、差し戻しの後の出し直しと承認まで進む", async () => {
+  const f = await fixture()
+  const worker = "caf47224-b967-45fd-85b2-8d67e7bdd8c9"
+  const attachments = await insertPendingAttachments(f.db, {
+    count: 600,
+    ownerAccountId: worker,
+    at: f.clock.now,
+  })
+  const evidence = attachments.map((item) => ({
+    attachmentId: item.attachment_id,
+    sha256: item.sha256,
+  }))
+  const path = `/work/tasks/${f.command.id}`
+  const reviewed = (item: z.infer<typeof workItemSchema>) => ({
+    resultId: item.result?.id,
+    resultDigest: item.result?.digest,
+  })
+  const returned = f.operation(3, reviewed(await f.submit(evidence.slice(0, -1))))
+  expect((await f.post(`${path}/return`, returned)).status).toBe(201)
+  expect((await f.post(`${path}/return`, returned)).status).toBe(200)
+  const resubmitted = f.operation(4, { result: { summary: "一件足した成果", evidence } })
+  const saved = await f.post(`${path}/results`, resubmitted, worker)
+  expect(saved.status).toBe(201)
+  const approval = f.operation(
+    5,
+    reviewed(workCommandResponseSchema.parse(await saved.json()).workItem),
+  )
+  expect((await f.post(`${path}/approve`, approval)).status).toBe(201)
+  const detail = await f.request(path, { headers: f.headers.get(worker) })
+  expect(
+    z.strictObject({ workItem: workItemSchema }).parse(await detail.json()).workItem.result
+      ?.evidence,
+  ).toHaveLength(evidence.length)
+  expect(
+    await f.db
+      .prepare(
+        `SELECT count(*) AS claimed, sum(attachment.status = 'linked') AS linked
+        FROM task_evidence claim JOIN system_attachments attachment ON attachment.id = claim.attachment_id`,
+      )
+      .first<Record<string, unknown>>(),
+  ).toEqual({ claimed: evidence.length, linked: evidence.length })
+})
+
+test("監査に残せないほど多い証拠は、何も結ばずに断る", async () => {
+  const f = await fixture()
+  const worker = "caf47224-b967-45fd-85b2-8d67e7bdd8c9"
+  const attachments = await insertPendingAttachments(f.db, {
+    count: 2_000,
+    ownerAccountId: worker,
+    at: f.clock.now,
+  })
+  const evidence = attachments.map((item) => ({
+    attachmentId: item.attachment_id,
+    sha256: item.sha256,
+  }))
+  const path = `/work/tasks/${f.command.id}`
+  await f.create()
+  expect((await f.post(`${path}/accept`, f.operation(1), worker)).status).toBe(201)
+  const result = { summary: "多すぎる成果", evidence }
+  expect((await f.post(`${path}/results`, f.operation(2, { result }), worker)).status).toBe(400)
+  expect(
+    await f.db
+      .prepare("SELECT count(*) AS linked FROM system_attachments WHERE status = 'linked'")
+      .first("linked"),
+  ).toBe(0)
 })
 
 test("復号中に責任・権限・添付が変わった場合は証拠を返さず開示監査も残さない", async () => {

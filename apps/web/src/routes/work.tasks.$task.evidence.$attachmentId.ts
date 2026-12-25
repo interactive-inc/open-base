@@ -10,9 +10,9 @@ import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
-import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
+import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
 import { SystemWorkEvidenceGuardAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-evidence-guard.adapter"
-import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
+import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
 
 // @authorization service - 現在の参加資格・証拠の完全性・開示監査を確認して添付を渡す
 export const GET = systemFactory.createHandlers(
@@ -37,12 +37,7 @@ export const GET = systemFactory.createHandlers(
     if (attachment instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", attachment))
     }
-    if (
-      attachment === null ||
-      attachment.status !== "linked" ||
-      attachment.wrappedDek === null ||
-      attachment.wrappedDekIv === null
-    ) {
+    if (attachment === null || attachment.status !== "linked") {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
     }
     const workGuard = systemWorkItemRepository.prepareReadAssertion(
@@ -60,28 +55,10 @@ export const GET = systemFactory.createHandlers(
     if (verified instanceof Error) {
       throw new SystemWorkItemHttpError(verified)
     }
-    const registry = AttachmentKekRegistryValue.fromEnv(c.env.ATTACHMENT_KEKS)
-    if (registry instanceof Error) {
-      throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", registry))
-    }
-    const kek = registry.resolve(attachment.kekVersion)
-    if (kek instanceof Error) {
-      throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", kek))
-    }
-    const attachmentObjectAdapter = new AttachmentObjectAdapter(context)
-    const ciphertext = await attachmentObjectAdapter.get(c, attachment.objectKey)
-    if (ciphertext instanceof Error) {
-      throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", ciphertext))
-    }
-    const plaintext = await kek.decrypt(ciphertext, {
-      wrappedDek: attachment.wrappedDek,
-      wrappedDekIv: attachment.wrappedDekIv,
-      contentIv: attachment.contentIv,
-      plaintextSha256: attachment.plaintextSha256,
-      byteSize: attachment.byteSize,
-    })
-    if (plaintext instanceof Error) {
-      throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", plaintext))
+    const attachmentContentAdapter = new AttachmentContentAdapter(context)
+    const content = await attachmentContentAdapter.execute({ attachment, storage: c })
+    if (content instanceof Error) {
+      throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", content))
     }
     const audit = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: authorization.actor.accountId,
@@ -112,15 +89,6 @@ export const GET = systemFactory.createHandlers(
     if (saved instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", saved))
     }
-    return new Response(plaintext, {
-      status: 200,
-      headers: {
-        "content-type": attachment.contentType,
-        "content-length": String(attachment.byteSize),
-        "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`,
-        "cache-control": "no-store",
-        "x-content-type-options": "nosniff",
-      },
-    })
+    return toAttachmentResponse(attachment, content)
   },
 )

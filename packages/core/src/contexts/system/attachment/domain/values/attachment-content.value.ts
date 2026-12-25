@@ -6,20 +6,21 @@ type Props = Readonly<{
   fileName: string
 }>
 
-/** Systemが保管できる汎用添付のMIME type。業務上の書類種別は各業務contextが所有する。 */
-const CONTENT_TYPES: ReadonlyArray<string> = [
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/heic",
-]
+/** 種類の書式（`text/html` や `text/plain; charset=utf-8`）。応答の見出しに入れられない文字を記録に残さない。 */
+const CONTENT_TYPE = /^[\w!#$%&'*+.^`|~-]+\/[\w!#$%&'*+.^`|~-]+(?: *;[\x20-\x7e]*)?$/
+
+/** 業務の記録へ写すときの長さと同じ。 */
+const MAX_CONTENT_TYPE_LENGTH = 255
 
 /** 本体はWorkerのメモリ上で暗号化するため、ストリーミング不要な上限に固定する。 */
 const MAX_BYTE_SIZE = 25 * 1024 * 1024
 
 const MAX_FILE_NAME_LENGTH = 255
 
-/** 預かる添付の種類、大きさ、名前。 */
+/**
+ * 預かる添付の種類、大きさ、名前。種類は送る側の申告で、中身とは照らしていないので、どの種類も受け取って記録だけする。
+ * 開いた人の画面で動かないようにするのは、本体を返す入口の仕事。
+ */
 export class AttachmentContentValue {
   readonly contentType: string
   readonly byteSize: number
@@ -33,9 +34,10 @@ export class AttachmentContentValue {
     Object.freeze(this)
   }
 
-  /** 汎用の添付として受け入れる。違反があれば最初の 1 件を返す。 */
+  /** 汎用の添付として受け入れる。種類の申告が無ければ、種類の分からないファイルとする。違反があれば最初の 1 件を返す。 */
   static create(props: Props): AttachmentContentValue | SystemAttachmentError {
-    const violation = AttachmentContentValue.findViolation(props)
+    const contentType = props.contentType || "application/octet-stream"
+    const violation = AttachmentContentValue.findViolation({ ...props, contentType })
 
     if (violation === "byte_size_exceeded") {
       return new SystemAttachmentError(
@@ -53,12 +55,19 @@ export class AttachmentContentValue {
       )
     }
 
-    return new AttachmentContentValue({ ...props, fileName: props.fileName.trim() })
+    return new AttachmentContentValue({
+      contentType,
+      byteSize: props.byteSize,
+      fileName: props.fileName.trim(),
+    })
   }
 
   private static findViolation(props: Props) {
-    if (!CONTENT_TYPES.includes(props.contentType)) {
-      return "content_type_not_allowed"
+    if (
+      !CONTENT_TYPE.test(props.contentType) ||
+      props.contentType.length > MAX_CONTENT_TYPE_LENGTH
+    ) {
+      return "content_type_invalid"
     }
 
     if (props.byteSize <= 0) {

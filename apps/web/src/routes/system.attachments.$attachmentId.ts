@@ -5,6 +5,7 @@ import { SystemAttachmentReadError, SystemInvalidSessionError } from "@/api/http
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { requireAttachmentOwnerAccess } from "@/api/http/system/require-attachment-owner-access"
 import { systemFactory } from "@/api/http/system/system-factory"
+import { toAttachmentResponse } from "@/api/http/system/to-attachment-response"
 
 /**
  * 紐づけ前の添付を、預けた本人だけが取り出す。業務レコードへ紐づいた後の閲覧は
@@ -26,13 +27,5 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemAttachmentReadError(read)
   }
 
-  return new Response(read.content, {
-    status: 200,
-    headers: {
-      "content-type": read.attachment.contentType,
-      "content-length": String(read.attachment.byteSize),
-      "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(read.attachment.fileName)}`,
-      "cache-control": "no-store",
-    },
-  })
+  return toAttachmentResponse(read.attachment, read.content)
 })

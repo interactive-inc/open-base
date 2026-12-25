@@ -226,10 +226,14 @@ async function createdBody(response: Response): Promise<CreatedAttachment> {
   }
 }
 
-function receiptForm(fileName = "領収書.pdf", type = "application/pdf"): FormData {
+function receiptForm(
+  fileName = "領収書.pdf",
+  type = "application/pdf",
+  content = "%PDF-1.7 領収書",
+): FormData {
   const form = new FormData()
 
-  form.set("file", new File([new TextEncoder().encode("%PDF-1.7 領収書")], fileName, { type }))
+  form.set("file", new File([new TextEncoder().encode(content)], fileName, { type }))
 
   return form
 }
@@ -275,7 +279,7 @@ describe("POST /attachments", () => {
     expect(fixture.bucket.size()).toBe(0)
   })
 
-  test("許可していない形式を拒否する", async () => {
+  test("種類の書式が崩れた申告を拒否する", async () => {
     const fixture = await createFixture()
 
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
@@ -283,7 +287,7 @@ describe("POST /attachments", () => {
     const response = await fixture.request("/attachments", {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
-      body: receiptForm("script.exe", "application/octet-stream"),
+      body: receiptForm("receipt.pdf", "not a media type"),
     })
 
     expect(response.status).toBe(400)
@@ -698,9 +702,45 @@ describe("GET /attachments/:attachmentId", () => {
     })
 
     expect(response.status).toBe(200)
-    expect(response.headers.get("content-type")).toBe("application/pdf")
-    expect(response.headers.get("cache-control")).toBe("no-store")
+    expect(response.headers.get("x-attachment-content-type")).toBe("application/pdf")
     expect(await response.text()).toContain("領収書")
+  })
+
+  test.each([
+    ["ページ.html", "text/html", "<!doctype html><script>document.title = 'ran'</script>"],
+    [
+      "図.svg",
+      "image/svg+xml",
+      `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`,
+    ],
+    ["道具.exe", "application/octet-stream", "MZ"],
+    ["種類の無い物", "", "plain"],
+  ])("%sも預かり、画面の中で動かない見出しで返す", async (fileName, type, content) => {
+    const fixture = await createFixture()
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(fileName, type, content),
+    })
+
+    expect(created.status).toBe(201)
+
+    const response = await fixture.request(`/attachments/${(await createdBody(created)).id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(response.status).toBe(200)
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      "content-type": "application/octet-stream",
+      "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+      "content-security-policy": "sandbox",
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, no-store, no-transform",
+      "content-length": String(new TextEncoder().encode(content).byteLength),
+      "x-attachment-content-type": type === "" ? "application/octet-stream" : type,
+    })
+    expect(await response.text()).toBe(content)
   })
 
   test("他人の添付は見えない", async () => {

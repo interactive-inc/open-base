@@ -4,6 +4,7 @@ import { basename, extname } from "node:path"
 import { ensureAuth } from "./local-client"
 import { apiUrl } from "@/mcp/lib/api-url.ts"
 
+/** 記録に残す種類の手がかり。載っていない拡張子は、種類を申告せずに預ける。 */
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".pdf": "application/pdf",
   ".jpg": "image/jpeg",
@@ -17,12 +18,6 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
  * 本体は base64 で会話に載せず、この関数がローカルから直接読んで送る。
  */
 export async function uploadAttachment(path: string): Promise<string> {
-  const contentType = CONTENT_TYPES[extname(path).toLowerCase()]
-
-  if (contentType === undefined) {
-    throw new Error(`添付できるのは ${Object.keys(CONTENT_TYPES).join(", ")} です: ${path}`)
-  }
-
   if (!existsSync(path)) {
     throw new Error(`ファイルが見つかりません: ${path}`)
   }
@@ -33,7 +28,9 @@ export async function uploadAttachment(path: string): Promise<string> {
 
   form.set(
     "file",
-    new File([new Uint8Array(await readLocalFile(path))], basename(path), { type: contentType }),
+    new File([new Uint8Array(await readLocalFile(path))], basename(path), {
+      type: CONTENT_TYPES[extname(path).toLowerCase()] ?? "",
+    }),
   )
 
   const headers: Record<string, string> = {}

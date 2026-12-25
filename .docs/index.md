@@ -81,6 +81,7 @@
 - [[decisions/029-compute-personnel-actions-from-the-ledger|人事発令、雇用、所属、責任を、会社の台帳だけで計算する]]
 - [[decisions/031-leads-before-opportunities|分類marketingを足し、確かめる前の相手をリードとして商談の前に置く]]
 - [[decisions/032-keep-only-limits-with-a-reason|理由を一行で言える上限だけを残す]]
+- [[decisions/033-accept-any-file-and-serve-it-inert|どの種類のファイルも預かり、取り出しで守る]]
 
 ## 機能の候補
 
