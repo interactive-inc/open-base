@@ -34,6 +34,14 @@ export class ExecuteAttachmentErasureAdapter {
       return new AttachmentErasureError("unavailable", { cause: request })
     }
 
+    // 本文が消去の申請でも、ほかの操作のための承認では破棄しない。
+    if (
+      props.proposal.completionOperationKey !==
+      AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
+    ) {
+      return new AttachmentErasureError("not_approved")
+    }
+
     if (props.proposal.status === "executed") {
       return { kind: "replayed", attachmentIds: request.body.targetAttachmentIds }
     }

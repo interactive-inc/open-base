@@ -214,12 +214,16 @@ async function createFixture() {
       throw decided
     }
   }
-  const execute = async (accountId: string, number: number) => {
+  const execute = async (
+    accountId: string,
+    number: number,
+    changed: Partial<Awaited<ReturnType<typeof proposal>>> = {},
+  ) => {
     const access = await open(accountId)
     return access instanceof ApplicationError
       ? access
       : await new ExecuteAttachmentErasureAdapter(access).execute({
-          proposal: await proposal(number),
+          proposal: { ...(await proposal(number)), ...changed },
         })
   }
   const row = async (id: string) => {
@@ -298,6 +302,19 @@ describe("添付DEKの破棄", () => {
     expect(erasureCode(await c.execute(officerAccountId, started.number))).toBe("not_approved")
     expect((await c.row(attachmentId)).wrappedDek).not.toBeNull()
     expect((await c.row(attachmentId)).status).toBe("pending")
+  })
+
+  test("本文が消去の申請でも、ほかの操作のための承認では破棄しない", async () => {
+    const c = await createFixture()
+    const attachmentId = await c.store("receipt.pdf")
+    const { started } = await c.start(officerAccountId, { kind: "attachment", attachmentId })
+    await c.decide(started.number, "approve")
+
+    for (const completionOperationKey of [null, "example.other.apply"]) {
+      const executed = await c.execute(officerAccountId, started.number, { completionOperationKey })
+      expect(erasureCode(executed)).toBe("not_approved")
+    }
+    expect((await c.row(attachmentId)).wrappedDek).not.toBeNull()
   })
 
   test("承認後に権限の無い人は実行できない", async () => {
