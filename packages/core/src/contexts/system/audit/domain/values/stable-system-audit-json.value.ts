@@ -1,6 +1,10 @@
 import { SystemAuditJsonError } from "@open-base/core/system/audit/domain/errors"
 
-const maximumAuditJsonBytes = 65_536
+/**
+ * 監査を読む文は、変更の前、変更の後、許した資格、補足の4つを一つのJSONの値に並べ、引用符はそこで倍に延びる。4つとも
+ * 上限まで埋まっても、D1の一つの値の上限（2MB）に収まり、監査が読めなくならない大きさにする。
+ */
+const maximumAuditJsonBytes = 240_000
 const maximumAuditJsonDepth = 100
 const maximumAuditValidationWorkUnits = 100_000
 const maximumArrayLength = 0xffff_ffff

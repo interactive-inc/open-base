@@ -332,7 +332,7 @@ describe("StableSystemAuditJsonValue", () => {
 
   test("rejects an object whose key lower bound exceeds the budget before sorting", () => {
     const value: Record<string, SystemAuditJsonValue> = {}
-    for (let index = 0; index < 10_000; index += 1) {
+    for (let index = 0; index < 20_000; index += 1) {
       value[`key_${String(index).padStart(5, "0")}`] = 0
     }
 
@@ -358,26 +358,26 @@ describe("StableSystemAuditJsonValue", () => {
     expect(codePointComparisons).toBe(0)
   })
 
-  test("allows exactly 65,536 UTF-8 bytes", () => {
+  test("allows exactly 240,000 UTF-8 bytes", () => {
     const serialized = requireSerializedJson(
-      serializeStableSystemAuditJson({ value: "x".repeat(65_524) }),
+      serializeStableSystemAuditJson({ value: "x".repeat(239_988) }),
     )
 
-    expect(new TextEncoder().encode(serialized).byteLength).toBe(65_536)
+    expect(new TextEncoder().encode(serialized).byteLength).toBe(240_000)
   })
 
-  test("rejects 65,537 UTF-8 bytes", () => {
-    expectPayloadTooLarge({ value: "x".repeat(65_525) })
+  test("rejects 240,001 UTF-8 bytes", () => {
+    expectPayloadTooLarge({ value: "x".repeat(239_989) })
   })
 
   test("uses UTF-8 bytes, not JavaScript string length, at the multi-byte boundary", () => {
-    const exactlyAtLimit = `a${"€".repeat(21_841)}`
-    const aboveLimit = `aa${"€".repeat(21_841)}`
+    const exactlyAtLimit = "€".repeat(79_996)
+    const aboveLimit = `a${"€".repeat(79_996)}`
     const serialized = requireSerializedJson(
       serializeStableSystemAuditJson({ value: exactlyAtLimit }),
     )
 
-    expect(new TextEncoder().encode(serialized).byteLength).toBe(65_536)
+    expect(new TextEncoder().encode(serialized).byteLength).toBe(240_000)
     expectPayloadTooLarge({ value: aboveLimit })
   })
 })

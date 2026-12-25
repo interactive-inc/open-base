@@ -12,6 +12,7 @@ import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization"
 import { abortUnless } from "@open-base/core/lib/database/abort-unless"
 import { ActiveAccountIdsSql } from "@open-base/core/system/identity/interface/queries/active-account-ids-sql"
+import { PayloadTooLargeError } from "@open-base/core/lib/errors"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
@@ -550,6 +551,10 @@ export class SystemWorkItemRepository {
 
     for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
       visited.add(error)
+
+      if (error instanceof PayloadTooLargeError) {
+        return new SystemWorkItemError("invalid", cause)
+      }
 
       if (
         /UNIQUE constraint failed|work_item_(revision_conflict|read_changed|previous_unavailable)/.test(

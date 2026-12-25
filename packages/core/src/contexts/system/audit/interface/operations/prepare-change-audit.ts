@@ -1,6 +1,6 @@
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { UnavailableError } from "@open-base/core/lib/errors"
+import { PayloadTooLargeError, UnavailableError } from "@open-base/core/lib/errors"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/stable-system-audit-json.value"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
@@ -49,6 +49,12 @@ export class PrepareChangeAudit {
 
   private toJson(value: Readonly<Record<string, unknown>> | null): string | null {
     const json = StableSystemAuditJsonValue.create(value)
+
+    if (json instanceof Error && json.code === "payload_too_large") {
+      throw new PayloadTooLargeError("change is too large to audit", "audit_too_large", {
+        cause: json,
+      })
+    }
 
     if (json instanceof Error) {
       throw new UnavailableError("audit_unavailable", "audit_unavailable", { cause: json })
