@@ -4,7 +4,6 @@ import {
   NotFoundError,
   UnavailableError,
 } from "@open-base/core/lib/errors"
-import type { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryHarassmentRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-harassment.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -16,7 +15,6 @@ import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/
 const isInquiryVisibleService = new IsInquiryVisibleService()
 
 type Deps = Readonly<{
-  directory: InquiryDirectoryAdapter
   inquiriesRepository: InquiryRepository
   harassmentRepository: InquiryHarassmentRepository
 }>
@@ -38,12 +36,14 @@ type Props = Readonly<{
   escalationRole: string | null
   /** 申し出た従業員がCompanyの名簿にいるか。入口が確かめて渡す。 */
   isKnownEmployee: boolean
+  /** 引き上げる版で、引き上げ先のロールが、引き上げた事案を読めるか。読めなければ失敗。 */
+  canRoleReadEscalated: boolean | UnavailableError
 }>
 
 /**
  * カスタマーハラスメントの事案の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。申し出は
  * 一つの問い合わせに一つで、申し出た従業員をCompanyの名簿で確かめる。引き上げは設定で指定したロールに限り、そのロール
- * が引き上げた事案を読めることをSystemのロールで確かめる。引き上げた事案には版を足さない。
+ * が引き上げた事案を読めることを確かめる。引き上げた事案には版を足さない。
  */
 export class RecordInquiryHarassment {
   constructor(
@@ -55,7 +55,14 @@ export class RecordInquiryHarassment {
 
   async execute(props: Props) {
     const command = new InquiryHarassmentValue(
-      omitKeys(props, ["key", "canReadEscalated", "today", "escalationRole", "isKnownEmployee"]),
+      omitKeys(props, [
+        "key",
+        "canReadEscalated",
+        "today",
+        "escalationRole",
+        "isKnownEmployee",
+        "canRoleReadEscalated",
+      ]),
     )
 
     const loaded = await this.deps.harassmentRepository.load(props.id, props.key)
@@ -95,13 +102,11 @@ export class RecordInquiryHarassment {
     }
 
     if (entity.escalates) {
-      const permissions = await this.deps.directory.rolePermissions(props.escalated_to!)
-
-      if (permissions instanceof Error) {
-        return new UnavailableError("role_directory_unavailable", undefined, { cause: permissions })
+      if (props.canRoleReadEscalated instanceof UnavailableError) {
+        return props.canRoleReadEscalated
       }
 
-      if (!permissions.includes("inquiry:escalated:read")) {
+      if (!props.canRoleReadEscalated) {
         return new ConflictError("inquiry_escalation_role_invalid")
       }
     }

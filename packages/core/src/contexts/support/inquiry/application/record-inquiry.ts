@@ -4,7 +4,6 @@ import {
   NotFoundError,
   UnavailableError,
 } from "@open-base/core/lib/errors"
-import type { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import type { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { omitKeys } from "@open-base/core/lib/utils"
 import type { Context } from "@open-base/core/lib/database/execution-context"
@@ -15,7 +14,6 @@ import { IsInquiryVisibleService } from "@open-base/core/support/inquiry/domain/
 const isInquiryVisibleService = new IsInquiryVisibleService()
 
 type Deps = Readonly<{
-  directory: InquiryDirectoryAdapter
   inquiriesRepository: InquiryRepository
 }>
 
@@ -57,6 +55,8 @@ type Props = Readonly<{
   isKnownRequester: boolean
   /** 人物の連絡先を指すとき、その人物の連絡先か。最初の版だけに使う。 */
   isRequesterContact: boolean
+  /** 担当者を書いた版で、その主体の種類と、アカウントが使えるか。居ない主体は null、読めなければ失敗。 */
+  assignee: Readonly<{ kind: string; isActive: boolean }> | UnavailableError | null
   /** リードを書いた版で、そのリードが記録されているか。 */
   isKnownLead: boolean
   /** 商談を書いた版で、その商談が記録されているか。 */
@@ -65,9 +65,9 @@ type Props = Readonly<{
 
 /**
  * 問い合わせの版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。最初の版では台帳の相手を
- * 確かめ、台帳にいない相手はそのまま受け付ける。担当者が変わる版ではSystemの主体を、リードか商談を書いた版ではその記録が
- * あることを確かめる。引き上げた事案を読めない人には、引き上げた事案の問い合わせを無いものとして扱う。消去した問い合わせには
- * 版を足さない。
+ * 確かめ、台帳にいない相手はそのまま受け付ける。担当者が変わる版では使える主体であることを、リードか商談を書いた版では
+ * その記録があることを確かめる。引き上げた事案を読めない人には、引き上げた事案の問い合わせを無いものとして扱う。消去した
+ * 問い合わせには版を足さない。
  */
 export class RecordInquiry {
   constructor(
@@ -86,6 +86,7 @@ export class RecordInquiry {
         "isKnownEmployee",
         "isKnownRequester",
         "isRequesterContact",
+        "assignee",
         "isKnownLead",
         "isKnownOpportunity",
       ]),
@@ -134,30 +135,19 @@ export class RecordInquiry {
     }
 
     if (props.assignee_id !== null && inquiry.assignsAfter(loaded.latest)) {
-      const directory = this.deps.directory
-      const principal = await directory.findPrincipal(props.assignee_id)
-
-      if (principal instanceof Error) {
-        return new UnavailableError("principal_directory_unavailable", undefined, {
-          cause: principal,
-        })
+      if (props.assignee instanceof UnavailableError) {
+        return props.assignee
       }
 
-      if (!principal) {
+      if (!props.assignee) {
         return new NotFoundError("inquiry_assignee_not_found")
       }
 
-      if (principal.kind !== "human" && principal.kind !== "agent") {
+      if (props.assignee.kind !== "human" && props.assignee.kind !== "agent") {
         return new ConflictError("inquiry_assignee_kind_invalid")
       }
 
-      const status = await directory.accountStatus(principal.accountId)
-
-      if (status instanceof Error) {
-        return new UnavailableError("principal_directory_unavailable", undefined, { cause: status })
-      }
-
-      if (status !== "active") {
+      if (!props.assignee.isActive) {
         return new ConflictError("inquiry_assignee_inactive")
       }
     }

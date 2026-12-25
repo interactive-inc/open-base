@@ -1,5 +1,4 @@
-import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
+import { ConflictError, NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import { InquiryHarassmentRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-harassment.repository"
@@ -24,18 +23,10 @@ function fake(
     replay?: Readonly<InquiryHarassmentValue>
     otherCase?: boolean
     employeeMissing?: boolean
-    roleValid?: boolean
   } = {},
 ) {
   const saved: InquiryHarassmentEntity[] = []
-  const asked: string[] = []
   const context = {
-    directory: repositoryFake(InquiryDirectoryAdapter, {
-      rolePermissions: async (key) => {
-        asked.push(`role:${key}`)
-        return state.roleValid === false ? [] : ["inquiry:escalated:read"]
-      },
-    }),
     inquiriesRepository: repositoryFake(InquiryRepository, {
       readState: async () => stateOf(inquiry),
     }),
@@ -56,8 +47,9 @@ function fake(
     today,
     escalationRole: role,
     isKnownEmployee: !state.employeeMissing,
+    canRoleReadEscalated: true,
   }
-  return { context, values, saved, asked }
+  return { context, values, saved }
 }
 
 test("申し出は一つの問い合わせに一つで、申し出た従業員を名簿で確かめる", async () => {
@@ -98,7 +90,7 @@ test("引き上げは従業員を確かめ直さず、引き上げ先のロー�
     action: "escalated" as const,
     escalated_to: role,
   }
-  const { context, values, asked } = fake({ latest, employeeMissing: true })
+  const { context, values } = fake({ latest, employeeMissing: true })
   expect(
     await new RecordInquiryHarassment(unitContext, context).execute({
       ...values,
@@ -109,15 +101,26 @@ test("引き上げは従業員を確かめ直さず、引き上げ先のロー�
     id: latest.id,
     revision: 2,
   })
-  expect(asked).toEqual([`role:${role}`])
-  const invalid = fake({ latest, roleValid: false })
-  const inquiryEscalationRoleInvalid = await new RecordInquiryHarassment(
-    unitContext,
-    invalid.context,
-  ).execute({ ...invalid.values, ...escalation, key: "key" })
-  expect(inquiryEscalationRoleInvalid).toBeInstanceOf(ConflictError)
-  expect(inquiryEscalationRoleInvalid).toMatchObject({ code: "inquiry_escalation_role_invalid" })
-  expect(invalid.saved).toEqual([])
+
+  for (const [canRoleReadEscalated, kind, code] of [
+    [false, ConflictError, "inquiry_escalation_role_invalid"],
+    [
+      new UnavailableError("role_directory_unavailable"),
+      UnavailableError,
+      "role_directory_unavailable",
+    ],
+  ] as const) {
+    const refused = fake({ latest })
+    expect(
+      await new RecordInquiryHarassment(unitContext, refused.context).execute({
+        ...refused.values,
+        ...escalation,
+        canRoleReadEscalated,
+        key: "key",
+      }),
+    ).toMatchObject({ constructor: kind, code })
+    expect(refused.saved).toEqual([])
+  }
 })
 
 test("同じ冪等キーの再送は、従業員の確認より先に保存済みの版を返し、内容が違えば拒否する", async () => {

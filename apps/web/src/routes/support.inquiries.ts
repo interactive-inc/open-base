@@ -1,7 +1,7 @@
 import { inquiryInputSchema } from "@/api/http/support/inquiry-input"
+import { readInquiryAssignee } from "@/api/http/support/read-inquiry-assignee"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
-import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -91,7 +91,6 @@ export const POST = factory.createHandlers(
     }
     const context = withRevisionAccess(c, actor)
     const inquiriesRepository = new InquiryRepository(context)
-    const directory = new InquiryDirectoryAdapter(context)
     const isKnownRequester =
       command.expected_revision === 0 &&
       ((command.requester.type === "person" &&
@@ -114,7 +113,6 @@ export const POST = factory.createHandlers(
       }))
     const recordInquiry = new RecordInquiry(context, {
       inquiriesRepository,
-      directory,
     })
     const result = await recordInquiry.execute({
       ...command,
@@ -123,6 +121,10 @@ export const POST = factory.createHandlers(
       canReadEscalated: actor.permissionKeys.has("inquiry:escalated:read"),
       isKnownRequester,
       isRequesterContact,
+      assignee:
+        command.assignee_id === null
+          ? null
+          : await readInquiryAssignee(context, command.assignee_id),
       isKnownLead:
         typeof command.lead_id === "string" &&
         (await new AreKnownLeads(context).execute({ ids: [command.lead_id] })),

@@ -1,7 +1,7 @@
 import { inquiryHarassmentInputSchema } from "@/api/http/support/inquiry-harassment-input"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
-import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
+import { canRoleReadEscalatedInquiries } from "@/api/http/support/can-role-read-escalated-inquiries"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -72,11 +72,9 @@ export const POST = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const inquiriesRepository = new InquiryRepository(context)
     const harassmentRepository = new InquiryHarassmentRepository(context)
-    const directory = new InquiryDirectoryAdapter(context)
     const recordInquiryHarassment = new RecordInquiryHarassment(context, {
       inquiriesRepository,
       harassmentRepository,
-      directory,
     })
     const today = c.var.businessDateOf(actor.now.toISOString())
     const result = await recordInquiryHarassment.execute({
@@ -86,6 +84,9 @@ export const POST = factory.createHandlers(
       today,
       escalationRole: c.env.INQUIRY_HARASSMENT_ROLE?.trim() || null,
       isKnownEmployee: await c.var.employees.exists(command.raised_by_employee_id, today),
+      canRoleReadEscalated:
+        command.escalated_to !== null &&
+        (await canRoleReadEscalatedInquiries(context, command.escalated_to)),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -1,6 +1,4 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
-import { InquiryDirectoryAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-directory.adapter"
+import { ConflictError, NotFoundError, UnavailableError } from "@open-base/core/lib/errors"
 import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
 import type { InquiryChangeValue } from "@open-base/core/support/inquiry/domain/values/inquiry-change.value"
@@ -25,20 +23,11 @@ function fake(
     replay?: Readonly<InquiryChangeValue>
     current?: Parameters<typeof stateOf>[1]
     missing?: boolean
-    assignee?: "inquiry_assignee_inactive"
     canReadEscalated?: boolean
   } = {},
 ) {
   const saved: InquiryEntity[] = []
-  const asked: string[] = []
   const context = {
-    directory: repositoryFake(InquiryDirectoryAdapter, {
-      findPrincipal: async (id) => {
-        asked.push(`assignee:${id}`)
-        return { kind: "human", accountId: new AccountIdValue({ value: id }).value }
-      },
-      accountStatus: async () => (state.assignee ? "inactive" : "active"),
-    }),
     inquiriesRepository: repositoryFake(InquiryRepository, {
       load: async () => ({
         replay: state.replay ? savedInquiryOf(state.replay) : null,
@@ -57,25 +46,25 @@ function fake(
     isKnownEmployee: !state.missing,
     isKnownRequester: !state.missing,
     isRequesterContact: false,
+    assignee: { kind: "human", isActive: true },
     isKnownLead: !state.missing,
     isKnownOpportunity: !state.missing,
   }
-  return { context, values, saved, asked }
+  return { context, values, saved }
 }
 
-test("最初の版は相手と担当者を確かめる", async () => {
+test("最初の版は相手を確かめる", async () => {
   const inquiry = inquiryOf({
     requester: { type: "person", person_id: personId, contact_id: null },
     assignee_id: principalId,
   })
-  const { context, values, saved, asked } = fake()
+  const { context, values, saved } = fake()
   expect(
     await new RecordInquiry(unitContext, context).execute({ ...values, ...inquiry, key: "key" }),
   ).toEqual({
     id: inquiry.id,
     revision: 1,
   })
-  expect(asked).toEqual([`assignee:${principalId}`])
   expect(saved).toHaveLength(1)
   const missing = fake({ missing: true })
   const personNotFound = await new RecordInquiry(unitContext, missing.context).execute({
@@ -88,26 +77,38 @@ test("最初の版は相手と担当者を確かめる", async () => {
   expect(missing.saved).toEqual([])
 })
 
-test("後の版は相手を確かめ直さず、担当者が替わったときだけ主体を確かめる", async () => {
-  const latest = inquiryOf()
-  const status = fake({ latest, missing: true })
+test("後の版は相手を確かめ直さず、担当者が替わったときだけ使える主体かを確かめる", async () => {
+  // 担当を続ける人が後から止まっても、状態は進められる。
+  const assigned = inquiryOf({ assignee_id: principalId })
+  const kept = fake({ latest: assigned, missing: true })
   expect(
-    await new RecordInquiry(unitContext, status.context).execute({
-      ...status.values,
-      ...nextOf(latest, { status: "in_progress" }),
+    await new RecordInquiry(unitContext, kept.context).execute({
+      ...kept.values,
+      ...nextOf(assigned, { status: "in_progress" }),
+      assignee: null,
       key: "key",
     }),
-  ).toEqual({ id: latest.id, revision: 2 })
-  expect(status.asked).toEqual([])
-  const inactive = fake({ latest, assignee: "inquiry_assignee_inactive" })
-  const inquiryAssigneeInactive = await new RecordInquiry(unitContext, inactive.context).execute({
-    ...inactive.values,
-    ...nextOf(latest, { assignee_id: principalId }),
-    key: "key",
-  })
-  expect(inquiryAssigneeInactive).toBeInstanceOf(ConflictError)
-  expect(inquiryAssigneeInactive).toMatchObject({ code: "inquiry_assignee_inactive" })
-  expect(inactive.saved).toEqual([])
+  ).toEqual({ id: assigned.id, revision: 2 })
+
+  const latest = inquiryOf()
+  const unavailable = new UnavailableError("principal_directory_unavailable")
+  for (const [assignee, kind, code] of [
+    [null, NotFoundError, "inquiry_assignee_not_found"],
+    [{ kind: "service", isActive: true }, ConflictError, "inquiry_assignee_kind_invalid"],
+    [{ kind: "agent", isActive: false }, ConflictError, "inquiry_assignee_inactive"],
+    [unavailable, UnavailableError, "principal_directory_unavailable"],
+  ] as const) {
+    const changed = fake({ latest })
+    expect(
+      await new RecordInquiry(unitContext, changed.context).execute({
+        ...changed.values,
+        ...nextOf(latest, { assignee_id: principalId }),
+        assignee,
+        key: "key",
+      }),
+    ).toMatchObject({ constructor: kind, code })
+    expect(changed.saved).toEqual([])
+  }
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する", async () => {
