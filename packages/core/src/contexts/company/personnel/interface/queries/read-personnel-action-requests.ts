@@ -99,8 +99,14 @@ export class ReadPersonnelActionRequests {
           return new UnexpectedError("人事変更申請の保存データが不正です")
         }
 
+        const withdrawnAt =
+          row.withdrawn_at ??
+          (workflow.cancelledAt === null
+            ? null
+            : Math.floor(workflow.cancelledAt.getTime() / 1_000))
+
         const status: PersonnelActionRequestRecord["status"] =
-          row.withdrawn_at !== null
+          withdrawnAt !== null
             ? "withdrawn"
             : workflow.status === "pending"
               ? "pending"
@@ -135,7 +141,7 @@ export class ReadPersonnelActionRequests {
           currentStep: workflow.currentTaskKey,
           createdAt: row.created_at,
           appliedActionId: row.applied_action_id,
-          withdrawnAt: row.withdrawn_at,
+          withdrawnAt,
         })
 
         if (requests.length === props.limit) {

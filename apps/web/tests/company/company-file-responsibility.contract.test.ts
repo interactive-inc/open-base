@@ -716,7 +716,7 @@ describe("Company file responsibility contract", () => {
       .flatMap((file) => {
         const source = sourceText(file)
         return [
-          ...(!/(?:^|\/)(?:apply|authorize|change|complete|correct|create|delete|end|hire|initialize|prepare|record|rehire|retire|return|start|transfer|update)-/.test(
+          ...(!/(?:^|\/)(?:apply|authorize|change|complete|correct|create|delete|end|hire|initialize|prepare|record|rehire|resubmit|retire|return|start|submit|transfer|update|withdraw)-/.test(
             file,
           )
             ? [`${file}: concrete operation is not named`]

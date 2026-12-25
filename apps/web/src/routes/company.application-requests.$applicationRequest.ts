@@ -1,11 +1,10 @@
+import { WithdrawApplication } from "@open-base/core/company/procedure/application/withdraw-application"
 import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
+import { openApplicationWrite } from "@/api/http/application-requests/open-application-write"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
-import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
-import { withdrawSystemApplication } from "@/api/http/application-requests/withdraw-system-application"
 import { factory } from "@/api/http/factory"
-import { jsonPayloadSchema } from "@/lib/json-payload-schema"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
@@ -18,13 +17,6 @@ import { z } from "zod"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
 import { toApplicationDecisionTarget } from "@/api/http/application-requests/to-application-decision-target"
-
-/** 申請内容更新（PUT /application-requests/:applicationRequest）のレスポンス。 */
-const zAppApplicationUpdated = z.object({
-  id: z.number().nullable(),
-  status: z.enum(["pending", "approved", "rejected"]),
-  payload: z.unknown(),
-})
 
 // @authorization service - System証拠とCompany主体を合成して所有者・候補者・監査者を判定する
 /**
@@ -207,54 +199,21 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization owner - 本人の未確定手続だけを新しいProposal版へ更新する
-export const PUT = factory.createHandlers(
-  verifyBearer,
-  zValidator("json", z.object({ payload: jsonPayloadSchema })),
-  async (c) => {
-    const session = c.var.session
-    if (session === null) {
-      throw new UnauthorizedError()
-    }
-    const result = await reviseSystemApplication(c, {
-      number: validateIntParam(c.req.param("applicationRequest"), "application"),
-      applicantId: session.employeeId,
-      payload: c.req.valid("json").payload,
-      revisedAt: new Date(c.env.NOW ?? Date.now()),
-      mode: "edit",
-    })
-    if (result instanceof ApplicationError) {
-      throw toHttpException(result)
-    }
-    const payload = parseJsonValue(result.bodyJson)
-    if (payload instanceof Error) {
-      throw new InternalError("invalid application payload", { cause: payload })
-    }
-
-    return c.json(
-      zAppApplicationUpdated.parse({
-        id: result.number,
-        status: ApplicationStateValue.statusOf(result.status),
-        payload: payload.value,
-      }),
-      200,
-    )
-  },
-)
-
 // @authorization owner - 判断履歴を削除せず未完了Caseを取消す
 export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session
   if (session === null) {
     throw new UnauthorizedError()
   }
-  const result = await withdrawSystemApplication(c, {
+  const { company, deps } = await openApplicationWrite(c)
+  const withdrawApplication = new WithdrawApplication(company, deps)
+  const withdrawn = await withdrawApplication.execute({
     number: validateIntParam(c.req.param("applicationRequest"), "application"),
-    applicantId: session.employeeId,
+    accountId: session.accountId,
     withdrawnAt: new Date(c.env.NOW ?? Date.now()),
   })
-  if (result instanceof ApplicationError) {
-    throw toHttpException(result)
+  if (withdrawn instanceof ApplicationError) {
+    throw toHttpException(withdrawn)
   }
 
   return c.body(null, 204)

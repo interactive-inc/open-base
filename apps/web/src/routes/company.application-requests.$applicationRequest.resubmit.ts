@@ -1,5 +1,6 @@
 import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
-import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
+import { ResubmitApplication } from "@open-base/core/company/procedure/application/resubmit-application"
+import { openApplicationWrite } from "@/api/http/application-requests/open-application-write"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import { InternalError, UnauthorizedError } from "@/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
@@ -21,26 +22,28 @@ export const POST = factory.createHandlers(
       throw new UnauthorizedError()
     }
 
-    const result = await reviseSystemApplication(c, {
+    const { company, deps } = await openApplicationWrite(c)
+    const resubmitApplication = new ResubmitApplication(company, deps)
+
+    const resubmitted = await resubmitApplication.execute({
       number: validateIntParam(c.req.param("applicationRequest"), "application"),
-      applicantId: session.employeeId,
       payload: c.req.valid("json").payload,
-      revisedAt: new Date(c.env.NOW ?? Date.now()),
-      mode: "resubmit",
+      applicant: { accountId: session.accountId, employeeId: session.employeeId },
+      resubmittedAt: new Date(c.env.NOW ?? Date.now()),
     })
 
-    if (result instanceof ApplicationError) {
-      throw toHttpException(result)
+    if (resubmitted instanceof ApplicationError) {
+      throw toHttpException(resubmitted)
     }
 
-    const payload = parseJsonValue(result.bodyJson)
+    const payload = parseJsonValue(resubmitted.proposal.bodyJson)
     if (payload instanceof Error) {
       throw new InternalError("invalid application payload", { cause: payload })
     }
-    const state = new ApplicationStateValue({ proposal: result })
+    const state = new ApplicationStateValue({ proposal: resubmitted.proposal })
     return c.json(
       {
-        id: result.number,
+        id: resubmitted.proposal.number,
         status: state.status,
         current_step: state.currentStep,
         payload: payload.value,

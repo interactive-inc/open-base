@@ -4,6 +4,13 @@
 
 ## 未リリース
 
+- 互換性のない変更。申請を出す、出し直す、取り下げる操作を、Coreの `SubmitApplication`、`ResubmitApplication`、`WithdrawApplication` に移した。migrationは無い。
+  - `PUT /api/company/application-requests/:applicationRequest` とMCPの `application_requests_update` を無くした。出した申請は書き換えられないので、必ず断っていた。直すときは、差し戻された後に出し直すか、取り下げて新しく出す。
+  - 人事変更と個人データの消去の申請も、判断を待つ間は、申請した人が取り下げられる。これまでは409の `system_template_requires_dedicated_route` で断っていた。取り下げた人事変更の申請は、一覧に `status` が `withdrawn`、`withdrawn_at` が取り下げた日時で載る。
+  - 出す、出し直す、取り下げる操作を、監査に残す（`application.submitted`、`application.resubmitted`、`application.withdrawn`）。
+  - 申請を受け付ける途中で手続きが公開し直されたら、新しい版で受け付け直す。受け付け直せなければ、500でなく409の `workflow_procedure_changed` で断る。
+  - 本文がデータベースの一行に入らない申請を、413の `record_too_large` で断る。
+  - Coreの `SaveWorkflowCase` は、案件を始めるときに手続きの版が替わっていると `workflow_procedure_changed` を返す。
 - 互換性のない変更。申請への判断をCoreの `RecordApplicationDecision` に移し、送り直しと監査をどの申請でもそろえた。migrationは無い。
   - 判断は全て、判断と同じバッチで監査に残る（`action` は `application.decided`、対象は申請の系列）。これまでは、個人データの消去の申請への判断だけが `system.attachment.erasure.decided` で残っていた。その名前の監査は、これから増えない。
   - 同じ人が同じ版と段階に同じ向きの判断を送り直すと、判断を足さずに200で今の状態を返す。これまでは、承認で終わった申請への承認の他は409になった。

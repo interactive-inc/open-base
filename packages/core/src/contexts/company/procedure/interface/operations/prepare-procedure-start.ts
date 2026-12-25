@@ -10,12 +10,14 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  PayloadTooLargeError,
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import {
   type InvalidProcedurePayloadError,
+  InvalidSystemProposalError,
   InvalidSystemWorkflowError,
 } from "@open-base/core/system/workflow/domain/errors"
 import { ProcedureInputSchemaValue } from "@open-base/core/system/workflow/domain/values/procedure-input-schema.value"
@@ -146,6 +148,12 @@ export class PrepareProcedureStart {
     // 候補が多すぎるなどで最初の段階を開けない。手続きを直せば出せる。
     if (started instanceof InvalidSystemWorkflowError) {
       return this.unresolvable(started)
+    }
+
+    if (started instanceof InvalidSystemProposalError && started.code === "payload_too_large") {
+      return new PayloadTooLargeError("application payload is too large", "record_too_large", {
+        cause: started,
+      })
     }
 
     return started instanceof Error

@@ -129,7 +129,6 @@ export const routeOperations = {
   "GET /company/application-requests/me": "owner",
   "GET /company/application-requests/workflow-repairs": "permission",
   "GET /company/application-requests/:applicationRequest": "service",
-  "PUT /company/application-requests/:applicationRequest": "owner",
   "DELETE /company/application-requests/:applicationRequest": "owner",
   "POST /company/application-requests/:applicationRequest/approve": "service",
   "POST /company/application-requests/:applicationRequest/reassign-workflow-step": "service",

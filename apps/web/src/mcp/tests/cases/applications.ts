@@ -63,13 +63,6 @@ export const applicationCases: ReadonlyArray<ToolCase> = [
     query: { offset: "20" },
   },
   {
-    tool: "application_requests_update",
-    args: { application_id: "12", payload: { amount: 1 } },
-    method: "PUT",
-    path: "/company/application-requests/12",
-    body: { payload: { amount: 1 } },
-  },
-  {
     tool: "application_requests_withdraw",
     args: { application_id: "12" },
     method: "DELETE",

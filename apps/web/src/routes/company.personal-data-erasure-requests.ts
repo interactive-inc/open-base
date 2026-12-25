@@ -61,7 +61,7 @@ export const POST = factory.createHandlers(
       scope = { kind: "account", accountId }
     }
     const result = await submitSystemAttachmentErasure(context, {
-      applicantId: session.employeeId,
+      applicant: session,
       templateCode: body.template_code,
       requestId: body.request_id,
       scope,
@@ -73,10 +73,10 @@ export const POST = factory.createHandlers(
     }
     return context.json(
       {
-        application_id: result.number,
-        request_id: result.seriesId,
-        status: result.status,
-        current_step: result.currentTaskKey,
+        application_id: result.proposal.number,
+        request_id: result.proposal.seriesId,
+        status: result.proposal.status,
+        current_step: result.proposal.currentTaskKey,
       },
       201,
     )

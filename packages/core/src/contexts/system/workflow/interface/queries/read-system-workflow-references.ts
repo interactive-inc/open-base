@@ -22,6 +22,8 @@ type SystemWorkflowReference = Readonly<{
   proposalDigest: ProposalDigestValue["value"]
   status: z.output<typeof caseStatusSchema>
   currentTaskKey: string | null
+  /** 取り下げた時刻。取り下げていなければ null。 */
+  cancelledAt: Date | null
 }>
 
 /** Accountが参加したSystem workflowの最小参照情報を、保存schemaを漏らさずまとめて読む。 */
@@ -96,6 +98,8 @@ export class ReadSystemWorkflowReferences {
           this.c.env.DB,
           sql`SELECT number.number, proposal.series_id, workflow_case.id AS case_id,
                 proposal.digest, workflow_case.status,
+                CASE WHEN workflow_case.status = 'cancelled' THEN workflow_case.updated_at END
+                  AS cancelled_at,
                 (
                   SELECT task.task_key FROM system_decision_tasks AS task
                   WHERE task.case_id = workflow_case.id AND task.outcome IS NULL
@@ -119,6 +123,7 @@ export class ReadSystemWorkflowReferences {
           digest: string
           status: string
           current_task_key: string | null
+          cancelled_at: number | null
         }>()
 
         for (const row of rows.results) {
@@ -135,6 +140,7 @@ export class ReadSystemWorkflowReferences {
             proposalDigest: row.digest,
             status: status.data,
             currentTaskKey: row.current_task_key,
+            cancelledAt: row.cancelled_at === null ? null : new Date(row.cancelled_at),
           })
         }
       }

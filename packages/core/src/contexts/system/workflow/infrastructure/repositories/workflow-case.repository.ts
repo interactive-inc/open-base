@@ -1,4 +1,5 @@
 import {
+  systemProcedureDefinitions as definitions,
   systemProposalCases as links,
   systemProposalNumbers as numbers,
   systemProposals as proposals,
@@ -119,8 +120,9 @@ export class WorkflowCaseRepository {
   /**
    * 積んだ変化を、起きた順に保存する文。業務の書き込みと同じバッチに並べると、両方が確定するか、両方が取り消される。
    *
-   * 読んだ後に案件が変わっていれば `workflow_case_changed`、判断する人か許可を受ける人、使う人が今は有効でなければ
-   * `workflow_account_unavailable`、代理の委任が切れていれば `workflow_delegation_ended` の理由でバッチを止める。
+   * 読んだ後に案件が変わっていれば `workflow_case_changed`、手続きの版が替わっていれば `workflow_procedure_changed`、
+   * 判断する人か許可を受ける人、使う人が今は有効でなければ `workflow_account_unavailable`、代理の委任が切れていれば
+   * `workflow_delegation_ended` の理由でバッチを止める。
    */
   prepareSave(workflowCase: WorkflowCaseEntity): ReadonlyArray<BatchStatement> {
     const statements = workflowCase.changes.flatMap((change) => {
@@ -193,6 +195,14 @@ export class WorkflowCaseRepository {
           ]
 
     return [
+      abortUnless({
+        database,
+        condition: sql`EXISTS (SELECT 1 FROM ${definitions}
+          WHERE ${definitions.key} = ${workflowCase.proposal.procedureKey}
+            AND ${definitions.status} = 'active'
+            AND ${definitions.currentRevision} = ${workflowCase.proposal.procedureRevision})`,
+        reason: "workflow_procedure_changed",
+      }),
       this.requireAccounts([workflowCase.proposal.createdByAccountId]),
       ...origin,
       database.insert(proposals).values(workflowCase.proposal),

@@ -551,7 +551,6 @@ const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> =
   ["GET", "/company/application-requests/me", route86],
   ["GET", "/company/application-requests/workflow-repairs", route88],
   ["GET", "/company/application-requests/:applicationRequest", route83],
-  ["PUT", "/company/application-requests/:applicationRequest", route83],
   ["DELETE", "/company/application-requests/:applicationRequest", route83],
   ["POST", "/company/application-requests/:applicationRequest/approve", route79],
   ["POST", "/company/application-requests/:applicationRequest/reassign-workflow-step", route80],

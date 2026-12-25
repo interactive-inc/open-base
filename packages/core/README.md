@@ -110,7 +110,7 @@ const saved = await new SaveWorkflowCase(c).execute({
 - 案件の結果は、保存する前に `workflowCase.status` と `workflowCase.pendingTask` で分かる。承認になったときだけ足す業務の文を、同じバッチに並べられる。
 - 続けて呼ぶときは、返った `workflowCase` を次へ渡し、最後に返った `statements` だけを保存する。前の変化も含んでいる。承認と同時に許可を出し、後で本人が使う手続きは、`PrepareWorkflowDecision` の後に `PrepareWorkflowGrant` を呼ぶ。
 - 承認済みであることを読んで確かめる業務の文は `before` に、進んだ後の状態を読む文は `after` に置く。Drizzleのバッチに自分で並べるときも同じ順にする。
-- 読んだ後に案件が変わっていれば `workflow_case_changed`、判断する人、候補、許可を受ける人、許可を使う人が今は有効でなければ `workflow_account_unavailable`、代理の委任が切れていれば `workflow_delegation_ended` の理由でバッチが止まる。`SaveWorkflowCase` は、どれもその符号の `ConflictError` で返す。読むところから一度やり直せば、同時に届いた判断も数えられる。
+- 読んだ後に案件が変わっていれば `workflow_case_changed`、案件を始める手続きの版が替わっていれば `workflow_procedure_changed`、判断する人、候補、許可を受ける人、許可を使う人が今は有効でなければ `workflow_account_unavailable`、代理の委任が切れていれば `workflow_delegation_ended` の理由でバッチが止まる。`SaveWorkflowCase` は、どれもその符号の `ConflictError` で返す。読むところから一度やり直せば、同時に届いた判断も数えられる。
 - 誰が判断できるか、次の段階の候補は誰かは、呼ぶ業務が決めて渡す。段階を閉じる条件、次を開く条件、状態の移り方は `WorkflowCaseEntity` だけが決める。
 
 判断の委任は、`CreateDelegation` で作り、`RevokeDelegation` で取り消し、`ListDelegations` で読む。`CreateDelegation` は、効く手続きを `procedureKey`（限らなければ `null`）に、効く案件の対象と版を `subject` に受け取る。`subject` は省ける。このリポジトリのAPIは手続きと期間だけで限り、`subject` を渡さない。一つの記録の判断だけを任せたい利用側が、案件を始めたときと同じ `subject` を渡す。両方を渡した委任は、どちらにも合う判断だけに効く。

@@ -1,6 +1,7 @@
 import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import { startSystemApplication } from "@/api/http/application-requests/start-system-application"
+import { SubmitApplication } from "@open-base/core/company/procedure/application/submit-application"
+import { openApplicationWrite } from "@/api/http/application-requests/open-application-write"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { parseJsonValue } from "@/api/http/application-requests/parse-json-value"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
@@ -155,35 +156,39 @@ export const POST = factory.createHandlers(
       throw new InternalError("failed to find applicant", { cause: participants })
     }
 
-    const proposal = await startSystemApplication(c, {
-      applicantId: session.employeeId,
+    const { company, deps } = await openApplicationWrite(c)
+    const submitApplication = new SubmitApplication(company, deps)
+
+    const submitted = await submitApplication.execute({
       procedureKey: body.template_code,
       completionOperationKey: null,
       payload: body.payload,
-      createdAt: new Date(c.env.NOW ?? Date.now()),
+      applicant: { accountId: session.accountId, employeeId: session.employeeId },
+      seriesId: null,
+      submittedAt: new Date(c.env.NOW ?? Date.now()),
     })
 
-    if (proposal instanceof ApplicationError) {
-      throw toHttpException(proposal)
+    if (submitted instanceof ApplicationError) {
+      throw toHttpException(submitted)
     }
 
-    const policy = parseSystemProcedurePolicy(proposal.decisionPolicyJson)
-    const payload = parseJsonValue(proposal.bodyJson)
+    const policy = parseSystemProcedurePolicy(submitted.proposal.decisionPolicyJson)
+    const payload = parseJsonValue(submitted.proposal.bodyJson)
     if (policy instanceof Error || payload instanceof Error) {
       throw new InternalError("invalid application data")
     }
-    const state = new ApplicationStateValue({ proposal })
+    const state = new ApplicationStateValue({ proposal: submitted.proposal })
     const responseBody = zAppApplication.parse({
-      id: proposal.number,
+      id: submitted.proposal.number,
       decision_target: toApplicationDecisionTarget(state),
       can_decide: false,
-      template_code: proposal.procedureKey,
-      template_name: proposal.title,
+      template_code: submitted.proposal.procedureKey,
+      template_name: submitted.proposal.title,
       applicant_name: participants[0]?.employeeName ?? "",
       status: state.status,
       current_step: state.currentStep,
       payload: payload.value,
-      created_at: proposal.createdAt.toISOString(),
+      created_at: submitted.proposal.createdAt.toISOString(),
       approver_roles: policy.approverRoles,
     })
 

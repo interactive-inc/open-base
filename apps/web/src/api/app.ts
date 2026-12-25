@@ -509,69 +509,64 @@ const routePart9 = createRouteApp().get(
   ...route83.GET,
 )
 
-const routePart10 = createRouteApp().put(
-  "/company/application-requests/:applicationRequest",
-  ...route83.PUT,
-)
-
-const routePart11 = createRouteApp().delete(
+const routePart10 = createRouteApp().delete(
   "/company/application-requests/:applicationRequest",
   ...route83.DELETE,
 )
 
-const routePart12 = createRouteApp().post(
+const routePart11 = createRouteApp().post(
   "/company/application-requests/:applicationRequest/approve",
   ...route79.POST,
 )
 
-const routePart13 = createRouteApp().post(
+const routePart12 = createRouteApp().post(
   "/company/application-requests/:applicationRequest/reassign-workflow-step",
   ...route80.POST,
 )
 
-const routePart14 = createRouteApp().post(
+const routePart13 = createRouteApp().post(
   "/company/application-requests/:applicationRequest/reject",
   ...route81.POST,
 )
 
-const routePart15 = createRouteApp().post(
+const routePart14 = createRouteApp().post(
   "/company/application-requests/:applicationRequest/resubmit",
   ...route82.POST,
 )
 
-const routePart16 = createRouteApp().get("/company/application-templates", ...route91.GET)
+const routePart15 = createRouteApp().get("/company/application-templates", ...route91.GET)
 
-const routePart17 = createRouteApp().post("/company/application-templates", ...route91.POST)
+const routePart16 = createRouteApp().post("/company/application-templates", ...route91.POST)
 
-const routePart18 = createRouteApp().get("/company/application-templates/:code", ...route89.GET)
+const routePart17 = createRouteApp().get("/company/application-templates/:code", ...route89.GET)
 
-const routePart19 = createRouteApp().put("/company/application-templates/:code", ...route89.PUT)
+const routePart18 = createRouteApp().put("/company/application-templates/:code", ...route89.PUT)
 
-const routePart20 = createRouteApp().delete(
+const routePart19 = createRouteApp().delete(
   "/company/application-templates/:code",
   ...route89.DELETE,
 )
 
-const routePart21 = createRouteApp().get(
+const routePart20 = createRouteApp().get(
   "/company/application-templates/:code/workflow",
   ...route90.GET,
 )
 
-const routePart22 = createRouteApp().put(
+const routePart21 = createRouteApp().put(
   "/company/application-templates/:code/workflow",
   ...route90.PUT,
 )
 
-const routePart23 = createRouteApp().get("/company/approval-delegations", ...route93.GET)
+const routePart22 = createRouteApp().get("/company/approval-delegations", ...route93.GET)
 
-const routePart24 = createRouteApp().post("/company/approval-delegations", ...route93.POST)
+const routePart23 = createRouteApp().post("/company/approval-delegations", ...route93.POST)
 
-const routePart25 = createRouteApp().delete(
+const routePart24 = createRouteApp().delete(
   "/company/approval-delegations/:approvalDelegation",
   ...route92.DELETE,
 )
 
-const routePart26 = createRouteApp()
+const routePart25 = createRouteApp()
   .post("/company/audit-event-exports", ...route94.POST)
   .get("/company/audit-events", ...route96.GET)
   .get("/company/audit-events/:eventId", ...route95.GET)
@@ -621,7 +616,7 @@ const routePart26 = createRouteApp()
   .post("/company/organization-units", ...route132.POST)
   .get("/company/organization-units/:code", ...route131.GET)
 
-const routePart27 = createRouteApp()
+const routePart26 = createRouteApp()
   .put("/company/organization-units/:code", ...route131.PUT)
   .delete("/company/organization-units/:code", ...route131.DELETE)
   .get("/company/organization-units/:code/members", ...route130.GET)
@@ -637,11 +632,11 @@ const routePart27 = createRouteApp()
   .get("/company/personnel-action-events", ...route137.GET)
   .post("/company/personnel-action-executions", ...route138.POST)
 
-const routePart28 = createRouteApp().get("/company/personnel-action-requests", ...route139.GET)
+const routePart27 = createRouteApp().get("/company/personnel-action-requests", ...route139.GET)
 
-const routePart29 = createRouteApp().post("/company/personnel-action-requests", ...route139.POST)
+const routePart28 = createRouteApp().post("/company/personnel-action-requests", ...route139.POST)
 
-const routePart30 = createRouteApp()
+const routePart29 = createRouteApp()
   .get("/company/personnel-actions", ...route140.GET)
   .get("/company/personnel-annotations", ...route141.GET)
   .get("/company/profile", ...route142.GET)
@@ -691,7 +686,7 @@ const routePart30 = createRouteApp()
   .post("/compliance/whistleblowing-notices", ...route171.POST)
   .get("/compliance/whistleblowing-report-contents", ...route172.GET)
 
-const routePart31 = createRouteApp()
+const routePart30 = createRouteApp()
   .post("/compliance/whistleblowing-report-revisions", ...route173.POST)
   .get("/compliance/whistleblowing-reports", ...route174.GET)
   .post("/compliance/whistleblowing-submissions", ...route175.POST)
@@ -741,7 +736,7 @@ const routePart31 = createRouteApp()
   .get("/external/screenings", ...route207.GET)
   .post("/external/screenings", ...route207.POST)
 
-const routePart32 = createRouteApp()
+const routePart31 = createRouteApp()
   .delete("/external/screenings/:screening", ...route206.DELETE)
   .get("/goal/objectives", ...route213.GET)
   .post("/goal/objectives", ...route213.POST)
@@ -794,7 +789,7 @@ const routePart32 = createRouteApp()
   .get("/knowledge/announcements/:announcement/acknowledgments", ...route236.GET)
   .post("/knowledge/announcements/:announcement/acknowledgments", ...route236.POST)
 
-const routePart33 = createRouteApp()
+const routePart32 = createRouteApp()
   .post("/knowledge/announcements/:announcement/reminders", ...route237.POST)
   .get("/knowledge/documents", ...route241.GET)
   .post("/knowledge/documents", ...route241.POST)
@@ -844,7 +839,7 @@ const routePart33 = createRouteApp()
   .get("/support/inquiries", ...route273.GET)
   .post("/support/inquiries", ...route273.POST)
 
-const routePart34 = createRouteApp()
+const routePart33 = createRouteApp()
   .get("/support/inquiries/disclosure", ...route272.GET)
   .get("/support/inquiries/:inquiry/entries", ...route268.GET)
   .post("/support/inquiries/:inquiry/entries", ...route268.POST)
@@ -894,7 +889,7 @@ const routePart34 = createRouteApp()
   .delete("/system/notifications/:notification", ...route297.DELETE)
   .post("/system/passkey-recoveries", ...route300.POST)
 
-const routePart35 = createRouteApp()
+const routePart34 = createRouteApp()
   .get("/system/permission-definitions", ...route301.GET)
   .get("/system/principals", ...route305.GET)
   .post("/system/principals", ...route305.POST)
@@ -944,7 +939,7 @@ const routePart35 = createRouteApp()
   .get("/work/plans/phases/:phase/impact", ...route328.GET)
   .get("/work/plans/reports", ...route332.GET)
 
-const routePart36 = createRouteApp()
+const routePart35 = createRouteApp()
   .post("/work/plans/reports", ...route332.POST)
   .delete("/work/plans/reports/:report", ...route331.DELETE)
   .get("/work/projects", ...route334.GET)
@@ -1009,4 +1004,3 @@ export const app = createAppBase()
   .route("/", routePart33)
   .route("/", routePart34)
   .route("/", routePart35)
-  .route("/", routePart36)

@@ -26,7 +26,7 @@ const templateBody = {
 const decisionNote =
   "Approve and reject are done by a person in the browser; use decision_url for the page."
 
-/** 申請の参照・提出・更新・取下げ・再提出、申請書式と承認経路、承認の委任、経路の修復を扱う。判断はしない。 */
+/** 申請の参照・提出・取下げ・再提出、申請書式と承認経路、承認の委任、経路の修復を扱う。判断はしない。 */
 export function registerApplicationTools(server: McpServer) {
   registerApiTool(server, {
     name: "application_templates_list",
@@ -103,19 +103,8 @@ export function registerApplicationTools(server: McpServer) {
     request: (query) => ({ path: "/company/application-requests/me", query }),
   })
   registerApiTool(server, {
-    name: "application_requests_update",
-    description: `Replace the payload of my undecided application request as a new proposal version. ${intentNote} ${decisionNote}`,
-    annotations: toolAnnotations.write,
-    input: { application_id: applicationId, payload },
-    request: ({ application_id, payload }) => ({
-      path: `/company/application-requests/${segment(application_id)}`,
-      method: "PUT",
-      json: { payload },
-    }),
-  })
-  registerApiTool(server, {
     name: "application_requests_withdraw",
-    description: `Withdraw my unfinished application request. The decision history is kept. ${intentNote}`,
+    description: `Withdraw my application request while it is waiting for a decision, including personnel action and personal data erasure requests. The decision history is kept. ${intentNote}`,
     annotations: toolAnnotations.destructive,
     input: { application_id: applicationId },
     request: ({ application_id }) => ({

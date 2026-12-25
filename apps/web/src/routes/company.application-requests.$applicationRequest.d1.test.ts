@@ -1,9 +1,10 @@
 import { expect, test } from "vitest"
 import { z } from "zod"
 import { decideSystemApplication } from "@/api/http/application-requests/decide-system-application"
-import { reviseSystemApplication } from "@/api/http/application-requests/revise-system-application"
 import { submitSystemAttachmentErasure } from "@/api/http/application-requests/submit-system-attachment-erasure"
-import { withdrawSystemApplication } from "@/api/http/application-requests/withdraw-system-application"
+import { ResubmitApplication } from "@open-base/core/company/procedure/application/resubmit-application"
+import { WithdrawApplication } from "@open-base/core/company/procedure/application/withdraw-application"
+import { ApplicationWorkflowAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/application-workflow.adapter"
 import { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { crowdDecisionTask } from "@tests/company/crowd-decision-task.test-support"
@@ -687,18 +688,20 @@ test("判断の途中で会社の版が進んだら、権限の不足ではな�
 
 test("出し直しと取り下げが重なったら、後の要求は競合を返す", async () => {
   const f = await setupOverlap()
-  const input = {
-    number: f.application.id,
-    applicantId: f.fixture.people[0]!.employeeId,
-    payload: terms,
-    revisedAt: f.fixture.at,
-    withdrawnAt: f.fixture.at,
-    mode: "resubmit" as const,
-  }
+  const applicant = f.fixture.people[0]!
   expect(await f.decide("reject")).toMatchObject({ status: "pending" })
 
-  const resubmit = (database?: D1Database) =>
-    reviseSystemApplication(contextOf(f.fixture, 0, database), input)
+  const resubmit = (database?: D1Database) => {
+    const context = contextOf(f.fixture, 0, database)
+    return new ResubmitApplication(context, {
+      applications: new ApplicationWorkflowAdapter(context),
+    }).execute({
+      number: f.application.id,
+      payload: terms,
+      applicant,
+      resubmittedAt: f.fixture.at,
+    })
+  }
   const overlapped = interruptLocalD1(f.fixture.database, /insert into "system_proposals"/i, () =>
     resubmit(),
   )
@@ -707,8 +710,16 @@ test("出し直しと取り下げが重なったら、後の要求は競合を�
     code: "application_conflict",
   })
 
-  const withdraw = (database?: D1Database) =>
-    withdrawSystemApplication(contextOf(f.fixture, 0, database), input)
+  const withdraw = (database?: D1Database) => {
+    const context = contextOf(f.fixture, 0, database)
+    return new WithdrawApplication(context, {
+      applications: new ApplicationWorkflowAdapter(context),
+    }).execute({
+      number: f.application.id,
+      accountId: applicant.accountId,
+      withdrawnAt: f.fixture.at,
+    })
+  }
   const withdrawn = interruptLocalD1(f.fixture.database, /update "system_decision_tasks"/i, () =>
     withdraw(),
   )
@@ -756,7 +767,7 @@ test.each([
 test("同じ添付への消去の申請が重なったら、後の要求は重複の競合を返す", async () => {
   const f = await setupErasure()
   const input = {
-    applicantId: f.fixture.people[0]!.employeeId,
+    applicant: contextOf(f.fixture, 0).var.session,
     templateCode: "privacy_erasure",
     requestId: crypto.randomUUID(),
     scope: { kind: "attachment", attachmentId: f.attachmentId },
@@ -770,7 +781,40 @@ test("同じ添付への消去の申請が重なったら、後の要求は重�
   )
 
   expect(await submit(database)).toMatchObject({ name: "ConflictError", code: "erasure_duplicate" })
-  expect(await submit()).toMatchObject({ seriesId: input.requestId })
+  expect(await submit()).toMatchObject({ proposal: { seriesId: input.requestId } })
+})
+
+test("消去の申請を取り下げると、同じ添付の消去を申請し直せる", async () => {
+  const f = await setupErasure()
+  const submit = () =>
+    f.call("company/personal-data-erasure-requests", {
+      request_id: crypto.randomUUID(),
+      template_code: "privacy_erasure",
+      reason: "Requested by the owner",
+      target: { kind: "attachment", attachment_id: f.attachmentId },
+    })
+  const { application_id } = z
+    .object({ application_id: z.number() })
+    .parse(await (await submit()).json())
+  const duplicated = await submit()
+  expect([duplicated.status, await duplicated.json()]).toMatchObject([
+    409,
+    { code: "erasure_duplicate" },
+  ])
+
+  const withdrawn = await f.call(
+    `company/application-requests/${application_id}`,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {},
+    "DELETE",
+  )
+  expect(withdrawn.status).toBe(204)
+  expect((await submit()).status).toBe(201)
 })
 
 test("消去の申請も、申請した人の上長が判断できる", async () => {

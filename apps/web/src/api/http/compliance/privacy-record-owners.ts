@@ -154,7 +154,7 @@ export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
 
     // 申請の理由には請求の識別子だけを書き、請求者の名前や範囲を写さない。
     const result = await submitSystemAttachmentErasure(this.c, {
-      applicantId: session.employeeId,
+      applicant: session,
       templateCode: props.templateCode,
       requestId: props.actionId,
       scope: { kind: "account", accountId },
@@ -182,11 +182,11 @@ export class PrivacyRecordOwnersGateway implements PrivacyRecordOwners {
       return result
     }
 
-    const body = JSON.parse(result.bodyJson) as { preservedAttachmentIds?: unknown }
+    const body = JSON.parse(result.proposal.bodyJson) as { preservedAttachmentIds?: unknown }
 
     return {
       type: "handed_off",
-      application_number: result.number,
+      application_number: result.proposal.number,
       preserved_count: Array.isArray(body.preservedAttachmentIds)
         ? body.preservedAttachmentIds.length
         : 0,

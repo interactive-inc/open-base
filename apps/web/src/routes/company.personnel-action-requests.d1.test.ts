@@ -228,6 +228,39 @@ test("判断者の候補が多すぎる人事変更の申請は、何も残さ�
   expect(await f.db.prepare("SELECT count(*) AS n FROM system_cases").first("n")).toBe(0)
 })
 
+test("判断を待つ人事変更の申請は、申請者が取り下げられ、取り下げとして一覧に載る", async () => {
+  const f = await setup()
+  const { application_id } = createdSchema.parse(await (await f.request()).json())
+  const withdraw = (index: number) =>
+    f.call(
+      `company/application-requests/${application_id}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      f.fixture.people[index]!,
+      undefined,
+      {},
+      "DELETE",
+    )
+
+  const refused = await withdraw(approver)
+  expect([refused.status, await refused.json()]).toMatchObject([403, { code: "not_applicant" }])
+  expect((await withdraw(requester)).status).toBe(204)
+  const again = await withdraw(requester)
+  expect([again.status, await again.json()]).toMatchObject([409, { code: "not_pending" }])
+
+  const listed = await f.call("company/personnel-action-requests?status=withdrawn")
+  // 一覧の日時は秒まで。
+  const withdrawn_at = new Date(f.fixture.at).setMilliseconds(0)
+  expect(await listed.json()).toMatchObject({
+    requests: [
+      { application_id, status: "withdrawn", withdrawn_at: new Date(withdrawn_at).toISOString() },
+    ],
+  })
+  expect(await f.actions()).toEqual([])
+})
+
 /** 承認した後、発令を保存する直前に一度だけ、判断した人の資格を変える。 */
 function interrupt(change: () => Promise<unknown>) {
   const execute = captureMethod(PersonnelActionPersistenceAdapter.prototype, "executeAuthorized")

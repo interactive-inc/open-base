@@ -145,6 +145,10 @@ export class FindPersonnelActionRequest {
         return new CompanyUnexpectedError("人事変更申請の保存データが不正です")
       }
 
+      const withdrawnAt =
+        row.withdrawn_at ??
+        (workflow.cancelledAt === null ? null : Math.floor(workflow.cancelledAt.getTime() / 1_000))
+
       return {
         id: row.id,
         applicationId: row.application_id,
@@ -165,7 +169,7 @@ export class FindPersonnelActionRequest {
         baseOrganizationRevision: row.base_organization_revision,
         baseCompanyRevision: row.base_company_revision,
         status:
-          row.withdrawn_at !== null
+          withdrawnAt !== null
             ? "withdrawn"
             : workflow.status === "pending"
               ? "pending"
@@ -175,7 +179,7 @@ export class FindPersonnelActionRequest {
         currentStep: workflow.currentTaskKey,
         createdAt: row.created_at,
         appliedActionId: row.applied_action_id,
-        withdrawnAt: row.withdrawn_at,
+        withdrawnAt,
       }
     } catch (cause) {
       return new CompanyUnexpectedError("人事変更申請を取得できません", { cause })

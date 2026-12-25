@@ -224,7 +224,6 @@ export const operationRiskCatalog = {
     feature: "approvals",
     level: "medium",
   },
-  "PUT /company/application-requests/:applicationRequest": { feature: "approvals", level: "low" },
   "DELETE /company/application-requests/:applicationRequest": {
     feature: "approvals",
     level: "low",
