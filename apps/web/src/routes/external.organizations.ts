@@ -7,23 +7,34 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
 import { toQueriedLink } from "@/api/http/external/to-queried-link"
+import { CounterpartyOrganizationIdsSql } from "@open-base/core/external/counterparty/interface/queries/counterparty-organization-ids-sql"
+import { OpenLeadOrganizationIdsSql } from "@open-base/core/marketing/lead/interface/queries/open-lead-organization-ids-sql"
 import { RecordOrganization } from "@open-base/core/external/organization/application/record-organization"
 import { OrganizationRegistrationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-registration.repository"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 
 const text = z.string().trim().min(1).optional()
 const count = z.coerce.number().int().min(0).optional()
+const flag = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((value) => value === "true")
 
 const querySchema = linkedCatalogQuerySchema.safeExtend({
   region: text,
   industry: text,
   min_employee_count: count,
   max_employee_count: count,
+  /** どの取引先も指していない組織だけを返す。 */
+  without_counterparty: flag,
+  /** 進行中のリードが指していない組織だけを返す。 */
+  without_open_lead: flag,
 })
 
-// @authorization permission - 在籍と社外の組織の参照権限を検査し、条件に合う組織の版を返す
+// @authorization permission - 在籍と社外の組織の参照権限を検査し、条件に合う組織の版を返す。取引先かリードの無い組織に絞るときは、その機能と参照権限も検査する
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
@@ -32,8 +43,26 @@ export const GET = factory.createHandlers(
     c.var.businessDateOf(actor.now.toISOString())
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
+    if (query.without_counterparty) {
+      requireReadableFeature(c, actor, {
+        key: "counterparty",
+        message: "counterparty_reference_forbidden",
+      })
+    }
+    if (query.without_open_lead) {
+      requireReadableFeature(c, actor, { key: "lead", message: "lead_reference_forbidden" })
+    }
+    const counterpartyOrganizationIds = new CounterpartyOrganizationIdsSql()
+    const openLeadOrganizationIds = new OpenLeadOrganizationIdsSql()
     const organizationRepository = new OrganizationRepository(context)
-    const data = await organizationRepository.list({ ...query, link: toQueriedLink(query) })
+    const data = await organizationRepository.list({
+      ...query,
+      link: toQueriedLink(query),
+      excluding: [
+        ...(query.without_counterparty ? [counterpartyOrganizationIds.execute()] : []),
+        ...(query.without_open_lead ? [openLeadOrganizationIds.execute()] : []),
+      ],
+    })
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,

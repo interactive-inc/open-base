@@ -84,6 +84,8 @@ export const organizationCases: ToolCase[] = [
       industry: "Printing",
       min_employee_count: 30,
       max_employee_count: 300,
+      without_counterparty: true,
+      without_open_lead: true,
     },
     method: "GET",
     path: root,
@@ -92,6 +94,8 @@ export const organizationCases: ToolCase[] = [
       industry: "Printing",
       min_employee_count: "30",
       max_employee_count: "300",
+      without_counterparty: "true",
+      without_open_lead: "true",
     },
   },
   {

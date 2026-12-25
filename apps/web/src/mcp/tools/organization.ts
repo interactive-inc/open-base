@@ -27,7 +27,7 @@ const page = {
 export function registerOrganizationTools(server: McpServer) {
   server.tool(
     "external_organization_records",
-    "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number, status, and what your company found out about them (website, region, industry, employee_count, capital_yen, established_year; absent or null when unknown). These are not your company's own organization units. Search matches a part of the name or an alias, or the exact corporate number; set history with an ID to read every version. region and industry match the whole recorded text, and min_employee_count and max_employee_count include both ends; organizations without the value are left out. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system). ids returns those organizations at once, for example the ones activities refer to.",
+    "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number, status, and what your company found out about them (website, region, industry, employee_count, capital_yen, established_year; absent or null when unknown). These are not your company's own organization units. Search matches a part of the name or an alias, or the exact corporate number; set history with an ID to read every version. region and industry match the whole recorded text, and min_employee_count and max_employee_count include both ends; organizations without the value are left out. To find whom to approach next, without_counterparty leaves out organizations that a counterparty refers to, active or not, and without_open_lead leaves out those with a new, working or nurturing lead; they need read permission for counterparties and for leads. An organization whose leads are all excluded still comes back, so read lead_records with its organization_id for a refusal before approaching it. An organization leaves this list once an open lead refers to it and the rest move up, so next_offset would skip some: advance offset only by the organizations that stayed. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system). ids returns those organizations at once, for example the ones activities refer to.",
     {
       ...page,
       ids: z.array(z.uuid().lowercase()).min(1).optional(),
@@ -36,6 +36,8 @@ export function registerOrganizationTools(server: McpServer) {
       industry: z.string().trim().min(1).optional(),
       min_employee_count: z.number().int().min(0).optional(),
       max_employee_count: z.number().int().min(0).optional(),
+      without_counterparty: z.boolean().optional(),
+      without_open_lead: z.boolean().optional(),
       link_kind: z
         .string()
         .max(100)

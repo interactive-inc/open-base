@@ -49,6 +49,7 @@ if (props.isAllocated) {
 - 保存済みの版を読まないと何を確かめるか決まらないときだけ、自分の業務の `infrastructure/adapters` で必要な分を読む。Adapterは下の業務の `interface` を呼んでよい。
 - Systemの承認は、入口が `ReadSystemApprovalEvidence` で申請と判断を読み、読めない失敗も値のまま `Props` で渡す。ユースケースは保存済みの版を読んだ後に `ApprovedSubmission` で確かめる。再送は承認を読めないときも保存済みの版を返せる。
 - 監査やアカウントの作成のように、ほかの業務の文を同じバッチで保存するときは、自分の業務の `infrastructure` が組み合わせる。
+- 一覧をほかの業務の記録の有無で絞るときは、読んでから落とさない。相手の `interface/queries` が識別子を選ぶ副問い合わせを返し、入口が自分の業務のRepositoryの一覧に渡す。頁の大きさと続きの印を変えずに絞れる（組織の一覧の `external.organizations.ts` が例）。
 - SystemとCompanyにも例外は無い。`scripts/web/check-domain-boundaries.ts` が検査する。
 
 ## 公開する

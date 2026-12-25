@@ -17,6 +17,8 @@
 
 契約、購買、請求、消費税、営業目標、拡張、与信の限度額、請求の予定、売上の計上、支払依頼は取引先を指したまま変えない。`interface/queries` の `is-party-active`、`is-customer-version-current`、`current-customer-extensions` を使う。`is-customer-version-current` は、指した版の後に担当と理由だけを替えた版が足されても最新とみなす。取引先の主体は `interface/queries/read-counterparty-subject` で読む。主体は最初の版から変わらないので、読んだ主体を保存まで確かめ直さない。請求書が送る相手の連絡先を主体のものに限るときに使う。
 
+`interface/queries/counterparty-organization-ids-sql` は、取引先が主体として指す組織の識別子を選ぶ副問い合わせを返す。役割と状態は問わない。取引先でない組織に絞るときに、組織の一覧の入口が使う。主体の識別子は索引 `counterparty_subject` で引く。
+
 ## データベースの保護
 
 版の連番と更新の拒否は `0009_customer.sql` と `0025_context_table_names.sql`、新しい版が主体を持つこと、主体の固定、一つの主体を二つの取引先から指さないことは `0046_external_affiliations_contacts.sql` のtriggerでも確かめる。

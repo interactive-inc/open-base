@@ -12,6 +12,9 @@
 - 社外の組織を、都道府県か州、業種、従業員数の幅で絞れるようにし、名称と別名の検索が、版の本文を読まないようにした。更新の前に、名前が `organization_search` で終わるmigrationを当てる。索引を一つ足すだけで、行は変わらず、前の版もそのまま動く。この索引が無いと、更新した後の検索は失敗する。
   - APIは `GET /api/external/organizations` の `region`、`industry`、`min_employee_count`、`max_employee_count`、MCPは `external_organization_records` の同じ名前の項目。都道府県か州と業種は、記録した文字列の全体の一致で絞る。
   - 一覧の並びと `next_offset` は変わらない。
+- 社外の組織を、取引先でない組織（`without_counterparty`）と、進行中のリードが無い組織（`without_open_lead`）に絞れるようにした。次に声を掛ける相手を選ぶときに使う。migrationは無い。
+  - 絞るには、取引先かリードの機能が有効で、その参照の権限が要る（403の `counterparty_reference_forbidden`、`lead_reference_forbidden`）。
+  - 対象外のリードしか無い組織は、断られた相手でも出る。声を掛ける前に、組織でリードを引いて断られた記録を確かめる。
 - 届いた請求書を払ってよいかの承認と、その結果を、支払依頼として記録できるようにした（`.docs/features/accounting/payment-requests.md`。機能キー `payment-request`、権限 `payment_request:read`・`payment_request:request`・`payment_request:write`、危険度は高）。使うには、更新の前に名前が `payment_requests` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付け、承認に使う手続きを `PAYMENT_REQUEST_APPROVAL_PROCEDURE` に指定する。用意しているシステム管理者のロールには、migrationが権限を付ける。送金はせず、仕訳も作らない。
   - APIは `GET`・`POST /api/accounting/payment-requests` と、証憑を返す `GET /api/accounting/payment-requests/:paymentRequest/revisions/:revision/evidence/:attachmentId`、MCPは `payment_request_records` と `payment_request_save`。`record_attachment_url` は、支払依頼（`payment_request`）の証憑のURLも示す。
   - 相手は名前だけでもよく、取引先、口座、購買は任意で指せる。証憑が一つ以上ある依頼を、出した人と異なる人が承認する。承認した後は内容を変えず、別の承認を受けて取り消す。

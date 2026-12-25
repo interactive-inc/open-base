@@ -1,10 +1,11 @@
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
 import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
+import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 import { DepartmentChangeValue } from "@open-base/core/external/organization/domain/values/department-change.value"
 import { DepartmentEntity } from "@open-base/core/external/organization/domain/entities/department.entity"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
@@ -472,4 +473,181 @@ test("組織を消す権限が無ければ断る", async () => {
     403,
   )
   expect((await deleteRecord(call, `${notes(id)}/${crypto.randomUUID()}`, 1)).status).toBe(403)
+})
+
+/** 営業先を探す一覧。取引先とリードは、組織とは別の業務の入口から記録する。 */
+async function prospecting(permissions: string[] = []) {
+  const api = await employedApiFixture("/", "organization,counterparty,lead", [
+    "organization:read",
+    "organization:write",
+    ...permissions,
+  ])
+  const post = async (path: string, body: Json) =>
+    expect((await api.call(path, body)).status).toBe(200)
+
+  const organization = async (extra: Json = {}) => {
+    const organization = organizationOf(extra)
+    await post("external/organizations", organization)
+    return organization.id
+  }
+  const counterparty = async (organization: string, status = "active") => {
+    const counterparty = {
+      id: crypto.randomUUID(),
+      name: "Example",
+      party_type: "organization",
+      subject: { type: "organization", id: organization },
+      relationships: [{ role: "supplier", starts_on: null, ends_on: null }],
+      expected_revision: 0,
+      status: "active",
+      reason: "Register",
+    }
+    await post("external/counterparties", counterparty)
+    if (status !== "active") {
+      await post("external/counterparties", { ...counterparty, expected_revision: 1, status })
+    }
+  }
+  const lead = async (extra: Parameters<typeof leadOf>[0]) => {
+    const lead = leadOf(extra)
+    await post("marketing/leads", lead)
+    return lead
+  }
+
+  /** 一覧の本文と、断ったときの符号を返す。 */
+  const list = async (query: string, enabled?: string) => {
+    const response = await api.call(
+      `external/organizations?${query}`,
+      undefined,
+      undefined,
+      enabled,
+    )
+    const body = (await response.json()) as Json & { data?: Json[] }
+    return {
+      status: response.status,
+      error: body.error,
+      ids: body.data?.map((organization) => organization.id),
+      next_offset: body.next_offset,
+    }
+  }
+  const found = async (query: string) => {
+    const { status, ids } = await list(query)
+    expect(status).toBe(200)
+    return ids
+  }
+  return { ...api, post, organization, counterparty, lead, list, found }
+}
+
+const sales = ["counterparty:read", "counterparty:write", "lead:read", "lead:write"]
+
+test("取引先かリードの無い組織に絞るには、その機能と参照の権限を求める", async () => {
+  const { list, grant } = await prospecting()
+  for (const [filter, feature] of [
+    ["without_counterparty", "counterparty"],
+    ["without_open_lead", "lead"],
+  ] as const) {
+    const refused = { status: 403, error: `${feature}_reference_forbidden` }
+    expect(await list(`${filter}=true`)).toMatchObject(refused)
+    // 絞らなければ、組織を読む権限だけで足りる。
+    expect((await list(`${filter}=false`)).status).toBe(200)
+    await grant(`${feature}:read`).run()
+    expect((await list(`${filter}=true`)).status).toBe(200)
+    const others = ["organization", "counterparty", "lead"].filter((key) => key !== feature)
+    expect(await list(`${filter}=true`, others.join(","))).toMatchObject(refused)
+  }
+  for (const invalid of [
+    "without_counterparty=yes",
+    "without_open_lead=1",
+    "region=",
+    "min_employee_count=-1",
+    "max_employee_count=many",
+    "prefecture=Tokyo",
+  ]) {
+    expect((await list(invalid)).status).toBe(400)
+  }
+})
+
+test("取引先でない組織と、進行中のリードが無い組織に、ほかの条件と合わせて絞る", async () => {
+  const { organization, counterparty, lead, post, found, call } = await prospecting(sales)
+  const [untouched, customer, former, approached, refused, waiting] = [
+    await organization({ region: "Tokyo", industry: "Printing", employee_count: 30 }),
+    await organization({ region: "Tokyo" }),
+    await organization({ region: "Osaka" }),
+    await organization({ region: "Tokyo" }),
+    await organization({ region: "Osaka", industry: "Printing" }),
+    await organization({ region: "Tokyo" }),
+  ]
+  await counterparty(customer)
+  // 利用を止めた取引先も、取引のあった相手なので営業先にしない。
+  await counterparty(former, "inactive")
+  const working = await lead({ organization_id: approached })
+  const excluded = await lead({
+    organization_id: refused,
+    status: "excluded",
+    excluded_reason: "unreachable",
+  })
+  await lead({ organization_id: waiting, status: "nurturing" })
+  await lead({ organization_id: null })
+
+  const sorted = (...ids: string[]) => ids.toSorted()
+  expect(await found("without_counterparty=true")).toEqual(
+    sorted(untouched, approached, refused, waiting),
+  )
+  expect(await found("without_open_lead=true")).toEqual(
+    sorted(untouched, customer, former, refused),
+  )
+  const prospects = "without_counterparty=true&without_open_lead=true"
+  expect(await found(prospects)).toEqual(sorted(untouched, refused))
+  expect(await found(`${prospects}&region=Osaka`)).toEqual([refused])
+  expect(await found(`${prospects}&industry=Printing&min_employee_count=30`)).toEqual([untouched])
+  expect(await found(`${prospects}&search=example&ids=${refused}&ids=${customer}`)).toEqual([
+    refused,
+  ])
+
+  // 当たり直すと外れ、対象外にするか別の組織に付け替えると戻る。前の版が指す組織は数えない。
+  await post("marketing/leads", {
+    ...excluded,
+    expected_revision: 1,
+    status: "working",
+    excluded_reason: null,
+  })
+  expect(await found(prospects)).toEqual([untouched])
+  await post("marketing/leads", { ...working, expected_revision: 1, organization_id: untouched })
+  expect(await found(prospects)).toEqual([approached])
+  expect((await deleteRecord(call, `marketing/leads/${working.id}`, 2)).status).toBe(200)
+  expect(await found(prospects)).toEqual(sorted(untouched, approached))
+})
+
+test("営業先に絞っても続きは同じ印で読め、組織ごとに取引先とリードを索引で確かめる", async () => {
+  const { db, organization, counterparty, lead, list } = await prospecting(sales)
+  const prospects: string[] = []
+  for (let count = 0; count < 3; count += 1) {
+    prospects.push(await organization())
+    await counterparty(await organization())
+    await lead({ organization_id: await organization() })
+  }
+  prospects.sort()
+
+  const filters = "without_counterparty=true&without_open_lead=true&limit=2"
+  const prepare = vi.spyOn(db, "prepare")
+  const first = await list(filters)
+  const issued = prepare.mock.calls.map(([query]) => query)
+  prepare.mockRestore()
+  expect(first).toMatchObject({ ids: prospects.slice(0, 2), next_offset: 2 })
+  expect(await list(`${filters}&offset=2`)).toMatchObject({
+    ids: prospects.slice(2),
+    next_offset: null,
+  })
+
+  const query = issued.find((statement) => statement.includes("excluded.id"))
+  const plan = await db
+    .prepare(`EXPLAIN QUERY PLAN ${query}`)
+    .bind(...Array.from(query?.matchAll(/\?/g) ?? [], () => 1))
+    .all<{ detail: string }>()
+  const steps = plan.results.map((step) => step.detail)
+  expect(steps).toEqual(
+    expect.arrayContaining([
+      "SEARCH counterparty_catalog_revisions USING INDEX counterparty_subject (<expr>=?)",
+      "SEARCH lead_revisions USING INDEX lead_organization (<expr>=?)",
+    ]),
+  )
+  expect(steps).not.toContain("USE TEMP B-TREE FOR ORDER BY")
 })

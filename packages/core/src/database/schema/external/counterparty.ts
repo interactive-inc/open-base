@@ -19,5 +19,6 @@ export const counterpartyCatalogRevisions = sqliteTable(
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
     index("counterparty_owner").on(sql`json_extract(${t.snapshotJson}, '$.owner_employee_id')`),
+    index("counterparty_subject").on(sql`json_extract(${t.snapshotJson}, '$.subject.id')`),
   ],
 )

@@ -46,6 +46,8 @@ type OrganizationQuery = CatalogQuery &
     industry?: string
     min_employee_count?: number
     max_employee_count?: number
+    /** 除く組織の識別子を `id` の列で選ぶ副問い合わせ。ほかの業務が組織を指しているかで絞るときに、入口が渡す。 */
+    excluding?: readonly SQL[]
   }>
 
 export class OrganizationRepository {
@@ -70,6 +72,11 @@ export class OrganizationRepository {
               .from(links)
               .where(and(eq(links.kind, query.link.kind), eq(links.externalId, query.link.id)))}`,
           this.matching(query),
+          // `+` は、比べる列の型を外して、副問い合わせの側の式の索引で引かせる。外すと、組織ごとに全件を読む。
+          ...(query.excluding ?? []).map(
+            (ids) =>
+              sql`NOT EXISTS (SELECT 1 FROM (${ids}) excluded WHERE excluded.id = +current.record_id)`,
+          ),
         ),
       },
       { ...query, search: undefined },
