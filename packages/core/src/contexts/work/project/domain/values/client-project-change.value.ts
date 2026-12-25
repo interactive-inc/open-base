@@ -64,7 +64,7 @@ const schema = z.discriminatedUnion("kind", [
         })
         .optional(),
       offering_id: id.nullable().default(null),
-      /** 案件が貢献する上位の目標の版。目標の業務の公開操作で、閲覧できる有効な目標かを保存と同じバッチで確かめる。 */
+      /** 案件が貢献する上位の目標の版。目標の業務の公開の照会で、閲覧できる有効な目標かを保存の前に確かめる。 */
       objective: z
         .strictObject({
           id: id,

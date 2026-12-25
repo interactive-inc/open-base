@@ -91,7 +91,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "equipment",
       assetInputSchema,
-      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. For a stock check use action inspect and send inspection: on is the day the unit was checked (never after today), result is present, damaged, or missing when it was not there, and note is a note or null. Omit inspection for every other action. Records show the inspection of the last check, or null, and a check does not change the status. The reason is optional",
+      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. For a stock check use action inspect and send inspection: on is the day the unit was checked (never after today), result is present, damaged, or missing when it was not there, and note is a note or null. Omit inspection for every other action. Records show the inspection that was recorded last, or null, and a check does not change the status. The reason is optional",
     ],
     [
       "shift",
