@@ -341,15 +341,26 @@ test("解約は期間の中の日で記録し、取消の後は版を足せな�
       "invalid_contract_transition",
     )
   }
-  expectFailure(
-    change(ended, {
-      ...concluded,
-      expected_revision: 2,
+  // 解約した契約は、変更も更新もできず、もう一度解約もできない。解約の日の誤りは訂正で直す。
+  const refused: Partial<Fields>[] = [
+    {
+      name: "Extended maintenance",
       change: { type: "amended", agreed_on: "2026-10-01", effective_on: "2026-10-01" },
-    }),
-    ConflictError,
-    "invalid_contract_transition",
-  )
+    },
+    {
+      starts_on: "2027-04-01",
+      ends_on: "2028-03-31",
+      change: { type: "renewed", decided_on: "2027-03-01" },
+    },
+    { ...terminated, termination: { ...termination, terminated_on: "2026-10-31" } },
+  ]
+  for (const invalid of refused) {
+    expectFailure(
+      change(ended, { ...concluded, ...invalid, expected_revision: 2 }),
+      ConflictError,
+      "invalid_contract_transition",
+    )
+  }
   const correction = {
     ...terminated,
     expected_revision: 2,
