@@ -27,13 +27,17 @@
 - 書き込みは `company/change` の `application` にある `create-officer-terms`、`update-officer-terms`、`delete-officer-terms` が `officer:write` を確かめてから保存する。会社の変更資格（company:write）や従業員の編集資格からは導かない。
 - 読み取りはCompanyの資源の公開操作で行い、`domain/values/officer-term.value` が有効な版を読み取りの形にする。会議の出席者などに使う合成側の読み取りは `interface/queries/read-company-officers.ts` に置く。
 
-## データベースの保護
+## 任期の整合
 
-区分と属性の形、人物か法人かの組み合わせ、社外の旨を記録できる区分、退任の日と期間の終わりの一致、選任と予定の日の順、人物と従業員の参照、区分と人物の固定、訂正でない退任の取り消しの拒否、任期が指す人物と従業員の取消の拒否は、`0053_company_officers.sql` のtriggerでも確かめる。
+DBのtriggerは任期の中身を確かめない。版を後から書き換えられないことと、会社版の順だけを守る。
+
+- 区分と属性の形、人物か法人かの組み合わせ、社外の旨を記録できる区分は `CompanyOfficerAttributesValue` が確かめる。
+- 退任の日と期間の終わりの一致、選任と予定の日の順は `OfficerTermValue` が確かめる。
+- 人物と従業員の参照、区分と人物の固定、訂正でない退任の取り消しの拒否、任期が指す人物と従業員の取消の拒否は、`CompanyResourceJournal.prepare` の中で `CompanyChangeConsistencyValue` が確かめる。
 
 ## 検証
 
-任期の規則は `domain` の隣の単体試験、権限、冪等な再送、会社版の競合、訂正は `company/change` の `application` の型付きの偽物で確かめる。認可、競合、再送、訂正、退任、参照の不在、データベースの保護は `apps/web/src/routes/company.officers.d1.test.ts` でローカルD1に対して確かめる。
+任期の規則は `domain` の隣の単体試験、権限、冪等な再送、会社版の競合、訂正は `company/change` の `application` の型付きの偽物で確かめる。認可、競合、再送、訂正、退任、参照の不在、任期が指す人物の取消の拒否は `apps/web/src/routes/company.officers.d1.test.ts` でローカルD1に対して確かめる。
 
 ## 対象外
 
