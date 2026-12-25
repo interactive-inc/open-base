@@ -6,6 +6,8 @@ aliases:
   - 見込み客
   - 引き合い
   - 商談の段階
+  - 商談の担当
+  - 商談の関係者
   - パイプライン
 layer: business
 context: commerce/opportunity
@@ -17,7 +19,8 @@ feature_key: opportunity
 permissions:
   - opportunity:read
   - opportunity:write
-settings: []
+settings:
+  - COMPANY_TIME_ZONE
 laws:
   - GDPR
   - 不正競争防止法
@@ -35,13 +38,15 @@ reviewed: 2026-12-25
 ## できること
 
 - 商談の段階を会社が登録し、名前、確度、並び順を直す。何も無い会社は、最初の段階を登録してから商談を作る（[[decisions/035-company-defined-opportunity-stages|判断の記録]]）。
-- 引き合いを、使っている段階のどれかで記録する。取引先、期日、見込みの金額は未確定のままでよい。
+- 引き合いを、使っている段階のどれかで記録する。取引先、担当、関係者、期日、見込みの金額は未確定のままでよい。
 - 段階を替えて、進める、飛ばす、戻す、受注にする、失注にする、終わった商談を進行中に戻す。
 - 段階で絞り、そこにいる商談を探す。使わなくなる段階から、商談を移すときに使う。
+- 担当の従業員と担当の部署を決め、それぞれで商談を絞る。
+- 商談に関わる社外の人物を、この商談での役割と一緒に残す。人物の識別子で、その人が関わる商談を探す。
 - 失注の理由（`loss_reason`）を残す。理由ごとに数えたい会社は、失注の段階を理由の数だけ登録する。
 - 誤って記録した商談と、一度も使っていない段階を、全ての版ごと消す。版の理由は省け、書いたときは版に残す。
 
-APIは `/api/commerce/opportunities`（`stage_id` で絞れる）と `/api/commerce/opportunities/stages`、消すときは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/opportunities/stages/:stage`（`expected_revision` に読んだ最新の版）を使う。MCPは `opportunity_records`、`opportunity_save`、`opportunity_delete`、`opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete` を使う。
+APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organization_unit_id` で絞れる。`search` は、名前の一部か、取引先か関係者の識別子に一致する商談を探す）と `/api/commerce/opportunities/stages`、消すときは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/opportunities/stages/:stage`（`expected_revision` に読んだ最新の版）を使う。MCPは `opportunity_records`、`opportunity_save`、`opportunity_delete`、`opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete` を使う。
 
 ## 業務の規則
 
@@ -51,11 +56,17 @@ APIは `/api/commerce/opportunities`（`stage_id` で絞れる）と `/api/comme
 - 使わなくなった段階（`inactive`）では、商談を始められず、ほかの段階から移せない（`opportunity_stage_unavailable`）。今そこにいる商談は、ほかの項目を直せ、別の段階へ移せ、見込みにも数え続ける。
 - 商談のどれかの版が指す段階は消さない（`opportunity_stage_referenced`）。データベースも、段階の削除と、無い段階を指す商談を拒否する。
 - 期日（`close_on`）は、進行中の商談では受注か失注になる見込みの日、終わった商談ではその日を表す。前の見込みの日は履歴に残る。
-- 受注の段階に移すには、取引先と期日が要る（`opportunity_won_incomplete`）。相手と日が決まらない受注は、どの取引先のどの期間にも数えられない。失注の理由は、失注の段階のときだけ書け、省ける。文の長さでは断らない。
+- 受注の段階に移すには、取引先と期日が要る（`opportunity_won_incomplete`）。相手と日が決まらない受注は、どの取引先のどの期間にも数えられない。進行中と失注の段階では、取引先が無くても受ける。引き合いの初めは相手の会社が決まっていないことがあり、関係者だけが分かっている商談も追えるようにする。
+- 失注の理由は、失注の段階のときだけ書け、省ける。文の長さでは断らない。
 - 取引先の新規指定と、失注でない段階への移動には、取引先の閲覧権限と現在有効な顧客関係が要る。
 - 確定した取引先は差し替えない（`opportunity_customer_fixed`）。誤りは、消して登録し直すか、失注にして新しく登録する。
+- 担当は、従業員（`owner_employee_id`）と部署（`organization_unit_id`）を別々に持ち、どちらも空でよい。決めるときと替えるときだけ、今日在籍する従業員か（`opportunity_owner_unavailable`）、今日ある部署か（`opportunity_organization_unavailable`）を確かめる。退職した従業員や無くなった部署が担当の商談も、担当を替えなければ、ほかの項目を直せる。退職や異動で担当を自動では替えない。
+- 担当の従業員が担当の部署に属するかは確かめない。担当は商談を見つけるために使い、商談を読む権限や変える権限を与えない。
+- 関係者（`stakeholders`）は、[[external-people|社外の人物]]と、省ける役割の並びで、先頭を主な相手とする。人数では断らず、同じ人物は一度だけ入れる。取引先に属する人かは確かめないので、紹介した人も入れられる。役割はこの商談でのもので、名前の横に一行で出すため200字までにする。相手の組織の中での決裁の役割は[[external-affiliations|社外の所属]]に付ける。
+- 関係者を入れるには、社外の人物の機能と参照の権限が要る（`person_reference_forbidden`）。記録の無い人物は断る（`opportunity_stakeholder_unavailable`）。商談のどれかの版の関係者になった人物は、関係者から外した後も、商談を消すまで消せない（`person_referenced`）。
+- 商談を直すときも、担当の従業員、担当の部署、関係者を必ず送る。無ければ `null`、`null`、空の並びにする。書き忘れて前の担当と関係者を消すことを防ぐ。
 - 見込みの金額（`amount_yen`）は円の整数で、版ごとに直せる。[[sales-targets|営業目標と予測]]は、この額に段階の確度を掛けて見込みを数える。
-- 商談の閲覧では取引先の識別子だけが見え、名称や連絡先は取引先の台帳で別に認可する。
+- 商談の閲覧では、取引先、担当、関係者は識別子だけが見え、名前や連絡先はそれぞれの台帳で別に認可する。関係者の役割は商談が持つので、商談を閲覧できる人に見える。
 - 段階を登録し、直し、消すのは、商談を変更する権限（`opportunity:write`）を持つ人とする。
 - 消すときは読んだ最新の版を前提にする。保存、閲覧、削除のログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。成功した後の再送は404を返す。
 - [[activities|活動]]と、見積、受注、[[sales-targets|営業目標]]の見込みの写しのどれかの版が指す商談は消さない。入口が削除の前に参照を読み、`opportunity_referenced` で断る。商談が指す取引先は、取引先の側で消さない。
@@ -63,15 +74,11 @@ APIは `/api/commerce/opportunities`（`stage_id` で絞れる）と `/api/comme
 ## 法令と保守
 
 - [[GDPR]]は、EU の居住者に商品やサービスを提供する導入先に適用され得る。適用されるかの判断と処理の法的根拠は導入先が担う。
-- [[不正競争防止法]]で商談の情報を営業秘密として守るには、秘密として管理していることが要る（2条6項）。基盤は区分ごとにアクセスを制御し、閲覧と出力を記録する。
-- [[個人情報保護法]]では、商談の名前や失注の理由に相手の担当者の個人情報が入り得る。安全管理措置（23条）の範囲で、閲覧を営業全体を見られる人に限る。
+- [[不正競争防止法]]で商談の情報を営業秘密として守るには、秘密として管理していることが要る（2条6項）。基盤は閲覧を権限で限るが、閲覧のログは残さない。
+- [[個人情報保護法]]では、商談の名前や失注の理由に相手の担当者の個人情報が入り得る。関係者の識別子と役割も、社外の人物の台帳と合わせれば本人が分かるので、個人情報として扱う。氏名と連絡先の写しは持たない。安全管理措置（23条）の範囲で、閲覧を営業全体を見られる人に限る。
 - [[景品表示法]]は、優良誤認や有利誤認などの不当な表示を禁じる（5条）。表示の内容と根拠の版は[[offerings|商品・サービス]]で持つ。
 - [[特定商取引法]]は、消費者との訪問販売や電話勧誘販売などを規律する。商談の相手が消費者なら当たり得るため、消費者との取引にあたるかは導入先が判断する。
 - 2027年1月17日に個人情報保護法の罰則の改正が施行され、2028年7月16日までに改正法の原則部分が施行される。特定商取引法の検討会の法案の提出は確かめていない。
-
-## まだ持たないこと
-
-- 商談の担当者、担当の部署、相手の関係者。
 
 ## 対象外
 

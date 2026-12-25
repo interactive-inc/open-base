@@ -332,7 +332,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 商談 - Opportunity
 
-引き合いから受注または失注までの一件の営業。[[features/commerce/sales-pipeline|商談]]
+引き合いから受注または失注までの一件の営業。任意の担当の従業員と部署、関わる社外の人物（関係者、`stakeholders`）を持つ。[[features/commerce/sales-pipeline|商談]]
 
 ## 商談の段階 - OpportunityStage
 

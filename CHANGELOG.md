@@ -4,6 +4,13 @@
 
 ## 未リリース
 
+- 互換性のない変更。商談に、担当の従業員（`owner_employee_id`）、担当の部署（`organization_unit_id`）、関わる社外の人物（`stakeholders`）を足した（`.docs/features/commerce/sales-pipeline.md`）。APIは `/api/commerce/opportunities`、MCPは `opportunity_save` と `opportunity_records`。更新の前に、名前が `opportunity_owner_and_stakeholders` で終わるmigrationを、段階のmigrationに続けて当てる。
+  - 商談を書くときは、この三つを必ず送る。無ければ `null`、`null`、空の並びにする。省くと400で断る。これまでの商談は、全ての版がこの値で読める。
+  - 担当は、決めるときと替えるときだけ、今日在籍する従業員か、今日ある部署かを確かめ、違えば409の `opportunity_owner_unavailable` か `opportunity_organization_unavailable` で断る。退職した従業員や無くなった部署が担当の商談も、ほかの項目を直せる。担当を持つ商談を書くには `COMPANY_TIME_ZONE` の設定が要る。
+  - 関係者は、人物の識別子（`person_id`）と、200字までか `null` の役割（`role`）の並びで、先頭を主な相手とする。人数では断らない。入れるには、機能 `person` と権限 `person:read` が要る（403の `person_reference_forbidden`）。記録の無い人物は409の `opportunity_stakeholder_unavailable`、同じ人物の重なりは400で断る。
+  - 一覧は `owner_employee_id` と `organization_unit_id` でも絞れ、`search` は関係者の人物の識別子にも一致する。
+  - 商談のどれかの版の関係者になった人物は、商談を消すまで消せない（409の `person_referenced`）。
+  - Coreの `RecordOpportunity` を直接呼ぶ利用側は、三つの項目のほか、担当の従業員が在籍しているか（`isOwnerActive`）、担当の部署があるか（`isOrganizationUnitActive`）、関係者が全て記録されているか（`areStakeholdersKnown`）を渡す。担当が無ければ `false`、関係者がいなければ `true` でよい。`DeletePerson` を直接呼ぶ利用側で商談を使うものは、`IsPersonReferencedByOpportunities` の答えも `isReferenced` に含める。
 - 互換性のない変更。商談の段階を、会社が登録して決める台帳にした（`.docs/decisions/035-company-defined-opportunity-stages.md`）。更新の前に、名前が `opportunity_stages` で終わるmigrationを当てる。
   - 段階は、名前、終わりの種類（`outcome`。進行中の `open`、受注の `won`、失注の `lost`）、確度、並び順、使うかどうかを持つ。APIは `GET`・`POST /api/commerce/opportunities/stages` と `DELETE /api/commerce/opportunities/stages/:stage`、MCPは `opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete`。権限は `opportunity:read` と `opportunity:write` のまま。何も記録していない会社は、最初の段階を登録するまで商談を作れない（409の `opportunity_stage_unavailable`）。
   - 商談の `stage` は、段階の識別子の `stage_id` になる。`expected_close_on` は `close_on` に変わり、終わった商談ではその日を表す。一覧は `stage_id` で絞れる（MCPの `opportunity_records` も同じ）。
