@@ -32,12 +32,6 @@ export class ContractTransitionService {
     "obligations",
     "terms",
   ]
-  private static readonly CORRECTABLE: readonly Field[] = [
-    ...ContractTransitionService.AMENDABLE,
-    "counterparty_role",
-    "concluded_on",
-    "starts_on",
-  ]
 
   /** 版の記録の項目と、変えてよい項目を除いて、契約の内容が同じかを比べる。 */
   sameTerms(a: ContractChangeValue, b: ContractChangeValue, allowed: readonly Field[] = []) {
@@ -75,8 +69,8 @@ export class ContractTransitionService {
   }
 
   /**
-   * 直前の版から次の版へ移れるか。締結前の版だけを、内容を自由に直した締結前の版か、締結した版にできる。取消した契約には
-   * 版を足せない。
+   * 直前の版から次の版へ移れるか。締結前の版だけを、内容を自由に直した締結前の版か、締結した版にできる。訂正はどの項目も
+   * 直せるが、何かを変えることを求める。相手が同じことと、取消した契約に版を足さないことは、`ContractEntity` が先に確かめる。
    */
   allowsTransition(previous: ContractChangeValue, next: ContractChangeValue) {
     const termination = JSON.stringify(previous.termination) === JSON.stringify(next.termination)
@@ -97,7 +91,6 @@ export class ContractTransitionService {
       case "corrected":
         return (
           previous.status === next.status &&
-          this.sameTerms(previous, next, ContractTransitionService.CORRECTABLE) &&
           (!this.sameTerms(previous, next) ||
             !termination ||
             previous.owner_employee_id !== next.owner_employee_id ||
