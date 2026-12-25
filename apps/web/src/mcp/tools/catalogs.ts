@@ -174,6 +174,15 @@ export function registerCatalogTools(server: McpServer) {
               as_of: z.iso.date().optional(),
             }
           : {}),
+        ...(catalog === "quotation"
+          ? {
+              opportunity_id: z
+                .uuid()
+                .lowercase()
+                .optional()
+                .describe("Only quotations for this opportunity"),
+            }
+          : {}),
         ...(catalog === "contract"
           ? {
               due_by: z.iso

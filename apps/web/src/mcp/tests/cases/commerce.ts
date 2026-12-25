@@ -152,6 +152,13 @@ export const commerceCases: ToolCase[] = [
     query: { stage_id: stage.id, owner_employee_id: "employee-1", organization_unit_id: "unit-1" },
   },
   {
+    tool: "quotation_records",
+    args: { opportunity_id: opportunity.id },
+    method: "GET",
+    path: "/commerce/quotations",
+    query: { opportunity_id: opportunity.id },
+  },
+  {
     tool: "activity_records",
     args: {
       references: [

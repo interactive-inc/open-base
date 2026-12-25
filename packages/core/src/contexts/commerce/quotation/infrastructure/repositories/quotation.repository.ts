@@ -38,11 +38,17 @@ const storage = { table: quotationCatalogRevisions, target: "quotation" }
 
 export class QuotationRepository {
   constructor(private readonly c: Context) {}
-  async list(query: CatalogQuery) {
+
+  /** 見積の版を、承認に回す本文を付けて返す。`opportunity_id` を渡すと、その商談の見積だけを返す。 */
+  async list(query: CatalogQuery & { opportunity_id?: string }) {
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(snapshot_json,'$.opportunity_id')=${search}`,
+        scope:
+          query.opportunity_id === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.opportunity_id') = ${query.opportunity_id}`,
       },
       query,
     )

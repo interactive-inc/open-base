@@ -1,6 +1,8 @@
-import { sqliteTable, text, integer, primaryKey, unique } from "drizzle-orm/sqlite-core"
+import { sql } from "drizzle-orm"
+import { index, sqliteTable, text, integer, primaryKey, unique } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
 
+/** 見積の版。商談の索引は、商談で絞る一覧と、商談を消す前の確かめに使う。 */
 export const quotationCatalogRevisions = sqliteTable(
   "quotation_catalog_revisions",
   {
@@ -17,5 +19,9 @@ export const quotationCatalogRevisions = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
+    index("quotation_opportunity").on(
+      sql`json_extract(${t.snapshotJson}, '$.opportunity_id')`,
+      t.recordId,
+    ),
   ],
 )

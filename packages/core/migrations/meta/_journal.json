@@ -757,6 +757,13 @@
       "when": 1700000107000,
       "tag": "0108_screenings",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "6",
+      "when": 1700000108000,
+      "tag": "0109_quotation_opportunity",
+      "breakpoints": true
     }
   ]
 }

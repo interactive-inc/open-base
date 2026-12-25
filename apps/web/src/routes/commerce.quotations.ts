@@ -19,7 +19,10 @@ import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 // @authorization permission - 在籍と見積台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator(
+    "query",
+    catalogQuerySchema.safeExtend({ opportunity_id: z.uuid().lowercase().optional() }),
+  ),
   async (c) => {
     const actor = await c.var.requireEmployedActor("quotation:read", "opportunity:read")
     const context = withRevisionAccess(c, actor)

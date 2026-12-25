@@ -46,6 +46,7 @@ reviewed: 2026-12-19
 - 下書きと同じ内容で提出用に固定する。改訂は下書きからやり直す。
 - 提出した版を申請の本文として承認に回す。申請は自動では作られない。
 - 元の内容のまま取り下げる。
+- 商談で絞って一覧する。APIは `GET /api/commerce/quotations?opportunity_id=<商談の識別子>`、MCPは `quotation_records` の `opportunity_id`。
 
 ## 業務の規則
 

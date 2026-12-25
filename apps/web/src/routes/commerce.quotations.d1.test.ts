@@ -149,4 +149,13 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
       { status: "draft" },
     ],
   })
+  // 商談で絞ると、その商談の見積だけを返す。
+  expect(await (await call(path + "?opportunity_id=" + lead.id)).json()).toMatchObject({
+    data: [{ id: draft.id, revision: 4 }],
+  })
+  expect(await (await call(path + "?opportunity_id=" + crypto.randomUUID())).json()).toEqual({
+    data: [],
+    next_offset: null,
+  })
+  expect((await call(path + "?opportunity_id=other")).status).toBe(400)
 })
