@@ -23,7 +23,7 @@ async function setup() {
     )
     .bind(accountId)
     .run()
-  const audited: number[] = []
+  const audited: Array<number | undefined> = []
   const designations = new HealthDesignationRepository(
     withRevisionAccess(createContext(db), {
       guards: [],

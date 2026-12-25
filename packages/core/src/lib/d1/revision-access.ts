@@ -14,16 +14,21 @@ export type RevisionAccess = Readonly<{
    * 変更を監査に残す文を返す。書き込みを組み立てるときだけ呼び、返した文を書き込みと同じバッチに並べる。読み取りでは
    * 呼ばない。`action` は `<対象の種類>.record.saved` のような操作の名前で、呼ぶ側が必ず決める。
    *
-   * `before`、`after`、`metadata` は、版だけでは分からない変更の前後と補足で、呼ぶ側が要るときだけ渡す。渡されたものは
-   * 必ず残す。`System` の監査に残す入口は、`PrepareChangeAudit` で文にする。
+   * 省ける項目は、呼ぶ側が要るときだけ渡す。渡されたものは必ず残す。`System` の監査に残す入口は、`PrepareChangeAudit` で
+   * 文にする。
    */
   audit: (
     props: Readonly<{
       targetType: string
       /** 記録がまだ無い対象（入社を申請した従業員など）は null。 */
       targetId: string | null
-      revision: number
+      /** 版を持たない対象では省く。 */
+      revision?: number
       action: string
+      /** 監査の記録のID。対象が自分の行に持つときだけ渡す。省けば、残す側が決める。 */
+      eventId?: string
+      /** 判断の種類など、短い理由の符号。 */
+      reasonCode?: string
       before?: Readonly<Record<string, unknown>>
       after?: Readonly<Record<string, unknown>>
       metadata?: Readonly<Record<string, unknown>>

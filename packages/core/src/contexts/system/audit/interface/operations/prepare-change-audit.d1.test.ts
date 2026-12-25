@@ -20,8 +20,8 @@ async function save(change: Change) {
 
   return database
     .prepare(
-      `SELECT actor_account_id, action, target_type, target_id, outcome, authorization_json,
-              before_json, after_json, metadata_json, occurred_at
+      `SELECT event_id, actor_account_id, action, target_type, target_id, outcome, reason_code,
+              authorization_json, before_json, after_json, metadata_json, occurred_at
        FROM system_audit_events`,
     )
     .first()
@@ -34,6 +34,8 @@ const change = {
   action: "example.record.saved",
 }
 const saved = {
+  event_id: expect.any(String),
+  reason_code: null,
   actor_account_id: "account",
   action: "example.record.saved",
   target_type: "example",
@@ -66,6 +68,18 @@ test("前後と補足を省いた変更は、対象、版、要求の情報だ�
     before_json: null,
     after_json: null,
     metadata_json: '{"requestId":"request","revision":2}',
+  })
+})
+
+test("記録のIDと理由の符号を残し、版の無い対象では版を書かない", async () => {
+  const eventId = "0190005f-0000-7000-8000-000000000002"
+
+  expect(
+    await save({ ...change, revision: undefined, eventId, reasonCode: "approve" }),
+  ).toMatchObject({
+    event_id: eventId,
+    reason_code: "approve",
+    metadata_json: '{"requestId":"request"}',
   })
 })
 

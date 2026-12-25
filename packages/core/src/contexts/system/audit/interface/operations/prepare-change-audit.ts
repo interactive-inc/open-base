@@ -22,19 +22,19 @@ export class PrepareChangeAudit {
   }
 
   execute(props: Props): ReadonlyArray<D1PreparedStatement> {
-    const event = SystemAuditEventValue.create(this.c.var.uuid(), {
+    const event = SystemAuditEventValue.create(props.change.eventId ?? this.c.var.uuid(), {
       actorAccountId: props.actorAccountId,
       action: props.change.action,
       targetType: props.change.targetType,
       targetId: props.change.targetId,
       outcome: "succeeded",
-      reasonCode: null,
+      reasonCode: props.change.reasonCode ?? null,
       authorizationJson: this.toJson(props.authorization),
       beforeJson: this.toJson(props.change.before ?? null),
       afterJson: this.toJson(props.change.after ?? null),
       metadataJson: this.toJson({
         ...props.change.metadata,
-        revision: props.change.revision,
+        ...(props.change.revision === undefined ? {} : { revision: props.change.revision }),
         ...props.request,
       }),
       occurredAt: props.occurredAt,
