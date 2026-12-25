@@ -110,6 +110,17 @@ test("承認する人は、申請の番号を付けると、口座を読む権�
   expect((await open(request, { as, application })).status).toBe(200)
 })
 
+test("依頼した人でない人が下書きを申請しても、判断する人は証憑を開けない", async () => {
+  const { db, open, save, submit, requestOf, people } = await setup()
+  await grantPermissions(db, people.approver.accountId, ["payment_request:request"])
+  const request = await requestOf()
+  await save(request)
+  const application = (await submit(request.id, "accountant")).id
+  const response = await open(request, { as: "approver", application })
+  expect(response.status).toBe(404)
+  expect(await response.json()).toEqual(missing)
+})
+
 test("取り消しを判断する人は、承認した版の証憑を開ける", async () => {
   const { db, open, submit, approvedOf, people } = await setup()
   await grantPermissions(db, people.approver.accountId, ["payment_request:request"])
