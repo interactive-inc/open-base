@@ -3,7 +3,7 @@ import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { suspend } from "@open-base/core/system/notification/test/notification.test-support"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 
 const root = "knowledge/announcements"
 const manage = ["announcement:read", "announcement:acknowledge", "announcement:write"]

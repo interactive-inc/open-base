@@ -11,7 +11,7 @@ import {
   CompanyUnavailableError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { sql } from "drizzle-orm"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"

@@ -5,7 +5,7 @@ import { ReadWorkforceBaselineStates } from "@open-base/core/company/workforce/i
 import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"

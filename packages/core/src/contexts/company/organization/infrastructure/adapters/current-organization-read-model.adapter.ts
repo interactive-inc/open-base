@@ -6,7 +6,7 @@ import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/em
 import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
 import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-state"
 import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import type { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 
 type CurrentOrganizationAssignment = {

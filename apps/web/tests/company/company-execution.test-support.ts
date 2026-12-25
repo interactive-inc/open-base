@@ -1,4 +1,4 @@
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"

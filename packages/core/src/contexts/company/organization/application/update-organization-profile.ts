@@ -8,7 +8,7 @@ import {
   CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 
 type Deps = Readonly<{
   organizationProfileChangeRepository: OrganizationProfileChangeRepository

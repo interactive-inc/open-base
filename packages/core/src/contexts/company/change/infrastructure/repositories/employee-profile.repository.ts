@@ -8,7 +8,7 @@ import {
   CompanyUnexpectedError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { ReadEmployeeProfileSnapshot } from "@open-base/core/company/workforce/interface/queries/read-employee-profile-snapshot"
 import { OpenCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"

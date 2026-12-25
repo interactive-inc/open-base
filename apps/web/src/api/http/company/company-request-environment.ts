@@ -1,4 +1,4 @@
-import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import type { SystemDatabase } from "@open-base/core/lib/database/system-database"

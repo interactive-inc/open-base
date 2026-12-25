@@ -3,7 +3,7 @@ import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 
 const root = "accounting/expenses"
 const procedure = "expense_review@1"

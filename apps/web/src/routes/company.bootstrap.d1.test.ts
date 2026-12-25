@@ -18,7 +18,7 @@ import { POST as organizationChangesPOST } from "@/routes/company.organization-c
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
 import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"

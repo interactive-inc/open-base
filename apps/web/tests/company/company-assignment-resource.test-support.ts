@@ -1,6 +1,6 @@
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { expect } from "vitest"

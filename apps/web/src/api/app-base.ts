@@ -2,7 +2,7 @@ import { EmployedActorAuthorization } from "@open-base/core/company/organization
 import { EmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/employee-directory"
 import { requireCompanyAccess } from "@/api/http/company/require-company-access"
 import { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { guardBootstrapSignInMethod } from "@/api/http/auth/guard-bootstrap-sign-in-method"
 import { authenticateSystemBearer } from "@/api/http/auth/authenticate-system-bearer"
 import { HTTPException } from "hono/http-exception"

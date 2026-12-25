@@ -10,7 +10,7 @@ import {
   CompanyUnavailableError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import type { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 import type { EmployeeLifecycleStateValue } from "@open-base/core/company/personnel/domain/values/employee-lifecycle-state.value"
 

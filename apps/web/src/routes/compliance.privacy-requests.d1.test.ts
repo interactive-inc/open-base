@@ -3,7 +3,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { openSystemAccess } from "@tests/system/open-system-access.test-support"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
 

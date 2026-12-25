@@ -6,13 +6,6 @@ type WorkforceStateResolutionCode =
   | "status_state_ambiguous"
   | "primary_assignment_state_ambiguous"
 
-export class CompanyTimeZoneError extends DomainError {
-  constructor(options?: ErrorOptions) {
-    super("company time zone is unavailable", options)
-    this.name = "CompanyTimeZoneError"
-  }
-}
-
 export class InvalidCompanyActorError extends DomainError {
   readonly code = "invalid_company_actor"
 

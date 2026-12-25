@@ -9,7 +9,7 @@ import { SystemProposals } from "@open-base/core/system/workflow/interface/queri
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { describe, expect, test } from "vitest"
 import { createExternalIdentityImportTestContext } from "@tests/company/external-identity-import.test-support"
 import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"

@@ -1,7 +1,7 @@
 import type { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { EmployedActorAuthorization } from "@open-base/core/company/organization/interface/queries/employed-actor-authorization"
 import type { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
-import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import type { RevisionAccess } from "@open-base/core/lib/d1/revision-access"
 import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"

@@ -13,7 +13,7 @@ import type { AppChangeEntity } from "@open-base/core/app/collection/domain/enti
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { WriteEffect } from "@open-base/core/lib/database/write-effect"
 import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
-import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
 
 type Props = Readonly<{

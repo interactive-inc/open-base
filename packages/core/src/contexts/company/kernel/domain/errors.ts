@@ -121,3 +121,10 @@ export class InvalidWorkforceIdError extends DomainError {
     this.name = "InvalidWorkforceIdError"
   }
 }
+
+export class CompanyTimeZoneError extends DomainError {
+  constructor(options?: ErrorOptions) {
+    super("company time zone is unavailable", options)
+    this.name = "CompanyTimeZoneError"
+  }
+}
