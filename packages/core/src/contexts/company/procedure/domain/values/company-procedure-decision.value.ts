@@ -1,5 +1,4 @@
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { UndecidableWorkflowStepError } from "@open-base/core/company/procedure/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { z } from "zod"
@@ -154,15 +153,21 @@ type Props = Readonly<{
 
 type Step = z.output<typeof stepSchema>
 
-type Applicant = {
-  employeeId: EmployeeId
-  employeeCode: string | null
-  employmentStatus: string | null
-  organizationUnitId: string | null
-  organizationUnitCode: string | null
-  organizationUnitName: string | null
-  positionTitle: string | null
-}
+/** 条件が読める、申請者の属性。 */
+const applicantFields = [
+  "employeeId",
+  "employeeCode",
+  "employmentStatus",
+  "organizationUnitId",
+  "organizationUnitCode",
+  "organizationUnitName",
+  "positionTitle",
+] as const
+
+type Condition = Step["conditions"][number]
+
+/** 条件が読む先。 */
+type Sources = Readonly<Record<Condition["source"], unknown>>
 
 /** Companyの判断方針。承認経路の形と、申請ごとにどの段階を通るかを決める。 */
 export class CompanyProcedureDecisionValue {
@@ -220,10 +225,13 @@ export class CompanyProcedureDecisionValue {
 
   /**
    * 申請が通る段階を順に返す。条件の無い段階は必ず通り、`condition_mode` が all なら全て、any なら一つの条件が成り立つと通る。
-   * 本文から決められない条件のせいで、通るかどうかが決まらなければ、段階を飛ばさずに断る。
+   * 決められない条件のせいで、通るかどうかが決まらなければ、段階を飛ばさずに断る。
    */
   applicableSteps(
-    props: Readonly<{ payload: unknown; applicant: Applicant }>,
+    props: Readonly<{
+      payload: unknown
+      applicant: Readonly<Record<(typeof applicantFields)[number], string | null>>
+    }>,
   ): ReadonlyArray<Step> | UndecidableWorkflowStepError {
     const steps: Step[] = []
 
@@ -247,39 +255,46 @@ export class CompanyProcedureDecisionValue {
   }
 
   /**
-   * 条件が読む本文の項目のうち、様式に無いもの。無い項目の条件は決められず、申請のたびに断ることになる。
-   * 条件は `.` を入れ子の区切りに読むので、名前に `.` のある様式の項目も読めない。
+   * 様式の項目を全て埋めても決められない条件の項目。項目が様式にも申請者の属性にも無いか、値を比べられない。申請のたびに
+   * 断ることになるので、公開のときに見つける。
    */
-  fieldsOutside(formFieldIds: ReadonlyArray<string>): ReadonlyArray<string> {
+  undecidableFields(
+    formFields: ReadonlyArray<Readonly<{ id: string; type: string }>>,
+  ): ReadonlyArray<string> {
+    const filled = {
+      payload: Object.fromEntries(
+        formFields.map((field) => [field.id, field.type === "number" ? 0 : ""]),
+      ),
+      applicant: Object.fromEntries(applicantFields.map((field) => [field, ""])),
+    }
+
     return (this.workflow?.steps ?? [])
       .flatMap((step) => step.conditions)
       .filter(
         (condition) =>
-          condition.source === "payload" &&
-          (condition.field.includes(".") || !formFieldIds.includes(condition.field)),
+          this.read(condition, filled) === undefined || this.answer(condition, filled) === null,
       )
       .map((condition) => condition.field)
   }
 
-  /** 条件が成り立つか。本文に項目が無いか、数の比べに数でない値が来たときは、決められないので null を返す。 */
-  private answer(
-    condition: Step["conditions"][number],
-    props: Readonly<{ payload: unknown; applicant: Applicant }>,
-  ): boolean | null {
-    const isPayload = condition.source === "payload"
-    const actual = this.readPath(isPayload ? props.payload : props.applicant, condition.field)
-    const isMissing = actual === undefined || actual === null
+  /** 条件が成り立つか。読む項目が無いか、値を比べられないときは、決められないので null を返す。 */
+  private answer(condition: Condition, sources: Sources): boolean | null {
+    const actual = this.read(condition, sources)
 
     if (condition.operator === "exists") {
-      return !isMissing
+      return actual !== undefined && actual !== null
     }
 
-    if (isPayload && isMissing) {
+    // 役職の無い人もいるので、申請者の属性の null は、ほかの値と同じように比べる。
+    if (actual === undefined || (actual === null && condition.source === "payload")) {
       return null
     }
 
-    // 役職の無い人もいるので、申請者の属性は、比べられなければ成り立たないと答える。
-    return this.compare(actual, condition.operator, condition.value) ?? (isPayload ? null : false)
+    return this.compare(actual, condition.operator, condition.value)
+  }
+
+  private read(condition: Condition, sources: Sources): unknown {
+    return this.readPath(sources[condition.source], condition.field)
   }
 
   /** `.` で区切った名前を順にたどる。配列は添字だけでたどる。 */
@@ -307,7 +322,7 @@ export class CompanyProcedureDecisionValue {
     return current
   }
 
-  /** 値の組が条件に合うか。数の大小を、数でない値で比べたときは null を返す。 */
+  /** 値の組が条件に合うか。数の大小を数でない値で、`in` を配列でない値で比べたときは null を返す。 */
   private compare(
     actual: unknown,
     operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in",
@@ -322,9 +337,9 @@ export class CompanyProcedureDecisionValue {
     }
 
     if (operator === "in") {
-      return (
-        Array.isArray(expected) && expected.some((candidate) => this.isSameJson(actual, candidate))
-      )
+      return Array.isArray(expected)
+        ? expected.some((candidate) => this.isSameJson(actual, candidate))
+        : null
     }
 
     if (typeof actual !== "number" || typeof expected !== "number") {

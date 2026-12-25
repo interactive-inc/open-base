@@ -9,7 +9,7 @@ export class UnresolvableWorkflowStepError extends DomainError {
   }
 }
 
-/** 段階を通るかを、申請の本文から決められない。 */
+/** 段階を通るかを、条件から決められない。 */
 export class UndecidableWorkflowStepError extends DomainError {
   constructor(stepKey: string, field: string) {
     super(`workflow step condition cannot be decided: ${stepKey}: ${field}`)

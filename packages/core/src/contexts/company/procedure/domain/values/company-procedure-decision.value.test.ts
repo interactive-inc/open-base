@@ -239,6 +239,12 @@ test.each([
   }
 })
 
+test("in の値が配列でなければ、段階を飛ばさずに断る", () => {
+  for (const value of ["high", { 0: "high" }, undefined]) {
+    expect(passes([{ ...urgent, operator: "in", value }], { urgency: "high" })).toBe("urgency")
+  }
+})
+
 test("項目があるかを見る条件は、無い項目にも答える", () => {
   const exists = { field: "amount", operator: "exists" }
 
@@ -274,11 +280,19 @@ test("申請者の属性は、値が無くても決まる", () => {
   expect(passes([{ ...position, operator: "eq", value: "Manager" }], {})).toBe(false)
   expect(passes([{ ...position, operator: "neq", value: "Manager" }], {})).toBe(true)
   expect(passes([{ ...position, operator: "in", value: ["Manager"] }], {})).toBe(false)
-  expect(passes([{ ...position, operator: "gt", value: 1 }], {})).toBe(false)
-  expect(passes([{ ...position, field: "employeeCode", operator: "gt", value: 1 }], {})).toBe(false)
+  expect(passes([{ ...position, operator: "exists" }], {})).toBe(false)
   expect(
     passes([{ ...position, field: "employeeCode", operator: "eq", value: "APPLICANT" }], {}),
   ).toBe(true)
+})
+
+test.each([
+  { field: "position_title", operator: "eq", value: "Manager" },
+  { field: "position_title", operator: "neq", value: "Manager" },
+  { field: "employeeCode", operator: "gt", value: 1 },
+  { field: "employeeCode", operator: "in", value: "APPLICANT" },
+])("申請者の属性が無いか比べられなければ、段階を飛ばさずに断る: %j", (condition) => {
+  expect(passes([{ source: "applicant", ...condition }], {})).toBe(condition.field)
 })
 
 test("配列は添字でたどり、値はキーの順によらずJSONの形で比べる", () => {
@@ -298,15 +312,33 @@ test("配列は添字でたどり、値はキーの順によらずJSONの形で�
   }
 })
 
-test("様式に無い項目を読む条件を見つける", () => {
+const form = [
+  { id: "amount", type: "number" },
+  { id: "kind", type: "select" },
+  { id: "period.from", type: "date" },
+]
+
+test("様式の項目を全て埋めれば決まる条件は、公開を止めない", () => {
   const policy = policyWith([
     over,
-    { field: "period.from", operator: "exists" },
-    { source: "applicant", field: "positionTitle", operator: "exists" },
+    { field: "amount", operator: "exists" },
+    { field: "kind", operator: "in", value: ["purchase"] },
+    { source: "applicant", field: "positionTitle", operator: "neq", value: "Manager" },
   ])
 
-  expect(policy.fieldsOutside(["amount"])).toEqual(["period.from"])
+  expect(policy.undecidableFields(form)).toEqual([])
+})
+
+test.each([
+  { field: "total", operator: "exists" },
+  { field: "total", operator: "neq", value: 1 },
   // 名前に「.」のある項目は、条件からは入れ子として読まれて見つからない。
-  expect(policy.fieldsOutside(["amount", "period.from"])).toEqual(["period.from"])
-  expect(policy.fieldsOutside([])).toEqual(["amount", "period.from"])
+  { field: "period.from", operator: "exists" },
+  { field: "kind", operator: "gt", value: 1 },
+  { field: "amount", operator: "gt", value: "1000" },
+  { field: "kind", operator: "in", value: "purchase" },
+  { source: "applicant" as const, field: "position_title", operator: "exists" },
+  { source: "applicant" as const, field: "employeeCode", operator: "gt", value: 1 },
+])("様式の項目を全て埋めても決められない条件を見つける: %j", (condition) => {
+  expect(policyWith([over, condition]).undecidableFields(form)).toEqual([condition.field])
 })

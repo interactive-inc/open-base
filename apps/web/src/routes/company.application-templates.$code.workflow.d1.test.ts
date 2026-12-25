@@ -102,19 +102,22 @@ test("条件の項目が無い申請は、段階を飛ばさずに断り、項�
   expect(await f.approve(large)).toMatchObject({ status: "pending" })
 })
 
-test("条件の項目が様式に無ければ、承認の流れも様式も公開しない", async () => {
+test("条件の項目を様式から読めなければ、承認の流れも様式も公開しない", async () => {
   const f = await setup()
   await f.create("spending", [title, amount])
 
   const unknown = await f.publishWorkflow("spending", "total")
   expect(unknown.status).toBe(422)
-  expect(await unknown.json()).toMatchObject({ code: "workflow_condition_field_unknown" })
+  expect(await unknown.json()).toMatchObject({ code: "workflow_condition_undecidable" })
   // 断った公開は版を進めない。
   expect((await f.publishWorkflow("spending", "amount")).status).toBe(200)
 
-  const removed = await f.publishForm("spending", [title])
-  expect(removed.status).toBe(422)
-  expect(await removed.json()).toMatchObject({ code: "workflow_condition_field_unknown" })
+  // 項目を消しても、数でない型に替えても、条件を決められなくなる。
+  for (const fields of [[title], [title, { ...amount, type: "text" }]]) {
+    const refused = await f.publishForm("spending", fields)
+    expect(refused.status).toBe(422)
+    expect(await refused.json()).toMatchObject({ code: "workflow_condition_undecidable" })
+  }
   expect((await f.publishForm("spending", [title, { ...amount, required: true }])).status).toBe(200)
 })
 

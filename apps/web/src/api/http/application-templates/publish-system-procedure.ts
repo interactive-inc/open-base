@@ -25,14 +25,12 @@ export async function publishSystemProcedure(
     return new Error("App procedure requires its dedicated configuration route")
   }
   const form = ProcedureInputSchemaValue.create(input.schemaJson)
-  const unknownField = input.policy.fieldsOutside(
-    form instanceof Error ? [] : form.fields.map((field) => field.id),
-  )[0]
+  const field = input.policy.undecidableFields(form instanceof Error ? [] : form.fields)[0]
   // 後の操作がある手続きの本文は、様式ではなく、申請を作る業務が決める。
-  if (input.completionOperationKey === null && unknownField !== undefined) {
+  if (input.completionOperationKey === null && field !== undefined) {
     return new UnprocessableError(
-      `workflow condition field is not in the form: ${unknownField}`,
-      "workflow_condition_field_unknown",
+      `workflow condition cannot be decided: ${field}`,
+      "workflow_condition_undecidable",
     )
   }
   const session = c.var.session
