@@ -141,13 +141,21 @@ describe("操作の危険度の宣言", () => {
   })
 })
 
-test("監査に残さない台帳は、危険度が低い業務だけに許す", () => {
-  const source = "const storage = { table: rows, target: null }"
-  const storages = new Map([
-    ["asset/booking/infrastructure/repositories/booking.repository.ts", source],
-    ["accounting/invoice/infrastructure/repositories/invoice.repository.ts", source],
-  ])
-  expect(inspectUnloggedStorages(storages, new Set(["asset/booking"]))).toMatchObject([
-    { operation: "accounting/invoice/infrastructure/repositories/invoice.repository.ts" },
-  ])
+test("監査に残さない台帳と、今の行だけを書き換える表は、危険度が低い業務だけに許す", () => {
+  const unlogged = [
+    "const storage = { table: rows, target: null }",
+    "sql`UPDATE ${rows} SET updated_by_account_id = ${access.accountId}`",
+    "database.insert(rows).values({ updatedByAccountId: access.accountId })",
+  ]
+  const low = "asset/booking/infrastructure/repositories/booking.repository.ts"
+  const medium = "accounting/invoice/infrastructure/repositories/invoice.repository.ts"
+  const inspect = (file: string, source: string) =>
+    inspectUnloggedStorages(new Map([[file, source]]), new Set(["asset/booking"]))
+
+  for (const source of unlogged) {
+    expect(inspect(low, source), source).toEqual([])
+    expect(inspect(medium, source), source).toMatchObject([{ operation: medium }])
+  }
+  expect(inspect(medium, `${unlogged[1]}; access.audit({ action })`)).toEqual([])
+  expect(inspect(medium, "const storage = { table: rows, target: 'invoice' }")).toEqual([])
 })

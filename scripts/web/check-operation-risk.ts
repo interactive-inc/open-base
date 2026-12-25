@@ -14,7 +14,8 @@
  * - 申請番号でSystemの承認を確かめる業務の処理（application で `application_number` を
  *   `authorize` へ渡すか、`ApprovedSubmission.verify` で確かめるもの）を呼ぶ handler だけが承認を宣言する。`requireBrowserDecision` を使う
  *   handler だけが人の判断を宣言する。
- * - 監査に残さない台帳（`target: null`）は、機能文書の危険度が低い業務だけが持つ。
+ * - 監査に残さない記録は、機能文書の危険度が低い業務だけが持つ。版の台帳は `target: null`、版を足さず今の行だけを
+ *   書き換える表は、最後に直した人を行に書いて監査の文を並べないことで見分ける。
  *
  * 宣言と実際の統制の一致は静的な検査で、実行時の強制の代わりではない。強制は
  * `apps/web/src/api/http/risk/control-operation.ts` が担い、その試験が確かめる。
@@ -177,7 +178,7 @@ function readFeatures(): Map<string, RiskLevelValue["name"]> {
   return features
 }
 
-/** 監査に残さない台帳を持つファイルのうち、危険度が低いと宣言していない業務のものを返す。 */
+/** 監査に残さない記録を持つファイルのうち、危険度が低いと宣言していない業務のものを返す。 */
 export function inspectUnloggedStorages(
   storages: ReadonlyMap<string, string>,
   lowRiskContexts: ReadonlySet<string>,
@@ -185,12 +186,13 @@ export function inspectUnloggedStorages(
   return [...storages]
     .filter(
       ([file, source]) =>
-        /\btarget:\s*null\b/.test(source) &&
+        (/\btarget:\s*null\b/.test(source) ||
+          (/\bupdated_?by_?account_?id\b/i.test(source) && !source.includes(".audit("))) &&
         !lowRiskContexts.has(file.split("/").slice(0, 2).join("/")),
     )
     .map(([file]) => ({
       operation: file,
-      reason: "監査に残さない台帳は、危険度が低い業務だけが持てます",
+      reason: "監査に残さない記録は、危険度が低い業務だけが持てます",
     }))
 }
 
