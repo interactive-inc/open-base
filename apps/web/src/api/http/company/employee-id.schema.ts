@@ -3,6 +3,6 @@ import { z } from "zod"
 
 /** 要求と応答に書く従業員のID。 */
 export const zEmployeeId = z
-  .uuid()
-  .lowercase()
+  .string()
+  .regex(/^\S{1,128}$/)
   .transform((value) => WorkforceIdValue.restore("employee", value))

@@ -95,7 +95,8 @@ const eventSchema = z.strictObject({
     .custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value))
     .nullable(),
   actorEmployeeId: z
-    .uuid()
+    .string()
+    .regex(/^\S{1,128}$/)
     .transform((value) => WorkforceIdValue.restore("employee", value))
     .nullable(),
   action: z.unknown(),

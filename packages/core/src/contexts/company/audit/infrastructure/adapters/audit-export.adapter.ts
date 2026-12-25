@@ -32,7 +32,8 @@ const headSchema = z.tuple([
     .refine((value) => Number.isFinite(new Date(value * 1_000).getTime())),
   z.custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value)).nullable(),
   z
-    .uuid()
+    .string()
+    .regex(/^\S{1,128}$/)
     .transform((value) => WorkforceIdValue.restore("employee", value))
     .nullable(),
   z.number().int().min(0).max(1),

@@ -36,7 +36,8 @@ const rowSchema = z.strictObject({
     .custom<AccountIdValue["value"]>((value) => AccountIdValue.isValid(value))
     .nullable(),
   actor_employee_id: z
-    .uuid()
+    .string()
+    .regex(/^\S{1,128}$/)
     .transform((value) => WorkforceIdValue.restore("employee", value))
     .nullable(),
   action: z.string(),
