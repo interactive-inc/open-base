@@ -1,4 +1,4 @@
-import type { AssetChangeValue } from "@open-base/core/asset/equipment/domain/values/asset-change.value"
+import { AssetChangeValue } from "@open-base/core/asset/equipment/domain/values/asset-change.value"
 
 type Props = Readonly<{
   /** 利用者が送った版。 */
@@ -46,7 +46,7 @@ export class AssetEntity {
       command.expected_revision !== 0 ||
       command.holder_id !== null ||
       command.due_on !== null ||
-      command.inspection !== undefined
+      !AssetChangeValue.isConsistent(command)
     ) {
       return null
     }
@@ -84,8 +84,7 @@ export class AssetEntity {
       return null
     }
 
-    // 確かめた日と結果は、点検が必ず持ち、ほかの版は持たない。
-    if ((command.action === "inspect") !== (command.inspection !== undefined)) {
+    if (!AssetChangeValue.isConsistent(command)) {
       return null
     }
 

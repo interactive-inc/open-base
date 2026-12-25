@@ -102,4 +102,12 @@ export class AssetChangeValue {
   hasSameHolder(other: AssetChangeValue) {
     return this.holder_id === other.holder_id && this.due_on === other.due_on
   }
+
+  /**
+   * 点検だけが、確かめた日と結果を持つか。結果を残す前に保存した点検はこれを持たないので、読み直しにも使うコンストラクタ
+   * では確かめない。
+   */
+  static isConsistent(this: void, change: Pick<Props, "action" | "inspection">) {
+    return (change.action === "inspect") === (change.inspection !== undefined)
+  }
 }

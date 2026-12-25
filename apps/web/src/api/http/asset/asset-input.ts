@@ -1,3 +1,4 @@
+import { AssetChangeValue } from "@open-base/core/asset/equipment/domain/values/asset-change.value"
 import { z } from "zod"
 
 export const assetInputSchema = z
@@ -32,6 +33,6 @@ export const assetInputSchema = z
     reason: z.string().trim().min(1).max(1000).optional(),
   })
   .refine(
-    (asset) => (asset.action === "inspect") === (asset.inspection !== undefined),
+    AssetChangeValue.isConsistent,
     "an inspect needs an inspection, and other actions have none",
   )
