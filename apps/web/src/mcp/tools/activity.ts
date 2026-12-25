@@ -15,7 +15,10 @@ export function registerActivityTools(server: McpServer) {
     {
       id: z.uuid().lowercase().optional(),
       references: z.array(activityReferenceSchema).optional(),
-      owner_employee_id: z.uuid().lowercase().optional(),
+      owner_employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
       status: z.enum(["planned", "done", "cancelled"]).optional(),
       channel: z.enum(["call", "email", "meeting", "visit", "task", "other"]).optional(),
       outcome: z

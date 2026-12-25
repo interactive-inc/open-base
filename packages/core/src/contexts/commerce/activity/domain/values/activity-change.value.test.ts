@@ -46,14 +46,23 @@ test("不正な番号と日、終わりが先の時刻、済みの電話でな�
   }
 })
 
-test("相手か用件を一つ以上指し、同じ記録は一度だけ指す", () => {
+test("相手か用件を一つ以上指し、同じ記録は一度だけ指す。従業員のIDだけはUUIDに限らない", () => {
   const person = props.references[0]
-  const employee = { type: "employee", id: person.id } as const
+  const employee = { type: "employee", id: "employee:1" } as const
   expect(new ActivityChangeValue({ ...props, references: [person, employee] }).references).toEqual([
     person,
     employee,
   ])
-  for (const references of [[], [employee], [person, person]]) {
+  expect(
+    new ActivityChangeValue({ ...props, owner_employee_id: "employee:1" }).owner_employee_id,
+  ).toBe("employee:1")
+  for (const references of [
+    [],
+    [employee],
+    [person, person],
+    [{ ...person, id: "person-1" }],
+    [person, { ...employee, id: "employee 1" }],
+  ]) {
     expect(() => new ActivityChangeValue({ ...props, references })).toThrow()
   }
 })

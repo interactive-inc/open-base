@@ -22,6 +22,9 @@ type Props = Readonly<{
   notes: string
 }>
 
+/** 会社の従業員のIDの形に合わせる。UUIDとは限らない。 */
+const employeeId = z.string().regex(/^\S{1,128}$/)
+
 /** 時刻はUTCにそろえ、文字の順を時刻の順にする。 */
 const instant = z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString())
 
@@ -34,16 +37,19 @@ const schema = z
     channel: z.enum(["call", "email", "meeting", "visit", "task", "other"]),
     status: z.enum(["planned", "done", "cancelled"]),
     outcome: z.enum(["connected", "absent", "unanswered", "refused"]).nullable(),
-    owner_employee_id: z.uuid().lowercase().nullable(),
+    owner_employee_id: employeeId.nullable(),
     activity_on: z.iso.date(),
     starts_at: instant.nullable(),
     ends_at: instant.nullable(),
     location: z.string().trim().min(1).nullable(),
     references: z.array(
-      z.strictObject({
-        type: z.enum(["person", "organization", "opportunity", "contract", "employee"]),
-        id: z.uuid().lowercase(),
-      }),
+      z.discriminatedUnion("type", [
+        z.strictObject({
+          type: z.enum(["person", "organization", "opportunity", "contract"]),
+          id: z.uuid().lowercase(),
+        }),
+        z.strictObject({ type: z.literal("employee"), id: employeeId }),
+      ]),
     ),
     notes: z.string(),
   })

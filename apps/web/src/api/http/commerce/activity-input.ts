@@ -13,13 +13,16 @@ export const activityInputSchema = z
     status: z.enum(["planned", "done", "cancelled"]),
     /** 電話の結果。話せた、本人が不在、出ない、断られた。 */
     outcome: z.enum(["connected", "absent", "unanswered", "refused"]).nullable(),
-    owner_employee_id: z.uuid().lowercase().nullable(),
+    owner_employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .nullable(),
     /** 予定ならする日、済みならした日。`starts_at` があれば、会社の時間帯でのその日になる。 */
     activity_on: z.iso.date(),
     starts_at: z.iso.datetime({ offset: true }).nullable(),
     ends_at: z.iso.datetime({ offset: true }).nullable(),
     location: z.string().trim().min(1).nullable(),
-    /** 先頭が主な相手。社員のほかに一つ以上を指す。 */
+    /** 先頭が主な相手。従業員のほかに一つ以上を指す。 */
     references: z.array(activityReferenceSchema),
     notes: z.string(),
   })

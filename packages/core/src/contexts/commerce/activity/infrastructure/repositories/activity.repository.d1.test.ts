@@ -65,6 +65,7 @@ const activityOf = (change: Partial<ConstructorParameters<typeof ActivityChangeV
 test("活動を一つの行のまま書き換え、最後の依頼の再送を見分ける", async () => {
   const { database, repository } = await setup()
   const notes = "a".repeat(501)
+  const participant = { type: "employee", id: "employee:1" } as const
   const created = activityOf({ notes })
   const [first, second] = [crypto.randomUUID(), crypto.randomUUID()]
   expect(await repository.load(created.id, first)).toEqual({ replay: null, latest: null })
@@ -74,7 +75,11 @@ test("活動を一つの行のまま書き換え、最後の依頼の再送を�
     expected_revision: 1,
     name: "Visit",
     notes,
-    references: [{ type: "organization", id: crypto.randomUUID() }, ...created.version.references],
+    references: [
+      { type: "organization", id: crypto.randomUUID() },
+      ...created.version.references,
+      participant,
+    ],
   })
   expect(await repository.save(changed, second)).toEqual({ id: created.id, revision: 2 })
 
@@ -94,6 +99,7 @@ test("活動を一つの行のまま書き換え、最後の依頼の再送を�
   expect(await repository.list({ ...page, id: created.id })).toEqual([
     expect.objectContaining({ notes }),
   ])
+  expect(await repository.list({ ...page, references: [participant] })).toHaveLength(1)
   expect(
     (await database.prepare("SELECT count(*) AS n FROM activity_records").first("n")) as number,
   ).toBe(1)

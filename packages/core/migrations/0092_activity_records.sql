@@ -21,7 +21,7 @@ CREATE TABLE activity_records (
 --> statement-breakpoint
 CREATE TABLE activity_references (
   type TEXT NOT NULL,
-  record_id TEXT NOT NULL CHECK (length(record_id) = 36),
+  record_id TEXT NOT NULL,
   activity_id TEXT NOT NULL REFERENCES activity_records(id) ON DELETE CASCADE,
   activity_on TEXT NOT NULL,
   status TEXT NOT NULL,

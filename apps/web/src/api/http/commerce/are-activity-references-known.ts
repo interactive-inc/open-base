@@ -24,7 +24,7 @@ const readers = {
 }
 
 /**
- * 活動が指す記録が全てあるか。社員のほかは、その種類を読めない人には有無を答えずに断る。同席した社員は、退職した人でも
+ * 活動が指す記録が全てあるか。従業員のほかは、その種類を読めない人には有無を答えずに断る。同席した従業員は、退職した人でも
  * よい。件数によらず、種類ごとに一度だけ問い合わせる。
  */
 export async function areActivityReferencesKnown(
@@ -57,5 +57,5 @@ export async function areActivityReferencesKnown(
     throw new HTTPException(503, { message: "employee_directory_unavailable" })
   }
 
-  return !known.includes(false) && employees.length === new Set(employeeIds).size
+  return !known.includes(false) && employees.length === employeeIds.length
 }

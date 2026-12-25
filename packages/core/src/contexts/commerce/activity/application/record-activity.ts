@@ -32,7 +32,7 @@ type Props = Readonly<{
   key: string
   /** 会社の暦日。 */
   today: string
-  /** 担当の社員が今日在籍しているか。担当を変えるときだけ使う。 */
+  /** 担当の従業員が今日在籍しているか。担当を変えるときだけ使う。 */
   isOwnerActive: boolean
   /** 指す記録が全てあるか。 */
   areReferencesKnown: boolean

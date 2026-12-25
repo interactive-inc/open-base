@@ -144,7 +144,7 @@ test("商談の無い予定を作り、済みに直し、相手を足し、消�
   })
 })
 
-test("指す記録は、その台帳を読める人だけが指せ、無い記録と無い社員は断る", async () => {
+test("指す記録は、その台帳を読める人だけが指せ、無い記録と無い従業員は断る", async () => {
   const { call, grant, person } = await employedApiFixture("/", features, ["activity:read"])
   const refer = (type: Activity["references"][number]["type"], id: string = crypto.randomUUID()) =>
     activityOf({
@@ -177,14 +177,14 @@ test("指す記録は、その台帳を読める人だけが指せ、無い記�
     kana: null,
     status: "active",
   })
-  expect(await answer(call(path, refer("employee")))).toMatchObject({
+  expect(await answer(call(path, refer("employee", "employee:1")))).toMatchObject({
     status: 409,
     error: "activity_reference_unavailable",
   })
   expect((await call(path, refer("employee", person.employeeId))).status).toBe(200)
   expect(
     await answer(
-      call(path, activityOf({ references: [contact], owner_employee_id: crypto.randomUUID() })),
+      call(path, activityOf({ references: [contact], owner_employee_id: "employee:1" })),
     ),
   ).toMatchObject({ status: 409, error: "activity_owner_unavailable" })
 })
@@ -252,6 +252,8 @@ test("一覧は知らない種類の記録と、範囲を決めない文字の�
   const id = crypto.randomUUID()
   for (const query of [
     "reference=person",
+    "reference=person:1",
+    "reference=employees",
     `reference=offering:${id}`,
     `reference=person:${id}:1`,
     "search=call",
@@ -263,7 +265,8 @@ test("一覧は知らない種類の記録と、範囲を決めない文字の�
   }
   for (const query of [
     `search=call&reference=person:${id}`,
-    `search=call&owner_employee_id=${id}`,
+    "search=call&owner_employee_id=employee:1",
+    "search=call&reference=employee:employee:1",
     "search=call&from=2025-01-01&to=2025-12-31",
     "from=2025-01-01",
     "outcome=absent",
