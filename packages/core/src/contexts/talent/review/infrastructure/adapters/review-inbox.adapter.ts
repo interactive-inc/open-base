@@ -106,6 +106,31 @@ export class ReviewInboxAdapter {
       return null
     }
 
+    const target = {
+      proposal_version: proposal.version,
+      proposal_digest: proposal.digest,
+      task_key: proposal.currentTaskKey!,
+      task_round: proposal.currentTaskRound!,
+    }
+
+    const attestations = await this.proposals().listAttestations(proposal.caseId)
+
+    if (attestations instanceof Error) {
+      return new UnavailableError("review_inbox_unavailable", undefined, { cause: attestations })
+    }
+
+    const decided = attestations.filter(
+      (attestation) =>
+        attestation.taskKey === target.task_key && attestation.round === target.task_round,
+    )
+
+    // 全員の承認を待つ段階は、判断した後も開いたまま残る。資格の確かめは重いので、自分の判断が済んだものを先に外す。
+    if (
+      decided.some((attestation) => attestation.actorAccountId === props.session.actor.accountId)
+    ) {
+      return null
+    }
+
     const caseGuard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: proposal.caseId,
       accountId: props.session.actor.accountId,
@@ -114,13 +139,6 @@ export class ReviewInboxAdapter {
 
     if (caseGuard instanceof Error) {
       return new UnavailableError("review_authority_unavailable", undefined, { cause: caseGuard })
-    }
-
-    const target = {
-      proposal_version: proposal.version,
-      proposal_digest: proposal.digest,
-      task_key: proposal.currentTaskKey!,
-      task_round: proposal.currentTaskRound!,
     }
 
     const prepared = await new AuthorizeCompanyProcedureDecision(this.c).execute({
@@ -144,20 +162,10 @@ export class ReviewInboxAdapter {
       return null
     }
 
-    const attestations = await this.proposals().listAttestations(proposal.caseId)
-
-    if (attestations instanceof Error) {
-      return new UnavailableError("review_inbox_unavailable", undefined, { cause: attestations })
-    }
-
-    // 全員の承認を待つ段階では、判断した後も段階が開いたまま残る。同じ人も、同じ人の代わりも、二度は判断できない。
+    // 同じ人の代わりも、二度は判断できない。
     if (
-      attestations.some(
-        (attestation) =>
-          attestation.taskKey === target.task_key &&
-          attestation.round === target.task_round &&
-          (attestation.actorAccountId === prepared.actorAccountId ||
-            attestation.representedAccountId === prepared.representedAccountId),
+      decided.some(
+        (attestation) => attestation.representedAccountId === prepared.representedAccountId,
       )
     ) {
       return null
