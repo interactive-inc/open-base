@@ -4,6 +4,8 @@
 
 案件の版には顧客・商品の参照元と受注明細の割当、貢献する上位の目標の識別子と版を残す。顧客は `external/counterparty`、商品は `catalog/offering`、目標は `goal/objective`、受注は `commerce/order` の公開の照会を入口が読んで渡し、新しく足した参照だけを保存の前に確かめる。顧客か商品を外部の台帳で管理する配備では、入口（`apps/web/src/api/http/work/resolve-project-reference.ts`）が台帳に問い合わせる。受注明細の数量の上限だけは、同時の割当で超えないように保存と同時に確かめる。案件の変更規則は `ClientProjectEntity`、再送と参照検査の順序は `RecordClientProject`、保存時の競合検出はリポジトリが担当する。[配備設定と操作](../../../../../../.docs/features/work/client-project.md)
 
+一覧は、先に一ページの版を選んでから、残った案件の工数だけを足す。取引先、案件、作業日は版の索引、種類と従業員は記録の索引で引くので、どちらの表から読むかをリポジトリが決める。従業員と作業日の両方で絞るときは、その従業員の記録から読む。
+
 他の業務が案件に記録を足すときは、`interface/queries/is-project-open` で最新の版が予定か進行中かを先に確かめる。いまは `work/plan` が使う。
 
 案件と工数は全ての版ごと消せる（`application/delete-client-project`）。工数は工数を記録する権限を持つ人なら誰でも消せる。ログは残さない（`.docs/decisions/015-work-records-leave-no-log.md`）。工数が指す案件は `project_no_revision_delete` のtriggerが、工程と作業報告が指す案件は、入口が `work/plan` の `interface/queries/is-project-referenced-by-plans` を呼び、ユースケースが `client_project_referenced` で断る。理由は省ける。

@@ -20,7 +20,10 @@ export const projectRecords = sqliteTable(
       .notNull()
       .references(() => employees.id, { onDelete: "restrict" }),
   },
-  (t) => [unique().on(t.id, t.kind)],
+  (t) => [
+    unique().on(t.id, t.kind),
+    index("project_records_by_employee").on(t.employeeId, t.kind, t.id),
+  ],
 )
 
 export const projectRevisions = sqliteTable(
@@ -54,6 +57,8 @@ export const projectRevisions = sqliteTable(
       sql`json_extract(${t.snapshotJson},'$.allocation.order_id')`,
       sql`json_extract(${t.snapshotJson},'$.allocation.line_number')`,
     ),
+    index("project_revisions_by_customer").on(t.customerId),
+    index("project_effort_day").on(sql`json_extract(${t.snapshotJson}, '$.worked_on')`),
     foreignKey({
       columns: [t.projectId, t.projectKind],
       foreignColumns: [projectRecords.id, projectRecords.kind],

@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -67,6 +67,11 @@ type Query = Readonly<{
   id?: string
   project_id?: string
   customer_id?: string
+  /** 工数を記録した従業員。 */
+  employee_id?: string
+  /** 工数の作業日の範囲。両端の日を含む。 */
+  from?: string
+  to?: string
   search?: string
   history: boolean
   offset: number
@@ -88,12 +93,45 @@ type Row = Readonly<{
 export class ClientProjectRepository {
   constructor(private readonly c: Context) {}
 
+  /**
+   * 案件か工数を、記録の識別子の順に一覧する。先に一ページの版を選び、工数の合計は残った案件の分だけを読む。飛ばす案件の
+   * 工数まで足すと、後ろのページほど遅くなる。
+   */
   async list(query: Query) {
     const db = this.c.env.DB
 
-    const source = query.history
-      ? sql`${projectRecords} r JOIN ${projectRevisions} v ON r.id = v.record_id`
-      : sql`project_current v JOIN ${projectRecords} r ON r.id = v.record_id`
+    // 作業日だけで絞るときは、その日の工数を読む。従業員も決まっていれば、その人の工数から読む方が少ない。
+    const isFoundByDay =
+      query.employee_id === undefined && (query.from !== undefined || query.to !== undefined)
+
+    const isFoundByVersion =
+      isFoundByDay || query.customer_id !== undefined || query.project_id !== undefined
+
+    // 索引は、取引先と案件と作業日が版に、種類と従業員が記録にある。統計の無いSQLiteは件数を見ずに読む順を選ぶので、
+    // どちらから読むかを結合の順で決める。
+    const source = isFoundByVersion
+      ? sql`${projectRevisions} v CROSS JOIN ${projectRecords} r ON r.id = v.record_id`
+      : sql`${projectRecords} r CROSS JOIN ${projectRevisions} v ON v.record_id = r.id`
+
+    const filter = and(
+      sql`r.kind = ${query.kind}`,
+      query.history
+        ? undefined
+        : sql`v.revision = (SELECT max(latest.revision) FROM ${projectRevisions} latest WHERE latest.record_id = r.id)`,
+      query.id === undefined ? undefined : sql`r.id = ${query.id}`,
+      query.project_id === undefined ? undefined : sql`v.project_id = ${query.project_id}`,
+      query.customer_id === undefined ? undefined : sql`v.customer_id = ${query.customer_id}`,
+      query.employee_id === undefined ? undefined : sql`r.employee_id = ${query.employee_id}`,
+      query.from === undefined
+        ? undefined
+        : sql`json_extract(v.snapshot_json, '$.worked_on') >= ${query.from}`,
+      query.to === undefined
+        ? undefined
+        : sql`json_extract(v.snapshot_json, '$.worked_on') <= ${query.to}`,
+      query.search === undefined
+        ? undefined
+        : sql`instr(lower(json_extract(v.snapshot_json, '$.name')), lower(${query.search})) > 0`,
+    )
 
     const statement = toD1Statement(
       db,
@@ -108,13 +146,13 @@ export class ClientProjectRepository {
           SELECT json_extract(initial.snapshot_json, '$.planned_minutes') FROM ${projectRevisions} initial
           WHERE initial.record_id = r.id AND initial.revision = 1
         ) END AS baseline_minutes
-      FROM ${source}
-      WHERE r.kind = ${query.kind}
-        ${query.id === undefined ? sql`` : sql`AND r.id = ${query.id}`}
-        ${query.project_id === undefined ? sql`` : sql`AND v.project_id = ${query.project_id}`}
-        ${query.customer_id === undefined ? sql`` : sql`AND v.customer_id = ${query.customer_id}`}
-        ${query.search === undefined ? sql`` : sql`AND instr(lower(json_extract(v.snapshot_json, '$.name')), lower(${query.search})) > 0`}
-      ORDER BY r.id, v.revision DESC LIMIT ${query.limit} OFFSET ${query.offset}
+      FROM (
+        SELECT r.id, v.revision FROM ${source} WHERE ${filter}
+        ORDER BY r.id, v.revision DESC LIMIT ${query.limit} OFFSET ${query.offset}
+      ) page
+      CROSS JOIN ${projectRecords} r ON r.id = page.id
+      CROSS JOIN ${projectRevisions} v ON v.record_id = page.id AND v.revision = page.revision
+      ORDER BY page.id, page.revision DESC
     `,
     )
 

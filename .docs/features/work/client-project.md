@@ -29,7 +29,7 @@ laws:
   - 取適法
   - 民法
 retention: 導入先が定める
-reviewed: 2026-12-19
+reviewed: 2026-12-26
 ---
 
 # クライアント案件
@@ -40,6 +40,7 @@ reviewed: 2026-12-19
 
 - 案件を顧客と商品に結びつけて登録し、予定工数と残り見込みを記録する。
 - 担当者が自分の工数を記録、訂正し、取り消す。工数を記録する権限を持つ人は、誰の工数でも全ての版ごと消せる。
+- 案件を取引先（`customer_id`）と名前の一部（`search`）で、工数を案件（`project_id`）、記録した従業員（`employee_id`）、作業日の範囲（`from`、`to`。両端の日を含む）で絞って読む。APIは `GET /api/work/projects`（`kind` に `project` か `effort`）、MCPは `project_records`。
 - 案件を全ての版ごと消す。工数、[[project-plans|工程と依存]]の工程、作業報告が指す案件は消さず、`client_project_referenced` で断る。APIは `DELETE /api/work/projects/:record`（`kind` に `project` か `effort`、`expected_revision` に読んだ最新の版）、MCPは `project_delete`。保存、閲覧、削除のログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
 - 実績、完了時の見込み、予定との差を見る。初版の予定は当初値として残る。
 - [[orders|受注]]の明細から、引き受ける数量を指定して案件を作る。一つの明細を複数の案件に分けられる。

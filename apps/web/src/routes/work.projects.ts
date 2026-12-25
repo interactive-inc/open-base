@@ -28,16 +28,30 @@ const querySchema = z
     id: z.uuid().lowercase().optional(),
     project_id: z.uuid().lowercase().optional(),
     customer_id: z.uuid().lowercase().optional(),
+    /** 工数を記録した従業員。 */
+    employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .optional(),
+    /** 工数の作業日の範囲。両端の日を含む。 */
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
     search: z.string().trim().min(1).max(200).optional(),
     history: z
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
+    /** 飛ばす行も読むので、それより先の工数は案件、従業員、作業日で絞って読む。 */
     offset: z.coerce.number().int().min(0).max(100000).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .refine((query) => !query.history || query.id !== undefined)
   .refine((query) => query.project_id === undefined || query.kind === "effort")
+  .refine((query) => query.employee_id === undefined || query.kind === "effort")
+  .refine(
+    (query) => (query.from === undefined && query.to === undefined) || query.kind === "effort",
+  )
+  .refine((query) => query.from === undefined || query.to === undefined || query.from <= query.to)
   .refine((query) => query.customer_id === undefined || query.kind === "project")
   .refine((query) => query.search === undefined || query.kind !== "effort")
 

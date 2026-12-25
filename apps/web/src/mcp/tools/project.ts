@@ -18,6 +18,13 @@ export function registerProjectTools(server: McpServer) {
       id: z.uuid().lowercase().optional(),
       project_id: z.uuid().lowercase().optional().describe("Filter effort by project"),
       customer_id: z.uuid().lowercase().optional().describe("Filter projects by customer"),
+      employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional()
+        .describe("Filter effort by the employee who recorded it"),
+      from: z.iso.date().optional().describe("Filter effort by the day worked, on or after"),
+      to: z.iso.date().optional().describe("Filter effort by the day worked, on or before"),
       search: z.string().trim().min(1).max(200).optional().describe("Search project names"),
       history: z.boolean().optional(),
       offset: z.number().int().min(0).optional(),

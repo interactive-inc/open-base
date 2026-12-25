@@ -16,7 +16,7 @@ export class IsCounterpartyReferencedByProjects {
     return checkCondition(
       this.c.env.DB,
       sql`EXISTS (SELECT 1 FROM ${projectRevisions}
-      WHERE json_extract(${projectRevisions.snapshotJson}, '$.customer_id') = ${props.counterpartyId})`,
+      WHERE ${projectRevisions.customerId} = ${props.counterpartyId})`,
     )
   }
 }
