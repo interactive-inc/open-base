@@ -108,11 +108,10 @@ test("受注には見積の版と申請番号と金額が一致する承認が�
   expect(OrderEntity.confirm(new OrderChangeValue(cancellation), approved)).toBeNull()
 })
 
-test("導入先が決めたときだけ、値引きも単価の引き下げも無い見積を申請番号なしで受注し、理由を残す", () => {
+test("導入先が決めたときだけ、値引きも単価の引き下げも無い見積を申請番号なしで受注する", () => {
   expect(confirmWithoutApproval(false, {})).toBeNull()
   expect(confirmWithoutApproval(true, {}, { unit_minor: 101 })).toMatchObject({
     applicationNumber: null,
-    approvalWaiver: "list_price",
   })
   // 安くした明細か、値引きの前の単価を書いていない明細が一つでもあれば、承認が要る。
   expect(confirmWithoutApproval(true, {}, { discount_minor: 1 })).toBeNull()
@@ -120,7 +119,6 @@ test("導入先が決めたときだけ、値引きも単価の引き下げも�
   expect(confirmWithoutApproval(true, {}, { list_unit_minor: undefined })).toBeNull()
   // 高くした明細で、ほかの明細の値引きを埋め合わせることはできない。
   expect(confirmWithoutApproval(true, { unit_minor: 200 }, { unit_minor: 99 })).toBeNull()
-  expect(confirmedOrder().approvalWaiver).toBeUndefined()
 })
 
 test("手続きの設定は見積と同じ通貨のときだけ使う", () => {

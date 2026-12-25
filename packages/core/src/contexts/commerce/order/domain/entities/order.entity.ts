@@ -7,6 +7,7 @@ type Props = Readonly<{
   revision: 1 | 2
   quotationId: string
   quotationRevision: number
+  /** 見積の承認の申請番号。値引きも単価の引き下げも無い見積を、承認を省いて受注したなら null。 */
   applicationNumber: number | null
   confirmationReference: string
   status: "confirmed" | "cancelled"
@@ -37,11 +38,6 @@ export class OrderEntity {
     this.reason = props.reason
     this.agreement = props.agreement
     Object.freeze(this)
-  }
-
-  /** 申請番号の無い受注の、承認を省いた理由。`list_price` は、見積に値引きも単価の引き下げも無かったことを表す。 */
-  get approvalWaiver() {
-    return this.applicationNumber === null ? ("list_price" as const) : undefined
   }
 
   /** 承認を受けたか、承認を省ける見積から、新しい受注を確定する。 */

@@ -12,7 +12,7 @@
   - 承認を省いた発注は、前の版に戻すと扱えない。
 - 承認を受けずに受注できるようにした。できるのは、`ORDER_APPROVAL_WAIVED_AT_LIST_PRICE` を `true` にした配備だけで、設定が無ければ、これまでどおり全ての受注に承認を求める。migrationは無い。
   - 対象は、どの明細にも値引きが無く、どの明細の提示単価も値引きの前の単価（`list_unit_minor`）以上の見積。申請番号（`application_number`）を `null` にして受注する。安くした明細か、値引きの前の単価の無い明細がある見積は、409の `order_approval_required` で断る。
-  - 承認を省いた受注は、`application_number` が `null`、省いた理由の `approval_waiver` が `list_price` になる。承認を受けた受注の形は変わらない。
+  - 承認を省いた受注は、`application_number` が `null` になる。受注のほかの項目は変わらない。
   - 標準価格でも、どの価格表の価格でもよいので、商品と価格表を直せる人が、承認の要らない単価を決めることになる。設定する前に、`offering:write` を持つ人と、特別に安い価格表が使用中でないかを確かめる。設定の値が `true` と `false` のどちらでもなければ、受注の書き込みを503の `order_approval_waiver_setting_invalid` で断る。
   - Coreの `RecordOrder` を直接呼ぶ利用側は、`isApprovalWaivedAtListPrice` を渡す。承認を省かないなら `false` にする。
   - 承認を省いた受注は、前の版に戻すと扱えない。

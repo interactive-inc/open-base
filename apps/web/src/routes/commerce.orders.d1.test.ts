@@ -549,7 +549,7 @@ async function preparePricedQuotation(sale: Sale) {
   }
 }
 
-test("承認を省く設定があるときだけ、値引きも単価の引き下げも無い見積を申請番号なしで受注し、省いた理由を残す", async () => {
+test("承認を省く設定があるときだけ、値引きも単価の引き下げも無い見積を申請番号なしで受注し、設定を戻した後も取り消せる", async () => {
   const settings: { ORDER_APPROVAL_WAIVED_AT_LIST_PRICE?: string } = {}
   const sale = await prepareSale(settings)
   const quote = await preparePricedQuotation(sale)
@@ -609,12 +609,12 @@ test("承認を省く設定があるときだけ、値引きも単価の引き�
   )
   expect(rivals.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
 
-  // 設定を戻した後も取り消せて、どの版でも省いた理由を読める。
+  // 承認を省いた根拠は、合意した条件の単価と値引きに残る。
   delete settings.ORDER_APPROVAL_WAIVED_AT_LIST_PRICE
   const cancelled = { ...order, expected_revision: 1, status: "cancelled", reason: "Withdrawn" }
   await expectRefusal(await take({ ...cancelled, application_number: 1 }), 409, "invalid_order")
   expect((await take(cancelled)).status).toBe(200)
-  const waived = { application_number: null, approval_waiver: "list_price" }
+  const waived = { application_number: null, agreement: { lines: quotation.lines } }
   expect(
     await (await sale.call(`commerce/orders?id=${order.id}&history=true`)).json(),
   ).toMatchObject({
@@ -625,14 +625,13 @@ test("承認を省く設定があるときだけ、値引きも単価の引き�
   })
 })
 
-test("承認を省く設定があっても、承認を受けた受注は申請番号を持ち、省いた理由を持たない", async () => {
+test("承認を省く設定があっても、値引きのある見積は承認を受けて受注する", async () => {
   const sale = await prepareSale({ ORDER_APPROVAL_WAIVED_AT_LIST_PRICE: "true" })
   const quotation = (await preparePricedQuotation(sale))({ discount_minor: 10 })
   const order = sale.orderOf(quotation.id, await approveQuotation(sale, quotation))
+  expect((await sale.take({ ...order, application_number: null })).status).toBe(409)
   expect((await sale.take(order)).status).toBe(200)
-  const listed: { data: object[] } = await (
-    await sale.call(`commerce/orders?id=${order.id}`)
-  ).json()
-  expect(listed.data[0]).toMatchObject({ application_number: order.application_number })
-  expect(listed.data[0]).not.toHaveProperty("approval_waiver")
+  expect(await (await sale.call(`commerce/orders?id=${order.id}`)).json()).toMatchObject({
+    data: [{ application_number: order.application_number }],
+  })
 })
