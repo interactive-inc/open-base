@@ -41,7 +41,11 @@ import { accountCases } from "@/mcp/tests/cases/accounts"
 import { applicationCases } from "@/mcp/tests/cases/applications"
 import { attachmentCases, recordCases } from "@/mcp/tests/cases/attachments-records"
 import { auditCases } from "@/mcp/tests/cases/audit"
-import { companyAdminCases, companySelfCases } from "@/mcp/tests/cases/company-other"
+import {
+  companyAdminCases,
+  companySelfCases,
+  companyUnitCases,
+} from "@/mcp/tests/cases/company-other"
 import { companyRecordCases } from "@/mcp/tests/cases/company-records"
 import { connectorCases } from "@/mcp/tests/cases/connectors"
 import { iamCases } from "@/mcp/tests/cases/iam"
@@ -96,6 +100,7 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       auditCases,
       companyAdminCases,
       companySelfCases,
+      companyUnitCases,
       companyRecordCases,
       connectorCases,
       iamCases,

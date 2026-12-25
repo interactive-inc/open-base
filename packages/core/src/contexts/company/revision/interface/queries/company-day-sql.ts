@@ -13,7 +13,7 @@ type Props = Readonly<{
  *
  * - `day_employees(id, code, name, email, phone, account_id, status, employment_id)`: その日の名簿。`status` は
  *   active（在籍）、leave（休職）、retired（退職）、inactive（入社前か雇用が無い）
- * - `day_units(id, code, name, kind, parent_id)`: その日にある部署
+ * - `day_units(id, code, name, kind, parent_id)`: その日にある部署。持ち主が一員を決めるチームは含まない
  * - `day_assignments(employee_id, unit_id, type, position)`: 在籍と休職の人の所属。`type` は primary か concurrent
  * - `day_reporting_lines(employee_id, unit_id, manager_employee_id)`: 上長
  * - `day_external_accounts(id, employee_id, provider, subject, workspace, handle, display_name, url)`: 外部のアカウント
@@ -44,7 +44,8 @@ export class CompanyDaySql {
     SELECT id, code, name, email, phone, account_id, status, employment_id FROM ledger_employees
   ),
   day_units AS (
-    SELECT id, code, name, kind, parent_id FROM company_units WHERE (SELECT is_projected FROM asked) = 1
+    SELECT id, code, name, kind, parent_id FROM company_units
+    WHERE (SELECT is_projected FROM asked) = 1 AND membership = 'appointed' AND archived_at IS NULL
     UNION ALL SELECT id, code, name, kind, parent_id FROM ledger_units
   ),
   day_assignments AS (

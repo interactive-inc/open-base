@@ -69,7 +69,10 @@ export const employees = sqliteTable(
   ],
 )
 
-/** 今日ある部署。従業員の表と同じく、台帳から作り直す写し。 */
+/**
+ * 人の集まり。発令で一員が決まる部署（appointed）と、持ち主が一員を決めるチーム（chosen）。
+ * 部署の行は台帳から作り直す今日の写しで、無くなった部署も `archivedAt` を付けて残す。写しが直さないのは非公開の印と版。
+ */
 export const companyUnits = sqliteTable(
   "company_units",
   {
@@ -78,9 +81,23 @@ export const companyUnits = sqliteTable(
     name: text("name").notNull(),
     kind: text("kind", { enum: ["COMPANY", "DIVISION", "DEPARTMENT", "TEAM", "OTHER"] }).notNull(),
     parentId: text("parent_id").references((): AnySQLiteColumn => companyUnits.id),
+    membership: text("membership", { enum: ["appointed", "chosen"] })
+      .notNull()
+      .default("appointed"),
+    isPrivate: integer("is_private", { mode: "boolean" }).notNull().default(false),
+    isUndisclosed: integer("is_undisclosed", { mode: "boolean" }).notNull().default(false),
+    isCharted: integer("is_charted", { mode: "boolean" }).notNull().default(true),
+    purpose: text("purpose").notNull().default(""),
+    archivedAt: text("archived_at"),
+    version: integer("version").notNull().default(1),
   },
   (table) => [
-    uniqueIndex("company_units_code_unique").on(table.code),
+    uniqueIndex("company_units_code_unique")
+      .on(table.code)
+      .where(sql`${table.membership} = 'appointed' AND ${table.archivedAt} IS NULL`),
+    index("company_units_parent")
+      .on(table.parentId)
+      .where(sql`${table.parentId} IS NOT NULL`),
     check("company_units_id_length", sql`length(${table.id}) BETWEEN 1 AND 128`),
     check(
       "company_units_code",
@@ -95,6 +112,19 @@ export const companyUnits = sqliteTable(
       "company_units_parent",
       sql`${table.parentId} IS NULL OR ${table.parentId} <> ${table.id}`,
     ),
+    check("company_units_membership", sql`${table.membership} IN ('appointed', 'chosen')`),
+    check("company_units_private", sql`${table.isPrivate} IN (0, 1)`),
+    check(
+      "company_units_undisclosed",
+      sql`${table.isUndisclosed} IN (0, 1) AND (${table.isUndisclosed} = 0 OR (${table.isPrivate} = 1 AND ${table.membership} = 'chosen'))`,
+    ),
+    check("company_units_charted", sql`${table.isCharted} IN (0, 1)`),
+    check("company_units_purpose", sql`length(${table.purpose}) <= 1000`),
+    check(
+      "company_units_archived",
+      sql`${table.archivedAt} IS NULL OR datetime(${table.archivedAt}) IS NOT NULL`,
+    ),
+    check("company_units_version", sql`${table.version} >= 1`),
   ],
 )
 

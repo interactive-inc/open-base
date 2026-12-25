@@ -47,6 +47,65 @@ export const companySelfCases: ReadonlyArray<ToolCase> = [
   { tool: "features_list", args: {}, method: "GET", path: "/company/features" },
 ]
 
+const unit = "/company/units/unit-1"
+const team = {
+  name: "Launch",
+  purpose: "Prepare the launch",
+  parent_id: "unit-1",
+  private: true,
+  undisclosed: false,
+  charted: true,
+}
+const settings = {
+  expected_version: 2,
+  name: "Launch",
+  purpose: "",
+  parent_id: null,
+  charted: false,
+  archived: true,
+}
+
+export const companyUnitCases: ReadonlyArray<ToolCase> = [
+  { tool: "company_units_list", args: {}, method: "GET", path: "/company/units" },
+  { tool: "company_unit_show", args: { unit_id: "unit-1" }, method: "GET", path: unit },
+  { tool: "my_unit_access", args: {}, method: "GET", path: "/company/my-unit-access" },
+  {
+    tool: "company_team_create",
+    args: { idempotency_key: "team-1", team },
+    method: "POST",
+    path: "/company/units",
+    headers: { "idempotency-key": "team-1" },
+    body: team,
+  },
+  {
+    tool: "company_team_update",
+    args: { unit_id: "unit-1", settings },
+    method: "PUT",
+    path: unit,
+    body: settings,
+  },
+  {
+    tool: "company_unit_privacy_update",
+    args: { unit_id: "unit-1", private: true },
+    method: "PUT",
+    path: `${unit}/privacy`,
+    body: { private: true },
+  },
+  {
+    tool: "company_team_member_save",
+    args: { unit_id: "unit-1", account_id: ids.a, role: "member", records_by_default: true },
+    method: "PUT",
+    path: `${unit}/members/${ids.a}`,
+    body: { role: "member", records_by_default: true },
+  },
+  {
+    tool: "company_team_member_remove",
+    args: { unit_id: "unit-1", account_id: ids.a },
+    method: "DELETE",
+    path: `${unit}/members/${ids.a}`,
+  },
+]
+
 export const companyAdminCases: ReadonlyArray<ToolCase> = [
   {
     tool: "organization_profile_show",

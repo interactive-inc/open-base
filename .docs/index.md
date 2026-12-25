@@ -77,6 +77,7 @@
 - [[decisions/025-keep-attachments-in-their-own-tables|添付を、添付と保全の表だけで使えるようにする]]
 - [[decisions/026-check-company-changes-around-the-touched-records|会社の変更の整合は、触れた記録とその参照先だけを保存の前に確かめる]]
 - [[decisions/027-keep-todays-company-state-as-a-copy-of-the-ledger|会社の今日の状態は、台帳から作り直せる写しの表に置く]]
+- [[decisions/028-keep-teams-beside-departments|持ち主が一員を決めるチームを、部署と同じ表に置く]]
 
 ## 機能の候補
 

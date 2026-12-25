@@ -4,6 +4,10 @@
 
 ## 未リリース
 
+- 持ち主が一員を決めるチームを作れるようにし、部署とチームを非公開にできるようにした（`.docs/decisions/028-keep-teams-beside-departments.md`）。APIは `/api/company/units` と `/api/company/my-unit-access`、MCPは `company_units_list`、`company_unit_show`、`company_team_create`、`company_team_update`、`company_unit_privacy_update`、`company_team_member_save`、`company_team_member_remove`、`my_unit_access`。会社を閲覧できる人が使え、部署の非公開と、ほかの人のチームの変更には `org:manage` が要る。
+  - 更新の前に `0089_company_teams.sql` を当て、続けて配備する。`company_units` に列を足し、`company_unit_members` を作る。部署の行は変わらない。
+  - 用意している業務の記録は、まだ集まりに置けない。利用側が記録を集まりに置くときは、Core の `ReadUnitAccess` で、読めない集まりと置ける集まりを読む。
+  - 無くなった部署の行を `company_units` から消さず、`archived_at` を付けて残す。この表を直接読む利用側は、`membership = 'appointed' AND archived_at IS NULL` で今の部署に絞る。
 - 名簿、社員番号での参照、サインインの在籍の確かめ、組織の木、部署の一員、本人の所属、上長の線、直属の部下を、会社の今日の状態を写した表から読むようにした（`.docs/decisions/027-keep-todays-company-state-as-a-copy-of-the-ledger.md`）。人と履歴が増えても遅くならない。写しは、会社の変更と同じ単位で直り、日付が変われば5分ごとの定期の処理が作り直す。写しが古い間は台帳から読むので、答えは変わらない。
   - 更新の前に `0088_company_today.sql` を当て、続けて配備する。`company_employees` の `official_name` を `name` に、`employee_code` を `code` に変えるので、前の版のWorkerは従業員を読めなくなる。表は空で始まり、最初の変更か定期の処理が、台帳から埋める。
   - 会社の変更に、会社の時間帯（`COMPANY_TIME_ZONE`）が要る。無ければ、変更を保存せずに断る。

@@ -11,6 +11,7 @@ import { registerAuditTools } from "@/mcp/tools/audit"
 import { registerCompanyAdminTools } from "@/mcp/tools/company-admin"
 import { registerCompanyRecordTools } from "@/mcp/tools/company-records"
 import { registerCompanySelfTools } from "@/mcp/tools/company-self"
+import { registerCompanyUnitTools } from "@/mcp/tools/company-units"
 import { registerConnectorTools } from "@/mcp/tools/connectors"
 import { registerIamTools } from "@/mcp/tools/iam"
 import { registerNotificationTools } from "@/mcp/tools/notifications"
@@ -177,6 +178,7 @@ export function createToolServer(
   registerIamTools(server)
   registerCompanyRecordTools(server)
   registerCompanySelfTools(server)
+  registerCompanyUnitTools(server)
   registerCompanyAdminTools(server)
   registerApplicationTools(server)
   registerTaskTools(server)

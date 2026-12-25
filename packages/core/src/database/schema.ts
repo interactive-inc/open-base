@@ -240,6 +240,7 @@ import {
   companyResourceRevisions,
   companyCommandReceipts,
 } from "@open-base/core/database/schema/company/revision"
+import { companyUnitMembers } from "@open-base/core/database/schema/company/organization/unit-members"
 import {
   companyAssignments,
   companyExternalAccounts,

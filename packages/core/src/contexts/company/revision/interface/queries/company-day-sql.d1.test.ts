@@ -253,12 +253,13 @@ test("日付が変わった直後は台帳から読み、定期の処理の後�
   expect(await expectProjected(fixture, next)).toEqual(stale)
 })
 
-test("取り消した従業員の行は消さずに外し、台帳に無い行には触れない", async () => {
+test("取り消した従業員と部署の行は消さずに外し、チームの行には触れない", async () => {
   const fixture = await company()
   await fixture.database
     .prepare(
-      "INSERT INTO company_units (id, code, name, kind) VALUES ('outside', 'OUTSIDE', 'Outside', 'TEAM')",
+      "INSERT INTO company_units (id, code, name, kind, parent_id, membership) VALUES ('team', 'TEAM', 'Team', 'TEAM', ?1, 'chosen')",
     )
+    .bind(support)
     .run()
   await save(fixture, start, [
     fixture.record("person", "person:E003", { officialName: "Mistake", email: null, phone: null }),
@@ -274,6 +275,7 @@ test("取り消した従業員の行は消さずに外し、台帳に無い行�
       { personId: "person:E003", employeeCode: "E003" },
       { revision: 2, state: "void" },
     ),
+    unit(fixture, support, "SUPPORT", { revision: 2, state: "void" }),
   ])
 
   expect(
@@ -282,9 +284,18 @@ test("取り消した従業員の行は消さずに外し、台帳に無い行�
       .bind(testLiteralId("employee:mistake"))
       .first(),
   ).toEqual({ code: null, status: "inactive", removed_at: "2026-04-01" })
-  const state = await day(fixture, start)
+  const rows = await fixture.database
+    .prepare("SELECT code, parent_id, archived_at FROM company_units ORDER BY code")
+    .all()
+  expect(rows.results).toEqual([
+    { code: "COMPANY", parent_id: null, archived_at: null },
+    { code: "SALES", parent_id: root, archived_at: null },
+    { code: "SUPPORT", parent_id: root, archived_at: "2026-04-01" },
+    { code: "TEAM", parent_id: support, archived_at: null },
+  ])
+  const state = await expectProjected(fixture, start)
   expect(state.day_employees).toHaveLength(2)
-  expect(state.day_units).toContainEqual(expect.objectContaining({ code: "OUTSIDE" }))
+  expect(state.day_units?.map((row) => row.code).toSorted()).toEqual(["COMPANY", "SALES"])
 })
 
 test("途中から取り消した雇用は退職として残り、始まる日から取り消した雇用は残らない", async () => {

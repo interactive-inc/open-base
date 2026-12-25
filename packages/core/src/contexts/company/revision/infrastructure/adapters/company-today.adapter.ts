@@ -14,8 +14,8 @@ type Props = Readonly<{
 /**
  * 今日の表（従業員、部署、所属、上長、外部のアカウント）を、台帳から作り直す。
  *
- * 表は `date` の台帳の写しで、写した日を会社の行に残す。台帳にある記録の行だけを置き換え、ほかの行は消さない。
- * 従業員の行は多くの記録が参照するので、その日の名簿に居ない人も消さず、`removed_at` を付けて残す。
+ * 表は `date` の台帳の写しで、写した日を会社の行に残す。台帳にある記録の行だけを置き換え、チームの行には触れない。
+ * 従業員と部署の行はほかの記録が指すので、その日に無くても消さず、`removed_at` と `archived_at` を付けて残す。
  */
 export class CompanyTodayAdapter {
   constructor(private readonly c: Context) {
@@ -53,14 +53,16 @@ export class CompanyTodayAdapter {
       // コードを入れ替えても一意の索引に当たらないよう、変わる部署は先に仮のコードにする。
       sql`${units} UPDATE company_units SET code = '#projection:' || company_units.rowid
         FROM ledger_units AS unit WHERE unit.id = company_units.id AND unit.code <> company_units.code`,
-      sql`${units} UPDATE company_units SET parent_id = NULL WHERE parent_id IN (SELECT id FROM removed_units)`,
-      sql`${units} DELETE FROM company_units WHERE id IN (SELECT id FROM removed_units)`,
+      sql`${units} UPDATE company_units SET archived_at = ${props.date}
+        WHERE id IN (SELECT id FROM removed_units) AND archived_at IS NULL`,
       sql`${units} INSERT INTO company_units (id, code, name, kind, parent_id)
         SELECT id, code, name, kind, parent_id FROM ledger_units WHERE true
         ON CONFLICT (id) DO UPDATE SET
-          code = excluded.code, name = excluded.name, kind = excluded.kind, parent_id = excluded.parent_id
-        WHERE (company_units.code, company_units.name, company_units.kind, company_units.parent_id)
-          IS NOT (excluded.code, excluded.name, excluded.kind, excluded.parent_id)`,
+          code = excluded.code, name = excluded.name, kind = excluded.kind, parent_id = excluded.parent_id,
+          archived_at = NULL
+        WHERE (company_units.code, company_units.name, company_units.kind, company_units.parent_id,
+          company_units.archived_at)
+          IS NOT (excluded.code, excluded.name, excluded.kind, excluded.parent_id, NULL)`,
 
       sql`${scoped} UPDATE company_employees SET code = NULL, account_id = NULL WHERE id IN ${employees}`,
       sql`${people} INSERT INTO company_employees

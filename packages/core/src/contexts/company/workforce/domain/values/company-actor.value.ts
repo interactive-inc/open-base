@@ -3,6 +3,7 @@ import {
   type CompanyPermissionKey,
   COMPANY_PERMISSION_KEYS,
 } from "@open-base/core/company/workforce/permissions"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
@@ -101,6 +102,19 @@ export class CompanyActorValue {
     }
 
     return this.hasCapability("company:write") && this.hasPermission("employee:write")
+  }
+
+  /** 会社の集まり（部署とチーム）を見て、チームを作れるか。 */
+  canUseUnits(): boolean {
+    return (
+      this.canAccessOrganization(CompanyOrganizationIdValue.DEFAULT) &&
+      this.hasCapability("company:read")
+    )
+  }
+
+  /** 組織を管理する人として、持ち主でないチームも扱い、部署を非公開にできるか。 */
+  managesUnits(): boolean {
+    return this.canUseUnits() && this.hasPermission("org:write")
   }
 
   hasPermission(permission: CompanyPermissionKey): boolean {
