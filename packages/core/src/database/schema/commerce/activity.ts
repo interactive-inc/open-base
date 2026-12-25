@@ -41,7 +41,7 @@ export const activityRecords = sqliteTable(
       t.outcome,
     ),
     index("activity_records_planned")
-      .on(t.ownerEmployeeId, t.activityOn)
+      .on(t.activityOn, t.ownerEmployeeId)
       .where(sql`${t.status} = 'planned'`),
   ],
 )

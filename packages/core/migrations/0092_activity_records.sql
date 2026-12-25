@@ -58,6 +58,6 @@ DROP TABLE activity_catalog_revisions;
 --> statement-breakpoint
 CREATE INDEX activity_records_day ON activity_records (activity_on, owner_employee_id, channel, status, outcome);
 --> statement-breakpoint
-CREATE INDEX activity_records_planned ON activity_records (owner_employee_id, activity_on) WHERE status = 'planned';
+CREATE INDEX activity_records_planned ON activity_records (activity_on, owner_employee_id) WHERE status = 'planned';
 --> statement-breakpoint
 CREATE INDEX activity_references_activity ON activity_references (activity_id);

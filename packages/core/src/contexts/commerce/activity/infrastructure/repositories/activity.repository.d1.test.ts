@@ -196,7 +196,9 @@ test("一覧の並びは索引の順に読み、日の中だけを並べ直す�
     { references: [person], status: "planned" },
     {},
     { from: "2027-01-01", to: "2027-01-31" },
+    { status: "planned" },
     { status: "planned", owner_employee_id: crypto.randomUUID() },
+    { status: "planned", from: "2027-01-01" },
     { references: [person, { ...person, type: "organization" }] },
   ] as const
 
@@ -219,10 +221,12 @@ test("一覧の並びは索引の順に読み、日の中だけを並べ直す�
   const withinDay = "USE TEMP B-TREE FOR LAST TERM OF ORDER BY"
   expect(plans).toEqual([
     ["SEARCH reference USING PRIMARY KEY (type=? AND record_id=?)", withinDay],
-    ["SEARCH reference USING PRIMARY KEY (type=? AND record_id=?)"],
+    ["SEARCH reference USING PRIMARY KEY (type=? AND record_id=?)", withinDay],
     ["SCAN record USING INDEX activity_records_day", withinDay],
     ["SEARCH record USING INDEX activity_records_day (activity_on>? AND activity_on<?)", withinDay],
-    ["SEARCH record USING INDEX activity_records_planned (owner_employee_id=?)"],
+    ["SCAN record USING INDEX activity_records_planned", withinDay],
+    ["SCAN record USING INDEX activity_records_planned", withinDay],
+    ["SEARCH record USING INDEX activity_records_planned (activity_on>?)", withinDay],
     ["SEARCH reference USING PRIMARY KEY (type=? AND record_id=?)", "USE TEMP B-TREE FOR ORDER BY"],
   ])
 })

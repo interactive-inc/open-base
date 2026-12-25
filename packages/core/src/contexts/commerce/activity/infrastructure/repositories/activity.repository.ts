@@ -117,14 +117,17 @@ export class ActivityRepository {
       ? sql`${references} reference JOIN ${records} record ON record.id = reference.activity_id`
       : sql`${records} record`
 
-    // 先に並びと件数を決め、残った活動だけの本文と指す記録を読む。
-    const page = sql`SELECT DISTINCT ${dated}.activity_on AS activity_on, record.id AS id FROM ${source}
+    // 先に並びと件数を決め、残った活動だけの本文と指す記録を読む。同じ活動が重なるのは、二つ以上の記録で絞るときだけ。
+    // いつも重なりを除くと、日の索引でなく全ての活動を読む。
+    const distinct = query.references.length > 1 ? sql`DISTINCT` : sql``
+
+    const page = sql`SELECT ${distinct} ${dated}.activity_on AS activity_on, record.id AS id FROM ${source}
       ${filter === undefined ? sql`` : sql`WHERE ${filter}`}
       ORDER BY 1 ${direction}, 2 ${direction} LIMIT ${query.limit} OFFSET ${query.offset}`
 
     const rows = await this.read(sql`SELECT ${columns},
         record.created_by_account_id, record.created_at, record.updated_by_account_id, record.updated_at,
-        substr(record.notes, 1, 500) AS notes_excerpt, length(record.notes) > 500 AS has_more_notes
+        substr(record.notes, 1, 500) AS notes_excerpt, substr(record.notes, 1, 500) <> record.notes AS has_more_notes
         ${query.id === undefined ? sql`` : sql`, record.notes`}
       FROM (${page}) page CROSS JOIN ${records} record ON record.id = page.id
       ORDER BY page.activity_on ${direction}, page.id ${direction}`)
