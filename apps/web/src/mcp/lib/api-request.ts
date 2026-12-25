@@ -13,5 +13,13 @@ export async function apiRequest<T = unknown>(
     return (await res.json()) as T
   }
 
+  // ファイルの本体は大きさに上限が無く、文字にして返すとメモリに収まらない。
+  if (contentType.includes("application/octet-stream")) {
+    await res.body?.cancel()
+    throw new Error(
+      "ファイルの本体は会話に載せません。APIから直接受け取り、ファイルに保存してください",
+    )
+  }
+
   return (await res.text()) as T
 }

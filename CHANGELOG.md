@@ -10,6 +10,7 @@
   - 本体を返す二つの道（`GET /api/system/attachments/:attachment` と `GET /api/work/tasks/:task/evidence/:attachment`）は、`Range` の一つの範囲を206で返す。本体に重ならない範囲は416（`attachment_range_not_satisfiable`）で断る。閲覧の監査に、返した範囲（`range`）が残る。
   - 返している途中で本体が壊れていると分かったら、応答を途中で切り、実行ログに `system_attachment_response_failed` を残す。受け取る側は、状態の番号だけでなく、本体を最後まで読めたかを確かめる。
   - 本体を書き終えていない添付は、預けた本人にも返さない（404の `attachment_not_pending`）。
+  - MCPの `foundation_request` は、添付の本体を文字にして返すのをやめ、読まずに断る。本体はAPIから直接受け取る。
   - Coreを直接呼ぶ利用側は、`StoreAttachment` に `contents`（`AttachmentContentAdapter`）を渡し、`content` をバイトの流れ、`byteSize` を申告された大きさにする。`ReadUnlinkedAttachment` は `range` を受け、`content` を流れで返す。検査器（`AttachmentContentScanner`）の `content` も流れになる。`AttachmentKekValue` は鍵だけを扱い、`encrypt` と `decrypt` は `issue` と `unwrap` に替わった。
 - 添付を別の置き場へ写す道具（`ops:attachments:replicate`）が、本体を溜めずに流す。5MiBを超える本体は部品に分けて書くので、写す先の資格に、書きかけの部品を捨てる操作（`AbortMultipartUpload`）も許す。
 - 多くの相手にまとめて声を掛ける企画と、声を掛ける相手の名簿を、キャンペーンとして記録できるようにした（機能キー `campaign`、権限 `campaign:read` と `campaign:write`、危険度は低）。使うには、更新の前に表を足すmigration（`campaigns`、`campaign_members`）を当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。

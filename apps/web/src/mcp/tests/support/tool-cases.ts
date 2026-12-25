@@ -67,7 +67,10 @@ export function testToolCases(title: string, cases: ReadonlyArray<ToolCase>) {
             ),
             body: await request.text(),
           })
-          if (/\/(evidence\/[^/]+|content|attachments\/[^/]+)$/.test(url.pathname)) {
+          if (
+            request.method === "GET" &&
+            /\/(evidence\/[^/]+|content|attachments\/[^/]+)$/.test(url.pathname)
+          ) {
             return new Response(content, {
               headers: { "content-type": "application/octet-stream" },
             })

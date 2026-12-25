@@ -79,6 +79,7 @@ reviewed: 2026-12-19
 - 本体は1MiBずつ暗号化して保存先へ流し、返す時も1MiBずつ開いて流す。かたまりの認証に、添付のID、全体の大きさ、かたまりの番号を入れるので、壊れた本体、入れ替えた順番、切り詰め、ほかの添付との取り違えは開けない。全部を返す時は、行に残した本体の全部のSHA-256にも照らす。作り方と理由は[[decisions/036-seal-attachments-in-chunks-and-stream-them|036]]に記す。
 - 最初のかたまりから壊れていれば、返し始めずに断る。返している途中で壊れていると分かれば、応答を途中で切り、失敗を記録する。受け取る側は `Content-Length` に足りないことで気づく。
 - `Range` で一つの範囲を指定すると、その範囲だけを206で返す。本体に重ならない範囲は416で断る。閲覧の監査には、返した範囲も残す。
+- 本体は、MCPの会話には載せない。汎用のツール（`foundation_request`）が受け取った時は、読まずに断る。APIから直接受け取り、ファイルに保存する。
 - どの種類のファイルも預かる。種類は送る側の申告で、中身とは照らさない。書式だけを確かめて記録し、申告が無ければ `application/octet-stream` とする。
 - 本体は、どの種類も画面の中で動かず、保存だけができる見出しで返す。種類は `application/octet-stream`、`Content-Disposition` は `attachment`、ほかに `Content-Security-Policy: sandbox`、`X-Content-Type-Options: nosniff`、`Cache-Control: private, no-store, no-transform` を付ける。申告された元の種類は `X-Attachment-Content-Type` で渡す。紐付け前の取り出しも、作業の証拠の取り出しも同じにする。理由は[[decisions/033-accept-any-file-and-serve-it-inert|033]]に記す。
 - 行の保存の応答が途切れたら読み直し、書けていれば成功にする。
