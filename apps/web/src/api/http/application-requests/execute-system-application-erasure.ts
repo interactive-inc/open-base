@@ -1,32 +1,28 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
-import {
-  ApplicationError,
-  ForbiddenError,
-  NotFoundError,
-  UnexpectedError,
-} from "@open-base/core/lib/errors"
+import { ApplicationError, NotFoundError, UnexpectedError } from "@open-base/core/lib/errors"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { ExecuteAttachmentErasureAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/execute-attachment-erasure.adapter"
+import { openAttachmentErasureAccess } from "@/api/http/application-requests/open-attachment-erasure-access"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { toErasureApplicationError } from "@/api/http/application-requests/to-erasure-application-error"
 
 /**
- * 承認済みの消去案件を実行する。System operationが人の消去権限・承認済み状態・一回限りの実行許可を
- * 検査し、DEKの破棄と監査を同時に確定する。
+ * 承認済みの消去案件を実行する。人の消去権限をここで確かめ、承認済みの状態と一回限りの実行許可の検査、DEKの破棄、
+ * 監査は、System operationが同時に確定する。
  */
 export async function executeSystemApplicationErasure(
-  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication" | "session"> },
+  c: Context & { readonly var: Pick<Variables, "bearerReadAuthentication"> },
   number: number,
   executedAt: Date,
 ): Promise<
   | Readonly<{ kind: "destroyed" | "replayed"; attachmentIds: ReadonlyArray<string> }>
   | ApplicationError
 > {
-  const authentication = c.var.bearerReadAuthentication
-  if (authentication === undefined) {
-    return new ForbiddenError("personal data erasure requires a person", "forbidden")
+  const access = await openAttachmentErasureAccess(c, executedAt)
+  if (access instanceof ApplicationError) {
+    return access
   }
   const proposal = await systemProposalQuery(c).findByNumber(number)
   if (proposal instanceof Error) {
@@ -39,15 +35,6 @@ export async function executeSystemApplicationErasure(
   ) {
     return new NotFoundError("erasure request not found", "application_not_found")
   }
-  const erasure = new ExecuteAttachmentErasureAdapter(c)
-  const executed = await erasure.execute({
-    authentication,
-    proposal,
-    executionGuards: [],
-    at: executedAt,
-  })
-  if (executed instanceof AttachmentErasureError) {
-    return toErasureApplicationError(executed)
-  }
-  return { kind: executed.kind, attachmentIds: executed.attachmentIds }
+  const executed = await new ExecuteAttachmentErasureAdapter(access).execute({ proposal })
+  return executed instanceof AttachmentErasureError ? toErasureApplicationError(executed) : executed
 }

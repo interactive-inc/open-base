@@ -4,6 +4,7 @@ import { RequireActiveAccount } from "@open-base/core/system/identity/interface/
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { Variables } from "@/bindings"
 import {
+  ApplicationError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
@@ -15,6 +16,7 @@ import { parseSystemProcedurePolicy } from "@/api/http/application-templates/par
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-erasure-request.adapter"
+import { openAttachmentErasureAccess } from "@/api/http/application-requests/open-attachment-erasure-access"
 import { startSystemApplication } from "@/api/http/application-requests/start-system-application"
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { toErasureApplicationError } from "@/api/http/application-requests/to-erasure-application-error"
@@ -51,9 +53,8 @@ export async function submitSystemAttachmentErasure(
   if (policy instanceof Error) {
     return new UnexpectedError("invalid application template")
   }
-  const authentication = c.var.bearerReadAuthentication
   const session = c.var.session
-  if (authentication === undefined || session === null) {
+  if (session === null) {
     return new ForbiddenError("personal data erasure requires a person", "forbidden")
   }
   const accountId = await new RequireActiveAccount(c).execute({ accountId: session.accountId })
@@ -88,13 +89,14 @@ export async function submitSystemAttachmentErasure(
       approverRoles: policy.approverRoles,
     }
   }
-  const erasureRequest = new AttachmentErasureRequestAdapter(c)
-  const prepared = await erasureRequest.build({
-    authentication,
+  const access = await openAttachmentErasureAccess(c, input.createdAt)
+  if (access instanceof ApplicationError) {
+    return access
+  }
+  const prepared = await new AttachmentErasureRequestAdapter(access).build({
     requestId: input.requestId,
     scope: input.scope,
     reason: input.reason,
-    at: input.createdAt,
   })
   if (prepared instanceof AttachmentErasureError) {
     return toErasureApplicationError(prepared)
@@ -107,7 +109,7 @@ export async function submitSystemAttachmentErasure(
     procedureRevision: definition.revision,
     payload: prepared.body,
     createdAt: input.createdAt,
-    seriesId: prepared.seriesId,
+    seriesId: input.requestId,
     systemBody: true,
     startGuards: prepared.startGuards,
   })

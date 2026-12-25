@@ -40,6 +40,7 @@ import { AttachmentErasureDecisionAuditAdapter } from "@open-base/core/system/at
 import { systemProposalQuery } from "@/api/http/application-requests/system-proposal-query"
 import { parseSystemProcedurePolicy } from "@/api/http/application-templates/parse-system-procedure-policy"
 import { toProcedureApplicant } from "@/api/http/application-requests/to-procedure-applicant"
+import { withSystemAccess } from "@/api/http/system/with-system-access"
 import { executeSystemApplicationErasure } from "@/api/http/application-requests/execute-system-application-erasure"
 
 export async function decideSystemApplication(
@@ -331,15 +332,19 @@ export async function decideSystemApplication(
     proposal.completionOperationKey ===
     AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
   ) {
-    const erasureAudit = new AttachmentErasureDecisionAuditAdapter(c)
-    const audit = erasureAudit.build({
+    // 判断できる人かは、判断を保存する文と同じバッチの authorityGuard が確かめる。
+    const audit = new AttachmentErasureDecisionAuditAdapter(
+      withSystemAccess(c, {
+        accountId: actorAccountId,
+        guards: [],
+        authorization: { representedAccountId },
+        now: input.decidedAt,
+      }),
+    ).build({
       proposal,
-      actorAccountId,
-      representedAccountId,
       action: systemAction,
       taskKey: proposal.currentTaskKey,
       round: proposal.currentTaskRound,
-      decidedAt: input.decidedAt,
     })
     if (audit instanceof Error) {
       return new UnexpectedError("failed to prepare erasure decision audit", { cause: audit })

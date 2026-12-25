@@ -66,17 +66,29 @@ export class AttachmentErasureRequestValue {
     return parsed.success ? parsed.data : null
   }
 
-  static restore(input: unknown): AttachmentErasureRequestValue | SystemAttachmentError {
+  /** 申請の本文のJSONから復元する。JSONでも本文でもなければ誤りを返す。 */
+  static fromJson(json: string): AttachmentErasureRequestValue | SystemAttachmentError {
+    try {
+      return AttachmentErasureRequestValue.restore(JSON.parse(json))
+    } catch (cause) {
+      return AttachmentErasureRequestValue.invalid(cause)
+    }
+  }
+
+  private static restore(input: unknown): AttachmentErasureRequestValue | SystemAttachmentError {
     const parsed = bodySchema.safeParse(input)
 
-    if (!parsed.success) {
-      return new SystemAttachmentError(
-        "validation",
-        "attachment_erasure_request_invalid",
-        "消去申請の内容が不正です",
-      )
-    }
+    return parsed.success
+      ? new AttachmentErasureRequestValue({ body: parsed.data })
+      : AttachmentErasureRequestValue.invalid(parsed.error)
+  }
 
-    return new AttachmentErasureRequestValue({ body: parsed.data })
+  private static invalid(cause: unknown): SystemAttachmentError {
+    return new SystemAttachmentError(
+      "validation",
+      "attachment_erasure_request_invalid",
+      "消去申請の内容が不正です",
+      { cause },
+    )
   }
 }

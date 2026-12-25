@@ -1,7 +1,6 @@
 import {
   ApplicationError,
   ConflictError,
-  ForbiddenError,
   NotFoundError,
   UnexpectedError,
   UnprocessableError,
@@ -10,10 +9,6 @@ import { AttachmentErasureError } from "@open-base/core/system/attachment/applic
 
 export function toErasureApplicationError(error: AttachmentErasureError): ApplicationError {
   switch (error.code) {
-    case "forbidden":
-      return new ForbiddenError("personal data erasure is not permitted", "forbidden", {
-        cause: error,
-      })
     case "not_found":
       return new NotFoundError("erasure target not found", "erasure_target_not_found", {
         cause: error,

@@ -1,86 +1,34 @@
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { abortUnless } from "@open-base/core/lib/database/abort-unless"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/values/system-read-authentication.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/permissions"
-import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
+import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachment-erasure-request.value"
 import { AttachmentKeyDestructionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-key-destruction.adapter"
-import { z } from "zod"
+import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
+import { sql, type SQL } from "drizzle-orm"
 
 type PreparedAttachmentErasureRequest = Readonly<{
   body: AttachmentErasureRequestValue["body"]
-  /** 申請IDを提案seriesにした汎用の提案案件。承認対象は提案本文のdigestで固定される。 */
-  seriesId: string
-  subject: Readonly<{ context: "system"; kind: "proposal"; id: string; version: "1" }>
   startGuards: ReadonlyArray<D1PreparedStatement>
 }>
 
-/**
- * 消去申請の本文と、案件の作成と同じtransactionで確かめる検査・申請監査を用意する。
- * 申請には人の `personal_data:erase` か `system:admin` を要求する。
- */
+/** 消去の申請の本文と、案件の作成と同じtransactionで確かめる検査・申請の監査を用意する。申請できる人は入口が確かめる。 */
 export class AttachmentErasureRequestAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
   async build(
-    input: Readonly<{
-      authentication: SystemReadAuthentication
-      requestId: string
-      scope: unknown
-      reason: string
-      at: Date
-    }>,
+    props: Readonly<{ requestId: string; scope: unknown; reason: string }>,
   ): Promise<PreparedAttachmentErasureRequest | AttachmentErasureError> {
-    try {
-      return await this.validateRequest(input)
-    } catch (cause) {
-      return new AttachmentErasureError("unavailable", { cause })
-    }
-  }
+    const access = this.c.var.revisions.access
+    const scope = AttachmentErasureRequestValue.parseScope(props.scope)
 
-  private async validateRequest(
-    input: Parameters<AttachmentErasureRequestAdapter["build"]>[0],
-  ): Promise<PreparedAttachmentErasureRequest | AttachmentErasureError> {
-    const scope = AttachmentErasureRequestValue.parseScope(input.scope)
-
-    if (
-      scope === null ||
-      !z.uuid().safeParse(input.requestId).success ||
-      !Number.isSafeInteger(input.at.getTime())
-    ) {
+    if (scope === null) {
       return new AttachmentErasureError("invalid")
     }
 
-    if (input.authentication.machineCredentialId !== null) {
-      return new AttachmentErasureError("forbidden")
-    }
-
-    const proof = await new AuthorizeSystemRead(this.c).execute({
-      authentication: input.authentication,
-      at: input.at,
-    })
-
-    if (proof instanceof Error) {
-      return new AttachmentErasureError("unavailable", { cause: proof })
-    }
-
-    if (
-      proof === null ||
-      !(
-        proof.permissionKeys.has(SystemFeaturePermission.PERSONAL_DATA_ERASE.key) ||
-        proof.permissionKeys.has("system:admin")
-      )
-    ) {
-      return new AttachmentErasureError("forbidden")
-    }
-
-    const destruction = new AttachmentKeyDestructionAdapter(this.c)
-    const targets = await destruction.findTargets(scope, input.at)
+    const targets = await new AttachmentKeyDestructionAdapter(this.c).findTargets(scope, access.now)
 
     if (targets instanceof Error) {
       return new AttachmentErasureError("unavailable", { cause: targets })
@@ -98,22 +46,23 @@ export class AttachmentErasureRequestAdapter {
       return new AttachmentErasureError("not_found")
     }
 
-    const duplicate = await destruction.hasOpenErasure(targets.erasable)
+    const noOpenErasure = this.noOpenErasure(targets.erasable)
+    const isFree = await this.holds(noOpenErasure)
 
-    if (duplicate instanceof Error) {
-      return new AttachmentErasureError("unavailable", { cause: duplicate })
+    if (isFree instanceof Error) {
+      return new AttachmentErasureError("unavailable", { cause: isFree })
     }
 
-    if (duplicate) {
+    if (!isFree) {
       return new AttachmentErasureError("duplicate")
     }
 
     const request = AttachmentErasureRequestValue.create({
-      requestId: input.requestId,
+      requestId: props.requestId,
       scope,
-      reason: input.reason,
-      requestedByAccountId: input.authentication.accountId,
-      requestedAt: input.at.toISOString(),
+      reason: props.reason,
+      requestedByAccountId: access.accountId,
+      requestedAt: access.now.toISOString(),
       targetAttachmentIds: targets.erasable,
       preservedAttachmentIds: targets.preserved,
     })
@@ -122,39 +71,47 @@ export class AttachmentErasureRequestAdapter {
       return new AttachmentErasureError("invalid", { cause: request })
     }
 
-    const audit = SystemAuditEventValue.create(this.c.var.uuid(), {
-      actorAccountId: input.authentication.accountId,
-      action: new SystemAuditActionValue({ name: "systemAttachmentErasureRequested" }).value,
-      targetType: "system:attachment-erasure",
-      targetId: request.body.requestId,
-      outcome: "succeeded",
-      reasonCode: null,
-      authorizationJson: null,
-      beforeJson: null,
-      afterJson: JSON.stringify(request.body),
-      metadataJson: null,
-      occurredAt: input.at,
-    })
-
-    if (audit instanceof Error) {
-      return new AttachmentErasureError("invalid", { cause: audit })
-    }
-
-    const assertions = proof.assertions(input.at)
-
-    if (assertions instanceof Error) {
-      return new AttachmentErasureError("forbidden")
-    }
-
     return {
       body: request.body,
-      seriesId: request.body.requestId,
-      subject: { context: "system", kind: "proposal", id: request.body.requestId, version: "1" },
       startGuards: [
-        ...assertions,
-        destruction.prepareNoOpenErasure(request.body.targetAttachmentIds),
-        ...new SystemAuditWriter(this.c).prepareAppend(audit),
+        ...access.guards,
+        toD1Statement(
+          this.c.env.DB,
+          abortUnless({
+            database: this.c.var.database,
+            condition: noOpenErasure,
+            reason: "attachment_erasure_duplicate",
+          }),
+        ),
+        ...access.audit({
+          targetType: "system:attachment-erasure",
+          targetId: request.body.requestId,
+          action: new SystemAuditActionValue({ name: "systemAttachmentErasureRequested" }).value,
+          after: request.body,
+        }),
       ],
+    }
+  }
+
+  /** 判断待ちか承認済みの消去の案件が、同じ添付を含まないこと。二重に申請させない。 */
+  private noOpenErasure(attachmentIds: ReadonlyArray<string>): SQL {
+    return sql`NOT EXISTS (SELECT 1
+      FROM system_proposals proposal
+      JOIN system_proposal_cases association ON association.proposal_id = proposal.id
+      JOIN system_cases workflow_case ON workflow_case.id = association.case_id
+      JOIN json_each(json_extract(proposal.body_json, '$.targetAttachmentIds')) target
+      WHERE workflow_case.status IN ('pending', 'approved')
+        AND json_extract(proposal.body_json, '$.operation') = ${AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY}
+        AND target.value IN (SELECT value FROM json_each(${JSON.stringify(attachmentIds)})))`
+  }
+
+  private async holds(condition: SQL): Promise<boolean | Error> {
+    try {
+      const statement = toD1Statement(this.c.env.DB, sql`SELECT ${condition} AS holds`)
+
+      return (await statement.first<number>("holds")) === 1
+    } catch (cause) {
+      return new Error("failed to inspect open attachment erasures", { cause })
     }
   }
 }

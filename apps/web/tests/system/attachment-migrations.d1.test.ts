@@ -34,7 +34,12 @@ const id = (name: string) => testLiteralId(name)
 async function filled() {
   const db = await createLocalD1Database({ schema: before(preservationMigration) })
   const audits = [
-    ...["held", "retained", "released", "released-end", "record", "policy"],
+    "held",
+    "retained",
+    "released",
+    "released-end",
+    "record",
+    "policy",
     ...["frozen", "thawed"].flatMap((name) =>
       ["freeze", "plan", "page", "receipt"].map((kind) => `${name}-${kind}`),
     ),

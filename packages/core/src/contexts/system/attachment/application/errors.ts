@@ -5,7 +5,6 @@ export class AttachmentErasureError extends Error {
   constructor(
     readonly code:
       | "invalid"
-      | "forbidden"
       | "not_found"
       | "already_erased"
       | "preserved"

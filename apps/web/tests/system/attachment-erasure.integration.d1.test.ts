@@ -9,6 +9,8 @@ import { drizzle } from "drizzle-orm/d1"
 import { storeTestAttachment } from "@tests/system/store-test-attachment.test-support"
 import { openSystemAccess } from "@tests/system/open-system-access.test-support"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { openAttachmentErasureAccess } from "@/api/http/application-requests/open-attachment-erasure-access"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
@@ -118,15 +120,22 @@ async function createFixture() {
     }
     return stored.id
   }
-  const erasureRequest = new AttachmentErasureRequestAdapter(context)
-  const request = (accountId: string, scope: unknown, requestId: string = crypto.randomUUID()) =>
-    erasureRequest.build({
-      authentication: authentication(accountId),
-      requestId,
-      scope,
-      reason: "本人からの消去請求",
-      at: now,
-    })
+  /** 入口が消去の権限を確かめて開く実行環境。権限が無ければ入口の誤りを返す。 */
+  const open = (accountId: string) =>
+    openAttachmentErasureAccess(
+      { ...context, var: { ...context.var, bearerReadAuthentication: authentication(accountId) } },
+      now,
+    )
+  const request = async (accountId: string, scope: unknown) => {
+    const access = await open(accountId)
+    return access instanceof ApplicationError
+      ? access
+      : await new AttachmentErasureRequestAdapter(access).build({
+          requestId: crypto.randomUUID(),
+          scope,
+          reason: "本人からの消去請求",
+        })
+  }
   const driver = createWorkflowDriver(context)
   const start = async (accountId: string, scope: unknown) => {
     const prepared = await request(accountId, scope)
@@ -135,13 +144,18 @@ async function createFixture() {
     }
     const started = await driver.start({
       guards: prepared.startGuards,
-      seriesId: prepared.seriesId,
+      seriesId: prepared.body.requestId,
       procedureKey: "personal-data-erasure",
       procedureRevision: 1,
       body: prepared.body,
       createdByAccountId: new AccountIdValue({ value: accountId }).value,
       createdAt: now,
-      subject: prepared.subject,
+      subject: {
+        context: "system",
+        kind: "proposal",
+        id: prepared.body.requestId,
+        version: "1",
+      },
       firstTask: {
         key: "review",
         requiredApprovals: 1,
@@ -177,16 +191,9 @@ async function createFixture() {
   }
   const decide = async (number: number, action: "approve" | "reject") => {
     const current = await proposal(number)
-    const erasureAudit = new AttachmentErasureDecisionAuditAdapter(context)
-    const audit = erasureAudit.build({
-      proposal: current,
-      actorAccountId: reviewerAccountId,
-      representedAccountId: reviewerAccountId,
-      action,
-      taskKey: "review",
-      round: 1,
-      decidedAt: now,
-    })
+    const audit = new AttachmentErasureDecisionAuditAdapter(
+      openSystemAccess(context, reviewerAccountId, now),
+    ).build({ proposal: current, action, taskKey: "review", round: 1 })
     if (audit instanceof Error) {
       throw audit
     }
@@ -207,13 +214,14 @@ async function createFixture() {
       throw decided
     }
   }
-  const execute = async (accountId: string, number: number) =>
-    new ExecuteAttachmentErasureAdapter(context).execute({
-      authentication: authentication(accountId),
-      proposal: await proposal(number),
-      executionGuards: [],
-      at: now,
-    })
+  const execute = async (accountId: string, number: number) => {
+    const access = await open(accountId)
+    return access instanceof ApplicationError
+      ? access
+      : await new ExecuteAttachmentErasureAdapter(access).execute({
+          proposal: await proposal(number),
+        })
+  }
   const row = async (id: string) => {
     const found = await new AttachmentRepository(context).findById(id)
     if (found instanceof Error || found === null) {
@@ -253,7 +261,9 @@ async function createFixture() {
 }
 
 function erasureCode(result: unknown) {
-  return result instanceof AttachmentErasureError ? result.code : result
+  return result instanceof AttachmentErasureError || result instanceof ApplicationError
+    ? result.code
+    : result
 }
 
 describe("添付DEKの破棄", () => {
@@ -263,11 +273,18 @@ describe("添付DEKの破棄", () => {
     const scope = { kind: "attachment", attachmentId }
 
     expect(erasureCode(await c.request(memberAccountId, scope))).toBe("forbidden")
+    const machine = { ...authentication(rootAccountId), machineCredentialId: crypto.randomUUID() }
+    expect(
+      await openAttachmentErasureAccess(
+        { ...c.context, var: { ...c.context.var, bearerReadAuthentication: machine } },
+        now,
+      ),
+    ).toMatchObject({ code: "forbidden" })
     expect(await c.request(officerAccountId, scope)).toMatchObject({
       body: { operation: "system.attachment.erase", targetAttachmentIds: [attachmentId] },
     })
     expect(await c.request(rootAccountId, scope)).toMatchObject({
-      subject: { context: "system", kind: "proposal" },
+      body: { requestedByAccountId: rootAccountId },
     })
   })
 
@@ -306,7 +323,6 @@ describe("添付DEKの破棄", () => {
 
     expect(await c.execute(officerAccountId, started.number)).toEqual({
       kind: "destroyed",
-      requestId: started.workflowCase.subject.id,
       attachmentIds: [attachmentId],
     })
     const after = await c.row(attachmentId)
@@ -330,6 +346,16 @@ describe("添付DEKの破棄", () => {
         reason_code: null,
       },
     ])
+    // 復元の後に破棄をやり直す台帳は、この監査の `after` を読む。
+    const destroyed = await c.context.env.DB.prepare(
+      "SELECT target_id, after_json FROM system_audit_events WHERE action = 'system.attachment.key.destroyed'",
+    ).first<{ target_id: string; after_json: string }>()
+    expect(JSON.parse(destroyed?.after_json ?? "null")).toEqual({
+      requestId: destroyed?.target_id,
+      scope: { kind: "attachment", attachmentId },
+      attachmentIds: [attachmentId],
+      erasedAt: now.toISOString(),
+    })
     expect(
       await c.context.env.DB.prepare("SELECT status FROM system_cases WHERE id = ?1")
         .bind(started.workflowCase.id)
