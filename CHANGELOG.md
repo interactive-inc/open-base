@@ -4,6 +4,13 @@
 
 ## 未リリース
 
+- 取引先に掛けで売ってよい額を、与信の限度額として記録できるようにした（機能キー `credit-limit`、権限 `credit_limit:read`・`credit_limit:request`・`credit_limit:write`、危険度は中）。前提の `counterparty` が無効なら無効になる。使うには、更新の前に名前が `credit_limits` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付け、承認に使う手続きを `CREDIT_LIMIT_APPROVAL_PROCEDURE` に指定する。用意しているシステム管理者のロールには、migrationが権限を付ける。信用調査はしない。
+  - APIは `GET`・`POST /api/external/credit-limits` と `GET /api/external/credit-limits/effective`、MCPは `credit_limit_records`、`credit_limit_save`、`credit_limit_effective`。
+  - 一つの記録が一回の決定になる。申請した人と異なる人が承認した申請だけを限度額として記録し、取引先と日を渡すと、その日に効いている額を通貨ごとに返す。売掛と受注の残りは引かない。
+  - 承認の申請の書式には、文字の `credit_limit_id`、`credit_limit_terms`、`currency` と、数の `credit_limit_revision`、`limit_minor` を必須の項目として置く。
+  - 申請の権限だけの人は、自分の申請だけを読める。取引先を読める人にも、限度額と、限度額があることを返さない。
+  - 限度額か申請のある取引先は `counterparty_referenced` で消さない。Coreの `DeleteCustomer` を直接呼ぶ利用側は、`IsCounterpartyReferencedByCreditLimits` の答えも `isReferenced` に含める。
+  - 前に決めた、承認の記録の無い限度額を移す利用側は、Coreの `RecordCreditLimit` に `waivesApproval` を渡す。APIとMCPでは受けない。
 - 取引先に払うときの振込先を、取引先の口座として記録できるようにした（機能キー `bank-account`、権限 `bank_account:read` と `bank_account:write`、危険度は中）。前提の `counterparty` が無効なら無効になる。使うには、更新の前に名前が `bank_accounts` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。送金はしない。
   - APIは `GET`・`POST /api/external/bank-accounts` と `DELETE /api/external/bank-accounts/:bankAccount`、MCPは `bank_account_records`、`bank_account_save`、`bank_account_delete`。
   - 権限は取引先と別で、取引先を読める人にも、口座の中身と、口座があることを返さない。登録、訂正、削除にも参照の権限が要る。番号と名義は監査に残さない。

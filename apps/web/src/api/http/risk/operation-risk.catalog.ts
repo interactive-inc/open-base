@@ -340,6 +340,13 @@ export const operationRiskCatalog = {
   "GET /external/counterparties": { feature: "customers", level: "medium" },
   "POST /external/counterparties": { feature: "customers", level: "medium" },
   "DELETE /external/counterparties/:counterparty": { feature: "customers", level: "medium" },
+  "GET /external/credit-limits": { feature: "credit-limits", level: "medium" },
+  "POST /external/credit-limits": {
+    feature: "credit-limits",
+    level: "medium",
+    variants: [{ match: { status: ["approved"] }, level: "medium", approval: true }],
+  },
+  "GET /external/credit-limits/effective": { feature: "credit-limits", level: "medium" },
   "GET /external/organizations": { feature: "external-organizations", level: "low" },
   "POST /external/organizations": { feature: "external-organizations", level: "low" },
   "DELETE /external/organizations/:organization": {

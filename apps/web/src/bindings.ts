@@ -79,6 +79,8 @@ export type Bindings = {
   SALES_QUOTATION_PROCEDURE?: string
   PURCHASE_REQUEST_PROCEDURE?: string
   RECRUITMENT_OFFER_PROCEDURE?: string
+  // 与信の限度額を判断する申請の手続き（`<key>@<revision>`）。未設定なら承認を記録しない。
+  CREDIT_LIMIT_APPROVAL_PROCEDURE?: string
   // 仕訳の計上、締め、締めの解除を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。
   JOURNAL_APPROVAL_PROCEDURE?: string
   // 予算の確定を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。

@@ -23,6 +23,7 @@ import {
 import { offeringCatalogRevisions } from "@open-base/core/database/schema/catalog/offering"
 import { counterpartyCatalogRevisions } from "@open-base/core/database/schema/external/counterparty"
 import { bankAccountRevisions } from "@open-base/core/database/schema/external/bank-account"
+import { creditLimitRevisions } from "@open-base/core/database/schema/external/credit-limit"
 import {
   contactCatalogRevisions,
   contactRevisions,
@@ -344,6 +345,7 @@ export const schema = {
   offeringCatalogRevisions,
   counterpartyCatalogRevisions,
   bankAccountRevisions,
+  creditLimitRevisions,
   contactCatalogRevisions,
   contactRevisions,
   affiliationRevisions,

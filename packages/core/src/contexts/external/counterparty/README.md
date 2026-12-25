@@ -15,7 +15,7 @@
 
 取引先が記録されていることは `interface/queries/read-known-counterparty` で読む。問い合わせの相手に取引先を指すときに `support/inquiry` が、口座を取引先に付けるときに `external/bank-account` の入口が使う。
 
-契約、購買、請求、消費税、営業目標、拡張は取引先を指したまま変えない。`interface/queries` の `is-party-active`、`is-customer-version-current`、`current-customer-extensions` を使う。`is-customer-version-current` は、指した版の後に担当と理由だけを替えた版が足されても最新とみなす。取引先の主体は `interface/queries/read-counterparty-subject` で読む。主体は最初の版から変わらないので、読んだ主体を保存まで確かめ直さない。請求書が送る相手の連絡先を主体のものに限るときに使う。
+契約、購買、請求、消費税、営業目標、拡張、与信の限度額は取引先を指したまま変えない。`interface/queries` の `is-party-active`、`is-customer-version-current`、`current-customer-extensions` を使う。`is-customer-version-current` は、指した版の後に担当と理由だけを替えた版が足されても最新とみなす。取引先の主体は `interface/queries/read-counterparty-subject` で読む。主体は最初の版から変わらないので、読んだ主体を保存まで確かめ直さない。請求書が送る相手の連絡先を主体のものに限るときに使う。
 
 ## データベースの保護
 
@@ -23,7 +23,7 @@
 
 ## 削除
 
-取引先は理由を省いて直せ、どの記録も指していなければ全ての版ごと消せる（`application/delete-customer`）。商談、見積、受注、契約、購買、請求と入金、経費、仕訳、消費税の区分、案件、ライセンス、拡張の記録、問い合わせ、口座からの参照は、入口のroute（`apps/web/src/routes/external.counterparties.$counterparty.ts`）が各所有者の `interface/queries/is-counterparty-referenced-by-*` などで読み、真偽をユースケースに渡す（`counterparty_referenced`）。人物と組織を消すときは、`interface/queries/is-subject-referenced-by-counterparties` が、取引先のどれかの版がそれを主体にしているかを答える。
+取引先は理由を省いて直せ、どの記録も指していなければ全ての版ごと消せる（`application/delete-customer`）。商談、見積、受注、契約、購買、請求と入金、経費、仕訳、消費税の区分、案件、ライセンス、拡張の記録、問い合わせ、口座、与信の限度額からの参照は、入口のroute（`apps/web/src/routes/external.counterparties.$counterparty.ts`）が各所有者の `interface/queries/is-counterparty-referenced-by-*` などで読み、真偽をユースケースに渡す（`counterparty_referenced`）。人物と組織を消すときは、`interface/queries/is-subject-referenced-by-counterparties` が、取引先のどれかの版がそれを主体にしているかを答える。
 
 ## 検証
 

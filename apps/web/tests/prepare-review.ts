@@ -22,6 +22,13 @@ const fieldsOf = {
     "total_minor",
     "currency",
   ],
+  credit_limit_review: [
+    "credit_limit_id",
+    "credit_limit_revision",
+    "credit_limit_terms",
+    "limit_minor",
+    "currency",
+  ],
   offer_review: ["application_id", "application_revision", "offer_terms"],
   journal_review: [
     "journal_action",
@@ -83,6 +90,7 @@ export async function prepareReview(
     | "quotation_review"
     | "attendance_review"
     | "purchase_review"
+    | "credit_limit_review"
     | "offer_review"
     | "journal_review"
     | "invoice_review"
@@ -153,7 +161,7 @@ export async function prepareReview(
           ? [{ id: "attendance_record", type: "text", required: true }]
           : fieldsOf[key].map((id) => ({
               id,
-              type: id.endsWith("_revision") || id === "total_minor" ? "number" : "text",
+              type: id.endsWith("_revision") || id.endsWith("_minor") ? "number" : "text",
               required: true,
             })),
     },

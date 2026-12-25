@@ -14,6 +14,7 @@ features:
   - recruitment
   - customers
   - bank-accounts
+  - credit-limits
   - contacts
   - leads
   - campaigns

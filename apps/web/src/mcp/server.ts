@@ -42,6 +42,7 @@ import { registerPersonTools } from "@/mcp/tools/person"
 import { registerAffiliationTools } from "@/mcp/tools/affiliation"
 import { registerContactTools } from "@/mcp/tools/contact"
 import { registerBankAccountTools } from "@/mcp/tools/bank-account"
+import { registerCreditLimitTools } from "@/mcp/tools/credit-limit"
 import { registerLeadTools } from "@/mcp/tools/lead"
 import { registerCampaignTools } from "@/mcp/tools/campaign"
 import { registerInquiryTools } from "@/mcp/tools/inquiry"
@@ -173,6 +174,7 @@ export function createToolServer(
   registerAffiliationTools(server)
   registerContactTools(server)
   registerBankAccountTools(server)
+  registerCreditLimitTools(server)
   registerLeadTools(server)
   registerCampaignTools(server)
   registerInquiryTools(server)

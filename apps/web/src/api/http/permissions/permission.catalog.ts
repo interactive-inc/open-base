@@ -5,6 +5,7 @@ import { PROJECT_PERMISSION_ENTRIES } from "@open-base/core/work/project/permiss
 import { PLAN_PERMISSION_ENTRIES } from "@open-base/core/work/plan/permissions"
 import { COUNTERPARTY_PERMISSION_ENTRIES } from "@open-base/core/external/counterparty/permissions"
 import { BANK_ACCOUNT_PERMISSION_ENTRIES } from "@open-base/core/external/bank-account/permissions"
+import { CREDIT_LIMIT_PERMISSION_ENTRIES } from "@open-base/core/external/credit-limit/permissions"
 import { CONTACT_PERMISSION_ENTRIES } from "@open-base/core/external/contact/permissions"
 import { ORGANIZATION_PERMISSION_ENTRIES } from "@open-base/core/external/organization/permissions"
 import { AFFILIATION_PERMISSION_ENTRIES } from "@open-base/core/external/affiliation/permissions"
@@ -87,6 +88,7 @@ export const PERMISSION_CATALOG = [
   ...PLAN_PERMISSION_ENTRIES,
   ...COUNTERPARTY_PERMISSION_ENTRIES,
   ...BANK_ACCOUNT_PERMISSION_ENTRIES,
+  ...CREDIT_LIMIT_PERMISSION_ENTRIES,
   ...CONTACT_PERMISSION_ENTRIES,
   ...ORGANIZATION_PERMISSION_ENTRIES,
   ...PERSON_PERMISSION_ENTRIES,

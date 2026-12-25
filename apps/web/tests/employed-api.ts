@@ -71,6 +71,7 @@ export async function employedApiFixture(
         NOW: now,
         SALES_QUOTATION_PROCEDURE: procedure,
         PURCHASE_REQUEST_PROCEDURE: procedure,
+        CREDIT_LIMIT_APPROVAL_PROCEDURE: procedure,
         RECRUITMENT_OFFER_PROCEDURE: procedure,
         JOURNAL_APPROVAL_PROCEDURE: procedure,
         BUDGET_APPROVAL_PROCEDURE: procedure,

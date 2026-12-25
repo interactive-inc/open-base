@@ -17,6 +17,7 @@ export const featureRouteRegistry: Readonly<
     leave: ["/attendance/leave"],
     counterparty: ["/external/counterparties"],
     "bank-account": ["/external/bank-accounts"],
+    "credit-limit": ["/external/credit-limits"],
     contact: ["/external/contacts"],
     organization: ["/external/organizations"],
     person: ["/external/people"],

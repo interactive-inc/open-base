@@ -19,6 +19,7 @@ export const featureSlugs = [
   "contacts",
   "contracts",
   "corporate-meetings",
+  "credit-limits",
   "customers",
   "expenses",
   "external-affiliations",
