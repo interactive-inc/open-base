@@ -1,23 +1,20 @@
-import {
-  S3Client,
-  ListObjectsV2Command,
-  GetObjectCommand,
-  PutObjectCommand,
-} from "@aws-sdk/client-s3"
+import { Readable } from "node:stream"
+import { GetObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3"
+import { Upload } from "@aws-sdk/lib-storage"
 
 /** 添付本体のobject key。Systemは `att/{uuid}` だけを作り、ファイル名を含めない。 */
 export const ATTACHMENT_OBJECT_KEY = /^att\/[0-9A-Za-z-]{1,128}$/
 
 type AttachmentObjectSummary = Readonly<{ key: string; lastModified: Date | null }>
 
-/** 運用scriptが使うS3互換storageの最小操作。製品は特定のvendorを前提にしない。 */
+/** 運用scriptが使うS3互換storageの最小操作。製品は特定のvendorを前提にしない。本体は流れで渡し、大きさによらず溜めない。 */
 export type AttachmentObjectStorage = Readonly<{
   list(input: {
     prefix: string
     continuationToken?: string
   }): Promise<{ objects: ReadonlyArray<AttachmentObjectSummary>; nextContinuationToken?: string }>
-  read(key: string): Promise<Uint8Array>
-  write(key: string, body: Uint8Array): Promise<void>
+  read(key: string): Promise<Readable>
+  write(key: string, body: Readable): Promise<void>
 }>
 
 const STORAGE_VARIABLES = ["ENDPOINT", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"] as const
@@ -91,15 +88,15 @@ export function createS3AttachmentObjectStorage(
     },
     async read(Key) {
       const { Body } = await client.send(new GetObjectCommand({ Bucket, Key }))
-      if (!Body) {
+      if (!(Body instanceof Readable)) {
         throw new Error("Missing object")
       }
-      return Body.transformToByteArray()
+      return Body
     },
+    /** 部品に分けて送る。失敗した部品だけを送り直し、流れが途中で切れたら、送った部品を捨ててobjectを作らない。 */
     async write(Key, Body) {
-      await client.send(
-        new PutObjectCommand({ Bucket, Key, Body, ContentType: "application/octet-stream" }),
-      )
+      const params = { Bucket, Key, Body, ContentType: "application/octet-stream" }
+      await new Upload({ client, params }).done()
     },
   }
 }

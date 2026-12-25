@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- 添付を別の置き場へ写す道具（`ops:attachments:replicate`）が、本体を溜めずに流す。5MiBを超える本体は部品に分けて書くので、写す先の資格に、書きかけの部品を捨てる操作（`AbortMultipartUpload`）も許す。
 - 多くの相手にまとめて声を掛ける企画と、声を掛ける相手の名簿を、キャンペーンとして記録できるようにした（機能キー `campaign`、権限 `campaign:read` と `campaign:write`、危険度は低）。使うには、更新の前に表を足すmigration（`campaigns`、`campaign_members`）を当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
   - APIは `GET`・`POST /api/marketing/campaigns` と `DELETE /api/marketing/campaigns/:campaign`、MCPは `campaign_records`、`campaign_save`、`campaign_delete`。
   - ほかのキャンペーンを親にして何段でも束ねられる。親をたどると自分に戻る付け替えは、409の `campaign_cycle` で断る。
