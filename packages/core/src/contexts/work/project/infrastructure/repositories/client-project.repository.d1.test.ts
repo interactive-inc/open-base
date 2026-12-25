@@ -177,7 +177,7 @@ test("検索の索引は案件と工数の入ったDBに当たり、前の版を
   ])
   expect(await repository.hasEffortOn(project.id, [crypto.randomUUID()])).toBe(false)
   expect(await lastPlan()).toContain(
-    "SEARCH effort USING INDEX project_revisions_by_project (project_id=?)",
+    "SEARCH history USING INDEX project_revisions_by_project (project_id=?)",
   )
 })
 

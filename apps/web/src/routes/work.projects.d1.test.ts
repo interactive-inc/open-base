@@ -371,10 +371,13 @@ test("工数は案件の開いている作業の区切りにだけ付き、区�
 test("工数の付いた作業の区切りは、閉じられるが案件から外せない", async () => {
   const { call, send, read, person, other, project, design, build } = await divided()
   const drafted = effortOf(project.id, { work_item_id: design.id })
-  const theirs = effortOf(project.id, { work_item_id: build.id })
+  const misplaced = effortOf(project.id, { work_item_id: design.id })
+  const theirs = { ...misplaced, expected_revision: 1, work_item_id: build.id }
   const key = crypto.randomUUID()
   expect(await send(drafted, key)).toMatch(/^200/)
-  expect(await send(theirs, undefined, other)).toMatch(/^200/)
+  for (const version of [misplaced, theirs]) {
+    expect(await send(version, undefined, other)).toMatch(/^200/)
+  }
 
   const closed = { ...design, status: "closed" }
   const closing = { ...project, expected_revision: 1, work_items: [closed, build] }
@@ -391,13 +394,13 @@ test("工数の付いた作業の区切りは、閉じられるが案件から�
   expect(await send(effortOf(project.id, { work_item_id: design.id }))).toMatch(
     /^409 .*project_work_item_unavailable/,
   )
-  const moved = { ...theirs, expected_revision: 1, work_item_id: design.id }
+  const moved = { ...theirs, expected_revision: 2, work_item_id: design.id }
   expect(await send(moved, undefined, other)).toMatch(/^409 .*project_work_item_unavailable/)
   expect(await send(drafted, key)).toMatch(/^200/)
   expect(await send({ ...drafted, minutes: 90 }, key)).toMatch(/^409 .*idempotency_key_reused/)
   expect(await send({ ...drafted, expected_revision: 1, minutes: 90 })).toMatch(/^200/)
 
-  // 取り消した工数が付いた区切りも、その工数を消すまで外せない。
+  // 取り消した工数が付いた区切りも、その工数を消すまで外せない。付け替えた工数の前の版は妨げにならない。
   expect(await send({ ...drafted, expected_revision: 2, status: "void" })).toMatch(/^200/)
   const without = { ...project, expected_revision: 2, work_items: [build] }
   expect(await send(without)).toMatch(/^409 .*project_work_item_referenced/)

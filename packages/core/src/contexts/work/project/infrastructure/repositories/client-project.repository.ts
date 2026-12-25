@@ -217,11 +217,11 @@ export class ClientProjectRepository {
     return row ? this.restore(row.snapshot_json) : null
   }
 
-  /** 案件の工数のどれかの版が、作業の区切りのどれかを指しているか。取り消した工数と前の版も数える。 */
+  /** 案件の工数の最新の版が、作業の区切りのどれかを指しているか。取り消した工数も、戻せるので数える。 */
   async hasEffortOn(projectId: string, workItemIds: ReadonlyArray<string>) {
     return checkCondition(
       this.c.env.DB,
-      sql`EXISTS (SELECT 1 FROM ${projectRevisions} effort WHERE effort.project_id = ${projectId}
+      sql`EXISTS (SELECT 1 FROM project_current effort WHERE effort.project_id = ${projectId}
         AND json_extract(effort.snapshot_json, '$.work_item_id') IN (SELECT value FROM json_each(${JSON.stringify(workItemIds)})))`,
     )
   }
