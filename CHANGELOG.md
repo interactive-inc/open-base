@@ -4,6 +4,19 @@
 
 ## 未リリース
 
+- 互換性のない変更。人事発令、雇用、所属、責任、部署を、会社の台帳だけで計算するようにした（`.docs/decisions/029-compute-personnel-actions-from-the-ledger.md`）。同じ事実を二重に持っていた期間の表、台帳と結び付ける表、一度きりの移行の表など28の表と、そのtriggerを消す。会社の台帳の表だけを写す利用側は、ほかの会社の表を写さずに済む。
+  - 更新の前に `0090_company_one_time_records.sql` と `0091_company_ledger_only.sql` を当て、すぐ配備する。前の版のWorkerは消した表を読むので、当ててから配備が終わるまで会社の操作は失敗する。前の版には戻せないので、先にデータベースの写しを取る。
+  - 二つのmigrationは、消す表にしか無い事実が台帳に全部あることを確かめ、一件でも足りなければ `CHECK constraint failed: missing = 0` で全体が止まって元のまま残る。止まるのは、台帳に記録の無い従業員、雇用、所属、上長、責任、部署、Accountとの対応と、会社の暦、雇用の属性に行が残っているとき。足りない記録は、前の版の会社のAPIで台帳に登録してから、もう一度当てる。
+  - 会社の初期化は一つの変更になり、応答の `organization_revision` は3でなく1を返す。最上位の組織は、コード `COMPANY`、初めから会社名で始まる。最初の雇用も、ほかの発令と同じように訂正できる。
+  - 従業員の登録で会社の版が進む数は、2でなく1になる。発令、部署の変更、所属、上長、責任の変更は、保存ごとに組織の版を一つ進める。会社のAPIから書いた上長と責任の変更も進める。
+  - 発令を確かめてから確定するまでの間に会社の別の変更が保存されると、関わりが無くても409の `personnel_action_stale` で断る。APIとMCPは一度だけ自分で実行し直す。Coreを直接使う利用側は、確かめる所からやり直す。
+  - 発令が作る上長の関係を、部署ごとでなく所属ごとに分けた。同じ部署の主務と兼務に別の上長を置ける。退職しても、ほかの上長へ替わることが決まっている先の期間は残る。上長の関係の従業員を変える変更は、422の `owner_changed` で断る。
+  - 発令が作った責任も、会社のAPIから持ち主と範囲を変えられる。
+  - 台帳に無い記録のための符号 `unconnected_employee` はもう返らない。発令の訂正は、元の発令が台帳に版を残していなければ409の `personnel_action_unavailable` で断る。
+  - 会社の状態を読む途中で会社の版が進んでも、`organization_revision_conflict` で断らず、読めた版で答える。一人の氏名や電話番号が壊れていても、ほかの人の参照は止まらない。
+  - 判断資格の証拠から `lifecycle_assignment` をなくした。`subject_assignment` の項目は `_` 区切りの名前になり、上長を含まない。
+  - `GET /api/company/my-profile` と `GET /api/company/employee-directory/{code}` の `profile` は、必ず値を返す。
+  - Core の利用側が読んでいた `ReadEmployeeLifecycle`、`ReadOrganizationWorkforceSnapshot`、`CompanyResponsibilityJournal`、`PublishedInitialWorkforce`、`ValidateOrganizationChange` は無くした。一日の会社の状態は `ReadWorkforceDay`、組織単位の期間は `ReadOrganizationUnits`、会社の変更の文は `CompanyResourceJournal` を使う。
 - 持ち主が一員を決めるチームを作れるようにし、部署とチームを非公開にできるようにした（`.docs/decisions/028-keep-teams-beside-departments.md`）。APIは `/api/company/units` と `/api/company/my-unit-access`、MCPは `company_units_list`、`company_unit_show`、`company_team_create`、`company_team_update`、`company_unit_privacy_update`、`company_team_member_save`、`company_team_member_remove`、`my_unit_access`。会社を閲覧できる人が使え、部署の非公開と、ほかの人のチームの変更には `org:manage` が要る。
   - 更新の前に `0089_company_teams.sql` を当て、続けて配備する。`company_units` に列を足し、`company_unit_members` を作る。部署の行は変わらない。
   - 用意している業務の記録は、まだ集まりに置けない。利用側が記録を集まりに置くときは、Core の `ReadUnitAccess` で、読めない集まりと置ける集まりを読む。
@@ -12,7 +25,6 @@
   - 更新の前に `0088_company_today.sql` を当て、続けて配備する。`company_employees` の `official_name` を `name` に、`employee_code` を `code` に変えるので、前の版のWorkerは従業員を読めなくなる。表は空で始まり、最初の変更か定期の処理が、台帳から埋める。
   - 会社の変更に、会社の時間帯（`COMPANY_TIME_ZONE`）が要る。無ければ、変更を保存せずに断る。
   - 社員番号を、同じ日に二人へ付ける変更を、保存の前に422の `period_overlap` で断る。
-  - 公開履歴に無い組織を、組織単位のAPIで変えることと、その下に部署を作ることを、422の `unconnected_organization_unit` で断る。これまでは、台帳に残さずに期間の表だけを変えていた。会社を初期化した配備では起きない。
   - 取り込んだ古い記録に食い違いがあっても、組織の木、部下、上長の線は全体が失敗せず、読める記録だけを返す。
   - 部署の責任者を、人事発令だけでなく、台帳に直接書いた責任の割当からも読む。その人は、部署への入社の申請を出せる。
   - 部署の一覧と組織の木は、コードの順に並ぶ。
