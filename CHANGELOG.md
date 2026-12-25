@@ -11,6 +11,7 @@
   - `iam:write` か `system:admin` を含むロールは付けられず、付いたロールにこの二つを足す `PATCH /api/system/roles/{roleId}` は409で断る。
   - ロールの付いたチームに自分を足すと、403の `self_assignment` で断る。
   - `GET /api/system/accounts/{accountId}/role-bindings` に、部署とチームから来たロールと、どこから来たかの `group_id` が加わる。本人に付けたロールは `null` になる。
+  - 本人が見る `GET /api/company/current-profile` の `role_keys` に、部署とチームから来たロールも入る。`GET /api/system/accounts` の `role_keys` は、本人に付けたロールだけのまま変わらない。
 - 付けてから外したロールを消そうとすると、503でなく409の `role_in_use` で断る。割り当ての記録が残るので、一度でも付けたロールは、これまでも消せなかった。
 - パスキーの招待の発行し直し（`POST /api/system/accounts/{accountId}/passkey-enrollments`、MCPの `account_passkey_enrollments_create`、CLIの `accounts passkey-enrollments create`）を、相手の権限を全て自分も持つ管理者に限り、足りなければ403の `forbidden` で断る。パスワードの再設定と同じ条件になる。これまでは `iam:write` だけで、自分より強い人の招待を受け取り、その人としてサインインできた。運用者が `BOOTSTRAP_TOKEN` で行う復旧は変わらない。
 - 互換性のない変更。従業員の登録（`POST /api/company/employee-registrations`、CLIの `employees register`）で、ロールを選ばずに登録できるようにした。`role` を省くか `null` にすると何も付けず、応答の `role` も `null` になる。`member` を選ぶときも `employee:assign_role` が要るようになった。外部の識別子の取り込み（`POST /api/company/external-identity-imports`）でも、新しい人の `initial_role_id` を省ける。雇用が無いときに断る理由は `employment_and_role_required` から `employment_required` に変わる。
