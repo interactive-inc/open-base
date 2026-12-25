@@ -11,6 +11,7 @@
   - 本人が退職した評価票を、段階に固定した評価者が、判断を待つ間だけ読んで却下できる。承認は409の `applicant_inactive` で断る。
   - 評価の判断待ちの一覧は、資格を読めなかった評価票を黙って外さず、503の `review_inbox_unavailable` で断る。
   - 次の段階の判断者を決められないことを理由に断るのは、今の段階を閉じる承認だけにした。必要な人数が揃う前の承認は残る。
+  - 任せた人が自分で判断し終えた段階を代理が判断しようとすると、409の `already_decided` ではなく403の `forbidden` で断る。ほかにも任せている人が居れば、その人の代理として判断できる。
   - 評価の提出と判断のエラーを、申請とそろえた。`approval_authority_unresolvable` は `workflow_unresolvable` に、`decision_not_authorized` は理由に応じて `forbidden`、`already_decided`、`applicant_inactive` になる。次の段階の判断者を決められない承認は、409の `review_decision_conflict` ではなく、422の `workflow_unresolvable` で断る。
   - Coreを直接呼ぶ利用側は、無くした `ResolveCompanyProcedureTask` と `AuthorizeCompanyProcedureDecision` の代わりに、`PrepareProcedureStart` と `PrepareProcedureDecision` を使い、返る文を `SaveWorkflowCase` で保存する。`RevalidateCompanyProcedureAuthority` と `RevalidateCompanyProcedureExecution` は `execute` で呼び、資格を見る相手、部署、外す人を `authoritySubject` にまとめて渡す。
 - 互換性のない変更。AIと機械のアカウントを、従業員に結び付いていても、承認者の候補にしない。`POST /api/company/authority-resolutions` の答えにも入れない。migrationは無い。
