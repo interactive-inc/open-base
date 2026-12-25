@@ -73,8 +73,8 @@ export class BankAccountRepository {
   }
 
   /**
-   * 同じ取引先の別の使用中の口座が、銀行、支店、種類、番号のどれも同じか。銀行と支店は、番号があれば番号で、無ければ名前で
-   * 比べる。
+   * 同じ取引先の別の使用中の口座が、銀行、支店、種類、番号のどれも同じか。銀行と支店は、両方に番号があれば番号で、どちらかに
+   * 無ければ名前で比べる。
    */
   hasSame(account: BankAccountChangeValue) {
     return checkCondition(
@@ -86,8 +86,12 @@ export class BankAccountRepository {
           AND ${this.at("$.status")} = 'active'
           AND ${this.at("$.type")} = ${account.type}
           AND ${this.at("$.number")} = ${account.number}
-          AND coalesce(${this.at("$.bank_code")}, ${this.at("$.bank_name")}) = ${account.bank_code ?? account.bank_name}
-          AND coalesce(${this.at("$.branch_code")}, ${this.at("$.branch_name")}) IS ${account.branch_code ?? account.branch_name})`,
+          AND CASE WHEN ${this.at("$.bank_code")} IS NULL OR ${account.bank_code} IS NULL
+            THEN ${this.at("$.bank_name")} = ${account.bank_name}
+            ELSE ${this.at("$.bank_code")} = ${account.bank_code} END
+          AND CASE WHEN ${this.at("$.branch_code")} IS NULL OR ${account.branch_code} IS NULL
+            THEN ${this.at("$.branch_name")} IS ${account.branch_name}
+            ELSE ${this.at("$.branch_code")} = ${account.branch_code} END)`,
     )
   }
 

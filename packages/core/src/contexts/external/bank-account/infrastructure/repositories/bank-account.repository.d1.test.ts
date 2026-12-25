@@ -95,6 +95,14 @@ test("同じ口座は、取引先、銀行、支店、種類、番号が同じ�
     expect(await hasSame(extra)).toBe(false)
   }
 
+  // どちらかに銀行か支店の番号が無ければ、名前で比べる。
+  const named = await save({ bank_code: null, branch_code: null, number: "7654321" })
+  const coded = { counterparty_id: named.counterparty_id, number: named.number }
+  expect(await hasSame({ bank_code: null, branch_code: null })).toBe(true)
+  expect(await hasSame(coded)).toBe(true)
+  expect(await hasSame({ ...coded, bank_name: "Other Bank" })).toBe(false)
+  expect(await hasSame({ ...coded, branch_name: "Other" })).toBe(false)
+
   // 番号の無い銀行は名前で見分け、支店の無い口座どうしも比べる。
   const foreign = await save({ bank_code: null, branch_code: null, branch_name: null })
   const same = { ...foreign, id: crypto.randomUUID() }
