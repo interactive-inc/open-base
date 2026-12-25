@@ -117,13 +117,9 @@ export class LeadRepository {
           query.email === undefined
             ? undefined
             : sql`lower(${this.at("current", "$.email")}) = lower(${query.email})`,
-          this.same("$.organization_id", query.organization_id),
-          this.same("$.duplicate_of_id", query.duplicate_of_id),
-          this.same("$.owner_employee_id", query.owner_employee_id),
-          this.same("$.status", query.status),
-          this.same("$.source", query.source),
-          this.same("$.address.region", query.region),
-          this.same("$.industry", query.industry),
+          this.same("current", "$.organization_id", query.organization_id),
+          this.same("current", "$.duplicate_of_id", query.duplicate_of_id),
+          this.same("current", "$.owner_employee_id", query.owner_employee_id ?? undefined),
           this.matching(query),
         ),
       },
@@ -207,11 +203,18 @@ export class LeadRepository {
   }
 
   /**
-   * 会社名か氏名の一部と、従業員数と取得日の幅で絞る条件。広い範囲を調べる条件なので、版の本文を読まず、索引
-   * `lead_search` だけで確かめる。
+   * 当たりが多いか、広い範囲を調べる条件。担当の無いこと、状態、経路、都道府県、業種、会社名か氏名の一部、従業員数と取得日の
+   * 幅は、版の本文を読まず、索引 `lead_search` だけで確かめる。
    */
   private matching(query: LeadQuery): SQL | undefined {
     const conditions = and(
+      query.owner_employee_id === null
+        ? sql`${this.at("matched", "$.owner_employee_id")} IS NULL`
+        : undefined,
+      this.same("matched", "$.status", query.status),
+      this.same("matched", "$.source", query.source),
+      this.same("matched", "$.address.region", query.region),
+      this.same("matched", "$.industry", query.industry),
       query.search === undefined
         ? undefined
         : or(
@@ -238,15 +241,13 @@ export class LeadRepository {
     )
   }
 
-  /** 項目が値と同じ版に絞る条件。null は、項目が空の版。 */
-  private same(path: string, value: string | null | undefined): SQL | undefined {
-    if (value === undefined) {
-      return undefined
-    }
-
-    return value === null
-      ? sql`${this.at("current", path)} IS NULL`
-      : sql`${this.at("current", path)} = ${value}`
+  /** 項目が値と同じ版に絞る条件。 */
+  private same(
+    table: "current" | "matched",
+    path: string,
+    value: string | undefined,
+  ): SQL | undefined {
+    return value === undefined ? undefined : sql`${this.at(table, path)} = ${value}`
   }
 
   /** 版の一つの項目。項目の場所は、束縛した値で渡すと索引が使われないので、文に直に書く。 */

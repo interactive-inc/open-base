@@ -8,9 +8,9 @@ const withoutSymbols = (number: SQL) =>
   sql`replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(${number}, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', ''), '/', ''), 'ー', ''), '‐', ''), '−', '')`
 
 /**
- * リードの版。会社名と氏名、連絡の手段、得た経路と日、状態と対象外の理由、断られた記録、担当を追記する。索引は、次に当たる
- * 相手の選び方（担当、状態、都道府県、業種、経路、組織、残した方）と、メールアドレスと番号の完全一致のために持つ。
- * `lead_search` は、名前の一部と、従業員数と取得日の幅を、版の本文を読まずに確かめる。
+ * リードの版。会社名と氏名、連絡の手段、得た経路と日、状態と対象外の理由、断られた記録、担当を追記する。索引は、担当、組織、
+ * 残した方、メールアドレス、番号の完全一致のために持つ。`lead_search` は、当たりの多い絞り方と名前の一部、従業員数と取得日の
+ * 幅を、版の本文を読まずに確かめる。
  */
 export const leadRevisions = sqliteTable(
   "lead_revisions",
@@ -28,15 +28,9 @@ export const leadRevisions = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),
-    index("lead_owner").on(
-      sql`json_extract(${t.snapshotJson}, '$.owner_employee_id')`,
-      sql`json_extract(${t.snapshotJson}, '$.status')`,
-      t.recordId,
-    ),
-    index("lead_status").on(sql`json_extract(${t.snapshotJson}, '$.status')`, t.recordId),
-    index("lead_region").on(sql`json_extract(${t.snapshotJson}, '$.address.region')`, t.recordId),
-    index("lead_industry").on(sql`json_extract(${t.snapshotJson}, '$.industry')`, t.recordId),
-    index("lead_source").on(sql`json_extract(${t.snapshotJson}, '$.source')`, t.recordId),
+    index("lead_owner")
+      .on(sql`json_extract(${t.snapshotJson}, '$.owner_employee_id')`, t.recordId)
+      .where(sql`json_extract(${t.snapshotJson}, '$.owner_employee_id') IS NOT NULL`),
     index("lead_organization")
       .on(sql`json_extract(${t.snapshotJson}, '$.organization_id')`)
       .where(sql`json_extract(${t.snapshotJson}, '$.organization_id') IS NOT NULL`),
@@ -53,6 +47,11 @@ export const leadRevisions = sqliteTable(
       t.revision,
       sql`json_extract(${t.snapshotJson}, '$.company_name')`,
       sql`json_extract(${t.snapshotJson}, '$.person_name')`,
+      sql`json_extract(${t.snapshotJson}, '$.owner_employee_id')`,
+      sql`json_extract(${t.snapshotJson}, '$.status')`,
+      sql`json_extract(${t.snapshotJson}, '$.source')`,
+      sql`json_extract(${t.snapshotJson}, '$.address.region')`,
+      sql`json_extract(${t.snapshotJson}, '$.industry')`,
       sql`json_extract(${t.snapshotJson}, '$.employee_count')`,
       sql`json_extract(${t.snapshotJson}, '$.acquired_on')`,
     ),

@@ -117,38 +117,41 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
   const { db, issued, context, leads } = await setup()
   const id = crypto.randomUUID()
 
-  /** 当たりが多い絞り方。索引の並びのまま識別子の順に読み、読む行を頁の大きさで止める。 */
+  const searched = "SEARCH matched USING INDEX lead_search (record_id=? AND revision=?)"
+  /** 当たりが多い絞り方。識別子の順に読み、読む行を頁の大きさで止める。 */
   const ordered: ReadonlyArray<readonly [Partial<Query>, string]> = [
-    [{ after: id }, "SEARCH current USING INDEX lead_search (record_id>?)"],
+    [{ after: id }, "SEARCH lead_heads USING INDEX sqlite_autoindex_lead_heads_1 (record_id=?)"],
     [
-      { owner_employee_id: "employee-1", status: "new", after: id },
-      "SEARCH current USING INDEX lead_owner (<expr>=? AND <expr>=? AND record_id>?)",
+      { owner_employee_id: "employee-1", after: id },
+      "SEARCH current USING INDEX lead_owner (<expr>=? AND record_id>?)",
     ],
-    [
-      { owner_employee_id: null, status: "new" },
-      "SEARCH current USING INDEX lead_owner (<expr>=? AND <expr>=?)",
-    ],
-    [{ status: "new" }, "SEARCH current USING INDEX lead_status (<expr>=?)"],
-    [{ region: "Tokyo" }, "SEARCH current USING INDEX lead_region (<expr>=?)"],
-    [{ industry: "Retail" }, "SEARCH current USING INDEX lead_industry (<expr>=?)"],
-    [{ source: "Web" }, "SEARCH current USING INDEX lead_source (<expr>=?)"],
     ...[
+      { owner_employee_id: null },
+      { status: "new" as const },
+      { source: "Web" },
+      { region: "Tokyo", industry: "Retail" },
       { search: "example" },
       { min_employee_count: 100, max_employee_count: 300 },
       { acquired_from: "2027-04-01", acquired_until: "2027-04-30" },
-    ].map(
-      (query) =>
-        [query, "SEARCH matched USING INDEX lead_search (record_id=? AND revision=?)"] as const,
-    ),
+    ].map((query) => [query, searched] as const),
   ]
-  /** 当たりが少ない完全一致。 */
-  const exact: ReadonlyArray<readonly [Partial<Query>, string]> = [
-    [{ organization_id: id }, "SEARCH current USING INDEX lead_organization (<expr>=?)"],
-    [{ duplicate_of_id: id }, "SEARCH current USING INDEX lead_duplicate_of (<expr>=?)"],
-    [{ email: "you@example.com" }, "SEARCH current USING INDEX lead_email (<expr>=?)"],
-    [{ phone: "0300000000" }, "SEARCH current USING INDEX lead_phone (<expr>=?)"],
-    [{ phone: "0300000000" }, "SEARCH current USING INDEX lead_mobile_phone (<expr>=?)"],
-  ]
+  /** 当たりが少ない完全一致。当たりの多い条件を重ねても、完全一致の索引から引く。 */
+  const exact = (
+    [
+      [{ owner_employee_id: "employee-1" }, "lead_owner"],
+      [{ organization_id: id }, "lead_organization"],
+      [{ duplicate_of_id: id }, "lead_duplicate_of"],
+      [{ email: "you@example.com" }, "lead_email"],
+      [{ phone: "0300000000" }, "lead_phone"],
+      [{ phone: "0300000000" }, "lead_mobile_phone"],
+    ] as ReadonlyArray<readonly [Partial<Query>, string]>
+  ).map(
+    ([query, index]) =>
+      [
+        { ...query, status: "new" as const, source: "Web", region: "Tokyo" },
+        `SEARCH current USING INDEX ${index} (<expr>=?)`,
+      ] as const,
+  )
 
   for (const [query] of [...ordered, ...exact]) {
     await leads.list({ ...page, ...query })

@@ -21,16 +21,8 @@ CREATE TABLE lead_heads (
   FOREIGN KEY (record_id, revision) REFERENCES lead_revisions(record_id, revision)
 );
 --> statement-breakpoint
--- 次に当たる相手を、担当と状態、状態だけ、都道府県、業種、経路で選ぶ。記録の識別子を最後に持つので、並べ直さずに続きを読める。
-CREATE INDEX lead_owner ON lead_revisions(json_extract(snapshot_json, '$.owner_employee_id'), json_extract(snapshot_json, '$.status'), record_id);
---> statement-breakpoint
-CREATE INDEX lead_status ON lead_revisions(json_extract(snapshot_json, '$.status'), record_id);
---> statement-breakpoint
-CREATE INDEX lead_region ON lead_revisions(json_extract(snapshot_json, '$.address.region'), record_id);
---> statement-breakpoint
-CREATE INDEX lead_industry ON lead_revisions(json_extract(snapshot_json, '$.industry'), record_id);
---> statement-breakpoint
-CREATE INDEX lead_source ON lead_revisions(json_extract(snapshot_json, '$.source'), record_id);
+-- 担当ごとの一覧を、記録の識別子の順に並べ直さずに読む。
+CREATE INDEX lead_owner ON lead_revisions(json_extract(snapshot_json, '$.owner_employee_id'), record_id) WHERE json_extract(snapshot_json, '$.owner_employee_id') IS NOT NULL;
 --> statement-breakpoint
 CREATE INDEX lead_organization ON lead_revisions(json_extract(snapshot_json, '$.organization_id')) WHERE json_extract(snapshot_json, '$.organization_id') IS NOT NULL;
 --> statement-breakpoint
@@ -44,8 +36,9 @@ CREATE INDEX lead_phone ON lead_revisions(replace(replace(replace(replace(replac
 --> statement-breakpoint
 CREATE INDEX lead_mobile_phone ON lead_revisions(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(json_extract(snapshot_json, '$.mobile_phone'), ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', ''), '/', ''), 'ー', ''), '‐', ''), '−', ''));
 --> statement-breakpoint
--- 名前の一部と、従業員数と取得日の幅は、版の本文を読まずにこの索引だけで確かめる。
-CREATE INDEX lead_search ON lead_revisions(record_id, revision, json_extract(snapshot_json, '$.company_name'), json_extract(snapshot_json, '$.person_name'), json_extract(snapshot_json, '$.employee_count'), json_extract(snapshot_json, '$.acquired_on'));
+-- 当たりの多い絞り方（状態、経路、都道府県、業種、担当の無いこと）と、名前の一部、従業員数と取得日の幅は、版の本文を読まずに
+-- この索引だけで確かめる。項目ごとの索引に分けると、組み合わせたときに絞れない方の索引が選ばれ、ほとんどの版の本文を読む。
+CREATE INDEX lead_search ON lead_revisions(record_id, revision, json_extract(snapshot_json, '$.company_name'), json_extract(snapshot_json, '$.person_name'), json_extract(snapshot_json, '$.owner_employee_id'), json_extract(snapshot_json, '$.status'), json_extract(snapshot_json, '$.source'), json_extract(snapshot_json, '$.address.region'), json_extract(snapshot_json, '$.industry'), json_extract(snapshot_json, '$.employee_count'), json_extract(snapshot_json, '$.acquired_on'));
 --> statement-breakpoint
 CREATE TRIGGER lead_revision_no_update BEFORE UPDATE ON lead_revisions
 BEGIN SELECT raise(ABORT, 'catalog_revision_immutable'); END;
