@@ -15,6 +15,7 @@
   - 案件を書くときは `work_items` を、工数を書くときは `work_item_id` を必ず送る。無ければ空の並びと `null` にする。省くと400で断る。これまでの案件と工数は、全ての版がこの値で読める。
   - 工数を新しく付けられるのは、その案件の開いている区切りだけで、違えば409の `project_work_item_unavailable` で断る。工数の最新の版が指す区切りは案件から外せず（409の `project_work_item_referenced`）、閉じる。
   - Coreの `RecordClientProject` を直接呼ぶ利用側は、案件に `work_items`、工数に `work_item_id` を渡す。
+- 案件に新しく指す顧客と商品が使えるかを、UTCでなく会社の今日（`COMPANY_TIME_ZONE`）で確かめる。日本では、その日から使える顧客と商品を、朝9時まで指せなかった。
 - 案件の一覧を、後ろのページでも速く読めるようにした。飛ばした案件の工数まで足していたので、後ろほど遅かった。工数は、記録した従業員（`employee_id`）と作業日の範囲（`from`、`to`。両端の日を含む）でも絞れる（`GET /api/work/projects?kind=effort`、MCPの `project_records`）。更新の前に、名前が `project_search_indexes` で終わるmigrationを当てる。足すのは索引だけで、応答の形と並びは変わらない。
 - 閲覧を途中で断った添付の本体を、開いたままにしない。
 - 作業依頼の版がデータベースの一行に入らないときは、503でなく413で断る。

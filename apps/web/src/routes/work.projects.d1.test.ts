@@ -28,13 +28,13 @@ async function colleagueOf({ db, fixture }: Fixture) {
   return colleague
 }
 
-/** 今日も有効な顧客を一つ登録し、その案件の最初の版を返す。 */
-async function projectOf({ call, person, subjectOf }: Fixture) {
+/** 顧客を一つ登録し、その案件の最初の版を返す。`startsOn` は顧客になる日。 */
+async function projectOf({ call, person, subjectOf }: Fixture, startsOn: string | null = null) {
   const customer = {
     id: crypto.randomUUID(),
     name: "Example Customer",
     status: "active",
-    relationships: [{ role: "customer", starts_on: null, ends_on: null }],
+    relationships: [{ role: "customer", starts_on: startsOn, ends_on: null }],
     expected_revision: 0,
     reason: "Register",
   }
@@ -189,6 +189,25 @@ test("外部台帳は登録済みの接続先で確認し、停止時に新し�
       { revision: 1, reference_sources: { customer: source } },
     ],
   })
+})
+
+test("顧客が有効かは、UTCでなく会社の日付で確かめる", async () => {
+  const fixture = await staffed()
+  const project = await projectOf(fixture, "2027-04-02")
+  const sendAt = async (now: string) => {
+    const response = await fixture.call(
+      path,
+      project,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      now,
+    )
+    return `${response.status} ${await response.text()}`
+  }
+  expect(await sendAt("2027-04-01T14:59:59Z")).toMatch(/^409 .*project_customer_inactive/)
+  expect(await sendAt("2027-04-01T15:00:00Z")).toMatch(/^200/)
 })
 
 test("案件と工数は読んだ版で消せ、工数・工程が指す案件は消せない", async () => {

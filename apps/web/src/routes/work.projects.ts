@@ -128,19 +128,20 @@ export const POST = factory.createHandlers(
           id: added.offeringId,
         })
       : local
-    const date = actor.now.toISOString().slice(0, 10)
-    const objectiveViewer = await c.var.employees.primaryAssignmentOn(
-      actor.employeeId,
-      c.var.businessDateOf(actor.now.toISOString()),
-    )
+    const today = c.var.businessDateOf(actor.now.toISOString())
+    const objectiveViewer = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
     const isCustomerActive =
       added.customerId !== null &&
       customerSource.isLocal &&
-      (await new IsPartyActive(context).execute({ id: added.customerId, role: "customer", date }))
+      (await new IsPartyActive(context).execute({
+        id: added.customerId,
+        role: "customer",
+        date: today,
+      }))
     const isOfferingActive =
       added.offeringId !== null &&
       offeringSource.isLocal &&
-      (await new IsOfferingActive(context).execute({ id: added.offeringId, date }))
+      (await new IsOfferingActive(context).execute({ id: added.offeringId, date: today }))
     const isObjectiveVisible =
       added.objective !== null &&
       (await new IsObjectiveVisible(context).execute({
