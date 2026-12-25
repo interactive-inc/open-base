@@ -43,6 +43,15 @@ export class UnresolvableWorkflowStepError extends DomainError {
   }
 }
 
+/** 段階を通るかを、申請の本文から決められない。 */
+export class UndecidableWorkflowStepError extends DomainError {
+  constructor(stepKey: string, field: string) {
+    super(`workflow step condition cannot be decided: ${stepKey}: ${field}`)
+    this.name = "UndecidableWorkflowStepError"
+    Object.freeze(this)
+  }
+}
+
 type CompanyGovernanceAuthorityErrorCode =
   | "governance_authority_snapshot_invalid"
   | "governance_authority_resource_ambiguous"

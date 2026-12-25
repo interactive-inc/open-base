@@ -57,6 +57,10 @@ export class ResolveCompanyProcedureTask {
       applicant: input.applicant,
     })
 
+    if (steps instanceof Error) {
+      return steps
+    }
+
     const previousIndex =
       input.afterTaskKey === null
         ? null

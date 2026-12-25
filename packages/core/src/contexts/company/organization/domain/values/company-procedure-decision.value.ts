@@ -1,5 +1,7 @@
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
+import { UndecidableWorkflowStepError } from "@open-base/core/company/organization/domain/errors"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { z } from "zod"
 
 const codeSchema = z
@@ -145,6 +147,8 @@ type Props = Readonly<{
   workflowRevision: number
 }>
 
+type Step = z.output<typeof stepSchema>
+
 type Applicant = {
   employeeId: EmployeeId
   employeeCode: string | null
@@ -203,38 +207,79 @@ export class CompanyProcedureDecisionValue {
   }
 
   /**
-   * 適用条件を満たすワークフローステップを絞り込む。
-   * 条件のないステップは常に適用。condition_mode が all なら全条件成立、それ以外は一つでも成立で適用
+   * 申請が通る段階を順に返す。条件の無い段階は必ず通り、`condition_mode` が all なら全て、any なら一つの条件が成り立つと通る。
+   * 本文から決められない条件のせいで、通るかどうかが決まらなければ、段階を飛ばさずに断る。
    */
-  applicableSteps(props: {
-    payload: unknown
-    applicant: Applicant
-  }): ReadonlyArray<NonNullable<Props["workflow"]>["steps"][number]> {
-    if (this.workflow === null) {
-      return []
-    }
+  applicableSteps(
+    props: Readonly<{ payload: unknown; applicant: Applicant }>,
+  ): ReadonlyArray<Step> | UndecidableWorkflowStepError {
+    const steps: Step[] = []
 
-    return this.workflow.steps.filter((step) => {
-      if (step.conditions.length === 0) {
-        return true
+    for (const step of this.workflow?.steps ?? []) {
+      const answers = step.conditions.map((condition) => this.answer(condition, props))
+      const isAny = step.condition_mode === "any"
+      const applies = isAny ? answers.includes(true) : !answers.includes(false)
+      const undecided = step.conditions[answers.indexOf(null)]
+
+      // all は成り立たない条件が一つ、any は成り立つ条件が一つあれば、残りを決められなくても答えは変わらない。
+      if (undecided !== undefined && applies !== isAny) {
+        return new UndecidableWorkflowStepError(step.key, undecided.field)
       }
 
-      const results = step.conditions.map((condition) => {
-        const source = condition.source === "payload" ? props.payload : props.applicant
-        const actual = this.readPath(source, condition.field)
+      if (applies || step.conditions.length === 0) {
+        steps.push(step)
+      }
+    }
 
-        return this.compare(actual, condition.operator, condition.value)
-      })
-
-      return step.condition_mode === "all" ? results.every(Boolean) : results.some(Boolean)
-    })
+    return steps
   }
 
+  /**
+   * 条件が読む本文の項目のうち、様式に無いもの。無い項目の条件は決められず、申請のたびに断ることになる。
+   * 条件は `.` を入れ子の区切りに読むので、名前に `.` のある様式の項目も読めない。
+   */
+  fieldsOutside(formFieldIds: ReadonlyArray<string>): ReadonlyArray<string> {
+    return (this.workflow?.steps ?? [])
+      .flatMap((step) => step.conditions)
+      .filter(
+        (condition) =>
+          condition.source === "payload" &&
+          (condition.field.includes(".") || !formFieldIds.includes(condition.field)),
+      )
+      .map((condition) => condition.field)
+  }
+
+  /** 条件が成り立つか。本文に項目が無いか、数の比べに数でない値が来たときは、決められないので null を返す。 */
+  private answer(
+    condition: Step["conditions"][number],
+    props: Readonly<{ payload: unknown; applicant: Applicant }>,
+  ): boolean | null {
+    const isPayload = condition.source === "payload"
+    const actual = this.readPath(isPayload ? props.payload : props.applicant, condition.field)
+    const isMissing = actual === undefined || actual === null
+
+    if (condition.operator === "exists") {
+      return !isMissing
+    }
+
+    if (isPayload && isMissing) {
+      return null
+    }
+
+    // 役職の無い人もいるので、申請者の属性は、比べられなければ成り立たないと答える。
+    return this.compare(actual, condition.operator, condition.value) ?? (isPayload ? null : false)
+  }
+
+  /** `.` で区切った名前を順にたどる。配列は添字だけでたどる。 */
   private readPath(value: unknown, path: string): unknown {
     let current = value
 
     for (const segment of path.split(".")) {
-      if (typeof current !== "object" || current === null || Array.isArray(current)) {
+      if (
+        typeof current !== "object" ||
+        current === null ||
+        (Array.isArray(current) && !/^\d+$/.test(segment))
+      ) {
         return undefined
       }
 
@@ -250,29 +295,28 @@ export class CompanyProcedureDecisionValue {
     return current
   }
 
+  /** 値の組が条件に合うか。数の大小を、数でない値で比べたときは null を返す。 */
   private compare(
     actual: unknown,
-    operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in" | "exists",
+    operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in",
     expected: unknown,
-  ): boolean {
-    if (operator === "exists") {
-      return actual !== undefined && actual !== null
-    }
-
+  ): boolean | null {
     if (operator === "eq") {
-      return actual === expected
+      return this.isSameJson(actual, expected)
     }
 
     if (operator === "neq") {
-      return actual !== expected
+      return !this.isSameJson(actual, expected)
     }
 
     if (operator === "in") {
-      return Array.isArray(expected) && expected.includes(actual)
+      return (
+        Array.isArray(expected) && expected.some((candidate) => this.isSameJson(actual, candidate))
+      )
     }
 
     if (typeof actual !== "number" || typeof expected !== "number") {
-      return false
+      return null
     }
 
     if (operator === "gt") {
@@ -288,5 +332,17 @@ export class CompanyProcedureDecisionValue {
     }
 
     return actual <= expected
+  }
+
+  /** JSONの形で同じ値か。本文は配列や入れ子も持つので、キーの順をそろえて比べる。無い値は null と同じに扱う。 */
+  private isSameJson(left: unknown, right: unknown): boolean {
+    const canonicalLeft = CanonicalSystemJsonValue.create(left ?? null)
+    const canonicalRight = CanonicalSystemJsonValue.create(right ?? null)
+
+    return (
+      !(canonicalLeft instanceof Error) &&
+      !(canonicalRight instanceof Error) &&
+      canonicalLeft.equals(canonicalRight)
+    )
   }
 }

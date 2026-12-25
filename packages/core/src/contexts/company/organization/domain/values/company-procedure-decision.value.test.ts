@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 
 const employee = { type: "employee", employee_code: "REVIEWER" }
@@ -87,3 +88,172 @@ test.each([role, { type: "technical_role", roleKey: "reviewer" }, { type: "unkno
     expect(policy).toBeInstanceOf(Error)
   },
 )
+
+type Condition = Readonly<{
+  source?: "payload" | "applicant"
+  field: string
+  operator: string
+  value?: unknown
+}>
+
+const applicant = {
+  employeeId: WorkforceIdValue.restore("employee", "01900061-0000-7000-8000-000000000001"),
+  employeeCode: "APPLICANT",
+  employmentStatus: "ACTIVE",
+  organizationUnitId: null,
+  organizationUnitCode: null,
+  organizationUnitName: null,
+  positionTitle: null,
+}
+
+/** 条件の付いた段階の前後に、条件の無い段階を置いた規程。 */
+function policyWith(conditions: ReadonlyArray<Condition>, mode: "all" | "any" = "all") {
+  const step = (key: string) => ({ key, name: key, approvers: [employee] })
+  const policy = CompanyProcedureDecisionValue.create({
+    approverRoles: [],
+    workflow: {
+      version: 1,
+      steps: [
+        step("first"),
+        {
+          ...step("conditional"),
+          condition_mode: mode,
+          conditions: conditions.map((condition) => ({ source: "payload", ...condition })),
+        },
+        step("last"),
+      ],
+    },
+  })
+
+  if (policy instanceof Error) {
+    throw policy
+  }
+
+  return policy
+}
+
+/** 条件の付いた段階を通るか。決められなければ、読めなかった項目の名前を返す。 */
+function passes(conditions: ReadonlyArray<Condition>, payload: unknown, mode?: "all" | "any") {
+  const steps = policyWith(conditions, mode).applicableSteps({ payload, applicant })
+
+  if (steps instanceof Error) {
+    return steps.message.replace("workflow step condition cannot be decided: conditional: ", "")
+  }
+
+  expect(steps.at(0)?.key).toBe("first")
+  expect(steps.at(-1)?.key).toBe("last")
+
+  return steps.length === 3
+}
+
+const over = { field: "amount", operator: "gt", value: 1000 }
+const urgent = { field: "urgency", operator: "eq", value: "high" }
+
+test.each([
+  { operator: "eq", value: 1, holds: { 1: true, 2: false } },
+  { operator: "neq", value: 1, holds: { 1: false, 2: true } },
+  { operator: "gt", value: 1, holds: { 1: false, 2: true } },
+  { operator: "gte", value: 2, holds: { 1: false, 2: true } },
+  { operator: "lt", value: 2, holds: { 1: true, 2: false } },
+  { operator: "lte", value: 1, holds: { 1: true, 2: false } },
+  { operator: "in", value: [1, 3], holds: { 1: true, 2: false } },
+])("$operator の条件は、本文の値で答える", (scenario) => {
+  for (const [amount, expected] of Object.entries(scenario.holds)) {
+    expect(passes([{ field: "amount", ...scenario }], { amount: Number(amount) })).toBe(expected)
+  }
+})
+
+test.each(["eq", "neq", "gt", "gte", "lt", "lte", "in"])(
+  "%s の条件の項目が本文に無いか null なら、段階を飛ばさずに断る",
+  (operator) => {
+    const condition = { field: "amount", operator, value: operator === "in" ? [1] : 1 }
+
+    for (const payload of [{}, { amount: null }, { amount: undefined }, null]) {
+      expect(passes([condition], payload)).toBe("amount")
+    }
+  },
+)
+
+test.each([
+  ["1500", 1000],
+  [true, 1000],
+  [{ value: 1500 }, 1000],
+  [1500, "1000"],
+  [1500, undefined],
+])("数の比べに数でない値（%j と %j）が来たら、段階を飛ばさずに断る", (amount, value) => {
+  for (const operator of ["gt", "gte", "lt", "lte"]) {
+    expect(passes([{ field: "amount", operator, value }], { amount })).toBe("amount")
+  }
+})
+
+test("項目があるかを見る条件は、無い項目にも答える", () => {
+  const exists = { field: "amount", operator: "exists" }
+
+  expect(passes([exists], { amount: 0 })).toBe(true)
+  expect(passes([exists], { amount: null })).toBe(false)
+  expect(passes([exists], {})).toBe(false)
+})
+
+test("all は成り立たない条件が一つ、any は成り立つ条件が一つあれば、決められない条件が残っていても決まる", () => {
+  // どちらの並びでも、決められない条件（amount が無い）は答えを変えない。
+  for (const conditions of [
+    [over, urgent],
+    [urgent, over],
+  ]) {
+    expect(passes(conditions, { urgency: "low" }, "all")).toBe(false)
+    expect(passes(conditions, { urgency: "high" }, "any")).toBe(true)
+    expect(passes(conditions, { urgency: "high" }, "all")).toBe("amount")
+    expect(passes(conditions, { urgency: "low" }, "any")).toBe("amount")
+  }
+})
+
+test("省ける項目は、all で exists と並べれば止まらない", () => {
+  const conditions = [{ field: "amount", operator: "exists" }, over]
+
+  expect(passes(conditions, {})).toBe(false)
+  expect(passes(conditions, { amount: 1500 })).toBe(true)
+  expect(passes(conditions, { amount: 500 })).toBe(false)
+})
+
+test("申請者の属性は、値が無くても決まる", () => {
+  const position = { source: "applicant" as const, field: "positionTitle" }
+
+  expect(passes([{ ...position, operator: "eq", value: "Manager" }], {})).toBe(false)
+  expect(passes([{ ...position, operator: "neq", value: "Manager" }], {})).toBe(true)
+  expect(passes([{ ...position, operator: "in", value: ["Manager"] }], {})).toBe(false)
+  expect(passes([{ ...position, operator: "gt", value: 1 }], {})).toBe(false)
+  expect(passes([{ ...position, field: "employeeCode", operator: "gt", value: 1 }], {})).toBe(false)
+  expect(
+    passes([{ ...position, field: "employeeCode", operator: "eq", value: "APPLICANT" }], {}),
+  ).toBe(true)
+})
+
+test("配列は添字でたどり、値はキーの順によらずJSONの形で比べる", () => {
+  const payload = { goals: [{ weight: 60, tags: ["a", "b"] }, { owner: { name: "x", rank: 1 } }] }
+
+  expect(passes([{ field: "goals.0.weight", operator: "gte", value: 50 }], payload)).toBe(true)
+  expect(passes([{ field: "goals.0.tags", operator: "eq", value: ["a", "b"] }], payload)).toBe(true)
+  expect(passes([{ field: "goals.0.tags", operator: "eq", value: ["b", "a"] }], payload)).toBe(
+    false,
+  )
+  expect(
+    passes([{ field: "goals.1.owner", operator: "in", value: [{ rank: 1, name: "x" }] }], payload),
+  ).toBe(true)
+
+  for (const field of ["goals.2.weight", "goals.length", "goals.first", "goals.0.weight.unit"]) {
+    expect(passes([{ field, operator: "neq", value: 1 }], payload)).toBe(field)
+  }
+})
+
+test("様式に無い項目を読む条件を見つける", () => {
+  const policy = policyWith([
+    over,
+    { field: "period.from", operator: "exists" },
+    { source: "applicant", field: "positionTitle", operator: "exists" },
+  ])
+
+  expect(policy.fieldsOutside(["amount"])).toEqual(["period.from"])
+  // 名前に「.」のある項目は、条件からは入れ子として読まれて見つからない。
+  expect(policy.fieldsOutside(["amount", "period.from"])).toEqual(["period.from"])
+  expect(policy.fieldsOutside([])).toEqual(["amount", "period.from"])
+})

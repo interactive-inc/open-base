@@ -17,7 +17,10 @@ import { factory } from "@/api/http/factory"
 import { toHttpException } from "@/lib/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { ConflictError as ApplicationConflictError } from "@open-base/core/lib/errors"
+import {
+  ConflictError as ApplicationConflictError,
+  UnprocessableError,
+} from "@open-base/core/lib/errors"
 import { validateApplicationWorkflowReferences } from "@/api/http/application-templates/validate-application-workflow-references"
 
 // @authorization permission - 権限キーで判定する
@@ -137,6 +140,9 @@ export const PUT = factory.createHandlers(
           { cause: saved },
         ),
       )
+    }
+    if (saved instanceof UnprocessableError) {
+      throw toHttpException(saved)
     }
     if (saved instanceof Error) {
       throw new InternalError("failed to save workflow", { cause: saved })

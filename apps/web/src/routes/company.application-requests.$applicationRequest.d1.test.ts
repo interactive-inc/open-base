@@ -397,6 +397,28 @@ test("合議の最後の反対票で段階が承認に決まるときに、次�
   expect(await f.steps()).toEqual([{ task_key: "committee", outcome: null }])
 })
 
+test("条件の項目が無いまま出してあった申請は、承認を断り、却下で終わる", async () => {
+  const f = await setupOverlap()
+  await f.fixture.database.batch([
+    f.fixture.database.prepare("DROP TRIGGER system_procedure_definition_revisions_prevent_update"),
+    f.fixture.database.prepare(
+      `UPDATE system_procedure_definition_revisions
+       SET decision_policy_json = json_set(
+         decision_policy_json, '$.workflow.steps[0].approval_mode', 'any',
+         '$.workflow.steps[1]', json_set(
+           json_extract(decision_policy_json, '$.workflow.steps[0]'), '$.key', 'second',
+           '$.conditions', json('[{"source":"payload","field":"amount","operator":"gt","value":1000}]')))
+       WHERE procedure_key = 'health_review'`,
+    ),
+  ])
+
+  expect(await f.decide("approve")).toMatchObject({
+    name: "UnprocessableError",
+    code: "workflow_unresolvable",
+  })
+  expect(await f.decide("reject")).toEqual({ status: "pending" })
+})
+
 test("実行し直しても別の判断と重なったら、判断済みではなく対象が変わったと返す", async () => {
   const f = await setupCommittee()
   const database = f.env.DB

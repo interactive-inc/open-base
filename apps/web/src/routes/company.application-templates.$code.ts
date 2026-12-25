@@ -172,6 +172,9 @@ export const PUT = factory.createHandlers(
         ),
       )
     }
+    if (updated instanceof UnprocessableError) {
+      throw toHttpException(updated)
+    }
     if (updated instanceof Error) {
       throw new InternalError("failed to update template", { cause: updated })
     }

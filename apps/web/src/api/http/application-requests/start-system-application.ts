@@ -1,4 +1,5 @@
 import { ProcedureInputSchemaValue } from "@open-base/core/system/workflow/domain/values/procedure-input-schema.value"
+import { UndecidableWorkflowStepError } from "@open-base/core/company/organization/domain/errors"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
@@ -86,7 +87,10 @@ export async function startSystemApplication(
   })
   if (resolvedTask instanceof Error || resolvedTask === null) {
     return new UnprocessableError(
-      "application workflow has no eligible decision step",
+      // 足りない項目が分かれば、申請者は書き足して出し直せる。
+      resolvedTask instanceof UndecidableWorkflowStepError
+        ? resolvedTask.message
+        : "application workflow has no eligible decision step",
       "workflow_unresolvable",
       { cause: resolvedTask instanceof Error ? resolvedTask : undefined },
     )

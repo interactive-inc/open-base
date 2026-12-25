@@ -5,6 +5,8 @@ import type { Variables } from "@/bindings"
 import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/publish-system-procedure"
 import type { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
+import { ProcedureInputSchemaValue } from "@open-base/core/system/workflow/domain/values/procedure-input-schema.value"
+import { UnprocessableError } from "@open-base/core/lib/errors"
 
 export async function publishSystemProcedure(
   c: Context & { readonly var: Pick<Variables, "session"> },
@@ -21,6 +23,17 @@ export async function publishSystemProcedure(
 ): Promise<ProcedureDefinitionEntity | Error> {
   if (["ringi_request", "expense_request"].includes(input.code)) {
     return new Error("App procedure requires its dedicated configuration route")
+  }
+  const form = ProcedureInputSchemaValue.create(input.schemaJson)
+  const unknownField = input.policy.fieldsOutside(
+    form instanceof Error ? [] : form.fields.map((field) => field.id),
+  )[0]
+  // 後の操作がある手続きの本文は、様式ではなく、申請を作る業務が決める。
+  if (input.completionOperationKey === null && unknownField !== undefined) {
+    return new UnprocessableError(
+      `workflow condition field is not in the form: ${unknownField}`,
+      "workflow_condition_field_unknown",
+    )
   }
   const session = c.var.session
   if (session === null) {
