@@ -201,3 +201,25 @@ test("一人の権限を読む行の数は、ほかの人の割り当ての数�
     "records:write",
   ])
 })
+
+test("DBが統計を取った後も、一人の権限を読む行の数は、部署の数で増えない", async () => {
+  const fixture = await createGroupRoleFixture()
+  const person = await fixture.account()
+  const top = await fixture.unit()
+  await fixture.employ(person.id, [await fixture.unit(top)])
+  await fixture.bindGroup(top, await fixture.role(["records:read"]))
+  const statement = new SystemD1AuthorizationAdapter(
+    createContext(fixture.database, () => now),
+  ).statementForAccount(person.id)
+  const before = await statement.all()
+  expect(before.results).toHaveLength(1)
+
+  // 部署が少ないほど、全て読む方が速いと見積もられやすい。
+  for (let count = 0; count < 40; count += 1) {
+    await fixture.unit(top)
+  }
+  await fixture.run("ANALYZE")
+  const after = await statement.all()
+  expect(after.results).toEqual(before.results)
+  expect(after.meta.rows_read).toBeLessThanOrEqual(before.meta.rows_read + 10)
+})

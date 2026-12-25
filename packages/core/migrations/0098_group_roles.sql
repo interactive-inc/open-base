@@ -37,10 +37,11 @@ END;
 -- 所属がチームのIDを指していても、持ち主が選んだ一員でなければ数えない。
 -- 閉じた部署とチーム、退職した人は入らない。グループの表が違う導入先は、同じ名前と列のviewを自分の表の上に作る。
 -- CROSS JOIN は、人から引いて部署やチームへ進む順を固定するために書く。
+-- 上の部署のIDを json_each で行にするのは、一人につき一度だけたどるため。IN で書くと、DBが統計を取った後に、部署の表を全て読み、1行ごとにたどり直すことがある。
 CREATE VIEW system_group_members AS
 SELECT unit.id AS group_id, employee.account_id AS account_id
 FROM company_employees AS employee
-CROSS JOIN company_units AS unit ON unit.id IN (
+CROSS JOIN json_each((
   WITH RECURSIVE above (id) AS (
     SELECT assignment.unit_id
     FROM company_assignments AS assignment
@@ -51,8 +52,9 @@ CROSS JOIN company_units AS unit ON unit.id IN (
     JOIN company_units AS below ON below.id = above.id
     WHERE below.parent_id IS NOT NULL
   )
-  SELECT id FROM above
-)
+  SELECT json_group_array(id) FROM above
+)) AS belonging
+CROSS JOIN company_units AS unit ON unit.id = belonging.value
 WHERE employee.account_id IS NOT NULL
   AND employee.status IN ('active', 'leave')
   AND unit.membership = 'appointed' AND unit.archived_at IS NULL

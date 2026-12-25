@@ -175,7 +175,7 @@ pnpm run copy:tables --out ../app/packages/open-base/tables/notification.sql \
   CREATE VIEW system_group_members AS SELECT NULL AS group_id, NULL AS account_id WHERE 0;
   ```
 
-- `system_group_members` を自分で作るときは、今の一員だけを返し、同じ人とグループの組を一度だけ返す。閉じたグループと抜けた人は入れない。要求ごとに読むので、アカウントから索引で引ける形にし、アカウントで絞れる表を左に置いて `CROSS JOIN` で結ぶ。順を任せると、全てのグループの割り当てから読み始めることがある。
+- `system_group_members` を自分で作るときは、今の一員だけを返し、同じ人とグループの組を一度だけ返す。閉じたグループと抜けた人は入れない。要求ごとに読むので、アカウントから索引で引ける形にし、アカウントで絞れる表を左に置いて `CROSS JOIN` で結ぶ。順を任せると、全てのグループの割り当てから読み始めることがある。上のグループへたどるときは、元のviewと同じく、たどったIDを `json_each` で行にする。`IN` で書くと、DBが統計を取った後に、グループの表を全て読むことがある。
 - 当てる前に、名前の衝突を確かめる。SQLが作る表、索引、trigger、viewの名前を、利用側のD1の `sqlite_master` と照らす。同じ名前の違う表があれば足さない。
 - migrationが入れた行は含まない。行を持つ表を渡すと、コマンドがその名前を挙げる。ロールと権限の初めの行などは、利用側が決めて入れる。
 - 後でcoreの表が変わったら、同じ表を取り出し直して前のSQLと比べ、変わった列、索引、triggerだけを直すmigrationを利用側で書く。適用済みのSQLは書き換えない。
