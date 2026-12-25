@@ -41,6 +41,7 @@ import { AreKnownCampaigns } from "@open-base/core/marketing/campaign/interface/
 import { ConvertLead } from "@open-base/core/marketing/lead/application/convert-lead"
 import type { LeadChangeValue } from "@open-base/core/marketing/lead/domain/values/lead-change.value"
 import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
+import { AreKnownLeads } from "@open-base/core/marketing/lead/interface/queries/are-known-leads"
 
 /** 相手の組織か人物。記録があればその名前を、無ければリードの名前を持つ。 */
 type Party = Readonly<{
@@ -191,15 +192,13 @@ export class LeadConversionPlan {
 
   /** 組織と人物の両方が分かるときの所属。取り消していない所属が同じ組織にあれば、終わったものでも足さない。 */
   private async affiliation(): Promise<PlannedRecord | null> {
-    if (this.props.organization === null || this.props.person === null) {
+    const { organization, person } = this.props
+
+    if (organization === null || person === null) {
       return null
     }
 
-    const organizationId = this.props.organization.id
-
-    const affiliations = await new AffiliationRepository(this.props.context).readOfPerson(
-      this.props.person.id,
-    )
+    const affiliations = await new AffiliationRepository(this.props.context).readOfPerson(person.id)
 
     if (affiliations instanceof ApplicationError) {
       throw toHttpException(affiliations)
@@ -207,7 +206,7 @@ export class LeadConversionPlan {
 
     if (
       affiliations.some(
-        ({ version }) => version.organization_id === organizationId && version.status === "active",
+        ({ version }) => version.organization_id === organization.id && version.status === "active",
       )
     ) {
       return null
@@ -215,12 +214,12 @@ export class LeadConversionPlan {
 
     const command = {
       id: await toDerivedUuid(
-        ["affiliation", this.props.person.id, organizationId],
+        ["affiliation", person.id, organization.id],
         affiliations.map((affiliation) => affiliation.id),
       ),
       expected_revision: 0,
-      person_id: this.props.person.id,
-      organization_id: organizationId,
+      person_id: person.id,
+      organization_id: organization.id,
       department_id: null,
       department_name: this.props.lead.department,
       title: this.props.lead.title,
@@ -233,14 +232,14 @@ export class LeadConversionPlan {
     return {
       unfit: this.unfit("affiliation", () => new AffiliationChangeValue(command)),
       permissions: ["affiliation:write", "affiliation:read", "person:read", "organization:read"],
-      record: (context) =>
+      record: async (context) =>
         new RecordAffiliation(context, {
           affiliationsRepository: new AffiliationRepository(context),
         }).execute({
           ...command,
           key: this.c.var.uuid(),
-          isPersonKnown: true,
-          isOrganizationKnown: true,
+          isPersonKnown: await this.isKnown(person),
+          isOrganizationKnown: await this.isKnown(organization),
           departmentPeriods: null,
         }),
       isRecorded: () => new IsKnownAffiliation(this.props.context).execute({ id: command.id }),
@@ -283,11 +282,13 @@ export class LeadConversionPlan {
           contactsRepository: new ContactRepository(context),
         })
 
+        const isOwnerKnown = await this.isKnown(this.props.person ?? this.props.subject)
+
         for (const registration of registrations) {
           const result = await registerContact.execute({
             ...registration,
             key: this.c.var.uuid(),
-            isOwnerKnown: true,
+            isOwnerKnown,
           })
 
           if (result instanceof ApplicationError) {
@@ -326,10 +327,15 @@ export class LeadConversionPlan {
     return {
       unfit: this.unfit("counterparty", () => new CustomerChangeValue(command)),
       permissions: ["counterparty:write", `${this.props.subject.type}:read`],
-      record: (context) =>
+      record: async (context) =>
         new RecordCustomer(context, {
           customersRepository: new CustomerRepository(context),
-        }).execute({ ...command, key: this.c.var.uuid(), isSubjectKnown: true, isOwnerActive }),
+        }).execute({
+          ...command,
+          key: this.c.var.uuid(),
+          isSubjectKnown: await this.isKnown(this.props.subject),
+          isOwnerActive,
+        }),
       isRecorded: () => new IsKnownCounterparty(this.props.context).execute({ id: command.id }),
     }
   }
@@ -350,27 +356,7 @@ export class LeadConversionPlan {
       return null
     }
 
-    const usable = {
-      isCustomerActive:
-        !this.props.counterparty.isRecorded ||
-        (await new IsPartyActive(this.props.context).execute({
-          id: this.props.counterparty.id,
-          role: "customer",
-          date: this.props.today,
-        })),
-      isOwnerActive:
-        requested.owner_employee_id === null ||
-        (await this.c.var.employees.allActiveOn([requested.owner_employee_id], this.props.today)),
-      isOrganizationUnitActive:
-        requested.organization_unit_id === null ||
-        (await new ReadOrganizationUnits(this.c).isActiveOn(
-          requested.organization_unit_id,
-          this.props.today,
-        )),
-      isCampaignKnown:
-        typeof requested.campaign_id !== "string" ||
-        (await new AreKnownCampaigns(this.props.context).execute({ ids: [requested.campaign_id] })),
-    }
+    const usable = await this.usable(requested)
 
     const stage = await new OpportunityStageRepository(this.props.context).latest(
       requested.stage_id,
@@ -378,7 +364,9 @@ export class LeadConversionPlan {
 
     const refusal =
       (stage === null && new ConflictError("opportunity_stage_unavailable")) ||
-      (!usable.isCustomerActive && new ConflictError("opportunity_customer_unavailable")) ||
+      (this.props.counterparty.isRecorded &&
+        !usable.isCustomerActive &&
+        new ConflictError("opportunity_customer_unavailable")) ||
       (!usable.isOwnerActive && new ConflictError("opportunity_owner_unavailable")) ||
       (!usable.isOrganizationUnitActive &&
         new ConflictError("opportunity_organization_unavailable")) ||
@@ -392,16 +380,19 @@ export class LeadConversionPlan {
     return {
       unfit: [],
       permissions: ["opportunity:write", "opportunity:read", "counterparty:read"],
-      record: (context) =>
+      record: async (context) =>
         new RecordOpportunity(context, {
           opportunityRepository: new OpportunityRepository(context),
           opportunityStageRepository: new OpportunityStageRepository(context),
         }).execute({
           ...requested,
-          ...usable,
+          ...(await this.usable(requested)),
           key: this.c.var.uuid(),
-          areStakeholdersKnown: true,
-          isLeadKnown: true,
+          areStakeholdersKnown:
+            this.props.person === null || (await this.isKnown(this.props.person)),
+          isLeadKnown: await new AreKnownLeads(this.props.context).execute({
+            ids: [this.props.lead.id],
+          }),
         }),
       isRecorded: async () => {
         const first = await new OpportunityRepository(this.props.context).first(requested.id)
@@ -453,6 +444,36 @@ export class LeadConversionPlan {
     }
 
     return null
+  }
+
+  /** 商談の取引先、担当、部署、キャンペーンが、今使えるか。書き始める前と、商談を作る直前に確かめる。 */
+  private async usable(requested: OpportunityChangeValue) {
+    return {
+      isCustomerActive: await new IsPartyActive(this.props.context).execute({
+        id: this.props.counterparty.id,
+        role: "customer",
+        date: this.props.today,
+      }),
+      isOwnerActive:
+        requested.owner_employee_id === null ||
+        (await this.c.var.employees.allActiveOn([requested.owner_employee_id], this.props.today)),
+      isOrganizationUnitActive:
+        requested.organization_unit_id === null ||
+        (await new ReadOrganizationUnits(this.c).isActiveOn(
+          requested.organization_unit_id,
+          this.props.today,
+        )),
+      isCampaignKnown:
+        typeof requested.campaign_id !== "string" ||
+        (await new AreKnownCampaigns(this.props.context).execute({ ids: [requested.campaign_id] })),
+    }
+  }
+
+  /** 組織か人物が、今も記録されているか。始めてから消えることがあるので、指す記録を作る直前に確かめる。 */
+  private isKnown(party: Party) {
+    return party.type === "organization"
+      ? new IsKnownOrganization(this.props.context).execute({ id: party.id })
+      : new IsKnownPerson(this.props.context).execute({ id: party.id })
   }
 
   /** 値のクラスが断る項目を、`<記録>.<項目>` の形で並べる。 */

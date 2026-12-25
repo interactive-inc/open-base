@@ -716,6 +716,71 @@ test("途中で止まった後か、終わった後に内容を変えて送る�
   expect(await counts()).toEqual({ ...made, opportunity: 2, lead: 2 })
 })
 
+test("選んだ組織か人物が始める途中で消えたら、無い相手を指す記録を作らずに断る", async () => {
+  const { send, convert, open, counts, call, db } = await setup()
+  const organization = { name: "Example Trading", aliases: [], corporate_number: null }
+  const person = { name: "Alex Example", kana: null }
+
+  for (const [path, record, choice, error] of [
+    ["external/organizations", organization, "organization_id", "organization_not_found"],
+    ["external/people", person, "person_id", "person_not_found"],
+  ] as const) {
+    const chosen = { ...record, id: crypto.randomUUID(), expected_revision: 0, status: "active" }
+    expect(await send(path, chosen)).toMatchObject({ status: 200 })
+    const id = await open(fullLead())
+    const interrupted = interruptWritesFrom(db, 0, async () => {
+      interrupted.mockRestore()
+      expect(await deleteRecord(call, `${path}/${chosen.id}`, 1)).toMatchObject({ status: 200 })
+    })
+    expect(await convert(id, { ...alone, [choice]: chosen.id })).toMatchObject({
+      status: 404,
+      body: { error },
+    })
+    expect(await counts()).toMatchObject({ affiliation: 0, contact: 0, counterparty: 0 })
+  }
+})
+
+test("商談が指す取引先かキャンペーンが始める途中で消えても、無いものを指す商談を作らない", async () => {
+  const { send, convert, open, versions, opportunityOf, call, db } = await setup()
+  const stage = await registerOpportunityStage(call)
+  const active = { expected_revision: 0, name: "Example Trading", status: "active" }
+  const organization = { ...active, id: crypto.randomUUID(), aliases: [], corporate_number: null }
+  const subject = { type: "organization", id: organization.id }
+  const counterparty = { ...active, id: crypto.randomUUID(), subject }
+  const campaign = campaignOf()
+  for (const [path, record] of [
+    ["external/organizations", organization],
+    ["external/counterparties", counterparty],
+    ["marketing/campaigns", campaign],
+  ] as const) {
+    expect(await send(path, record)).toMatchObject({ status: 200 })
+  }
+  const convertWhileDeleting = async (path: string, extra?: Json) => {
+    const id = await open(fullLead())
+    const interrupted = interruptWritesFrom(db, 0, async () => {
+      interrupted.mockRestore()
+      expect(await deleteRecord(call, path, 1)).toMatchObject({ status: 200 })
+    })
+    const opportunity = opportunityOf(stage, extra)
+    return convert(id, { ...alone, organization_id: organization.id, opportunity })
+  }
+
+  // 取引先は、読み直して新しく作る。
+  const started = await convertWhileDeleting(`external/counterparties/${counterparty.id}`)
+  expect(started).toMatchObject({ status: 200 })
+  const { counterparty_id } = started.body
+  expect(await versions("counterparty")).toMatchObject([{ id: counterparty_id, subject }])
+  expect(await versions("opportunity")).toMatchObject([{ customer_id: counterparty_id }])
+
+  // キャンペーンは人が選んだので、断る。
+  const extra = { campaign_id: campaign.id }
+  expect(await convertWhileDeleting(`marketing/campaigns/${campaign.id}`, extra)).toMatchObject({
+    status: 409,
+    body: { error: "opportunity_campaign_unavailable" },
+  })
+  expect(await versions("opportunity")).toHaveLength(1)
+})
+
 test("始める途中で別の人がリードを直したら断り、読み直して始めれば、できた記録を使って終わる", async () => {
   const { send, convert, open, counts, opportunityOf, call, db } = await setup()
   const conversion = {
