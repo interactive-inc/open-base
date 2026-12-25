@@ -277,6 +277,9 @@ test("検査の状態と理由と時刻を添付の行へ移し、紐付けと�
   await expect(change("failed", "scan_state='clean',scan_reason_code=NULL")).rejects.toThrow(
     "attachment_scan_transition_invalid",
   )
+  for (const set of ["scan_reason_code='other'", "scanned_at=600"]) {
+    await expect(change("infected", set)).rejects.toThrow("attachment_scan_transition_invalid")
+  }
   await change("failed", "scan_state='pending',scan_reason_code=NULL,scanned_at=NULL")
   await change("failed", "scan_state='clean',scanned_at=600")
 })

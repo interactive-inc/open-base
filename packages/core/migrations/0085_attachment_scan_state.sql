@@ -26,8 +26,9 @@ DROP TRIGGER system_attachment_scans_reserve;
 DROP TABLE system_attachment_scans;
 --> statement-breakpoint
 -- pending から結果へ、failed と unscanned はやり直しの時だけ pending へ進める。clean と infected は変えない。
-CREATE TRIGGER system_attachments_scan_transition BEFORE UPDATE OF scan_state ON system_attachments
-WHEN NEW.scan_state <> OLD.scan_state AND NOT (
+-- 付いた結果の理由と時刻だけを書き換えることも断る。
+CREATE TRIGGER system_attachments_scan_transition BEFORE UPDATE OF scan_state, scan_reason_code, scanned_at ON system_attachments
+WHEN (NEW.scan_state, NEW.scan_reason_code, NEW.scanned_at) IS NOT (OLD.scan_state, OLD.scan_reason_code, OLD.scanned_at) AND NOT (
   OLD.scan_state = 'pending' OR (OLD.scan_state IN ('failed', 'unscanned') AND NEW.scan_state = 'pending')
 )
 BEGIN SELECT raise(ABORT, 'attachment_scan_transition_invalid'); END;
