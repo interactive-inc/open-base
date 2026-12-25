@@ -5,6 +5,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { LeadEntity } from "@open-base/core/marketing/lead/domain/entities/lead.entity"
 import { LeadChangeValue } from "@open-base/core/marketing/lead/domain/values/lead-change.value"
 import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
+import { ReadLeadRefusals } from "@open-base/core/marketing/lead/interface/queries/read-lead-refusals"
 import { IsOrganizationReferencedByLeads } from "@open-base/core/marketing/lead/interface/queries/is-organization-referenced-by-leads"
 import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 
@@ -111,6 +112,44 @@ test("担当、状態、地域、業種、経路で絞り、最後の識別子�
   expect(await idsOf({ region: "Tokyo", limit: 1 })).toEqual([all[0]])
   expect(await idsOf({ region: "Tokyo", after: all[0] })).toEqual([all[1]])
   expect(await idsOf({ after: all[1] })).toEqual([])
+  expect(await idsOf({ ids: [taken.id, crypto.randomUUID()] })).toEqual([taken.id])
+  expect(await idsOf({ ids: all, status: "new" })).toEqual([free.id])
+  expect(await idsOf({ ids: [] })).toEqual([])
+})
+
+test("一覧と同じ条件に当たる全てのリードの、対象外と、最新の版の電話とメールの拒否だけを返す", async () => {
+  const { context, save } = await setup()
+  const refusals = async (filter: Parameters<ReadLeadRefusals["execute"]>[0]) =>
+    new Map(
+      (await new ReadLeadRefusals(context).execute(filter)).map((lead) => [
+        lead.id,
+        [lead.is_excluded, lead.refuses_calls, lead.refuses_email],
+      ]),
+    )
+  const event = (on: string) => ({ on, evidence: { kind: "form" as const, reference: null } })
+  const call_refusal = { on: "2027-04-01", note: "No sales calls" }
+  const open = await save({ source: "Web" })
+  const excluded = await save({ status: "excluded", excluded_reason: "closed", call_refusal })
+  const refusing = await save({
+    marketing_email: { consent: event("2027-04-01"), refusal: event("2027-04-01") },
+  })
+  const agreed = await save({ marketing_email: { consent: null, refusal: event("2027-04-01") } })
+  await save({
+    ...agreed,
+    expected_revision: 1,
+    marketing_email: { consent: event("2027-04-02"), refusal: event("2027-04-01") },
+  })
+
+  expect(await refusals({})).toEqual(
+    new Map([
+      [open.id, [false, false, false]],
+      [excluded.id, [true, true, false]],
+      [refusing.id, [false, false, true]],
+      [agreed.id, [false, false, false]],
+    ]),
+  )
+  expect([...(await refusals({ source: "Web" })).keys()]).toEqual([open.id])
+  expect([...(await refusals({ ids: [excluded.id] })).keys()]).toEqual([excluded.id])
 })
 
 test("どの絞り方も索引で引き、続きを読む一覧は並べ直さない", async () => {
@@ -156,12 +195,14 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
   for (const [query] of [...ordered, ...exact]) {
     await leads.list({ ...page, ...query })
   }
+  await leads.refusals({ ids: [id] })
   await leads.isSurvivor(id)
   await new IsOrganizationReferencedByLeads(context).execute({ organizationId: id })
 
   const expected = [
     ...ordered.map(([, step]) => step),
     ...exact.map(([, step]) => step),
+    "SEARCH current USING INDEX sqlite_autoindex_lead_revisions_1 (record_id=? AND revision=?)",
     "SEARCH lead_revisions USING INDEX lead_duplicate_of (<expr>=?)",
     "SEARCH lead_revisions USING INDEX lead_organization (<expr>=?)",
   ]

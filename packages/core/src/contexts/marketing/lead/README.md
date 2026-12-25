@@ -26,11 +26,13 @@
 
 ## 削除
 
-誤って入れたリードは、理由を求めずに全ての版ごと消せる（`application/delete-lead`）。断られた記録か宣伝のメールの同意を持つリードは `lead_consent_retained`、ほかのリードの最新の版が残した方として指すリードは `lead_referenced` で断る。
+誤って入れたリードは、理由を求めずに全ての版ごと消せる（`application/delete-lead`）。断られた記録か宣伝のメールの同意を持つリードは `lead_consent_retained`、ほかのリードの最新の版が残した方として指すリードは `lead_referenced` で断る。ほかの業務の記録が指しているかは、入口が公開の照会で読んで真偽を渡し、指していれば同じ `lead_referenced` で断る。
 
 ## 他のcontextへの公開
 
 `interface/queries/is-organization-referenced-by-leads` は、組織をリードのどれかの版が指しているかを答える。組織を消す入口が使う。
+
+`interface/queries/read-lead-refusals` は、一覧と同じ条件に当たる全てのリードについて、対象外か、電話を断ったか、宣伝のメールを断ったかだけを返す。氏名、連絡先、断られた理由は返さないので、閲覧の監査は残さない。どの印で相手から外すかは、手段を知っている使う側が決める。`marketing/campaign` の名簿の入口が使う。
 
 ## 検証
 

@@ -16,14 +16,18 @@ import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/re
 const text = z.string().trim().min(1).optional()
 const count = z.coerce.number().int().min(0).optional()
 
+const id = z.uuid().lowercase()
+
 const querySchema = catalogQuerySchema
   .safeExtend({
+    /** 繰り返すと、そのどれかのリードを返す。名簿や活動が指すリードを、一度に読む。 */
+    ids: z.union([id.transform((value) => [value]), z.array(id)]).optional(),
     /** 前の応答の `next_after`。この識別子より後のリードを返す。 */
-    after: z.uuid().lowercase().optional(),
+    after: id.optional(),
     phone: text,
     email: text,
-    organization_id: z.uuid().lowercase().optional(),
-    duplicate_of_id: z.uuid().lowercase().optional(),
+    organization_id: id.optional(),
+    duplicate_of_id: id.optional(),
     owner_employee_id: text,
     /** 担当が決まっていないリードだけを返す。 */
     unassigned: z

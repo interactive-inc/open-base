@@ -15,6 +15,7 @@ features:
   - customers
   - contacts
   - leads
+  - campaigns
   - sales-pipeline
   - activities
   - inquiries

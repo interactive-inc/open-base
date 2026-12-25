@@ -10,6 +10,7 @@ type Feature = Readonly<{
     | "contact"
     | "contract"
     | "journal"
+    | "lead"
     | "tax"
     | "counterparty"
     | "inquiry"

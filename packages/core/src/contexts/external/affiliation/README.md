@@ -32,6 +32,10 @@
 
 所属、役割、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-affiliation`、`delete-affiliation-role`、`delete-affiliation-note`）。`0069_loosen_commerce_external_records.sql`が、役割、メモ、別の所属の異動の次として指す所属の削除をtriggerで拒否する。連絡先からの参照は、入口のroute（`apps/web/src/routes/external.affiliations.$affiliation.ts`）が `external/contact` の `interface/queries/is-owner-referenced-by-contacts` で読み、真偽をユースケースに渡す（`affiliation_referenced`）。人物、組織、部署を消すときは、`interface/queries/is-party-referenced-by-affiliations` が、所属のどれかの版がそれを指しているかを答える。
 
+## 他のcontextへの公開
+
+`interface/queries/read-person-affiliations` は、渡した人物の全ての所属の識別子を、終わったものも含めて返す。組織と役職は返さない。人物の所属が持つ連絡先を引くために `external/contact` が使う。
+
 ## 検証
 
 命令の形、期間の重なり、異動、部署の期間の包含、版の遷移は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、権限、記録の無い人物と組織と部署、重なりの拒否、分からない開始日、兼任、部署の期間、異動、冪等な再送、役割とメモの監査は `apps/web/src/routes/external.affiliations.d1.test.ts` でローカルD1に対して確かめる。版の表の作り直しで行とtriggerが残ることは `apps/web/src/api/http/external/affiliation-unknown-start-migration.d1.test.ts` で確かめる。

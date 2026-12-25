@@ -2,7 +2,10 @@ import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { and, desc, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { campaignRevisions as campaigns } from "@open-base/core/database/schema/marketing/campaign"
+import {
+  campaignMembers as members,
+  campaignRevisions as campaigns,
+} from "@open-base/core/database/schema/marketing/campaign"
 import { CampaignChangeValue } from "@open-base/core/marketing/campaign/domain/values/campaign-change.value"
 import { CampaignEntity } from "@open-base/core/marketing/campaign/domain/entities/campaign.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
@@ -134,9 +137,18 @@ export class CampaignRepository {
     })
   }
 
-  /** キャンペーンを全ての版ごと消す。 */
+  /** キャンペーンを、名簿と全ての版ごと消す。 */
   delete(command: RevisionToDelete) {
-    return this.c.var.revisions.delete(storage, command)
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+      dependents: [
+        toD1Statement(
+          this.c.env.DB,
+          sql`DELETE FROM ${members} WHERE ${members.campaignId} = ${command.id}`,
+        ),
+      ],
+    })
   }
 
   /** 親を最新の版でたどる。同じキャンペーンを二度読まないので、段数を限らなくても終わる。 */

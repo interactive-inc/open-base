@@ -15,6 +15,10 @@ const prior = names
   .map((name) => readFileSync(join(directory, name), "utf8"))
   .join("\n")
 const migration = readFileSync(join(directory, migrationName), "utf8")
+const memberMigration = readFileSync(
+  join(directory, names.find((name) => name.endsWith("_campaign_members.sql"))!),
+  "utf8",
+)
 
 const account = "6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f"
 
@@ -86,4 +90,28 @@ test("版は最新の次だけを受け付けて直せず、全ての版ごと�
   )
   await db.prepare("DELETE FROM campaign_revisions WHERE record_id=?").bind(id).run()
   expect(await db.prepare("SELECT * FROM campaign_revisions").all()).toMatchObject({ results: [] })
+})
+
+test("名簿の表を足しても前のキャンペーンは変わらず、相手とキャンペーンの組は一行に限る", async () => {
+  const { db, append } = await prepare()
+  const campaign = crypto.randomUUID()
+  await append(campaign, 1).run()
+  const read = async () => (await db.prepare("SELECT * FROM campaign_revisions").all()).results
+  const before = await read()
+  await execSql(db, memberMigration)
+  expect(before).toHaveLength(1)
+  expect(await read()).toEqual(before)
+
+  const member = crypto.randomUUID()
+  const insert = (by: string, assignee: string | null) =>
+    db
+      .prepare(
+        "INSERT INTO campaign_members(type,record_id,campaign_id,revision,status,responded_on,assignee_employee_id,created_by_account_id,created_at,updated_by_account_id,updated_at,idempotency_key) VALUES('lead',?1,?2,1,'pending',NULL,?3,?4,?5,?4,?5,?6)",
+      )
+      .bind(member, campaign, assignee, by, "2027-04-01T00:00:00.000Z", crypto.randomUUID())
+      .run()
+  await expect(insert(crypto.randomUUID(), null)).rejects.toThrow(/FOREIGN KEY/)
+  await expect(insert(account, "unknown")).rejects.toThrow(/FOREIGN KEY/)
+  await insert(account, null)
+  await expect(insert(account, null)).rejects.toThrow(/UNIQUE/)
 })

@@ -65,25 +65,35 @@ const rowSchema = z.strictObject({
 
 const storage = { table: leads, target: "lead", head: heads }
 
-type LeadQuery = CatalogQuery &
-  Readonly<{
-    /** この識別子より後のリードから返す。 */
-    after?: string
-    phone?: string
-    email?: string
-    organization_id?: string
-    duplicate_of_id?: string
-    /** 担当の従業員。null は、担当が決まっていないリード。 */
-    owner_employee_id?: string | null
-    status?: z.infer<typeof rowSchema>["status"]
-    source?: string
-    region?: string
-    industry?: string
-    min_employee_count?: number
-    max_employee_count?: number
-    acquired_from?: string
-    acquired_until?: string
-  }>
+type LeadFilter = Readonly<{
+  /** この識別子のどれかのリード。 */
+  ids?: readonly string[]
+  /** この識別子より後のリード。 */
+  after?: string
+  search?: string
+  phone?: string
+  email?: string
+  organization_id?: string
+  duplicate_of_id?: string
+  /** 担当の従業員。null は、担当が決まっていないリード。 */
+  owner_employee_id?: string | null
+  status?: z.infer<typeof rowSchema>["status"]
+  source?: string
+  region?: string
+  industry?: string
+  min_employee_count?: number
+  max_employee_count?: number
+  acquired_from?: string
+  acquired_until?: string
+}>
+
+/** 声を掛けてはいけない印だけを読んだ行。 */
+const refusalSchema = z.object({
+  id: z.string(),
+  is_excluded: z.number().transform((value) => value === 1),
+  refuses_calls: z.number().transform((value) => value === 1),
+  refuses_email: z.number().transform((value) => value === 1),
+})
 
 /** 番号の書き方で違う記号。番号を比べるときに除く。索引 `lead_phone` の式と同じ並びにする。 */
 const NUMBER_SYMBOLS = [" ", "-", "(", ")", "+", ".", "/", "ー", "‐", "−"]
@@ -96,35 +106,40 @@ export class LeadRepository {
    * 会社名と氏名の一部に、電話番号とメールアドレスは全体に一致させる。読んだ識別子と版だけを監査に残し、氏名、番号、
    * アドレス、検索語は残さない。
    */
-  list(query: LeadQuery) {
-    const phone =
-      query.phone === undefined
-        ? undefined
-        : this.withoutSymbols(sql`${query.phone.normalize("NFKC")}`)
-
+  list(query: CatalogQuery & LeadFilter) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         // 名前の検索は、版の本文を読まない `matching` が受け持つ。
         predicate: () => sql`0`,
-        scope: and(
-          query.after === undefined ? undefined : sql`current.record_id > ${query.after}`,
-          phone &&
-            or(
-              sql`${this.withoutSymbols(this.at("current", "$.phone"))} = ${phone}`,
-              sql`${this.withoutSymbols(this.at("current", "$.mobile_phone"))} = ${phone}`,
-            ),
-          query.email === undefined
-            ? undefined
-            : sql`lower(${this.at("current", "$.email")}) = lower(${query.email})`,
-          this.same("current", "$.organization_id", query.organization_id),
-          this.same("current", "$.duplicate_of_id", query.duplicate_of_id),
-          this.same("current", "$.owner_employee_id", query.owner_employee_id ?? undefined),
-          this.matching(query),
-        ),
+        scope: this.conditions(query),
       },
       { id: query.id, history: query.history, offset: query.offset, limit: query.limit },
     )
+  }
+
+  /**
+   * 一覧と同じ条件に当たるリードの、声を掛けてはいけない印だけを、件数によらず全て読む。宣伝のメールは、拒否より後の日に
+   * 改めて同意を受けていれば、断られていないとみなす。氏名や連絡先は読まない。
+   */
+  async refusals(filter: LeadFilter) {
+    const statement = toD1Statement(
+      this.c.env.DB,
+      sql`SELECT current.record_id AS id,
+          json_extract(current.snapshot_json, '$.status') = 'excluded' AS is_excluded,
+          json_extract(current.snapshot_json, '$.call_refusal.on') IS NOT NULL AS refuses_calls,
+          coalesce(json_extract(current.snapshot_json, '$.marketing_email.refusal.on')
+            >= coalesce(json_extract(current.snapshot_json, '$.marketing_email.consent.on'), ''), 0) AS refuses_email
+        FROM ${leads} current
+        JOIN ${heads} head ON head.record_id = current.record_id AND head.revision = current.revision
+        WHERE ${this.conditions(filter) ?? sql`1`}`,
+    )
+
+    const result = (
+      await this.c.env.DB.batch([statement, ...this.c.var.revisions.access.guards])
+    )[0]
+
+    return (result?.results ?? []).map((row) => refusalSchema.parse(row))
   }
 
   async load(id: string, key: string) {
@@ -202,37 +217,64 @@ export class LeadRepository {
     })
   }
 
+  /** 版の表の別名 `current` に対する絞り込みの条件。何も絞らなければ undefined。 */
+  private conditions(filter: LeadFilter): SQL | undefined {
+    const phone =
+      filter.phone === undefined
+        ? undefined
+        : this.withoutSymbols(sql`${filter.phone.normalize("NFKC")}`)
+
+    return and(
+      filter.ids === undefined
+        ? undefined
+        : sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify(filter.ids)}))`,
+      filter.after === undefined ? undefined : sql`current.record_id > ${filter.after}`,
+      phone &&
+        or(
+          sql`${this.withoutSymbols(this.at("current", "$.phone"))} = ${phone}`,
+          sql`${this.withoutSymbols(this.at("current", "$.mobile_phone"))} = ${phone}`,
+        ),
+      filter.email === undefined
+        ? undefined
+        : sql`lower(${this.at("current", "$.email")}) = lower(${filter.email})`,
+      this.same("current", "$.organization_id", filter.organization_id),
+      this.same("current", "$.duplicate_of_id", filter.duplicate_of_id),
+      this.same("current", "$.owner_employee_id", filter.owner_employee_id ?? undefined),
+      this.matching(filter),
+    )
+  }
+
   /**
    * 当たりが多いか、広い範囲を調べる条件。担当の無いこと、状態、経路、都道府県、業種、会社名か氏名の一部、従業員数と取得日の
    * 幅は、版の本文を読まず、索引 `lead_search` だけで確かめる。
    */
-  private matching(query: LeadQuery): SQL | undefined {
+  private matching(filter: LeadFilter): SQL | undefined {
     const conditions = and(
-      query.owner_employee_id === null
+      filter.owner_employee_id === null
         ? sql`${this.at("matched", "$.owner_employee_id")} IS NULL`
         : undefined,
-      this.same("matched", "$.status", query.status),
-      this.same("matched", "$.source", query.source),
-      this.same("matched", "$.address.region", query.region),
-      this.same("matched", "$.industry", query.industry),
-      query.search === undefined
+      this.same("matched", "$.status", filter.status),
+      this.same("matched", "$.source", filter.source),
+      this.same("matched", "$.address.region", filter.region),
+      this.same("matched", "$.industry", filter.industry),
+      filter.search === undefined
         ? undefined
         : or(
-            sql`instr(lower(${this.at("matched", "$.company_name")}), lower(${query.search})) > 0`,
-            sql`instr(lower(${this.at("matched", "$.person_name")}), lower(${query.search})) > 0`,
+            sql`instr(lower(${this.at("matched", "$.company_name")}), lower(${filter.search})) > 0`,
+            sql`instr(lower(${this.at("matched", "$.person_name")}), lower(${filter.search})) > 0`,
           ),
-      query.min_employee_count === undefined
+      filter.min_employee_count === undefined
         ? undefined
-        : sql`${this.at("matched", "$.employee_count")} >= ${query.min_employee_count}`,
-      query.max_employee_count === undefined
+        : sql`${this.at("matched", "$.employee_count")} >= ${filter.min_employee_count}`,
+      filter.max_employee_count === undefined
         ? undefined
-        : sql`${this.at("matched", "$.employee_count")} <= ${query.max_employee_count}`,
-      query.acquired_from === undefined
+        : sql`${this.at("matched", "$.employee_count")} <= ${filter.max_employee_count}`,
+      filter.acquired_from === undefined
         ? undefined
-        : sql`${this.at("matched", "$.acquired_on")} >= ${query.acquired_from}`,
-      query.acquired_until === undefined
+        : sql`${this.at("matched", "$.acquired_on")} >= ${filter.acquired_from}`,
+      filter.acquired_until === undefined
         ? undefined
-        : sql`${this.at("matched", "$.acquired_on")} <= ${query.acquired_until}`,
+        : sql`${this.at("matched", "$.acquired_on")} <= ${filter.acquired_until}`,
     )
 
     return (

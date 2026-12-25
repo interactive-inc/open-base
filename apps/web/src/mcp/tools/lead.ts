@@ -12,9 +12,10 @@ const root = "/marketing/leads"
 export function registerLeadTools(server: McpServer) {
   server.tool(
     "lead_records",
-    "List leads: companies or people you may approach but have not confirmed yet, with how to reach them, where they came from, their status, and whether they refused calls or marketing email. Before saving a new lead, look for the same one by phone, email, organization_id and search. phone matches the whole phone or mobile number ignoring symbols, but not a number written with a country code against one without it; email matches the whole address ignoring case; search matches a part of the company or person name. unassigned returns leads nobody is in charge of. duplicate_of_id returns the leads merged into that one. To read on, pass next_after as after; the history of one lead uses offset instead. Never call a lead that has call_refusal, and never send marketing email after a marketing_email refusal. Reads record the lead IDs and revisions in the audit, never names, numbers, addresses or search words.",
+    "List leads: companies or people you may approach but have not confirmed yet, with how to reach them, where they came from, their status, and whether they refused calls or marketing email. Before saving a new lead, look for the same one by phone, email, organization_id and search. phone matches the whole phone or mobile number ignoring symbols, but not a number written with a country code against one without it; email matches the whole address ignoring case; search matches a part of the company or person name. unassigned returns leads nobody is in charge of. ids returns those leads at once, for example the members of a campaign. duplicate_of_id returns the leads merged into that one. To read on, pass next_after as after; the history of one lead uses offset instead. Never call a lead that has call_refusal, and never send marketing email after a marketing_email refusal. Reads record the lead IDs and revisions in the audit, never names, numbers, addresses or search words.",
     {
       id: z.uuid().lowercase().optional(),
+      ids: z.array(z.uuid().lowercase()).optional(),
       search: z.string().trim().min(1).max(200).optional(),
       phone: z.string().trim().min(1).optional(),
       email: z.string().trim().min(1).optional(),
@@ -36,7 +37,10 @@ export function registerLeadTools(server: McpServer) {
       limit: z.number().int().min(1).max(100).optional(),
     },
     toolAnnotations.readOnly,
-    async (query) => jsonResult(await apiRequest(root, { query })),
+    async ({ ids, ...query }) => {
+      const search = new URLSearchParams(ids?.map((id) => ["ids", id]))
+      return jsonResult(await apiRequest(`${root}?${search.toString()}`, { query }))
+    },
   )
   server.tool(
     "lead_save",
@@ -50,7 +54,7 @@ export function registerLeadTools(server: McpServer) {
   )
   server.tool(
     "lead_delete",
-    "Delete a lead recorded by mistake with all its versions. A lead that refused calls or has a marketing email consent or refusal is kept so that nobody approaches it again: exclude it instead. A lead that another lead names as the one to keep is refused too. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without names or numbers.",
+    "Delete a lead recorded by mistake with all its versions. A lead that refused calls or has a marketing email consent or refusal is kept so that nobody approaches it again: exclude it instead. A lead that another lead names as the one to keep, or that is a member of a campaign, is refused too. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without names or numbers.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

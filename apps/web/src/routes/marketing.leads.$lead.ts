@@ -5,6 +5,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { IsCampaignMember } from "@open-base/core/marketing/campaign/interface/queries/is-campaign-member"
 import { DeleteLead } from "@open-base/core/marketing/lead/application/delete-lead"
 import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
 
@@ -13,7 +14,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍とリードの変更権限を検査し、読んだ最新の版でリードを全ての版ごと消す。断られた記録か宣伝のメールの同意を持つリードと、別のリードが残した方として指すリードは断り、版を削除と同じバッチで照合して、氏名や番号を入れずに消したことを監査に残す
+// @authorization permission - 在籍とリードの変更権限を検査し、読んだ最新の版でリードを全ての版ごと消す。断られた記録か宣伝のメールの同意を持つリードと、別のリードが残した方として指すリード、キャンペーンの名簿に居るリードは断り、版を削除と同じバッチで照合して、氏名や番号を入れずに消したことを監査に残す
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -23,9 +24,11 @@ export const DELETE = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const leadRepository = new LeadRepository(context)
     const deleteLead = new DeleteLead(context, { leadRepository })
+    const id = c.req.valid("param").lead
     const result = await deleteLead.execute({
-      id: c.req.valid("param").lead,
+      id,
       ...c.req.valid("query"),
+      isReferenced: await new IsCampaignMember(context).execute({ type: "lead", id }),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

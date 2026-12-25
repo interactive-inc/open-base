@@ -4,9 +4,13 @@
 
 ## 未リリース
 
-- 多くの相手にまとめて声を掛ける企画を、キャンペーンとして記録できるようにした（機能キー `campaign`、権限 `campaign:read` と `campaign:write`、危険度は低）。使うには、更新の前にキャンペーンの表を足すmigration（`campaigns`）を当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
+- 多くの相手にまとめて声を掛ける企画と、声を掛ける相手の名簿を、キャンペーンとして記録できるようにした（機能キー `campaign`、権限 `campaign:read` と `campaign:write`、危険度は低）。使うには、更新の前に表を足すmigration（`campaigns`、`campaign_members`）を当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
   - APIは `GET`・`POST /api/marketing/campaigns` と `DELETE /api/marketing/campaigns/:campaign`、MCPは `campaign_records`、`campaign_save`、`campaign_delete`。
   - ほかのキャンペーンを親にして何段でも束ねられる。親をたどると自分に戻る付け替えは、409の `campaign_cycle` で断る。
+  - 名簿には、リードと社外の人物を、識別子を並べるか、リードの一覧と同じ条件を渡して、まとめて足せる。送り直しても増えない。対象外のリードは足さず、手段が電話なら電話を断った相手、メールなら宣伝のメールを断った相手を足さない。後から断られた相手は、一覧の `is_reachable` が `false` になる。
+  - 名簿のAPIは `GET`・`POST /api/marketing/campaigns/members`、`POST /api/marketing/campaigns/members/additions`、`DELETE /api/marketing/campaigns/:campaign/members/:type/:record`、人数は `GET /api/marketing/campaigns/summaries`。MCPは `campaign_member_records`、`campaign_member_add`、`campaign_member_save`、`campaign_member_delete`、`campaign_summary`。
+  - 名簿に居るリードは `lead_referenced`、人物は `person_referenced` で消さない。Coreの `DeleteLead` を直接呼ぶ利用側は、ほかの記録が指しているかを `isReferenced` で渡す。
+- リードの一覧を、識別子を並べて読めるようにした（`GET /api/marketing/leads` の繰り返しの `ids`、MCPの `lead_records` の `ids`）。
 - 互換性のない変更。商談に、担当の従業員（`owner_employee_id`）、担当の部署（`organization_unit_id`）、関わる社外の人物（`stakeholders`）を足した（`.docs/features/commerce/sales-pipeline.md`）。APIは `/api/commerce/opportunities`、MCPは `opportunity_save` と `opportunity_records`。更新の前に、名前が `opportunity_owner_and_stakeholders` で終わるmigrationを、段階のmigrationに続けて当てる。
   - 商談を書くときは、この三つを必ず送る。無ければ `null`、`null`、空の並びにする。省くと400で断る。これまでの商談は、全ての版がこの値で読める。
   - 担当は、決めるときと替えるときだけ、今日在籍する従業員か、今日ある部署かを確かめ、違えば409の `opportunity_owner_unavailable` か `opportunity_organization_unavailable` で断る。退職した従業員や無くなった部署が担当の商談も、ほかの項目を直せる。担当を持つ商談を書くには `COMPANY_TIME_ZONE` の設定が要る。

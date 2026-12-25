@@ -9,6 +9,7 @@ import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 
 const lead = leadOf()
 const command = { id: lead.id, expected_revision: 1 }
+const unreferenced = { ...command, isReferenced: false }
 type Result = Awaited<ReturnType<LeadRepository["delete"]>>
 
 function remove(
@@ -33,7 +34,7 @@ function remove(
 
 test("誤って入れたリードを、読んだ最新の版で全ての版ごと消す", async () => {
   const { deleted, useCase } = remove()
-  expect(await useCase.execute(command)).toEqual({ id: lead.id, deleted_revisions: 1 })
+  expect(await useCase.execute(unreferenced)).toEqual({ id: lead.id, deleted_revisions: 1 })
   expect(deleted).toEqual([command])
 })
 
@@ -47,7 +48,7 @@ test("無いリード、古い版、断られた記録、ほかからの参照�
     [{ isSurvivor: true }, ConflictError, "lead_referenced"],
   ] as const) {
     const { deleted, useCase } = remove(state)
-    const failure = await useCase.execute(command)
+    const failure = await useCase.execute(unreferenced)
     expect(failure).toBeInstanceOf(type)
     expect(failure).toMatchObject({ code })
     expect(deleted).toEqual([])
@@ -57,12 +58,12 @@ test("無いリード、古い版、断られた記録、ほかからの参照�
 test("読んだ後に消えたか版が進んだリードを、保存の失敗から分ける", async () => {
   expect(
     await remove({ result: new NotFoundError("catalog_record_not_found") }).useCase.execute(
-      command,
+      unreferenced,
     ),
   ).toMatchObject({ constructor: NotFoundError, code: "lead_not_found" })
   expect(
     await remove({ result: new ConflictError("catalog_revision_conflict") }).useCase.execute(
-      command,
+      unreferenced,
     ),
   ).toMatchObject({ constructor: ConflictError, code: "lead_revision_conflict" })
 })

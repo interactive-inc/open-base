@@ -10,8 +10,8 @@ type Deps = Readonly<{
 type Props = Readonly<{ id: string; expected_revision: number }>
 
 /**
- * キャンペーンを全ての版ごと消す。下にほかのキャンペーンを置いたものは消さず、先に置き直すまで断る。読んだ最新の版を
- * 前提にする。再送は無いキャンペーンとして返す。
+ * キャンペーンを、名簿と全ての版ごと消す。名簿に居たリードと人物は消さない。下にほかのキャンペーンを置いたものは消さず、
+ * 先に置き直すまで断る。読んだ最新の版を前提にする。再送は無いキャンペーンとして返す。
  */
 export class DeleteCampaign {
   constructor(

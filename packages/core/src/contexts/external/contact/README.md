@@ -18,7 +18,7 @@
 
 ## 電話を断られた記録
 
-電話番号の連絡先だけが、電話を断られた日（`on`）と理由（`note`）を `call_refusal` に持つ。断った人にまた掛けないための記録なので、宣伝のメールの同意と拒否と同じく、消さず、日を前に戻さない。省いた版は `null` として扱い、前の版に記録があれば断る。掛けてよいかを答える操作は持たない。
+電話番号の連絡先だけが、電話を断られた日（`on`）と理由（`note`）を `call_refusal` に持つ。断った人にまた掛けないための記録なので、宣伝のメールの同意と拒否と同じく、消さず、日を前に戻さない。省いた版は `null` として扱い、前の版に記録があれば断る。この番号に掛けてよいかを答える操作は持たない。
 
 ## 一覧の索引
 
@@ -31,6 +31,8 @@
 `interface/queries/is-person-contact` は連絡先がある人物の連絡先であるかを読む。持ち主は最初の版から変えないので、最初の版の持ち主で判断する。問い合わせの相手に人物の連絡先を添えるときに `support/inquiry` が使う。
 
 `interface/queries/is-subject-contact` は連絡先が社外の人物か組織の使える連絡先かを読む。人物は人物の連絡先、組織は組織とその部署の連絡先に限り、所属の連絡先は含めない。指す版が最新で、取り消されておらず、指定の日に有効期間に入ることも確かめる。請求書が送る相手の連絡先を指すときに `accounting/invoice` が使う。
+
+`interface/queries/read-person-refusals` は、渡した人物のうち電話か宣伝のメールを断った人物だけを返す。人物とその所属が持つ連絡先を手段ごとに見て、断られたものがあり、断られていない使えるものが残っていなければ、断ったとみなす。取り消した連絡先が持つ断られた記録も数える。所属は `external/affiliation` の公開の照会で読む。多くの相手をまとめて選ぶときに使い、番号とアドレスは返さない。断った人物をどう扱うかは使う側が決める。`marketing/campaign` の名簿の入口が使う。
 
 ## 閲覧と監査
 
@@ -50,4 +52,4 @@
 
 ## 検証
 
-命令の形と版の遷移は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、記録の無い持ち主、持ち主の固定、冪等な再送、宣伝のメールの記録と電話を断られた記録の保持、値の完全一致、監査は `apps/web/src/routes/external.contacts.d1.test.ts`、索引を使うことは `infrastructure/repositories/contact.repository.d1.test.ts`、版の表の作り直しで行とtriggerが残ることは `apps/web/src/api/http/external/contact-channels-migration.d1.test.ts`、旧い社外担当者の写しは `apps/web/src/api/http/external/external-affiliations-contacts-migration.d1.test.ts` でローカルD1に対して確かめる。
+命令の形と版の遷移は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、記録の無い持ち主、持ち主の固定、冪等な再送、宣伝のメールの記録と電話を断られた記録の保持、値の完全一致、監査は `apps/web/src/routes/external.contacts.d1.test.ts`、索引を使うことは `infrastructure/repositories/contact.repository.d1.test.ts`、断った人物の選び方は `interface/queries/read-person-refusals.d1.test.ts`、版の表の作り直しで行とtriggerが残ることは `apps/web/src/api/http/external/contact-channels-migration.d1.test.ts`、旧い社外担当者の写しは `apps/web/src/api/http/external/external-affiliations-contacts-migration.d1.test.ts` でローカルD1に対して確かめる。

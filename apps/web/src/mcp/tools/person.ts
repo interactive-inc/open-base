@@ -85,7 +85,7 @@ export function registerPersonTools(server: McpServer) {
   )
   server.tool(
     "external_person_delete",
-    "Delete a person outside your company with all versions, including an inactive one, together with their external links. A person still referenced by a note, affiliation, contact, counterparty, inquiry, privacy request or provision, shareholder link, activity, or any version of an opportunity is refused: delete or re-point those first. Registering again with the same key afterwards creates a new person. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a person outside your company with all versions, including an inactive one, together with their external links. A person still referenced by a note, affiliation, contact, counterparty, inquiry, privacy request or provision, shareholder link, activity, campaign member list, or any version of an opportunity is refused: delete or re-point those first. Registering again with the same key afterwards creates a new person. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

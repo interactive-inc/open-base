@@ -708,6 +708,13 @@
       "when": 1700000100000,
       "tag": "0101_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1700000101000,
+      "tag": "0102_campaign_members",
+      "breakpoints": true
     }
   ]
 }

@@ -27,7 +27,7 @@
 
 表、Entity、Repositoryは業務ごとに書く。`lib` に共通の部品は作らない。版の台帳で共通なのは表の形と版を足す手順で、この形で共通に残るのは番号を比べる一文だけになる。それは `batchGuard` で書ける。
 
-`commerce/activity` がこの形を使う。
+`commerce/activity` と、`marketing/campaign` の名簿がこの形を使う。
 
 ## 検討した案
 

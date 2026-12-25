@@ -31,10 +31,22 @@ const lead = {
 export const leadCases: ToolCase[] = [
   {
     tool: "lead_records",
-    args: { unassigned: true, region: "Tokyo", min_employee_count: 100, after: lead.id },
+    args: {
+      ids: [lead.id],
+      unassigned: true,
+      region: "Tokyo",
+      min_employee_count: 100,
+      after: lead.id,
+    },
     method: "GET",
     path: "/marketing/leads",
-    query: { unassigned: "true", region: "Tokyo", min_employee_count: "100", after: lead.id },
+    query: {
+      ids: lead.id,
+      unassigned: "true",
+      region: "Tokyo",
+      min_employee_count: "100",
+      after: lead.id,
+    },
   },
   {
     tool: "lead_save",

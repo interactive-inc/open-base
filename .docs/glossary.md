@@ -334,6 +334,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 多くの相手にまとめて声を掛ける企画の一件。電話、メール、催しなどの手段を一つ持ち、ほかのキャンペーンを親にして束ねられる。`marketing/campaign`。[[features/marketing/campaigns|キャンペーン]]
 
+## 名簿 - CampaignMemberEntity
+
+一つのキャンペーンで声を掛ける相手の並び。一人ごとに、リードか社外の人物を指し、進み具合、反応のあった日、担当を持つ。氏名と連絡先は持たない。`marketing/campaign`。[[features/marketing/campaigns|キャンペーン]]
+
 ## 商談 - Opportunity
 
 引き合いから受注または失注までの一件の営業。任意の担当の従業員と部署、関わる社外の人物（関係者、`stakeholders`）を持つ。[[features/commerce/sales-pipeline|商談]]

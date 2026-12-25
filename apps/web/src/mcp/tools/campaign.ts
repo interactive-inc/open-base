@@ -1,6 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { campaignInputSchema } from "@/api/http/marketing/campaign-input"
+import { campaignMemberAdditionSchema } from "@/api/http/marketing/campaign-member-addition"
+import { campaignMemberInputSchema } from "@/api/http/marketing/campaign-member-input"
 import { apiRequest } from "@/mcp/lib/api-request"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
@@ -8,7 +10,12 @@ import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 
 const root = "/marketing/campaigns"
 
-/** キャンペーン。電話、メール、催しなどの声掛けの企画。相手へ連絡することはしない。 */
+const member = {
+  type: z.enum(["lead", "person"]),
+  id: z.uuid().lowercase(),
+}
+
+/** キャンペーン。電話、メール、催しなどの声掛けの企画と、声を掛ける相手の名簿。相手へ連絡することはしない。 */
 export function registerCampaignTools(server: McpServer) {
   server.tool(
     "campaign_records",
@@ -41,7 +48,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_delete",
-    "Delete a campaign with all its versions. One that has campaigns under it is refused: move them first. To keep one that did not take place, save it as cancelled instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    "Delete a campaign with its member list and all its versions; the leads and people on the list are kept. One that has campaigns under it is refused: move them first. To keep one that did not take place, save it as cancelled instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
@@ -50,6 +57,83 @@ export function registerCampaignTools(server: McpServer) {
           method: "DELETE",
           query: { expected_revision },
         }),
+      ),
+  )
+  server.tool(
+    "campaign_summary",
+    "Count the members of up to 100 campaigns: total, pending, working, done and responded. Each campaign includes the members of every campaign under it, at any depth; someone listed in two of them counts twice.",
+    { campaign_ids: z.array(z.uuid().lowercase()).min(1).max(100) },
+    toolAnnotations.readOnly,
+    async ({ campaign_ids }) => {
+      const search = new URLSearchParams(campaign_ids.map((id) => ["campaign_id", id]))
+      return jsonResult(await apiRequest(`${root}/summaries?${search.toString()}`))
+    },
+  )
+  server.tool(
+    "campaign_member_records",
+    "List the members of one campaign, or the campaigns one lead or person is a member of. Only types and IDs are returned: read names and numbers with lead_records (ids) or external_person_records. Never contact a member whose is_reachable is false: they are excluded, or refused this campaign's means of contact, possibly after they were added. Pass status pending to find whom to approach next.",
+    {
+      campaign_id: z.uuid().lowercase().optional(),
+      member: z.strictObject(member).optional(),
+      status: z.enum(["pending", "working", "done"]).optional(),
+      assignee_employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
+      offset: z.number().int().min(0).max(100000).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    toolAnnotations.readOnly,
+    async ({ member: listed, ...query }) =>
+      jsonResult(
+        await apiRequest(`${root}/members`, {
+          query: { ...query, member: listed && `${listed.type}:${listed.id}` },
+        }),
+      ),
+  )
+  server.tool(
+    "campaign_member_add",
+    "Add leads or people to a campaign, any number at once, only with explicit user intent. It does not contact anyone. Send either members (types and IDs) or leads (conditions as in lead_records; every matching lead is added, and all leads when no condition is given, so check the matches with lead_records first). Excluded leads are skipped, and so are those who refused calls for a call campaign or marketing email for an email campaign; the response only counts them. People already listed are left as they are, so sending the same request again adds nobody. New members start as pending with the given assignee. Returns added, already_members and skipped.",
+    { idempotency_key: z.uuid().lowercase(), addition: campaignMemberAdditionSchema },
+    { ...toolAnnotations.write, idempotentHint: true },
+    async ({ idempotency_key, addition }) =>
+      jsonResult(
+        await apiRequest(`${root}/members/additions`, {
+          method: "POST",
+          json: addition,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "campaign_member_save",
+    "Change one member of a campaign only with explicit user intent. A change replaces every field and the previous content is not kept, so read the member first and send all fields back with your change; after a 409 read again. status: pending (not approached yet), working (someone is on it now), done. responded_on is the day they responded, or null. Setting working before you call tells others not to call the same member: when two people do so at once, one of them gets a 409. Record the call itself with activity_save. Retry with the same body and key.",
+    { idempotency_key: z.uuid().lowercase(), record: campaignMemberInputSchema },
+    { ...toolAnnotations.destructive, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest(`${root}/members`, {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "campaign_member_delete",
+    "Take one member off a campaign. The lead or person is kept. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    {
+      campaign_id: z.uuid().lowercase(),
+      ...member,
+      expected_revision: z.number().int().positive().max(2147483647),
+    },
+    toolAnnotations.destructive,
+    async ({ campaign_id, type, id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(
+          `${root}/${segment(campaign_id)}/members/${segment(type)}/${segment(id)}`,
+          { method: "DELETE", query: { expected_revision } },
+        ),
       ),
   )
 }
