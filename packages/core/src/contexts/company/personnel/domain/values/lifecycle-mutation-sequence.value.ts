@@ -69,7 +69,7 @@ export class LifecycleMutationSequenceValue {
 
   /**
    * 訂正では競合する新旧期間を一つのoperation内で差し替える。DBの各statementでも不変条件を保てるよう、無効化、
-   * 既存期間更新、新規期間の順にする。退職時は配属・責務を先に閉じてから雇用を閉じ、採用時は雇用を先に開く。
+   * 既存期間更新、新規期間の順にする。無効にした期間の復元は、訂正の訂正で起き、新規期間と同じく最後にする。退職時は配属・責務を先に閉じてから雇用を閉じ、採用時は雇用を先に開く。
    */
   private static compare(left: LifecycleVersionMutation, right: LifecycleVersionMutation): number {
     return (
@@ -99,6 +99,6 @@ export class LifecycleMutationSequenceValue {
       return 0
     }
 
-    return mutation.before === null ? 2 : 1
+    return mutation.before === null || mutation.before.isVoid ? 2 : 1
   }
 }

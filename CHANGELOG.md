@@ -20,6 +20,7 @@
 - 会社の台帳へ書く人の権限を、保存するのと同じバッチでもう一度確かめるようにした。これまでは人事発令だけだった。受け付けた後に権限が変わった人の変更は、何も残さずに403で断る。
   - 人事発令を確定する途中で権限が変わったときの符号は、`forbidden` から `company_access_denied` に変わる。HTTPの状態は403のまま。
   - 人事変更の申請を最後に承認した人の権限が、発令を保存する前に変わったときは、承認だけが残る。もう一度承認すると、発令を確定する。
+- 訂正した人事発令をもう一度訂正すると、期間のIDの並びによって、正しい内容でも503で断ることがあったのを直した。
 - 人事発令に、発令した人が指定した内容を残すようにした。更新の前に `0083_personnel_action_input.sql` を当てる。`company_personnel_actions` に列の `input` を足すだけで、行は変わらない。前の発令の値は空のままになる。
 - 互換性のない変更。Core の会社の保存（会社の記録、プロフィール、組織単位、従業員の登録、人事発令、人事変更の申請）には、書く主体が要る（`.docs/decisions/024-save-company-changes-with-actor-and-audit.md`）。`withRevisionAccess` で渡していない実行環境からは保存できない。
   - `ApplyDirectPersonnelAction` を、確かめる `PrepareDirectPersonnelAction` と、確定する `ApplyDirectPersonnelAction` に分けた。確定する方は、確かめた結果（`confirmed`）だけを受け取る。`authorizationAssertions` と、同じ冪等キーの発令が先に確定したときの読み直しをなくした。
