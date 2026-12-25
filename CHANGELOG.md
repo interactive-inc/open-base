@@ -12,7 +12,7 @@
 - 会社の記録のIDを、UUIDに限らず、空白を含まない1から128文字（従業員、雇用、組織単位）か1から255文字（ほかの記録）にした。ほかの台帳から移すときに、元のIDを保てる。更新の前に `0082_company_open_identifiers.sql` を当てる。会社の表を9つ作り直す。行、索引、triggerは変わらず、写せない行があれば全体が止まって元のまま残る。
   - 会社の台帳、人事発令、申請、監査、通知は、UUIDでないIDの従業員も扱う。休暇、出退勤、施設予約、告知の確認など、ほかの業務には、従業員のIDを小文字のUUIDでしか扱えないものが残る。これらを使う従業員には、これまでどおりUUIDを使う。
 - 雇用形態に、契約（`CONTRACT`）と業務委託（`CONTRACTOR`）を足した。登録、台帳、人事発令、初期化のAPIとMCP、CLIに効く。応答の値も増えるので、二つだけを想定して読む利用側は直す。
-- 人物が外部のサービスで使うアカウントを、会社の台帳に記録できるようにした（`/api/company/person-external-accounts`、MCPの `company_person_external_accounts_list` と `company_person_external_accounts_save`）。提供元、場所、識別子の組は、有効なものの中で一つに限り、重なれば422の `external_account_in_use` で断る。`GET /api/company/changes` と `GET /api/company/capabilities` に、種類 `person-external-account` が増える。
+- 人物が外部のサービスで使うアカウントを、会社の台帳に記録できるようにした（`/api/company/person-external-accounts`、MCPの `company_person_external_accounts_list` と `company_person_external_accounts_save`）。提供元、場所、識別子の組は、取り消していないものの中で一つに限り、重なれば422の `external_account_in_use` で断る。`GET /api/company/changes` と `GET /api/company/capabilities` に、種類 `person-external-account` が増える。
 - 会社の記録の変更の再送を、理由、記録、訂正、根拠だけで見分けるようにした。会社の版を読み直して送り直した同じ変更にも、最初の結果を返す。これまでは `company_command_conflict` の409になった。人事発令の再送は、対象、内容、読んだ三つの版（会社、従業員、組織）が同じときに見分ける。
   - 更新の前に確定した変更と発令は、前の決まりの値を残している。更新の後に同じ冪等キーで送り直すと、最初の結果の代わりに409を返す。結果は、台帳か発令の一覧で確かめる。承認を待つ人事変更の申請には効かず、続けて実行できる。
 - 会社の記録の訂正に根拠を求める決まりを、Coreから入口へ移した。会社プロフィール、役員等の任期、組織の変更のAPIで、根拠の無い訂正は、これまでの422の代わりに400で断る。Coreを直接使う利用側は、根拠を求めるかを自分の入口で決める。
