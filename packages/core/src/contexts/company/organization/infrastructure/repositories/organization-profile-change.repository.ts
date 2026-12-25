@@ -128,7 +128,7 @@ export class OrganizationProfileChangeRepository {
     const journal = await journals.prepare(change)
 
     if (journal instanceof Error) {
-      return this.unavailable(journal)
+      return journal instanceof CompanyConflictError ? this.conflict() : this.unavailable(journal)
     }
 
     const organizationRevision = command.version.organizationRevision + 1

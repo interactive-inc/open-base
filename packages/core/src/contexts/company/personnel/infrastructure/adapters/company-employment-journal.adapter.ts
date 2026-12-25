@@ -6,6 +6,7 @@ import { PublishedInitialWorkforce } from "@open-base/core/company/workforce/int
 import { CompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/company-account-resource-projection"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { CompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/queries/company-employment-resource-history"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyEmploymentJournalChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-journal-change.value"
 import {
@@ -18,6 +19,7 @@ import {
 import { z } from "zod"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { PersonnelWriteFailureAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-write-failure.adapter"
 import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
 
 const bindingRow = z.object({
@@ -29,6 +31,8 @@ type PreparedCompanyEmploymentJournal = Readonly<{
   statements: ReadonlyArray<D1PreparedStatement>
   bindings: ReadonlyArray<D1PreparedStatement>
   resources: ReadonlyArray<ResourceRevisionValue>
+  /** 同じバッチで先に書く公開変更。新しい従業員の最初の記録だけが入る。 */
+  earlier: ReadonlyArray<CompanyChangeValue>
   organizationRevision: number
   /**
    * 新しい従業員の公開 resource と、人と従業員の投影。発令の行は従業員を参照するので、
@@ -138,9 +142,7 @@ export class CompanyEmploymentJournalAdapter {
           })
 
           if (published instanceof Error) {
-            return new CompanyUnexpectedError("公開Companyの初期記録を準備できません", {
-              cause: published,
-            })
+            return new PersonnelWriteFailureAdapter(this.c).refusal(published)
           }
 
           const accounts = new CompanyAccountResourceProjection(this.c).prepare(published.change)
@@ -157,6 +159,7 @@ export class CompanyEmploymentJournalAdapter {
             statements: published.commitStatements,
             bindings: [],
             resources: [],
+            earlier: [published.change],
             organizationRevision: published.organizationRevision,
           }
         }
@@ -321,6 +324,7 @@ export class CompanyEmploymentJournalAdapter {
         statements,
         bindings,
         resources,
+        earlier: [],
         organizationRevision: revision.data.revision,
       }
     } catch (cause) {

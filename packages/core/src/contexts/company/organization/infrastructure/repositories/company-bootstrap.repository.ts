@@ -2,7 +2,6 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationReceiptsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-receipts.adapter"
 import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { profileChanges } from "@open-base/core/database/statements/company/profile"
-import { PublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/published-initial-workforce"
 import type { CompanyBootstrapEntity } from "@open-base/core/company/organization/domain/entities/company-bootstrap.entity"
 import {
   CompanyConflictError,
@@ -12,7 +11,6 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { InitialCompanyResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/initial-company-resource-journal.adapter"
 import { CompanyBootstrapRootSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-bootstrap-root-snapshot.adapter"
-import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
@@ -140,19 +138,19 @@ export class CompanyBootstrapRepository {
     const employeeId = this.c.var.uuid()
     const employmentId = this.c.var.uuid()
     const assignmentPeriodId = CompanyIdValue.derive("bootstrap-assignment", employeeId)
+    const actionId = CompanyIdValue.derive("bootstrap-employee", employeeId)
 
     const companyResources = await new InitialCompanyResourceJournalAdapter(this.c).prepare(
       command,
       snapshot,
       fingerprint,
-      { employeeId, employmentId, assignmentPeriodId },
+      { employeeId, employmentId, assignmentPeriodId, actionId },
     )
 
     if (companyResources instanceof Error) {
       return companyResources
     }
 
-    const actionId = CompanyIdValue.derive("bootstrap-employee", employeeId)
     const organizationActionId = CompanyIdValue.derive("bootstrap-organization", employeeId)
     const actionRecordedAt = Math.floor(command.recordedAt / 1_000)
 
@@ -179,31 +177,6 @@ export class CompanyBootstrapRepository {
     const summaryJson = summary.toString()
     const changeCount = 3 + command.initialResponsibilities.length
 
-    // 最初の従業員と雇用は公開 resource を正本として作り、表と期間はその投影として書く。
-    const initialWorkforce = await new PublishedInitialWorkforce(this.c).prepare({
-      employeeId,
-      employmentId,
-      officialName: command.employeeName,
-      employeeCode: command.employeeCode,
-      email: null,
-      phone: null,
-      employmentType: command.employmentType,
-      status: "active",
-      effectiveOn: CalendarDateValue.restore(command.effectiveOn),
-      commandId: `initial-workforce:${actionId}`,
-      actorAccountId: command.accountId,
-      reason: command.reason,
-      recordedAt: command.recordedAt,
-      expectedOrganizationRevision: 1,
-      actionId,
-      businessDate: command.observedOn,
-      lifecycleRevision: 0,
-    })
-
-    if (initialWorkforce instanceof Error) {
-      return initialWorkforce
-    }
-
     const statements: D1PreparedStatement[] = [
       snapshots.prepareGuard(snapshot),
       toD1Statement(
@@ -218,11 +191,7 @@ export class CompanyBootstrapRepository {
         THEN 1 ELSE json_extract('', '$') END`,
       ),
       ...companyResources.beginning,
-      ...initialWorkforce.identityStatements,
-      toD1Statement(
-        this.c.env.DB,
-        profileChanges.linkBootstrapEmployee({ accountId: command.accountId, employeeId }),
-      ),
+      ...companyResources.workforce.identityStatements,
       toD1Statement(
         this.c.env.DB,
         profileChanges.registerBootstrapProfile({
@@ -247,8 +216,8 @@ export class CompanyBootstrapRepository {
         this.c.env.DB,
         lifecycleChanges.initializeBootstrapRevision({ employeeId, updatedAt: actionRecordedAt }),
       ),
-      ...initialWorkforce.employmentStatements,
-      ...initialWorkforce.commitStatements,
+      ...companyResources.workforce.employmentStatements,
+      ...companyResources.workforce.commitStatements,
       toD1Statement(
         db,
         sql`INSERT INTO ${organizationChangeOperations}

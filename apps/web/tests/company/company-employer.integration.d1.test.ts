@@ -1,5 +1,3 @@
-import { createContext } from "@open-base/core/lib/database/create-context"
-import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -365,49 +363,4 @@ test("変更履歴の保存失敗で法人・雇用・会社版を全取消し�
   expect(
     Number((await f.write([f.employment, f.legalEntity], revision, "employer:retry")).status),
   ).toBe(201)
-})
-
-test("Applicationを迂回した法人短縮もDBの最終確定で拒否し、全履歴と会社版を戻す", async () => {
-  const f = await createCompanyEmployerTestContext()
-  expect(
-    Number(
-      (await f.write([f.legalEntity, f.employment], await f.companyRevision(), "employer:initial"))
-        .status,
-    ),
-  ).toBe(201)
-  const before = await f.persisted()
-  const change = CompanyChangeValue.create({
-    commandId: "employer:direct-invalid",
-    actorAccountId: f.creator.accountId,
-    expectedRevision: await f.companyRevision(),
-    reason: "Shorten employer period",
-    recordedAt: Date.parse("2030-06-01T00:00:00Z"),
-    resources: [
-      {
-        ...f.legalEntity,
-        revision: 2,
-        effectiveFrom: CalendarDateValue.restore(f.legalEntity.effectiveFrom),
-        effectiveTo: CalendarDateValue.restore("2030-07-01"),
-      },
-    ],
-  })
-  if (change instanceof Error) {
-    throw change
-  }
-  const prepared = await new CompanyResourceJournal(createContext(f.database)).prepare(change)
-  if (prepared instanceof Error) {
-    throw prepared
-  }
-  const applied = await f.database
-    .batch([...prepared.statements, prepared.commit])
-    .catch((cause: unknown) => cause)
-  expect(applied).toBeInstanceOf(Error)
-  if (!(applied instanceof Error)) {
-    throw new Error("Uncovered employment was committed")
-  }
-  expect(applied.message).toContain("company_employment_employer_reference_invalid")
-  expect(await f.persisted()).toEqual(before)
-  expect((await f.readEmployer("2030-08-01"))[0]?.attributes.employerLegalEntityId).toBe(
-    f.legalEntity.id,
-  )
 })

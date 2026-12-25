@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest"
 import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/organization/domain/values/company-personnel-reporting-change.value"
 import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
+import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
@@ -46,11 +46,16 @@ function periods(
   history: ReadonlyArray<ResourceRevisionValue>,
   corrections: ReadonlyArray<CompanyResourceCorrection> = [],
 ) {
-  const value = CompanyReportingRelationTimelineValue.create({ history, corrections })
-  if (value instanceof Error) {
-    throw value
-  }
-  return value.readPeriods()
+  return CompanyResourceEffectivePeriodsValue.create({
+    versions: history,
+    corrections,
+  }).periods.map((period) => ({
+    employeeId: period.version.readText("employeeId"),
+    managerEmployeeId: period.version.readText("managerEmployeeId"),
+    organizationUnitId: period.version.readText("organizationUnitId"),
+    startsOn: period.startsOn,
+    endsOn: period.endsOn,
+  }))
 }
 
 describe("CompanyPersonnelReportingChangeValue", () => {

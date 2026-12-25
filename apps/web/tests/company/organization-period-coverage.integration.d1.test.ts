@@ -54,7 +54,6 @@ async function fixture() {
       revision: number
       startsOn?: string
       endsOn?: string | null
-      isVoid?: boolean
       unitId?: string
       parentId?: string
       kind?: string
@@ -63,7 +62,7 @@ async function fixture() {
   ) =>
     f.database
       .prepare(
-        "INSERT INTO company_organization_unit_period_versions (period_id, revision, organization_unit_id, code, official_name, kind, parent_organization_unit_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0)",
+        "INSERT INTO company_organization_unit_period_versions (period_id, revision, organization_unit_id, code, official_name, kind, parent_organization_unit_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10, 0)",
       )
       .bind(
         input.periodId ?? root.periodId,
@@ -75,7 +74,6 @@ async function fixture() {
         input.parentId ?? null,
         input.startsOn ?? root.startsOn,
         input.endsOn ?? null,
-        input.isVoid ? 1 : 0,
         id,
       )
   const assignment = (
@@ -150,23 +148,7 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
       } else {
         expect(written).not.toBeInstanceOf(Error)
         await f.operation((id) => [f.responsibility(id)])
-        const recorded = await f.state()
-        expect(recorded).toMatchObject({ assignments: 1, responsibilities: 1 })
-        const cancelled = await f
-          .operation((id) => [
-            f.unit(id, {
-              periodId: "root:next",
-              revision: 2,
-              startsOn: "2026-08-01",
-              isVoid: true,
-            }),
-          ])
-          .catch((cause: unknown) => cause)
-        if (!(cancelled instanceof Error)) {
-          throw new Error("unit cancellation orphaned an assignment")
-        }
-        expect(cancelled.message).toContain("orphan assignment")
-        expect(await f.state()).toEqual(recorded)
+        expect(await f.state()).toMatchObject({ assignments: 1, responsibilities: 1 })
       }
     },
   )
@@ -200,72 +182,49 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
         expect(await f.state()).toEqual(before)
       } else {
         expect(written).not.toBeInstanceOf(Error)
-        const recorded = await f.state()
-        const gapAfterCorrection = await f
-          .operation((id) => [
-            f.assignment(id, { periodId: "assignment:next", revision: 2, startsOn: "2026-08-02" }),
-          ])
-          .catch((cause: unknown) => cause)
-        if (!(gapAfterCorrection instanceof Error)) {
-          throw new Error("assignment correction orphaned a responsibility")
-        }
-        expect(gapAfterCorrection.message).toContain("orphan responsibility")
-        expect(await f.state()).toEqual(recorded)
       }
     },
   )
 
-  test.each([false, true])("親組織の連続期間をDomainとDBで検査する: gap=%s", async (gap) => {
+  test("親組織の連続期間をDomainで検査する", async () => {
     const f = await fixture()
-    await f.splitRoot(gap)
-    const before = await f.state()
-    const written = await f
-      .operation(
-        (id) => [
-          f.database.prepare(
-            "INSERT INTO company_organization_units (id, created_at) VALUES ('0190005f-0000-7000-8000-2924942897cc', 0)",
-          ),
-          f.unit(id, {
-            periodId: "period:child",
-            revision: 1,
-            startsOn: "2020-01-01",
-            unitId: "0190005f-0000-7000-8000-2924942897cc",
-            code: "CHILD",
-            kind: "DEPARTMENT",
-            parentId: f.root.unitId,
-          }),
-        ],
-        1,
-      )
-      .catch((cause: unknown) => cause)
-    if (gap) {
-      if (!(written instanceof Error)) {
-        throw new Error("child crossed a parent gap")
-      }
-      expect(written.message).toContain("orphan organization unit")
-      expect(await f.state()).toEqual(before)
-    } else {
-      expect(written).not.toBeInstanceOf(Error)
-      const read = await new ReadOrganizationUnits(createContext(f.database)).readSnapshot(
-        CalendarDateValue.restore("2026-09-07"),
-      )
-      if (!read.ok) {
-        throw new Error("organization snapshot missing")
-      }
-      expect(OrganizationStructureValue.restore(read.snapshot)).toBeInstanceOf(
-        OrganizationStructureValue,
-      )
-      expect(
-        OrganizationStructureValue.restore({
-          ...read.snapshot,
-          units: read.snapshot.units.map((unit) =>
-            unit.periodId === "root:next"
-              ? { ...unit, startsOn: CalendarDateValue.restore("2026-08-02") }
-              : unit,
-          ),
+    await f.splitRoot(false)
+    await f.operation(
+      (id) => [
+        f.database.prepare(
+          "INSERT INTO company_organization_units (id, created_at) VALUES ('0190005f-0000-7000-8000-2924942897cc', 0)",
+        ),
+        f.unit(id, {
+          periodId: "period:child",
+          revision: 1,
+          startsOn: "2020-01-01",
+          unitId: "0190005f-0000-7000-8000-2924942897cc",
+          code: "CHILD",
+          kind: "DEPARTMENT",
+          parentId: f.root.unitId,
         }),
-      ).toMatchObject({ code: "parent_not_active" })
+      ],
+      1,
+    )
+    const read = await new ReadOrganizationUnits(createContext(f.database)).readSnapshot(
+      CalendarDateValue.restore("2026-09-07"),
+    )
+    if (!read.ok) {
+      throw new Error("organization snapshot missing")
     }
+    expect(OrganizationStructureValue.restore(read.snapshot)).toBeInstanceOf(
+      OrganizationStructureValue,
+    )
+    expect(
+      OrganizationStructureValue.restore({
+        ...read.snapshot,
+        units: read.snapshot.units.map((unit) =>
+          unit.periodId === "root:next"
+            ? { ...unit, startsOn: CalendarDateValue.restore("2026-08-02") }
+            : unit,
+        ),
+      }),
+    ).toMatchObject({ code: "parent_not_active" })
   })
 
   test("他人の所属で責務の空白を埋めない", async () => {

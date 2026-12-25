@@ -1,6 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
+import { CompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/company-account-resource-projection"
 import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
+import { PublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/published-initial-workforce"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
@@ -27,7 +29,13 @@ export class InitialCompanyResourceJournalAdapter {
     command: CompanyBootstrapEntity,
     snapshot: CompanyBootstrapRootSnapshotValue,
     fingerprint: string,
-    workforce: Readonly<{ employeeId: string; employmentId: string; assignmentPeriodId: string }>,
+    workforce: Readonly<{
+      employeeId: string
+      employmentId: string
+      assignmentPeriodId: string
+      /** 呼び出し側が書く、最初の状態の発令。 */
+      actionId: string
+    }>,
   ) {
     const source = snapshot.value
     const root = source.periods[0]
@@ -212,10 +220,42 @@ export class InitialCompanyResourceJournalAdapter {
       return beginning
     }
 
-    const completion = await journal.prepare(final)
+    // 最初の従業員と雇用は公開 resource を正本として作り、表と期間はその投影として書く。
+    const initialWorkforce = await new PublishedInitialWorkforce(this.c).prepare({
+      employeeId: workforce.employeeId,
+      employmentId: workforce.employmentId,
+      officialName: command.employeeName,
+      employeeCode: command.employeeCode,
+      email: null,
+      phone: null,
+      employmentType: command.employmentType,
+      status: "active",
+      effectiveOn: CalendarDateValue.restore(command.effectiveOn),
+      commandId: `initial-workforce:${workforce.actionId}`,
+      actorAccountId: command.accountId,
+      reason: command.reason,
+      recordedAt: command.recordedAt,
+      expectedOrganizationRevision: 1,
+      actionId: workforce.actionId,
+      businessDate: command.observedOn,
+      lifecycleRevision: 0,
+      earlier: [initial],
+    })
+
+    if (initialWorkforce instanceof Error) {
+      return initialWorkforce
+    }
+
+    const completion = await journal.prepare(final, [initial, initialWorkforce.change])
 
     if (completion instanceof Error) {
       return completion
+    }
+
+    const accounts = new CompanyAccountResourceProjection(this.c).prepare(final)
+
+    if (accounts instanceof Error) {
+      return accounts
     }
 
     return {
@@ -230,8 +270,10 @@ export class InitialCompanyResourceJournalAdapter {
         ),
         beginning.commit,
       ],
+      workforce: initialWorkforce,
       completion: [
         ...completion.statements,
+        ...accounts,
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO company_assignment_resource_bindings

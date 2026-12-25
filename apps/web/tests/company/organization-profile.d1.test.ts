@@ -1,3 +1,4 @@
+import { interceptWriteBatch } from "@tests/system/intercept-write-batch.test-support"
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -371,8 +372,7 @@ describe("会社プロフィールの正本と表示の接続", () => {
       .spyOn(D1OrganizationProfileAdapter.prototype, "prepareGuard")
       .mockImplementationOnce((profile) => {
         const guard = prepare(profile)
-        const batch = f.database.batch.bind(f.database)
-        vi.spyOn(f.database, "batch").mockImplementationOnce(async (statements) => {
+        interceptWriteBatch(f.database, async (statements, batch) => {
           await execSql(
             f.database,
             `UPDATE company_organizations SET representative_name = 'Changed Representative' WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
@@ -458,13 +458,10 @@ describe("会社プロフィールの正本と表示の接続", () => {
     ).toBe(201)
     const input = await f.input()
     expect(Number((await f.write(input, "profile:public-key")).status)).toBe(409)
-    const batch = f.database.batch.bind(f.database)
-    const interception = vi
-      .spyOn(f.database, "batch")
-      .mockImplementationOnce(async (statements) => {
-        await batch(statements)
-        throw new Error("Response lost after commit")
-      })
+    const interception = interceptWriteBatch(f.database, async (statements, batch) => {
+      await batch(statements)
+      throw new Error("Response lost after commit")
+    })
     try {
       const response = await f.write(input, "profile:lost-response")
       expect(Number(response.status)).toBe(200)
@@ -483,27 +480,24 @@ describe("会社プロフィールの正本と表示の接続", () => {
     if (first === undefined) {
       throw new Error("profile missing")
     }
-    const batch = f.database.batch.bind(f.database)
-    const interception = vi
-      .spyOn(f.database, "batch")
-      .mockImplementationOnce(async (statements) => {
-        expect(
-          Number(
-            (
-              await f.publicWrite(
-                {
-                  ...first,
-                  revision: 2,
-                  attributes: { ...first.attributes, displayName: "Concurrent Company" },
-                },
-                1,
-                "profile:concurrent-public",
-              )
-            ).status,
-          ),
-        ).toBe(201)
-        return batch(statements)
-      })
+    const interception = interceptWriteBatch(f.database, async (statements, batch) => {
+      expect(
+        Number(
+          (
+            await f.publicWrite(
+              {
+                ...first,
+                revision: 2,
+                attributes: { ...first.attributes, displayName: "Concurrent Company" },
+              },
+              1,
+              "profile:concurrent-public",
+            )
+          ).status,
+        ),
+      ).toBe(201)
+      return batch(statements)
+    })
     try {
       expect(Number((await f.write(input, "profile:stale")).status)).toBe(409)
     } finally {

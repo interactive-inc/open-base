@@ -1,3 +1,4 @@
+import { interceptWriteBatch } from "@tests/system/intercept-write-batch.test-support"
 import { setCompanyExecution } from "@tests/company/company-execution.test-support"
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -450,15 +451,12 @@ describe("employee profile writes share the public Person history", () => {
     if (competing instanceof Error) {
       throw competing
     }
-    const batch = context.database.batch.bind(context.database)
-    const interception = vi
-      .spyOn(context.database, "batch")
-      .mockImplementationOnce(async (statements) => {
-        expect(
-          await new RevisionFixture({ database: context.database }).write(competing),
-        ).toMatchObject({ kind: "applied" })
-        return batch(statements)
-      })
+    const interception = interceptWriteBatch(context.database, async (statements, batch) => {
+      expect(
+        await new RevisionFixture({ database: context.database }).write(competing),
+      ).toMatchObject({ kind: "applied" })
+      return batch(statements)
+    })
     try {
       expect((await context.write({ phone: null, profile })).status).toBe(409)
       expect(await context.rows()).toEqual({

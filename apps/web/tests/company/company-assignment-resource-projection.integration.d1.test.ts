@@ -314,11 +314,6 @@ describe("公開Assignmentと業務の所属期間", () => {
         .first<number>("total"),
     ).toBe(1)
     expect(await f.companyRevision()).toBe(companyRevision + 1)
-    expect(
-      await f.database
-        .prepare("SELECT count(*) AS total FROM company_reporting_employment_violations")
-        .first<number>("total"),
-    ).toBe(0)
   })
 
   test("上長の退職準備中の部下側変更は競合にし、更新した版で再試行する", async () => {
@@ -2106,41 +2101,5 @@ describe("公開Assignmentと業務の所属期間", () => {
     const after = await f.persisted()
     expect(Number((await f.write()).status)).toBe(200)
     expect(await f.persisted()).toEqual(after)
-  })
-
-  test("期間台帳だけを更新する操作は公開所属を置き去りにできない", async () => {
-    const f = await createCompanyAssignmentResourceTestContext()
-    expect(Number((await f.write()).status)).toBe(201)
-    const before = await f.persisted()
-    const failure = await f.database
-      .batch([
-        f.database
-          .prepare(`INSERT INTO company_organization_change_operations
-        (id, expected_revision, change_count, applied_count, resulting_revision, status, recorded_at, actor_account_id, reason)
-        SELECT '6d2e8f41-7a3b-4c9d-8e15-3f0a9b7c2d64', revision, 1, 0, revision + 1, 'PENDING', 0, ?1, 'Unmirrored assignment change'
-        FROM company_organization_lifecycle_states WHERE id = 1`)
-          .bind(f.creator.accountId),
-        f.database.prepare(`INSERT INTO company_organization_assignment_period_versions
-        (period_id, revision, employment_id, employee_id, organization_unit_id, assignment_type, position_title,
-         manager_employee_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        SELECT period_id, revision + 1, employment_id, employee_id, organization_unit_id, assignment_type, 'Unmirrored',
-          manager_employee_id, starts_on, ends_on, is_void, '6d2e8f41-7a3b-4c9d-8e15-3f0a9b7c2d64', 0
-        FROM company_organization_assignment_period_versions WHERE revision = 1`),
-        f.database.prepare(
-          "UPDATE company_organization_change_operations SET status = 'COMPLETED' WHERE id = '6d2e8f41-7a3b-4c9d-8e15-3f0a9b7c2d64'",
-        ),
-      ])
-      .then(
-        () => null,
-        (cause: unknown) => cause,
-      )
-    expect(failure).toBeInstanceOf(Error)
-    expect(failure).toMatchObject({
-      message: expect.stringContaining("organization assignment source is stale"),
-    })
-    expect(await f.persisted()).toEqual(before)
-    expect(await f.read("2030-06-01")).toMatchObject({
-      primaryAssignment: { positionTitle: "Coordinator" },
-    })
   })
 })

@@ -12,7 +12,6 @@ import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { CompanyEmploymentDependentChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-dependent-change.value"
-import { CompanyTenureTimelineValue } from "@open-base/core/company/organization/domain/values/company-tenure-timeline.value"
 import { CompanyEmploymentJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-employment-journal.adapter"
 import { CompanyAssignmentJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-assignment-journal.adapter"
 import { CompanyPersonnelReportingJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-personnel-reporting-journal.adapter"
@@ -23,6 +22,7 @@ import {
   CompanyUnexpectedError,
   CompanyUnavailableError,
 } from "@open-base/core/company/kernel/domain/errors"
+import { PersonnelWriteFailureAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-write-failure.adapter"
 import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/values/org-responsibility-period.value"
 import { WorkforceResponsibilityTypeValue } from "@open-base/core/company/workforce/domain/values/workforce-responsibility-type.value"
 import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
@@ -139,12 +139,10 @@ export class CompanyPersonnelResourceJournalAdapter {
           })
         }
 
-        const journal = await new CompanyResourceJournal(this.c).prepare(change)
+        const journal = await new CompanyResourceJournal(this.c).prepare(change, employment.earlier)
 
         if (journal instanceof Error) {
-          return new CompanyUnexpectedError("人事発令の公開履歴を準備できません", {
-            cause: journal,
-          })
+          return new PersonnelWriteFailureAdapter(this.c).refusal(journal)
         }
 
         // 雇用と在籍状態の期間、雇用の表は、公開した雇用から投影する。発令の行と改訂番号は
@@ -239,6 +237,7 @@ export class CompanyPersonnelResourceJournalAdapter {
     const history = await new ReadCompanyResources(this.c).findEmploymentDependentHistory(
       CompanyOrganizationIdValue.DEFAULT,
       organizationRevision,
+      props.action.employeeId,
     )
 
     if (history instanceof Error) {
@@ -250,6 +249,7 @@ export class CompanyPersonnelResourceJournalAdapter {
     const corrections = await new ReadCompanyResources(this.c).findCorrections(
       CompanyOrganizationIdValue.DEFAULT,
       organizationRevision,
+      history.map((resource) => resource.id),
     )
 
     if (corrections instanceof Error) {
@@ -330,19 +330,6 @@ export class CompanyPersonnelResourceJournalAdapter {
       }
 
       resources.push(...change.resources)
-    }
-
-    // 退職日の訂正は、終えた任用を後任の任期の上まで延ばすことがある。
-    if (
-      CompanyTenureTimelineValue.create({
-        history: [...history, ...resources],
-        corrections,
-      }).hasNewOverlap(CompanyTenureTimelineValue.create({ history, corrections }))
-    ) {
-      return new CompanyConflictError(
-        "変更後の任用の任期が、ほかの任用と重なります",
-        "personnel_action_invalid_transition",
-      )
     }
 
     return resources

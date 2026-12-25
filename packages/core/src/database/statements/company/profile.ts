@@ -3,11 +3,6 @@ import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domai
 
 /** 同一バッチに組み込む文を値ごと組み立てる。実行と監査は呼び出し元がまとめる。 */
 export const profileChanges = Object.freeze({
-  linkBootstrapEmployee(input: Readonly<{ accountId: string; employeeId: string }>): SQL {
-    return sql`INSERT INTO company_account_employee_links (account_id, employee_id)
-           VALUES (${input.accountId}, ${input.employeeId})`
-  },
-
   registerBootstrapProfile(
     input: Readonly<{ accountId: string; displayName: string; recordedAt: number }>,
   ): SQL {
@@ -20,6 +15,21 @@ export const profileChanges = Object.freeze({
     return sql`INSERT INTO company_account_employee_links (account_id, employee_id)
         SELECT ${input.accountId}, ${input.employeeId} WHERE NOT EXISTS (
           SELECT 1 FROM company_account_employee_links WHERE account_id = ${input.accountId} OR employee_id = ${input.employeeId})`
+  },
+
+  /** どの公開記録がこの対応を作ったかを残す。一つの記録につき一度だけ書く。 */
+  bindEmployeeLink(
+    input: Readonly<{
+      resourceId: string
+      accountId: string
+      employeeId: string
+      recordedAt: number
+    }>,
+  ): SQL {
+    return sql`INSERT INTO company_account_employee_resource_bindings
+        (resource_id, organization_id, account_id, employee_id, recorded_at)
+        VALUES (${input.resourceId}, ${CompanyOrganizationIdValue.DEFAULT}, ${input.accountId}, ${input.employeeId}, ${input.recordedAt})
+        ON CONFLICT (resource_id) DO NOTHING`
   },
 
   renameAccountProfile(

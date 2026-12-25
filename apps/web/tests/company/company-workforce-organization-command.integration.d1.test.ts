@@ -1,13 +1,11 @@
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
-import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { expect, vi, test } from "vitest"
+import { expect, test } from "vitest"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { z } from "zod"
 import { createCompanyAuthorityEmploymentTestContext } from "@tests/company/company-authority-employment.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-organization-resource-projection.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 async function fixture(type: "office-assignment" | "organizational-authority") {
@@ -153,41 +151,6 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     ).toBe(0)
   },
 )
-
-test("組織変更の完了が欠ければ、雇用と所属が整合していても確定せず再試行できる", async () => {
-  const f = await fixture("organizational-authority")
-  const before = await f.persisted()
-  const adapter = new CompanyOrganizationResourceProjectionAdapter(createContext(f.database))
-  const prepare = adapter.prepare.bind(adapter)
-  const interception = vi
-    .spyOn(CompanyOrganizationResourceProjectionAdapter.prototype, "prepare")
-    .mockImplementationOnce(async (change, fingerprint) => {
-      const projection = await prepare(change, fingerprint)
-      if (projection instanceof Error) {
-        return projection
-      }
-      return {
-        beforeWorkforce: projection.beforeWorkforce,
-        statements: projection.statements.slice(0, -1),
-      }
-    })
-  const resources = [f.employment, f.assignment, f.appointment]
-  const revision = await f.companyRevision()
-  try {
-    expect(Number((await f.write(resources, revision, "workforce:incomplete")).status)).toBe(422)
-  } finally {
-    interception.mockRestore()
-  }
-  expect(await f.persisted()).toEqual(before)
-  expect(
-    await f.database
-      .prepare(
-        "SELECT count(*) AS count FROM company_organization_change_operations WHERE status = 'PENDING'",
-      )
-      .first<number>("count"),
-  ).toBe(0)
-  expect(Number((await f.write(resources, revision, "workforce:incomplete")).status)).toBe(201)
-})
 
 test("期間保存の失敗では開始した組織変更と人事記録も取り消す", async () => {
   const f = await fixture("office-assignment")

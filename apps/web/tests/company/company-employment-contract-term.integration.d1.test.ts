@@ -1,5 +1,3 @@
-import { openMigratedSqlite } from "@tests/system/start-local-d1.test-support"
-import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
@@ -387,58 +385,4 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
       "contractTerm"
     ],
   ).toEqual(contractTerm)
-})
-
-test("SQLも不明・無期・有期を区別し、不正な期間と属性を直接保存できない", async () => {
-  using database = await openMigratedSqlite()
-  // 契約期間の検査だけを確かめるため、版を直接置けるように他の検査を外す。
-  const others = database
-    .prepare(
-      `SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'company_resource_revisions'
-       AND name <> 'company_employment_contract_term_insert_guard'`,
-    )
-    .all()
-  for (const trigger of others) {
-    database.exec(`DROP TRIGGER "${String(trigger.name)}"`)
-  }
-  const insert = database.prepare(
-    `INSERT INTO company_resource_revisions
-       (organization_id, resource_type, resource_id, revision, organization_revision, state,
-        effective_from, attributes_json, command_id, actor_account_id, reason, recorded_at)
-     VALUES ('${CompanyOrganizationIdValue.DEFAULT}', 'employment', 'employment:1', ?, 1, 'active',
-       '2026-01-01', ?, 'command:1', 'c0975461-26d2-43a1-86d2-124bd000d9c9', 'create', 1)`,
-  )
-  let revision = 0
-  const save = (attributes: unknown) => {
-    revision += 1
-    return insert.run(revision, JSON.stringify(attributes))
-  }
-  for (const attributes of [
-    {},
-    { contractTerm: null },
-    { contractTerm: { kind: "INDEFINITE", startsOn: "2026-01-01" } },
-    { contractTerm: { kind: "FIXED_TERM", startsOn: "2026-01-01", endsBefore: "2026-01-02" } },
-  ]) {
-    expect(() => save(attributes)).not.toThrow()
-  }
-  for (const contractTerm of [
-    "INDEFINITE",
-    {},
-    [],
-    { kind: "UNKNOWN", startsOn: "2026-01-01" },
-    { kind: "INDEFINITE" },
-    { kind: "INDEFINITE", startsOn: "2026-02-30" },
-    { kind: "INDEFINITE", startsOn: "2026-01-01", endsBefore: null },
-    { kind: "FIXED_TERM", startsOn: "2026-01-01" },
-    { kind: "FIXED_TERM", startsOn: "2026-01-01", endsBefore: null },
-    { kind: "FIXED_TERM", startsOn: "2026-01-01", endsBefore: "2026-01-01" },
-    { kind: "FIXED_TERM", startsOn: "2026-01-02", endsBefore: "2026-01-01" },
-    { kind: "FIXED_TERM", startsOn: "2026-01-01", endsBefore: "2026-02-30" },
-    { kind: "INDEFINITE", startsOn: "2026-01-01", automaticallyTerminate: true },
-  ]) {
-    expect(() => save({ contractTerm })).toThrow("company_employment_contract_term_invalid")
-  }
-  expect(
-    database.prepare("SELECT count(*) AS count FROM company_resource_revisions").get(),
-  ).toEqual({ count: 4 })
 })

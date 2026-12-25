@@ -33,6 +33,8 @@ type Props = Readonly<{
   businessDate: string
   /** 発令を書いた後の従業員の改訂番号。 */
   lifecycleRevision: number
+  /** 同じバッチで先に書く変更。 */
+  earlier?: ReadonlyArray<CompanyChangeValue>
 }>
 
 type Publication = Readonly<{
@@ -72,7 +74,7 @@ export class PublishedInitialWorkforce {
       return change
     }
 
-    const journal = await new CompanyResourceJournal(this.c).prepare(change)
+    const journal = await new CompanyResourceJournal(this.c).prepare(change, props.earlier)
 
     if (journal instanceof Error) {
       return journal

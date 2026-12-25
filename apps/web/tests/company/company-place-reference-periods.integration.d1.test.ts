@@ -1,6 +1,3 @@
-import { createContext } from "@open-base/core/lib/database/create-context"
-import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { expect, test } from "vitest"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyPlaceTestContext } from "@tests/company/company-place.test-support"
@@ -276,37 +273,5 @@ test("拠点の運営法人の変更は旧法人と新法人の各期間で検�
       expectedRevision: 2,
     }),
   ).toMatchObject({ kind: "invalid" })
-  expect(await f.saved()).toEqual(before)
-})
-
-test("Applicationの検証を通さないbatchでも会社版の確定時に拒否し、履歴と再送記録を取り消す", async () => {
-  const f = await createCompanyPlaceTestContext()
-  expect(await f.write({ resources: f.resources, expectedRevision: 0 })).toMatchObject({
-    kind: "applied",
-  })
-  const before = await f.saved()
-  const change = CompanyChangeValue.create({
-    commandId: "direct-command",
-    actorAccountId: "account:operator",
-    reason: "Attempt independent closure",
-    recordedAt: Date.parse("2030-06-01T00:00:00Z"),
-    expectedRevision: 1,
-    resources: [{ ...f.site, revision: 2, effectiveTo: CalendarDateValue.restore("2030-07-01") }],
-  })
-  if (change instanceof Error) {
-    throw change
-  }
-  const prepared = await new CompanyResourceJournal(createContext(f.database)).prepare(change)
-  if (prepared instanceof Error) {
-    throw prepared
-  }
-  const attempted = await f.database
-    .batch([...prepared.statements, prepared.commit])
-    .catch((cause: unknown) => cause)
-  expect(attempted).toBeInstanceOf(Error)
-  if (!(attempted instanceof Error)) {
-    throw new Error("Invalid place reference was committed")
-  }
-  expect(attempted.message).toContain("company_place_reference_period_not_covered")
   expect(await f.saved()).toEqual(before)
 })

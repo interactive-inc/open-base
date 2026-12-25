@@ -121,12 +121,17 @@ export const companyResourceRevisions = sqliteTable(
     index("company_resource_revisions_link_account_lookup_idx")
       .on(table.organizationId, sql`json_extract(${table.attributesJson}, '$.accountId')`)
       .where(sql`${table.resourceType} = 'account-employee-link'`),
-    index("company_resource_revisions_link_employee_lookup_idx")
-      .on(table.organizationId, sql`json_extract(${table.attributesJson}, '$.employeeId')`)
-      .where(sql`${table.resourceType} = 'account-employee-link'`),
-    index("company_resource_revisions_employment_employee_lookup_idx")
-      .on(table.organizationId, sql`json_extract(${table.attributesJson}, '$.employeeId')`)
-      .where(sql`${table.resourceType} = 'employment'`),
+    /** 一人の従業員に関わる記録を引く索引。属性を持つ行だけを入れ、種別だけで選ぶ照会からは見えなくする。 */
+    index("company_resource_revisions_employee_lookup_idx")
+      .on(
+        table.organizationId,
+        sql`json_extract(${table.attributesJson}, '$.employeeId')`,
+        table.resourceType,
+      )
+      .where(sql`json_extract(${table.attributesJson}, '$.employeeId') IS NOT NULL`),
+    index("company_resource_revisions_manager_lookup_idx")
+      .on(table.organizationId, sql`json_extract(${table.attributesJson}, '$.managerEmployeeId')`)
+      .where(sql`json_extract(${table.attributesJson}, '$.managerEmployeeId') IS NOT NULL`),
     /** 訂正版の照合を resource ごとに閉じる部分索引。訂正を持つ版だけを対象にする。 */
     index("company_resource_revisions_correction_idx")
       .on(

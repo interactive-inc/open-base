@@ -10,6 +10,18 @@ type CompanyResourceValidationCode =
   | "invalid_officer_term"
   | "unlinked_start_correction"
   | "external_account_in_use"
+  /** Account か従業員が、既に別の相手と結び付いている。 */
+  | "account_link_in_use"
+  /** 記録の持ち主を変えようとした。 */
+  | "owner_changed"
+  /** 参照先が無いか、記録の期間の途中で終わる。 */
+  | "reference_not_covered"
+  /** 雇用主の法人が無いか、雇用の途中で終わる。 */
+  | "employer_not_covered"
+  /** 同じ席、同じ人の主務、同じコードなどを、同じ日に二つの記録が占める。 */
+  | "period_overlap"
+  /** 上長か親の部署をたどると自分へ戻る。 */
+  | "hierarchy_cycle"
   | "invalid_organization"
   | "invalid_change"
   | "invalid_query"

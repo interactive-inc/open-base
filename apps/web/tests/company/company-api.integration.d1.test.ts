@@ -283,13 +283,13 @@ describe("canonical Company API", () => {
       json: { reason: "従業員登録", resources: [employee] },
     })
     expect(Number(missingPerson.status)).toBe(422)
-    expect(await missingPerson.json()).toMatchObject({ code: "invalid_resource" })
+    expect(await missingPerson.json()).toMatchObject({ code: "reference_not_covered" })
     const missingEmployee = await client.company.employments.$post({
       header: writeHeaders("command:employment", 0),
       json: { reason: "雇用登録", resources: [employment] },
     })
     expect(Number(missingEmployee.status)).toBe(422)
-    expect(await missingEmployee.json()).toMatchObject({ code: "invalid_resource" })
+    expect(await missingEmployee.json()).toMatchObject({ code: "reference_not_covered" })
     expect(
       (
         await client.company.people.$post({
@@ -621,7 +621,7 @@ describe("canonical Company API", () => {
     expect(await afterVoid.json()).toMatchObject({ organizationRevision: 3, resources: [] })
   })
 
-  test("組織変更は上長関係の循環を永続化前に拒否する", async () => {
+  test("台帳に無い従業員どうしの上長関係を永続化前に拒否する", async () => {
     const client = createClient(await createUnregisteredCompanyDatabase())
     const organizationUnit = {
       organizationId: CompanyOrganizationIdValue.DEFAULT,
@@ -657,7 +657,7 @@ describe("canonical Company API", () => {
     const response = await client.company["organization-changes"].$post({
       header: writeHeaders("personnel-action:cycle", 0),
       json: {
-        reason: "invalid management cycle",
+        reason: "unknown employees",
         resources: [
           organizationUnit,
           reportingRelation("b4b9edaa-1e08-46d5-b0bc-1798cc369fd1", "employee:2"),
@@ -667,7 +667,7 @@ describe("canonical Company API", () => {
     })
 
     expect(Number(response.status)).toBe(422)
-    expect(await response.json()).toMatchObject({ code: "invalid_organization" })
+    expect(await response.json()).toMatchObject({ code: "reference_not_covered" })
   })
 
   test("hc request contractは不正なbody型をコンパイル時に拒否する", async () => {

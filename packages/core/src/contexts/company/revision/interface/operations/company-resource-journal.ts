@@ -1,9 +1,14 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyChangeConsistencyAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-change-consistency.adapter"
 import { CompareCompanyResourcePersistenceService } from "@open-base/core/company/revision/domain/services/compare-company-resource-persistence.service"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
+import type {
+  CompanyConflictError,
+  CompanyResourceValidationError,
+} from "@open-base/core/company/kernel/domain/errors"
 import { and, eq, sql } from "drizzle-orm"
 import {
   companyOrganizations,
@@ -26,7 +31,42 @@ export class CompanyResourceJournal {
     Object.freeze(this)
   }
 
-  async prepare(change: CompanyChangeValue): Promise<CompanyResourceStatements | Error> {
+  /**
+   * 同じ変更かを見分ける値。確かめた会社版と操作者は入れない。版を読み直して送り直した同じ変更にも、最初の結果を
+   * 返せる。
+   */
+  async fingerprint(change: CompanyChangeValue): Promise<string | Error> {
+    const canonical = CanonicalSystemJsonValue.create({
+      reason: change.reason,
+      evidence: change.evidenceReferences,
+      corrections: change.corrections,
+      resources: change.resources.map((resource) => ({
+        organizationId: resource.organizationId,
+        type: resource.type,
+        id: resource.id,
+        revision: resource.revision,
+        state: resource.state,
+        effectiveFrom: resource.effectiveFrom,
+        effectiveTo: resource.effectiveTo,
+        attributes: resource.attributes,
+      })),
+    })
+
+    return canonical instanceof Error
+      ? canonical
+      : (await ProposalDigestValue.create(canonical)).value
+  }
+
+  /**
+   * 触れた記録の整合を確かめ、台帳に書く文を作る。どの入口も台帳へはこの文でしか書けないので、確かめを飛ばせない。
+   * 一つのバッチで複数の変更を続けて書くときは、先に書く変更を `earlier` に渡す。
+   */
+  async prepare(
+    change: CompanyChangeValue,
+    earlier: ReadonlyArray<CompanyChangeValue> = [],
+  ): Promise<
+    CompanyResourceStatements | CompanyResourceValidationError | CompanyConflictError | Error
+  > {
     if (!CompanyChangeValue.isValid(change)) {
       return new Error("Invalid company change")
     }
@@ -35,6 +75,12 @@ export class CompanyResourceJournal {
 
     if (d1 === undefined) {
       return new Error("D1 statement preparation is unavailable")
+    }
+
+    const refused = await new CompanyChangeConsistencyAdapter(this.c).execute({ change, earlier })
+
+    if (refused !== null) {
+      return refused
     }
 
     const journal = await this.build(change)
@@ -75,30 +121,12 @@ export class CompanyResourceJournal {
       return new Error("empty Company command")
     }
 
-    // 確かめた会社版と操作者は入れない。版を読み直して送り直した同じ変更にも、最初の結果を返せる。
-    const canonical = CanonicalSystemJsonValue.create({
-      reason: change.reason,
-      evidence: change.evidenceReferences,
-      corrections: change.corrections,
-      resources: change.resources.map((resource) => ({
-        organizationId: resource.organizationId,
-        type: resource.type,
-        id: resource.id,
-        revision: resource.revision,
-        state: resource.state,
-        effectiveFrom: resource.effectiveFrom,
-        effectiveTo: resource.effectiveTo,
-        attributes: resource.attributes,
-      })),
-    })
+    const commandFingerprint = await this.fingerprint(change)
 
-    if (canonical instanceof Error) {
-      return canonical
+    if (commandFingerprint instanceof Error) {
+      return commandFingerprint
     }
 
-    const digest = await ProposalDigestValue.create(canonical)
-
-    const commandFingerprint = digest.value
     const organizationRevision = change.expectedRevision + 1
     const statements: BatchStatement[] = []
 

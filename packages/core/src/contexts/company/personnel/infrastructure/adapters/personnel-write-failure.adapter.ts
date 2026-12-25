@@ -1,4 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
+import {
+  CompanyConflictError,
+  type CompanyOperationError,
+  CompanyResourceValidationError,
+  CompanyUnexpectedError,
+  CompanyValidationError,
+} from "@open-base/core/company/kernel/domain/errors"
 
 const conflictMessages = [
   /malformed JSON/,
@@ -15,22 +22,13 @@ export class PersonnelWriteFailureAdapter {
 
   /** 同時に更新された記録を守る文が、意図して取り消したbatchか。 */
   isConflict(failure: unknown): boolean {
-    return this.hasMessage(failure, conflictMessages)
-  }
-
-  /** 雇用主の期間の不整合による拒否か。通信障害や競合と区別する。 */
-  isEmployerReferenceInvalid(failure: unknown): boolean {
-    return this.hasMessage(failure, [/company_employment_employer_reference_invalid/])
-  }
-
-  private hasMessage(failure: unknown, patterns: ReadonlyArray<RegExp>): boolean {
     const visited = new Set<Error>()
     let current = failure
 
     while (current instanceof Error && !visited.has(current)) {
       const message = current.message
 
-      if (patterns.some((pattern) => pattern.test(message))) {
+      if (conflictMessages.some((pattern) => pattern.test(message))) {
         return true
       }
 
@@ -39,5 +37,30 @@ export class PersonnelWriteFailureAdapter {
     }
 
     return false
+  }
+
+  /** 台帳が保存の前に断った理由を、人事発令の失敗にする。 */
+  refusal(failure: Error): CompanyOperationError {
+    if (failure instanceof CompanyConflictError) {
+      return new CompanyConflictError("人事情報が同時に更新されました", "personnel_action_stale", {
+        cause: failure,
+      })
+    }
+
+    if (!(failure instanceof CompanyResourceValidationError)) {
+      return new CompanyUnexpectedError("人事発令の公開履歴を準備できません", { cause: failure })
+    }
+
+    return failure.code === "employer_not_covered"
+      ? new CompanyValidationError(
+          "雇用期間を覆う雇用主法人を確認できません",
+          "invalid_employment_employer",
+          { cause: failure },
+        )
+      : new CompanyConflictError(
+          "発令の後の参照先、期間、指揮命令が整合しません",
+          "personnel_action_invalid_transition",
+          { cause: failure },
+        )
   }
 }

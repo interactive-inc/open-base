@@ -155,16 +155,7 @@ export class PersonnelActionPersistenceAdapter {
 
       return prepared.action
     } catch (cause) {
-      const failure = new PersonnelWriteFailureAdapter(this.c)
-
-      if (failure.isEmployerReferenceInvalid(cause)) {
-        return new CompanyValidationError(
-          "雇用期間を覆う雇用主法人を確認できません",
-          "invalid_employment_employer",
-        )
-      }
-
-      if (failure.isConflict(cause)) {
+      if (new PersonnelWriteFailureAdapter(this.c).isConflict(cause)) {
         return new CompanyConflictError("人事情報が同時に更新されました", "personnel_action_stale")
       }
 
@@ -239,16 +230,7 @@ export class PersonnelActionPersistenceAdapter {
       statements: used.statements,
     })
 
-    const failure = new PersonnelWriteFailureAdapter(this.c)
-
-    if (failure.isEmployerReferenceInvalid(executed)) {
-      return new CompanyValidationError(
-        "雇用期間を覆う雇用主法人を確認できません",
-        "invalid_employment_employer",
-      )
-    }
-
-    if (failure.isConflict(executed)) {
+    if (new PersonnelWriteFailureAdapter(this.c).isConflict(executed)) {
       return new CompanyConflictError(
         "発令内容または承認資格が同時に更新されました",
         "personnel_action_stale",

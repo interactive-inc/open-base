@@ -13,7 +13,7 @@ export class CompanyAccountResourceProjection {
     Object.freeze(this)
   }
 
-  /** 対応は従業員を参照するため、人と従業員の投影の後に置く。 */
+  /** 対応は従業員と公開した記録を参照するため、台帳の文と、人と従業員の投影の後に置く。 */
   prepare(change: CompanyChangeValue): ReadonlyArray<D1PreparedStatement> | Error {
     const links = this.linkStatements(change)
 
@@ -82,17 +82,30 @@ export class CompanyAccountResourceProjection {
         ),
       )
 
-      if (historical) {
-        continue
+      statements.push(
+        toD1Statement(this.c.env.DB, profileChanges.linkEmployee({ accountId, employeeId })),
+      )
+
+      if (!historical) {
+        statements.push(
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM company_account_employee_links WHERE account_id = ${accountId} AND employee_id = ${employeeId})
+          THEN 1 ELSE json_extract('{}', 'company account link is taken') END AS ok`,
+          ),
+        )
       }
 
       statements.push(
-        toD1Statement(this.c.env.DB, profileChanges.linkEmployee({ accountId, employeeId })),
         toD1Statement(
           this.c.env.DB,
-          sql`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM company_account_employee_links WHERE account_id = ${accountId} AND employee_id = ${employeeId})
-          THEN 1 ELSE json_extract('', '$') END AS ok`,
+          profileChanges.bindEmployeeLink({
+            resourceId: resource.id,
+            accountId,
+            employeeId,
+            recordedAt: change.recordedAt,
+          }),
         ),
       )
     }

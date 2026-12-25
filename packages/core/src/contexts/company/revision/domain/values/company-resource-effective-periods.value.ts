@@ -22,6 +22,7 @@ type Props<Version extends ReferencePeriod> = Readonly<{
  * 資源の全ての版から、訂正を除いて有効な版と、その期間を組み立てる。
  *
  * 同じ発効日では最も新しい版を採り、訂正された版と、訂正のための取消を外す。残った版は、次の発効日（取消を含む）で閉じる。
+ * 組織単位は一つの記録が一つの期間なので、最も新しい版だけを採る。
  */
 export class CompanyResourceEffectivePeriodsValue<Version extends ReferencePeriod> {
   /** 取消を含む有効な版。資源ごとに発効日の順で並ぶ。 */
@@ -46,7 +47,7 @@ export class CompanyResourceEffectivePeriodsValue<Version extends ReferencePerio
     )
 
     const corrected = new Set<string>()
-    const resources = new Map<string, Map<CalendarDate, Version>>()
+    const resources = new Map<string, Map<CalendarDate | null, Version>>()
 
     for (const version of props.versions) {
       const correctsRevision = corrections.get(
@@ -58,11 +59,12 @@ export class CompanyResourceEffectivePeriodsValue<Version extends ReferencePerio
       }
 
       const identity = JSON.stringify([version.organizationId, version.type, version.id])
-      const latest = resources.get(identity) ?? new Map<CalendarDate, Version>()
-      const previous = latest.get(version.effectiveFrom)
+      const latest = resources.get(identity) ?? new Map<CalendarDate | null, Version>()
+      const slot = version.type === "organization-unit" ? null : version.effectiveFrom
+      const previous = latest.get(slot)
 
       if (previous === undefined || previous.revision < version.revision) {
-        latest.set(version.effectiveFrom, version)
+        latest.set(slot, version)
       }
 
       resources.set(identity, latest)

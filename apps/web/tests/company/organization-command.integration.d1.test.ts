@@ -1,6 +1,7 @@
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { setCompanyExecution } from "@tests/company/company-execution.test-support"
-import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import { CompanyChangeConsistencyAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-change-consistency.adapter"
+import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { Hono } from "hono"
@@ -189,7 +190,7 @@ describe("organization command receipts and boundaries", () => {
     const f = await fixture()
     expect((await f.post([root], 0, "root-create")).status).toBe(201)
     const interception = vi
-      .spyOn(ReadCompanyResources.prototype, "findMany")
+      .spyOn(CompanyChangeConsistencyAdapter.prototype, "execute")
       .mockRejectedValue(new Error("snapshot unavailable"))
     try {
       expect((await f.post([root], 0, "root-create")).status).toBe(200)
@@ -213,13 +214,13 @@ describe("organization command receipts and boundaries", () => {
 
   test("初回receipt照会後に同じ依頼が確定しても保存済みの再送結果を返す", async () => {
     const f = await fixture()
-    const repository = new RevisionFixture({ database: f.database })
-    const findMany = repository.findMany.bind(repository)
+    const consistency = new CompanyChangeConsistencyAdapter(createContext(f.database))
     const interception = vi
-      .spyOn(ReadCompanyResources.prototype, "findMany")
-      .mockImplementationOnce(async (query) => {
+      .spyOn(CompanyChangeConsistencyAdapter.prototype, "execute")
+      .mockImplementationOnce(async (props) => {
+        interception.mockRestore()
         expect((await f.post([root], 0, "root-create")).status).toBe(201)
-        return findMany(query)
+        return consistency.execute(props)
       })
     try {
       expect((await f.post([root], 0, "root-create")).status).toBe(200)
@@ -260,8 +261,8 @@ describe("organization command receipts and boundaries", () => {
   test("組織snapshotの読取失敗では未成功の依頼を保存しない", async () => {
     const f = await fixture()
     const interception = vi
-      .spyOn(ReadCompanyResources.prototype, "findMany")
-      .mockRejectedValueOnce(new Error("snapshot unavailable"))
+      .spyOn(CompanyChangeConsistencyAdapter.prototype, "execute")
+      .mockResolvedValueOnce(new Error("snapshot unavailable"))
     try {
       expect((await f.post([root], 0, "unavailable-read")).status).toBe(503)
     } finally {
@@ -274,7 +275,7 @@ describe("organization command receipts and boundaries", () => {
     const f = await fixture()
     expect((await f.post([root], 0, "root-create")).status).toBe(201)
     const repository = new RevisionFixture({ database: f.database })
-    const findMany = repository.findMany.bind(repository)
+    const consistency = new CompanyChangeConsistencyAdapter(createContext(f.database))
     const competing = CompanyChangeValue.create({
       commandId: "competing-root",
       expectedRevision: 1,
@@ -296,11 +297,12 @@ describe("organization command receipts and boundaries", () => {
     }
     const competingResults: CompanyResourceWriteResult[] = []
     const interception = vi
-      .spyOn(ReadCompanyResources.prototype, "findMany")
-      .mockImplementationOnce(async (query) => {
-        const snapshot = await findMany(query)
+      .spyOn(CompanyChangeConsistencyAdapter.prototype, "execute")
+      .mockImplementationOnce(async (props) => {
+        interception.mockRestore()
+        const refused = await consistency.execute(props)
         competingResults.push(await repository.write(competing))
-        return snapshot
+        return refused
       })
     try {
       const response = await f.post([child], 1, "racing-child")

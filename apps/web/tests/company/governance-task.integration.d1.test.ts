@@ -1,3 +1,4 @@
+import { storeLedgerVersions } from "@tests/company/store-ledger-versions.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
@@ -199,7 +200,6 @@ describe("公開Companyから業務Taskへの接続", () => {
     if (first === undefined || second === undefined) {
       throw new Error("link fixtures are missing")
     }
-    await execSql(c.database, "DROP TRIGGER company_account_employee_resource_owner_guard")
     // 対応の投影は別の相手への付け替えを中断するので、対応表も同じ形に壊してから公開側を書く。
     // 対応表の保護 trigger は製品の migration ごとに名前が異なるので、表から引いて外す。
     const guards = await c.database
@@ -226,7 +226,7 @@ describe("公開Companyから業務Taskへの接続", () => {
         .bind(accountId, employeeId)
         .run()
     }
-    await c.write([
+    await storeLedgerVersions(c.database, [
       {
         ...first,
         revision: 2,

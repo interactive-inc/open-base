@@ -306,7 +306,11 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     const repository = new RevisionFixture({ database: f.database })
     const history = await new ReadCompanyResources(
       createContext(f.database),
-    ).findEmploymentDependentHistory(CompanyOrganizationIdValue.DEFAULT, await f.companyRevision())
+    ).findEmploymentDependentHistory(
+      CompanyOrganizationIdValue.DEFAULT,
+      await f.companyRevision(),
+      f.creator.employeeId,
+    )
     if (history instanceof Error) {
       throw history
     }

@@ -3,17 +3,13 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { assignmentChanges } from "@open-base/core/database/statements/company/organization"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import { CompanyResourceEffectivePeriodsValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-periods.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
-import type { OrganizationRelation } from "@open-base/core/company/organization/domain/values/organization-relation.value"
 import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/organization/domain/values/company-personnel-reporting-change.value"
 import { CompanyReportingEmploymentChangeValue } from "@open-base/core/company/organization/domain/values/company-reporting-employment-change.value"
-import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import {
   CompanyConflictError,
   CompanyOperationError,
@@ -54,6 +50,7 @@ export class CompanyPersonnelReportingJournalAdapter {
       const history = await new ReadCompanyResources(this.c).findReportingRelationHistory(
         CompanyOrganizationIdValue.DEFAULT,
         organizationRevision,
+        props.action.employeeId,
       )
 
       if (history instanceof Error) {
@@ -63,6 +60,7 @@ export class CompanyPersonnelReportingJournalAdapter {
       const corrections = await new ReadCompanyResources(this.c).findCorrections(
         CompanyOrganizationIdValue.DEFAULT,
         organizationRevision,
+        history.map((resource) => resource.id),
       )
 
       if (corrections instanceof Error) {
@@ -297,9 +295,7 @@ export class CompanyPersonnelReportingJournalAdapter {
         }
       }
 
-      const validation = await this.validate(props, history, resources, corrections)
-
-      return validation ?? { resources, bindings, summary }
+      return { resources, bindings, summary }
     } catch (cause) {
       return new CompanyUnexpectedError("人事発令の上長履歴を準備できません", { cause })
     }
@@ -358,171 +354,5 @@ export class CompanyPersonnelReportingJournalAdapter {
     return z
       .array(z.object({ resource_id: z.string(), revision: z.number().int().positive() }))
       .parse(result.results)
-  }
-
-  private async validate(
-    props: ConfirmedPersonnelAction,
-    history: ReadonlyArray<ResourceRevisionValue>,
-    resources: ReadonlyArray<ResourceRevisionValue>,
-    corrections: ReadonlyArray<CompanyResourceCorrection>,
-  ): Promise<CompanyOperationError | null> {
-    const timeline = CompanyReportingRelationTimelineValue.create({
-      history: [...history, ...resources],
-      corrections,
-    })
-
-    if (timeline instanceof Error) {
-      return new CompanyUnavailableError(
-        "指揮命令の履歴が不正です",
-        "lifecycle_projection_mismatch",
-      )
-    }
-
-    const selected = await toD1Statement(
-      this.c.env.DB,
-      sql`SELECT period_id, employee_id, manager_employee_id,
-      organization_unit_id, starts_on, ends_on FROM company_organization_assignment_period_versions period
-      WHERE period.revision = (SELECT max(latest.revision) FROM company_organization_assignment_period_versions latest
-        WHERE latest.period_id = period.period_id) AND period.is_void = 0 AND period.manager_employee_id IS NOT NULL`,
-    ).all<{
-      period_id: string
-      employee_id: string
-      manager_employee_id: string
-      organization_unit_id: string
-      starts_on: string
-      ends_on: string | null
-    }>()
-
-    if (!selected.success) {
-      throw new Error("Legacy reporting periods are unavailable")
-    }
-
-    const mutations = props.projection.mutations.filter(
-      (mutation) => mutation.periodType === "assignment",
-    )
-
-    const affected = new Set(mutations.map((mutation) => mutation.after.periodId))
-
-    const legacy: OrganizationRelation[] = selected.results
-      .filter((row) => !affected.has(row.period_id))
-      .map((row) => ({
-        employeeId: row.employee_id,
-        managerEmployeeId: row.manager_employee_id,
-        organizationUnitId: row.organization_unit_id,
-        startsOn: row.starts_on,
-        endsOn: row.ends_on,
-      }))
-
-    if (timeline.hasManagementCycle(legacy)) {
-      return new CompanyConflictError(
-        "人事発令後の指揮命令が循環します",
-        "personnel_action_invalid_transition",
-      )
-    }
-
-    if (
-      timeline
-        .readPeriods()
-        .some((relation) =>
-          legacy.some(
-            (other) =>
-              relation.employeeId === other.employeeId &&
-              relation.organizationUnitId === other.organizationUnitId &&
-              (relation.endsOn === null || other.startsOn < relation.endsOn) &&
-              (other.endsOn === null || relation.startsOn < other.endsOn),
-          ),
-        )
-    ) {
-      return new CompanyUnavailableError(
-        "未接続の所属と公開の上長関係が重複しています",
-        "lifecycle_projection_mismatch",
-      )
-    }
-
-    const employment = await toD1Statement(
-      this.c.env.DB,
-      sql`SELECT employee_id, starts_on, ends_on FROM company_employment_period_versions period
-      WHERE period.revision = (SELECT max(latest.revision) FROM company_employment_period_versions latest
-        WHERE latest.period_id = period.period_id) AND period.is_void = 0`,
-    ).all<{
-      employee_id: string
-      starts_on: string
-      ends_on: string | null
-    }>()
-
-    if (!employment.success) {
-      throw new Error("Reporting employment periods are unavailable")
-    }
-
-    const employments = [
-      ...employment.results
-        .filter((row) => row.employee_id !== props.action.employeeId)
-        .map((row) => ({
-          employeeId: row.employee_id,
-          startsOn: row.starts_on,
-          endsOn: row.ends_on,
-        })),
-      ...props.projection.schedule.employments.filter((period) => !period.isVoid),
-    ]
-
-    const changedIds = new Set(resources.map((resource) => resource.id))
-
-    const managers = [
-      ...new Set(
-        resources
-          .filter((resource) => resource.state === "active")
-          .flatMap((resource) => {
-            const id = resource.readText("managerEmployeeId")
-
-            return id === null ? [] : [id]
-          }),
-      ),
-    ]
-
-    const connected = await toD1Statement(
-      this.c.env.DB,
-      sql`SELECT resource_id FROM company_workforce_resource_bindings
-      WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = 'employee'
-        AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(managers)}))`,
-    ).all<{ resource_id: string }>()
-
-    if (!connected.success) {
-      throw new Error("Manager resource bindings are unavailable")
-    }
-
-    if (managers.some((id) => !connected.results.some((row) => row.resource_id === id))) {
-      return new CompanyUnavailableError(
-        "上長の従業員履歴が未接続です",
-        "lifecycle_projection_mismatch",
-      )
-    }
-
-    const changed = CompanyReportingRelationTimelineValue.create({
-      history: [...history.filter((resource) => changedIds.has(resource.id)), ...resources],
-      corrections,
-    })
-
-    if (changed instanceof Error) {
-      throw changed
-    }
-
-    for (const relation of changed.readPeriods()) {
-      for (const employeeId of [relation.employeeId, relation.managerEmployeeId]) {
-        if (
-          !new HalfOpenPeriod(this.period(relation)).isCoveredBy(
-            employments
-              .filter((period) => period.employeeId === employeeId)
-              .map((period) => this.period(period)),
-          )
-        ) {
-          return new CompanyConflictError(
-            "上長関係を雇用期間が覆っていません",
-            "personnel_action_invalid_transition",
-          )
-        }
-      }
-    }
-
-    return null
   }
 }

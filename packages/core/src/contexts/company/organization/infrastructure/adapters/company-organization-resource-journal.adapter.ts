@@ -1,14 +1,14 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
+  CompanyConflictError,
+  CompanyResourceValidationError,
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { sql } from "drizzle-orm"
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
@@ -74,24 +74,14 @@ export class CompanyOrganizationResourceJournalAdapter {
         return []
       }
 
-      const repository = new ReadCompanyResources(this.c)
-
-      const current = await repository.findMany({
-        organizationId: CompanyOrganizationIdValue.DEFAULT,
-        types: ["organization-unit"],
-      })
-
-      if (!current.ok) {
-        return new CompanyUnavailableError(
-          "公開組織を参照できません",
-          "organization_change_unavailable",
-          { cause: current.cause },
-        )
-      }
+      const organization = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT revision FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT}`,
+      ).first<{ revision: number }>()
 
       const command = CompanyChangeValue.create({
         commandId: `legacy-org:${change.operationId}`,
-        expectedRevision: current.organizationRevision,
+        expectedRevision: organization?.revision ?? 0,
         actorAccountId: change.actorAccountId,
         reason: change.reason,
         recordedAt: change.recordedAt,
@@ -119,51 +109,21 @@ export class CompanyOrganizationResourceJournalAdapter {
         })
       }
 
-      const reportingHistory = await repository.findReportingRelationHistory(
-        CompanyOrganizationIdValue.DEFAULT,
-        current.organizationRevision,
-      )
-
-      if (reportingHistory instanceof Error) {
-        return new CompanyUnavailableError(
-          "指揮命令の履歴を参照できません",
-          "organization_change_unavailable",
-          { cause: reportingHistory },
-        )
-      }
-
-      const corrections = await repository.findCorrections(
-        CompanyOrganizationIdValue.DEFAULT,
-        current.organizationRevision,
-      )
-
-      if (corrections instanceof Error) {
-        return new CompanyUnavailableError(
-          "公開組織の訂正を参照できません",
-          "organization_change_unavailable",
-          { cause: corrections },
-        )
-      }
-
-      // 組織単位だけを読み、組織単位だけを変えるので、任期と参照先は無い。
-      const invalid = new CompanyOrganizationService().validate({
-        currentResources: current.resources,
-        change: command,
-        reportingHistory,
-        tenureHistory: [],
-        references: [],
-        corrections,
-      })
-
-      if (invalid !== null) {
-        return new CompanyValidationError(
-          "親組織の接続と公開組織の期間を確認してください",
-          "invalid_change",
-          { cause: invalid },
-        )
-      }
-
       const journal = await new CompanyResourceJournal(this.c).prepare(command)
+
+      if (journal instanceof CompanyConflictError) {
+        return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale", {
+          cause: journal,
+        })
+      }
+
+      if (journal instanceof CompanyResourceValidationError) {
+        return new CompanyValidationError(
+          "親組織、子組織、所属者の期間を確認してください",
+          "invalid_change",
+          { cause: journal },
+        )
+      }
 
       if (journal instanceof Error) {
         return new CompanyUnavailableError(

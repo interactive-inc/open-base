@@ -8,7 +8,8 @@
 
 - 各所有者が自分のドメインを持つ。識別子、値、規則を公開するときも、別の所有者のEntityや保存の実装を公開する形に含めない。
 - 人、従業員、雇用、定義、会社の情報、アカウントとの対応、組織、役員等の任期の登録・更新・取消は `change` に置く。一つの会社版に複数の種類の記録が入り、全体の整合を確かめて保存するため、記録の種類ごとの所有者より後に置く。種類ごとの値、規則、照会は元の所有者に残す。
-- 会社台帳の変更は `change` のドメインで検証し、`CompanyChangeRepository.save` にその集約だけを渡す。保存する関数を渡したり、組織の整合の検査を省いたりする経路を作らない。
+- 会社台帳の変更は `change` のドメインで検証し、`CompanyChangeRepository.save` にその集約だけを渡す。保存する関数を渡したり、整合の検査を省いたりする経路を作らない。
+- 台帳の整合（参照先の期間、任期や主務の重なり、上下の輪、変えられない持ち主）は、`CompanyResourceJournal.prepare` の中で `CompanyChangeConsistencyValue` だけが確かめる。触れた記録とその周りだけを読み、新しくできた食い違いだけを断る。記録の種別を足すときは、求めるもの、与えるもの、占めるものを `CompanyResourceClaimsValue` に書く。データベースのtriggerに規則を書き足さない。判断は `.docs/decisions/026-check-company-changes-around-the-touched-records.md` に書く。
 
 ## 書き込みと参照
 
@@ -18,9 +19,7 @@
 - `CompanyActorValue` の資格と権限は一つずつ確かめる。会社を初期化する資格（company:admin）を、ほかの資格の代わりにしない。
 - 保存は、書く主体（`c.var.revisions.access`）の `guards` を先頭に、`audit` の文を後ろに並べて、一つのバッチで行う。主体の種類や、`guards` が断った理由の名前を、業務で見分けない。ほかの業務の文（承認の案件など）を足すときは、`audit` の文と並べる。
 - 直接の発令は、`PrepareDirectPersonnelAction` で確かめ、`ApplyDirectPersonnelAction` で確定する。確かめる方は書き込まない。
-- 書き込みには冪等キーと、読んだ時点の組織の版が要る。記録の版と組織の版はD1でも確かめる。
+- 書き込みには冪等キーと、読んだ時点の組織の版が要る。記録の版と会社の版が1ずつ進むこと、履歴を書き換えないことはD1でも確かめる。整合を確かめてから保存するまでの間の、ほかの保存は、会社の版が進んでいることで止まる。
 - 保存済みの版は `ResourceRevisionValue.restore` で読み、これから書く版は `create` で作る。取り込んだ古い記録が決まりの外の雇用形態を持っていても、一覧の全体を失敗させない。書くときは決まりの値を求める。
-- 組織の変更は、階層の期間、単位の参照、任期の重なり、管理の循環、権限の範囲を保存の前に確かめる。
-- 役職の就任、合議体の構成員、責任の割当、主務の任期の重なりは `CompanyTenureTimelineValue` が全ての版から判定する。就任と構成員を書く経路は組織の変更と人事発令の二つで、どちらもこの判定と会社の版の確認を通す。
 - ある日の状態は、変わらない版から読む。履歴を書き換えない。
-- 記録の有効な期間は、全ての版と訂正から `CompanyResourceEffectivePeriodsValue` が組み立てる。訂正された版と、訂正のための取消を外す。データベースの確認は同じ規則の view `company_resource_effective_periods` を使い、`scripts/web/company-effective-periods-migration.test.ts` が二つの一致を確かめる。版を並べて期間を作る処理をほかに書かない。
+- 記録の有効な期間は、全ての版と訂正から `CompanyResourceEffectivePeriodsValue` が組み立てる。訂正された版と、訂正のための取消を外す。SQLで期間を読むときは同じ規則の view `company_resource_effective_periods` を使い、`scripts/web/company-effective-periods-migration.test.ts` が二つの一致を確かめる。版を並べて期間を作る処理をほかに書かない。

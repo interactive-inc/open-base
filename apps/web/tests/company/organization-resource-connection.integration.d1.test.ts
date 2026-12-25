@@ -7,7 +7,6 @@ import {
   createUnpublishedEmployeeFixture,
   type UnpublishedEmployeeRoutes,
 } from "@tests/company/unpublished-employee.test-support"
-import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-organization-resource-projection.adapter"
 import { CompanyOrganizationResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-organization-resource-journal.adapter"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
@@ -187,11 +186,6 @@ describe("organization resources and the company period records", () => {
     ).toBe(200)
     expect(Number((await f.create("SHARED")).status)).toBe(200)
     expect(await f.state()).toEqual(before)
-    expect(
-      await f.database
-        .prepare("SELECT count(*) AS count FROM company_organization_resource_mismatches")
-        .first<number>("count"),
-    ).toBe(0)
   })
 
   test("接続台帳の照会失敗を未接続と扱わず、新設を全体拒否して再試行できる", async () => {
@@ -311,24 +305,6 @@ describe("organization resources and the company period records", () => {
     ).toBe(200)
   })
 
-  test("旧台帳への片側writeをDBが拒否し、公開履歴と版を保全する", async () => {
-    const f = await fixture()
-    await f.connect()
-    expect(Number((await f.create("GUARDED")).status)).toBe(201)
-    const before = await f.state()
-    const interception = vi
-      .spyOn(CompanyOrganizationResourceJournalAdapter.prototype, "prepare")
-      .mockResolvedValueOnce([])
-    try {
-      expect(Number((await f.rename("GUARDED", "Would diverge")).status)).toBe(422)
-    } finally {
-      interception.mockRestore()
-    }
-    expect(await f.state()).toEqual(before)
-    expect(
-      (await f.snapshot()).resources.find((resource) => resource.attributes.code === "GUARDED"),
-    ).toMatchObject({ attributes: { officialName: "GUARDED" } })
-  })
   test("将来の改組は新しい期間として保存し、既存APIの変更は当日の期間だけを訂正する", async () => {
     const f = await fixture()
     await f.connect()
@@ -414,45 +390,6 @@ describe("organization resources and the company period records", () => {
     ).toBe(false)
   })
 
-  test("公開履歴への片側writeもDBが拒否する", async () => {
-    const f = await fixture()
-    await f.connect()
-    expect(Number((await f.create("PUBLIC-GUARD")).status)).toBe(201)
-    const current = await f.snapshot()
-    const resource = current.resources.find(
-      (resource) => resource.attributes.code === "PUBLIC-GUARD",
-    )
-    if (resource === undefined) {
-      throw new Error("resource missing")
-    }
-    const before = await f.state()
-    const interception = vi
-      .spyOn(CompanyOrganizationResourceProjectionAdapter.prototype, "prepare")
-      .mockResolvedValueOnce({ beforeWorkforce: [], statements: [] })
-    try {
-      expect(
-        Number(
-          (
-            await f.change(
-              [
-                {
-                  ...resource,
-                  revision: 2,
-                  attributes: { ...resource.attributes, officialName: "Would diverge" },
-                },
-              ],
-              current.organizationRevision,
-              "missing-projection",
-            )
-          ).status,
-        ),
-      ).toBe(422)
-    } finally {
-      interception.mockRestore()
-    }
-    expect(await f.state()).toEqual(before)
-  })
-
   test("公開側と既存側の同時変更では一方だけが確定する", async () => {
     const f = await fixture()
     await f.connect()
@@ -499,11 +436,6 @@ describe("organization resources and the company period records", () => {
     expect(
       (await f.snapshot()).resources.find((candidate) => candidate.id === resource.id),
     ).toMatchObject({ revision: 2, attributes: { officialName: "Public winner" } })
-    expect(
-      await f.database
-        .prepare("SELECT count(*) AS count FROM company_organization_resource_mismatches")
-        .first<number>("count"),
-    ).toBe(0)
   })
 
   test("公開側と既存側の保存失敗を全取消し、同じ依頼で再試行できる", async () => {

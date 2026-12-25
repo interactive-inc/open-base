@@ -210,6 +210,11 @@ function reportPending(binding: string, command: Command): ReturnType<typeof set
   return timer
 }
 
+/** 文のSQL。保存のバッチだけに割り込む試験が、読み取りのバッチと見分けるために使う。 */
+export function localStatementSql(statement: D1PreparedStatement): string {
+  return statementInput(statement).sql
+}
+
 function statementInput(statement: D1PreparedStatement): StatementInput {
   const input = (statement as unknown as { [STATEMENT]?: StatementInput })[STATEMENT]
   if (input === undefined) {

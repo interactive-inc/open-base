@@ -6,7 +6,7 @@ import { createCompanyAuthorityEmploymentTestContext } from "@tests/company/comp
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 
 const applied = { status: 201, code: null }
-const refused = { status: 422, code: "invalid_organization" }
+const refused = { status: 422, code: "period_overlap" }
 
 test("終了日を付けた前任の翌日から、同じ役職に後任を登録できる", async () => {
   const f = await createCompanyAppointmentTestContext()

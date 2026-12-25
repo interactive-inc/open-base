@@ -1,3 +1,4 @@
+import { interceptWriteBatch } from "@tests/system/intercept-write-batch.test-support"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
@@ -97,16 +98,8 @@ describe("外部identityとCompany正本の同期", () => {
       throw active
     }
     expect(active).toHaveLength(1)
-    expect(
-      (
-        await c.database
-          .prepare("SELECT starts_on, source FROM company_account_employee_link_periods")
-          .all()
-      ).results,
-    ).toEqual([{ starts_on: "2030-07-01", source: "public" }])
     await execSql(c.database, "DROP TRIGGER IF EXISTS company_account_employee_links_delete_guard")
     await execSql(c.database, "DELETE FROM company_account_employee_links")
-    await execSql(c.database, "DROP VIEW company_account_employee_link_periods")
     expect(await reader.findMany({ asOf: CalendarDateValue.restore("2030-07-01") })).toEqual(active)
   })
   test.each([
@@ -115,13 +108,10 @@ describe("外部identityとCompany正本の同期", () => {
     "INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES ('1f178fc9-9b4d-4247-8dc8-8f1344bf445d', 'system:admin')",
   ])("準備後の許可変更でも同期全体を拒否する: %s", async (sql) => {
     const c = await createExternalIdentityImportTestContext()
-    const batch = c.database.batch.bind(c.database)
-    const interception = vi
-      .spyOn(c.database, "batch")
-      .mockImplementationOnce(async (statements) => {
-        await execSql(c.database, sql)
-        return batch(statements)
-      })
+    const interception = interceptWriteBatch(c.database, async (statements, batch) => {
+      await execSql(c.database, sql)
+      return batch(statements)
+    })
     try {
       expect((await c.application.execute(c.input)).kind).toBe("unavailable")
       expect(

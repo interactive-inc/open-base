@@ -6,7 +6,6 @@ import {
 } from "@open-base/core/database/schema/company/revision"
 import { sql, type SQL } from "drizzle-orm"
 import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
-import type { ReferencePeriod } from "@open-base/core/company/revision/domain/values/reference-period.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
@@ -301,43 +300,19 @@ export class ReadCompanyResources {
     }
   }
 
-  /** 基準版までの全ての版の状態と期間だけを読む。過去の個人情報は取り出さない。 */
-  async findReferencePeriods(
-    organizationId: string,
-    revision: number,
-    ids: readonly string[],
-  ): Promise<readonly ReferencePeriod[]> {
-    if (!ids.length) {
-      return []
-    }
-
-    const result = await toD1Statement(
-      this.c.env.DB,
-      sql`SELECT organization_id AS organizationId, resource_type AS type, resource_id AS id, revision, state,
-                 effective_from AS effectiveFrom, effective_to AS effectiveTo
-            FROM ${companyResourceRevisions}
-           WHERE organization_id = ${organizationId} AND organization_revision <= ${revision}
-             AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
-    ).all<ReferencePeriod>()
-
-    if (!result.success) {
-      throw new Error("Company reference history unavailable")
-    }
-
-    return result.results
-  }
-
-  /** 基準版までに保存された訂正。履歴から有効な期間を組み立てるときに、版の並びと一緒に渡す。 */
+  /** 選んだ記録の、基準版までに保存された訂正。履歴から有効な期間を組み立てるときに、版の並びと一緒に渡す。 */
   async findCorrections(
     organizationId: string,
     revision: number,
+    ids: ReadonlyArray<string>,
   ): Promise<ReadonlyArray<CompanyResourceCorrection> | Error> {
     const corrections = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_type AS type, resource_id AS id, revision, corrects_revision AS correctsRevision
             FROM ${companyResourceRevisions}
            WHERE organization_id = ${organizationId} AND corrects_revision IS NOT NULL
-             AND organization_revision <= ${revision}`,
+             AND organization_revision <= ${revision}
+             AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
     ).all<CompanyResourceCorrection>()
 
     if (!corrections.success) {
@@ -347,33 +322,26 @@ export class ReadCompanyResources {
     return corrections.results
   }
 
+  /** この従業員の上長の関係と、この従業員が上長になっている関係の、全ての版。 */
   async findReportingRelationHistory(
     organizationId: string,
     revision: number,
-  ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
-    return this.findResourceHistory(organizationId, ["reporting-relation"], revision)
-  }
-
-  /** 任期を持つ記録の全ての版。 */
-  async findTenureHistory(
-    organizationId: string,
-    revision: number,
+    employeeId: string,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
     return this.findResourceHistory(
       organizationId,
-      [
-        "assignment",
-        "office-assignment",
-        "responsibility-assignment",
-        "collective-body-membership",
-      ],
+      ["reporting-relation"],
+      ["employeeId", "managerEmployeeId"],
       revision,
+      employeeId,
     )
   }
 
+  /** この従業員の雇用に付随する記録の、全ての版。 */
   async findEmploymentDependentHistory(
     organizationId: string,
     revision: number,
+    employeeId: string,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
     return this.findResourceHistory(
       organizationId,
@@ -384,15 +352,25 @@ export class ReadCompanyResources {
         "responsibility-assignment",
         "collective-body-membership",
       ],
+      ["employeeId", "holderId"],
       revision,
+      employeeId,
     )
   }
 
   private async findResourceHistory(
     organizationId: string,
     types: ReadonlyArray<ResourceRevisionValue["type"]>,
+    attributes: ReadonlyArray<string>,
     revision: number,
+    employeeId: string,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
+    const candidates = attributes.map(
+      (attribute) => sql`SELECT candidate.resource_id FROM company_resource_revisions AS candidate
+        WHERE candidate.organization_id = ${organizationId}
+          AND json_extract(candidate.attributes_json, ${sql.raw(`'$.${attribute}'`)}) = ${employeeId}`,
+    )
+
     const history = await toD1Statement(
       this.c.env.DB,
       sql`SELECT organization_id, resource_type, resource_id, revision, state,
@@ -402,6 +380,7 @@ export class ReadCompanyResources {
                   types.map((type) => sql`${type}`),
                   sql`, `,
                 )})
+                  AND resource_id IN (${sql.join(candidates, sql` UNION `)})
                   AND organization_revision <= ${revision}
                 ORDER BY resource_type, resource_id, revision`,
     ).all<CompanyResourceRow>()

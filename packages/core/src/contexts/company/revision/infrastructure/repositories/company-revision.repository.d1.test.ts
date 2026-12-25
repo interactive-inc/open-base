@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -9,8 +8,8 @@ import { OpenCompanyRevisions } from "@open-base/core/company/organization/inter
 import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { storeLedgerVersions } from "@tests/company/store-ledger-versions.test-support"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
-import { CompanyOrganizationService } from "@open-base/core/company/organization/domain/services/company-organization.service"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { testLiteralId } from "@tests/system/system-test-id.test-support"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
@@ -90,61 +89,32 @@ async function fixture() {
   return { database, repository: new RevisionFixture({ database }) }
 }
 
-test.each(["organization-reference", "employment-authority"] as const)(
-  "検査を通らずに残った%sの不整合をviewが検出する",
-  async (kind) => {
-    const { database, repository } = await fixture()
-    expect(
-      await repository.write(command([person, employee, employment, organizationUnit])),
-    ).toMatchObject({ kind: "applied" })
-    await execSql(database, "DROP TRIGGER company_authority_scope_reference_guard")
-    await execSql(database, "DROP TRIGGER company_governance_organization_revision_guard")
-    await execSql(database, "DROP TRIGGER company_employment_authority_commit_guard")
-    await execSql(database, "DROP TRIGGER company_governance_reference_period_commit_guard")
-    const invalid: CompanyResourceDraft =
-      kind === "organization-reference"
-        ? {
-            ...person,
-            type: "authority-scope",
-            id: "scope:unconfirmed",
-            attributes: {
-              scopeType: "organization-unit",
-              scopeId: "0190005f-0000-7000-8000-279426d9e995",
-            },
-          }
-        : {
-            ...person,
-            type: "organizational-authority",
-            id: "authority:unconfirmed",
-            attributes: {
-              employeeId: employee.id,
-              employmentId: employment.id,
-              scopeType: "organization-unit",
-              scopeId: organizationUnit.id,
-              authority: "approve",
-            },
-          }
-    // 制約を外して不正な履歴を直接作る。業務の経路では作れない。
-    const journal = await new CompanyResourceJournal(createContext(database)).prepare(
-      command([invalid], 1),
-    )
-    if (journal instanceof Error) {
-      throw journal
-    }
-    await database.batch([...journal.statements, journal.commit])
-    expect(
-      (
-        await database
-          .prepare(
-            kind === "organization-reference"
-              ? "SELECT * FROM company_governance_organization_reference_violations"
-              : "SELECT * FROM company_employment_authority_violations",
-          )
-          .all()
-      ).results,
-    ).toHaveLength(1)
-  },
-)
+test("前からある食い違いは関わりの無い変更を止めず、その記録に触れた変更だけを断る", async () => {
+  const { database, repository } = await fixture()
+  expect(
+    await repository.write(command([person, employee, employment, organizationUnit])),
+  ).toMatchObject({ kind: "applied" })
+  const imported: CompanyResourceDraft = {
+    ...person,
+    type: "authority-scope",
+    id: "scope:imported",
+    attributes: {
+      scopeType: "organization-unit",
+      scopeId: "0190005f-0000-7000-8000-279426d9e995",
+    },
+  }
+  await storeLedgerVersions(database, [imported])
+
+  expect(
+    await repository.write(
+      command([{ ...person, revision: 2, attributes: { officialName: "Renamed Person" } }], 1),
+    ),
+  ).toMatchObject({ kind: "applied" })
+  expect(await repository.write(command([{ ...imported, id: "scope:added" }], 2))).toMatchObject({
+    kind: "invalid",
+    error: { code: "reference_not_covered" },
+  })
+})
 
 test.each(["organizational-office", "authority-scope"] as const)(
   "%sは組織IDと連続期間を参照し、期間ID・空白・参照中の組織短縮を拒否する",
@@ -189,23 +159,12 @@ test.each(["organizational-office", "authority-scope"] as const)(
             },
           }
     const valid = command([unit, continuation, position, target])
-    const unrecorded = {
-      currentResources: [],
-      reportingHistory: [],
-      tenureHistory: [],
-      references: [],
-      corrections: [],
-    }
-    expect(new CompanyOrganizationService().validate({ ...unrecorded, change: valid })).toBeNull()
     const gap = command([
       { ...unit, effectiveTo: CalendarDateValue.restore("2026-06-30") },
       continuation,
       position,
       target,
     ])
-    expect(
-      new CompanyOrganizationService().validate({ ...unrecorded, change: gap }),
-    ).toBeInstanceOf(Error)
     expect(await repository.write(gap)).toMatchObject({ kind: "invalid" })
     expect((await counts(database))?.heads).toBe(0)
     expect(await repository.write(valid)).toMatchObject({ kind: "applied" })
@@ -299,7 +258,7 @@ describe("Company workforce resourceの参照整合性", () => {
       const { database, repository } = await fixture()
       expect(await repository.write(command([resource]))).toMatchObject({
         kind: "invalid",
-        error: { code: "invalid_resource" },
+        error: { code: "reference_not_covered" },
       })
       expect(await counts(database)).toEqual({
         heads: 0,

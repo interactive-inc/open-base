@@ -6,6 +6,10 @@ import {
   companyExternalIdentityImports,
   companyExternalIdentitySources,
 } from "@open-base/core/database/schema/company/profile/profiles"
+import {
+  CompanyConflictError,
+  CompanyResourceValidationError,
+} from "@open-base/core/company/kernel/domain/errors"
 import { sql } from "drizzle-orm"
 import { journalChanges } from "@open-base/core/database/statements/company/revision"
 import { ReadSystemPrincipal } from "@open-base/core/system/identity/interface/queries/read-system-principal"
@@ -193,8 +197,19 @@ export class ExternalIdentityImportRepository {
 
         const journal = await new CompanyResourceJournal(this.c).prepare(change)
 
+        if (journal instanceof CompanyConflictError) {
+          return (
+            (await this.replay(command.commandId, fingerprint)) ?? {
+              kind: "conflict",
+              reason: "organization_revision",
+            }
+          )
+        }
+
         if (journal instanceof Error) {
-          return { kind: "unavailable", cause: journal }
+          return journal instanceof CompanyResourceValidationError
+            ? { kind: "invalid", reason: "resources" }
+            : { kind: "unavailable", cause: journal }
         }
 
         const projection = await new CompanyWorkforceResourceProjection(this.c).prepare(

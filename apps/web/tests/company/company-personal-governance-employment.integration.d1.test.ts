@@ -170,7 +170,11 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     expect(await f.read("2030-07-01")).toEqual([])
     const history = await new ReadCompanyResources(
       createContext(f.database),
-    ).findEmploymentDependentHistory(CompanyOrganizationIdValue.DEFAULT, await f.companyRevision())
+    ).findEmploymentDependentHistory(
+      CompanyOrganizationIdValue.DEFAULT,
+      await f.companyRevision(),
+      f.creator.employeeId,
+    )
     if (history instanceof Error) {
       throw history
     }
@@ -293,7 +297,11 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     }
     const history = await new ReadCompanyResources(
       createContext(f.database),
-    ).findEmploymentDependentHistory(CompanyOrganizationIdValue.DEFAULT, await f.companyRevision())
+    ).findEmploymentDependentHistory(
+      CompanyOrganizationIdValue.DEFAULT,
+      await f.companyRevision(),
+      f.creator.employeeId,
+    )
     if (history instanceof Error) {
       throw history
     }

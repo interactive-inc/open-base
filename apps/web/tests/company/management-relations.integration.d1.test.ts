@@ -743,7 +743,7 @@ describe("Company reporting graph through organization changes", () => {
       const response = await f.write(resources, `cycle:${resources.map((r) => r.id).join("-")}`)
       expect(Number(response.status)).toBe(422)
       expect(z.object({ code: z.string() }).parse(await response.json()).code).toBe(
-        "invalid_organization",
+        "hierarchy_cycle",
       )
       expect(await f.persisted()).toEqual(before)
     }
@@ -860,10 +860,7 @@ describe("Company reporting graph through organization changes", () => {
     const before = await f.persisted()
     const prepare = f.database.prepare.bind(f.database)
     const failure = vi.spyOn(f.database, "prepare").mockImplementation((sql) => {
-      if (
-        /FROM "?company_resource_revisions"?/.test(sql) &&
-        sql.includes("organization_revision <= ?")
-      ) {
+      if (/FROM company_resource_revisions WHERE/.test(sql) && sql.includes("corrects_revision")) {
         throw new Error("Reporting history unavailable")
       }
       return prepare(sql)

@@ -53,7 +53,7 @@ test("雇用の開始日を後ろへ、次に元の日より前へ直した後�
 
   expect(
     await f.write([f.office("office:third", f.member, { effectiveFrom: "2025-02-28" })]),
-  ).toEqual({ status: 422, code: "invalid_organization" })
+  ).toEqual({ status: 422, code: "reference_not_covered" })
   expect(
     await f.write([f.office("office:third", f.member, { effectiveFrom: "2025-03-15" })]),
   ).toEqual(applied)
@@ -62,7 +62,10 @@ test("雇用の開始日を後ろへ、次に元の日より前へ直した後�
   )
 
   await f.applied(f.write([grade]))
-  expect(await f.write([assigned("2025-02-28")])).toEqual({ status: 422, code: "invalid_resource" })
+  expect(await f.write([assigned("2025-02-28")])).toEqual({
+    status: 422,
+    code: "reference_not_covered",
+  })
   expect(await f.write([assigned("2025-03-15")])).toEqual(applied)
   expect(await f.read("office-assignment", "2025-04-15")).toEqual(["office:third"])
 })
@@ -105,7 +108,7 @@ test("上長関係の開始日を後ろへ直すと、直す前の期間では�
   expect(await f.read("reporting-relation", "2025-04-30")).toEqual([])
   expect(await f.write([reverse({ effectiveTo: "2025-05-02" })])).toEqual({
     status: 422,
-    code: "invalid_organization",
+    code: "hierarchy_cycle",
   })
   expect(await f.write([reverse({ effectiveTo: "2025-05-01" })])).toEqual(applied)
 })
@@ -149,7 +152,7 @@ test("雇用に付く記録の開始日を後ろへ直した後、雇用の開�
 
   expect(await f.correctStart(member.employmentId, 1, "2025-05-01")).toEqual({
     status: 422,
-    code: "invalid_organization",
+    code: "reference_not_covered",
   })
 
   for (const dependent of dependents) {
@@ -190,7 +193,7 @@ test("配属と就任が後の日から始まる雇用は、その日まで開�
 
   expect(await f.correctStart(member.employmentId, 1, "2025-06-02")).toEqual({
     status: 422,
-    code: "invalid_organization",
+    code: "reference_not_covered",
   })
   expect(await f.correctStart(member.employmentId, 1, "2025-06-01")).toEqual(applied)
 })
@@ -210,7 +213,10 @@ test.each([
     await f.applied(f.correctStart(member.employmentId, 1, "2025-03-01"))
 
     expect(await f.correctStart(member.employmentId, 2, startsOn)).toEqual(applied)
-    expect(await f.write([seated(dayBefore)])).toEqual({ status: 422, code: "invalid_resource" })
+    expect(await f.write([seated(dayBefore)])).toEqual({
+      status: 422,
+      code: "reference_not_covered",
+    })
     expect(await f.write([seated(startsOn)])).toEqual(applied)
     expect(await f.read("office-assignment", "2025-06-01")).toEqual(["office:third"])
   },
@@ -246,7 +252,7 @@ test.each([
 
   expect(
     await f.write([{ ...target, revision: 2, state: "void" }], [correcting(type, target.id, 2, 1)]),
-  ).toEqual({ status: 422, code: "invalid_resource" })
+  ).toEqual({ status: 422, code: "reference_not_covered" })
   expect(await f.companyRevision()).toBe(revision)
 })
 
@@ -283,7 +289,7 @@ test("責任の割当の開始日を後ろへ直すと、直す前の期間に�
   )
 
   expect(await f.write([assigned("responsibility:second", { effectiveTo: "2025-05-02" })])).toEqual(
-    { status: 422, code: "invalid_organization" },
+    { status: 422, code: "period_overlap" },
   )
   expect(await f.write([assigned("responsibility:second", { effectiveTo: "2025-05-01" })])).toEqual(
     applied,
@@ -346,7 +352,7 @@ test("法人の開始日を二回直した後も拠点を置け、拠点が指�
   ).toEqual(applied)
   expect(
     await f.write([entity({ revision: 6, effectiveFrom: "2025-04-01" })], [correct(6, 4)]),
-  ).toEqual({ status: 422, code: "invalid_resource" })
+  ).toEqual({ status: 422, code: "reference_not_covered" })
 })
 
 test("従業員の開始日を二回直した後も、開始日からの雇用とアカウントの対応を登録できる", async () => {
@@ -388,7 +394,7 @@ test("従業員の開始日を二回直した後も、開始日からの雇用�
 
   expect(await f.write([{ ...employment, effectiveFrom: "2025-02-28" }])).toEqual({
     status: 422,
-    code: "invalid_resource",
+    code: "reference_not_covered",
   })
   expect(await f.write([{ ...employment, effectiveFrom: "2025-03-15" }])).toEqual(applied)
 

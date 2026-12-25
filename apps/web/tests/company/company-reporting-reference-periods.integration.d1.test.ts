@@ -1,6 +1,3 @@
-import { createContext } from "@open-base/core/lib/database/create-context"
-import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { expect, test } from "vitest"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { createCompanyReportingReferenceTestContext } from "@tests/company/company-reporting-reference.test-support"
@@ -197,39 +194,4 @@ test("上長関係の組織変更前後をそれぞれ保全し、終了した�
       expectedRevision: 3,
     }),
   ).toMatchObject({ kind: "applied" })
-})
-
-test("Applicationを迂回したDB保存でも、会社版・上長参照・履歴・再送記録を一括検査する", async () => {
-  const f = await createCompanyReportingReferenceTestContext()
-  expect(await f.write({ resources: f.resources, expectedRevision: 0 })).toMatchObject({
-    kind: "applied",
-  })
-  expect(await f.write({ resources: [f.closed], expectedRevision: 1 })).toMatchObject({
-    kind: "applied",
-  })
-  const before = await f.saved()
-  const change = CompanyChangeValue.create({
-    commandId: "direct-reporting-command",
-    actorAccountId: "account:operator",
-    reason: "Confirm reporting history",
-    recordedAt: Date.parse("2030-06-01T00:00:00Z"),
-    expectedRevision: 2,
-    resources: [{ ...f.unit, revision: 2, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
-  })
-  if (change instanceof Error) {
-    throw change
-  }
-  const prepared = await new CompanyResourceJournal(createContext(f.database)).prepare(change)
-  if (prepared instanceof Error) {
-    throw prepared
-  }
-  const attempted = await f.database
-    .batch([...prepared.statements, prepared.commit])
-    .catch((cause: unknown) => cause)
-  expect(attempted).toBeInstanceOf(Error)
-  if (!(attempted instanceof Error)) {
-    throw new Error("Invalid reporting reference was committed")
-  }
-  expect(attempted.message).toContain("company_reporting_reference_period_not_covered")
-  expect(await f.saved()).toEqual(before)
 })

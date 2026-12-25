@@ -8,20 +8,20 @@ import {
 } from "@open-base/core/database/schema/company/revision"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import {
+  CompanyConflictError,
+  CompanyResourceValidationError,
+} from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 import { CompanyRevisionEntity } from "@open-base/core/company/revision/domain/entities/company-revision.entity"
+
+/** 一意の索引、Accountとの対応の確かめ、公開していない期間を守る期間の表の trigger が返す文。 */
+const databaseRefusals =
+  /UNIQUE constraint failed|company account link|company personnel reporting|company root period|employment change would|organization (?:assignment|responsibility|root|unit) /
 
 type CompanyCommandReceiptRow = Readonly<{
   fingerprint: string
   organization_revision: number
-}>
-
-/** 台帳の側の文。会社の版を進める文は、ほかの文が全て通った後に置く。 */
-type RevisionJournal = Readonly<{
-  fingerprint: string
-  statements: ReadonlyArray<D1PreparedStatement>
-  commit: D1PreparedStatement
 }>
 
 /** 会社の版と同じバッチで書く文を準備する部品。 */
@@ -29,11 +29,7 @@ type RevisionProjection = Readonly<{
   prepare: (
     change: CompanyChangeValue,
     fingerprint: string,
-  ) => Promise<
-    | readonly D1PreparedStatement[]
-    | Error
-    | Extract<CompanyResourceWriteResult, { kind: "conflict" | "invalid" | "unavailable" }>
-  >
+  ) => Promise<ReadonlyArray<D1PreparedStatement> | Error>
 }>
 
 /**
@@ -51,19 +47,19 @@ export class CompanyRevisionRepository {
       return { kind: "invalid", error: new CompanyResourceValidationError("invalid_change") }
     }
 
-    const journal = await new CompanyResourceJournal(this.c).prepare(entry.change)
+    const fingerprint = await new CompanyResourceJournal(this.c).fingerprint(entry.change)
 
-    if (journal instanceof Error) {
-      return { kind: "unavailable", cause: journal }
+    if (fingerprint instanceof Error) {
+      return { kind: "unavailable", cause: fingerprint }
     }
 
-    const replay = await this.replay(entry, journal.fingerprint)
+    const replay = await this.replay(entry, fingerprint)
 
     if (replay) {
       return replay
     }
 
-    const written = await this.commit(projection, entry, journal).catch(
+    const written = await this.commit(projection, entry).catch(
       (cause: unknown): CompanyResourceWriteResult => ({ kind: "unavailable", cause }),
     )
 
@@ -72,7 +68,7 @@ export class CompanyRevisionRepository {
     }
 
     // 並行した同じコマンドが先に確定していた場合に限り、その確定結果を返す。
-    return (await this.replay(entry, journal.fingerprint)) ?? written
+    return (await this.replay(entry, fingerprint)) ?? written
   }
 
   private async replay(
@@ -93,9 +89,7 @@ export class CompanyRevisionRepository {
   private async commit(
     projection: RevisionProjection,
     entry: CompanyRevisionEntity,
-    journal: RevisionJournal,
   ): Promise<CompanyResourceWriteResult> {
-    const organizationRevision = entry.revision
     const actualRevision = await this.readOrganizationRevision(entry.organizationId)
 
     if (actualRevision !== entry.change.expectedRevision) {
@@ -108,24 +102,16 @@ export class CompanyRevisionRepository {
       return resourceConflict
     }
 
+    const journal = await new CompanyResourceJournal(this.c).prepare(entry.change)
+
+    if (journal instanceof Error) {
+      return this.refused(entry, journal)
+    }
+
     const projected = await projection.prepare(entry.change, journal.fingerprint)
 
-    if (projected instanceof Error || "kind" in projected) {
-      const concurrentRevision = await this.readOrganizationRevision(entry.organizationId)
-
-      if (concurrentRevision !== entry.change.expectedRevision) {
-        return { kind: "conflict", actualRevision: concurrentRevision }
-      }
-
-      if (projected instanceof CompanyResourceValidationError) {
-        return { kind: "invalid", error: projected }
-      }
-
-      if (projected instanceof Error) {
-        return { kind: "unavailable", cause: projected }
-      }
-
-      return projected
+    if (projected instanceof Error) {
+      return this.refused(entry, projected)
     }
 
     try {
@@ -137,89 +123,41 @@ export class CompanyRevisionRepository {
         ...new CompanyResourceJournal(this.c).audit(entry.change),
       ])
 
-      return { kind: "applied", organizationRevision, replayed: false }
+      return { kind: "applied", organizationRevision: entry.revision, replayed: false }
     } catch (cause) {
-      const concurrentRevision = await this.readOrganizationRevision(entry.organizationId)
-
-      if (concurrentRevision !== entry.change.expectedRevision) {
-        return { kind: "conflict", actualRevision: concurrentRevision }
-      }
-
-      const concurrentResourceConflict = await this.findResourceConflict(entry)
-
-      if (concurrentResourceConflict !== null) {
-        return concurrentResourceConflict
-      }
-
-      if (cause instanceof Error && cause.message.includes("organization revision conflict")) {
-        return { kind: "conflict", actualRevision: concurrentRevision }
-      }
-
-      if (
-        cause instanceof Error &&
-        cause.message.includes("company_active_person_external_account_uniq")
-      ) {
-        return {
-          kind: "invalid",
-          error: new CompanyResourceValidationError("external_account_in_use"),
-        }
-      }
-
-      if (this.isWorkforceConstraintFailure(cause)) {
-        return { kind: "invalid", error: new CompanyResourceValidationError("invalid_resource") }
-      }
-
-      return { kind: "unavailable", cause }
+      return this.refused(entry, this.databaseRefusal(cause) ?? cause)
     }
   }
 
-  private isWorkforceConstraintFailure(cause: unknown): boolean {
-    const visited = new Set<Error>()
+  /** 準備か保存が断られた理由。その間に会社の版が進んでいれば、断られた理由ではなく競合として返す。 */
+  private async refused(
+    entry: CompanyRevisionEntity,
+    cause: unknown,
+  ): Promise<CompanyResourceWriteResult> {
+    const actualRevision = await this.readOrganizationRevision(entry.organizationId)
 
-    while (cause instanceof Error && !visited.has(cause)) {
-      visited.add(cause)
-
-      if (
-        cause.message.includes("company_employment_employer_reference_invalid") ||
-        cause.message.includes("company_grade_assignment_invalid") ||
-        cause.message.includes("company_grade_assignment_owner_changed") ||
-        // D1は制約名の後ろに": SQLITE_CONSTRAINT ..."を付けるため、末尾一致にしない。
-        /UNIQUE constraint failed: company_resource_heads\.organization_id(?::|$)/.test(
-          cause.message,
-        ) ||
-        /\borganization (?:unit|root|change|resource|assignment|responsibility)\b/.test(
-          cause.message,
-        ) ||
-        /\bemployment change would (?:orphan an organization (?:assignment|responsibility)|leave an assigned employee without manager)\b/.test(
-          cause.message,
-        ) ||
-        /\bcompany personnel reporting (?:owner|assignment)\b/.test(cause.message) ||
-        /\bcompany reporting employment\b/.test(cause.message) ||
-        /\bcompany account link\b/.test(cause.message) ||
-        /\bcompany_governance_organization_reference_invalid\b/.test(cause.message) ||
-        /\bcompany_governance_reference_period_not_covered\b/.test(cause.message) ||
-        /\bcompany_place_reference_period_not_covered\b/.test(cause.message) ||
-        /\bcompany_reporting_reference_period_not_covered\b/.test(cause.message) ||
-        /\bcompany_(?:site_legal_entity|workplace_site)_not_found\b/.test(cause.message) ||
-        /\bcompany_(?:position_job|organizational_office_reference|office_assignment_reference|authority_scope_reference|responsibility_assignment_reference|collective_body_membership_reference|organizational_authority_scope)_not_found\b/.test(
-          cause.message,
-        ) ||
-        /\bcompany_employment_authority_period_not_covered\b/.test(cause.message) ||
-        /\bcompany_officer_[a-z_]+\b/.test(cause.message) ||
-        /\bcompany_workforce_(?:reference_not_found|owner_immutable|resource_is_in_use|period_conflict|reference_period_conflict)\b/.test(
-          cause.message,
-        ) ||
-        /UNIQUE constraint failed: company_employees\.(?:id|employee_code)\b|UNIQUE constraint failed: company_employments\.(?:id|employee_id)\b/.test(
-          cause.message,
-        )
-      ) {
-        return true
-      }
-
-      cause = cause.cause
+    if (actualRevision !== entry.change.expectedRevision || cause instanceof CompanyConflictError) {
+      return { kind: "conflict", actualRevision }
     }
 
-    return false
+    return cause instanceof CompanyResourceValidationError
+      ? { kind: "invalid", error: cause }
+      : { kind: "unavailable", cause }
+  }
+
+  /** 決まりに合わないとして、DBが断った理由。 */
+  private databaseRefusal(cause: unknown): CompanyResourceValidationError | null {
+    if (!(cause instanceof Error)) {
+      return null
+    }
+
+    if (cause.message.includes("company_active_person_external_account_uniq")) {
+      return new CompanyResourceValidationError("external_account_in_use")
+    }
+
+    return databaseRefusals.test(cause.message)
+      ? new CompanyResourceValidationError("invalid_resource")
+      : this.databaseRefusal(cause.cause)
   }
 
   private readCommandReceipt(

@@ -1,3 +1,4 @@
+import { interceptWriteBatch } from "@tests/system/intercept-write-batch.test-support"
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
@@ -15,7 +16,6 @@ import { POST as definitionsPOST } from "@/routes/company.definitions"
 import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
 import { POST as organizationChangesPOST } from "@/routes/company.organization-changes"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { CompanyResponsibilityResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-responsibility-resource-projection.adapter"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
 import { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
@@ -461,11 +461,6 @@ describe("Company bootstrap through System authentication", () => {
       [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
     )
     expect(Number((await f.createUnit()).status)).toBe(201)
-    expect(
-      await f.database
-        .prepare("SELECT count(*) AS count FROM company_organization_resource_mismatches")
-        .first<number>("count"),
-    ).toBe(0)
     const before = await f.state()
     f.clock.now = new Date(f.clock.now.getTime() + 86_400_000)
     f.environment.COMPANY_TIME_ZONE = "UTC"
@@ -654,8 +649,7 @@ describe("Company bootstrap through System authentication", () => {
       .spyOn(CompanyBootstrapRootSnapshotAdapter.prototype, "prepareGuard")
       .mockImplementationOnce((snapshot) => {
         const guard = prepare(snapshot)
-        const batch = f.database.batch.bind(f.database)
-        vi.spyOn(f.database, "batch").mockImplementationOnce(async (statements) => {
+        interceptWriteBatch(f.database, async (statements, batch) => {
           if (kind === "organization") {
             expect(Number((await f.createUnit()).status)).toBe(201)
           } else {
@@ -751,6 +745,7 @@ async function responsibilityLifecycleFixture() {
     ).findEmploymentDependentHistory(
       CompanyOrganizationIdValue.DEFAULT,
       (await f.state())?.revision ?? 0,
+      employeeId,
     )
     if (history instanceof Error) {
       throw history
@@ -1181,31 +1176,13 @@ test("退職・訂正で公開責務と期間台帳を一緒に変更し、再�
   expect(await f.publicOn(after)).toEqual([])
 })
 
-test("公開責務の片側保存と所有者変更を拒否し、履歴と再送結果を保全する", async () => {
+test("公開責務の所有者変更を拒否し、履歴と再送結果を保全する", async () => {
   const f = await responsibilityLifecycleFixture()
   const source = await f.publicResource()
   const before = await f.state()
   const end = new Date(Date.parse(`${f.observedOn}T00:00:00Z`) + 86400000)
     .toISOString()
     .slice(0, 10)
-  const interception = vi
-    .spyOn(CompanyResponsibilityResourceProjectionAdapter.prototype, "prepare")
-    .mockResolvedValueOnce({ responsibilities: [], bindings: [] })
-  try {
-    expect(
-      Number(
-        (
-          await f.writePublic(
-            [{ ...source, revision: source.revision + 1, effectiveTo: end }],
-            "responsibility:half-write",
-          )
-        ).status,
-      ),
-    ).toBe(422)
-  } finally {
-    interception.mockRestore()
-  }
-  expect(await f.state()).toEqual(before)
   expect(
     Number(
       (
@@ -1316,11 +1293,6 @@ test("将来の責務予約に空白を残し、人事発令の終了で予約�
   expect(await f.publicOn(date(2))).toEqual([])
   expect(await f.publicOn(date(3))).toHaveLength(1)
   expect(await f.publicOn(date(5))).toEqual([])
-  expect(
-    await f.database
-      .prepare("SELECT count(*) FROM company_responsibility_source_mismatches")
-      .first<number>("count(*)"),
-  ).toBe(0)
 })
 
 test("人事発令の後で公開責務を編集した場合、過去発令の訂正で上書きしない", async () => {
