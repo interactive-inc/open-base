@@ -43,9 +43,6 @@ type Selection = Readonly<{
   approval: ApprovedSubmission | null
 }>
 
-/** 申請の本文の上限。承認の画面に一度に出せる大きさに抑える。 */
-const MAX_TERMS_LENGTH = 10000
-
 /** 暦日を日数だけ進める。日付は `YYYY-MM-DD` の UTC の暦日として扱う。 */
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
@@ -169,7 +166,7 @@ export class ApplicationEntity {
       return approval
     }
 
-    const next = new ApplicationEntity({
+    return new ApplicationEntity({
       version: command,
       proposedBy: command.change.type === "offer_proposed" ? selection.accountId : this.proposedBy,
       approval,
@@ -179,12 +176,6 @@ export class ApplicationEntity {
           : command.offer.conditions.differencesFrom(selection.shown.version.conditions),
       eraseDueOn: this.eraseDueOnOf(command, selection.posting.version.retention_days),
     })
-
-    const payload = next.approvalPayload
-
-    return payload && payload.offer_terms.length > MAX_TERMS_LENGTH
-      ? new ConflictError("recruitment_offer_terms_too_long")
-      : next
   }
 
   private static isSelectable(command: ApplicationChangeValue, selection: Selection) {
