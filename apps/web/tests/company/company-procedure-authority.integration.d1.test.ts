@@ -425,6 +425,35 @@ test.each([
   },
 )
 
+test("名指しした従業員のアカウントが人のものでなければ、候補にしない", async () => {
+  const c = await createProcedureCandidatesTestContext()
+  await c.database
+    .prepare(
+      "UPDATE system_principals SET kind = 'agent', revision = revision + 1 WHERE account_id = ?1",
+    )
+    .bind(c.reviewer.accountId)
+    .run()
+  const policy = CompanyProcedureDecisionValue.create({
+    approverRoles: [],
+    workflow: {
+      version: 1,
+      steps: [{ ...reviewStep, approvers: named([1, 2]), approval_mode: "all" }],
+    },
+  })
+  if (policy instanceof Error) {
+    throw policy
+  }
+  const resolved = await resolveFirstTask(c, policy)
+  if (resolved === null || resolved instanceof Error) {
+    throw resolved ?? new Error("task missing")
+  }
+
+  expect(resolved.task.requiredApprovals).toBe(1)
+  expect(resolved.task.candidates.map((candidate) => candidate.accountId)).toEqual([
+    c.people[2]!.accountId,
+  ])
+})
+
 test("代理を許さないことと、判断から外す人のアカウントを、段階に残す", async () => {
   const c = await createProcedureCandidatesTestContext()
   const policy = CompanyProcedureDecisionValue.create({

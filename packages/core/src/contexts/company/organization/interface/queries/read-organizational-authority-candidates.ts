@@ -9,10 +9,10 @@ import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/em
 import { ResolveOrganizationalAuthorityService } from "@open-base/core/company/organization/domain/services/resolve-organizational-authority.service"
 import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
 import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/canonical-organization-authority-evidence.adapter"
+import { CompanyDecisionHumanAccountsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-human-accounts.adapter"
 import { ReadWorkforceDay } from "@open-base/core/company/organization/interface/queries/read-workforce-day"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 
 type Props = Readonly<{
   subjectEmployeeId: EmployeeId | null
@@ -36,7 +36,10 @@ type Resolution = Readonly<{
   >
 }>
 
-/** 営業日の会社の状態から、条件に合う人と、変更不能な証拠を決める。 */
+/**
+ * 営業日の会社の状態から、条件に合う人と、変更不能な証拠を決める。判断は人の記録として残すので、機械や連携の
+ * アカウントを持つ従業員は選ばない。
+ */
 export class ReadOrganizationalAuthorityCandidates {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -60,14 +63,15 @@ export class ReadOrganizationalAuthorityCandidates {
       return day
     }
 
-    const accounts = await new SystemAccountDirectory(this.c).findMany(
-      day.accountLinks.flatMap((link) =>
-        AccountIdValue.isValid(link.accountId) ? [link.accountId] : [],
-      ),
+    const activeAccountIds = await new CompanyDecisionHumanAccountsAdapter(this.c).findMany(
+      day.accountLinks.map((link) => link.accountId),
+      new Date(props.resolvedAt),
     )
 
-    if (accounts instanceof Error) {
-      return new CompanyUnexpectedError("組織上の判断資格を解決できません", { cause: accounts })
+    if (activeAccountIds instanceof Error) {
+      return new CompanyUnexpectedError("組織上の判断資格を解決できません", {
+        cause: activeAccountIds,
+      })
     }
 
     const candidates = new ResolveOrganizationalAuthorityService().resolve({
@@ -75,9 +79,7 @@ export class ReadOrganizationalAuthorityCandidates {
       subjectEmployeeId: props.subjectEmployeeId,
       criteria: props.criteria,
       targetUnitCode: props.targetDepartmentCode,
-      activeAccountIds: new Set(
-        accounts.filter((account) => account.status === "active").map((account) => account.id),
-      ),
+      activeAccountIds,
     })
 
     if (candidates instanceof Error) {
