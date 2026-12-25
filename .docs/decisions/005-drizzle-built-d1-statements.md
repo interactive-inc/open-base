@@ -26,7 +26,7 @@
 - Companyの文の準備（`database/statements/company`）は、値を受け取って `SQL` を返す。呼び出し側が `toD1Statement` でD1の文に変える。
 - Systemの認証と主体（`system/identity`）も、値を束縛した `sql` の断片で組む。
 - Systemの認可（`system/authorization`）と案件・判断（`system/workflow`）も、値を束縛した `sql` の断片で組む。`database/statements/system/identity` は値を受け取って `SQL` を返す。可変長の一覧は一つのJSONの値で渡し、`json_each` で読む。
-- Systemの添付、接続先の台帳、定期処理の実行記録、監査、通知（`system/attachment`、`system/integration`、`system/delivery`、`system/audit`、`system/notification`）と、Webの `lib/system` も、値を束縛した `sql` の断片で組む。`database/statements/system/delivery` は値を受け取って `SQL` を返す。`lib/database` の中断の文も `toD1Statement` で組み、D1の文を返す形は変えない。
+- Systemの添付、接続先の台帳、定期処理の実行記録、監査、通知（`system/attachment`、`system/integration`、`system/delivery`、`system/audit`、`system/notification`）と、Webの `lib/system` も、値を束縛した `sql` の断片で組む。`lib/database` の中断の文も `toD1Statement` で組み、D1の文を返す形は変えない。
 - 種類で切り替える表と列の名前は `sql.identifier` で埋め込む。同じ大きなJSONを一つの文で何度も読むときは、`WITH` で一度だけ束縛して参照する。
 - テストを除く `packages/core/src` と `apps/web/src` から、位置引数で書いたSQLの文字列は無くなった。拡張の対象を確かめる文（`api/http/require-extension-access`）だけは、所有者が公開する文字列の問い合わせを埋め込むため文字列のまま残す。
 - migrationはSQLのまま書く。triggerとviewはDrizzleのschemaで表せない。

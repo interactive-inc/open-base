@@ -8,8 +8,8 @@
   - `0084` は、保全の表の、監査の表への外部キーを外し、監査の記録のIDだけを残す。記録の引退で凍結したままの添付と、記録の保全の申請が指す紐付け前の添付を、期限の無い保全に直す。要らなければ、保全を解放する。
   - `0085` は、検査の状態、理由、時刻を添付の行へ移し、`system_attachment_scans` を無くす。この表を読む利用側は、`system_attachments` の `scan_state`、`scan_reason_code`、`scanned_at` を読む。当ててから新しい版を配備するまで、前の版では添付を預ける、取り出す、紐付ける操作が失敗する。続けて配備する。
   - `copy:tables` で添付の表を取り出すときに要る表は、29から、添付と保全の2になる。
-- 添付を預ける本人が今も有効かを、予約と確定の両方で確かめるようにした。預ける途中でアカウントが止まったか、資格が切れたか、権限が変わったときは、401で断る。行の保存の応答が途切れたときは読み直し、書けていれば成功にする。
-- 紐付け前の添付の取り出し（`GET /api/system/attachments/:attachment`）で、保存先から読めないときと、行を読めないときは、404や500でなく503を返す。取り出しの途中で本人の権限が変わったときも、401で断る。
+- 添付を預ける本人が今も有効かを、予約と確定の両方で確かめるようにした。預ける途中でアカウントが止まったか、サインインや資格が切れたか取り消されたときは、401で断る。自分の添付には権限が要らないので、権限が変わっただけでは断らない。行の保存の応答が途切れたときは読み直し、書けていれば成功にする。
+- 紐付け前の添付の取り出し（`GET /api/system/attachments/:attachment`）で、保存先から読めないとき、行を読めないとき、暗号化に使った版の鍵が配備に無いときは、404や500でなく503を返す。
 - 紐付かない添付の掃除で、消せなかった添付を次の回の後ろへ回すようにした。同じ添付の失敗が続いても、残りの添付を消せる。
 - 添付の保存先で、`att/` の下でないキーを読み書きしないようにした。
 - 添付の閲覧、保全、消去の監査の補足に、要求のIDを足した。保全の監査には版も入る。消去の実行の監査は、案件のID、番号、内容の要約を、許した資格の欄でなく補足に残す。
@@ -17,6 +17,7 @@
 - 互換性のない変更。Core の添付の処理は、権限を確かめない。入口が確かめ、`withRevisionAccess` で渡す。
   - 行の読み書きを `AttachmentEntity` と `AttachmentRepository` にまとめた。`AttachmentAdapter`、`AttachmentScanAdapter`、`AttachmentScanEntity`、`StoreEncryptedAttachmentAdapter`、`AttachmentReadGuardAdapter`、`SystemAttachmentEvidenceRepository`、`AttachmentPreservationAuthorizationAdapter` は無くした。
   - `StoreAttachment` と `ScanAttachment` は `AttachmentEntity` を返す。検査の状態は `scan` でなく `scanState` で読む。`ScanAttachment` には検査器（`scanner`）を渡す。紐付け前の添付は `ReadUnlinkedAttachment` で取り出す。
+  - `SystemAttachmentEvidence` の失敗の符号は、預かりを終えていないか消去した添付なら `attachment_unavailable` の代わりに `attachment_changed`、行を読めないときは `attachment_evidence_unavailable` の代わりに `attachment_read_failed` になる。種類（`kind`）とAPIの応答は変わらない。
   - 消去の `AttachmentErasureRequestAdapter`、`AttachmentErasureDecisionAuditAdapter`、`ExecuteAttachmentErasureAdapter` は、`authentication`、実行する人、時刻を受け取らず、主体から読む。
   - `AttachmentReconciliationAdapter` を無くした。照合は `ReconcileAttachments` が結果を返し、実行の記録は `SystemBatchJobRunAdapter`、知らせることは入口が受け持つ。
   - `AuthorizeAuditPolicy` の名前を `AuthorizeAdministratorOperation` に変えた。動きは変わらない。
