@@ -25,7 +25,7 @@
 
 - `catalogHeadTable(name, revisions)` が最新の版の表のDrizzleの定義を作る。台帳の `CatalogStorage` の `head` に渡すと、その台帳は最新の版の表を使う。
 - `isLatestCatalogRevision(storage, { recordId, revision })` が「最新の版である」という条件を返す。値には列か定数を渡せる。`head` を持てば最新の版の表を引き、持たなければ版の最大と比べる。
-- `RevisionStore.read` は、`head` を持つ台帳の最新の版の一覧を最新の版の表との結合で読む。`RevisionStore.load` は `head` を渡すと最新の版を結合で読む。`RevisionStore.delete` は、読んだ版が最新であることの検査と、断った理由の読み直しに `isLatestCatalogRevision` を使う。
+- `RevisionStore.read` は、`head` を持つ台帳の最新の版の一覧を最新の版の表との結合で読む。並べるのは最新の版の表の記録の識別子で、その主キーの順に読むので、頁の大きさだけ読んで止まる。版の表の識別子で並べると、統計を取ったデータベースでは、最新の版を全て読んでから並べ直す。版の表の索引の順に読む絞り方（リードの担当など）は、並べる式を渡す。`RevisionStore.load` は `head` を渡すと最新の版を結合で読む。`RevisionStore.delete` は、読んだ版が最新であることの検査と、断った理由の読み直しに `isLatestCatalogRevision` を使う。
 - `RevisionStore.save` は最新の版を読まない。足す版の確かめはtriggerが受け持ち、断りはこれまでと同じ `catalog_revision_conflict` か制約の違反なので、書込みの競合（`catalog_write_conflict`）として返す。
 
 ## 検討した案

@@ -110,6 +110,8 @@ export class LeadRepository {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
+        // 担当ごとの一覧は、索引 `lead_owner` が持つ識別子の順に読む。
+        order: query.owner_employee_id ? sql`current.record_id` : undefined,
         // 名前の検索は、版の本文を読まない `matching` が受け持つ。
         predicate: () => sql`0`,
         scope: this.conditions(query),

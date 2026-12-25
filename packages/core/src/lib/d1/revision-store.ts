@@ -129,11 +129,15 @@ export class RevisionStore implements RevisionPort {
   }
 
   /**
-   * 台帳の版を一覧する。表には別名 `current` を付けるので、絞り込みは `current` で外側の行を参照できる。履歴を求めない
-   * ときは最新の版だけを返し、`head` を持つ台帳は最新の版の表と記録の識別子と版で結び、持たない台帳は版の最大と比べる。
+   * 台帳の版を一覧する。表には別名 `current` を付けるので、絞り込みと並べ方は `current` で外側の行を参照できる。履歴を
+   * 求めないときは最新の版だけを返し、`head` を持つ台帳は最新の版の表と記録の識別子と版で結び、持たない台帳は版の最大と
+   * 比べる。
+   *
+   * 記録の識別子の順に並べる。`head` を持つ台帳は最新の版の表の識別子で並べるので、頁の大きさだけ読んで止まる。別の順に
+   * 並べるときと、版の表の索引の順に読むときは `order` を渡す。
    */
   async read<Record extends { expected_revision: number }>(
-    source: CatalogStorage & { predicate: CatalogPredicate; scope?: SQL },
+    source: CatalogStorage & { predicate: CatalogPredicate; scope?: SQL; order?: SQL },
     query: CatalogQuery,
   ) {
     const current = alias(source.table, "current")
@@ -182,7 +186,12 @@ export class RevisionStore implements RevisionPort {
         : selected
       )
         .where(and(...conditions))
-        .orderBy(asc(current.recordId), desc(current.revision))
+        .orderBy(
+          ...(source.order
+            ? [source.order, asc(current.recordId)]
+            : [asc((head ?? current).recordId)]),
+          desc(current.revision),
+        )
         .limit(query.limit)
         .offset(query.offset),
     )
@@ -319,7 +328,7 @@ export class RevisionStore implements RevisionPort {
       if (prior) {
         return (input.same ? await input.same(prior) : prior.snapshot_json === snapshot)
           ? { id: prior.record_id, revision: prior.revision }
-          : new ConflictError("idempotency_key_reused")
+          : new ConflictError("idempotency_key_reused", undefined, { cause: error })
       }
 
       if (
@@ -327,11 +336,11 @@ export class RevisionStore implements RevisionPort {
         error instanceof Error &&
         /malformed JSON|integer overflow/i.test(error.message)
       ) {
-        return new ConflictError("reference_unavailable")
+        return new ConflictError("reference_unavailable", undefined, { cause: error })
       }
 
       if (error instanceof Error && /constraint|catalog_revision_conflict/i.test(error.message)) {
-        return new ConflictError("catalog_write_conflict")
+        return new ConflictError("catalog_write_conflict", undefined, { cause: error })
       }
 
       // 要求の本文は受け付けても、承認の本文などを足した版が一行に入らないことがある。
@@ -434,19 +443,19 @@ export class RevisionStore implements RevisionPort {
       const row = result?.results[0]
 
       if (!row || row.owned !== 1) {
-        return new NotFoundError("catalog_record_not_found")
+        return new NotFoundError("catalog_record_not_found", undefined, { cause: error })
       }
 
       if (row.revision !== expected) {
-        return new ConflictError("catalog_revision_conflict")
+        return new ConflictError("catalog_revision_conflict", undefined, { cause: error })
       }
 
       if (/catalog_revision_retained/.test(error.message)) {
-        return new ConflictError("catalog_record_referenced")
+        return new ConflictError("catalog_record_referenced", undefined, { cause: error })
       }
 
       if (/malformed JSON/i.test(error.message)) {
-        return new ConflictError("reference_unavailable")
+        return new ConflictError("reference_unavailable", undefined, { cause: error })
       }
 
       throw error

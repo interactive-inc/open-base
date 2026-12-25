@@ -210,7 +210,7 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
   const searched = "SEARCH matched USING INDEX lead_search (record_id=? AND revision=?)"
   /** 当たりが多い絞り方。識別子の順に読み、読む行を頁の大きさで止める。 */
   const ordered: ReadonlyArray<readonly [Partial<Query>, string]> = [
-    [{ after: id }, "SEARCH lead_heads USING INDEX sqlite_autoindex_lead_heads_1 (record_id=?)"],
+    [{ after: id }, "SEARCH lead_heads USING INDEX sqlite_autoindex_lead_heads_1 (record_id>?)"],
     [
       { owner_employee_id: "employee-1", after: id },
       "SEARCH current USING INDEX lead_owner (<expr>=? AND record_id>?)",
