@@ -3,6 +3,7 @@ import { expect, test } from "vitest"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
 import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
@@ -353,6 +354,11 @@ test("締結前の版は原本だけでも足せ、直してから締結する�
     expect(await (await call(path, first, key)).json()).toEqual({ id: contract.id, revision: 1 })
   }
   expect((await call(path, { ...first, name: "Other" }, key)).status).toBe(409)
+  // 締結前の契約だけが指す取引先も消せない。
+  expect(await deleteRecord(call, `external/counterparties/${party.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "counterparty_referenced",
+  })
 
   const revised = {
     ...first,
