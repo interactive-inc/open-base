@@ -167,6 +167,7 @@ test("条件に当たるリードを足し、対象外と電話を断ったリ�
     working: 0,
     done: 0,
     responded: 0,
+    opportunities: null,
   })
   const audited = db.prepare(
     "SELECT count(*) AS count FROM system_audit_events WHERE action LIKE 'campaign%'",

@@ -25,7 +25,8 @@ export const opportunityStageRevisions = sqliteTable(
 )
 
 /**
- * 商談の版。段階、担当の従業員、担当の部署の索引は、それぞれで絞る一覧に使う。段階の索引は、段階を消す前の確かめにも使う。
+ * 商談の版。段階、担当の従業員、担当の部署、リード、キャンペーンの索引は、それぞれで絞る一覧に使う。段階、リード、
+ * キャンペーンの索引は、それらを消す前の確かめにも使う。
  */
 export const opportunityCatalogRevisions = sqliteTable(
   "opportunity_catalog_revisions",
@@ -43,5 +44,11 @@ export const opportunityCatalogRevisions = sqliteTable(
       t.recordId,
     ),
     index("opportunity_close_on").on(sql`json_extract(${t.snapshotJson}, '$.close_on')`),
+    index("opportunity_lead")
+      .on(sql`json_extract(${t.snapshotJson}, '$.lead_id')`)
+      .where(sql`json_extract(${t.snapshotJson}, '$.lead_id') IS NOT NULL`),
+    index("opportunity_campaign")
+      .on(sql`json_extract(${t.snapshotJson}, '$.campaign_id')`)
+      .where(sql`json_extract(${t.snapshotJson}, '$.campaign_id') IS NOT NULL`),
   ],
 )

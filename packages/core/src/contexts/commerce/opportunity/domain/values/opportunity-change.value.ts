@@ -13,6 +13,8 @@ type Props = Readonly<{
   owner_employee_id: string | null
   organization_unit_id: string | null
   stakeholders: ReadonlyArray<Readonly<{ person_id: string; role: string | null }>>
+  lead_id?: string | null | undefined
+  campaign_id?: string | null | undefined
   loss_reason?: string | undefined
   reason?: string | undefined
 }>
@@ -44,6 +46,10 @@ const schema = z.strictObject({
       }),
     )
     .refine((items) => OpportunityChangeValue.hasDistinctPeople(items), "duplicate stakeholder"),
+  /** 元になったリード。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  lead_id: z.uuid().lowercase().nullable().optional(),
+  /** きっかけになったキャンペーン。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  campaign_id: z.uuid().lowercase().nullable().optional(),
   /** 失注の理由。失注の段階のときだけ書ける。 */
   loss_reason: z.string().trim().min(1).optional(),
   /** 理由。省ける。書いたときは版に残す。 */
@@ -62,6 +68,8 @@ export class OpportunityChangeValue {
   readonly owner_employee_id
   readonly organization_unit_id
   readonly stakeholders
+  readonly lead_id
+  readonly campaign_id
   readonly loss_reason
   readonly reason
 
@@ -78,6 +86,8 @@ export class OpportunityChangeValue {
     this.owner_employee_id = value.owner_employee_id
     this.organization_unit_id = value.organization_unit_id
     this.stakeholders = value.stakeholders
+    this.lead_id = value.lead_id
+    this.campaign_id = value.campaign_id
     this.loss_reason = value.loss_reason
     this.reason = value.reason
     Object.freeze(this)
@@ -111,6 +121,27 @@ export class OpportunityChangeValue {
       this.organization_unit_id !== null &&
       this.organization_unit_id !== previous?.organization_unit_id
     )
+  }
+
+  /** 省いたリードとキャンペーンに、前の版のものを引き継ぐ。前の版が無ければ、どれも指さない。 */
+  carriedFrom(previous: OpportunityChangeValue | null) {
+    return new OpportunityChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      name: this.name,
+      customer_id: this.customer_id,
+      stage_id: this.stage_id,
+      close_on: this.close_on,
+      amount_yen: this.amount_yen,
+      owner_employee_id: this.owner_employee_id,
+      organization_unit_id: this.organization_unit_id,
+      stakeholders: this.stakeholders,
+      lead_id: this.lead_id === undefined ? (previous?.lead_id ?? null) : this.lead_id,
+      campaign_id:
+        this.campaign_id === undefined ? (previous?.campaign_id ?? null) : this.campaign_id,
+      loss_reason: this.loss_reason,
+      reason: this.reason,
+    })
   }
 
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */

@@ -44,10 +44,11 @@ reviewed: 2026-12-26
 - 段階で絞り、そこにいる商談を探す。使わなくなる段階から、商談を移すときに使う。
 - 担当の従業員と担当の部署を決め、それぞれで商談を絞る。
 - 商談に関わる社外の人物を、この商談での役割と一緒に残す。人物の識別子で、その人が関わる商談を探す。
+- 元になった[[leads|リード]]と、きっかけになった[[campaigns|キャンペーン]]を指し、それぞれで商談を絞る。キャンペーンごとの商談の数と額は、キャンペーンの集計で見る。
 - 失注の理由（`loss_reason`）を残す。理由ごとに数えたい会社は、失注の段階を理由の数だけ登録する。
 - 誤って記録した商談と、一度も使っていない段階を、全ての版ごと消す。版の理由は省け、書いたときは版に残す。
 
-APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organization_unit_id` で絞れる。`search` は、名前の一部か、取引先か関係者の識別子に一致する商談を探す）と `/api/commerce/opportunities/stages`、消すときは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/opportunities/stages/:stage`（`expected_revision` に読んだ最新の版）を使う。MCPは `opportunity_records`、`opportunity_save`、`opportunity_delete`、`opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete` を使う。
+APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organization_unit_id`、`lead_id`、`campaign_id` で絞れる。`search` は、名前の一部か、取引先か関係者の識別子に一致する商談を探す）と `/api/commerce/opportunities/stages`、消すときは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/opportunities/stages/:stage`（`expected_revision` に読んだ最新の版）を使う。MCPは `opportunity_records`、`opportunity_save`、`opportunity_delete`、`opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete` を使う。
 
 ## 業務の規則
 
@@ -65,9 +66,12 @@ APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organ
 - 担当の従業員が担当の部署に属するかは確かめない。担当は商談を見つけるために使い、商談を読む権限や変える権限を与えない。
 - 関係者（`stakeholders`）は、[[external-people|社外の人物]]と、省ける役割の並びで、先頭を主な相手とする。人数では断らず、同じ人物は一度だけ入れる。取引先に属する人かは確かめないので、紹介した人も入れられる。役割はこの商談でのもので、名前の横に一行で出すため200字までにする。相手の組織の中での決裁の役割は[[external-affiliations|社外の所属]]に付ける。
 - 関係者のいる商談を書くには、いつも社外の人物の機能と参照の権限が要る（`person_reference_forbidden`）。記録の無い人物は断る（`opportunity_stakeholder_unavailable`）。商談のどれかの版の関係者になった人物は、関係者から外した後も、商談を消すまで消せない（`person_referenced`）。
+- リード（`lead_id`）とキャンペーン（`campaign_id`）は、どちらも省ける。省いた版は前の版のものを引き継ぎ、`null` で外す。書いた版でだけ、それぞれの機能と参照の権限（`lead_reference_forbidden`、`campaign_reference_forbidden`）と、記録があること（`opportunity_lead_unavailable`、`opportunity_campaign_unavailable`）を確かめる。
+- 最新の版が指すリードとキャンペーンは、それぞれの側で消さない。誤って入れたリードを消せなくならないように、指し直すか外せば消せるようにし、前の版には識別子だけが残る。
+- キャンペーンで絞った一覧は、下に置いたキャンペーンの商談も返し、キャンペーンの集計と同じ商談になる。下のキャンペーンを読むので、キャンペーンの機能と参照の権限が要る（`campaign_reference_forbidden`）。
 - 商談を直すときも、担当の従業員、担当の部署、関係者を必ず送る。無ければ `null`、`null`、空の並びにする。書き忘れて前の担当と関係者を消すことを防ぐ。
 - 見込みの金額（`amount_yen`）は円の整数で、版ごとに直せる。[[sales-targets|営業目標と予測]]は、この額に段階の確度を掛けて見込みを数える。
-- 商談の閲覧では、取引先、担当、関係者は識別子だけが見え、名前や連絡先はそれぞれの台帳で別に認可する。関係者の役割は商談が持つので、商談を閲覧できる人に見える。
+- 商談の閲覧では、取引先、担当、関係者、リード、キャンペーンは識別子だけが見え、名前や連絡先はそれぞれの台帳で別に認可する。関係者の役割は商談が持つので、商談を閲覧できる人に見える。
 - 段階を登録し、直し、消すのは、段階を決める権限（`opportunity:stage`）を持つ人とする。名前と確度は会社の全ての商談の表示と見込みを変えるので、商談を変更する権限（`opportunity:write`）だけでは変えられない。
 - 消すときは読んだ最新の版を前提にする。保存、閲覧、削除のログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。成功した後の再送は404を返す。
 - [[activities|活動]]と、[[inquiries|問い合わせ]]の最新の版と、見積、受注、[[signatures|署名の記録]]、[[sales-targets|営業目標]]の見込みの写しのどれかの版が指す商談は消さない。入口が削除の前に参照を読み、`opportunity_referenced` で断る。商談が指す取引先は、取引先の側で消さない。

@@ -42,12 +42,14 @@ const command = {
   stakeholders: [],
 }
 
-/** 入口が読んだ答え。取引先、担当、関係者のどれも使える。 */
+/** 入口が読んだ答え。取引先、担当、関係者、リード、キャンペーンのどれも使える。 */
 const available = {
   isCustomerActive: true,
   isOwnerActive: true,
   isOrganizationUnitActive: true,
   areStakeholdersKnown: true,
+  isLeadKnown: true,
+  isCampaignKnown: true,
 }
 
 /** `retiring` は、商談を置いた後に使わなくなった段階。 */
@@ -201,14 +203,54 @@ test("関係者は何人でも並びのまま残し、記録の無い人物は�
   expect([...saved.values()][0]!.version.stakeholders).toEqual(stakeholders)
 })
 
+test("リードとキャンペーンは書いた版でだけ確かめ、省いた版は引き継ぎ、null で外す", async () => {
+  for (const [field, answer, code] of [
+    ["lead_id", "isLeadKnown", "opportunity_lead_unavailable"],
+    ["campaign_id", "isCampaignKnown", "opportunity_campaign_unavailable"],
+  ] as const) {
+    const id = crypto.randomUUID()
+    const { saved, move } = fake()
+    const execute = (change: Partial<Command>) => move({ [answer]: false, ...change })
+    const unavailable = { constructor: ConflictError, code }
+    expect(await execute({ [field]: id })).toMatchObject(unavailable)
+    expect(await execute({})).toMatchObject({ revision: 1 })
+    expect(await move({ [field]: id })).toMatchObject({ revision: 2 })
+    // 指した後に記録が消えても、触れない版は足せて、同じものを書き直した版は断る。
+    expect(await execute({ name: "Renamed" })).toMatchObject({ revision: 3 })
+    expect(await execute({ [field]: id })).toMatchObject(unavailable)
+    expect(await execute({ [field]: null })).toMatchObject({ revision: 4 })
+    expect([...saved.values()].map((item) => item.version[field])).toEqual([null, id, id, null])
+    await expect(move({ [field]: "not-a-uuid" })).rejects.toThrow()
+  }
+})
+
+test("リードとキャンペーンを省いた版の再送は、引き継いだ版を返し、別のものを書けば拒否する", async () => {
+  const { record } = fake()
+  const pointed = { lead_id: crypto.randomUUID(), campaign_id: crypto.randomUUID() }
+  await record.execute({ ...command, ...pointed, ...available, key: "first" })
+  const renamed = { ...command, ...available, name: "Renamed", expected_revision: 1, key: "second" }
+  const answer = { id: command.id, revision: 2 }
+  expect(await record.execute(renamed)).toEqual(answer)
+  expect(await record.execute(renamed)).toEqual(answer)
+  expect(await record.execute({ ...renamed, ...pointed })).toEqual(answer)
+  for (const change of [{ lead_id: null }, { campaign_id: crypto.randomUUID() }]) {
+    expect(await record.execute({ ...renamed, ...change })).toMatchObject({
+      constructor: ConflictError,
+      code: "idempotency_key_reused",
+    })
+  }
+})
+
 test("同じ冪等キーの再送は、取引先や担当が使えなくなった後も保存済みの版を返し、内容が違えば拒否する", async () => {
   const { record, saved } = fake()
-  const owned = { ...command, owner_employee_id: "employee:1" }
+  const owned = { ...command, owner_employee_id: "employee:1", lead_id: crypto.randomUUID() }
   const unavailable = {
     isCustomerActive: false,
     isOwnerActive: false,
     isOrganizationUnitActive: false,
     areStakeholdersKnown: false,
+    isLeadKnown: false,
+    isCampaignKnown: false,
   }
   await record.execute({ ...owned, ...available, key: "first" })
   expect(await record.execute({ ...owned, ...unavailable, key: "first" })).toEqual({

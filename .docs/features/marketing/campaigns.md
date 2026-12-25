@@ -24,7 +24,7 @@ laws:
   - 特定商取引法
   - 特定電子メール法
 retention: 導入先が定める
-reviewed: 2026-12-25
+reviewed: 2026-12-26
 ---
 
 # キャンペーン
@@ -42,10 +42,11 @@ reviewed: 2026-12-25
 - 名簿の一人ごとに、進み具合（まだ `pending`、対応中 `working`、終わった `done`）、反応のあった日、担当の従業員を持つ。直すことも、名簿から外すこともできる。
 - 名簿を、キャンペーン、相手、進み具合、担当で絞って読む。相手で絞ると、その相手がどのキャンペーンに入っているかが分かる。
 - キャンペーンごとに、名簿の人数、進み具合ごとの人数、反応のあった人数を数える。下のキャンペーンの分も含める。
+- キャンペーンから生まれた[[sales-pipeline|商談]]の数と見込みの金額の合計を、進行中、受注、失注に分けて数える。どの声掛けが売上につながったかを比べるときに使う。
 
 キャンペーンのAPIは `GET`・`POST /api/marketing/campaigns` と `DELETE /api/marketing/campaigns/:campaign`（`expected_revision` に読んだ最新の版）、MCPは `campaign_records`、`campaign_save`、`campaign_delete` を使う。
 
-名簿のAPIは、読むのが `GET /api/marketing/campaigns/members`、足すのが `POST /api/marketing/campaigns/members/additions`、一人を直すのが `POST /api/marketing/campaigns/members`、外すのが `DELETE /api/marketing/campaigns/:campaign/members/:type/:record`、人数が `GET /api/marketing/campaigns/summaries`（`campaign_id` を100件まで繰り返せる）。MCPは `campaign_member_records`、`campaign_member_add`、`campaign_member_save`、`campaign_member_delete`、`campaign_summary` を使う。
+名簿のAPIは、読むのが `GET /api/marketing/campaigns/members`、足すのが `POST /api/marketing/campaigns/members/additions`、一人を直すのが `POST /api/marketing/campaigns/members`、外すのが `DELETE /api/marketing/campaigns/:campaign/members/:type/:record`、人数と商談の数が `GET /api/marketing/campaigns/summaries`（`campaign_id` を100件まで繰り返せる）。MCPは `campaign_member_records`、`campaign_member_add`、`campaign_member_save`、`campaign_member_delete`、`campaign_summary` を使う。
 
 ## 業務の規則
 
@@ -55,7 +56,9 @@ reviewed: 2026-12-25
 - 親は、記録されているキャンペーンに限る。無ければ `campaign_parent_unavailable` で断る。親をたどると自分に戻る付け替えは `campaign_cycle` で断る。二人が同時に互いを親にしたときも、片方だけが保存される。輪があると、どれも互いの下に入り、束ねた集計の意味が無くなるため、これだけは保存と同じバッチでも確かめる。
 - 担当は、決めるときと替えるときに今日在籍している従業員に限る。担当が退職したキャンペーンも、ほかの項目を直せる。
 - 一件の大きさは、全ての項目を合わせて2万字まで。一覧は100件をそのまま返すので、大きな一件が皆の一覧を開けなくすることを防ぐ。項目ごとの長さは限らない。
-- 下にほかのキャンペーンを置いたものと、[[activities|活動]]が指すものは、`campaign_referenced` で消さない。先に置き直すか、付け替える。キャンペーンを消すと、名簿も一緒に消える。
+- 下にほかのキャンペーンを置いたもの、[[activities|活動]]が指すもの、[[sales-pipeline|商談]]の最新の版が指すものは、`campaign_referenced` で消さない。先に置き直すか、付け替える。キャンペーンを消すと、名簿も一緒に消える。
+- 商談は、商談の側がキャンペーンを指す（`campaign_id`）。集計の `opportunities` は、最新の版がこのキャンペーンか、下に置いたキャンペーンを指す商談を数え、`campaign_id` で絞った商談の一覧と同じ商談になる。金額が未定の商談は数だけに入れ、確度は掛けない。
+- 商談の機能が無効か、商談を読む権限（`opportunity:read`）が無ければ、`opportunities` を `null` で返す。名簿の人数は、キャンペーンの参照の権限だけで読める。
 - 見られる人で書き込みの権限があれば、誰の作ったキャンペーンでも直せて消せる。保存、閲覧、削除のログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。
 
 ## 名簿の規則
@@ -89,5 +92,6 @@ reviewed: 2026-12-25
 
 ## 対象外
 
-- 予算、費用、見込みの売上。使う場面が決まっていない。
+- 予算と費用。使う場面が決まっていない。
+- 確度を掛けた見込みの売上。[[sales-targets|営業目標と予測]]が、期間ごとに数える。
 - 電話の発信、メールの配信、催しの申し込みの受け付け。

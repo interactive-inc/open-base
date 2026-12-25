@@ -22,6 +22,10 @@ type Props = Readonly<{
   organization_unit_id: string | null
   /** 商談に関わる社外の人物。先頭が主な相手。 */
   stakeholders: ReadonlyArray<Readonly<{ person_id: string; role: string | null }>>
+  /** 元になったリード。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  lead_id?: string | null | undefined
+  /** きっかけになったキャンペーン。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  campaign_id?: string | null | undefined
   loss_reason?: string | undefined
   reason?: string | undefined
   key: string
@@ -33,12 +37,17 @@ type Props = Readonly<{
   isOrganizationUnitActive: boolean
   /** 関係者の人物が全て記録されているか。 */
   areStakeholdersKnown: boolean
+  /** リードが記録されているか。リードを書いた版だけで使う。 */
+  isLeadKnown: boolean
+  /** キャンペーンが記録されているか。キャンペーンを書いた版だけで使う。 */
+  isCampaignKnown: boolean
 }>
 
 /**
  * 商談の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。段階は最新の版を読んで確かめる。
  * 取引先が利用中かは、取引先を決めるときと、失注でない段階へ移すときに確かめる。担当の従業員と部署は変えるときだけ
- * 確かめるので、退職した人や無くなった部署が担当の商談も、ほかの項目を直せる。
+ * 確かめるので、退職した人や無くなった部署が担当の商談も、ほかの項目を直せる。リードとキャンペーンは、書いた版でだけ
+ * 記録があることを確かめる。
  */
 export class RecordOpportunity {
   constructor(
@@ -60,6 +69,8 @@ export class RecordOpportunity {
       owner_employee_id: props.owner_employee_id,
       organization_unit_id: props.organization_unit_id,
       stakeholders: props.stakeholders,
+      lead_id: props.lead_id,
+      campaign_id: props.campaign_id,
       loss_reason: props.loss_reason,
       reason: props.reason,
     })
@@ -67,7 +78,7 @@ export class RecordOpportunity {
     const loaded = await this.deps.opportunityRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.version.equals(command)
+      return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -106,6 +117,14 @@ export class RecordOpportunity {
 
     if (!props.areStakeholdersKnown) {
       return new ConflictError("opportunity_stakeholder_unavailable")
+    }
+
+    if (typeof props.lead_id === "string" && !props.isLeadKnown) {
+      return new ConflictError("opportunity_lead_unavailable")
+    }
+
+    if (typeof props.campaign_id === "string" && !props.isCampaignKnown) {
+      return new ConflictError("opportunity_campaign_unavailable")
     }
 
     return this.deps.opportunityRepository.save(opportunity, props.key)

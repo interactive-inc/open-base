@@ -19,6 +19,8 @@ const opportunity = {
   owner_employee_id: "employee-1",
   organization_unit_id: "unit-1",
   stakeholders: [{ person_id: crypto.randomUUID(), role: "Buyer" }],
+  lead_id: crypto.randomUUID(),
+  campaign_id: crypto.randomUUID(),
   expected_revision: 0,
   reason: "Register",
 }
@@ -167,10 +169,22 @@ export const commerceCases: ToolCase[] = [
   },
   {
     tool: "opportunity_records",
-    args: { stage_id: stage.id, owner_employee_id: "employee-1", organization_unit_id: "unit-1" },
+    args: {
+      stage_id: stage.id,
+      owner_employee_id: "employee-1",
+      organization_unit_id: "unit-1",
+      lead_id: opportunity.lead_id,
+      campaign_id: opportunity.campaign_id,
+    },
     method: "GET",
     path: "/commerce/opportunities",
-    query: { stage_id: stage.id, owner_employee_id: "employee-1", organization_unit_id: "unit-1" },
+    query: {
+      stage_id: stage.id,
+      owner_employee_id: "employee-1",
+      organization_unit_id: "unit-1",
+      lead_id: opportunity.lead_id,
+      campaign_id: opportunity.campaign_id,
+    },
   },
   {
     tool: "quotation_records",

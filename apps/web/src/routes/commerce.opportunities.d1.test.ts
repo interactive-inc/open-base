@@ -1,4 +1,6 @@
 import { expect, test } from "vitest"
+import { campaignOf } from "@open-base/core/marketing/campaign/test/campaign.test-support"
+import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -260,6 +262,90 @@ test("関係者は人物の台帳を読める人だけが入れ、関係者に�
   for (const id of people) {
     expect((await remove(id)).status).toBe(200)
   }
+})
+
+test("リードとキャンペーンは書いた版でだけ権限と記録を確かめ、商談の最新の版が指す間は消せない", async () => {
+  const sources = "opportunity,lead,campaign"
+  const { call, grant } = await employedApiFixture("/", sources, [
+    "opportunity:read",
+    "opportunity:write",
+    "opportunity:stage",
+    "lead:write",
+    "campaign:write",
+  ])
+  const answer = async (body: unknown, key?: string, enabled?: string) => {
+    const response = await call(path, body, key, enabled)
+    return { status: response.status, ...((await response.json()) as Record<string, unknown>) }
+  }
+  const deal = {
+    id: crypto.randomUUID(),
+    name: "Example",
+    customer_id: null,
+    stage_id: (await registerOpportunityStage(call)).id,
+    close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
+    expected_revision: 0,
+  }
+  const leads = [leadOf(), leadOf()] as const
+  const campaigns = [campaignOf(), campaignOf()] as const
+  const pointed = { ...deal, lead_id: leads[0].id, campaign_id: campaigns[0].id }
+  for (const [field, feature] of [
+    ["lead_id", "lead"],
+    ["campaign_id", "campaign"],
+  ] as const) {
+    const pointing = { ...deal, [field]: pointed[field] }
+    const forbidden = { status: 403, error: `${feature}_reference_forbidden` }
+    expect(await answer(pointing)).toMatchObject(forbidden)
+    await grant(`${feature}:read`).run()
+    expect(await answer(pointing, undefined, "opportunity")).toMatchObject(forbidden)
+    expect(await answer(pointing)).toMatchObject({
+      status: 409,
+      error: `opportunity_${feature}_unavailable`,
+    })
+  }
+  for (const lead of leads) {
+    expect((await call("marketing/leads", lead)).status).toBe(200)
+  }
+  for (const campaign of campaigns) {
+    expect((await call("marketing/campaigns", campaign)).status).toBe(200)
+  }
+  expect((await call(path, { ...pointed, lead_id: "not-a-uuid" })).status).toBe(400)
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await answer(pointed, key)).toMatchObject({ status: 200, revision: 1 })
+  }
+  // 省いた版は、リードとキャンペーンを読めない人でも足せて、同じものを引き継ぐ。
+  expect(
+    await answer({ ...deal, name: "Renamed", expected_revision: 1 }, undefined, "opportunity"),
+  ).toMatchObject({ status: 200, revision: 2 })
+  const search = async (query: string) =>
+    ((await (await call(`${path}?${query}`)).json()) as { data: Record<string, unknown>[] }).data
+  for (const query of [`lead_id=${leads[0].id}`, `campaign_id=${campaigns[0].id}`]) {
+    expect(await search(query)).toMatchObject([
+      { id: deal.id, name: "Renamed", lead_id: leads[0].id, campaign_id: campaigns[0].id },
+    ])
+  }
+  expect(await search(`lead_id=${leads[1].id}`)).toEqual([])
+
+  const removeLead = (id: string) => deleteRecord(call, `marketing/leads/${id}`, 1)
+  const removeCampaign = (id: string) => deleteRecord(call, `marketing/campaigns/${id}`, 1)
+  expect(await removeLead(leads[0].id)).toMatchObject({ status: 409, error: "lead_referenced" })
+  expect(await removeCampaign(campaigns[0].id)).toMatchObject({
+    status: 409,
+    error: "campaign_referenced",
+  })
+
+  // 指し直すか外した後は、前の版に残った識別子に妨げられずに消せる。
+  const moved = { ...deal, lead_id: leads[1].id, campaign_id: null, expected_revision: 2 }
+  const attempts = await Promise.all([answer(moved), answer({ ...moved, name: "Raced" })])
+  expect(attempts.map((result) => result.status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect((await removeLead(leads[0].id)).status).toBe(200)
+  expect((await removeCampaign(campaigns[0].id)).status).toBe(200)
+  expect(await removeLead(leads[1].id)).toMatchObject({ status: 409, error: "lead_referenced" })
+  expect((await deleteRecord(call, `${path}/${deal.id}`, 3)).status).toBe(200)
+  expect((await removeLead(leads[1].id)).status).toBe(200)
 })
 
 test("段階は会社が並べ、使う段階を替えても今いる商談は残り、商談が指す段階は消せない", async () => {

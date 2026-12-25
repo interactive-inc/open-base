@@ -11,6 +11,9 @@ import { requireReadableFeature } from "@/api/http/features/require-readable-fea
 import { ReadOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-organization-units"
 import { IsPartyActive } from "@open-base/core/external/counterparty/interface/queries/is-party-active"
 import { AreKnownPeople } from "@open-base/core/external/person/interface/queries/are-known-people"
+import { AreKnownCampaigns } from "@open-base/core/marketing/campaign/interface/queries/are-known-campaigns"
+import { CampaignBranchesSql } from "@open-base/core/marketing/campaign/interface/queries/campaign-branches-sql"
+import { AreKnownLeads } from "@open-base/core/marketing/lead/interface/queries/are-known-leads"
 import { opportunityInputSchema } from "@/api/http/commerce/opportunity-input"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { OpportunityStageRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity-stage.repository"
@@ -25,9 +28,12 @@ const querySchema = catalogQuerySchema.safeExtend({
   stage_id: z.uuid().lowercase().optional(),
   owner_employee_id: workforceId,
   organization_unit_id: workforceId,
+  lead_id: z.uuid().lowercase().optional(),
+  /** 下に置いたキャンペーンの商談も返す。キャンペーンの集計の数と一致する。 */
+  campaign_id: z.uuid().lowercase().optional(),
 })
 
-// @authorization permission - 在籍と商談台帳の参照権限を検査する
+// @authorization permission - 在籍と商談台帳の参照権限を検査し、キャンペーンで絞るときは、下のキャンペーンを読むのでその機能と参照権限も検査する
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", querySchema),
@@ -36,7 +42,20 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const repository = new OpportunityRepository(context)
     const query = c.req.valid("query")
-    const data = await repository.list(query)
+    if (query.campaign_id !== undefined) {
+      requireReadableFeature(c, actor, {
+        key: "campaign",
+        message: "campaign_reference_forbidden",
+      })
+    }
+    const campaignBranches = new CampaignBranchesSql()
+    const data = await repository.list({
+      ...query,
+      campaigns:
+        query.campaign_id === undefined
+          ? undefined
+          : campaignBranches.execute({ ids: [query.campaign_id] }),
+    })
     return c.json({
       data,
       next_offset: data.length === query.limit ? query.offset + query.limit : null,
@@ -44,7 +63,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と商談台帳の変更権限を検査し、取引先か関係者のある商談を書くときは、いつもその台帳の参照権限も求める。担当の従業員と部署は、変えるときに今日あることを確かめる
+// @authorization permission - 在籍と商談台帳の変更権限を検査し、取引先か関係者のある商談を書くときは、いつもその台帳の参照権限も求める。リードとキャンペーンは、書いた版でだけ参照権限を求める。担当の従業員と部署は、変えるときに今日あることを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", opportunityInputSchema),
@@ -64,6 +83,16 @@ export const POST = factory.createHandlers(
     const people = command.stakeholders.map((stakeholder) => stakeholder.person_id)
     if (people.length > 0) {
       requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
+    }
+    // リードとキャンペーンを省いた版は、前の版のものを引き継ぐだけなので、読む権限を求めない。
+    if (command.lead_id) {
+      requireReadableFeature(c, actor, { key: "lead", message: "lead_reference_forbidden" })
+    }
+    if (command.campaign_id) {
+      requireReadableFeature(c, actor, {
+        key: "campaign",
+        message: "campaign_reference_forbidden",
+      })
     }
     const context = withRevisionAccess(c, actor)
     const repository = new OpportunityRepository(context)
@@ -96,6 +125,12 @@ export const POST = factory.createHandlers(
         )),
       areStakeholdersKnown:
         people.length === 0 || (await new AreKnownPeople(context).execute({ ids: people })),
+      isLeadKnown:
+        typeof command.lead_id === "string" &&
+        (await new AreKnownLeads(context).execute({ ids: [command.lead_id] })),
+      isCampaignKnown:
+        typeof command.campaign_id === "string" &&
+        (await new AreKnownCampaigns(context).execute({ ids: [command.campaign_id] })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

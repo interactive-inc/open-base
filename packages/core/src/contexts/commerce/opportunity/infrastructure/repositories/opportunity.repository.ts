@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { and, sql } from "drizzle-orm"
+import { and, sql, type SQL } from "drizzle-orm"
 import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity"
 import { OpportunityChangeValue } from "@open-base/core/commerce/opportunity/domain/values/opportunity-change.value"
 import { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
@@ -7,7 +7,7 @@ import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 import { z } from "zod"
 
-/** 保存した版のJSONの形。 */
+/** 保存した版のJSONの形。指すリードとキャンペーンは、それらを持つ前の版には無い。 */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
@@ -19,6 +19,8 @@ const rowSchema = z.strictObject({
   owner_employee_id: z.string().nullable(),
   organization_unit_id: z.string().nullable(),
   stakeholders: z.array(z.strictObject({ person_id: z.string(), role: z.string().nullable() })),
+  lead_id: z.string().nullable().default(null),
+  campaign_id: z.string().nullable().default(null),
   loss_reason: z.string().optional(),
   reason: z.string().optional(),
 })
@@ -26,17 +28,24 @@ const rowSchema = z.strictObject({
 const storage = { table: opportunityCatalogRevisions, target: null }
 
 type OpportunityQuery = CatalogQuery &
-  Readonly<{ stage_id?: string; owner_employee_id?: string; organization_unit_id?: string }>
+  Readonly<{
+    stage_id?: string
+    owner_employee_id?: string
+    organization_unit_id?: string
+    lead_id?: string
+    /** 絞るキャンペーンの識別子を `id` の列で選ぶ副問い合わせ。下に置いたキャンペーンを含めて、入口が渡す。 */
+    campaigns?: SQL | undefined
+  }>
 
 export class OpportunityRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 商談の最新の版か、一つの商談のすべての版を返す。段階と担当で絞るときは、返す版の値を比べる。検索語は名前のほか、
-   * 取引先と関係者の識別子に一致させる。
+   * 商談の最新の版か、一つの商談のすべての版を返す。段階、担当、リード、キャンペーンで絞るときは、返す版の値を比べる。検索語は
+   * 名前のほか、取引先と関係者の識別子に一致させる。
    */
   list(query: OpportunityQuery) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+    return this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -45,6 +54,9 @@ export class OpportunityRepository {
           this.same("$.stage_id", query.stage_id),
           this.same("$.owner_employee_id", query.owner_employee_id),
           this.same("$.organization_unit_id", query.organization_unit_id),
+          this.same("$.lead_id", query.lead_id),
+          query.campaigns &&
+            sql`json_extract(current.snapshot_json, '$.campaign_id') IN (SELECT id FROM (${query.campaigns}))`,
         ),
       },
       query,
@@ -103,6 +115,8 @@ export class OpportunityRepository {
       owner_employee_id: opportunity.version.owner_employee_id,
       organization_unit_id: opportunity.version.organization_unit_id,
       stakeholders: opportunity.version.stakeholders,
+      lead_id: opportunity.version.lead_id ?? null,
+      campaign_id: opportunity.version.campaign_id ?? null,
       loss_reason: opportunity.version.loss_reason,
       reason: opportunity.version.reason,
     }

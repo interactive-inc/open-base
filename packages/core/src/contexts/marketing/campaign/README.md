@@ -17,11 +17,13 @@
 - 足さない相手は `domain/values/campaign-channel.value` が決める。入口が `marketing/lead`、`external/person`、`external/contact` の公開の照会で、対象外と、電話とメールの拒否を読んで渡す。名簿には、断られたことも理由も写さない。
 - 一人を直すときと外すときは、読んだ番号が今も同じことを、書き込みと同じバッチの `batchGuard` で確かめる。
 - 人数は、親からたどった全ての下のキャンペーンを合わせて、索引 `campaign_members_campaign` だけで数える。同じ相手が下の二つに居れば二回数える。
-- キャンペーンを消すと、名簿の行を同じバッチで消す。活動が指しているかは、入口が `commerce/activity` の公開の照会で読んで真偽を渡す。リードか人物を消す入口は、`interface/queries/is-campaign-member` で名簿に居るかを確かめる。
+- キャンペーンを消すと、名簿の行を同じバッチで消す。活動と、商談の最新の版が指しているかは、入口が `commerce/activity` と `commerce/opportunity` の公開の照会で読んで真偽を渡す。リードか人物を消す入口は、`interface/queries/is-campaign-member` で名簿に居るかを確かめる。
 
 ## 他のcontextへの公開
 
-`interface/queries/are-known-campaigns` は、渡したキャンペーンが全て記録されているかを答える。キャンペーンを指す活動の入口が使う。`interface/queries/is-campaign-member` は、リードか人物がどれかの名簿に居るかを答える。`interface/queries/read-campaign-summaries` は、キャンペーンごとの人数を返す。
+`interface/queries/are-known-campaigns` は、渡したキャンペーンが全て記録されているかを答える。キャンペーンを指す活動と商談の入口が使う。`interface/queries/is-campaign-member` は、リードか人物がどれかの名簿に居るかを答える。`interface/queries/read-campaign-summaries` は、キャンペーンごとの人数を返す。
+
+`interface/queries/campaign-branches-sql` は、キャンペーンと、その集計に含める下のキャンペーンの組を選ぶ副問い合わせを返す。人数と、商談の数と、キャンペーンで絞る商談の一覧が、これで同じ範囲を数える。
 
 ## 検証
 

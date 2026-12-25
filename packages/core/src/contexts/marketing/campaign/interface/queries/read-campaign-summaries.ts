@@ -1,11 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import {
-  campaignMembers as members,
-  campaignRevisions as campaigns,
-} from "@open-base/core/database/schema/marketing/campaign"
+import { campaignMembers as members } from "@open-base/core/database/schema/marketing/campaign"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { CampaignBranchesSql } from "@open-base/core/marketing/campaign/interface/queries/campaign-branches-sql"
 
 const rowSchema = z.object({
   campaign_id: z.string(),
@@ -28,24 +26,19 @@ export class ReadCampaignSummaries {
   }
 
   async execute(props: Props) {
+    const branches = new CampaignBranchesSql().execute({ ids: props.ids })
+
     const result = (
       await this.c.env.DB.batch([
         toD1Statement(
           this.c.env.DB,
-          sql`WITH RECURSIVE placed(root, id) AS (
-              SELECT value, value FROM json_each(${JSON.stringify(props.ids)})
-              UNION
-              SELECT placed.root, child.record_id FROM placed
-              JOIN ${campaigns} child ON json_extract(child.snapshot_json, '$.parent_id') = placed.id
-              WHERE child.revision = (SELECT max(latest.revision) FROM ${campaigns} latest WHERE latest.record_id = child.record_id)
-            )
-            SELECT placed.root AS campaign_id, count(member.record_id) AS members,
+          sql`SELECT branch.root AS campaign_id, count(member.record_id) AS members,
               count(*) FILTER (WHERE member.status = 'pending') AS pending,
               count(*) FILTER (WHERE member.status = 'working') AS working,
               count(*) FILTER (WHERE member.status = 'done') AS done,
               count(member.responded_on) AS responded
-            FROM placed LEFT JOIN ${members} member ON member.campaign_id = placed.id
-            GROUP BY placed.root ORDER BY placed.root`,
+            FROM (${branches}) branch LEFT JOIN ${members} member ON member.campaign_id = branch.id
+            GROUP BY branch.root ORDER BY branch.root`,
         ),
         ...this.c.var.revisions.access.guards,
       ])

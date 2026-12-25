@@ -63,7 +63,7 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
     [
       "opportunity",
       opportunityInputSchema,
-      "sales opportunities (search by name, or by the ID of the customer or of a stakeholder), from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in lead_save. stage_id is one of the company's own stages from opportunity_stage_records; a deal may start in any active stage and move forward, skip, move back, be won, be lost or be reopened by changing it. close_on is the expected closing date while open and the actual date once won or lost. A won stage needs a customer and close_on. loss_reason is optional and only for a lost stage. A customer cannot be replaced once set. amount_yen is the expected amount in whole yen that sales targets weight by the stage probability, or null while unknown. owner_employee_id and organization_unit_id are the employee and department of your company in charge; a new one must be active today. stakeholders are the external people involved in the deal, the main contact first, each registered beforehand and listed once with an optional role. Always send all three: null, null and an empty list when there are none",
+      "sales opportunities (search by name, or by the ID of the customer or of a stakeholder), from the first sign of interest to a won or lost deal. Someone you have not confirmed yet belongs in lead_save. stage_id is one of the company's own stages from opportunity_stage_records; a deal may start in any active stage and move forward, skip, move back, be won, be lost or be reopened by changing it. close_on is the expected closing date while open and the actual date once won or lost. A won stage needs a customer and close_on. loss_reason is optional and only for a lost stage. A customer cannot be replaced once set. amount_yen is the expected amount in whole yen that sales targets weight by the stage probability, or null while unknown. owner_employee_id and organization_unit_id are the employee and department of your company in charge; a new one must be active today. stakeholders are the external people involved in the deal, the main contact first, each registered beforehand and listed once with an optional role. Always send all three: null, null and an empty list when there are none. lead_id and campaign_id say which lead the deal came from and which campaign brought it: leave them out to keep the current ones, or send null to clear them",
     ],
     [
       "quotation",
@@ -267,6 +267,18 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
                 .regex(/^\S{1,128}$/)
                 .optional()
                 .describe("Only opportunities this department is in charge of"),
+              lead_id: z
+                .uuid()
+                .lowercase()
+                .optional()
+                .describe("Only opportunities that came from this lead"),
+              campaign_id: z
+                .uuid()
+                .lowercase()
+                .optional()
+                .describe(
+                  "Only opportunities that this campaign, or a campaign under it at any depth, brought",
+                ),
             }
           : {}),
         ...(catalog === "purchase"

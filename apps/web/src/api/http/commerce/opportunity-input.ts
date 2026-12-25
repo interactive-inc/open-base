@@ -29,6 +29,10 @@ export const opportunityInputSchema = z.strictObject({
       }),
     )
     .refine(OpportunityChangeValue.hasDistinctPeople, "duplicate stakeholder"),
+  /** 元になったリード。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  lead_id: z.uuid().lowercase().nullable().optional(),
+  /** きっかけになったキャンペーン。省いた版は前の版のものを引き継ぎ、null で外す。 */
+  campaign_id: z.uuid().lowercase().nullable().optional(),
   /** 失注の理由。失注の段階のときだけ書ける。 */
   loss_reason: z.string().trim().min(1).optional(),
   /** 理由。省ける。書いたときは版に残す。 */

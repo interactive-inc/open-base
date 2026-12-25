@@ -23,7 +23,8 @@ export class OpportunityEntity {
     }
 
     return (
-      OpportunityEntity.refuse(command, stage, null) ?? new OpportunityEntity({ version: command })
+      OpportunityEntity.refuse(command, stage, null) ??
+      new OpportunityEntity({ version: command.carriedFrom(null) })
     )
   }
 
@@ -47,8 +48,13 @@ export class OpportunityEntity {
 
     return (
       OpportunityEntity.refuse(command, stage, this.version.stage_id) ??
-      new OpportunityEntity({ version: command })
+      new OpportunityEntity({ version: command.carriedFrom(this.version) })
     )
+  }
+
+  /** この版を足した依頼の再送か。省いたリードとキャンペーンは、この版が引き継いだものと比べる。 */
+  isRecordOf(command: OpportunityChangeValue) {
+    return this.version.equals(command.carriedFrom(this.version))
   }
 
   /** 段階で決まる規則に合わない版を断る理由。使わなくなった段階には、今そこにいる商談だけが残れる。 */

@@ -4,6 +4,12 @@
 
 ## 未リリース
 
+- 商談が、元になったリード（`lead_id`）と、きっかけになったキャンペーン（`campaign_id`）を指せるようにした。更新の前に、名前が `opportunity_lead_and_campaign` で終わるmigrationを当てる。索引を二つ足すだけで、行は変わらない。更新した後に保存した商談は、前の版に戻すと扱えない。
+  - どちらも省ける。省いた版は前の版のものを引き継ぎ、`null` で外す。書いた版でだけ、それぞれの機能と参照の権限（403の `lead_reference_forbidden`、`campaign_reference_forbidden`）と、記録があること（409の `opportunity_lead_unavailable`、`opportunity_campaign_unavailable`）を確かめる。これまでの版の応答には、この二つの項目が現れない。無いものは `null` と同じに読む。
+  - `GET /api/commerce/opportunities` とMCPの `opportunity_records` を、`lead_id` と `campaign_id` で絞れる。`campaign_id` は、下に置いたキャンペーンの商談も返し、キャンペーンの参照の権限が要る。
+  - `GET /api/marketing/campaigns/summaries` とMCPの `campaign_summary` の応答に、`opportunities` を足した。商談の数と見込みの金額の合計を、進行中、受注、失注に分けて返し、`campaign_id` で絞った商談の一覧と一致する。商談を読めない人と、商談の機能が無効な配備には `null` を返す。
+  - 商談の最新の版が指すリードとキャンペーンは消せない（409の `lead_referenced`、`campaign_referenced`）。指し直すか外せば消せる。
+  - Coreを直接呼ぶ利用側は、`RecordOpportunity` に `isLeadKnown` と `isCampaignKnown` を渡し、`DeleteLead` と `DeleteCampaign` の `isReferenced` に `IsReferencedByOpportunities` の答えも含める。
 - 社外の組織どうしの関係を記録できるようにした。団体の会員（`member_of`）と、親会社か本社（`parent_of`）を、期間とメモを付けて持つ。更新の前に、名前が `organization_relations` で終わるmigrationを当てる。表とtriggerを足し、指されている組織を消させないtriggerを作り直すだけで、これまでの行は変わらず、前の版もそのまま動く。
   - APIは `GET`・`POST /api/external/organizations/relations` と `DELETE /api/external/organizations/relations/:relation`、MCPは `external_organization_relation_records`、`external_organization_relation_save`、`external_organization_relation_delete`。機能と権限は、社外の組織のもの（`organization`、`organization:read`、`organization:write`）を使う。
   - 組織と日を渡すと、その日に続いている関係を、組織がどちらの側にいても返す。返すのは組織の識別子なので、名称は組織の一覧を `ids` で引いて読む。

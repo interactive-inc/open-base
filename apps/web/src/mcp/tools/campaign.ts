@@ -48,7 +48,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_delete",
-    "Delete a campaign with its member list and all its versions; the leads and people on the list are kept. One that has campaigns under it or that an activity refers to is refused: move those first. To keep one that did not take place, save it as cancelled instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    "Delete a campaign with its member list and all its versions; the leads and people on the list are kept. One that has campaigns under it, that an activity refers to, or that the latest version of an opportunity points at is refused: move those first. To keep one that did not take place, save it as cancelled instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>
@@ -61,7 +61,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_summary",
-    "Count the members of up to 100 campaigns: total, pending, working, done and responded. Each campaign includes the members of every campaign under it, at any depth; someone listed in two of them counts twice.",
+    "Count the members of up to 100 campaigns: total, pending, working, done and responded. Each campaign includes the members of every campaign under it, at any depth; someone listed in two of them counts twice. opportunities counts the deals these campaigns brought, now open, won or lost, with the sum of their expected amounts in yen; they are the same deals opportunity_records returns for that campaign_id. It is null when you cannot read opportunities.",
     { campaign_ids: z.array(z.uuid().lowercase()).min(1).max(100) },
     toolAnnotations.readOnly,
     async ({ campaign_ids }) => {
