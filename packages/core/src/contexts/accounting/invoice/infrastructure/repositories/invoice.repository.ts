@@ -13,6 +13,7 @@ import { InvoiceChangeValue } from "@open-base/core/accounting/invoice/domain/va
 import { InvoiceTaxingValue } from "@open-base/core/accounting/invoice/domain/values/invoice-taxing.value"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 import type { InvoiceJournal } from "@open-base/core/accounting/invoice/domain/services/invoice-journal.service"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -298,18 +299,11 @@ export class InvoiceRepository {
   }
 
   /** 別の請求書か返還の請求書が同じ番号を持つか。番号は付けた後の版で変えないので、どの版でも照合できる。 */
-  async isNumberTaken(id: string, number: string) {
-    const result = (
-      await this.c.env.DB.batch<{ taken: number }>([
-        toD1Statement(
-          this.c.env.DB,
-          sql`SELECT EXISTS (SELECT 1 FROM ${invoices} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.number') = ${number}) AS taken`,
-        ),
-        ...this.c.var.revisions.access.guards,
-      ])
-    )[0]
-
-    return result?.results[0]?.taken === 1
+  isNumberTaken(id: string, number: string): Promise<boolean> {
+    return checkCondition(
+      this.c.env.DB,
+      sql`EXISTS (SELECT 1 FROM ${invoices} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.number') = ${number})`,
+    )
   }
 
   /**

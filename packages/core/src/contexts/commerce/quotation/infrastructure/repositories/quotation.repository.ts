@@ -5,7 +5,7 @@ import { quotationCatalogRevisions } from "@open-base/core/database/schema/comme
 import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
 import { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { z } from "zod"
 
 /** 保存した版のJSONの形。 */
@@ -93,18 +93,11 @@ export class QuotationRepository {
   }
 
   /** 別の見積が同じ番号を持つか。番号は付けた後の版で変えないので、どの版でも照合できる。 */
-  async isNumberTaken(id: string, number: string) {
-    const result = (
-      await this.c.env.DB.batch<{ taken: number }>([
-        toD1Statement(
-          this.c.env.DB,
-          sql`SELECT EXISTS (SELECT 1 FROM ${quotationCatalogRevisions} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.number') = ${number}) AS taken`,
-        ),
-        ...this.c.var.revisions.access.guards,
-      ])
-    )[0]
-
-    return result?.results[0]?.taken === 1
+  isNumberTaken(id: string, number: string): Promise<boolean> {
+    return checkCondition(
+      this.c.env.DB,
+      sql`EXISTS (SELECT 1 FROM ${quotationCatalogRevisions} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.number') = ${number})`,
+    )
   }
 
   save(quotation: QuotationEntity, key: string) {
