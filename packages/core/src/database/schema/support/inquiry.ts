@@ -15,8 +15,9 @@ const revisionColumns = () => ({
 })
 
 /**
- * 問い合わせの版。件名、内容、経路、受け付けた日時、相手、相手の区分、担当者、状態を追記する。索引は、相手と担当者で引くためと、
- * 受け付けた日時の順に並べるために持つ。日時は時差を含めて受け取ったまま残すので、時刻に直して並べる。
+ * 問い合わせの版。件名、内容、経路、受け付けた日時、相手、相手の区分、担当者、指すリードと商談、状態を追記する。索引は、相手、
+ * 担当者、リード、商談で引くためと、受け付けた日時の順に並べるために持つ。日時は時差を含めて受け取ったまま残すので、時刻に
+ * 直して並べる。
  */
 export const inquiryRevisions = sqliteTable("inquiry_revisions", revisionColumns(), (t) => [
   primaryKey({ columns: [t.recordId, t.revision] }),
@@ -31,6 +32,12 @@ export const inquiryRevisions = sqliteTable("inquiry_revisions", revisionColumns
     .on(sql`json_extract(${t.snapshotJson}, '$.requester.counterparty_id')`)
     .where(sql`json_extract(${t.snapshotJson}, '$.requester.counterparty_id') IS NOT NULL`),
   index("inquiry_assignee").on(sql`json_extract(${t.snapshotJson}, '$.assignee_id')`),
+  index("inquiry_lead")
+    .on(sql`json_extract(${t.snapshotJson}, '$.lead_id')`)
+    .where(sql`json_extract(${t.snapshotJson}, '$.lead_id') IS NOT NULL`),
+  index("inquiry_opportunity")
+    .on(sql`json_extract(${t.snapshotJson}, '$.opportunity_id')`)
+    .where(sql`json_extract(${t.snapshotJson}, '$.opportunity_id') IS NOT NULL`),
   index("inquiry_received").on(sql`julianday(json_extract(${t.snapshotJson}, '$.received_at'))`),
 ])
 

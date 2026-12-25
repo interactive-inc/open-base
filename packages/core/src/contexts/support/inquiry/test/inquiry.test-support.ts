@@ -13,6 +13,8 @@ export const personId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 export const organizationId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 export const employeeId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 export const principalId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+export const leadId = "ffffffff-ffff-4fff-8fff-ffffffffffff"
+export const opportunityId = "99999999-9999-4999-8999-999999999999"
 /** 検査用数字の算式から作った架空の法人番号と個人番号。実在の番号ではない。 */
 export const corporateNumber = "8000000000001"
 export const individualNumber = "1234 5678 9018"
@@ -54,6 +56,8 @@ export function inquiryOf(extra: Partial<InquiryChangeValue> = {}): Readonly<Inq
     requester: requesterOf(),
     customer_type: null,
     assignee_id: null,
+    lead_id: null,
+    opportunity_id: null,
     status: "new",
     reason: "Received",
     ...extra,
@@ -138,6 +142,8 @@ export const savedInquiryOf = (command: Readonly<InquiryChangeValue>) =>
     requester: command.requester,
     customerType: command.customer_type,
     assigneeId: command.assignee_id,
+    leadId: command.lead_id ?? null,
+    opportunityId: command.opportunity_id ?? null,
     status: command.status,
     reason: command.reason,
   })

@@ -4,6 +4,12 @@
 
 ## 未リリース
 
+- 互換性のない変更。問い合わせの版が、そこから生まれたリード（`lead_id`）と商談（`opportunity_id`）を指せるようにした。新しい版を配備する前に、名前が `inquiry_lead_and_opportunity` で終わるmigrationを当てる。行は変わらない。
+  - 省いた版は前の版のものを引き継ぎ、`null` で外す。書いた版でだけ、それぞれの機能と参照の権限（`lead_reference_forbidden`、`opportunity_reference_forbidden`）と、記録があること（`lead_not_found`、`opportunity_not_found`）を確かめる。
+  - 問い合わせの一覧を `lead_id` と `opportunity_id` で絞れる。これまでの版の応答には、この二つの項目が現れない。無いものは `null` と同じに読む。
+  - 問い合わせの最新の版が指すリードと商談は消せない（`lead_referenced`、`opportunity_referenced`）。指し直すか外せば消せて、前の版には識別子だけが残る。内容を消去した問い合わせは妨げない。
+  - 終えた後に商談が生まれることがあるので、終了した問い合わせにも終了のまま版を足せる。保存期間による消去は、終了した日ではなく、最後の版の日から数える。
+  - Coreを直接呼ぶ利用側は、`RecordInquiry` に `isKnownLead` と `isKnownOpportunity` を渡し、`DeleteLead` と `DeleteOpportunity` の `isReferenced` に `IsReferencedByInquiries` の答えも含める。
 - 互換性のない変更。問い合わせの受付を広げた（`/api/support/inquiries`、MCPの `support_inquiry_save` と `support_inquiry_records`）。新しい版を配備する前に、名前が `inquiry_intake` で終わるmigrationを当てる。問い合わせと経過の表を作り直すが、行、版、消去の記録は変わらない。
   - 内容（`body`）は空の文字列でよい。資料の請求のように、内容の無い問い合わせを受け付けられる。版の理由（`reason`）は省ける。省いた版の応答には、項目が現れない。
   - 台帳にいない相手の会社名（`organization_name`）、役職（`title`）、メールアドレス（`email`）、電話（`phone`）を、名前と住所と分けて持つ。名前、会社名、メールアドレス、電話のどれか一つが要り、名前は `null` のことがある。名乗らなかった項目は省けるので、これまでの送り方も受け付ける。

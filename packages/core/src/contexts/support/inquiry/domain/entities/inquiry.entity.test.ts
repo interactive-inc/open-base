@@ -5,8 +5,10 @@ import { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/i
 import {
   individualNumber,
   inquiryOf,
+  leadId,
   nextOf,
   now,
+  opportunityId,
   principalId,
   requesterOf,
   savedInquiryOf,
@@ -69,14 +71,38 @@ test("状態は遷移の範囲で進め、担当者が替わった版だけが�
   expect(assigns(kept, nextOf(kept, { customer_type: "business" }))).toBe(false)
   expect(assigns(kept, nextOf(kept, { assignee_id: null }))).toBe(false)
   const closed = { ...inquiry, status: "closed" as const }
-  const inquiryTransitionInvalid = change(
-    closed,
-    nextOf(closed, { customer_type: "consumer" }),
-    now,
-  )
+  const inquiryTransitionInvalid = change(closed, nextOf(closed, { status: "in_progress" }), now)
   expect(inquiryTransitionInvalid).toBeInstanceOf(ConflictError)
   expect(inquiryTransitionInvalid).toMatchObject({ code: "inquiry_transition_invalid" })
   expect(change(closed, nextOf(closed, { status: "reopened" }), now)).toBeInstanceOf(InquiryEntity)
+})
+
+test("リードと商談は、省くと前の版のものを引き継ぎ、null で外し、別の記録へ指し直せる", () => {
+  const inquiry = inquiryOf()
+  expect(change(null, inquiry, now)).toMatchObject({ leadId: null, opportunityId: null })
+  const linked = nextOf(inquiry, { lead_id: leadId })
+  expect(change(inquiry, linked, now)).toMatchObject({ leadId, opportunityId: null })
+  // 終えた後に生まれた商談も、終了のまま指せる。
+  const closed = { ...linked, status: "closed" as const }
+  const later = nextOf(closed, { lead_id: undefined, opportunity_id: opportunityId })
+  expect(change(closed, later, now)).toMatchObject({ leadId, opportunityId, status: "closed" })
+  expect(change(closed, nextOf(closed, { lead_id: null }), now)).toMatchObject({ leadId: null })
+  expect(change(closed, nextOf(closed, { lead_id: principalId }), now)).toMatchObject({
+    leadId: principalId,
+  })
+})
+
+test("リードと商談を省いた版の再送は、引き継いだものと比べて同じ版と見分ける", () => {
+  const saved = savedInquiryOf(inquiryOf({ expected_revision: 1, lead_id: leadId }))
+  const sent = {
+    ...inquiryOf({ id: saved.id, expected_revision: 1 }),
+    lead_id: undefined,
+    opportunity_id: undefined,
+  }
+  expect(saved.isSameAs(new InquiryChangeValue(sent))).toBe(true)
+  expect(saved.isSameAs(new InquiryChangeValue({ ...sent, lead_id: leadId }))).toBe(true)
+  expect(saved.isSameAs(new InquiryChangeValue({ ...sent, lead_id: null }))).toBe(false)
+  expect(saved.isSameAs(new InquiryChangeValue({ ...sent, opportunity_id: leadId }))).toBe(false)
 })
 
 test("件名、内容、理由、台帳にいない相手の電話のほかの項目に個人番号に見える並びがあれば受け付けない", () => {
@@ -112,7 +138,7 @@ test("内容と理由が無くても受け付けて終えられ、理由の無�
   ).toBe(false)
 })
 
-test("新規と再開からは対応、返事待ち、解決、終了へ進め、終了からは再開だけができる", () => {
+test("新規と再開からは対応、返事待ち、解決、終了へ進め、終了からは再開へだけ進み、同じ状態の版はいつでも足せる", () => {
   type Status = Fields["status"]
   const canTransition = (from: Status, to: Status) => {
     const previous = { ...inquiryOf(), status: from }
@@ -125,10 +151,18 @@ test("新規と再開からは対応、返事待ち、解決、終了へ進め�
   }
   expect(canTransition("closed", "reopened")).toBe(true)
   expect(canTransition("closed", "in_progress")).toBe(false)
-  expect(canTransition("closed", "closed")).toBe(false)
   expect(canTransition("resolved", "reopened")).toBe(true)
   expect(canTransition("resolved", "in_progress")).toBe(false)
   expect(canTransition("in_progress", "new")).toBe(false)
   expect(canTransition("in_progress", "reopened")).toBe(false)
-  expect(canTransition("waiting_on_customer", "waiting_on_customer")).toBe(true)
+  for (const status of [
+    "new",
+    "in_progress",
+    "waiting_on_customer",
+    "resolved",
+    "closed",
+    "reopened",
+  ] as const) {
+    expect(canTransition(status, status)).toBe(true)
+  }
 })

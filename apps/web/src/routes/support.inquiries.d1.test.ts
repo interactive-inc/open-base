@@ -1,9 +1,12 @@
 import { expect, test } from "vitest"
+import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
+import { registerOpportunityStage } from "@tests/register-opportunity-stage"
 import { requestChannel } from "@/lib/request-channel"
 
 const root = "support/inquiries"
-const features = "inquiry,person,organization,affiliation,contact,counterparty"
+const features = "inquiry,person,organization,affiliation,contact,counterparty,lead,opportunity"
 const inquiryPermissions = [
   "inquiry:read",
   "inquiry:write",
@@ -312,7 +315,7 @@ test("状態は決めた遷移だけで進み、終了した問い合わせは�
     expect(await status(root, next(inquiry, revision, { status: state }))).toBe(200)
     revision += 1
   }
-  for (const state of ["closed", "in_progress", "resolved"]) {
+  for (const state of ["in_progress", "resolved"]) {
     expect(await failure(root, next(inquiry, revision, { status: state }))).toMatchObject({
       status: 409,
       message: "inquiry_transition_invalid",
@@ -334,6 +337,91 @@ test("状態は決めた遷移だけで進み、終了した問い合わせは�
     "in_progress",
     "new",
   ])
+})
+
+test("問い合わせからリードと商談をたどれ、省いた版は引き継ぎ、指している間はどちらも消せない", async () => {
+  const { call, status, failure, read, at, grant, person, send } = await setup(inquiryPermissions)
+  const inquiry = inquiryOf(at)
+  for (const type of ["lead", "opportunity"]) {
+    const pointing = { ...inquiry, [`${type}_id`]: crypto.randomUUID() }
+    expect(await failure(root, pointing)).toMatchObject({
+      status: 403,
+      message: `${type}_reference_forbidden`,
+    })
+    await grant(`${type}:read`).run()
+    expect(await failure(root, pointing)).toMatchObject({
+      status: 404,
+      message: `${type}_not_found`,
+    })
+    await grant(`${type}:write`).run()
+  }
+  await grant("opportunity:stage").run()
+  const lead = leadOf()
+  const opportunity = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Example",
+    customer_id: null,
+    stage_id: (await registerOpportunityStage(call)).id,
+    close_on: null,
+    owner_employee_id: null,
+    organization_unit_id: null,
+    stakeholders: [],
+  }
+  expect(await status("marketing/leads", lead)).toBe(200)
+  expect(await status("commerce/opportunities", opportunity)).toBe(200)
+
+  expect(await status(root, inquiry)).toBe(200)
+  const linked = next(inquiry, 1, { status: "in_progress", lead_id: lead.id })
+  const key = crypto.randomUUID()
+  expect(await status(root, linked, key)).toBe(200)
+
+  // リードの機能が無効でも、省けば引き継いだまま進められる。
+  const withoutLeads = async (record: Json) =>
+    (await call(root, record, undefined, "inquiry", undefined, person, at.toISOString())).status
+  const closed = next(inquiry, 2, { status: "closed" })
+  expect(await withoutLeads({ ...closed, lead_id: lead.id })).toBe(403)
+  expect(await withoutLeads(closed)).toBe(200)
+
+  // 終えた後に生まれた商談を、終了のまま指す。
+  expect(
+    await status(root, next(inquiry, 3, { status: "closed", opportunity_id: opportunity.id })),
+  ).toBe(200)
+  for (const query of [`lead_id=${lead.id}`, `opportunity_id=${opportunity.id}`]) {
+    const { data } = await read<{ data: Json[] }>(`${root}?${query}`)
+    expect(data).toMatchObject([
+      { id: inquiry.id, status: "closed", lead_id: lead.id, opportunity_id: opportunity.id },
+    ])
+  }
+
+  const leadPath = `marketing/leads/${lead.id}`
+  const opportunityPath = `commerce/opportunities/${opportunity.id}`
+  expect(await deleteRecord(call, leadPath, 1)).toMatchObject({
+    status: 409,
+    error: "lead_referenced",
+  })
+  expect(await deleteRecord(call, opportunityPath, 1)).toMatchObject({
+    status: 409,
+    error: "opportunity_referenced",
+  })
+
+  expect(await status(root, next(inquiry, 4, { status: "closed", lead_id: null }))).toBe(200)
+  expect(await deleteRecord(call, leadPath, 1)).toMatchObject({ status: 200 })
+  expect(await deleteRecord(call, opportunityPath, 1)).toMatchObject({ status: 409 })
+  expect(await status(root, next(inquiry, 5, { status: "closed", opportunity_id: null }))).toBe(200)
+  expect(await deleteRecord(call, opportunityPath, 1)).toMatchObject({ status: 200 })
+
+  // 消した後も、前の版には識別子が残り、同じ依頼の再送は保存した版を返す。
+  const { data } = await read<{ data: Json[] }>(`${root}?id=${inquiry.id}&history=true`)
+  expect(data.map((row) => [row.lead_id, row.opportunity_id])).toEqual([
+    [null, null],
+    [null, opportunity.id],
+    [lead.id, opportunity.id],
+    [lead.id, null],
+    [lead.id, null],
+    [null, null],
+  ])
+  expect(await (await send(root, linked, key)).json()).toEqual({ id: inquiry.id, revision: 2 })
 })
 
 test("担当者はSystemの人かエージェントの主体で、アカウントが有効なものに限り、替えた版が残る", async () => {
@@ -827,17 +915,24 @@ test("消去は保存期間を過ぎた終了した問い合わせか個人番�
     status: 409,
     message: "inquiry_retention_not_elapsed",
   })
+  // 終了した後に版を足すと、保存期間はその日から数える。
+  const touched = next(inquiry, 2, { status: "closed", customer_type: "consumer" })
+  expect((await send(root, touched, undefined, later(20))).status).toBe(200)
+  expect(await failure(erasure, expired, later(40))).toMatchObject({
+    status: 409,
+    message: "inquiry_retention_not_elapsed",
+  })
   const key = crypto.randomUUID()
-  const first = await send(erasure, expired, key, later(40))
+  const first = await send(erasure, expired, key, later(60))
   expect(first.status).toBe(200)
   const tombstone = (await first.json()) as Json
   expect(tombstone).toMatchObject({
     inquiry_id: inquiry.id,
     basis: "retention_expired",
-    revision: 2,
+    revision: 3,
   })
-  expect(await (await send(erasure, expired, key, later(41))).json()).toEqual(tombstone)
-  expect(await failure(erasure, expired, later(41))).toMatchObject({
+  expect(await (await send(erasure, expired, key, later(61))).json()).toEqual(tombstone)
+  expect(await failure(erasure, expired, later(61))).toMatchObject({
     status: 409,
     message: "inquiry_erased",
   })
@@ -859,7 +954,7 @@ test("消去は保存期間を過ぎた終了した問い合わせか個人番�
   }
   const entries = await read<{ data: Json[] }>(`${root}/${inquiry.id}/entries`)
   expect(entries.data[0]).toMatchObject({ body: null, kind: "note" })
-  expect(await failure(root, next(inquiry, 2, { status: "reopened" }))).toMatchObject({
+  expect(await failure(root, next(inquiry, 3, { status: "reopened" }))).toMatchObject({
     status: 409,
     message: "inquiry_erased",
   })

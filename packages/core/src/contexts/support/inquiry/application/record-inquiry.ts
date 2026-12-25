@@ -43,6 +43,8 @@ type Props = Readonly<{
       }
   customer_type: "consumer" | "business" | null
   assignee_id: string | null
+  lead_id?: string | null | undefined
+  opportunity_id?: string | null | undefined
   status: "closed" | "in_progress" | "reopened" | "new" | "waiting_on_customer" | "resolved"
   reason?: string | undefined
   key: string
@@ -55,12 +57,17 @@ type Props = Readonly<{
   isKnownRequester: boolean
   /** 人物の連絡先を指すとき、その人物の連絡先か。最初の版だけに使う。 */
   isRequesterContact: boolean
+  /** リードを書いた版で、そのリードが記録されているか。 */
+  isKnownLead: boolean
+  /** 商談を書いた版で、その商談が記録されているか。 */
+  isKnownOpportunity: boolean
 }>
 
 /**
  * 問い合わせの版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。最初の版では台帳の相手を
- * 確かめ、台帳にいない相手はそのまま受け付ける。担当者が変わる版ではSystemの主体を確かめる。引き上げた事案を読めない
- * 人には、引き上げた事案の問い合わせを無いものとして扱う。消去した問い合わせには版を足さない。
+ * 確かめ、台帳にいない相手はそのまま受け付ける。担当者が変わる版ではSystemの主体を、リードか商談を書いた版ではその記録が
+ * あることを確かめる。引き上げた事案を読めない人には、引き上げた事案の問い合わせを無いものとして扱う。消去した問い合わせには
+ * 版を足さない。
  */
 export class RecordInquiry {
   constructor(
@@ -79,6 +86,8 @@ export class RecordInquiry {
         "isKnownEmployee",
         "isKnownRequester",
         "isRequesterContact",
+        "isKnownLead",
+        "isKnownOpportunity",
       ]),
     )
 
@@ -114,6 +123,14 @@ export class RecordInquiry {
 
     if (failure) {
       return failure
+    }
+
+    if (typeof props.lead_id === "string" && !props.isKnownLead) {
+      return new NotFoundError("lead_not_found")
+    }
+
+    if (typeof props.opportunity_id === "string" && !props.isKnownOpportunity) {
+      return new NotFoundError("opportunity_not_found")
     }
 
     if (props.assignee_id !== null && inquiry.assignsAfter(loaded.latest)) {

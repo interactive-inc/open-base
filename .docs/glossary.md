@@ -200,7 +200,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 問い合わせ - InquiryEntity
 
-社外や社内から受け付けた問い合わせ。件名、内容、経路、受け付けた日時、相手は最初の版から変えず、担当者と状態を版で進める。終了した問い合わせは再開で同じ問い合わせを続ける。`support/inquiry`。[[features/support/inquiries|問い合わせと対応履歴]]
+社外や社内から受け付けた問い合わせ。件名、内容、経路、受け付けた日時、相手は最初の版から変えず、担当者と状態を版で進める。終了した問い合わせは再開で同じ問い合わせを続ける。問い合わせから生まれたリードと商談を指せる。`support/inquiry`。[[features/support/inquiries|問い合わせと対応履歴]]
 
 ## 台帳にいない相手 - UnknownRequester
 

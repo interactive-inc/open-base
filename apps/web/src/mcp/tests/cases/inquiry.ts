@@ -3,6 +3,8 @@ import type { ToolCase } from "@/mcp/tests/support/tool-cases"
 const inquiryId = crypto.randomUUID()
 const personId = crypto.randomUUID()
 const employeeId = crypto.randomUUID()
+const leadId = crypto.randomUUID()
+const opportunityId = crypto.randomUUID()
 const key = crypto.randomUUID()
 const inquiry = {
   id: inquiryId,
@@ -23,6 +25,8 @@ const inquiry = {
   },
   customer_type: null,
   assignee_id: null,
+  lead_id: leadId,
+  opportunity_id: null,
   status: "new",
   reason: "Received",
 }
@@ -60,10 +64,10 @@ const erasure = { inquiry_id: inquiryId, basis: "retention_expired" }
 export const inquiryCases: ToolCase[] = [
   {
     tool: "support_inquiry_records",
-    args: { person_id: personId, status: "new" },
+    args: { person_id: personId, lead_id: leadId, opportunity_id: opportunityId, status: "new" },
     method: "GET",
     path: "/support/inquiries",
-    query: { person_id: personId, status: "new" },
+    query: { person_id: personId, lead_id: leadId, opportunity_id: opportunityId, status: "new" },
   },
   {
     tool: "support_inquiry_save",

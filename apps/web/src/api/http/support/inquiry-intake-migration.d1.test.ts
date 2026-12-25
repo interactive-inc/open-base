@@ -9,12 +9,13 @@ const directory = CORE_MIGRATIONS_DIRECTORY
 const names = readdirSync(directory)
   .filter((name) => name.endsWith(".sql"))
   .sort()
-const migrationName = names.find((name) => name.endsWith("_inquiry_intake.sql"))!
+const read = (name: string) => readFileSync(join(directory, name), "utf8")
+const intake = names.find((name) => name.endsWith("_inquiry_intake.sql"))!
+const references = names.find((name) => name.endsWith("_inquiry_lead_and_opportunity.sql"))!
 const prior = names
-  .filter((name) => name < migrationName)
-  .map((name) => readFileSync(join(directory, name), "utf8"))
+  .filter((name) => name < intake)
+  .map(read)
   .join("\n")
-const migration = readFileSync(join(directory, migrationName), "utf8")
 
 const account = "6f1d2c3b-4a59-4e8d-9c7b-1a2b3c4d5e6f"
 const person = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"
@@ -155,7 +156,7 @@ async function prepare() {
     ).results
   const before = { rows: await rows(), triggers: await triggers() }
 
-  await execSql(db, migration)
+  await execSql(db, read(intake))
   return { db, insert, erase, rows, triggers, before, open, erased, known, note }
 }
 
@@ -258,4 +259,37 @@ test("版と経過の追記だけ、状態の遷移、訂正の一意、消去�
     reason: null,
     requester: { ...requester, name: null, address: null },
   })
+})
+
+test("リードと商談を指せるようにする移行も行を変えず、終了した問い合わせに終了のまま版を足せる", async () => {
+  const { db, insert, rows, triggers, open, erased } = await prepare()
+  const closed = { ...open, expected_revision: 2, status: "closed" }
+  await insert("inquiry_revisions", closed)
+  const linked = {
+    ...closed,
+    expected_revision: 3,
+    lead_id: crypto.randomUUID(),
+    opportunity_id: crypto.randomUUID(),
+  }
+  await expect(insert("inquiry_revisions", linked)).rejects.toThrow(/inquiry_transition_invalid/)
+  const before = { rows: await rows(), triggers: await triggers() }
+
+  await execSql(db, read(references))
+  expect({ rows: await rows(), triggers: await triggers() }).toEqual(before)
+
+  await insert("inquiry_revisions", linked)
+  const found = await db
+    .prepare(
+      "SELECT record_id, revision FROM inquiry_revisions WHERE json_extract(snapshot_json, '$.lead_id') = ? AND json_extract(snapshot_json, '$.opportunity_id') = ?",
+    )
+    .bind(linked.lead_id, linked.opportunity_id)
+    .all()
+  expect(found.results).toEqual([{ record_id: open.id, revision: 4 }])
+  await expect(
+    insert("inquiry_revisions", { ...linked, expected_revision: 4, status: "in_progress" }),
+  ).rejects.toThrow(/inquiry_transition_invalid/)
+  await insert("inquiry_revisions", { ...linked, expected_revision: 4, status: "reopened" })
+  await expect(
+    insert("inquiry_revisions", { ...erased, expected_revision: 2, status: "closed" }),
+  ).rejects.toThrow(/catalog_revision_conflict/)
 })

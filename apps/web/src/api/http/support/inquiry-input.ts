@@ -63,6 +63,10 @@ export const inquiryInputSchema = z.strictObject({
   ]),
   customer_type: z.enum(["consumer", "business"]).nullable(),
   assignee_id: id.nullable(),
+  /** 問い合わせから生まれたリード。省くと前の版のものを引き継ぎ、null で外す。 */
+  lead_id: id.nullable().optional(),
+  /** 問い合わせから生まれた商談。引き継ぎ方はリードと同じ。 */
+  opportunity_id: id.nullable().optional(),
   status,
   /** 理由。省ける。書いたときは版に残す。 */
   reason: z.string().trim().min(1).max(3000).optional(),

@@ -24,8 +24,8 @@ const status = z.enum([
 
 /**
  * 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。消去した問い合わせでは、件名、内容、台帳にいない相手の
- * 法人番号のほかの項目、書いた理由が null になる。台帳にいない相手の会社名、役職、メールアドレス、電話は、それらを分けて
- * 持つ前の版には無い。
+ * 法人番号のほかの項目、書いた理由が null になる。台帳にいない相手の会社名、役職、メールアドレス、電話と、指すリードと商談は、
+ * それらを持つ前の版には無い。
  */
 const recordSchema = z.strictObject({
   id,
@@ -56,6 +56,8 @@ const recordSchema = z.strictObject({
   ]),
   customer_type: z.enum(["consumer", "business"]).nullable(),
   assignee_id: id.nullable(),
+  lead_id: id.nullable().default(null),
+  opportunity_id: id.nullable().default(null),
   status,
   /** 理由。省ける。書いたときは版に残す。 */
   reason: z.string().nullable().optional(),
@@ -70,6 +72,8 @@ type InquiryQuery = CatalogQuery &
     counterparty_id?: string
     employee_id?: string
     assignee_id?: string
+    lead_id?: string
+    opportunity_id?: string
     status?: InquiryEntity["status"]
   }>
 
@@ -90,9 +94,9 @@ export class InquiryRepository {
 
   /**
    * 問い合わせの版を、受け付けた日時の順に一覧する。終了していない状態で絞ると、次に対応する問い合わせから古い順に、ほかは
-   * 新しい順に返す。相手、担当者、状態で絞り、検索語は件名と、台帳にいない相手の名前、会社名、メールアドレス、電話の一部に
-   * 一致させる。引き上げた事案を読めない人には、引き上げた事案の問い合わせを返さない。読んだ識別子と版を監査に残し、件名、
-   * 相手、検索語は残さない。
+   * 新しい順に返す。相手、担当者、指すリードと商談、状態で絞り、検索語は件名と、台帳にいない相手の名前、会社名、メール
+   * アドレス、電話の一部に一致させる。引き上げた事案を読めない人には、引き上げた事案の問い合わせを返さない。読んだ識別子と
+   * 版を監査に残し、件名、相手、検索語は残さない。
    */
   list(query: InquiryQuery, canReadEscalated: boolean) {
     const direction = query.status === undefined || query.status === "closed" ? sql`DESC` : sql`ASC`
@@ -108,6 +112,8 @@ export class InquiryRepository {
           this.same("$.requester.counterparty_id", query.counterparty_id),
           this.same("$.requester.employee_id", query.employee_id),
           this.same("$.assignee_id", query.assignee_id),
+          this.same("$.lead_id", query.lead_id),
+          this.same("$.opportunity_id", query.opportunity_id),
           this.same("$.status", query.status),
           canReadEscalated ? undefined : not(this.escalated),
         ),
@@ -185,6 +191,8 @@ export class InquiryRepository {
       requester: inquiry.requester,
       customer_type: inquiry.customerType,
       assignee_id: inquiry.assigneeId,
+      lead_id: inquiry.leadId,
+      opportunity_id: inquiry.opportunityId,
       status: inquiry.status,
       reason: inquiry.reason,
     }
@@ -238,6 +246,8 @@ export class InquiryRepository {
       requester: row.requester,
       customerType: row.customer_type,
       assigneeId: row.assignee_id,
+      leadId: row.lead_id,
+      opportunityId: row.opportunity_id,
       status: row.status,
       reason: row.reason,
     })

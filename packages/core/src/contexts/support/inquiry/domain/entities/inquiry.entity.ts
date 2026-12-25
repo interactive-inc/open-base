@@ -28,6 +28,8 @@ type Props = Readonly<{
       }
   customerType: "consumer" | "business" | null
   assigneeId: string | null
+  leadId: string | null
+  opportunityId: string | null
   status: InquiryChangeValue["status"]
   /** 書かなかった版では省く。 */
   reason?: string | null | undefined
@@ -35,20 +37,21 @@ type Props = Readonly<{
 
 /**
  * 問い合わせの版。最初の版は新規（new）で受け付け、件名、内容、経路、受け付けた日時、相手は変えない。状態は
- * `NEXT` の範囲で進める。担当者が変わった版は、合成側がSystemの主体を確かめる。自由記述に個人番号に
- * 見える並びがあれば受け付けない。
+ * `NEXT` の範囲で進める。担当者が変わった版は、合成側がSystemの主体を確かめる。指すリードと商談を省いた版は、前の版の
+ * ものを引き継ぐ。自由記述に個人番号に見える並びがあれば受け付けない。
  */
 export class InquiryEntity {
   /**
-   * 状態から進める先。同じ状態のまま担当者や相手の区分だけを変える版は、終了の間を除いて足せる。終了した問い合わせは
-   * 再開だけができ、再開した後は新規と同じく進める。解決した問い合わせは、終えるか再開する。
+   * 状態から進める先。同じ状態のまま、担当者、相手の区分、指すリードと商談だけを変える版は、いつでも足せる。終えた後に
+   * 商談が生まれることもある。終了した問い合わせは再開へだけ進め、再開した後は新規と同じく進める。解決した問い合わせは、
+   * 終えるか再開する。
    */
   private static readonly NEXT: Readonly<Record<Props["status"], readonly Props["status"][]>> = {
     new: ["new", "in_progress", "waiting_on_customer", "resolved", "closed"],
     in_progress: ["in_progress", "waiting_on_customer", "resolved", "closed"],
     waiting_on_customer: ["waiting_on_customer", "in_progress", "resolved", "closed"],
     resolved: ["resolved", "closed", "reopened"],
-    closed: ["reopened"],
+    closed: ["closed", "reopened"],
     reopened: ["reopened", "in_progress", "waiting_on_customer", "resolved", "closed"],
   }
 
@@ -61,6 +64,8 @@ export class InquiryEntity {
   readonly requester
   readonly customerType
   readonly assigneeId
+  readonly leadId
+  readonly opportunityId
   readonly status
   readonly reason
 
@@ -74,6 +79,8 @@ export class InquiryEntity {
     this.requester = props.requester
     this.customerType = props.customerType
     this.assigneeId = props.assigneeId
+    this.leadId = props.leadId
+    this.opportunityId = props.opportunityId
     this.status = props.status
     this.reason = props.reason
     Object.freeze(this)
@@ -92,7 +99,7 @@ export class InquiryEntity {
       return new ConflictError("inquiry_revision_conflict")
     }
 
-    const inquiry = InquiryEntity.from(command)
+    const inquiry = InquiryEntity.from(command, null)
 
     if (inquiry.hasIndividualNumber) {
       return new UnprocessableError("inquiry_individual_number_detected")
@@ -114,7 +121,7 @@ export class InquiryEntity {
       return new ConflictError("inquiry_revision_conflict")
     }
 
-    const next = InquiryEntity.from(command)
+    const next = InquiryEntity.from(command, this)
 
     if (next.hasIndividualNumber) {
       return new UnprocessableError("inquiry_individual_number_detected")
@@ -131,9 +138,9 @@ export class InquiryEntity {
     return next
   }
 
-  /** 同じ冪等キーで送られた内容が、この版と同じか。 */
+  /** 同じ冪等キーで送られた内容が、この版と同じか。省いたリードと商談は、この版が引き継いだものと比べる。 */
   isSameAs(command: InquiryChangeValue) {
-    return sameJson(this, InquiryEntity.from(command))
+    return sameJson(this, InquiryEntity.from(command, this))
   }
 
   /** 前の版に無かった担当者を置く版か。 */
@@ -174,7 +181,7 @@ export class InquiryEntity {
     )
   }
 
-  private static from(command: InquiryChangeValue) {
+  private static from(command: InquiryChangeValue, previous: InquiryEntity | null) {
     return new InquiryEntity({
       id: command.id,
       baseRevision: command.expected_revision,
@@ -185,6 +192,11 @@ export class InquiryEntity {
       requester: command.requester,
       customerType: command.customer_type,
       assigneeId: command.assignee_id,
+      leadId: command.lead_id === undefined ? (previous?.leadId ?? null) : command.lead_id,
+      opportunityId:
+        command.opportunity_id === undefined
+          ? (previous?.opportunityId ?? null)
+          : command.opportunity_id,
       status: command.status,
       reason: command.reason,
     })

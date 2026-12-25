@@ -10,8 +10,10 @@ import { stateOf } from "@open-base/core/support/inquiry/test/application.test-s
 import type { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
 import {
   inquiryOf,
+  leadId,
   nextOf,
   now,
+  opportunityId,
   personId,
   principalId,
   savedInquiryOf,
@@ -55,6 +57,8 @@ function fake(
     isKnownEmployee: !state.missing,
     isKnownRequester: !state.missing,
     isRequesterContact: false,
+    isKnownLead: !state.missing,
+    isKnownOpportunity: !state.missing,
   }
   return { context, values, saved, asked }
 }
@@ -181,4 +185,32 @@ test("相手の種類ごとに、記録が無い理由を名前のある符号�
     ).toMatchObject({ constructor: NotFoundError, code })
     expect(state.saved).toEqual([])
   }
+})
+
+test("リードか商談を書いた版だけが、その記録があることを確かめる", async () => {
+  for (const [extra, code] of [
+    [{ lead_id: leadId }, "lead_not_found"],
+    [{ opportunity_id: opportunityId }, "opportunity_not_found"],
+  ] as const) {
+    const { context, values, saved } = fake()
+    const useCase = new RecordInquiry(unitContext, context)
+    const command = { ...values, ...inquiryOf(extra), key: "key" }
+    expect(
+      await useCase.execute({ ...command, isKnownLead: false, isKnownOpportunity: false }),
+    ).toMatchObject({ constructor: NotFoundError, code })
+    expect(saved).toEqual([])
+    expect(await useCase.execute(command)).toEqual({ id: command.id, revision: 1 })
+  }
+
+  // 省いた版は前の版のものを引き継ぐだけで、外す版と同じく確かめ直さない。
+  const latest = inquiryOf({ lead_id: leadId, opportunity_id: opportunityId })
+  const { context, values, saved } = fake({ latest, missing: true })
+  const useCase = new RecordInquiry(unitContext, context)
+  const kept = nextOf(latest, { lead_id: undefined, opportunity_id: undefined })
+  await useCase.execute({ ...values, ...kept, key: "key" })
+  await useCase.execute({ ...values, ...kept, lead_id: null, key: "key" })
+  expect(saved.map((inquiry) => [inquiry.leadId, inquiry.opportunityId])).toEqual([
+    [leadId, opportunityId],
+    [null, opportunityId],
+  ])
 })

@@ -6,7 +6,7 @@ import type { InquiryEntity } from "@open-base/core/support/inquiry/domain/entit
 type InquiryErasureTarget = Readonly<{
   revision: number
   status: InquiryEntity["status"]
-  /** 最新の版を記録した会社の日付。終了した問い合わせでは、終了した日になる。 */
+  /** 最新の版を記録した会社の日付。終了した後に版を足した問い合わせでは、その日になる。 */
   recordedOn: string
 }>
 
@@ -17,7 +17,7 @@ type Props = Readonly<{
 }>
 
 /**
- * 問い合わせの内容の消去。保存期間による消去は、終了した問い合わせで、終了した日から保存期間の日数を過ぎたものに
+ * 問い合わせの内容の消去。保存期間による消去は、終了した問い合わせで、最後の版の日から保存期間の日数を過ぎたものに
  * 限る。保存期間が設定されていなければ消さない。個人番号が紛れ込んだ問い合わせは、状態と期間によらず消せる。
  */
 export class InquiryErasureEntity {

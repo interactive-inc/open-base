@@ -9,10 +9,12 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
+import { AreKnownOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/are-known-opportunities"
 import { IsPersonContact } from "@open-base/core/external/contact/interface/queries/is-person-contact"
 import { IsKnownCounterparty } from "@open-base/core/external/counterparty/interface/queries/read-known-counterparty"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
 import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
+import { AreKnownLeads } from "@open-base/core/marketing/lead/interface/queries/are-known-leads"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { RecordInquiry } from "@open-base/core/support/inquiry/application/record-inquiry"
 import { InquiryRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry.repository"
@@ -24,6 +26,8 @@ const querySchema = catalogQuerySchema.safeExtend({
   counterparty_id: uuid,
   employee_id: uuid,
   assignee_id: uuid,
+  lead_id: uuid,
+  opportunity_id: uuid,
   status: z
     .enum(["new", "in_progress", "waiting_on_customer", "resolved", "closed", "reopened"])
     .optional(),
@@ -49,7 +53,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と問い合わせの参照と変更の権限を検査し、相手を各所有者の公開操作で、担当者をSystemの主体で確かめ、状態の遷移と個人番号を拒否する
+// @authorization permission - 在籍と問い合わせの参照と変更の権限を検査し、相手と、書いたリードと商談を各所有者の公開操作で、担当者をSystemの主体で確かめ、状態の遷移と個人番号を拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", inquiryInputSchema),
@@ -74,6 +78,16 @@ export const POST = factory.createHandlers(
           message: "contact_reference_forbidden",
         })
       }
+    }
+    // リードと商談を省いた版は、前の版のものを引き継ぐだけなので、読む権限を求めない。
+    if (command.lead_id) {
+      requireReadableFeature(c, actor, { key: "lead", message: "lead_reference_forbidden" })
+    }
+    if (command.opportunity_id) {
+      requireReadableFeature(c, actor, {
+        key: "opportunity",
+        message: "opportunity_reference_forbidden",
+      })
     }
     const context = withRevisionAccess(c, actor)
     const inquiriesRepository = new InquiryRepository(context)
@@ -109,6 +123,12 @@ export const POST = factory.createHandlers(
       canReadEscalated: actor.permissionKeys.has("inquiry:escalated:read"),
       isKnownRequester,
       isRequesterContact,
+      isKnownLead:
+        typeof command.lead_id === "string" &&
+        (await new AreKnownLeads(context).execute({ ids: [command.lead_id] })),
+      isKnownOpportunity:
+        typeof command.opportunity_id === "string" &&
+        (await new AreKnownOpportunities(context).execute({ ids: [command.opportunity_id] })),
       isKnownEmployee:
         command.requester.type === "employee" &&
         (await c.var.employees.exists(
