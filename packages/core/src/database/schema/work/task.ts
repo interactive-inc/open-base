@@ -99,7 +99,7 @@ export const taskRevisions = sqliteTable(
     check("system_work_item_revisions_recorded_at", sql`${table.recordedAt}>=0`),
     check(
       "system_work_item_revisions_snapshot",
-      sql`json_valid(${table.snapshotJson}) AND json_type(${table.snapshotJson})='object' AND length(${table.snapshotJson})<=100000`,
+      sql`json_valid(${table.snapshotJson}) AND json_type(${table.snapshotJson})='object'`,
     ),
   ],
 )

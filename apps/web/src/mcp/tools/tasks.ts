@@ -108,9 +108,9 @@ export function registerTaskTools(server: McpServer) {
       ...command,
       result: z.strictObject({
         summary: content,
-        evidence: z
-          .array(z.strictObject({ attachmentId: z.string().min(1).max(64), sha256: digest }))
-          .max(20),
+        evidence: z.array(
+          z.strictObject({ attachmentId: z.string().min(1).max(64), sha256: digest }),
+        ),
       }),
     },
     request: ({ id, ...body }) => ({

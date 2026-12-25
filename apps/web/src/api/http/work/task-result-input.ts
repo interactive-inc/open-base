@@ -18,7 +18,6 @@ const evidence = z
       })
       .readonly(),
   )
-  .max(20)
   .refine((items) => new Set(items.map((item) => item.attachmentId)).size === items.length)
   .transform((items) =>
     items.toSorted((left, right) =>

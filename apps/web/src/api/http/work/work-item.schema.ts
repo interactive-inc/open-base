@@ -23,7 +23,6 @@ const human = actor.extend({ kind: z.literal("human") })
 
 const evidence = z
   .array(z.strictObject({ attachmentId: z.string().min(1).max(64), sha256: digest }).readonly())
-  .max(20)
   .refine((items) => new Set(items.map((item) => item.attachmentId)).size === items.length)
   .transform((items) =>
     items.toSorted((left, right) =>
