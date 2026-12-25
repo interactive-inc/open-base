@@ -4,6 +4,17 @@
 
 ## 未リリース
 
+- 互換性のない変更。商談の段階を、会社が登録して決める台帳にした（`.docs/decisions/035-company-defined-opportunity-stages.md`）。更新の前に、名前が `opportunity_stages` で終わるmigrationを当てる。
+  - 段階は、名前、終わりの種類（`outcome`。進行中の `open`、受注の `won`、失注の `lost`）、確度、並び順、使うかどうかを持つ。APIは `GET`・`POST /api/commerce/opportunities/stages` と `DELETE /api/commerce/opportunities/stages/:stage`、MCPは `opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete`。権限は `opportunity:read` と `opportunity:write` のまま。何も記録していない会社は、最初の段階を登録するまで商談を作れない（409の `opportunity_stage_unavailable`）。
+  - 商談の `stage` は、段階の識別子の `stage_id` になる。`expected_close_on` は `close_on` に変わり、終わった商談ではその日を表す。一覧は `stage_id` で絞れる（MCPの `opportunity_records` も同じ）。
+  - どの段階からでも始められ、どの段階へも移れる。受注の段階には取引先と期日が要る（422の `opportunity_won_incomplete`）。失注の理由は省け、長さの上限も無くした。失注でない段階に付けると422の `opportunity_loss_reason_unexpected` で断る。取引先の差し替えを断る符号は、`invalid_opportunity_transition` から `opportunity_customer_fixed` に変わる。
+  - 見積は、失注の段階にいない商談なら出せる。最初の段階でも、受注の段階でも出せる。
+  - 期間ごとの確度（`/api/commerce/targets/probabilities`、MCPの `target_probability_records`、`target_probability_save`、`target_probability_delete`）を無くした。見通しは段階の確度で計算し、確度が無いという理由では断らない。見通しと写しの `probability` と、写しとの比較の `probability_revision` は無くなり、数えた商談の行は `stage` の代わりに `stage_id` と `stage_name` を持つ。受注の段階の商談は、確定した受注が無ければ全額を見込みに数える。
+  - 見通しは、期間の商談か受注が500件を超えても断らない（`target_outlook_too_large` は無くなった）。写しは、一つの記録に入らない大きさのときだけ413の `record_too_large` で断る。写しの一覧は合計だけを返し、数えた商談と受注の行は `id` を指定したときに返す。比較は、新しい20件に限らず全ての写しを返す。
+  - このmigrationは、商談か期間の確度の記録がある会社に、前の五つの段階を行として足し、商談の全ての版をその段階に結ぶ。取消は、失注の種類の段階になる。受注の段階は足さないので、当てた後に登録する。段階の確度には、最後に記録した期間の確度を写す。一つも無ければ0になるので、当てた後に確かめて直す。
+  - 期間ごとの確度の履歴と、最後に記録したものでない期間の確度は残らない。要るなら、当てる前に書き出す。これまでの見込みの写しは、数えた商談の行と使った確度、額を変えずに読める。
+  - 当ててから新しい版を配備するまで、前の版では商談と見積の書き込み、営業目標の見通しと写しが失敗する。続けて配備する。前の版には戻せないので、先にデータベースの写しを取る。
+  - Coreの `RecordOpportunity` を直接呼ぶ利用側は、`opportunityStageRepository` も渡す。`ReadForecastOpportunities` と `ReadConfirmedOrderTotals` は `limit` を受け取らず、`truncated` と、バッチを取り消す文の `guard` を返さない。
 - 権限を、本人に付けたロールと、部署とチームに付けたロールを合わせた一つのviewから読むようにした（`.docs/decisions/034-give-roles-to-departments-and-teams.md`）。グループに付けたロールは初めは無いので、だれの権限も変わらない。
   - 更新の前に `system_group_role_bindings` を作るmigrationを当て、続けて配備する。前の版のWorkerは、当てた後もそのまま動く。新しい版は、当てる前には権限を読めず、全ての要求を断る。
   - Core を写して使う利用側は、写す前に、表 `system_group_role_bindings` と、view `system_group_members`、`system_account_role_bindings` を足す。会社の表を持たなければ、`system_group_members` だけを同じ名前と列で自分の表の上に作る。作り方は `packages/core/README.md` に書いた。

@@ -332,7 +332,11 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 商談 - Opportunity
 
-見込みから受注または失注までの一件の営業。[[features/commerce/sales-pipeline|商談]]
+引き合いから受注または失注までの一件の営業。[[features/commerce/sales-pipeline|商談]]
+
+## 商談の段階 - OpportunityStage
+
+会社が決める商談の進み具合。名前、並び順、確度と、進行中、受注、失注のどれかの終わりの種類（`outcome`）を版で持つ。終わりの種類は変えない。[[features/commerce/sales-pipeline|商談]]
 
 ## 活動 - Activity
 
@@ -354,21 +358,21 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 期間と対象（会社全体、組織、担当者）ごとの受注額の目標。責任者と閲覧の範囲を版で持つ。[[features/commerce/sales-targets|営業目標と予測]]
 
-## 確度 - TargetProbability
+## 確度 - probability
 
-商談の段階ごとに、受注に至ると見込む割合。期間ごとに整数の百分率を版で持つ。[[features/commerce/sales-targets|営業目標と予測]]
+受注に至ると見込む割合。整数の百分率で、商談の段階が一つだけ持つ。受注の段階は100、失注の段階は0になる。[[features/commerce/sales-pipeline|商談]]
 
 ## 見込み - Forecast
 
-成約予定日が期間に入る、終わっていない商談の金額に確度を掛けた額の合計。確定した受注を持つ商談は外す。[[features/commerce/sales-targets|営業目標と予測]]
+期日が期間に入る、進行中か受注の段階にいる商談の金額に、段階の確度を掛けた額の合計。確定した受注を持つ商談は外す。[[features/commerce/sales-targets|営業目標と予測]]
 
 ## 達成の見通し - TargetOutlook
 
-期間の実績と見込みの合計と、目標との差。計算に使った目標と確度の版、時点、商談と受注の版を含む。[[features/commerce/sales-targets|営業目標と予測]]
+期間の実績と見込みの合計と、目標との差。計算に使った目標の版、時点、商談の版と段階の確度、受注を含む。[[features/commerce/sales-targets|営業目標と予測]]
 
 ## 見込みの写し - TargetSnapshot
 
-ある時点の達成の見通しを一度だけ記録したもの。後で商談や受注を直しても変わらず、後の実績と比べる。[[features/commerce/sales-targets|営業目標と予測]]
+ある時点の達成の見通しを一度だけ記録したもの。後で商談、段階、受注を直しても変わらず、後の実績と比べる。[[features/commerce/sales-targets|営業目標と予測]]
 
 ## 契約 - Contract
 

@@ -27,11 +27,11 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [取引先と商品](.docs/features/external/customers.md)                      | `counterparty`、`offering`                         | 組織か人物を主体にした取引先、商品・サービス、提供期間と価格                     |
 | [社外の組織と人物](.docs/features/external/external-organizations.md)     | `organization`、`person`、`affiliation`、`contact` | 社外の組織と部署の木、組織図、人物、所属と決裁の役割、連絡先と宣伝のメールの同意 |
 | [リード](.docs/features/marketing/leads.md)                               | `lead`                                             | 取引の前の相手、担当と状態、重複の印、電話と宣伝の拒否                           |
-| [営業](.docs/features/commerce/sales-pipeline.md)                         | `opportunity`、`quotation`、`order`                | 商談、見積、受注と取消                                                           |
+| [営業](.docs/features/commerce/sales-pipeline.md)                         | `opportunity`、`quotation`、`order`                | 会社が決める段階と商談、見積、受注と取消                                         |
 | [活動](.docs/features/commerce/activities.md)                             | `activity`                                         | 電話、メール、打合せ、訪問の予定と記録、電話の結果                               |
 | [契約](.docs/features/commerce/contracts.md)                              | `contract`                                         | 契約の版、変更・更新・解約、期限の近い契約、原本                                 |
 | [購買と外注](.docs/features/commerce/purchasing.md)                       | `purchase`                                         | 依頼と承認、発注の明示事項、受領と検収、支払期日                                 |
-| [営業目標と予測](.docs/features/commerce/sales-targets.md)                | `target`                                           | 期間の目標、段階の確度、見込みと実績の見通し、見込みの写し                       |
+| [営業目標と予測](.docs/features/commerce/sales-targets.md)                | `target`                                           | 期間の目標、見込みと実績の見通し、見込みの写し                                   |
 | [案件と工数](.docs/features/work/client-project.md)                       | `project`                                          | 案件の引き受け、受注明細の分割、時間予実                                         |
 | [工程と依存](.docs/features/work/project-plans.md)                        | `plan`                                             | 工程と節目、依存と遅れの影響、当初の予定、日々の作業報告                         |
 | [問い合わせと対応履歴](.docs/features/support/inquiries.md)               | `inquiry`                                          | 受付と状態、担当者、追記だけの経過、ハラスメントの事案、本人単位の書き出しと消去 |

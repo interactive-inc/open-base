@@ -83,6 +83,7 @@
 - [[decisions/032-keep-only-limits-with-a-reason|理由を一行で言える上限だけを残す]]
 - [[decisions/033-accept-any-file-and-serve-it-inert|どの種類のファイルも預かり、取り出しで守る]]
 - [[decisions/034-give-roles-to-departments-and-teams|ロールを部署とチームに付け、アカウントに効くロールを一つのviewから読む]]
+- [[decisions/035-company-defined-opportunity-stages|商談の段階は会社が決め、終わりの種類だけを決まりにする]]
 
 ## 機能の候補
 
