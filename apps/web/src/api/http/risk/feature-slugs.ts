@@ -46,6 +46,7 @@ export const featureSlugs = [
   "officers",
   "orders",
   "organization",
+  "payment-requests",
   "performance-review",
   "personnel",
   "privacy-requests",

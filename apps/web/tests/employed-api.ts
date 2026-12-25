@@ -83,6 +83,7 @@ export async function employedApiFixture(
         REGULATION_APPROVAL_PROCEDURE: procedure,
         INVOICE_APPROVAL_PROCEDURE: procedure,
         EXPENSE_APPROVAL_PROCEDURE: procedure,
+        PAYMENT_REQUEST_APPROVAL_PROCEDURE: procedure,
         SHIFT_APPROVAL_PROCEDURE: procedure,
         SCHEDULE_APPROVAL_PROCEDURE: procedure,
         PRIVACY_REQUEST_APPROVAL_PROCEDURE: procedure,

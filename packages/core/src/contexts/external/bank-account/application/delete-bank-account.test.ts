@@ -6,10 +6,13 @@ import { BankAccountRepository } from "@open-base/core/external/bank-account/inf
 
 const command = { id: crypto.randomUUID(), expected_revision: 2 }
 
-const remove = (result: Awaited<ReturnType<BankAccountRepository["delete"]>>) =>
+const remove = (
+  result: Awaited<ReturnType<BankAccountRepository["delete"]>>,
+  isReferenced = false,
+) =>
   new DeleteBankAccount(unitContext, {
     bankAccountRepository: repositoryFake(BankAccountRepository, { delete: async () => result }),
-  }).execute(command)
+  }).execute({ ...command, isReferenced })
 
 test("口座を全ての版ごと消し、無い口座と古い版を符号で分ける", async () => {
   const deleted = { id: command.id, deleted_revisions: 2 }
@@ -21,5 +24,12 @@ test("口座を全ての版ごと消し、無い口座と古い版を符号で�
   expect(await remove(new ConflictError("catalog_revision_conflict"))).toMatchObject({
     constructor: ConflictError,
     code: "bank_account_revision_conflict",
+  })
+})
+
+test("他の業務が指す口座は消さない", async () => {
+  expect(await remove({ id: command.id, deleted_revisions: 2 }, true)).toMatchObject({
+    constructor: ConflictError,
+    code: "bank_account_referenced",
   })
 })

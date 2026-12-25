@@ -38,6 +38,10 @@ test("MCP returns the URL of an attached original or receipt without reading it"
         "/accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId",
       ],
       [
+        "payment_request",
+        "/accounting/payment-requests/:paymentRequest/revisions/:revision/evidence/:attachmentId",
+      ],
+      [
         "regulation",
         "/governance/regulations/:regulation/revisions/:revision/documents/:attachmentId",
       ],
@@ -47,7 +51,7 @@ test("MCP returns the URL of an attached original or receipt without reading it"
       const path = route
         .replace(":revision", "2")
         .replace(":attachmentId", attachment_id)
-        .replace(/:[a-z]+/, id)
+        .replace(/:[a-zA-Z]+/, id)
       const result = await call({ kind })
       expect(result.isError).not.toBe(true)
       const content = result.content as Array<{ type: string; text: string }>
@@ -55,8 +59,10 @@ test("MCP returns the URL of an attached original or receipt without reading it"
         url: `${server.url.origin}/api${path}`,
       })
     }
-    const deciding = await call({ kind: "expense", application_number: 12 })
-    expect(JSON.stringify(deciding.content)).toContain(`${attachment_id}?application_number=12`)
+    for (const kind of ["expense", "payment_request"]) {
+      const deciding = await call({ kind, application_number: 12 })
+      expect(JSON.stringify(deciding.content)).toContain(`${attachment_id}?application_number=12`)
+    }
     for (const invalid of [
       { kind: "contract", application_number: 12 },
       { kind: "contract", id: "../contracts" },

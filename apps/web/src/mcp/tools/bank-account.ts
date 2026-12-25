@@ -37,7 +37,7 @@ export function registerBankAccountTools(server: McpServer) {
   )
   server.tool(
     "bank_account_delete",
-    "Delete a bank account recorded by mistake, or one its holder asked you to erase, with all its versions and earlier numbers. Close an account that is only no longer used instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without the number or the holder name.",
+    "Delete a bank account recorded by mistake, or one its holder asked you to erase, with all its versions and earlier numbers. Close an account that is only no longer used instead. An account that any version of a payment request names is refused, because it shows where the payment was approved to go. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log without the number or the holder name.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

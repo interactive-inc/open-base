@@ -82,6 +82,16 @@ export const operationRiskCatalog = {
     ],
   },
   "GET /accounting/journals/trial-balances": { feature: "journals", level: "medium" },
+  "GET /accounting/payment-requests": { feature: "payment-requests", level: "medium" },
+  "POST /accounting/payment-requests": {
+    feature: "payment-requests",
+    level: "medium",
+    variants: [{ match: { status: ["approved", "voided"] }, level: "high", approval: true }],
+  },
+  "GET /accounting/payment-requests/:paymentRequest/revisions/:revision/evidence/:attachmentId": {
+    feature: "payment-requests",
+    level: "medium",
+  },
   "GET /accounting/revenue-schedules": { feature: "revenue-schedules", level: "medium" },
   "POST /accounting/revenue-schedules": { feature: "revenue-schedules", level: "medium" },
   "GET /accounting/revenue-schedules/totals": { feature: "revenue-schedules", level: "medium" },

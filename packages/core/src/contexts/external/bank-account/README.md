@@ -20,12 +20,14 @@
 
 ## 削除
 
-読んだ最新の版を前提に、全ての版ごと消す（`application/delete-bank-account`）。使わなくなっただけの口座は閉じて残す。
+読んだ最新の版を前提に、全ての版ごと消す（`application/delete-bank-account`）。使わなくなっただけの口座は閉じて残す。支払依頼のどれかの版が指す口座は、`bank_account_referenced` で断る。指しているかは、入口が `accounting/payment-request` の `interface/queries/is-bank-account-referenced-by-payment-requests` で読み、真偽をユースケースに渡す。
 
 ## 他のcontextへの公開
 
-`interface/queries/is-counterparty-referenced-by-bank-accounts` は、取引先に口座があるかを答える。取引先を消す入口が使う。
+- `interface/queries/is-counterparty-referenced-by-bank-accounts` は、取引先に口座があるかを答える。取引先を消す入口が使う。
+- `interface/queries/is-bank-account-payable` は、指した版が、その取引先の使用中の最新の口座かを答える。支払依頼の入口が使う。
+- `interface/queries/read-bank-account-versions` は、指した版の番号と名義を返す。口座を指す記録に番号を写させないために置く。人に見せるときは、呼ぶ側が口座を読む権限を確かめ、ここで閲覧を監査に残す。
 
 ## 検証
 
-番号の形は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、同じ口座の見分け方と索引の使い方は `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、取引先からの漏れ、監査、再送、同時の訂正、削除は `apps/web/src/routes/external.bank-accounts.d1.test.ts`、行のあるDBへの移行は `apps/web/src/api/http/external/bank-account-migration.d1.test.ts` で確かめる。
+番号の形は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物、同じ口座の見分け方、公開する照会、索引の使い方は `infrastructure/repositories` の隣のローカルD1の試験で確かめる。権限、取引先からの漏れ、監査、再送、同時の訂正、削除は `apps/web/src/routes/external.bank-accounts.d1.test.ts`、行のあるDBへの移行は `apps/web/src/api/http/external/bank-account-migration.d1.test.ts` で確かめる。

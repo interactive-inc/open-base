@@ -5,16 +5,22 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { BankAccountEntity } from "@open-base/core/external/bank-account/domain/entities/bank-account.entity"
 import { BankAccountChangeValue } from "@open-base/core/external/bank-account/domain/values/bank-account-change.value"
 import { BankAccountRepository } from "@open-base/core/external/bank-account/infrastructure/repositories/bank-account.repository"
+import { IsBankAccountPayable } from "@open-base/core/external/bank-account/interface/queries/is-bank-account-payable"
 import { IsCounterpartyReferencedByBankAccounts } from "@open-base/core/external/bank-account/interface/queries/is-counterparty-referenced-by-bank-accounts"
+import { ReadBankAccountVersions } from "@open-base/core/external/bank-account/interface/queries/read-bank-account-versions"
 import { bankAccountOf } from "@open-base/core/external/bank-account/test/bank-account.test-support"
 
 const page = { history: false, offset: 0, limit: 50 }
 
-/** 全migrationを適用したローカルD1に、記録する人のアカウントを一つ置く。`issued` には準備した文が順に並ぶ。 */
+/**
+ * 全migrationを適用したローカルD1に、記録する人のアカウントを一つ置く。`issued` には準備した文が、`disclosed` には監査に残した記録の
+ * 並びが順に入る。
+ */
 async function setup() {
   const db = await createLocalD1Database()
   const accountId = crypto.randomUUID()
   const issued: string[] = []
+  const disclosed: { target: string; records: { id: string; revision: number }[] }[] = []
 
   await db
     .prepare(
@@ -36,7 +42,9 @@ async function setup() {
       accountId,
       requestId: crypto.randomUUID(),
       now: new Date("2027-04-01T00:00:00.000Z"),
-      disclose: async () => {},
+      disclose: async (target, records) => {
+        disclosed.push({ target, records: [...records] })
+      },
       audit: () => [],
     },
   )
@@ -54,7 +62,7 @@ async function setup() {
     return account
   }
 
-  return { db, issued, context, accounts, save }
+  return { db, issued, disclosed, context, accounts, save }
 }
 
 test("取引先、状態、名義と銀行の名前の一部で絞り、番号では探さない", async () => {
@@ -111,6 +119,55 @@ test("同じ口座は、取引先、銀行、支店、種類、番号が同じ�
 
   await save({ ...account, expected_revision: 1, status: "closed" })
   expect(await hasSame({})).toBe(false)
+})
+
+test("払う先に使えるのは、指した版が最新で、使用中で、その取引先のものだけ", async () => {
+  const { context, save } = await setup()
+  const account = await save({})
+  const isPayable = (revision: number, counterpartyId = account.counterparty_id) =>
+    new IsBankAccountPayable(context).execute({ id: account.id, revision, counterpartyId })
+  expect(await isPayable(1)).toBe(true)
+  expect(await isPayable(2)).toBe(false)
+  expect(await isPayable(1, crypto.randomUUID())).toBe(false)
+
+  await save({ ...account, expected_revision: 1, number: "7654321" })
+  expect(await isPayable(1)).toBe(false)
+  expect(await isPayable(2)).toBe(true)
+
+  await save({ ...account, expected_revision: 2, status: "closed" })
+  expect(await isPayable(3)).toBe(false)
+})
+
+test("指した版の口座の中身だけを読み、人に見せるときだけ監査に残す", async () => {
+  const { context, disclosed, save } = await setup()
+  const account = await save({})
+  await save({ ...account, expected_revision: 1, number: "7654321" })
+  const read = (versions: { id: string; revision: number }[], isShown: boolean) =>
+    new ReadBankAccountVersions(context).execute({ versions, isShown })
+
+  const [first, second] = [1, 2].map((revision) => ({ id: account.id, revision }))
+  if (!first || !second) {
+    throw new Error("versions")
+  }
+  const missing = { id: crypto.randomUUID(), revision: 1 }
+  expect(await read([first, first, missing], false)).toEqual([
+    {
+      ...first,
+      bank_code: account.bank_code,
+      bank_name: account.bank_name,
+      branch_code: account.branch_code,
+      branch_name: account.branch_name,
+      type: account.type,
+      number: account.number,
+      holder_name: account.holder_name,
+    },
+  ])
+  expect(await read([], true)).toEqual([])
+  expect(await read([missing], true)).toEqual([])
+  expect(disclosed).toEqual([])
+
+  expect(await read([second], true)).toMatchObject([{ number: "7654321" }])
+  expect(disclosed).toEqual([{ target: "bank_account", records: [second] }])
 })
 
 test("取引先の口座は、全件を読まずに索引で引く", async () => {

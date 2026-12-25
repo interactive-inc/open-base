@@ -141,6 +141,8 @@ export type Bindings = {
   // 登録の無い相手からの仕入の上限を数える課税期間の初日の月日（例: "04-01"）。
   // 未設定なら、登録の無い相手からの課税の仕入の経費を下書きにしない。
   EXPENSE_TAX_PERIOD_START?: string
+  // 支払依頼の承認と、承認した依頼の取り消しを判断する申請の手続き（`<key>@<revision>`）。未設定なら承認も取り消しもしない。
+  PAYMENT_REQUEST_APPROVAL_PROCEDURE?: string
   // 有効化する opt-in App 機能。"all" か機能キーのカンマ区切り（例: "thanks,one-on-ones"）。
   // 未設定・空・"none" は全 opt-in App 機能を無効にする。
   ENABLED_OPT_IN_APPS?: string

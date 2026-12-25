@@ -33,6 +33,10 @@ export const routeOperations = {
   "GET /accounting/journals/periods": "permission",
   "POST /accounting/journals/periods": "permission",
   "GET /accounting/journals/trial-balances": "permission",
+  "GET /accounting/payment-requests": "permission",
+  "POST /accounting/payment-requests": "permission",
+  "GET /accounting/payment-requests/:paymentRequest/revisions/:revision/evidence/:attachmentId":
+    "permission",
   "GET /accounting/revenue-schedules": "permission",
   "POST /accounting/revenue-schedules": "permission",
   "GET /accounting/revenue-schedules/totals": "permission",

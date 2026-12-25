@@ -22,6 +22,7 @@ const linkedRecords = {
   contract: { path: "/commerce/contracts", attachments: "documents" },
   expense: { path: "/accounting/expenses", attachments: "evidence" },
   journal_entry: { path: "/accounting/journals/entries", attachments: "evidence" },
+  payment_request: { path: "/accounting/payment-requests", attachments: "evidence" },
   regulation: { path: "/governance/regulations", attachments: "documents" },
   signature: { path: "/commerce/signatures", attachments: "documents" },
 } as const
@@ -44,9 +45,16 @@ export function registerAttachmentTools(server: McpServer) {
     "record_attachment_url",
     {
       description:
-        "Return the URL that saves an original or a receipt attached to a contract, an expense, a journal entry, a regulation or a signature record. The content is not returned in the conversation: a signed-in person who can read that record opens the URL in a browser, and the download is audited. Take the ID, revision and attachment_id from the record tools; an attachment is found only under a revision that lists it. A person deciding an expense request can open its receipts with expense:read and application_number: use the expense_record_id and expense_record_revision of the request payload and an ID in evidence of its expense_terms.",
+        "Return the URL that saves an original, a receipt or an invoice attached to a contract, an expense, a journal entry, a payment request, a regulation or a signature record. The content is not returned in the conversation: a signed-in person who can read that record opens the URL in a browser, and the download is audited. Take the ID, revision and attachment_id from the record tools; an attachment is found only under a revision that lists it. A person deciding a request about an expense or a payment request can open its evidence with application_number: in the request payload, the ID is expense_record_id or payment_request_record_id, the revision is expense_record_revision or payment_request_record_revision, and the attachment is an ID in evidence of expense_terms or payment_request_terms. That needs expense:read or payment_request:request.",
       inputSchema: {
-        kind: z.enum(["contract", "expense", "journal_entry", "regulation", "signature"]),
+        kind: z.enum([
+          "contract",
+          "expense",
+          "journal_entry",
+          "payment_request",
+          "regulation",
+          "signature",
+        ]),
         id: z.uuid().lowercase().describe("ID of the record"),
         revision: z.number().int().min(1),
         attachment_id: z.uuid().lowercase(),
@@ -55,15 +63,22 @@ export function registerAttachmentTools(server: McpServer) {
           .int()
           .positive()
           .optional()
-          .describe("Request number, only to open an expense as a person who decides it"),
+          .describe(
+            "Request number, only to open an expense or a payment request as a person who decides it",
+          ),
       },
       annotations: toolAnnotations.readOnly,
     },
     async ({ kind, id, revision, attachment_id, application_number }) => {
-      if (application_number !== undefined && kind !== "expense") {
+      if (application_number !== undefined && kind !== "expense" && kind !== "payment_request") {
         return {
           isError: true,
-          content: [{ type: "text" as const, text: "application_number applies only to expense" }],
+          content: [
+            {
+              type: "text" as const,
+              text: "application_number applies only to expense and payment_request",
+            },
+          ],
         }
       }
       const record = linkedRecords[kind]

@@ -48,6 +48,14 @@ const fieldsOf = {
     "expense_record_revision",
     "expense_terms",
   ],
+  payment_request_review: [
+    "payment_request_action",
+    "payment_request_record_id",
+    "payment_request_record_revision",
+    "payment_request_terms",
+    "currency",
+    "amount_minor",
+  ],
   budget_review: ["budget_action", "budget_record_id", "budget_record_revision", "budget_terms"],
   fixed_asset_review: [
     "fixed_asset_action",
@@ -95,6 +103,7 @@ export async function prepareReview(
     | "journal_review"
     | "invoice_review"
     | "expense_review"
+    | "payment_request_review"
     | "budget_review"
     | "fixed_asset_review"
     | "regulation_review"

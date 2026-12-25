@@ -92,6 +92,7 @@ export const featureRouteRegistry: Readonly<
     invoice: ["/accounting/invoices"],
     billing: ["/accounting/billing-plans"],
     revenue: ["/accounting/revenue-schedules"],
+    "payment-request": ["/accounting/payment-requests"],
     expense: ["/accounting/expenses"],
   },
   /** 導入する組織が無効にするまで有効の業務。 */

@@ -4,6 +4,12 @@
 
 ## 未リリース
 
+- 届いた請求書を払ってよいかの承認と、その結果を、支払依頼として記録できるようにした（`.docs/features/accounting/payment-requests.md`。機能キー `payment-request`、権限 `payment_request:read`・`payment_request:request`・`payment_request:write`、危険度は高）。使うには、更新の前に名前が `payment_requests` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付け、承認に使う手続きを `PAYMENT_REQUEST_APPROVAL_PROCEDURE` に指定する。用意しているシステム管理者のロールには、migrationが権限を付ける。送金はせず、仕訳も作らない。
+  - APIは `GET`・`POST /api/accounting/payment-requests` と、証憑を返す `GET /api/accounting/payment-requests/:paymentRequest/revisions/:revision/evidence/:attachmentId`、MCPは `payment_request_records` と `payment_request_save`。`record_attachment_url` は、支払依頼（`payment_request`）の証憑のURLも示す。
+  - 相手は名前だけでもよく、取引先、口座、購買は任意で指せる。証憑が一つ以上ある依頼を、出した人と異なる人が承認する。承認した後は内容を変えず、別の承認を受けて取り消す。
+  - 取り消しても取り下げてもいない依頼は、同じ購買を二つ以上で指せない。払った事実は、購買の支払の記録か仕訳に残す。
+  - 口座の番号は、承認の本文にだけ載せる。支払依頼の一覧、検索、監査、通知には出ない。
+  - 支払依頼が指す取引先と口座は、`counterparty_referenced` と `bank_account_referenced` で消さない。Coreの `DeleteCustomer` を直接呼ぶ利用側は、`IsCounterpartyReferencedByPaymentRequests` の答えも `isReferenced` に含める。`DeleteBankAccount` には、`IsBankAccountReferencedByPaymentRequests` の答えを `isReferenced` で渡す。
 - 一つの取引の売上を、どの月に、いくら計上するかの予定と、計上した事実を、売上の計上として記録できるようにした（`.docs/features/accounting/revenue-schedules.md`。機能キー `revenue`、権限 `revenue:read`・`revenue:write`、危険度は中）。前提の `counterparty` が無効なら無効になる。使うには、更新の前に名前が `revenue_schedules` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。仕訳と請求書は作らない。
   - APIは `GET`・`POST /api/accounting/revenue-schedules` と `GET /api/accounting/revenue-schedules/totals`、MCPは `revenue_schedule_records`、`revenue_schedule_save`、`revenue_schedule_totals`。
   - 総額を月ごとの行に分ける。月の額の合計は、総額を超えない。計上した月は、予定に戻すまで変えない。計上した売上を減らすときは、後の月に負の額を置く。月の数に上限は無い。

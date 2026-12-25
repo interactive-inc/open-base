@@ -24,6 +24,7 @@ import { registerJournalTools } from "@/mcp/tools/journal"
 import { registerInvoiceTools } from "@/mcp/tools/invoice"
 import { registerBillingPlanTools } from "@/mcp/tools/billing-plan"
 import { registerRevenueScheduleTools } from "@/mcp/tools/revenue-schedule"
+import { registerPaymentRequestTools } from "@/mcp/tools/payment-request"
 import { registerExpenseTools } from "@/mcp/tools/expense"
 import { registerAnnouncementTools } from "@/mcp/tools/announcement"
 import { registerLicenseTools } from "@/mcp/tools/license"
@@ -78,6 +79,7 @@ const featureTools = [
   ["invoice", registerInvoiceTools],
   ["billing", registerBillingPlanTools],
   ["revenue", registerRevenueScheduleTools],
+  ["payment-request", registerPaymentRequestTools],
   ["expense", registerExpenseTools],
   ["announcement", registerAnnouncementTools],
   ["license", registerLicenseTools],

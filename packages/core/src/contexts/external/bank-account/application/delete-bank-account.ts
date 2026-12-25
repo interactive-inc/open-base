@@ -7,11 +7,17 @@ type Deps = Readonly<{
   bankAccountRepository: BankAccountRepository
 }>
 
-type Props = Readonly<{ id: string; expected_revision: number }>
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  /** 他の業務のどれかの版が、この口座を指しているか。上の業務のことなので、入口が確かめて渡す。 */
+  isReferenced: boolean
+}>
 
 /**
  * 取引先の口座を全ての版ごと消す。誤って登録した口座と、名義の本人から消すように求められた口座に使い、使わなくなっただけの
- * 口座は閉じて残す。読んだ最新の版を前提にし、消したことは番号と名義を入れずに監査に残す。再送は無い口座として返す。
+ * 口座は閉じて残す。他の業務が指す口座は、どこへ払うと決めたのか読めなくなるので消さない。読んだ最新の版を前提にし、消した
+ * ことは番号と名義を入れずに監査に残す。再送は無い口座として返す。
  */
 export class DeleteBankAccount {
   constructor(
@@ -22,6 +28,10 @@ export class DeleteBankAccount {
   }
 
   async execute(props: Props) {
+    if (props.isReferenced) {
+      return new ConflictError("bank_account_referenced")
+    }
+
     const result = await this.deps.bankAccountRepository.delete(
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
     )

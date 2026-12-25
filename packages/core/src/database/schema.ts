@@ -190,6 +190,7 @@ import {
 } from "@open-base/core/database/schema/accounting/invoice"
 import { billingPlanRevisions } from "@open-base/core/database/schema/accounting/billing"
 import { revenueScheduleRevisions } from "@open-base/core/database/schema/accounting/revenue"
+import { paymentRequestRevisions } from "@open-base/core/database/schema/accounting/payment-request"
 import {
   expenseReceipts,
   expenseRevisions,
@@ -469,6 +470,7 @@ export const schema = {
   invoiceAllocations,
   billingPlanRevisions,
   revenueScheduleRevisions,
+  paymentRequestRevisions,
   expenseRevisions,
   expenseReceipts,
   quotationCatalogRevisions,
