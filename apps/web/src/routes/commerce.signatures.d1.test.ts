@@ -6,6 +6,7 @@ import {
   signatureOf,
 } from "@open-base/core/commerce/signature/test/signature.test-support"
 import { createAttachmentStorage } from "@tests/attachment-storage"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { grantPermissions } from "@tests/grant-permissions"
 import { registerOpportunityStage } from "@tests/register-opportunity-stage"
@@ -112,7 +113,8 @@ async function setup(permissions: string[] = []) {
       organization_unit_id: null,
       stakeholders: [],
     })
-  return { ...api, call, save, list, upload, append, registerOpportunity }
+  const remove = (path: string) => deleteRecord(api.call, path, 1)
+  return { ...api, call, save, list, upload, append, register, registerOpportunity, remove }
 }
 
 const refused = (status: number, error: string) => ({ status, error })
@@ -521,4 +523,54 @@ test("参照と変更の権限と機能で守り、監査には識別子と版�
   expect(await db.prepare("SELECT count(*) AS count FROM signature_revisions").first("count")).toBe(
     1,
   )
+})
+
+test("署名の記録が指す商談と連絡先は、差し替えた後も消さない", async () => {
+  const { save, remove, register, registerOpportunity } = await setup([
+    "affiliation:read",
+    "contact:read",
+    "contact:write",
+    "opportunity:read",
+    "opportunity:stage",
+    "opportunity:write",
+    "organization:read",
+    "person:read",
+    "person:write",
+  ])
+  const signer = await register("external/people", {
+    name: "Alex Example",
+    kana: null,
+    status: "active",
+  })
+  const contactOf = () =>
+    register("external/contacts", {
+      owner: { type: "person", person_id: signer.id },
+      channel: { type: "email", address: "you@example.com" },
+      purpose: "work",
+      valid_from: null,
+      valid_until: null,
+      marketing_email: null,
+      status: "active",
+    })
+  const contacts = [await contactOf(), await contactOf()] as const
+  const opportunities = [await registerOpportunity(), await registerOpportunity()] as const
+  const signature = signatureOf({
+    subject: { type: "opportunity", ...opportunities[0] },
+    signers: [{ name: "Alex Example", contact: contacts[0], signed_on: null }],
+  })
+  expect(await save(signature)).toMatchObject({ status: 200 })
+  expect(
+    await save(signatureOf({ id: signature.id, expected_revision: 1, reason: "Other terms" })),
+  ).toMatchObject({ status: 200 })
+
+  expect(await remove(`commerce/opportunities/${opportunities[0].id}`)).toMatchObject(
+    refused(409, "opportunity_referenced"),
+  )
+  expect(await remove(`external/contacts/${contacts[0].id}`)).toMatchObject(
+    refused(409, "contact_referenced"),
+  )
+  expect(await remove(`commerce/opportunities/${opportunities[1].id}`)).toMatchObject({
+    status: 200,
+  })
+  expect(await remove(`external/contacts/${contacts[1].id}`)).toMatchObject({ status: 200 })
 })

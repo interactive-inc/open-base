@@ -50,7 +50,7 @@
 
 ## 削除
 
-連絡先の中身は、理由を省いて直せ、全ての版ごと消せる（`application/delete-contact`）。宣伝のメールの同意か拒否、電話を断られた記録をどれかの版に持つ連絡先は、同意を証し、断った人にまた掛けないための記録として消さず（`contact_consent_retained`）、`contact_revision_no_delete` のtriggerも削除を拒否する。どれも後の版でも外せないので、そうした連絡先は取消で残す。請求書と問い合わせからの参照は、入口のroute（`apps/web/src/routes/external.contacts.$contact.ts`）が `accounting/invoice` と `support/inquiry` の `interface/queries` で読み、真偽をユースケースに渡す（`contact_referenced`）。旧い社外担当者の表と、承認の申請の本文に写した連絡先は参照として数えない。人物、所属、組織、部署を消すときは、`interface/queries/is-owner-referenced-by-contacts` が、連絡先のどれかの版がそれを持ち主にしているかを答える。
+連絡先の中身は、理由を省いて直せ、全ての版ごと消せる（`application/delete-contact`）。宣伝のメールの同意か拒否、電話を断られた記録をどれかの版に持つ連絡先は、同意を証し、断った人にまた掛けないための記録として消さず（`contact_consent_retained`）、`contact_revision_no_delete` のtriggerも削除を拒否する。どれも後の版でも外せないので、そうした連絡先は取消で残す。請求書、問い合わせ、署名の記録からの参照は、入口のroute（`apps/web/src/routes/external.contacts.$contact.ts`）が `accounting/invoice`、`support/inquiry`、`commerce/signature` の `interface/queries` で読み、真偽をユースケースに渡す（`contact_referenced`）。旧い社外担当者の表と、承認の申請の本文に写した連絡先は参照として数えない。人物、所属、組織、部署を消すときは、`interface/queries/is-owner-referenced-by-contacts` が、連絡先のどれかの版がそれを持ち主にしているかを答える。
 
 ## 検証
 

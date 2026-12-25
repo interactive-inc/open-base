@@ -27,6 +27,7 @@
 ## 他のcontextへの公開
 
 - `interface/queries/is-signature-completed` は、見積か契約のある版への署名が済んでいるかを真偽だけで答える。取引を進める前に確かめる利用側の入口が使う。
+- `interface/queries/is-opportunity-referenced-by-signatures` と `interface/queries/is-contact-referenced-by-signatures` は、どれかの版が指しているかを答える。商談と連絡先を消す入口が使う。
 
 ## 検証
 

@@ -5,6 +5,8 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { SignatureEntity } from "@open-base/core/commerce/signature/domain/entities/signature.entity"
 import { SignatureChangeValue } from "@open-base/core/commerce/signature/domain/values/signature-change.value"
 import { SignatureRepository } from "@open-base/core/commerce/signature/infrastructure/repositories/signature.repository"
+import { IsContactReferencedBySignatures } from "@open-base/core/commerce/signature/interface/queries/is-contact-referenced-by-signatures"
+import { IsOpportunityReferencedBySignatures } from "@open-base/core/commerce/signature/interface/queries/is-opportunity-referenced-by-signatures"
 import { IsSignatureCompleted } from "@open-base/core/commerce/signature/interface/queries/is-signature-completed"
 import {
   cancelledAfter,
@@ -169,6 +171,30 @@ test("署名が済んだとするのは、その種類のその版を指す記�
   expect(await isCompleted({ type: "quotation", id: other })).toBe(false)
 })
 
+test("商談と連絡先は、差し替える前の版が指していただけでも、指していると答える", async () => {
+  const { context, save } = await setup()
+  const id = crypto.randomUUID()
+  const contact = { id: crypto.randomUUID(), revision: 1 }
+  const isOpportunityReferenced = (opportunityId: string) =>
+    new IsOpportunityReferencedBySignatures(context).execute({ opportunityId })
+  const isContactReferenced = (contactId: string) =>
+    new IsContactReferencedBySignatures(context).execute({ contactId })
+  await save(signatureOf(subjectOf("quotation", id)))
+  expect(await isOpportunityReferenced(id)).toBe(false)
+  expect(await isContactReferenced(contact.id)).toBe(false)
+  const prepared = signatureOf({
+    ...subjectOf("opportunity", id),
+    signers: [
+      { name: "Alex Example", contact: null, signed_on: null },
+      { name: "Kim Example", contact, signed_on: null },
+    ],
+  })
+  await save(prepared, signatureOf({ id: prepared.id, expected_revision: 1 }))
+  expect(await isOpportunityReferenced(id)).toBe(true)
+  expect(await isContactReferenced(contact.id)).toBe(true)
+  expect(await isContactReferenced(crypto.randomUUID())).toBe(false)
+})
+
 test("外の書類の ID と指す先は、全件を読まずに索引で引く", async () => {
   const { db, issued, context, signatures } = await setup()
   const id = crypto.randomUUID()
@@ -196,6 +222,10 @@ test("外の書類の ID と指す先は、全件を読まずに索引で引く"
     [
       "signature_subject",
       () => new IsSignatureCompleted(context).execute({ type: "contract", id, revision: 1 }),
+    ],
+    [
+      "signature_subject",
+      () => new IsOpportunityReferencedBySignatures(context).execute({ opportunityId: id }),
     ],
   ] as const) {
     const plan = await plansOf(run)
