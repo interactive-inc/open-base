@@ -4,6 +4,10 @@
 
 ## 未リリース
 
+- 地域や販路で価格を分けられるように、価格表を足した（`.docs/decisions/037-price-lists-hold-only-a-name.md`）。更新の前に、名前が `price_lists` で終わるmigrationを当てる。表とtriggerを足すだけで、これまでの行は変わらず、前の版もそのまま動く。
+  - 価格表は、名前と使用中かどうかだけを持つ。APIは `GET`・`POST /api/catalog/price-lists` と `DELETE /api/catalog/price-lists/:priceList`、MCPは `price_list_records`、`price_list_save`、`price_list_delete`。機能と権限は、商品・サービスのもの（`offering`、`offering:read`、`offering:write`）を使う。
+  - 商品のプランの価格に、省ける `price_list_id` を足した。省いた価格は、これまでどおり標準価格になる。期間の重なりは、通貨と価格表が同じ価格どうしで確かめる。記録の無い価格表は、409の `offering_price_list_unavailable` で断る。
+  - 商品か見積のどれかの版が指す価格表は消さない（409の `price_list_referenced`）。
 - 見積を提出した後に商品の価格や取引先の名称を直しても、見積を出し直さずに受注できるようにした。受注を確定するときに確かめるのは、見積が期限内の最新の版であること、取引先が有効な顧客であること、商談が失注していないこと、商品を今日も提供していることの四つになる。これまでは、商品を少しでも直すか、取引先の担当と理由のほかを直すと、409の `order_quotation_outdated` になった。見積を保存するときに、商品と取引先の最新の版を写しているかを確かめるのは変わらない。
 - 見積の一覧を商談で絞れるようにした。APIは `GET /api/commerce/quotations` の `opportunity_id`、MCPは `quotation_records` の `opportunity_id`。更新の前に、名前が `quotation_opportunity` で終わるmigrationを当てる。索引を一つ足すだけで、行は変わらず、前の版もそのまま動く。
 - 取引を始める前に相手を確かめたことを、取引前の確認として記録できるようにした（機能キー `screening`、権限 `screening:read`・`screening:request`・`screening:write`、危険度は中）。相手は社外の組織か人物で、取引先に登録する前でも確かめられる。使うには、更新の前に名前が `screenings` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。外部の名簿への照会はせず、取引してよいかも決めない。

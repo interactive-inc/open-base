@@ -37,6 +37,12 @@ const activity = {
   references: [{ type: "opportunity", id: opportunity.id }],
   notes: "Discuss next steps",
 }
+const priceList = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "Wholesale",
+  status: "active",
+}
 const quotation = {
   id: crypto.randomUUID(),
   expected_revision: 0,
@@ -225,6 +231,7 @@ for (const [name, path, record] of [
     },
   ],
   ["quotation", "/commerce/quotations", quotation],
+  ["price_list", "/catalog/price-lists", priceList],
   ["contract", "/commerce/contracts", contract],
   ["purchase", "/commerce/purchases", purchase],
   ["activity", "/commerce/activities", activity],
@@ -261,6 +268,7 @@ for (const [name, path, record] of [
   ["opportunity", "/commerce/opportunities", opportunity],
   ["opportunity_stage", "/commerce/opportunities/stages", stage],
   ["activity", "/commerce/activities", activity],
+  ["price_list", "/catalog/price-lists", priceList],
 ] as const) {
   commerceCases.push({
     tool: name + "_delete",

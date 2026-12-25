@@ -9,6 +9,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { offeringInputSchema } from "@/api/http/catalog/offering-input"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
+import { PriceListRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/price-list.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 // @authorization permission - 在籍と商品・サービス台帳の参照権限を検査する
@@ -38,10 +39,10 @@ export const POST = factory.createHandlers(
     if (!key.success) {
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
-    const repository = new OfferingRepository(
-      withRevisionAccess(c, await c.var.requireEmployedActor("offering:write")),
-    )
-    const recordOffering = new RecordOffering(c, { offeringRepository: repository })
+    const context = withRevisionAccess(c, await c.var.requireEmployedActor("offering:write"))
+    const offeringRepository = new OfferingRepository(context)
+    const priceListRepository = new PriceListRepository(context)
+    const recordOffering = new RecordOffering(context, { offeringRepository, priceListRepository })
     const result = await recordOffering.execute({
       ...command,
       key: key.data,

@@ -20,7 +20,10 @@ import {
   companyAuditAppendGuard,
   companyAuditEventAppends,
 } from "@open-base/core/database/schema/company/audit/audit-appends"
-import { offeringCatalogRevisions } from "@open-base/core/database/schema/catalog/offering"
+import {
+  offeringCatalogRevisions,
+  priceListRevisions,
+} from "@open-base/core/database/schema/catalog/offering"
 import { counterpartyCatalogRevisions } from "@open-base/core/database/schema/external/counterparty"
 import { bankAccountRevisions } from "@open-base/core/database/schema/external/bank-account"
 import { creditLimitRevisions } from "@open-base/core/database/schema/external/credit-limit"
@@ -344,6 +347,7 @@ export const schema = {
   companyAuditAppendGuard,
   companyAuditEventAppends,
   offeringCatalogRevisions,
+  priceListRevisions,
   counterpartyCatalogRevisions,
   bankAccountRevisions,
   creditLimitRevisions,

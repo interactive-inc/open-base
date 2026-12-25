@@ -37,7 +37,12 @@ test("販売開始日より早い終了日を拒否する", () => {
 
 /** 一つのプランに料金を並べた商品。 */
 const pricedWith = (
-  prices: { currency: string; starts_on: string; ends_on: string | null }[],
+  prices: {
+    currency: string
+    price_list_id?: string
+    starts_on: string
+    ends_on: string | null
+  }[],
   planCount = 1,
 ) =>
   new OfferingChangeValue({
@@ -75,6 +80,22 @@ test("料金の期間は、並べた順によらず、同じ通貨の重なり�
     [{ ...first, ends_on: "2025-12-31" }],
   ]) {
     expect(() => pricedWith(overlapping)).toThrow("invalid or overlapping prices")
+  }
+})
+
+test("同じ通貨でも価格表が違えば期間は重なってよく、同じ価格表の中の重なりは拒否する", () => {
+  const standard = { currency: "JPY", starts_on: "2026-01-01", ends_on: null }
+  const [wholesale, retail] = [crypto.randomUUID(), crypto.randomUUID()].map((id) => ({
+    ...standard,
+    price_list_id: id,
+  }))
+  const priced = pricedWith([retail!, standard, wholesale!])
+  expect(priced.priceListIds).toEqual([retail!.price_list_id, wholesale!.price_list_id])
+  expect(pricedWith([standard]).priceListIds).toEqual([])
+  for (const again of [standard, wholesale!]) {
+    expect(() =>
+      pricedWith([retail!, standard, wholesale!, { ...again, starts_on: "2027-01-01" }]),
+    ).toThrow("invalid or overlapping prices")
   }
 })
 

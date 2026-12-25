@@ -21,6 +21,7 @@ import { quotationInputSchema } from "@/api/http/commerce/quotation-input"
 import { opportunityInputSchema } from "@/api/http/commerce/opportunity-input"
 import { counterpartyInputSchema } from "@/api/http/external/counterparty-input"
 import { offeringInputSchema } from "@/api/http/catalog/offering-input"
+import { priceListInputSchema } from "@/api/http/catalog/price-list-input"
 
 /** 全ての版ごと消せる台帳と、消せる人と記録。 */
 const deletable: Partial<Record<string, string>> = {
@@ -34,6 +35,8 @@ const deletable: Partial<Record<string, string>> = {
     "Delete an equipment unit or facility with all its versions, including loan, return, repair and retirement history. A facility that any reservation still refers to is refused: delete those reservations first. Its tag can then be reused.",
   offering:
     "Delete a product or service with all its versions. One that any inventory item, quotation, order or client project still refers to, in any version, is refused.",
+  price_list:
+    "Delete a price list with all its versions. One that a price of any offering or any quotation still refers to, in any version, is refused; set it inactive instead.",
   meeting:
     "Delete a one-on-one meeting you created with all its versions, including a cancelled one. The other participant cannot delete it, and records of other people are not found.",
   survey:
@@ -138,7 +141,12 @@ export function registerCatalogTools(server: McpServer) {
     [
       "offering",
       offeringInputSchema,
-      "products and services (search by name or code). The reason is optional",
+      "products and services (search by name or code). A plan has prices by currency and period: one with the price_list_id of a registered price list applies to that list, and one without it is the standard price. The reason is optional",
+    ],
+    [
+      "price_list",
+      priceListInputSchema,
+      "price lists (search by name), one for each region or sales channel with its own prices. A list has only a name and a status; the amounts are the prices of offerings that point at it. An inactive list cannot be used in a new quotation, while quotations already submitted can still be ordered. The reason is optional",
     ],
   ] as const) {
     const path = {
@@ -160,6 +168,7 @@ export function registerCatalogTools(server: McpServer) {
       quotation: "/commerce/quotations",
       opportunity: "/commerce/opportunities",
       offering: "/catalog/offerings",
+      price_list: "/catalog/price-lists",
     }[catalog]
     server.tool(
       `${catalog}_records`,

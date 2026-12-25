@@ -20,6 +20,8 @@ export const offeringInputSchema = z
             .array(
               z.strictObject({
                 currency: z.string().regex(/^[A-Z]{3}$/),
+                /** 価格表。省くと標準価格になる。 */
+                price_list_id: z.uuid().lowercase().optional(),
                 amount_minor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
                 starts_on: z.iso.date(),
                 ends_on: z.iso.date().nullable(),

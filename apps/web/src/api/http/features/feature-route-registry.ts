@@ -23,7 +23,7 @@ export const featureRouteRegistry: Readonly<
     organization: ["/external/organizations"],
     person: ["/external/people"],
     affiliation: ["/external/affiliations"],
-    offering: ["/catalog/offerings"],
+    offering: ["/catalog/offerings", "/catalog/price-lists"],
     lead: ["/marketing/leads"],
     campaign: ["/marketing/campaigns"],
     opportunity: ["/commerce/opportunities"],

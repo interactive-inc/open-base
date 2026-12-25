@@ -338,6 +338,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 会社が提供する商品やサービス。[[features/catalog/offerings|商品・サービス]]
 
+## 価格表 - PriceList
+
+地域や販路で価格を分けるための、名前の付いた区分。金額は持たず、提供物のプランの価格が価格表を指す。どの価格表も指さない価格は標準価格と呼ぶ。`catalog/offering`。[[features/catalog/offerings|商品・サービス]]
+
 ## リード - LeadEntity
 
 まだ取引の話になっていない相手の一件。会社名か氏名しか分からないことがあり、確かめた相手は社外の組織と人物に入れる。一件の売り込みを追う商談とは別に持つ。`marketing/lead`。[[features/marketing/leads|リード]]

@@ -12,6 +12,7 @@ import { counterpartyInputSchema } from "@/api/http/external/counterparty-input"
 import { offeringInputSchema } from "@/api/http/catalog/offering-input"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
+import { PriceListRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/price-list.repository"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
@@ -111,6 +112,7 @@ test("records project effort, computes forecasts, and retains corrected revision
   const offerings = new OfferingRepository(
     withRevisionAccess(createContext(catalogActor.db), catalogActor),
   )
+  const priceLists = new PriceListRepository(createContext(catalogActor.db))
   const customer = {
     id: customerId,
     expected_revision: 0,
@@ -178,6 +180,7 @@ test("records project effort, computes forecasts, and retains corrected revision
   })
   await new RecordOffering(createContext(catalogActor.db), {
     offeringRepository: offerings,
+    priceListRepository: priceLists,
   }).execute({
     ...offering,
     available_from: "2026-11-05",
@@ -189,6 +192,7 @@ test("records project effort, computes forecasts, and retains corrected revision
   })
   await new RecordOffering(createContext(catalogActor.db), {
     offeringRepository: offerings,
+    priceListRepository: priceLists,
   }).execute({
     ...offering,
     expected_revision: 1,
@@ -203,6 +207,7 @@ test("records project effort, computes forecasts, and retains corrected revision
   })
   await new RecordOffering(createContext(catalogActor.db), {
     offeringRepository: offerings,
+    priceListRepository: priceLists,
   }).execute({
     ...offering,
     expected_revision: 2,

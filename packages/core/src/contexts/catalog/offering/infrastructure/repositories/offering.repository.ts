@@ -27,6 +27,7 @@ const rowSchema = z.strictObject({
         prices: z.array(
           z.strictObject({
             currency: z.string(),
+            price_list_id: z.string().optional(),
             amount_minor: z.number(),
             starts_on: z.string(),
             ends_on: z.string().nullable(),

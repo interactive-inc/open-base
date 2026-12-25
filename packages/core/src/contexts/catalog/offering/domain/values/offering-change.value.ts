@@ -3,6 +3,8 @@ import { sameJson } from "@open-base/core/lib/utils"
 
 type Price = {
   currency: string
+  /** 価格表。省くと標準価格になる。 */
+  price_list_id?: string | undefined
   amount_minor: number
   starts_on: string
   ends_on: string | null
@@ -27,7 +29,9 @@ type Props = Readonly<{
   reason?: string | undefined
 }>
 
-/** 利用者が送る商品・サービスの一つの版。料金の期間は同じ通貨で重ならず、提供の期間は始まりが終わりを越えない。 */
+/**
+ * 利用者が送る商品・サービスの一つの版。料金の期間は同じ通貨と価格表で重ならず、提供の期間は始まりが終わりを越えない。
+ */
 export class OfferingChangeValue {
   /** 一覧と帳票に一行で出すので、200字まで。 */
   private static readonly nameSchema = z.string().trim().min(1).max(200)
@@ -50,6 +54,7 @@ export class OfferingChangeValue {
               .array(
                 z.strictObject({
                   currency: z.string().regex(/^[A-Z]{3}$/),
+                  price_list_id: z.uuid().lowercase().optional(),
                   amount_minor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
                   starts_on: z.iso.date(),
                   ends_on: z.iso.date().nullable(),
@@ -119,15 +124,28 @@ export class OfferingChangeValue {
     return this.expected_revision + 1
   }
 
+  /** どれかの料金が指す価格表。 */
+  get priceListIds() {
+    return [
+      ...new Set(
+        (this.plans ?? []).flatMap((plan) =>
+          plan.prices.flatMap((price) => price.price_list_id ?? []),
+        ),
+      ),
+    ]
+  }
+
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: OfferingChangeValue) {
     return sameJson(this, other)
   }
 
-  /** 料金の期間が始まりより前に終わらず、同じ通貨で重ならないか。始まりの順に並べ、隣どうしを比べる。 */
+  /** 料金の期間が始まりより前に終わらず、同じ通貨と価格表で重ならないか。始まりの順に並べ、隣どうしを比べる。 */
   static hasSeparatePeriods(this: void, prices: readonly Price[]) {
+    const tableOf = (price: Price) => `${price.currency} ${price.price_list_id ?? ""}`
+
     const sorted = prices.toSorted(
-      (a, b) => a.currency.localeCompare(b.currency) || a.starts_on.localeCompare(b.starts_on),
+      (a, b) => tableOf(a).localeCompare(tableOf(b)) || a.starts_on.localeCompare(b.starts_on),
     )
 
     return sorted.every((price, index) => {
@@ -135,7 +153,8 @@ export class OfferingChangeValue {
 
       return (
         (price.ends_on === null || price.starts_on <= price.ends_on) &&
-        (next?.currency !== price.currency ||
+        (next === undefined ||
+          tableOf(next) !== tableOf(price) ||
           (price.ends_on !== null && price.ends_on < next.starts_on))
       )
     })
