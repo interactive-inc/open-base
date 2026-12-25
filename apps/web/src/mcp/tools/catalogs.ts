@@ -61,7 +61,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "quotation",
       quotationInputSchema,
-      "sales quotations with versioned items. Start in draft. Submit the identical terms for review or withdraw them. This tool cannot approve a quote. Leave out an optional term that does not apply. recipient_person_id is the external person the quotation is addressed to. A line may name the plan_id of its offering and copy the price in force today as list_unit_minor, so that a reviewer can compare it with the offered unit_minor; it is refused when it differs. price_list_id says which of the price lists those prices come from; without it they are the standard prices. discount_reason tells the reviewer why the price was lowered.",
+      "sales quotations with versioned items. Start in draft. Submit the identical terms for review or withdraw them. This tool cannot approve a quote. Leave out an optional term that does not apply. number is the number your company gives the quotation: no two quotations share one, a later draft may add it, and it never changes once set. recipient_person_id is the external person the quotation is addressed to. A line may name the plan_id of its offering and copy the price in force today as list_unit_minor, so that a reviewer can compare it with the offered unit_minor; it is refused when it differs. price_list_id says which of the price lists those prices come from; without it they are the standard prices. discount_reason tells the reviewer why the price was lowered.",
     ],
     [
       "order",
@@ -190,6 +190,13 @@ export function registerCatalogTools(server: McpServer) {
                 .lowercase()
                 .optional()
                 .describe("Only quotations for this opportunity"),
+              number: z
+                .string()
+                .trim()
+                .min(1)
+                .max(200)
+                .optional()
+                .describe("Only the quotation with exactly this number"),
             }
           : {}),
         ...(catalog === "contract"

@@ -5,6 +5,8 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
+  /** 会社が見積書に付ける番号。付けないなら省く。 */
+  number?: string | undefined
   opportunity_id: string
   customer_id: string
   customer_revision: number
@@ -72,6 +74,7 @@ const schema = z
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: text,
+    number: text.optional(),
     opportunity_id: z.uuid(),
     customer_id: z.uuid(),
     customer_revision: revision,
@@ -102,6 +105,7 @@ export class QuotationChangeValue {
   readonly id
   readonly expected_revision
   readonly name
+  readonly number
   readonly opportunity_id
   readonly customer_id
   readonly customer_revision
@@ -123,6 +127,7 @@ export class QuotationChangeValue {
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
+    this.number = value.number
     this.opportunity_id = value.opportunity_id
     this.customer_id = value.customer_id
     this.customer_revision = value.customer_revision

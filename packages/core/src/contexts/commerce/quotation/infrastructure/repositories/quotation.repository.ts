@@ -1,10 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { omitKeys } from "@open-base/core/lib/utils"
-import { sql } from "drizzle-orm"
+import { and, sql } from "drizzle-orm"
 import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation"
 import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
 import { QuotationChangeValue } from "@open-base/core/commerce/quotation/domain/values/quotation-change.value"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { z } from "zod"
 
 /** 保存した版のJSONの形。 */
@@ -12,6 +13,7 @@ const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
   name: z.string(),
+  number: z.string().optional(),
   opportunity_id: z.string(),
   customer_id: z.string(),
   customer_revision: z.number(),
@@ -44,16 +46,20 @@ const storage = { table: quotationCatalogRevisions, target: "quotation" }
 export class QuotationRepository {
   constructor(private readonly c: Context) {}
 
-  /** 見積の版を、承認に回す本文を付けて返す。`opportunity_id` を渡すと、その商談の見積だけを返す。 */
-  async list(query: CatalogQuery & { opportunity_id?: string }) {
+  /** 見積の版を、承認に回す本文を付けて返す。`opportunity_id` と `number` は、その商談か番号の見積だけに絞る。 */
+  async list(query: CatalogQuery & { opportunity_id?: string; number?: string }) {
     const rows = await this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) => sql`json_extract(snapshot_json,'$.opportunity_id')=${search}`,
-        scope:
+        scope: and(
           query.opportunity_id === undefined
             ? undefined
             : sql`json_extract(current.snapshot_json, '$.opportunity_id') = ${query.opportunity_id}`,
+          query.number === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.number') = ${query.number}`,
+        ),
       },
       query,
     )
@@ -86,6 +92,21 @@ export class QuotationRepository {
     }
   }
 
+  /** 別の見積が同じ番号を持つか。番号は付けた後の版で変えないので、どの版でも照合できる。 */
+  async isNumberTaken(id: string, number: string) {
+    const result = (
+      await this.c.env.DB.batch<{ taken: number }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT EXISTS (SELECT 1 FROM ${quotationCatalogRevisions} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.number') = ${number}) AS taken`,
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
+
+    return result?.results[0]?.taken === 1
+  }
+
   save(quotation: QuotationEntity, key: string) {
     return this.c.var.revisions.save(storage, {
       command: this.toRow(quotation),
@@ -98,6 +119,7 @@ export class QuotationRepository {
       id: quotation.id,
       expected_revision: quotation.version.expected_revision,
       name: quotation.version.name,
+      number: quotation.version.number,
       opportunity_id: quotation.version.opportunity_id,
       customer_id: quotation.version.customer_id,
       customer_revision: quotation.version.customer_revision,

@@ -2,6 +2,7 @@ import { z } from "zod"
 
 type Props = Readonly<{
   name: string
+  number?: string | undefined
   opportunity_id: string
   customer_id: string
   customer_revision: number
@@ -53,6 +54,7 @@ const line = z
 const schema = z
   .strictObject({
     name: text,
+    number: text.optional(),
     opportunity_id: z.uuid(),
     customer_id: z.uuid(),
     customer_revision: revision,
@@ -81,6 +83,7 @@ const schema = z
  */
 export class OrderAgreementValue {
   readonly name
+  readonly number
   readonly opportunity_id
   readonly customer_id
   readonly customer_revision
@@ -98,6 +101,7 @@ export class OrderAgreementValue {
     const value = schema.parse(props)
 
     this.name = value.name
+    this.number = value.number
     this.opportunity_id = value.opportunity_id
     this.customer_id = value.customer_id
     this.customer_revision = value.customer_revision

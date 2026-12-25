@@ -47,6 +47,7 @@ const quotation = {
   id: crypto.randomUUID(),
   expected_revision: 0,
   name: "Example",
+  number: "Q-001",
   opportunity_id: opportunity.id,
   customer_id: crypto.randomUUID(),
   customer_name: "Buyer",
@@ -164,10 +165,10 @@ export const commerceCases: ToolCase[] = [
   },
   {
     tool: "quotation_records",
-    args: { opportunity_id: opportunity.id },
+    args: { opportunity_id: opportunity.id, number: quotation.number },
     method: "GET",
     path: "/commerce/quotations",
-    query: { opportunity_id: opportunity.id },
+    query: { opportunity_id: opportunity.id, number: quotation.number },
   },
   {
     tool: "activity_records",

@@ -4,6 +4,10 @@
 
 ## 未リリース
 
+- 見積に、会社が付ける番号（`number`）を残せるようにした。更新の前に、名前が `quotation_numbers` で終わるmigrationを当てる。索引とtriggerを一つずつ足すだけで、行は変わらず、前の版もそのまま動く。
+  - 番号は省けて、自動では付かない。後の版で付けてもよく、付けた後は変えられない（409の `invalid_quotation_transition`）。ほかの見積と重なる番号は、409の `quotation_number_taken` で断る。
+  - `GET /api/commerce/quotations` とMCPの `quotation_records` を、番号の完全な一致で絞れる。
+  - 番号は、承認に回す条件と、受注の合意した条件に入る。番号の無い見積の本文は変わらない。番号を付けた見積と受注は、前の版に戻すと扱えない。
 - 地域や販路で価格を分けられるように、価格表を足した（`.docs/decisions/037-price-lists-hold-only-a-name.md`）。更新の前に、名前が `price_lists` で終わるmigrationを当てる。表とtriggerを足すだけで、これまでの行は変わらず、前の版もそのまま動く。
   - 価格表は、名前と使用中かどうかだけを持つ。APIは `GET`・`POST /api/catalog/price-lists` と `DELETE /api/catalog/price-lists/:priceList`、MCPは `price_list_records`、`price_list_save`、`price_list_delete`。機能と権限は、商品・サービスのもの（`offering`、`offering:read`、`offering:write`）を使う。
   - 商品のプランの価格に、省ける `price_list_id` を足した。省いた価格は、これまでどおり標準価格になる。期間の重なりは、通貨と価格表が同じ価格どうしで確かめる。記録の無い価格表は、409の `offering_price_list_unavailable` で断る。

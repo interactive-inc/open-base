@@ -30,6 +30,8 @@ export const quotationInputSchema = z
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name: text,
+    /** 会社が見積書に付ける番号。付けないなら省く。 */
+    number: text.optional(),
     opportunity_id: z.uuid().lowercase(),
     customer_id: z.uuid().lowercase(),
     customer_revision: revision,

@@ -296,6 +296,52 @@ test("価格表、プラン、価格表の単価、値引きの理由は承認�
   })
 })
 
+test("番号は後の版でも付けられて変えられず、取り下げた見積の番号もほかの見積に使えない", async () => {
+  const { call, quote, draft } = await prepareOffer()
+  const listed = async (query: string) => await (await call(`commerce/quotations?${query}`)).json()
+  expect(await quote(draft)).toMatchObject({ status: 200, revision: 1 })
+  const numbered = { ...draft, expected_revision: 1, number: "Q-001" }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    const response = await call("commerce/quotations", numbered, key)
+    expect(await response.json()).toMatchObject({ id: draft.id, revision: 2 })
+  }
+  for (const number of ["Q-002", undefined]) {
+    expect(await quote({ ...numbered, expected_revision: 2, number })).toMatchObject({
+      status: 409,
+      error: "invalid_quotation_transition",
+    })
+  }
+  expect(await quote({ ...numbered, number: " " })).toMatchObject({ status: 400 })
+  const taken = { status: 409, error: "quotation_number_taken" }
+  const other = { ...draft, id: crypto.randomUUID() }
+  expect(await quote({ ...other, number: "Q-001" })).toMatchObject(taken)
+  expect(await quote({ ...numbered, expected_revision: 2, status: "withdrawn" })).toMatchObject({
+    status: 200,
+  })
+  expect(await quote({ ...other, number: "Q-001" })).toMatchObject(taken)
+
+  const answers = await Promise.all(
+    [other, { ...draft, id: crypto.randomUUID() }].map((quotation) =>
+      quote({ ...quotation, number: "Q-002" }),
+    ),
+  )
+  expect(answers.filter((answer) => answer.status === 200)).toHaveLength(1)
+  expect(answers.find((answer) => answer.status !== 200)).toMatchObject(taken)
+
+  // 番号は、途中までや別の書き方では当たらない。
+  expect(await listed("number=Q-001")).toMatchObject({
+    data: [{ id: draft.id, revision: 3, number: "Q-001" }],
+    next_offset: null,
+  })
+  for (const number of ["Q-00", "q-001"]) {
+    expect(await listed(`number=${number}`)).toEqual({ data: [], next_offset: null })
+  }
+  expect(await listed(`number=Q-001&opportunity_id=${crypto.randomUUID()}`)).toMatchObject({
+    data: [],
+  })
+})
+
 test("価格表の単価は、指した商品の版の、その価格表と通貨の今日の料金と同じでなければ断る", async () => {
   const { quote, line, draft } = await prepareOffer()
   const standard = { price_list_id: undefined, lines: [{ ...line, list_unit_minor: 120 }] }

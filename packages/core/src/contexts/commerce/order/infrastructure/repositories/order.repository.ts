@@ -18,6 +18,7 @@ const rowSchema = z.strictObject({
   reason: z.string().trim().min(1).max(1000),
   agreement: z.strictObject({
     name: z.string(),
+    number: z.string().optional(),
     opportunity_id: z.string(),
     customer_id: z.string(),
     customer_revision: z.number(),

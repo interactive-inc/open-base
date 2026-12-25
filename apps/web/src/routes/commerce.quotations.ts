@@ -24,7 +24,10 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator(
     "query",
-    catalogQuerySchema.safeExtend({ opportunity_id: z.uuid().lowercase().optional() }),
+    catalogQuerySchema.safeExtend({
+      opportunity_id: z.uuid().lowercase().optional(),
+      number: z.string().trim().min(1).max(200).optional(),
+    }),
   ),
   async (c) => {
     const actor = await c.var.requireEmployedActor("quotation:read", "opportunity:read")

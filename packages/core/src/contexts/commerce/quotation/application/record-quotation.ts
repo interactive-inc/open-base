@@ -12,6 +12,8 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
+  /** 会社が見積書に付ける番号。付けないなら省く。 */
+  number?: string | undefined
   opportunity_id: string
   customer_id: string
   customer_revision: number
@@ -70,6 +72,7 @@ export class RecordQuotation {
       id: props.id,
       expected_revision: props.expected_revision,
       name: props.name,
+      number: props.number,
       opportunity_id: props.opportunity_id,
       customer_id: props.customer_id,
       customer_revision: props.customer_revision,
@@ -138,6 +141,13 @@ export class RecordQuotation {
 
     if (props.recipient_person_id !== undefined && !props.isRecipientKnown) {
       return new ConflictError("quotation_recipient_unavailable")
+    }
+
+    if (
+      quotation.version.number !== undefined &&
+      (await this.deps.quotationRepository.isNumberTaken(quotation.id, quotation.version.number))
+    ) {
+      return new ConflictError("quotation_number_taken")
     }
 
     return this.deps.quotationRepository.save(quotation, props.key)

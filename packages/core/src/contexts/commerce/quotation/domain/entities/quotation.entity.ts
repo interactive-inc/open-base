@@ -4,8 +4,8 @@ import type { QuotationChangeValue } from "@open-base/core/commerce/quotation/do
 type Props = Readonly<{ version: QuotationChangeValue }>
 
 /**
- * 見積の版。下書きから始め、提出と取り下げでは条件を変えない。商談と取引先は最初の版から変えず、取り下げた見積には
- * 版を足さない。
+ * 見積の版。下書きから始め、提出と取り下げでは条件を変えない。商談と取引先は最初の版から変えず、番号は付けた後の版で
+ * 変えない。取り下げた見積には版を足さない。
  */
 export class QuotationEntity {
   readonly version
@@ -54,6 +54,7 @@ export class QuotationEntity {
       command.expected_revision !== this.revision ||
       command.opportunity_id !== this.version.opportunity_id ||
       command.customer_id !== this.version.customer_id ||
+      (this.version.number !== undefined && command.number !== this.version.number) ||
       !this.accepts(command)
     ) {
       return new ConflictError("invalid_quotation_transition")
