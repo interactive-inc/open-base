@@ -21,6 +21,7 @@ export const featureRouteRegistry: Readonly<
     person: ["/external/people"],
     affiliation: ["/external/affiliations"],
     offering: ["/catalog/offerings"],
+    lead: ["/marketing/leads"],
     opportunity: ["/commerce/opportunities"],
     activity: ["/commerce/activities"],
     quotation: ["/commerce/quotations"],

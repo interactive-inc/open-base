@@ -1,0 +1,101 @@
+import { expect, test } from "vitest"
+import { ConflictError } from "@open-base/core/lib/errors"
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { RecordLead } from "@open-base/core/marketing/lead/application/record-lead"
+import { LeadEntity } from "@open-base/core/marketing/lead/domain/entities/lead.entity"
+import { LeadChangeValue } from "@open-base/core/marketing/lead/domain/values/lead-change.value"
+import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
+import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
+
+type Fields = ReturnType<typeof leadOf>
+
+const entityOf = (fields: Fields) => new LeadEntity({ version: new LeadChangeValue(fields) })
+const unchecked = { key: "key", isOwnerActive: false, isOrganizationKnown: false }
+
+function record(
+  state: { latest?: Fields; replay?: Fields; survivor?: Fields; isSurvivor?: boolean } = {},
+) {
+  const saved: LeadEntity[] = []
+  const leadRepository = repositoryFake(LeadRepository, {
+    load: async () => ({
+      replay: state.replay ? entityOf(state.replay) : null,
+      latest: state.latest ? entityOf(state.latest) : null,
+    }),
+    find: async () => (state.survivor ? entityOf(state.survivor) : null),
+    isSurvivor: async () => state.isSurvivor ?? false,
+    save: async (lead: LeadEntity) => {
+      saved.push(lead)
+      return { id: lead.id, revision: lead.revision }
+    },
+  })
+  return { saved, useCase: new RecordLead(unitContext, { leadRepository }) }
+}
+
+test("担当者と組織は新しく指すときだけ確かめ、使えなければ理由ごとに断る", async () => {
+  const assigned = leadOf({
+    owner_employee_id: "employee-1",
+    organization_id: crypto.randomUUID(),
+  })
+  const first = record()
+  expect(
+    await first.useCase.execute({ ...assigned, ...unchecked, isOrganizationKnown: true }),
+  ).toMatchObject({ constructor: ConflictError, code: "lead_owner_unavailable" })
+  expect(
+    await first.useCase.execute({ ...assigned, ...unchecked, isOwnerActive: true }),
+  ).toMatchObject({ constructor: ConflictError, code: "lead_organization_unavailable" })
+  expect(first.saved).toEqual([])
+
+  // 担当者が退職した後も、ほかの項目は直せる。
+  const later = { ...assigned, expected_revision: 1, note: "Call back" }
+  expect(await record({ latest: assigned }).useCase.execute({ ...later, ...unchecked })).toEqual({
+    id: assigned.id,
+    revision: 2,
+  })
+})
+
+test("重複の印は、記録があり重複でない残した方だけを指し、ほかから指されるリードには付けない", async () => {
+  const survivor = leadOf()
+  const duplicate = leadOf({
+    status: "excluded",
+    excluded_reason: "duplicate",
+    duplicate_of_id: survivor.id,
+  })
+  const command = { ...duplicate, ...unchecked }
+
+  expect(await record().useCase.execute(command)).toMatchObject({
+    code: "lead_survivor_unavailable",
+  })
+  expect(
+    await record({
+      survivor: { ...duplicate, id: survivor.id, duplicate_of_id: crypto.randomUUID() },
+    }).useCase.execute(command),
+  ).toMatchObject({ code: "lead_survivor_unavailable" })
+  expect(await record({ survivor, isSurvivor: true }).useCase.execute(command)).toMatchObject({
+    code: "lead_referenced",
+  })
+  expect(await record({ survivor }).useCase.execute(command)).toEqual({
+    id: duplicate.id,
+    revision: 1,
+  })
+  // 残した方を変えない訂正では、確かめ直さない。
+  expect(
+    await record({ latest: duplicate }).useCase.execute({
+      ...command,
+      expected_revision: 1,
+      note: "Same company",
+    }),
+  ).toEqual({ id: duplicate.id, revision: 2 })
+})
+
+test("同じ冪等キーの再送は、担当者が退職した後も保存済みの版を返し、内容が違えば断る", async () => {
+  const lead = leadOf({ owner_employee_id: "employee-1" })
+  const replayed = record({ replay: lead })
+  expect(await replayed.useCase.execute({ ...lead, ...unchecked })).toEqual({
+    id: lead.id,
+    revision: 1,
+  })
+  expect(
+    await replayed.useCase.execute({ ...lead, ...unchecked, status: "working" }),
+  ).toMatchObject({ constructor: ConflictError, code: "idempotency_key_reused" })
+  expect(replayed.saved).toEqual([])
+})

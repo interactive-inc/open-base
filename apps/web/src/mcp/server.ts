@@ -40,6 +40,7 @@ import { registerOrganizationTools } from "@/mcp/tools/organization"
 import { registerPersonTools } from "@/mcp/tools/person"
 import { registerAffiliationTools } from "@/mcp/tools/affiliation"
 import { registerContactTools } from "@/mcp/tools/contact"
+import { registerLeadTools } from "@/mcp/tools/lead"
 import { registerInquiryTools } from "@/mcp/tools/inquiry"
 import { registerPrivacyTools } from "@/mcp/tools/privacy"
 import { registerIncidentTools } from "@/mcp/tools/incident"
@@ -169,6 +170,7 @@ export function createToolServer(
   registerPersonTools(server)
   registerAffiliationTools(server)
   registerContactTools(server)
+  registerLeadTools(server)
   registerInquiryTools(server)
   registerPrivacyTools(server)
   registerIncidentTools(server)

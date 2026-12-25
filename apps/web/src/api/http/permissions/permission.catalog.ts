@@ -51,6 +51,7 @@ import { EXPENSE_PERMISSION_ENTRIES } from "@open-base/core/accounting/expense/p
 import { QUOTATION_PERMISSION_ENTRIES } from "@open-base/core/commerce/quotation/permissions"
 import { ACTIVITY_PERMISSION_ENTRIES } from "@open-base/core/commerce/activity/permissions"
 import { OPPORTUNITY_PERMISSION_ENTRIES } from "@open-base/core/commerce/opportunity/permissions"
+import { LEAD_PERMISSION_ENTRIES } from "@open-base/core/marketing/lead/permissions"
 import { OFFERING_PERMISSION_ENTRIES } from "@open-base/core/catalog/offering/permissions"
 import { API_COMPOSITION_PERMISSION_ENTRIES } from "@/api/http/permissions/api-composition-permission-entry.catalog"
 import { SYSTEM_PERMISSION_ENTRIES } from "@/api/http/permissions/system-permission-entry.catalog"
@@ -128,5 +129,6 @@ export const PERMISSION_CATALOG = [
   ...QUOTATION_PERMISSION_ENTRIES,
   ...ACTIVITY_PERMISSION_ENTRIES,
   ...OPPORTUNITY_PERMISSION_ENTRIES,
+  ...LEAD_PERMISSION_ENTRIES,
   ...OFFERING_PERMISSION_ENTRIES,
 ] satisfies ReadonlyArray<PermissionEntry>

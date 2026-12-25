@@ -1,0 +1,299 @@
+import { z } from "zod"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { and, eq, or, sql, type SQL } from "drizzle-orm"
+import { QueryBuilder } from "drizzle-orm/sqlite-core"
+import {
+  leadHeads as heads,
+  leadRevisions as leads,
+} from "@open-base/core/database/schema/marketing/lead"
+import { LeadChangeValue } from "@open-base/core/marketing/lead/domain/values/lead-change.value"
+import { LeadEntity } from "@open-base/core/marketing/lead/domain/entities/lead.entity"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
+import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+
+/** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
+const marketingEvent = z.strictObject({
+  on: z.string(),
+  evidence: z.strictObject({
+    kind: z.enum(["form", "document", "email", "verbal", "business_card", "other"]),
+    reference: z.string().nullable(),
+  }),
+})
+
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+const rowSchema = z.strictObject({
+  id: z.string(),
+  expected_revision: z.number(),
+  company_name: z.string().nullable(),
+  organization_id: z.string().nullable(),
+  person_name: z.string().nullable(),
+  department: z.string().nullable(),
+  title: z.string().nullable(),
+  phone: z.string().nullable(),
+  mobile_phone: z.string().nullable(),
+  fax: z.string().nullable(),
+  email: z.string().nullable(),
+  address: z
+    .strictObject({
+      postal_code: z.string().nullable(),
+      region: z.string().nullable(),
+      city: z.string().nullable(),
+      lines: z.array(z.string()),
+    })
+    .nullable(),
+  website: z.string().nullable(),
+  industry: z.string().nullable(),
+  employee_count: z.number().nullable(),
+  source: z.string().nullable(),
+  acquired_on: z.string().nullable(),
+  status: z.enum(["new", "working", "nurturing", "excluded"]),
+  excluded_reason: z
+    .enum(["duplicate", "refused", "unreachable", "not_target", "closed", "other"])
+    .nullable(),
+  duplicate_of_id: z.string().nullable(),
+  call_refusal: z.strictObject({ on: z.string(), note: z.string().nullable() }).nullable(),
+  marketing_email: z
+    .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
+    .nullable(),
+  owner_employee_id: z.string().nullable(),
+  note: z.string().nullable(),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().optional(),
+})
+
+const storage = { table: leads, target: "lead", head: heads }
+
+type LeadQuery = CatalogQuery &
+  Readonly<{
+    /** この識別子より後のリードから返す。 */
+    after?: string
+    phone?: string
+    email?: string
+    organization_id?: string
+    duplicate_of_id?: string
+    /** 担当の従業員。null は、担当が決まっていないリード。 */
+    owner_employee_id?: string | null
+    status?: z.infer<typeof rowSchema>["status"]
+    source?: string
+    region?: string
+    industry?: string
+    min_employee_count?: number
+    max_employee_count?: number
+    acquired_from?: string
+    acquired_until?: string
+  }>
+
+/** 番号の書き方で違う記号。番号を比べるときに除く。索引 `lead_phone` の式と同じ並びにする。 */
+const NUMBER_SYMBOLS = [" ", "-", "(", ")", "+", ".", "/", "ー", "‐", "−"]
+
+export class LeadRepository {
+  constructor(private readonly c: Context) {}
+
+  /**
+   * リードの版を識別子の順に一覧する。続きは最後の識別子（`after`）から読むので、奥の頁でも読み飛ばす行が無い。検索語は
+   * 会社名と氏名の一部に、電話番号とメールアドレスは全体に一致させる。読んだ識別子と版だけを監査に残し、氏名、番号、
+   * アドレス、検索語は残さない。
+   */
+  list(query: LeadQuery) {
+    const phone =
+      query.phone === undefined
+        ? undefined
+        : this.withoutSymbols(sql`${query.phone.normalize("NFKC")}`)
+
+    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+      {
+        ...storage,
+        // 名前の検索は、版の本文を読まない `matching` が受け持つ。
+        predicate: () => sql`0`,
+        scope: and(
+          query.after === undefined ? undefined : sql`current.record_id > ${query.after}`,
+          phone &&
+            or(
+              sql`${this.withoutSymbols(this.at("current", "$.phone"))} = ${phone}`,
+              sql`${this.withoutSymbols(this.at("current", "$.mobile_phone"))} = ${phone}`,
+            ),
+          query.email === undefined
+            ? undefined
+            : sql`lower(${this.at("current", "$.email")}) = lower(${query.email})`,
+          this.same("$.organization_id", query.organization_id),
+          this.same("$.duplicate_of_id", query.duplicate_of_id),
+          this.same("$.owner_employee_id", query.owner_employee_id),
+          this.same("$.status", query.status),
+          this.same("$.source", query.source),
+          this.same("$.address.region", query.region),
+          this.same("$.industry", query.industry),
+          this.matching(query),
+        ),
+      },
+      { id: query.id, history: query.history, offset: query.offset, limit: query.limit },
+    )
+  }
+
+  async load(id: string, key: string) {
+    const loaded = await this.c.var.revisions.load(leads, {
+      id,
+      key,
+      compare: "latest",
+      head: heads,
+    })
+
+    return {
+      replay: loaded.replay ? this.restore(loaded.replay) : null,
+      latest: loaded.current ? this.restore(loaded.current) : null,
+    }
+  }
+
+  /** リードの最新の版。無ければ null。残した方のリードと、消すリードを確かめるために読む。 */
+  async find(id: string) {
+    const statement = toD1Statement(
+      this.c.env.DB,
+      new QueryBuilder()
+        .select({ snapshot_json: leads.snapshotJson })
+        .from(leads)
+        .innerJoin(
+          heads,
+          and(eq(heads.recordId, leads.recordId), eq(heads.revision, leads.revision)),
+        )
+        .where(eq(heads.recordId, id)),
+    )
+
+    const result = (
+      await this.c.env.DB.batch<{ snapshot_json: string }>([
+        statement,
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
+
+    const row = result?.results[0]
+
+    return row ? this.restore(row) : null
+  }
+
+  /** 別のリードの最新の版が、このリードを残した方として指しているか。 */
+  async isSurvivor(id: string) {
+    const statement = toD1Statement(
+      this.c.env.DB,
+      new QueryBuilder()
+        .select({ one: sql<number>`1` })
+        .from(leads)
+        .where(
+          and(
+            sql`json_extract(${leads.snapshotJson}, '$.duplicate_of_id') = ${id}`,
+            isLatestCatalogRevision(storage, leads),
+          ),
+        )
+        .limit(1),
+    )
+
+    const result = (
+      await this.c.env.DB.batch([statement, ...this.c.var.revisions.access.guards])
+    )[0]
+
+    return (result?.results.length ?? 0) > 0
+  }
+
+  save(lead: LeadEntity, key: string) {
+    return this.c.var.revisions.save(storage, { command: this.toRow(lead), key })
+  }
+
+  /** リードを全ての版ごと消し、消したことを同じバッチで監査に残す。 */
+  delete(command: RevisionToDelete) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+    })
+  }
+
+  /**
+   * 会社名か氏名の一部と、従業員数と取得日の幅で絞る条件。広い範囲を調べる条件なので、版の本文を読まず、索引
+   * `lead_search` だけで確かめる。
+   */
+  private matching(query: LeadQuery): SQL | undefined {
+    const conditions = and(
+      query.search === undefined
+        ? undefined
+        : or(
+            sql`instr(lower(${this.at("matched", "$.company_name")}), lower(${query.search})) > 0`,
+            sql`instr(lower(${this.at("matched", "$.person_name")}), lower(${query.search})) > 0`,
+          ),
+      query.min_employee_count === undefined
+        ? undefined
+        : sql`${this.at("matched", "$.employee_count")} >= ${query.min_employee_count}`,
+      query.max_employee_count === undefined
+        ? undefined
+        : sql`${this.at("matched", "$.employee_count")} <= ${query.max_employee_count}`,
+      query.acquired_from === undefined
+        ? undefined
+        : sql`${this.at("matched", "$.acquired_on")} >= ${query.acquired_from}`,
+      query.acquired_until === undefined
+        ? undefined
+        : sql`${this.at("matched", "$.acquired_on")} <= ${query.acquired_until}`,
+    )
+
+    return (
+      conditions &&
+      sql`EXISTS (SELECT 1 FROM ${leads} matched INDEXED BY lead_search WHERE matched.record_id = current.record_id AND matched.revision = current.revision AND ${conditions})`
+    )
+  }
+
+  /** 項目が値と同じ版に絞る条件。null は、項目が空の版。 */
+  private same(path: string, value: string | null | undefined): SQL | undefined {
+    if (value === undefined) {
+      return undefined
+    }
+
+    return value === null
+      ? sql`${this.at("current", path)} IS NULL`
+      : sql`${this.at("current", path)} = ${value}`
+  }
+
+  /** 版の一つの項目。項目の場所は、束縛した値で渡すと索引が使われないので、文に直に書く。 */
+  private at(table: "current" | "matched", path: string): SQL {
+    return sql`json_extract(${sql.raw(table)}.snapshot_json, ${sql.raw(`'${path}'`)})`
+  }
+
+  private withoutSymbols(number: SQL): SQL {
+    return NUMBER_SYMBOLS.reduce(
+      (rest, symbol) => sql`replace(${rest}, ${sql.raw(`'${symbol}'`)}, '')`,
+      number,
+    )
+  }
+
+  private toRow(lead: LeadEntity): z.infer<typeof rowSchema> {
+    return {
+      id: lead.id,
+      expected_revision: lead.version.expected_revision,
+      company_name: lead.version.company_name,
+      organization_id: lead.version.organization_id,
+      person_name: lead.version.person_name,
+      department: lead.version.department,
+      title: lead.version.title,
+      phone: lead.version.phone,
+      mobile_phone: lead.version.mobile_phone,
+      fax: lead.version.fax,
+      email: lead.version.email,
+      address: lead.version.address,
+      website: lead.version.website,
+      industry: lead.version.industry,
+      employee_count: lead.version.employee_count,
+      source: lead.version.source,
+      acquired_on: lead.version.acquired_on,
+      status: lead.version.status,
+      excluded_reason: lead.version.excluded_reason,
+      duplicate_of_id: lead.version.duplicate_of_id,
+      call_refusal: lead.version.call_refusal,
+      marketing_email: lead.version.marketing_email,
+      owner_employee_id: lead.version.owner_employee_id,
+      note: lead.version.note,
+      reason: lead.version.reason,
+    }
+  }
+
+  private restore(row: Readonly<{ snapshot_json: string }>) {
+    return new LeadEntity({
+      version: new LeadChangeValue(rowSchema.parse(JSON.parse(row.snapshot_json))),
+    })
+  }
+}

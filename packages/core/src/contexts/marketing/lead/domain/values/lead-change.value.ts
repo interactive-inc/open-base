@@ -1,0 +1,234 @@
+import { sameJson } from "@open-base/core/lib/utils"
+import { z } from "zod"
+
+type MarketingEvent = Readonly<{
+  on: string
+  evidence: {
+    kind: "form" | "document" | "email" | "verbal" | "business_card" | "other"
+    reference: string | null
+  }
+}>
+
+type Props = Readonly<{
+  id: string
+  expected_revision: number
+  company_name: string | null
+  organization_id: string | null
+  person_name: string | null
+  department: string | null
+  title: string | null
+  phone: string | null
+  mobile_phone: string | null
+  fax: string | null
+  email: string | null
+  address: {
+    postal_code: string | null
+    region: string | null
+    city: string | null
+    lines: string[]
+  } | null
+  website: string | null
+  industry: string | null
+  employee_count: number | null
+  source: string | null
+  acquired_on: string | null
+  status: "new" | "working" | "nurturing" | "excluded"
+  excluded_reason:
+    | "duplicate"
+    | "refused"
+    | "unreachable"
+    | "not_target"
+    | "closed"
+    | "other"
+    | null
+  duplicate_of_id: string | null
+  call_refusal: { on: string; note: string | null } | null
+  marketing_email: { consent: MarketingEvent | null; refusal: MarketingEvent | null } | null
+  owner_employee_id: string | null
+  note: string | null
+  reason?: string | undefined
+}>
+
+/** リード一件の文字数の上限。一覧は100件をそのまま返すので、大きな一件が皆の一覧を開けなくすることを防ぐ。 */
+const MAX_LENGTH = 20_000
+
+const id = z.uuid().lowercase()
+const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+const text = z.string().trim().min(1)
+
+/** 電話かFAXの番号。全角の数字と記号は半角にそろえ、書き方が違っても同じ番号として引けるようにする。 */
+const number = z.string().normalize("NFKC").trim().min(1)
+
+/** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
+const marketingEvent = z.strictObject({
+  on: date,
+  evidence: z.strictObject({
+    kind: z.enum(["form", "document", "email", "verbal", "business_card", "other"]),
+    reference: text.nullable(),
+  }),
+})
+
+const schema = z
+  .strictObject({
+    id,
+    expected_revision: z.number().int().min(0).max(2147483646),
+    company_name: text.nullable(),
+    organization_id: id.nullable(),
+    person_name: text.nullable(),
+    department: text.nullable(),
+    title: text.nullable(),
+    phone: number.nullable(),
+    mobile_phone: number.nullable(),
+    fax: number.nullable(),
+    email: z.email().max(254).nullable(),
+    address: z
+      .strictObject({
+        postal_code: text.nullable(),
+        region: text.nullable(),
+        city: text.nullable(),
+        lines: z.array(text),
+      })
+      .nullable(),
+    /** 画面がリンクとして開くので、スクリプトを動かす URL を断り、http か https に限る。 */
+    website: z.url({ protocol: /^https?$/ }).nullable(),
+    industry: text.nullable(),
+    employee_count: z.number().int().min(0).nullable(),
+    source: text.nullable(),
+    acquired_on: date.nullable(),
+    status: z.enum(["new", "working", "nurturing", "excluded"]),
+    excluded_reason: z
+      .enum(["duplicate", "refused", "unreachable", "not_target", "closed", "other"])
+      .nullable(),
+    duplicate_of_id: id.nullable(),
+    call_refusal: z.strictObject({ on: date, note: text.nullable() }).nullable(),
+    marketing_email: z
+      .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
+      .nullable(),
+    owner_employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .nullable(),
+    note: text.nullable(),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: text.optional(),
+  })
+  .refine((lead) => LeadChangeValue.isConsistent(lead), "inconsistent lead")
+  .refine((lead) => LeadChangeValue.isReadableInList(lead), "lead too long")
+
+/**
+ * リードの一つの版。会社名か氏名しか分からないことがある、まだ確かめていない相手を表す。確かめた組織があれば
+ * `organization_id` で指す。住所は都道府県か州（region）、市区町村（city）、その先（lines）に分ける。
+ *
+ * 状態は、まだ当たっていない（new）、対応している（working）、時期を待つ（nurturing）、当たらない（excluded）のどれか。
+ * 当たらない理由は、重複（duplicate）、断られた（refused）、つながらない（unreachable）、対象でない（not_target）、
+ * 廃業（closed）、その他（other）で、重複のときは残した方のリードを `duplicate_of_id` で指す。
+ */
+export class LeadChangeValue {
+  readonly id
+  readonly expected_revision
+  readonly company_name
+  readonly organization_id
+  readonly person_name
+  readonly department
+  readonly title
+  readonly phone
+  readonly mobile_phone
+  readonly fax
+  readonly email
+  readonly address
+  readonly website
+  readonly industry
+  readonly employee_count
+  readonly source
+  readonly acquired_on
+  readonly status
+  readonly excluded_reason
+  readonly duplicate_of_id
+  readonly call_refusal
+  readonly marketing_email
+  readonly owner_employee_id
+  readonly note
+  readonly reason
+
+  constructor(props: Props) {
+    const value = schema.parse(props)
+
+    this.id = value.id
+    this.expected_revision = value.expected_revision
+    this.company_name = value.company_name
+    this.organization_id = value.organization_id
+    this.person_name = value.person_name
+    this.department = value.department
+    this.title = value.title
+    this.phone = value.phone
+    this.mobile_phone = value.mobile_phone
+    this.fax = value.fax
+    this.email = value.email
+    this.address = value.address
+    this.website = value.website
+    this.industry = value.industry
+    this.employee_count = value.employee_count
+    this.source = value.source
+    this.acquired_on = value.acquired_on
+    this.status = value.status
+    this.excluded_reason = value.excluded_reason
+    this.duplicate_of_id = value.duplicate_of_id
+    this.call_refusal = value.call_refusal
+    this.marketing_email = value.marketing_email
+    this.owner_employee_id = value.owner_employee_id
+    this.note = value.note
+    this.reason = value.reason
+
+    Object.freeze(this)
+  }
+
+  /** この版を足した後の版の番号。 */
+  get revision() {
+    return this.expected_revision + 1
+  }
+
+  /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
+  equals(other: LeadChangeValue) {
+    return sameJson(this, other)
+  }
+
+  /** 前の版と違う担当者を指すか。指す版だけで、担当者の在籍を確かめる。 */
+  changesOwner(previous: LeadChangeValue | null) {
+    return this.owner_employee_id !== null && this.owner_employee_id !== previous?.owner_employee_id
+  }
+
+  /** 前の版と違う組織を指すか。指す版だけで、組織が記録されていることを確かめる。 */
+  changesOrganization(previous: LeadChangeValue | null) {
+    return this.organization_id !== null && this.organization_id !== previous?.organization_id
+  }
+
+  /** 名前があり、住所に場所が書いてあり、対象外の理由と残した方が状態とそろっているか。 */
+  static isConsistent(
+    this: void,
+    lead: {
+      id: string
+      company_name: string | null
+      person_name: string | null
+      address: { region: string | null; city: string | null; lines: string[] } | null
+      status: string
+      excluded_reason: string | null
+      duplicate_of_id: string | null
+    },
+  ) {
+    return (
+      (lead.company_name !== null || lead.person_name !== null) &&
+      (lead.address === null ||
+        lead.address.region !== null ||
+        lead.address.city !== null ||
+        lead.address.lines.length > 0) &&
+      (lead.status === "excluded") === (lead.excluded_reason !== null) &&
+      (lead.excluded_reason === "duplicate") === (lead.duplicate_of_id !== null) &&
+      lead.duplicate_of_id !== lead.id
+    )
+  }
+
+  /** 一覧に並べて返せる長さか。項目ごとには限らず、全体の文字数で決める。 */
+  static isReadableInList(this: void, lead: object) {
+    return JSON.stringify(lead).length <= MAX_LENGTH
+  }
+}

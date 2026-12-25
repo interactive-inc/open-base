@@ -14,6 +14,7 @@ features:
   - recruitment
   - customers
   - contacts
+  - leads
   - sales-pipeline
   - activities
   - inquiries

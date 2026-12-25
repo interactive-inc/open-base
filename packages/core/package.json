@@ -18,6 +18,7 @@
     "./asset/*": "./src/contexts/asset/*.ts",
     "./catalog/*": "./src/contexts/catalog/*.ts",
     "./app/*": "./src/contexts/app/*.ts",
+    "./marketing/*": "./src/contexts/marketing/*.ts",
     "./commerce/*": "./src/contexts/commerce/*.ts",
     "./work/*": "./src/contexts/work/*.ts",
     "./accounting/*": "./src/contexts/accounting/*.ts",
@@ -68,6 +69,10 @@
       "./app/*": {
         "types": "./dist/contexts/app/*.d.ts",
         "import": "./dist/contexts/app/*.js"
+      },
+      "./marketing/*": {
+        "types": "./dist/contexts/marketing/*.d.ts",
+        "import": "./dist/contexts/marketing/*.js"
       },
       "./commerce/*": {
         "types": "./dist/contexts/commerce/*.d.ts",

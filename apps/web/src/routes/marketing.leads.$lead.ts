@@ -1,0 +1,35 @@
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { toHttpException } from "@/lib/to-http-exception"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
+import { zValidator } from "@hono/zod-validator"
+import { factory } from "@/api/http/factory"
+import { z } from "zod"
+import { verifyBearer } from "@/api/http/auth/verify-bearer"
+import { DeleteLead } from "@open-base/core/marketing/lead/application/delete-lead"
+import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
+
+const params = z.strictObject({ lead: z.uuid().lowercase() })
+const query = z.strictObject({
+  expected_revision: z.coerce.number().int().positive().max(2147483647),
+})
+
+// @authorization permission - 在籍とリードの変更権限を検査し、読んだ最新の版でリードを全ての版ごと消す。断られた記録か宣伝のメールの同意を持つリードと、別のリードが残した方として指すリードは断り、版を削除と同じバッチで照合して、氏名や番号を入れずに消したことを監査に残す
+export const DELETE = factory.createHandlers(
+  verifyBearer,
+  zValidator("param", params),
+  zValidator("query", query),
+  async (c) => {
+    const actor = await c.var.requireEmployedActor("lead:write", "lead:read")
+    const context = withRevisionAccess(c, actor)
+    const leadRepository = new LeadRepository(context)
+    const deleteLead = new DeleteLead(context, { leadRepository })
+    const result = await deleteLead.execute({
+      id: c.req.valid("param").lead,
+      ...c.req.valid("query"),
+    })
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
+    return c.json(result)
+  },
+)

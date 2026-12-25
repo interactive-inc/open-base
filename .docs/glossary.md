@@ -318,6 +318,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 会社が提供する商品やサービス。[[features/catalog/offerings|商品・サービス]]
 
+## リード - LeadEntity
+
+まだ取引の話になっていない相手の一件。会社名か氏名しか分からないことがあり、確かめた相手は社外の組織と人物に入れる。一件の売り込みを追う商談とは別に持つ。`marketing/lead`。[[features/marketing/leads|リード]]
+
 ## 商談 - Opportunity
 
 見込みから受注または失注までの一件の営業。[[features/commerce/sales-pipeline|商談]]

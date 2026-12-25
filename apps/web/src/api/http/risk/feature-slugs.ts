@@ -31,6 +31,7 @@ export const featureSlugs = [
   "invoicing",
   "journals",
   "knowledge",
+  "leads",
   "leave",
   "licenses",
   "meetings",

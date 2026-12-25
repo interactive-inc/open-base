@@ -1,0 +1,77 @@
+import { expect, test } from "vitest"
+import { LeadChangeValue } from "@open-base/core/marketing/lead/domain/values/lead-change.value"
+import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
+
+type Fields = Parameters<typeof leadOf>[0]
+
+const valid = (extra: Fields) => {
+  try {
+    return Boolean(new LeadChangeValue(leadOf(extra)))
+  } catch {
+    return false
+  }
+}
+
+test("会社名か氏名のどちらかを必ず持つ", () => {
+  expect(valid({})).toBe(true)
+  expect(valid({ company_name: null, person_name: "Alex Example" })).toBe(true)
+  expect(valid({ company_name: null })).toBe(false)
+  expect(valid({ company_name: " " })).toBe(false)
+})
+
+test("住所は都道府県、市区町村、その先の行のどれかを必ず持つ", () => {
+  const address = { postal_code: "000-0000", region: null, city: null, lines: [] }
+  expect(valid({ address })).toBe(false)
+  expect(valid({ address: { ...address, region: "Tokyo" } })).toBe(true)
+  expect(valid({ address: { ...address, city: "Chiyoda" } })).toBe(true)
+  expect(valid({ address: { ...address, lines: ["1-1 Example"] } })).toBe(true)
+})
+
+test("対象外のときだけ理由を、重複のときだけ残した方を持ち、自分を残した方にしない", () => {
+  const id = crypto.randomUUID()
+  const duplicate_of_id = crypto.randomUUID()
+  expect(valid({ status: "excluded", excluded_reason: "not_target" })).toBe(true)
+  expect(valid({ status: "excluded" })).toBe(false)
+  expect(valid({ status: "working", excluded_reason: "not_target" })).toBe(false)
+
+  const duplicate = { status: "excluded", excluded_reason: "duplicate" } as const
+  expect(valid({ ...duplicate, duplicate_of_id })).toBe(true)
+  expect(valid(duplicate)).toBe(false)
+  expect(valid({ status: "excluded", excluded_reason: "closed", duplicate_of_id })).toBe(false)
+  expect(valid({ ...duplicate, id, duplicate_of_id: id })).toBe(false)
+})
+
+test("番号の全角の数字と記号を半角にそろえる", () => {
+  const lead = new LeadChangeValue(
+    leadOf({ phone: "０３－００００－００００", fax: " 03 0000 0001 " }),
+  )
+  expect(lead.phone).toBe("03-0000-0000")
+  expect(lead.fax).toBe("03 0000 0001")
+})
+
+test("ウェブサイトは画面でそのまま開けるhttpかhttpsのURLに限る", () => {
+  expect(valid({ website: "https://example.com/about" })).toBe(true)
+  expect(valid({ website: "example.com" })).toBe(false)
+  expect(valid({ website: "javascript:alert(1)" })).toBe(false)
+})
+
+test("項目ごとの長さは限らず、一件の全体を2万字に収める", () => {
+  expect(valid({ note: "a".repeat(19_000) })).toBe(true)
+  expect(valid({ note: "a".repeat(20_000) })).toBe(false)
+  expect(valid({ note: "a".repeat(10_000), title: "b".repeat(10_000) })).toBe(false)
+})
+
+test("担当者と組織は、前の版と違う相手を指すときだけ確かめる", () => {
+  const owner_employee_id = "employee-1"
+  const organization_id = crypto.randomUUID()
+  const none = new LeadChangeValue(leadOf())
+  const assigned = new LeadChangeValue(leadOf({ owner_employee_id, organization_id }))
+
+  expect(assigned.changesOwner(null)).toBe(true)
+  expect(assigned.changesOwner(none)).toBe(true)
+  expect(assigned.changesOwner(assigned)).toBe(false)
+  expect(none.changesOwner(assigned)).toBe(false)
+  expect(assigned.changesOrganization(none)).toBe(true)
+  expect(assigned.changesOrganization(assigned)).toBe(false)
+  expect(none.changesOrganization(assigned)).toBe(false)
+})

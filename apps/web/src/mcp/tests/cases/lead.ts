@@ -1,0 +1,54 @@
+import type { ToolCase } from "@/mcp/tests/support/tool-cases"
+
+const key = crypto.randomUUID()
+const lead = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  company_name: "Example Holdings",
+  organization_id: null,
+  person_name: "Alex Example",
+  department: null,
+  title: null,
+  phone: "03-0000-0000",
+  mobile_phone: null,
+  fax: null,
+  email: "you@example.com",
+  address: { postal_code: null, region: "Tokyo", city: null, lines: [] },
+  website: null,
+  industry: null,
+  employee_count: 120,
+  source: "Trade show",
+  acquired_on: "2027-04-01",
+  status: "new",
+  excluded_reason: null,
+  duplicate_of_id: null,
+  call_refusal: null,
+  marketing_email: null,
+  owner_employee_id: null,
+  note: null,
+}
+
+export const leadCases: ToolCase[] = [
+  {
+    tool: "lead_records",
+    args: { unassigned: true, region: "Tokyo", min_employee_count: 100, after: lead.id },
+    method: "GET",
+    path: "/marketing/leads",
+    query: { unassigned: "true", region: "Tokyo", min_employee_count: "100", after: lead.id },
+  },
+  {
+    tool: "lead_save",
+    args: { idempotency_key: key, record: lead },
+    method: "POST",
+    path: "/marketing/leads",
+    body: lead,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "lead_delete",
+    args: { id: lead.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/marketing/leads/${lead.id}`,
+    query: { expected_revision: "1" },
+  },
+]

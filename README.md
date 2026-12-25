@@ -8,7 +8,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 - `packages/core` に各contextの業務ルール、操作、Drizzleのスキーマと永続化処理、D1のmigrationをまとめています。npmで配布でき、別のWorkersのアプリからも使えます。使い方は `packages/core/README.md` にあります。
 - `apps/web` はHonoでHTTP API、リモートMCP、認証と人の判断に限ったページを提供します。
-- `system`、`company`、`talent`、`attendance`、`external`、`catalog`、`goal`、`commerce`、`work`、`asset`、`accounting`、`support`、`compliance`、`governance`、`safety`、`knowledge`、`app` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/talent/review/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
+- `system`、`company`、`talent`、`attendance`、`external`、`catalog`、`goal`、`marketing`、`commerce`、`work`、`asset`、`accounting`、`support`、`compliance`、`governance`、`safety`、`knowledge`、`app` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/talent/review/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
 - `apps/cli` はサインイン、初期化、アカウントと従業員の管理をするコマンドです。ほかの業務はAPIかMCPを使います。Webのルート型を利用します。
 
 ## 機能を選ぶ
@@ -26,6 +26,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [勤怠と休暇](.docs/features/attendance/attendance-shifts.md)              | `shift`、`schedule`、`leave`                       | 出退勤と休憩、訂正と締め、勤務予定、残業申請、休暇                               |
 | [取引先と商品](.docs/features/external/customers.md)                      | `counterparty`、`offering`                         | 組織か人物を主体にした取引先、商品・サービス、提供期間と価格                     |
 | [社外の組織と人物](.docs/features/external/external-organizations.md)     | `organization`、`person`、`affiliation`、`contact` | 社外の組織と部署の木、組織図、人物、所属と決裁の役割、連絡先と宣伝のメールの同意 |
+| [リード](.docs/features/marketing/leads.md)                               | `lead`                                             | 取引の前の相手、担当と状態、重複の印、電話と宣伝の拒否                           |
 | [営業](.docs/features/commerce/sales-pipeline.md)                         | `opportunity`、`quotation`、`order`                | 商談、見積、受注と取消                                                           |
 | [活動](.docs/features/commerce/activities.md)                             | `activity`                                         | 電話、メール、打合せ、訪問の予定と記録、電話の結果                               |
 | [契約](.docs/features/commerce/contracts.md)                              | `contract`                                         | 契約の版、変更・更新・解約、期限の近い契約、原本                                 |
