@@ -74,6 +74,7 @@ apps/web/tests/<話題>/
 - `accounting/journal` は勘定科目、仕訳、締めの版を所有する。他のcontextからの仕訳の下書きは `interface/operations/journal-drafts` で受け、計上はしない。
 - `accounting/tax` は消費税の規則の版と、自社と取引先の消費税の登録情報を所有する。税額と控除の割合の計算は `interface/operations/tax-calculator` で、他のcontextが保存する記録に結果と規則の版を固定させる。
 - `accounting/billing` は請求の予定と、請求した事実の版を所有する。元の受注、案件、契約と、相手の取引先は、入口が公開操作で読んで真偽を渡す。請求書も仕訳の下書きも作らない。
+- `accounting/revenue` は月ごとの売上の予定と、計上した事実の版を所有する。元の受注の明細、案件、契約と、相手の取引先は、入口が公開操作で読んで真偽を渡す。同じ売上を指すほかの記録も入口が読んで渡し、Repositoryが保存と同時にも二重の計上を断る。請求の予定、請求書、仕訳には何も渡さない。
 - `accounting/invoice` は請求書、返還の請求書、入金と消し込みの版を所有する。受注、契約、取引先は入口が読んで渡し、発行者と税額はAdapterが読んで保存の前に確かめ、仕訳の下書きは版と同じバッチで保存する。
 - `accounting/expense` は経費の申請、承認、取消と、払い戻した事実の版を所有する。取引先は入口が読んで渡し、支払先の登録と税額はAdapterが読んで保存の前に確かめ、証憑の添付の紐付けと仕訳の下書きは版と同じバッチで保存する。
 - `accounting/budget` は年度と月ごとの予算の版、承認を受けた確定と補正を所有する。明細の科目は入口が仕訳の `interface/queries/read-journal-accounts` で読んで渡し、実績は照会が `read-posted-account-totals` で読み、予実はドメインの純粋な関数で計算する。組織の単位はCompanyの公開操作で確かめる。

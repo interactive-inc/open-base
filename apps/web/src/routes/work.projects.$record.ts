@@ -7,6 +7,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { IsProjectReferencedByPlans } from "@open-base/core/work/plan/interface/queries/is-project-referenced-by-plans"
 import { IsProjectReferencedByBillingPlans } from "@open-base/core/accounting/billing/interface/queries/is-project-referenced-by-billing-plans"
+import { IsProjectReferencedByRevenueSchedules } from "@open-base/core/accounting/revenue/interface/queries/is-project-referenced-by-revenue-schedules"
 import { DeleteClientProject } from "@open-base/core/work/project/application/delete-client-project"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 
@@ -19,7 +20,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と操作権限（案件は案件の管理、工数は工数の記録）を検査し、誰の工数でも、読んだ最新の版で全ての版ごと消す。工数、工程、作業報告、請求の予定が指す案件は断り、版を削除と同じバッチで照合する
+// @authorization permission - 在籍と操作権限（案件は案件の管理、工数は工数の記録）を検査し、誰の工数でも、読んだ最新の版で全ての版ごと消す。工数、工程、作業報告、請求の予定、売上の計上が指す案件は断り、版を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -39,7 +40,8 @@ export const DELETE = factory.createHandlers(
       expected_revision,
       isReferenced:
         (await new IsProjectReferencedByPlans(context).execute({ projectId: id })) ||
-        (await new IsProjectReferencedByBillingPlans(context).execute({ projectId: id })),
+        (await new IsProjectReferencedByBillingPlans(context).execute({ projectId: id })) ||
+        (await new IsProjectReferencedByRevenueSchedules(context).execute({ projectId: id })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

@@ -4,6 +4,7 @@ import {
   billingLineOf,
   billingPlanOf,
 } from "@open-base/core/accounting/billing/test/billing-plan.test-support"
+import { saleRecords } from "@tests/accounting/sale-records"
 import { employedApiFixture } from "@tests/employed-api"
 import { grantPermissions } from "@tests/grant-permissions"
 
@@ -21,8 +22,8 @@ type Options = Readonly<{
 }>
 
 /**
- * 取引先を一つ登録し、予定を立てる人（accountant）、請求の予定だけを読んで記録する人（marker）、取引先と受注だけを読める人（reader）を
- * 用意する。試験の今日は、日本の2027年4月30日にする。
+ * 予定を立てる人（accountant）、請求の予定だけを読んで記録する人（marker）、取引先と受注だけを読める人（reader）と、元の記録を用意する。
+ * 試験の今日は、日本の2027年4月30日にする。
  */
 async function setup() {
   const api = await employedApiFixture(
@@ -50,14 +51,8 @@ async function setup() {
   await grantPermissions(db, people.marker.accountId, ["billing:read", "billing:write"])
   await grantPermissions(db, people.reader.accountId, ["counterparty:read", "order:read"])
 
-  const party = {
-    id: crypto.randomUUID(),
-    expected_revision: 0,
-    name: "Example Holdings",
-    status: "active",
-    relationships: [{ role: "customer", starts_on: null, ends_on: null }],
-    reason: "Register",
-  }
+  const records = await saleRecords(api)
+
   const call = (path: string, body?: Json, options: Options = {}) =>
     api.call(
       path,
@@ -68,7 +63,6 @@ async function setup() {
       people[options.as ?? "accountant"],
       options.now ?? "2027-04-30T03:00:00Z",
     )
-  expect((await call("external/counterparties", await api.subjectOf(party))).status).toBe(200)
 
   const save = async (body: Json, options?: Options) => {
     const response = await call(root, body, options)
@@ -80,108 +74,12 @@ async function setup() {
     return ((await response.json()) as { data: Row[] }).data
   }
   const planOf = (extra: Fields = {}) =>
-    billingPlanOf({ counterparty: { id: party.id, revision: 1, name: party.name }, ...extra })
-
-  /** 受注と契約の版を、承認と原本を通さずに置く。 */
-  const insert = async (
-    table: "order_catalog_revisions" | "contract_catalog_revisions",
-    revision: number,
-    extra: Json,
-    id: string = crypto.randomUUID(),
-  ) => {
-    await db
-      .prepare(
-        `INSERT INTO ${table}(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES(?,?,?,?,?,?,?)`,
-      )
-      .bind(
-        id,
-        revision,
-        api.person.accountId,
-        crypto.randomUUID(),
-        crypto.randomUUID(),
-        "2027-04-01T00:00:00.000Z",
-        JSON.stringify({ id, expected_revision: revision - 1, ...extra }),
-      )
-      .run()
-    return id
-  }
-  const orderOf = (customerId = party.id) => ({
-    status: "confirmed",
-    quotation_id: crypto.randomUUID(),
-    agreement: {
-      customer_id: customerId,
-      customer_revision: 1,
-      customer_name: party.name,
-      currency: "JPY",
-      total_minor: 1000000,
-      lines: [
-        {
-          offering_id: crypto.randomUUID(),
-          offering_name: "Website",
-          quantity: 1,
-          unit_minor: 1000000,
-          discount_minor: 0,
-        },
-      ],
-    },
-  })
-  const order = async (customerId?: string) => {
-    const agreed = orderOf(customerId)
-    const id = await insert("order_catalog_revisions", 1, agreed)
-    return {
-      basis: { type: "order" as const, id },
-      cancel: () => insert("order_catalog_revisions", 2, { ...agreed, status: "cancelled" }, id),
-    }
-  }
-  const contract = async (extra: Json = {}) => ({
-    type: "contract" as const,
-    id: await insert("contract_catalog_revisions", 1, {
-      counterparty_id: party.id,
-      counterparty_role: "customer",
-      owner_employee_id: null,
-      status: "active",
+    billingPlanOf({
+      counterparty: { id: records.party.id, revision: 1, name: records.party.name },
       ...extra,
-    }),
-  })
-  const project = async (extra: Json = {}) => {
-    const record = {
-      id: crypto.randomUUID(),
-      expected_revision: 0,
-      kind: "project",
-      name: "Website renewal",
-      customer_id: party.id,
-      offering_id: null,
-      owner_employee_id: api.person.employeeId,
-      description: "",
-      status: "active",
-      starts_on: null,
-      due_on: null,
-      planned_minutes: null,
-      remaining_minutes: null,
-      work_items: [],
-      ...extra,
-    }
-    expect((await call("work/projects", record)).status).toBe(200)
-    return { type: "project" as const, id: record.id }
-  }
+    })
 
-  /** 最初の版だけの記録を消す。 */
-  const remove = async (path: string) => {
-    const response = await api.call(
-      `${path}&expected_revision=1`,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      {},
-      "DELETE",
-    )
-    return { status: response.status, ...((await response.json()) as Json) }
-  }
-
-  return { ...api, party, call, save, list, planOf, order, contract, project, remove }
+  return { ...api, ...records, call, save, list, planOf }
 }
 
 const billing = { change: { type: "billed" as const }, reason: "Sent the invoice" }

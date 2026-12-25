@@ -57,6 +57,7 @@ export const featureSlugs = [
   "regulations",
   "risk-levels",
   "roles-and-permissions",
+  "revenue-schedules",
   "safe-driving",
   "sales-pipeline",
   "sales-targets",

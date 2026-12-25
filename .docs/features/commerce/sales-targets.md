@@ -79,5 +79,5 @@ APIは `/api/commerce/targets`、`/api/commerce/targets/snapshots`、`/api/comme
 
 ## 対象外
 
-- 会計上の売上の計上。[[journals|仕訳と帳簿]]で扱う。
+- 会計上の売上。帳簿は[[journals|仕訳と帳簿]]で、月ごとの予定と計上の管理は[[revenue-schedules|売上の計上]]で扱う。
 - 個人の評価への自動反映。

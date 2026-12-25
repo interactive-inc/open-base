@@ -24,6 +24,7 @@ features:
   - orders
   - signatures
   - billing-plans
+  - revenue-schedules
   - activities
   - inquiries
   - surveys

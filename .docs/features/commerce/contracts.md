@@ -115,5 +115,5 @@ APIは `/api/commerce/contracts` と `/api/commerce/contracts/:contract/revision
 ## 対象外
 
 - 電子署名の実施、契約の審査、法的な判断。
-- いつ、いくら請求するかの予定と、請求した記録。[[billing-plans|請求の予定]]で扱う。
+- いつ、いくら請求するかの予定と、請求した記録。[[billing-plans|請求の予定]]で扱う。どの月の売上にするかは、[[revenue-schedules|売上の計上]]で扱う。
 - 予告期間の充足、解約料の妥当性、相手方の区分の判定。

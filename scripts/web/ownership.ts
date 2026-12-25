@@ -204,6 +204,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
   "accounting/fixed-asset": ["fixed-assets"],
   "accounting/invoice": ["invoices"],
   "accounting/billing": ["billing-plans"],
+  "accounting/revenue": ["revenue-schedules"],
   "accounting/expense": ["expenses"],
 }
 const byPrefix = new Map<string, string>()

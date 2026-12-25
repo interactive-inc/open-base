@@ -4,6 +4,12 @@
 
 ## 未リリース
 
+- 一つの取引の売上を、どの月に、いくら計上するかの予定と、計上した事実を、売上の計上として記録できるようにした（`.docs/features/accounting/revenue-schedules.md`。機能キー `revenue`、権限 `revenue:read`・`revenue:write`、危険度は中）。前提の `counterparty` が無効なら無効になる。使うには、更新の前に名前が `revenue_schedules` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。仕訳と請求書は作らない。
+  - APIは `GET`・`POST /api/accounting/revenue-schedules` と `GET /api/accounting/revenue-schedules/totals`、MCPは `revenue_schedule_records`、`revenue_schedule_save`、`revenue_schedule_totals`。
+  - 総額を月ごとの行に分ける。月の額の合計は、総額を超えない。計上した月は、予定に戻すまで変えない。計上した売上を減らすときは、後の月に負の額を置く。月の数に上限は無い。
+  - 元の受注の明細、案件、契約を一つだけ指せ、同じ元の記録の計上は一つだけになる。受注の明細と、それを引き受けた案件は、どちらか一方だけが売上を持つ。元の記録の無い取引にも作れる。
+  - 月ごとの合計を、予定と計上済みに分け、通貨と、税抜か税込かが違う額を足さずに返す。
+  - 売上の計上が指す取引先と案件は、`counterparty_referenced` と `client_project_referenced` で消さない。Coreの `DeleteCustomer` と `DeleteClientProject` を直接呼ぶ利用側は、`IsCounterpartyReferencedByRevenueSchedules` と `IsProjectReferencedByRevenueSchedules` の答えも `isReferenced` に含める。
 - 一つの取引を、いつ、いくら請求するかの予定と、請求した事実を、請求の予定として記録できるようにした（`.docs/features/accounting/billing-plans.md`。機能キー `billing`、権限 `billing:read`・`billing:write`、危険度は中）。前提の `counterparty` が無効なら無効になる。使うには、更新の前に名前が `billing_plans` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。請求書と仕訳は作らない。
   - APIは `GET`・`POST /api/accounting/billing-plans`、MCPは `billing_plan_records` と `billing_plan_save`。
   - 総額を、請求する日、支払の期日、額を持つ回に分ける。取り消していない回の合計は、総額を超えない。請求した回は、請求前に戻すまで変えない。回の数に上限は無い。

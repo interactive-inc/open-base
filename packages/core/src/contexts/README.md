@@ -8,7 +8,7 @@
 記録   support、compliance、governance、safety、talent、knowledge、attendance
   ↑
 会計   accounting   tax → journal → budget、fixed-asset、expense、invoice
-  ↑                 billing
+  ↑                 billing、revenue
 資産   asset        equipment → booking、契約 → license、vehicle
   ↑
 仕事   work         project → plan
