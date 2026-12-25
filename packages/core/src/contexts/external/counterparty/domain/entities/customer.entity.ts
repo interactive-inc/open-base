@@ -53,7 +53,7 @@ export class CustomerEntity {
     return new CustomerEntity({ version: command.carriedFrom(this.version) })
   }
 
-  /** この版を足した依頼の再送か。担当を省いた依頼は、この版が引き継いだ担当と比べる。 */
+  /** この版を足した依頼の再送か。省いた会社の番号と担当は、この版が引き継いだ値と比べる。 */
   isRecordOf(command: CustomerChangeValue) {
     return this.version.equals(command.carriedFrom(this.version))
   }

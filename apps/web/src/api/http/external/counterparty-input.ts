@@ -14,13 +14,14 @@ const relationship = z
 
 /**
  * 取引先の一つの版。`subject` は取引の相手そのもので、社外の組織か社外の人物を指す。`owner_employee_id` は担当の従業員で、
- * 省くと前の版の担当を引き継ぎ、null を渡すと外す。
+ * 省くと前の版の担当を引き継ぎ、null を渡すと外す。`code` は会社が付ける番号で、同じように引き継ぎ、外す。
  */
 export const counterpartyInputSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().min(0).max(2147483646),
     name,
+    code: z.string().normalize("NFKC").trim().min(1).nullable().optional(),
     aliases: z.array(name).max(20).default([]),
     party_type: z.enum(["organization", "individual"]).optional(),
     subject: z.strictObject({

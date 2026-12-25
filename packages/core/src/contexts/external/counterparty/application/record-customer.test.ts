@@ -26,6 +26,7 @@ function fake(
     previous?: Fields
     replay?: Fields
     taken?: boolean
+    codeTaken?: boolean
   } = {},
 ) {
   const saved: CustomerEntity[] = []
@@ -36,6 +37,7 @@ function fake(
         latest: state.previous ? entityOf(state.previous) : null,
       }),
       isSubjectTaken: async () => state.taken ?? false,
+      isCodeTaken: async () => state.codeTaken ?? false,
       save: async (entity: CustomerEntity) => {
         saved.push(entity)
         return { id: entity.id, revision: entity.revision }
@@ -173,6 +175,27 @@ test("担当の従業員の在籍は決めるときと替えるときだけ確�
     null,
     "employee-2",
   ])
+})
+
+test("会社の番号を別の取引先が持てば、最初の版も後の版も断り、再送では確かめ直さない", async () => {
+  const run = async (state: Parameters<typeof fake>[0], fields: Fields) => {
+    const { context, saved } = fake({ ...state, codeTaken: true })
+    const result = await new RecordCustomer(unitContext, context).execute({
+      ...fields,
+      key: "key",
+      isSubjectKnown: true,
+      isOwnerActive: false,
+    })
+    expect(saved).toEqual([])
+    return result
+  }
+  const coded = { ...customer, code: "C-0001" }
+  const refused = { constructor: ConflictError, code: "counterparty_code_taken" }
+  expect(await run({}, coded)).toMatchObject(refused)
+  expect(await run({ previous: customer }, { ...coded, expected_revision: 1 })).toMatchObject(
+    refused,
+  )
+  expect(await run({ replay: coded }, customer)).toEqual({ id: customer.id, revision: 1 })
 })
 
 test("担当を省いた依頼の再送は、保存した版が引き継いだ担当と比べる", async () => {

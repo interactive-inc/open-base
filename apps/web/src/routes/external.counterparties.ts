@@ -24,6 +24,8 @@ export const GET = factory.createHandlers(
         .string()
         .regex(/^\S{1,128}$/)
         .optional(),
+      /** 会社が付けた番号。保存するときと同じく、全角の英数字と記号を半角にそろえる。 */
+      code: z.string().normalize("NFKC").trim().min(1).optional(),
     }),
   ),
   async (c) => {
@@ -39,7 +41,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と顧客台帳の変更権限を検査し、最初の版では主体の組織か人物の機能と参照権限を検査して、主体が記録され別の取引先が指していないことを確かめる。担当の従業員は、決めるか替えるときに在籍を確かめる
+// @authorization permission - 在籍と顧客台帳の変更権限を検査し、最初の版では主体の組織か人物の機能と参照権限を検査して、主体が記録され別の取引先が指していないことを確かめる。担当の従業員は、決めるか替えるときに在籍を確かめ、会社の番号は別の取引先と重ならないことを確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", counterpartyInputSchema),

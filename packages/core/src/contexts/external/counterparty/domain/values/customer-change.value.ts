@@ -5,6 +5,7 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
+  code?: string | null | undefined
   aliases: string[]
   subject: { type: "person" | "organization"; id: string }
   status: "active" | "inactive"
@@ -23,8 +24,8 @@ type Props = Readonly<{
 /**
  * 取引先の版。主体（subject）は取引の相手そのもので、社外の組織（organization）か社外の人物（person）を指す。取引先は
  * 自社から見た取引の立場だけを持ち、名称や連絡先の正本は組織と人物が持つ。主体は最初の版から変えず、一つの組織か人物を
- * 二つの取引先から指さない。担当の従業員（owner_employee_id）は、相手から連絡が来たときに知らせる一人で、担当を省いた版は
- * 前の版の担当を引き継ぎ、null で外す。
+ * 二つの取引先から指さない。担当の従業員（owner_employee_id）は、相手から連絡が来たときに知らせる一人で、会社が付ける番号
+ * （code）は、別の取引先の最新の版と重ならない。どちらも、省いた版は前の版の値を引き継ぎ、null で外す。
  */
 export class CustomerChangeValue {
   private static readonly nameSchema = z.string().trim().min(1).max(200)
@@ -43,6 +44,8 @@ export class CustomerChangeValue {
       id: z.uuid().lowercase(),
       expected_revision: z.number().int().min(0).max(2147483646),
       name: CustomerChangeValue.nameSchema,
+      /** 会社が付ける番号。全角の英数字と記号を半角にそろえ、書き方の違う同じ番号を二つの取引先に付けることを防ぐ。 */
+      code: z.string().normalize("NFKC").trim().min(1).nullable().optional(),
       aliases: z.array(CustomerChangeValue.nameSchema).max(20).default([]),
       party_type: z.enum(["organization", "individual"]).optional(),
       subject: z.strictObject({
@@ -70,6 +73,7 @@ export class CustomerChangeValue {
   readonly id
   readonly expected_revision
   readonly name
+  readonly code
   readonly aliases
   readonly subject
   readonly status
@@ -84,6 +88,7 @@ export class CustomerChangeValue {
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
+    this.code = value.code
     this.aliases = value.aliases
     this.subject = value.subject
     this.status = value.status
@@ -105,12 +110,13 @@ export class CustomerChangeValue {
     return sameJson(this, other)
   }
 
-  /** 担当を省いた版に、前の版の担当を引き継ぐ。 */
+  /** 省いた会社の番号と担当を、前の版から引き継ぐ。 */
   carriedFrom(previous: CustomerChangeValue) {
     return new CustomerChangeValue({
       id: this.id,
       expected_revision: this.expected_revision,
       name: this.name,
+      code: this.code === undefined ? previous.code : this.code,
       aliases: this.aliases,
       subject: this.subject,
       status: this.status,

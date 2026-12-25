@@ -925,6 +925,13 @@
       "when": 1700000131000,
       "tag": "0132_lead_kana_and_fax",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "6",
+      "when": 1700000132000,
+      "tag": "0133_counterparty_code",
+      "breakpoints": true
     }
   ]
 }

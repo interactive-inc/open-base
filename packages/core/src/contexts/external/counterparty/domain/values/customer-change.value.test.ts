@@ -33,6 +33,25 @@ test("取引先は組織か人物を主体として必ず指し、取引形態�
   expect(valid({ ...customer, subject: { type: "counterparty", id: organization.id } })).toBe(false)
 })
 
+test("会社の番号は書き方をそろえ、省けば前の版から引き継ぎ、null で外す", () => {
+  const first = new CustomerEntity({
+    version: new CustomerChangeValue({ ...customer, code: " Ｃ－０００１ " }),
+  })
+  expect(first.version.code).toBe("C-0001")
+  expect(valid({ ...customer, code: " " })).toBe(false)
+
+  for (const [extra, code] of [
+    [{}, "C-0001"],
+    [{ code: null }, null],
+    [{ code: "C-0002" }, "C-0002"],
+  ] as const) {
+    const command = new CustomerChangeValue({ ...customer, expected_revision: 1, ...extra })
+    const next = first.change(command)
+    expect(next).toMatchObject({ version: { code } })
+    expect(next instanceof CustomerEntity && next.isRecordOf(command)).toBe(true)
+  }
+})
+
 test("主体は最初の版から変えない", () => {
   const first = new CustomerEntity({ version: new CustomerChangeValue(customer) })
   const next = { ...customer, expected_revision: 1 }

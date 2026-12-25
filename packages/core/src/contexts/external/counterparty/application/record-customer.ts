@@ -12,6 +12,7 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
+  code?: string | null | undefined
   subject: { type: "organization" | "person"; id: string }
   status: "active" | "inactive"
   aliases?: string[] | undefined
@@ -35,7 +36,7 @@ type Props = Readonly<{
 /**
  * 取引先の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば断る。主体の組織か人物が記録されていることと、
  * 別の取引先が指していないことは最初の版で確かめる。後の版では主体を変えない。担当の従業員の在籍は、担当を決めるか替える
- * ときだけ確かめるので、担当が退職した後も、ほかの項目を直せる。
+ * ときだけ確かめるので、担当が退職した後も、ほかの項目を直せる。会社の番号は、別の取引先の最新の版が持っていれば断る。
  */
 export class RecordCustomer {
   constructor(
@@ -50,6 +51,7 @@ export class RecordCustomer {
       id: props.id,
       expected_revision: props.expected_revision,
       name: props.name,
+      code: props.code,
       aliases: props.aliases ?? [],
       subject: props.subject,
       status: props.status,
@@ -82,7 +84,7 @@ export class RecordCustomer {
         return new ConflictError("counterparty_owner_unavailable")
       }
 
-      return this.deps.customersRepository.save(next, props.key)
+      return this.save(next, props.key)
     }
 
     if (!props.isSubjectKnown) {
@@ -107,6 +109,14 @@ export class RecordCustomer {
       return new ConflictError("counterparty_owner_unavailable")
     }
 
-    return this.deps.customersRepository.save(customer, props.key)
+    return this.save(customer, props.key)
+  }
+
+  private async save(customer: CustomerEntity, key: string) {
+    if (await this.deps.customersRepository.isCodeTaken(customer)) {
+      return new ConflictError("counterparty_code_taken")
+    }
+
+    return this.deps.customersRepository.save(customer, key)
   }
 }

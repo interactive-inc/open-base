@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 
 test("取引先は組織か人物の主体を必ず指し、主体の機能と参照の権限を確かめ、主体を変えず、同じ主体を二つの取引先に使わない", async () => {
@@ -114,6 +115,66 @@ test("担当の従業員は在籍する人だけに決め、担当を知らな�
   const cleared = { ...next, expected_revision: 3, owner_employee_id: null }
   expect((await call("counterparties", cleared)).status).toBe(200)
   expect(await idsOf(other)).toEqual([])
+})
+
+test("会社の番号で探せ、別の取引先と重ねず、利用を止めても番号を持ち続け、外すか消すと使い直せる", async () => {
+  const { call, subjectOf } = await employedApiFixture("/external/", "counterparty,organization", [
+    "counterparty:read",
+    "counterparty:write",
+    "organization:read",
+  ])
+  const partyOf = (extra: Record<string, unknown> = {}) =>
+    subjectOf({
+      id: crypto.randomUUID(),
+      name: "Example",
+      expected_revision: 0,
+      status: "active",
+      ...extra,
+    })
+  const save = async (body: unknown) => {
+    const response = await call("counterparties", body)
+    const { error } = (await response.json()) as { error?: string }
+    return [response.status, error]
+  }
+  const list = async (query: string) => {
+    const response = await call(`counterparties?${query}`)
+    expect(response.status).toBe(200)
+    return ((await response.json()) as { data: Record<string, unknown>[] }).data
+  }
+  const taken = [409, "counterparty_code_taken"]
+  const [first, second] = [await partyOf(), await partyOf()]
+
+  // 同じ番号の二つが同時に届いても、片方だけが残り、もう片方は理由を返す。
+  const raced = await Promise.all([
+    save({ ...first, code: "C-0001" }),
+    save({ ...second, code: "Ｃ－０００１" }),
+  ])
+  expect(raced).toContainEqual([200, undefined])
+  expect(raced).toContainEqual(taken)
+  const [holder, other] = raced[0]?.[0] === 200 ? [first, second] : [second, first]
+
+  expect(await save({ ...other, code: null })).toEqual([200, undefined])
+  expect(await save({ ...other, expected_revision: 1, code: "C-0001" })).toEqual(taken)
+  for (const code of ["C-0001", "Ｃ－０００１"]) {
+    expect(await list(`code=${encodeURIComponent(code)}`)).toMatchObject([
+      { id: holder.id, code: "C-0001" },
+    ])
+  }
+  expect(await list("code=C-000")).toEqual([])
+  expect((await call("counterparties?code=")).status).toBe(400)
+
+  // 番号を知らない利用側が利用を止めても、番号は残る。
+  const stopped = { ...holder, expected_revision: 1, status: "inactive" }
+  expect(await save(stopped)).toEqual([200, undefined])
+  expect(await list(`id=${holder.id}`)).toMatchObject([{ status: "inactive", code: "C-0001" }])
+  expect(await save({ ...other, expected_revision: 1, code: "C-0001" })).toEqual(taken)
+  expect(await save({ ...stopped, expected_revision: 2, code: null })).toEqual([200, undefined])
+  expect(await save({ ...other, expected_revision: 1, code: "C-0001" })).toEqual([200, undefined])
+
+  expect(await deleteRecord(call, `counterparties/${other.id as string}`, 2)).toMatchObject({
+    status: 200,
+  })
+  expect(await save({ ...holder, expected_revision: 3, code: "C-0001" })).toEqual([200, undefined])
 })
 
 test("商品からサービスへのすり替えを拒否する", async () => {

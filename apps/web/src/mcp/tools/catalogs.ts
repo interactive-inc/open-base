@@ -143,7 +143,7 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
     [
       "counterparty",
       counterpartyInputSchema,
-      "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only. owner_employee_id is the active employee of your company to tell when the party gets in touch: omit it to keep the previous owner, or send null to clear it",
+      "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only. owner_employee_id is the active employee of your company to tell when the party gets in touch: omit it to keep the previous owner, or send null to clear it. code is the number your company gives the party, unique among the latest versions, inactive parties included: omit it to keep it, or send null to give it up",
     ],
     [
       "offering",
@@ -238,6 +238,12 @@ export function registerCatalogTools(server: McpServer, disabledFeatures: Readon
                 .regex(/^\S{1,128}$/)
                 .optional()
                 .describe("Only counterparties this employee is in charge of"),
+              code: z
+                .string()
+                .trim()
+                .min(1)
+                .optional()
+                .describe("Only the counterparty with exactly this company-assigned number"),
             }
           : {}),
         ...(catalog === "equipment"
