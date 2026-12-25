@@ -1,12 +1,12 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { captureMethod } from "@tests/capture-method"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
 import { afterEach, expect, vi, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
-import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-governance-task.adapter"
-import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-governance-task.adapter"
+import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/procedure/interface/queries/authorize-company-procedure-decision"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import {
   CompanyConflictError,
   CompanyForbiddenError,

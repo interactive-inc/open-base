@@ -6,14 +6,14 @@ import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/int
 import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import {
   CompanyForbiddenError,
   CompanyOperationError,
   CompanyUnexpectedError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
-import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
+import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/procedure/interface/queries/revalidate-company-procedure-authority"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 
 type Input = Readonly<{

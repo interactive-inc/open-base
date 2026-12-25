@@ -6,8 +6,8 @@ import {
   UnexpectedError,
   UnprocessableError,
 } from "@open-base/core/lib/errors"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
 import { PrepareWorkflowStart } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-start"
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"

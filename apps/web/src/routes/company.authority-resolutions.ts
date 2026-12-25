@@ -1,9 +1,8 @@
-import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { CompanyAuthoritySnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-authority-snapshot.adapter"
-import { CompanyDecisionParticipantsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-participants.adapter"
+import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
+import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
+import { ReadCompanyGovernanceAuthority } from "@open-base/core/company/organization/interface/queries/read-company-governance-authority"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
-import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
-import { CompanyDecisionHumanAccountsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-human-accounts.adapter"
 import {
   CompanyAccessDeniedError,
   CompanyApplicationConflictError,
@@ -96,79 +95,61 @@ export const POST = companyFactory.createHandlers(
       throw new CompanyAccessDeniedError()
     }
     const body = context.req.valid("json")
-    const snapshots = new CompanyAuthoritySnapshotAdapter(c)
-    const before = await snapshots.findSnapshot()
-    if (before instanceof Error) {
-      throw new CompanyReadUnavailableError(before)
+    const snapshotGuard = new CompanyAuthoritySnapshotGuard(c)
+    const guard = await snapshotGuard.execute({ employeeCodes: [], accountIds: [] })
+    if (guard instanceof Error) {
+      throw new CompanyReadUnavailableError(guard)
     }
-    const resolvedAt = context.var.companyClock?.() ?? new Date(context.env.NOW ?? Date.now())
-    const companyGovernanceAuthorityResolutionAdapter =
-      new CompanyGovernanceAuthorityResolutionAdapter(c)
-    const repository = new ReadCompanyResources(c)
-    const result = await companyGovernanceAuthorityResolutionAdapter.resolve(
-      {
-        repository,
-        readActiveAccountIds: async (accountIds) => {
-          const accountsAdapter = new CompanyDecisionHumanAccountsAdapter(c)
-          return accountsAdapter.findMany(accountIds, resolvedAt)
-        },
-      },
-      {
-        organizationId,
-        asOf: CalendarDateValue.restore(body.as_of),
-        subjectEmployeeId: body.subject_employee_id,
-        criteria: body.criteria.map((criterion) => ({
-          responsibilityCode: criterion.responsibility_code,
-          scope:
-            criterion.scope === null
-              ? null
-              : criterion.scope.scope_type === "region"
-                ? {
-                    scopeType: "region" as const,
-                    regionCode: criterion.scope.region_code,
-                  }
-                : criterion.scope.scope_type === "amount"
-                  ? {
-                      scopeType: "amount" as const,
-                      currencyCode: criterion.scope.currency_code,
-                      amount: criterion.scope.amount,
-                    }
-                  : {
-                      scopeType: criterion.scope.scope_type,
-                      scopeId: criterion.scope.scope_id,
-                    },
-        })),
-      },
-    )
-    if (result.kind === "unavailable") {
-      throw new CompanyReadUnavailableError(result.cause)
-    }
-    if (result.kind === "invalid") {
-      throw new CompanyApplicationConflictError(result.error.code, result.error.message)
-    }
-
-    const companyDecisionParticipantsAdapter = new CompanyDecisionParticipantsAdapter(c)
-    const participants = await companyDecisionParticipantsAdapter.validate({
-      candidates: result.resolution.candidates,
+    const resolution = await new ReadCompanyGovernanceAuthority(c).execute({
+      organizationId,
       asOf: CalendarDateValue.restore(body.as_of),
-      resolvedAt,
+      subjectEmployeeId: body.subject_employee_id,
+      excludedEmployeeIds: new Set(),
+      criteria: body.criteria.map((criterion) => ({
+        responsibilityCode: criterion.responsibility_code,
+        scope:
+          criterion.scope === null
+            ? null
+            : criterion.scope.scope_type === "region"
+              ? {
+                  scopeType: "region" as const,
+                  regionCode: criterion.scope.region_code,
+                }
+              : criterion.scope.scope_type === "amount"
+                ? {
+                    scopeType: "amount" as const,
+                    currencyCode: criterion.scope.currency_code,
+                    amount: criterion.scope.amount,
+                  }
+                : {
+                    scopeType: criterion.scope.scope_type,
+                    scopeId: criterion.scope.scope_id,
+                  },
+      })),
+      resolvedAt: context.var.companyClock?.() ?? new Date(context.env.NOW ?? Date.now()),
     })
-    if (participants instanceof Error) {
-      throw new CompanyReadUnavailableError(participants)
+    if (resolution instanceof CompanyGovernanceAuthorityError) {
+      throw new CompanyApplicationConflictError(resolution.code, resolution.message)
     }
-
-    const after = await snapshots.findSnapshot()
-    if (after instanceof Error) {
-      throw new CompanyReadUnavailableError(after)
+    if (resolution instanceof Error) {
+      throw new CompanyReadUnavailableError(resolution)
     }
-    if (before !== after) {
+    // 答えは何度かに分けて読むので、読んでいる間に会社が変わっていれば渡さない。
+    const changed = await guard.run().then(
+      () => null,
+      (cause: unknown) => cause,
+    )
+    if (isAbortedByGuard(changed)) {
       throw new CompanyApplicationConflictError(
         "company_authority_snapshot_changed",
         "会社の資格情報が変更されました。再度照会してください",
       )
     }
+    if (changed !== null) {
+      throw new CompanyReadUnavailableError(changed)
+    }
 
-    context.header("etag", `"${result.resolution.snapshot.organizationRevision}"`)
-    return context.json(result.resolution, 200)
+    context.header("etag", `"${resolution.snapshot.organizationRevision}"`)
+    return context.json(resolution, 200)
   },
 )

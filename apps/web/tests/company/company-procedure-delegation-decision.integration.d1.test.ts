@@ -1,9 +1,9 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
-import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-governance-task.adapter"
-import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-governance-task.adapter"
+import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/procedure/interface/queries/authorize-company-procedure-decision"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import {
   CompanyForbiddenError,
   CompanyOperationError,

@@ -14,11 +14,11 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { SystemAccountDirectory } from "@open-base/core/system/identity/interface/queries/system-account-directory"
 
-type ResolutionInput = Readonly<{
+type Props = Readonly<{
   subjectEmployeeId: EmployeeId | null
   criteria: ReadonlyArray<ProcedureAuthorityCriterion>
   resolvedAt: string
-  targetDepartmentCode?: string | null
+  targetDepartmentCode: string | null
 }>
 
 type Resolution = Readonly<{
@@ -36,17 +36,15 @@ type Resolution = Readonly<{
   >
 }>
 
-export class ResolveOrganizationalAuthorityCandidatesAdapter {
+/** 営業日の会社の状態から、条件に合う人と、変更不能な証拠を決める。 */
+export class ReadOrganizationalAuthorityCandidates {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  /** 営業日の会社の状態から、判断の候補と、変更不能な証拠を決める。 */
-  async resolveOrganizationalAuthorityCandidates(
-    input: ResolutionInput,
-  ): Promise<Resolution | CompanyOperationError> {
+  async execute(props: Props): Promise<Resolution | CompanyOperationError> {
     const asOf = new ResolveCompanyBusinessDateService().resolve({
-      now: input.resolvedAt,
+      now: props.resolvedAt,
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
 
@@ -74,9 +72,9 @@ export class ResolveOrganizationalAuthorityCandidatesAdapter {
 
     const candidates = new ResolveOrganizationalAuthorityService().resolve({
       day,
-      subjectEmployeeId: input.subjectEmployeeId,
-      criteria: input.criteria,
-      targetUnitCode: input.targetDepartmentCode ?? null,
+      subjectEmployeeId: props.subjectEmployeeId,
+      criteria: props.criteria,
+      targetUnitCode: props.targetDepartmentCode,
       activeAccountIds: new Set(
         accounts.filter((account) => account.status === "active").map((account) => account.id),
       ),

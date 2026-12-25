@@ -9,7 +9,7 @@ import { z } from "zod"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
-import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organizational-authority-candidates.adapter"
+import { ReadOrganizationalAuthorityCandidates } from "@open-base/core/company/organization/interface/queries/read-organizational-authority-candidates"
 import { createCompanyAssignmentResourceTestContext } from "@tests/company/company-assignment-resource.test-support"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
@@ -170,12 +170,11 @@ describe("公開Assignmentと業務の所属期間", () => {
         .map((resource) => z.string().parse(resource.readText("managerEmployeeId")))
         .sort(),
     ).toEqual([f.people[2]!.employeeId, f.people[3]!.employeeId].sort())
-    const resolution = await new ResolveOrganizationalAuthorityCandidatesAdapter(
-      f.context,
-    ).resolveOrganizationalAuthorityCandidates({
+    const resolution = await new ReadOrganizationalAuthorityCandidates(f.context).execute({
       subjectEmployeeId: f.people[0]!.employeeId,
       criteria: [{ kind: "direct_manager" }],
       resolvedAt: "2030-07-01T00:00:00Z",
+      targetDepartmentCode: null,
     })
     if (resolution instanceof Error) {
       throw resolution
@@ -863,12 +862,11 @@ describe("公開Assignmentと業務の所属期間", () => {
         .map((resource) => resource.readText("managerEmployeeId"))
         .sort((left, right) => (left ?? "").localeCompare(right ?? "")),
     ).toEqual([manager.employeeId, additional.employeeId].sort())
-    const resolution = await new ResolveOrganizationalAuthorityCandidatesAdapter(
-      f.context,
-    ).resolveOrganizationalAuthorityCandidates({
+    const resolution = await new ReadOrganizationalAuthorityCandidates(f.context).execute({
       subjectEmployeeId: f.people[0]!.employeeId,
       criteria: [{ kind: "direct_manager" }],
       resolvedAt: "2030-04-01T00:00:00Z",
+      targetDepartmentCode: null,
     })
     if (resolution instanceof Error) {
       throw resolution

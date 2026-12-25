@@ -1,8 +1,8 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { WorkflowApproverMatch } from "@open-base/core/company/organization/domain/values/company-procedure-approver.value"
-import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import type { WorkflowApproverMatch } from "@open-base/core/company/procedure/domain/values/company-procedure-approver.value"
+import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
 import type { ProcedureAuthorityCriterion } from "@open-base/core/company/organization/domain/values/procedure-authority-criterion.value"
-import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organizational-authority-candidates.adapter"
+import { ReadOrganizationalAuthorityCandidates } from "@open-base/core/company/organization/interface/queries/read-organizational-authority-candidates"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
 function toCompanyCriterion(
@@ -38,13 +38,11 @@ export class ResolveCompanyProcedureApproverMatchesAdapter {
   async resolveWorkflowApproverMatches(
     input: ResolutionInput,
   ): Promise<ReadonlyArray<WorkflowApproverMatch> | Error> {
-    const resolution = await new ResolveOrganizationalAuthorityCandidatesAdapter(
-      this.c,
-    ).resolveOrganizationalAuthorityCandidates({
+    const resolution = await new ReadOrganizationalAuthorityCandidates(this.c).execute({
       subjectEmployeeId: input.applicantEmployeeId,
       criteria: input.selectors.map(toCompanyCriterion),
       resolvedAt: input.resolvedAt,
-      targetDepartmentCode: input.targetDepartmentCode,
+      targetDepartmentCode: input.targetDepartmentCode ?? null,
     })
 
     if (resolution instanceof Error) {

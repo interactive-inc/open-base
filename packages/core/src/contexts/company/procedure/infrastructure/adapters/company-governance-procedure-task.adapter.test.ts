@@ -1,6 +1,6 @@
 import { unitContext } from "@open-base/core/lib/database/context.test-support"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
-import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-procedure-task.adapter"
+import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/company-governance-procedure-task.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type { CompanyGovernanceAuthorityResolution } from "@open-base/core/company/organization/domain/values/company-governance-authority-resolution.value"

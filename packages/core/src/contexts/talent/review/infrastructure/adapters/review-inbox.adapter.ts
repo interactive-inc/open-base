@@ -5,7 +5,7 @@ import { ReviewPhaseValue } from "@open-base/core/talent/review/domain/values/re
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/system-proposal-view.value"
-import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
+import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/procedure/interface/queries/authorize-company-procedure-decision"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
 

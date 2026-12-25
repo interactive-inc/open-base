@@ -1,14 +1,14 @@
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
 import { FindPersonnelActionRequest } from "@open-base/core/company/personnel/interface/queries/find-personnel-action-request"
-import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
+import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/procedure/interface/queries/revalidate-company-procedure-authority"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { RequireActiveAccount } from "@open-base/core/system/identity/interface/queries/require-active-account"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
-import { IsExcludedDecisionParticipantService } from "@open-base/core/company/organization/domain/services/is-excluded-decision-participant.service"
+import { IsExcludedDecisionParticipantService } from "@open-base/core/company/procedure/domain/services/is-excluded-decision-participant.service"
 import { completeCompanyApprovedPersonnelActionRequest } from "@/api/http/company/complete-company-approved-personnel-action-request"
 import {
   CompanyOperationError,

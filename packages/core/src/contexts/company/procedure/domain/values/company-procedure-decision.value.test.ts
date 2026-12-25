@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 
 const employee = { type: "employee", employee_code: "REVIEWER" }
 const role = { type: "role", role_key: "reviewer" }

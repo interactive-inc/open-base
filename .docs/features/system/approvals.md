@@ -8,7 +8,7 @@ aliases:
   - 判断
   - 委任
 layer: system
-context: system/workflow
+context: system/workflow, company/procedure
 status: 実装済
 decision: 決定
 risk: 高
@@ -81,4 +81,4 @@ reviewed: 2026-12-19
 
 ## 対象外
 
-- 判断者の会社上の資格の判定。[[organization|組織と判断資格]]が持つ。
+- 上長、責任者、役職のような会社上の資格を誰が持つかの判定。[[organization|組織と判断資格]]が持ち、この機能はその答えから段階の承認者を決める。

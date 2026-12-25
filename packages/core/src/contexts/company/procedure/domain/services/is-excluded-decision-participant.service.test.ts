@@ -1,5 +1,5 @@
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
-import { IsExcludedDecisionParticipantService } from "@open-base/core/company/organization/domain/services/is-excluded-decision-participant.service"
+import { IsExcludedDecisionParticipantService } from "@open-base/core/company/procedure/domain/services/is-excluded-decision-participant.service"
 import { describe, expect, test } from "vitest"
 
 const requester = WorkforceIdValue.restore("employee", "00000000-0000-4000-8000-000000000001")

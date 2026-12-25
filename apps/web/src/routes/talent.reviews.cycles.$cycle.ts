@@ -8,7 +8,7 @@ import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastruct
 import { reviewCycleResponse } from "@/api/http/talent/review-cycle-response"
 import { requireReviewAccess } from "@/api/http/talent/require-review-access"
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { z } from "zod"
 
 const cycleParams = z.strictObject({ cycle: z.uuid().lowercase() })

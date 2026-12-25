@@ -1,6 +1,6 @@
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import { UndecidableWorkflowStepError } from "@open-base/core/company/organization/domain/errors"
+import { UndecidableWorkflowStepError } from "@open-base/core/company/procedure/domain/errors"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { z } from "zod"
 

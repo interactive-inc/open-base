@@ -25,10 +25,10 @@ import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructur
 import { ReadSystemProcedure } from "@open-base/core/system/workflow/interface/queries/read-system-procedure"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { BuildProcedurePublication } from "@open-base/core/system/workflow/interface/operations/build-procedure-publication"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
-import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
+import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/procedure/interface/queries/authorize-company-procedure-decision"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 
 type ReviewDecisionTarget = {

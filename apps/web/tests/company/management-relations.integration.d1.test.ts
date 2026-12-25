@@ -10,11 +10,11 @@ import { hc } from "hono/client"
 import { z } from "zod"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { ResolveOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organization-authority.adapter"
-import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-organizational-authority-candidates.adapter"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
-import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
-import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/queries/revalidate-company-procedure-authority"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { ReadOrganizationalAuthorityCandidates } from "@open-base/core/company/organization/interface/queries/read-organizational-authority-candidates"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
+import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
+import { RevalidateCompanyProcedureAuthority } from "@open-base/core/company/procedure/interface/queries/revalidate-company-procedure-authority"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { CompanyHTTPException } from "@/api/http/company/errors"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
@@ -148,12 +148,11 @@ async function fixture() {
     var: { ...base.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
   }
   const candidates = (date: string) =>
-    new ResolveOrganizationalAuthorityCandidatesAdapter(
-      context,
-    ).resolveOrganizationalAuthorityCandidates({
+    new ReadOrganizationalAuthorityCandidates(context).execute({
       subjectEmployeeId: base.people[0]!.employeeId,
       criteria: [{ kind: "direct_manager" }],
       resolvedAt: `${date}T00:00:00Z`,
+      targetDepartmentCode: null,
     })
 
   return {
@@ -319,12 +318,11 @@ describe("Company reporting graph through organization changes", () => {
         param: { employeeCode: "MANAGER-FUTURE" },
       })
       expect(Number(byCode.status)).toBe(expectedCode === null ? 404 : 200)
-      const resolved = await new ResolveOrganizationalAuthorityCandidatesAdapter(
-        f.context,
-      ).resolveOrganizationalAuthorityCandidates({
+      const resolved = await new ReadOrganizationalAuthorityCandidates(f.context).execute({
         subjectEmployeeId: f.people[0]!.employeeId,
         criteria: [{ kind: "employee", employeeCode: "MANAGER-FUTURE" }],
         resolvedAt: `${date}T00:00:00Z`,
+        targetDepartmentCode: null,
       })
       if (expectedCode === null) {
         expect(resolved).toMatchObject({

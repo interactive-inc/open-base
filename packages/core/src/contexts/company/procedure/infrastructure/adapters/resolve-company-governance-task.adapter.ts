@@ -1,17 +1,13 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { CompanyDecisionParticipantsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-participants.adapter"
-import { CompanyDecisionHumanAccountsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-decision-human-accounts.adapter"
 import type { CompanyGovernanceScope } from "@open-base/core/company/organization/domain/values/company-governance-scope.value"
-import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
+import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
-import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
-import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-procedure-task.adapter"
+import { ReadCompanyGovernanceAuthority } from "@open-base/core/company/organization/interface/queries/read-company-governance-authority"
+import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/company-governance-procedure-task.adapter"
 import type { ResolvedDecisionTask } from "@open-base/core/system/workflow/domain/values/resolved-decision-task.value"
 
 type Input = Readonly<{
@@ -67,36 +63,22 @@ export class ResolveCompanyGovernanceTaskAdapter {
       return before
     }
 
-    const resolved = await new CompanyGovernanceAuthorityResolutionAdapter(this.c).resolve(
-      {
-        repository: new ReadCompanyResources(this.c),
-        readActiveAccountIds: (accountIds) =>
-          new CompanyDecisionHumanAccountsAdapter(this.c).findMany(accountIds, input.resolvedAt),
-      },
-      {
-        organizationId: authority.organization_id,
-        asOf: CalendarDateValue.restore(asOf),
-        subjectEmployeeId: input.subjectEmployeeId,
-        criteria: [{ responsibilityCode: authority.responsibility_code, scope }],
-      },
-    )
+    const resolution = await new ReadCompanyGovernanceAuthority(this.c).execute({
+      organizationId: authority.organization_id,
+      asOf: CalendarDateValue.restore(asOf),
+      subjectEmployeeId: input.subjectEmployeeId,
+      excludedEmployeeIds: input.excludedEmployeeIds,
+      criteria: [{ responsibilityCode: authority.responsibility_code, scope }],
+      resolvedAt: input.resolvedAt,
+    })
 
-    if (resolved.kind === "invalid") {
-      return resolved.error
+    if (resolution instanceof Error) {
+      return resolution
     }
-
-    if (resolved.kind === "unavailable") {
-      return new Error("Company governance authority is unavailable", { cause: resolved.cause })
-    }
-
-    const candidates = resolved.resolution.candidates.filter(
-      (candidate) =>
-        !input.excludedEmployeeIds.has(WorkforceIdValue.restore("employee", candidate.employeeId)),
-    )
 
     const after = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       employeeCodes: [],
-      accountIds: candidates.map(
+      accountIds: resolution.candidates.map(
         (candidate) => new AccountIdValue({ value: candidate.accountId }).value,
       ),
     })
@@ -105,18 +87,8 @@ export class ResolveCompanyGovernanceTaskAdapter {
       return after
     }
 
-    const participants = await new CompanyDecisionParticipantsAdapter(this.c).validate({
-      candidates,
-      asOf: CalendarDateValue.restore(asOf),
-      resolvedAt: input.resolvedAt,
-    })
-
-    if (participants instanceof Error) {
-      return participants
-    }
-
     const task = await new CompanyGovernanceProcedureTaskAdapter(this.c).prepare({
-      resolution: { ...resolved.resolution, candidates },
+      resolution,
       criterionIndex: 0,
       taskKey: input.step.key,
       openedAt: input.openedAt,

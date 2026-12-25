@@ -3,7 +3,7 @@ import { publishSystemProcedure } from "@/api/http/application-templates/publish
 import { ReadSystemProcedureNumber } from "@open-base/core/system/workflow/interface/queries/read-system-procedure-number"
 import { ReadSystemProcedures } from "@open-base/core/system/workflow/interface/queries/read-system-procedures"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/errors"
 import { toHttpException } from "@/lib/to-http-exception"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"

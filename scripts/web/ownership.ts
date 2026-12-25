@@ -70,10 +70,8 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "reporting-lines",
     "unit-roles",
     "units",
-    "application-requests",
-    "application-templates",
-    "approval-delegations",
   ],
+  "company/procedure": ["application-requests", "application-templates", "approval-delegations"],
   "company/personnel": [
     "employee-lifecycle",
     "employee-registrations",

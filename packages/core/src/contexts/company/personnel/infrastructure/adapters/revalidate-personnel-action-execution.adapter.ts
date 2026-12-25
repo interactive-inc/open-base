@@ -1,5 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { RevalidateCompanyProcedureExecution } from "@open-base/core/company/organization/interface/operations/revalidate-company-procedure-execution"
+import { RevalidateCompanyProcedureExecution } from "@open-base/core/company/procedure/interface/operations/revalidate-company-procedure-execution"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"

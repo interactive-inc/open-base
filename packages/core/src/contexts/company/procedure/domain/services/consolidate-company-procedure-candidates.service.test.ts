@@ -1,7 +1,7 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { expect, test } from "vitest"
-import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/organization/domain/services/consolidate-company-procedure-candidates.service"
-import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/organization/domain/values/workflow-step-candidate-snapshot.value"
+import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/procedure/domain/services/consolidate-company-procedure-candidates.service"
+import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/procedure/domain/values/workflow-step-candidate-snapshot.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 
 const primary: WorkflowStepCandidateSnapshot = {

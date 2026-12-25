@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest"
 import { z } from "zod"
-import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/procedure/interface/queries/resolve-company-procedure-task"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { captureMethod } from "@tests/capture-method"
 import { decideSystemApplication } from "@/api/http/application-requests/decide-system-application"

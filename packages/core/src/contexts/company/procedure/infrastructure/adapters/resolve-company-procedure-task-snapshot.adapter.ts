@@ -1,11 +1,11 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/organization/domain/services/consolidate-company-procedure-candidates.service"
-import type { CompanyProcedureStep } from "@open-base/core/company/organization/domain/values/company-procedure-step.value"
-import type { WorkflowApproverMatch } from "@open-base/core/company/organization/domain/values/company-procedure-approver.value"
-import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/organization/domain/values/workflow-step-candidate-snapshot.value"
-import { CompanyProcedureDueAtService } from "@open-base/core/company/organization/domain/services/company-procedure-due-at.service"
-import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
-import { UnresolvableWorkflowStepError } from "@open-base/core/company/organization/domain/errors"
+import { ConsolidateCompanyProcedureCandidatesService } from "@open-base/core/company/procedure/domain/services/consolidate-company-procedure-candidates.service"
+import type { CompanyProcedureStep } from "@open-base/core/company/procedure/domain/values/company-procedure-step.value"
+import type { WorkflowApproverMatch } from "@open-base/core/company/procedure/domain/values/company-procedure-approver.value"
+import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/procedure/domain/values/workflow-step-candidate-snapshot.value"
+import { CompanyProcedureDueAtService } from "@open-base/core/company/procedure/domain/services/company-procedure-due-at.service"
+import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-procedure-approver-matches.adapter"
+import { UnresolvableWorkflowStepError } from "@open-base/core/company/procedure/domain/errors"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 
 function requiredApprovalsForStep(step: CompanyProcedureStep, candidateCount: number): number {

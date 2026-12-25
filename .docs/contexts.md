@@ -51,7 +51,7 @@
 ### 基盤
 
 - system。identity、authorization、workflow、audit、attachment、notification、delivery、integration、record。誰がどの資格で操作し、何を判断し、どんな証跡を残したか。
-- company。organization、employment、workforce、personnel、profile、calendar、audit、revision、kernel。自社の人、雇用、所属、発令、判断資格、会社が休む日。revisionは会社の資源の版、履歴、変更の記録を持ち、kernelは会社の全contextで共有する識別子、日付、組織の識別、エラーを持つ。会社の監査は主体に従業員の情報を関連付ける。
+- company。organization、procedure、employment、workforce、personnel、profile、calendar、audit、revision、kernel。自社の人、雇用、所属、発令、判断資格、会社が休む日。organizationは会社上の資格を誰が持つかに答え、procedureは手続きの段階ごとの承認者の決め方を持つ。revisionは会社の資源の版、履歴、変更の記録を持ち、kernelは会社の全contextで共有する識別子、日付、組織の識別、エラーを持つ。会社の監査は主体に従業員の情報を関連付ける。
 
 ### 人と時間
 

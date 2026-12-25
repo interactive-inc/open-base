@@ -10,6 +10,9 @@
   - 承認の後の操作の無い手続きは、条件の項目が様式に無ければ、承認の流れも様式も公開できない（422の `workflow_condition_field_unknown`）。
   - 更新の前に、公開済みの手続きの条件が読む項目を確かめる。省ける項目を読む条件は、`all` で `exists` の条件と並べ直す。条件の項目が無いまま判断を待っている申請は、承認できない。却下か取り下げの後に、出し直す。
 - 承認の候補が100人を超える段階のある申請と、その前の段階を閉じる承認を、500ではなく422の `workflow_unresolvable` で断る。
+- 互換性のない変更。Coreの、手続きの承認者を決めるコードを `company/organization` から `company/procedure` に移した。動きは変わらず、migrationも無い。importしている利用側は、次のように直す。
+  - `ResolveCompanyProcedureTask`、`RevalidateCompanyProcedureAuthority`、`AuthorizeCompanyProcedureDecision`、`RevalidateCompanyProcedureExecution`、`CompanyProcedureDecisionValue` と、`UnresolvableWorkflowStepError`、`UndecidableWorkflowStepError` の置き場所の `company/organization` を `company/procedure` に替える。
+  - 会社上の資格を誰が持つかは `company/organization` に残り、公開の照会の `ReadOrganizationalAuthorityCandidates` と `ReadCompanyGovernanceAuthority` で読む。
 - 互換性のない変更。商談や取引先などの記録に、提案書のようなファイルを付けられるようにした（`.docs/features/knowledge/files.md`、`.docs/decisions/043-open-files-through-the-records-they-are-on.md`。危険度は中、`ENABLED_OPT_IN_APPS` に `file` を足して使う）。一つのファイルを版で持ち、差し替えても前の版を取り出せる。更新の前に、名前が `record_files` で終わるmigrationを当てる。表を足すだけで、これまでの行は変わらず、前の版もそのまま動く。当てないと、ファイルを使わない配備でも、下に挙げる記録を消す操作が失敗する。
   - 付けられるのは、活動、組織、人物、リード、商談、見積、契約、購買、案件、キャンペーン、備品と施設、取引前の確認。一つのファイルをいくつもの記録に付けられ、最後の一つは外せない（409の `file_last_link`）。
   - APIは `GET`・`POST /api/knowledge/files`、`DELETE /api/knowledge/files/:file`、`PUT`・`DELETE /api/knowledge/files/:file/links/:type/:record`、`GET /api/knowledge/files/:file/revisions/:revision/attachments/:attachmentId`。MCPは `file_records`、`file_save`、`file_link`、`file_unlink`、`file_delete`。本体のURLは `record_attachment_url` に `file` を渡して得る。

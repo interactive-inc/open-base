@@ -2,8 +2,8 @@ import { storeLedgerVersions } from "@tests/company/store-ledger-versions.test-s
 import { describe, expect, test } from "vitest"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
-import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/resolve-company-governance-task.adapter"
-import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-governance-task.adapter"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 
 describe("公開Companyから業務Taskへの接続", () => {

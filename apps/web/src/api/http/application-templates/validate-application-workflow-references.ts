@@ -1,4 +1,4 @@
-import type { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import type { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { UnprocessableEntityError } from "@/lib/errors"
 import type { Context } from "@open-base/core/lib/database/execution-context"
