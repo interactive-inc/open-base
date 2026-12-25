@@ -305,7 +305,7 @@ async function revise(f: Awaited<ReturnType<typeof open>>, id: string, keys: str
   return roles.update(f.admin.accountId, role, revised, [])
 }
 
-test("グループに付いたロールへ配る力を足すことと、消すことは断り、外した後なら変えられる", async () => {
+test("グループに付いたロールへ配る力を足すことは断り、外した後なら足せる", async () => {
   const f = await open()
   const reader = await f.role(["report:read"])
   const team = await f.team(f.member)
@@ -323,16 +323,36 @@ test("グループに付いたロールへ配る力を足すことと、消す�
     status: 409,
     body: { error: "a role given to a group cannot grant roles to others" },
   })
-  expect(await admin(`system/roles/${reader}`, undefined, { method: "DELETE" })).toMatchObject({
-    status: 409,
-    body: { error: "role is in use" },
-  })
   expect((await admin(`system/roles/${reader}`)).body.permission_keys).toEqual([
     "report:read",
     "report:write",
   ])
   expect((await f.remove(team, reader)).status).toBe(204)
   expect((await patch(["iam:write", "report:read"])).status).toBe(200)
+})
+
+test("一度でも付けたロールは、外した後も消せず、付けたことの無いロールは消せる", async () => {
+  const f = await open()
+  const team = await f.team(f.member)
+  const erase = (id: string) => f.as(f.admin)(`system/roles/${id}`, undefined, { method: "DELETE" })
+  const inUse = { status: 409, body: { code: "role_in_use" } }
+
+  const given = await f.role(["report:read"])
+  expect((await f.put(team, given)).status).toBe(200)
+  expect(await erase(given)).toMatchObject(inUse)
+  expect((await f.remove(team, given)).status).toBe(204)
+  expect(await erase(given)).toMatchObject(inUse)
+
+  const own = await f.role(["report:read"])
+  await f.api.db
+    .prepare(
+      "INSERT INTO system_role_bindings(id,account_id,role_id,created_at,revoked_at) VALUES(?,?,?,0,0)",
+    )
+    .bind(crypto.randomUUID(), f.member.accountId, own)
+    .run()
+  expect(await erase(own)).toMatchObject(inUse)
+
+  expect((await erase(await f.role(["report:read"]))).status).toBe(204)
 })
 
 test("付けるのと強くするのが同時に届いても、強いロールはグループに付かない", async () => {

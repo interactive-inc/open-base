@@ -93,7 +93,7 @@ export function registerIamTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "roles_delete",
-    description: `Delete a custom System Role without active bindings. Requires iam:write. ${intentNote} ${stepUpNote}`,
+    description: `Delete a custom System Role that has never been given to an account, department, or team. Requires iam:write. ${intentNote} ${stepUpNote}`,
     annotations: toolAnnotations.destructive,
     input: { role_id: roleId, step_up_token: stepUpToken },
     request: ({ role_id, step_up_token }) => ({

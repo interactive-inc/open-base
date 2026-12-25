@@ -191,7 +191,7 @@ export const PATCH = systemFactory.createHandlers(
   },
 )
 
-// @authorization permission iam:write - active bindingを持つRoleとmanaged Roleは削除しない
+// @authorization permission iam:write - 一度でも付けたRoleとmanaged Roleは削除しない
 export const DELETE = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   requireSystemStepUp,

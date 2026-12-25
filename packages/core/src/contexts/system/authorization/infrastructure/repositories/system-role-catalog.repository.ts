@@ -239,11 +239,9 @@ export class SystemRoleCatalogRepository {
         toD1Statement(
           this.c.env.DB,
           sql`SELECT CASE WHEN EXISTS (
-             SELECT 1 FROM system_role_bindings
-             WHERE role_id = ${role.id} AND revoked_at IS NULL
+             SELECT 1 FROM system_role_bindings WHERE role_id = ${role.id}
            ) OR EXISTS (
-             SELECT 1 FROM system_group_role_bindings
-             WHERE role_id = ${role.id} AND revoked_at IS NULL
+             SELECT 1 FROM system_group_role_bindings WHERE role_id = ${role.id}
            ) THEN json_extract('', '$') ELSE 1 END AS ok`,
         ),
         toD1Statement(
