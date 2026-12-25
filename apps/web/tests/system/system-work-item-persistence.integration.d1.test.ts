@@ -225,14 +225,9 @@ test("証拠のclaimと添付linkが成果と同時に保存され、部分成�
   expect(await accepted.repository.append(accepted.next, f.entity)).toBeUndefined()
   await f.db
     .prepare(`INSERT INTO system_attachments (id,owner_account_id,object_key,status,content_type,byte_size,file_name,plaintext_sha256,
-    wrapped_dek,wrapped_dek_iv,content_iv,kek_version,created_at)
-    VALUES ('5d0c3a52-6a1e-4f0b-8a37-2f9f6f1b7c01','caf47224-b967-45fd-85b2-8d67e7bdd8c9','att/evidence','pending','text/plain',5,'evidence.txt',?1,'wrapped','iv','iv',1,100)`)
+    wrapped_dek,wrapped_dek_iv,content_iv,kek_version,created_at,scan_state,scanned_at)
+    VALUES ('5d0c3a52-6a1e-4f0b-8a37-2f9f6f1b7c01','caf47224-b967-45fd-85b2-8d67e7bdd8c9','att/evidence','pending','text/plain',5,'evidence.txt',?1,'wrapped','iv','iv',1,100,'clean',100)`)
     .bind("b".repeat(64))
-    .run()
-  await f.db
-    .prepare(
-      "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = '5d0c3a52-6a1e-4f0b-8a37-2f9f6f1b7c01'",
-    )
     .run()
   const submitted = await f.transition(
     accepted.next,

@@ -1,19 +1,19 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
-import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
+import { storeTestAttachment } from "@tests/system/store-test-attachment.test-support"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { handleApiError } from "@/api/error-response/handle-api-error"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { POST } from "@/routes/system.attachments.purge-unlinked"
 import { runScheduledAttachmentPurge } from "@/api/scheduled/run-attachment-purge"
+import { loseResponses } from "@tests/system/lose-responses.test-support"
 import { AttachmentPurgeError } from "@open-base/core/system/attachment/application/errors"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 
 class PurgeTestBucket extends SystemAttachmentTestBucket {
@@ -42,7 +42,7 @@ type Fixture = Readonly<{
   request: (path: string, init?: RequestInit) => Promise<Response>
   bucket: PurgeTestBucket
   db: D1Database
-  attachments: AttachmentAdapter
+  attachments: AttachmentRepository
   tokenOf: (accountId: string) => Promise<string>
   storePending: () => Promise<string>
   link: (id: string) => Promise<void>
@@ -107,7 +107,7 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
   return {
     bucket,
     db,
-    attachments: new AttachmentAdapter(createContext(db)),
+    attachments: new AttachmentRepository(createContext(db)),
     request: async (path, init) =>
       app.request(path, init, {
         DB: db,
@@ -144,9 +144,7 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
       await db.batch([...prepared.guards, ...prepared.effects])
     },
     storePending: async () => {
-      const stored = await new StoreAttachment(createContext(db), {
-        writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
-      }).execute({
+      const stored = await storeTestAttachment(createContext(db), {
         storage: {
           env: {
             ATTACHMENTS: bucket as unknown as R2Bucket,
@@ -218,9 +216,9 @@ describe("POST /system/attachments/purge-unlinked", () => {
   test("候補走査後に紐付いた添付の本体は削除しない", async () => {
     const fixture = await createFixture()
     const id = await fixture.storePending()
-    const original = fixture.attachments.listStaleUnlinked.bind(fixture.attachments)
+    const original = fixture.attachments.findStaleUnlinked.bind(fixture.attachments)
     const scan = vi
-      .spyOn(AttachmentAdapter.prototype, "listStaleUnlinked")
+      .spyOn(AttachmentRepository.prototype, "findStaleUnlinked")
       .mockImplementation(async (threshold, limit, now) => {
         const rows = await original(threshold, limit, now)
         await fixture.link(id)
@@ -356,10 +354,11 @@ describe("POST /system/attachments/purge-unlinked", () => {
       .prepare(
         `WITH RECURSIVE copies(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM copies WHERE n < 99)
          INSERT INTO system_attachments
+           (id, owner_account_id, object_key, status, content_type, byte_size, file_name, plaintext_sha256,
+            wrapped_dek, wrapped_dek_iv, content_iv, kek_version, created_at)
          SELECT printf('00000000-0000-4000-8000-%012d', n), owner_account_id,
            printf('att/00000000-0000-4000-8000-%012d', n), status, content_type, byte_size,
-           file_name, plaintext_sha256, wrapped_dek, wrapped_dek_iv, content_iv, kek_version,
-           created_at, linked_at, erased_at
+           file_name, plaintext_sha256, wrapped_dek, wrapped_dek_iv, content_iv, kek_version, created_at
          FROM system_attachments, copies WHERE id = ?1`,
       )
       .bind(stuck)
@@ -438,35 +437,56 @@ describe("POST /system/attachments/purge-unlinked", () => {
     expect(fixture.bucket.size()).toBe(2)
   })
 
-  test("二つの掃除が同じ本体を選んでも回収数を二重に数えない", async () => {
+  test("二つの掃除が同じ添付を選んでも、先に消し始めた方だけが消して数える", async () => {
     const fixture = await createFixture()
     const id = await fixture.storePending()
     const headers = {
       authorization: `Bearer ${await fixture.tokenOf("3bca86aa-5332-4a10-bacb-a2b82d961613")}`,
     }
-    let waiting = 0
+    const purge = () =>
+      fixture.request("/system/attachments/purge-unlinked", { method: "POST", headers })
+    const original = fixture.attachments.findStaleUnlinked.bind(fixture.attachments)
+    let selected = 0
     let release: () => void = () => {}
-    const bothDeleting = new Promise<void>((resolve) => {
+    const bothSelected = new Promise<void>((resolve) => {
       release = resolve
     })
-    fixture.bucket.beforeDelete = async () => {
-      waiting += 1
-      if (waiting === 2) {
-        release()
-      }
-      await bothDeleting
+    const scan = vi
+      .spyOn(AttachmentRepository.prototype, "findStaleUnlinked")
+      .mockImplementation(async (threshold, limit, now) => {
+        const rows = await original(threshold, limit, now)
+        selected += 1
+        if (selected === 2) {
+          release()
+        }
+        await bothSelected
+        return rows
+      })
+    try {
+      const responses = await Promise.all([purge(), purge()])
+      expect(responses.map((response) => response.status)).toEqual([200, 200])
+      const bodies = await Promise.all(responses.map(responseJson))
+      expect(bodies).toContainEqual({ purged_count: 1 })
+      expect(bodies).toContainEqual({ purged_count: 0 })
+      expect(await fixture.attachments.findById(id)).toBeNull()
+      expect(fixture.bucket.size()).toBe(0)
+    } finally {
+      scan.mockRestore()
     }
-    const responses = await Promise.all([
-      fixture.request("/system/attachments/purge-unlinked", { method: "POST", headers }),
-      fixture.request("/system/attachments/purge-unlinked", { method: "POST", headers }),
-    ])
-    expect(responses.map((response) => response.status)).toEqual([200, 200])
-    const bodies = await Promise.all(responses.map(responseJson))
-    expect(bodies).toContainEqual({ purged_count: 1 })
-    expect(bodies).toContainEqual({ purged_count: 0 })
-    expect(waiting).toBe(2)
+  })
+
+  test("行の削除の応答が途切れても、行が消えていれば消した添付に数える", async () => {
+    const fixture = await createFixture()
+    const id = await fixture.storePending()
+    const attachment = await fixture.attachments.findById(id)
+    if (attachment === null || attachment instanceof Error) {
+      throw new Error("attachment row missing")
+    }
+    const erased = await fixture.attachments.save(attachment, attachment.erase(purgeAt))
+    expect(erased).toMatchObject({ status: "erased" })
+    const lost = new AttachmentRepository(createContext(loseResponses(fixture.db)))
+    expect(await lost.delete(id)).toBe(true)
     expect(await fixture.attachments.findById(id)).toBeNull()
-    expect(fixture.bucket.size()).toBe(0)
   })
 
   test("保管先が未設定なら鍵を破棄しない", async () => {

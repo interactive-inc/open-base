@@ -1,5 +1,8 @@
 /** /attachments */
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
+import { AttachmentInspectionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-inspection.adapter"
+import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
@@ -7,7 +10,9 @@ import {
   SystemAttachmentInternalError,
   SystemAttachmentUnavailableError,
   SystemAttachmentValidationError,
+  SystemInvalidSessionError,
 } from "@/api/http/system/errors"
+import { requireAttachmentOwnerAccess } from "@/api/http/system/require-attachment-owner-access"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { systemFactory } from "@/api/http/system/system-factory"
 
@@ -20,9 +25,12 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
     throw new SystemAttachmentFileRequiredError()
   }
 
-  const writer = new StoreEncryptedAttachmentAdapter(context)
-  const storeAttachment = new StoreAttachment(context, {
-    writer,
+  const access = await requireAttachmentOwnerAccess(context)
+  const attachments = new AttachmentRepository(access)
+  const storeAttachment = new StoreAttachment(access, {
+    attachments,
+    objects: new AttachmentObjectAdapter(access),
+    inspection: new AttachmentInspectionAdapter(access),
   })
   const stored = await storeAttachment.execute({
     storage: {
@@ -35,6 +43,10 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
     content: new Uint8Array(await form.file.arrayBuffer()),
     now: context.var.now(),
   })
+
+  if (new AuthorizationRecheckFailureValue({ cause: stored }).rejects("read")) {
+    throw new SystemInvalidSessionError()
+  }
 
   if (stored instanceof SystemAttachmentError) {
     if (stored.kind === "unavailable") {
@@ -77,7 +89,7 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
       byte_size: stored.byteSize,
       sha256: stored.plaintextSha256,
       status: "pending",
-      scan_status: stored.scan,
+      scan_status: stored.scanState,
       created_at: stored.createdAt.toISOString(),
     },
     201,

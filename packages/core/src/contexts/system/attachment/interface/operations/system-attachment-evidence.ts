@@ -1,4 +1,5 @@
-import { SystemAttachmentEvidenceRepository } from "@open-base/core/system/attachment/infrastructure/repositories/system-attachment-evidence.repository"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { AttachmentScanStateValue } from "@open-base/core/system/attachment/domain/values/attachment-scan-state.value"
@@ -42,7 +43,7 @@ export class SystemAttachmentEvidence {
       }>
     | SystemAttachmentError
   > {
-    const repository = new SystemAttachmentEvidenceRepository(this.c)
+    const repository = new AttachmentRepository(this.c)
     const ids = z.array(z.string().min(1).max(64)).max(10).safeParse(input.attachmentIds)
 
     if (
@@ -62,112 +63,89 @@ export class SystemAttachmentEvidence {
     const guards: D1PreparedStatement[] = []
     const effects: D1PreparedStatement[] = []
 
-    try {
-      for (const id of [...ids.data].sort()) {
-        const row = await repository.find(id)
+    for (const id of [...ids.data].sort()) {
+      const attachment = await repository.findById(id)
 
-        if (row === null) {
-          return new SystemAttachmentError(
-            "not_found",
-            "attachment_not_found",
-            "添付が見つかりません",
-          )
-        }
-
-        if (!row.success) {
-          return new SystemAttachmentError(
-            "validation",
-            "attachment_unavailable",
-            "添付を確認できません",
-          )
-        }
-
-        const attachment = row.data
-        const status = input.linkedAttachmentIds.has(id) ? "linked" : "pending"
-
-        if (attachment.ownerAccountId !== input.ownerAccountId) {
-          return new SystemAttachmentError(
-            "validation",
-            "attachment_not_owned",
-            "他人の添付は紐付けできません",
-          )
-        }
-
-        if (
-          attachment.status !== status ||
-          attachment.createdAt > input.at.getTime() ||
-          (attachment.linkedAt !== null && attachment.linkedAt > input.at.getTime())
-        ) {
-          return new SystemAttachmentError(
-            "validation",
-            "attachment_changed",
-            "添付の状態を確認できません",
-          )
-        }
-
-        if (attachment.scan === null || !AttachmentScanStateValue.isValid(attachment.scan)) {
-          return new SystemAttachmentError(
-            "validation",
-            "attachment_scan_pending",
-            "添付の内容の検査が終わっていません",
-          )
-        }
-
-        if (!new AttachmentScanStateValue({ value: attachment.scan }).isAccepted) {
-          return new SystemAttachmentError(
-            "validation",
-            `attachment_scan_${attachment.scan}`,
-            attachment.scan === "infected"
-              ? "添付の内容の検査で有害と判定されました"
-              : attachment.scan === "failed"
-                ? "添付の内容を検査できませんでした"
-                : "添付の内容の検査が終わっていません",
-          )
-        }
-
-        scans.push({ id, state: attachment.scan })
-
-        const snapshot = evidenceSchema.parse({
-          id,
-          sha256: attachment.sha256,
-          fileName: attachment.fileName,
-          contentType: attachment.contentType,
-          byteSize: attachment.byteSize,
-        })
-
-        evidence.push(snapshot)
-        guards.push(repository.guard(attachment))
-
-        if (status === "pending") {
-          effects.push(...repository.link(id, input.at))
-        }
+      if (attachment instanceof Error) {
+        return attachment
       }
 
-      if (input.expected !== undefined) {
-        const expected = z.array(evidenceSchema).max(10).safeParse(input.expected)
-
-        if (
-          !expected.success ||
-          JSON.stringify(
-            [...expected.data].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
-          ) !== JSON.stringify(evidence)
-        ) {
-          return new SystemAttachmentError(
-            "validation",
-            "attachment_evidence_changed",
-            "確認した添付内容が変わっています",
-          )
-        }
+      if (attachment === null) {
+        return new SystemAttachmentError(
+          "not_found",
+          "attachment_not_found",
+          "添付が見つかりません",
+        )
       }
 
-      return { evidence, scans, guards, effects }
-    } catch (cause) {
-      return new SystemAttachmentError(
-        "unexpected",
-        "attachment_evidence_unavailable",
-        "添付の状態を取得できません",
-        { cause },
-      )
+      const status = input.linkedAttachmentIds.has(id) ? "linked" : "pending"
+
+      if (attachment.ownerAccountId !== input.ownerAccountId) {
+        return new SystemAttachmentError(
+          "validation",
+          "attachment_not_owned",
+          "他人の添付は紐付けできません",
+        )
+      }
+
+      if (
+        attachment.status !== status ||
+        attachment.createdAt > input.at ||
+        (attachment.linkedAt !== null && attachment.linkedAt > input.at)
+      ) {
+        return new SystemAttachmentError(
+          "validation",
+          "attachment_changed",
+          "添付の状態を確認できません",
+        )
+      }
+
+      if (!new AttachmentScanStateValue({ value: attachment.scanState }).isAccepted) {
+        return new SystemAttachmentError(
+          "validation",
+          `attachment_scan_${attachment.scanState}`,
+          attachment.scanState === "infected"
+            ? "添付の内容の検査で有害と判定されました"
+            : attachment.scanState === "failed"
+              ? "添付の内容を検査できませんでした"
+              : "添付の内容の検査が終わっていません",
+        )
+      }
+
+      scans.push({ id, state: attachment.scanState })
+
+      evidence.push({
+        id,
+        sha256: attachment.plaintextSha256,
+        fileName: attachment.fileName,
+        contentType: attachment.contentType,
+        byteSize: attachment.byteSize,
+      })
+
+      guards.push(batchGuard(this.c.env.DB, repository.currentCondition(attachment)))
+
+      if (status === "pending") {
+        effects.push(...repository.prepareSave(attachment, attachment.link(input.at)))
+      }
     }
+
+    if (input.expected !== undefined) {
+      const expected = z.array(evidenceSchema).max(10).safeParse(input.expected)
+
+      if (
+        !expected.success ||
+        JSON.stringify(
+          [...expected.data].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+        ) !== JSON.stringify(evidence)
+      ) {
+        return new SystemAttachmentError(
+          "validation",
+          "attachment_evidence_changed",
+          "確認した添付内容が変わっています",
+        )
+      }
+    }
+
+    return { evidence, scans, guards, effects }
   }
 }

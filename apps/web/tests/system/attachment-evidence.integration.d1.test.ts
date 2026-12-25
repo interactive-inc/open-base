@@ -1,7 +1,8 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 
 const FIRST_ID = "0b8a7a52-91f0-4c60-9d6e-000000000001"
@@ -11,36 +12,16 @@ const OWNER_ID = "0c8a7a52-91f0-4c60-9d6e-000000000001"
 async function fixture() {
   const database = await createLocalD1Database()
   const context = createContext(database)
-  const attachments = new AttachmentAdapter(context)
+  const attachments = new AttachmentRepository(context)
   const at = new Date("2026-01-01T00:00:00Z")
   for (const id of [FIRST_ID, SECOND_ID]) {
-    const reserved = await attachments.reserve({
+    await insertPendingAttachment(database, {
       id,
       ownerAccountId: OWNER_ID,
-      objectKey: `att/${id}`,
-      contentType: "application/pdf",
-      byteSize: 100,
       fileName: `${id}.pdf`,
       plaintextSha256: "a".repeat(64),
-      wrappedDek: "test-key",
-      wrappedDekIv: "test-key-iv",
-      contentIv: "test-content-iv",
-      kekVersion: 1,
-      createdAt: at,
+      at: at,
     })
-    if (reserved instanceof Error) {
-      throw reserved
-    }
-    const pending = await attachments.markPending(id)
-    if (pending instanceof Error) {
-      throw pending
-    }
-    await database
-      .prepare(
-        "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = ?",
-      )
-      .bind(id)
-      .run()
   }
   const adapter = new SystemAttachmentEvidence(context)
   const input = {

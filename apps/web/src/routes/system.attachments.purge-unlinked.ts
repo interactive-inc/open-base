@@ -1,5 +1,5 @@
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { PurgeUnlinkedAttachments } from "@open-base/core/system/attachment/application/purge-unlinked-attachments"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
@@ -29,8 +29,9 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
     )
   }
 
+  const attachments = new AttachmentRepository(context)
   const purgeUnlinkedAttachments = new PurgeUnlinkedAttachments(context, {
-    attachments: new AttachmentAdapter(context),
+    attachments,
     objects: new AttachmentObjectAdapter(context),
   })
   const result = await purgeUnlinkedAttachments.execute({

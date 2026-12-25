@@ -1,12 +1,11 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
-import { captureMethod } from "@tests/capture-method"
 import { setTimeout as delay } from "node:timers/promises"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { SignJWT } from "jose"
 import { createSystemIdentityTestKey } from "@tests/system/create-system-identity-test-key.test-support"
-import { describe, expect, vi, test } from "vitest"
+import { describe, expect, test } from "vitest"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { GET } from "@/routes/system.attachments.$attachmentId"
@@ -15,7 +14,6 @@ import { createLocalD1Database } from "@tests/system/create-local-d1-database.te
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
 import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 
 const now = new Date("2026-08-20T09:00:00.000Z")
 
@@ -36,6 +34,7 @@ type Fixture = Readonly<{
 async function createFixture(
   machineKind: "agent" | "service" | "connector" | null = null,
   external = false,
+  externalTokenSeconds = 300,
 ): Promise<Fixture> {
   const db = await createLocalD1Database()
   const clock = { current: machineKind === null && !external ? now : new Date() }
@@ -175,7 +174,7 @@ async function createFixture(
           .setSubject("91ad8cd2-a9b3-40ad-a5fa-a3546a76df4e")
           .setJti(crypto.randomUUID())
           .setIssuedAt(issuedAt)
-          .setExpirationTime(issuedAt + 300)
+          .setExpirationTime(issuedAt + externalTokenSeconds)
           .sign(externalKey.signingKey)
       }
       if (machineKind !== null && accountId === "4f810255-55d5-43c8-b43f-2df5e7bf5a3c") {
@@ -341,6 +340,7 @@ describe("GET /attachments/:attachmentId", () => {
     expect(JSON.parse(audit?.metadata_json ?? "null")).toEqual({
       sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
       byteSize: new TextEncoder().encode("%PDF-1.7 領収書").byteLength,
+      requestId: expect.any(String),
     })
   })
 
@@ -366,7 +366,7 @@ describe("GET /attachments/:attachmentId", () => {
   })
 
   test.each([...machineKinds])(
-    "最終検査の準備後に%sの資格が期限切れなら平文と監査を残さない",
+    "本体取得中に%sの資格が期限切れになったら平文と監査を残さない",
     async (kind) => {
       const fixture = await createFixture(kind)
       const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
@@ -382,36 +382,21 @@ describe("GET /attachments/:attachmentId", () => {
         .prepare("UPDATE system_machine_credentials SET expires_at = ?1")
         .bind(expiresAt)
         .run()
-      const append = captureMethod(SystemAuditWriter.prototype, "append")
-      let delayed = false
-      const pending = vi
-        .spyOn(SystemAuditWriter.prototype, "append")
-        .mockImplementation(
-          async function (this: SystemAuditWriter, record, assertions, completionAssertions) {
-            if (record.action === "attachment.read") {
-              // SQLを組み立てた後、実行する前に期限をまたぐ。DBの時計は実時計のまま使う。
-              expect(record.occurredAtEpochMilliseconds).toBeLessThan(expiresAt)
-              delayed = true
-              await delay(Math.max(0, expiresAt - Date.now()) + 30)
-            }
-            return append(this, record, assertions, completionAssertions)
-          },
-        )
-      try {
-        const response = await fixture.request(`/attachments/${body.id}`, {
-          headers: { authorization: `Bearer ${token}` },
-        })
-        expect(delayed).toBe(true)
-        expect(response.status).toBe(401)
-        expect(await response.text()).not.toContain("領収書")
-        expect(await fixture.auditActions(body.id)).toEqual([])
-      } finally {
-        pending.mockRestore()
-      }
+      // 本体を読んだ後、返す前に期限をまたぐ。DBの時計は実時計のまま使う。
+      fixture.afterObjectRead(async () => {
+        await delay(Math.max(0, expiresAt - Date.now()) + 30)
+      })
+
+      const response = await fixture.request(`/attachments/${body.id}`, {
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(response.status).toBe(401)
+      expect(await response.text()).not.toContain("領収書")
+      expect(await fixture.auditActions(body.id)).toEqual([])
     },
   )
 
-  test.each(["revoked", "expired", "connector-disabled"])(
+  test.each(["revoked", "connector-disabled"])(
     "本体取得中の機械認証変更%sで開示を拒否する",
     async (change) => {
       const fixture = await createFixture(change === "connector-disabled" ? "connector" : "agent")
@@ -423,13 +408,6 @@ describe("GET /attachments/:attachmentId", () => {
       })
       expect(created.status).toBe(201)
       const body = await createdBody(created)
-      if (change === "expired") {
-        await execSql(
-          fixture.db,
-          `UPDATE system_machine_credentials SET expires_at = created_at + 1000
-        WHERE id = 'f8b52809-c05c-4f1e-9219-7113b325d70c'`,
-        )
-      }
       fixture.afterObjectRead(async () => {
         if (change === "revoked") {
           await execSql(
@@ -437,9 +415,6 @@ describe("GET /attachments/:attachmentId", () => {
             `UPDATE system_machine_credentials SET status = 'revoked', revoked_at = updated_at
           WHERE id = 'f8b52809-c05c-4f1e-9219-7113b325d70c'`,
           )
-        }
-        if (change === "expired") {
-          fixture.advanceClock(1000)
         }
         if (change === "connector-disabled") {
           await execSql(
@@ -788,7 +763,8 @@ describe("GET /attachments/:attachmentId", () => {
 
 for (const change of ["none", "revoked", "expired"] as const) {
   test(`外部tokenの添付取得は認証の変化を開示直前に検査する: ${change}`, async () => {
-    const fixture = await createFixture(null, true)
+    const fixture = await createFixture(null, true, change === "expired" ? 2 : 300)
+    const issuedAt = Date.now()
     const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
     const headers = { authorization: `Bearer ${token}` }
     const created = await fixture.request("/attachments", {
@@ -808,7 +784,8 @@ for (const change of ["none", "revoked", "expired"] as const) {
           .run()
       }
       if (change === "expired") {
-        fixture.advanceClock(301_000)
+        // 期限はDBの実時計で確かめるので、本当に過ぎるまで待つ。
+        await delay(Math.max(0, issuedAt + 2_000 - Date.now()) + 30)
       }
     })
     const response = await fixture.request(`/attachments/${body.id}`, { headers })

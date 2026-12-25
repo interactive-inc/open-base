@@ -1,8 +1,6 @@
-type State = (typeof states)[number]
+type State = "pending" | "clean" | "infected" | "failed" | "unscanned"
 
 type Props = Readonly<{ value: State }>
-
-const states = ["pending", "clean", "infected", "failed", "unscanned"] as const
 
 /**
  * 添付の内容の検査（マルウェアの検査）の状態。
@@ -16,10 +14,6 @@ export class AttachmentScanStateValue {
     this.value = props.value
 
     Object.freeze(this)
-  }
-
-  static isValid(value: string): value is State {
-    return states.some((state) => state === value)
   }
 
   /** 取り出しと証拠としての紐付けを許すのは clean と unscanned だけで、ほかは拒否する。 */

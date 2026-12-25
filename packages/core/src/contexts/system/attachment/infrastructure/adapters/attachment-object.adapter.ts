@@ -5,6 +5,9 @@ import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/
 /** 配備の添付の保存先。 */
 type OperationOptions = Readonly<{ env: Readonly<{ ATTACHMENTS?: R2Bucket }> }>
 
+/** 添付の本体を置く場所。保存先をほかの用途と共用しても、この下のキーだけに触る。 */
+const KEY_PREFIX = "att/"
+
 /**
  * 添付本体の保管。暗号文だけを扱い、同じキーへの上書き API を持たない（write-once）。
  * 物理削除は掃除バッチと消去運用からだけ呼ぶ。
@@ -23,7 +26,7 @@ export class AttachmentObjectAdapter {
     })
   }
 
-  private bucket(options: OperationOptions): R2Bucket | Error {
+  private bucket(options: OperationOptions, objectKey: string): R2Bucket | Error {
     const bucket = options.env.ATTACHMENTS
 
     if (bucket === undefined) {
@@ -31,6 +34,14 @@ export class AttachmentObjectAdapter {
         "unavailable",
         "attachment_storage_unconfigured",
         "添付機能が設定されていません（ATTACHMENTS binding 未設定）",
+      )
+    }
+
+    if (!objectKey.startsWith(KEY_PREFIX)) {
+      return new SystemAttachmentError(
+        "validation",
+        "attachment_object_key_invalid",
+        "添付の置き場所ではないキーには触れません",
       )
     }
 
@@ -42,7 +53,7 @@ export class AttachmentObjectAdapter {
     objectKey: string,
     ciphertext: AttachmentBytes,
   ): Promise<void | Error> {
-    const bucket = this.bucket(options)
+    const bucket = this.bucket(options, objectKey)
 
     if (bucket instanceof Error) {
       return bucket
@@ -73,7 +84,7 @@ export class AttachmentObjectAdapter {
   }
 
   async get(options: OperationOptions, objectKey: string): Promise<AttachmentBytes | Error> {
-    const bucket = this.bucket(options)
+    const bucket = this.bucket(options, objectKey)
 
     if (bucket instanceof Error) {
       return bucket
@@ -102,7 +113,7 @@ export class AttachmentObjectAdapter {
   }
 
   async exists(options: OperationOptions, objectKey: string): Promise<boolean | Error> {
-    const bucket = this.bucket(options)
+    const bucket = this.bucket(options, objectKey)
 
     if (bucket instanceof Error) {
       return bucket
@@ -122,7 +133,7 @@ export class AttachmentObjectAdapter {
 
   /** 掃除バッチと消去運用専用。通常の業務経路からは呼ばない。 */
   async delete(options: OperationOptions, objectKey: string): Promise<void | Error> {
-    const bucket = this.bucket(options)
+    const bucket = this.bucket(options, objectKey)
 
     if (bucket instanceof Error) {
       return bucket

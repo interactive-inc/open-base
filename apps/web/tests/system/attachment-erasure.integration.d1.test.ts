@@ -1,18 +1,17 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
-import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
+import { storeTestAttachment } from "@tests/system/store-test-attachment.test-support"
 import { openSystemAccess } from "@tests/system/open-system-access.test-support"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import * as attachmentTables from "@open-base/core/database/schema/system/attachment"
 import * as coreTables from "@open-base/core/database/schema/system/identity/system-core"
@@ -106,9 +105,7 @@ async function createFixture() {
   )
 
   const store = async (fileName: string) => {
-    const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
-    }).execute({
+    const stored = await storeTestAttachment(context, {
       storage: context,
       ownerAccountId: subjectAccountId,
       fileName,
@@ -218,7 +215,7 @@ async function createFixture() {
       at: now,
     })
   const row = async (id: string) => {
-    const found = await new AttachmentAdapter(context).findById(id)
+    const found = await new AttachmentRepository(context).findById(id)
     if (found instanceof Error || found === null) {
       throw new Error("attachment missing")
     }

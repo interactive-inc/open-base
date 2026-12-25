@@ -30,9 +30,4 @@ describe("添付の内容の検査の状態", () => {
     expect(canTransition("infected", "pending")).toBe(false)
     expect(canTransition("infected", "clean")).toBe(false)
   })
-
-  test("知らない状態は受け付けない", () => {
-    expect(AttachmentScanStateValue.isValid("clean")).toBe(true)
-    expect(AttachmentScanStateValue.isValid("unknown")).toBe(false)
-  })
 })

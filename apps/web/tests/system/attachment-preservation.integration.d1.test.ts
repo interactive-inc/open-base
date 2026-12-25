@@ -1,13 +1,12 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 import { expect, vi, test } from "vitest"
 import { z } from "zod"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
-import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { storeTestAttachment } from "@tests/system/store-test-attachment.test-support"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
 import { createSystemSessionApplications } from "@tests/system/create-system-session-applications.test-support"
@@ -92,9 +91,7 @@ async function fixture() {
     jwtSecret,
     sessionTtlMilliseconds: 604_800_000,
   })
-  const attachment = await new StoreAttachment(createContext(db), {
-    writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
-  }).execute({
+  const attachment = await storeTestAttachment(createContext(db), {
     storage: {
       env: {
         ATTACHMENTS: bucket as unknown as R2Bucket,
@@ -161,7 +158,7 @@ async function fixture() {
     request,
     endpoint,
     command,
-    attachments: new AttachmentAdapter(createContext(db)),
+    attachments: new AttachmentRepository(createContext(db)),
     create: async (body: unknown, actor = "282b84eb-787d-4655-a88b-c072960fc970") =>
       request(endpoint, {
         method: "POST",
@@ -287,9 +284,9 @@ test("人・権限・再認証・内容digest・期間を検査する", async ()
 
 test("掃除の候補走査後に保全が入れば本体を消さない", async () => {
   const c = await fixture()
-  const original = c.attachments.listStaleUnlinked.bind(c.attachments)
+  const original = c.attachments.findStaleUnlinked.bind(c.attachments)
   const scan = vi
-    .spyOn(AttachmentAdapter.prototype, "listStaleUnlinked")
+    .spyOn(AttachmentRepository.prototype, "findStaleUnlinked")
     .mockImplementation(async (threshold, limit, now) => {
       const rows = await original(threshold, limit, now)
       expect((await c.create(c.command())).status).toBe(201)
@@ -305,13 +302,9 @@ test("掃除の候補走査後に保全が入れば本体を消さない", async
 
 test("削除が始まった添付には保全を付けたと回答しない", async () => {
   const c = await fixture()
-  expect(
-    await c.attachments.claimUnlinkedPurge(
-      c.attachment.id,
-      new Date(at.getTime() - 24 * 60 * 60 * 1000),
-      at,
-    ),
-  ).not.toBeNull()
+  expect(await c.attachments.save(c.attachment, c.attachment.erase(at))).toMatchObject({
+    status: "erased",
+  })
   expect((await c.create(c.command())).status).toBe(409)
   expect(
     await c.db

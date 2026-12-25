@@ -1,9 +1,8 @@
-import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
 const root = "accounting/expenses"
@@ -96,39 +95,17 @@ async function setup(
     now: fixture.context.env.NOW!,
     timeZone: "Asia/Tokyo",
   }) as string
-  const attachments = new AttachmentAdapter(createContext(db))
   const hash = () => crypto.randomUUID().replaceAll("-", "").padEnd(64, "0")
   /** 立て替えた本人の添付を一つ作る。同じハッシュを渡すと、同じ内容の証憑を別に読み込んだものになる。 */
   const upload = async (sha256 = hash(), extra: Json = {}) => {
     const id = crypto.randomUUID()
-    const reserved = await attachments.reserve({
+    await insertPendingAttachment(db, {
       id,
       ownerAccountId: person.accountId,
-      objectKey: `att/${id}`,
-      contentType: "application/pdf",
-      byteSize: 100,
       fileName: "receipt.pdf",
       plaintextSha256: sha256,
-      wrappedDek: "test-key",
-      wrappedDekIv: "test-key-iv",
-      contentIv: "test-content-iv",
-      kekVersion: 1,
-      createdAt: fixture.at,
+      at: fixture.at,
     })
-    if (reserved instanceof Error) {
-      throw reserved
-    }
-    const pending = await attachments.markPending(id)
-    if (pending instanceof Error) {
-      throw pending
-    }
-    // 内容の検査を終えた添付として扱う。
-    await db
-      .prepare(
-        "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = ?",
-      )
-      .bind(id)
-      .run()
     return {
       attachment_id: id,
       sha256,

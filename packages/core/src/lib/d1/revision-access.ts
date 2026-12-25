@@ -11,8 +11,8 @@ export type RevisionAccess = Readonly<{
     records: ReadonlyArray<{ id: string; revision: number }>,
   ) => Promise<void>
   /**
-   * 変更を監査に残す文を返す。書き込みを組み立てるときだけ呼び、返した文を書き込みと同じバッチに並べる。読み取りでは
-   * 呼ばない。`action` は `<対象の種類>.record.saved` のような操作の名前で、呼ぶ側が必ず決める。
+   * 変更を監査に残す文を返す。書き込みを組み立てるときだけ呼び、返した文を書き込みと同じバッチに並べる。監査を残すと
+   * 決めた閲覧のほかは、読み取りでは呼ばない。`action` は `<対象の種類>.record.saved` のような操作の名前で、呼ぶ側が必ず決める。
    *
    * 省ける項目は、呼ぶ側が要るときだけ渡す。渡されたものは必ず残す。`System` の監査に残す入口は、`PrepareChangeAudit` で
    * 文にする。

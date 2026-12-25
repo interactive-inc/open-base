@@ -1,4 +1,5 @@
 import { AttachmentPurgeError } from "@open-base/core/system/attachment/application/errors"
+import type { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { HTTPException } from "hono/http-exception"
 
 type SystemHTTPExceptionStatus =
@@ -111,22 +112,6 @@ export class SystemAttachmentInternalError extends SystemHTTPException {
   }
 }
 
-export class SystemAttachmentNotFoundError extends SystemHTTPException {
-  constructor() {
-    super({ status: 404, code: "attachment_not_found", detail: "attachment not found" })
-  }
-}
-
-export class SystemAttachmentNotPendingError extends SystemHTTPException {
-  constructor() {
-    super({
-      status: 404,
-      code: "attachment_not_pending",
-      detail: "attachment is linked to a record",
-    })
-  }
-}
-
 export class SystemAttachmentPurgeUnavailableError extends SystemHTTPException {
   /** 途中まで消した掃除は、消した数と残った添付を応答に入れる。 */
   constructor(cause?: unknown) {
@@ -144,8 +129,13 @@ export class SystemAttachmentPurgeUnavailableError extends SystemHTTPException {
 }
 
 export class SystemAttachmentReadError extends SystemHTTPException {
-  constructor(props: { code: string; detail: string; unavailable?: boolean; cause?: unknown }) {
-    super({ status: props.unavailable === true ? 503 : 404, ...props })
+  constructor(cause: SystemAttachmentError) {
+    super({
+      status: cause.kind === "unavailable" || cause.kind === "unexpected" ? 503 : 404,
+      code: cause.code,
+      detail: cause.message,
+      cause,
+    })
   }
 }
 

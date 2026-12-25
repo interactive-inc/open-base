@@ -9,7 +9,7 @@ import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructu
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import { SystemWorkEvidenceGuardAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-evidence-guard.adapter"
 import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
@@ -43,8 +43,8 @@ export const GET = systemFactory.createHandlers(
     if (workItem === null) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
     }
-    const attachmentAdapter = new AttachmentAdapter(context)
-    const attachment = await attachmentAdapter.findById(parameters.attachmentId)
+    const attachmentRepository = new AttachmentRepository(context)
+    const attachment = await attachmentRepository.findById(parameters.attachmentId)
     if (attachment instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", attachment))
     }

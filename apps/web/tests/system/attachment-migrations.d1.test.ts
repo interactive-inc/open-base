@@ -7,6 +7,7 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { testAccountId, testLiteralId } from "@tests/system/system-test-id.test-support"
 
 const preservationMigration = "0084_attachment_preservation_records.sql"
+const scanMigration = "0085_attachment_scan_state.sql"
 const read = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
 const before = (name: string) =>
   readdirSync(CORE_MIGRATIONS_DIRECTORY)
@@ -212,4 +213,81 @@ test("保全の行を失わずに、凍結と保全の申請が守っていた�
   for (const name of ["released", "thawed", "plain"]) {
     expect((await erase(name)).success).toBe(true)
   }
+})
+
+/** 検査の5つの状態の添付を入れたDB。行を足した時に作られる検査の行を、状態に合わせて進める。 */
+async function scanned() {
+  const db = await createLocalD1Database({ schema: before(scanMigration) })
+  await execSql(
+    db,
+    `INSERT INTO system_accounts(id,status,token_version,created_at,updated_at) VALUES ('${actor}','active',0,10,10);
+    INSERT INTO system_attachments
+      (id,owner_account_id,object_key,status,content_type,byte_size,file_name,plaintext_sha256,wrapped_dek,wrapped_dek_iv,content_iv,kek_version,created_at) VALUES
+      ${["waiting", "clean", "infected", "failed", "unscanned"]
+        .map(
+          (name) =>
+            `('${id(name)}','${actor}','att/${id(name)}','pending','application/pdf',1,'evidence.pdf','${digest}','key','iv','iv',1,100)`,
+        )
+        .join(",")};
+    UPDATE system_attachment_scans SET state='clean',updated_at=300,revision=revision+1 WHERE attachment_id='${id("clean")}';
+    UPDATE system_attachment_scans SET state='infected',reason_code='signature',updated_at=301,revision=revision+1 WHERE attachment_id='${id("infected")}';
+    UPDATE system_attachment_scans SET state='failed',reason_code='scanner_unavailable',updated_at=302,revision=revision+1 WHERE attachment_id='${id("failed")}';
+    UPDATE system_attachment_scans SET state='unscanned',updated_at=303,revision=revision+1 WHERE attachment_id='${id("unscanned")}';
+    UPDATE system_attachments SET status='linked',linked_at=400 WHERE id='${id("clean")}';`,
+  )
+
+  return db
+}
+
+test("検査の状態と理由と時刻を添付の行へ移し、紐付けと状態の変更の守りを保つ", async () => {
+  const db = await scanned()
+
+  await execSql(db, read(scanMigration))
+
+  const { results } = await db
+    .prepare(
+      "SELECT id, status, scan_state, scan_reason_code, scanned_at, purge_failed_at FROM system_attachments ORDER BY rowid",
+    )
+    .all()
+  expect(results.map((row) => Object.values(row))).toEqual([
+    [id("waiting"), "pending", "pending", null, null, null],
+    [id("clean"), "linked", "clean", null, 300, null],
+    [id("infected"), "pending", "infected", "signature", 301, null],
+    [id("failed"), "pending", "failed", "scanner_unavailable", 302, null],
+    [id("unscanned"), "pending", "unscanned", null, 303, null],
+  ])
+  expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
+
+  const change = (name: string, set: string) =>
+    db.prepare(`UPDATE system_attachments SET ${set} WHERE id=?`).bind(id(name)).run()
+  for (const name of ["waiting", "infected", "failed"]) {
+    await expect(change(name, "status='linked',linked_at=500")).rejects.toThrow(
+      "attachment_scan_not_accepted",
+    )
+  }
+  expect((await change("unscanned", "status='linked',linked_at=500")).success).toBe(true)
+  await expect(change("infected", "scan_state='clean',scan_reason_code=NULL")).rejects.toThrow(
+    "attachment_scan_transition_invalid",
+  )
+  await expect(change("failed", "scan_state='clean',scan_reason_code=NULL")).rejects.toThrow(
+    "attachment_scan_transition_invalid",
+  )
+  await change("failed", "scan_state='pending',scan_reason_code=NULL,scanned_at=NULL")
+  await change("failed", "scan_state='clean',scanned_at=600")
+})
+
+test("検査の行の無い添付があれば、移行全体を止める", async () => {
+  const db = await scanned()
+  const triggers = await db
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='system_attachment_scans'",
+    )
+    .all<{ name: string }>()
+  await execSql(db, triggers.results.map((row) => `DROP TRIGGER ${row.name};`).join("\n"))
+  await db
+    .prepare("DELETE FROM system_attachment_scans WHERE attachment_id=?")
+    .bind(id("waiting"))
+    .run()
+
+  await expect(execSql(db, read(scanMigration))).rejects.toThrow("NOT NULL constraint failed")
 })

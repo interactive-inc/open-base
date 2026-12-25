@@ -35,9 +35,7 @@ export class AttachmentContentValue {
 
   /** 汎用の添付として受け入れる。違反があれば最初の 1 件を返す。 */
   static create(props: Props): AttachmentContentValue | SystemAttachmentError {
-    const violation = CONTENT_TYPES.includes(props.contentType)
-      ? AttachmentContentValue.findStorageViolation(props)
-      : "content_type_not_allowed"
+    const violation = AttachmentContentValue.findViolation(props)
 
     if (violation === "byte_size_exceeded") {
       return new SystemAttachmentError(
@@ -55,15 +53,14 @@ export class AttachmentContentValue {
       )
     }
 
-    return new AttachmentContentValue(props)
+    return new AttachmentContentValue({ ...props, fileName: props.fileName.trim() })
   }
 
-  /** 種類を所有側で確かめた内容でも守る、保管の大きさと名前の上限。 */
-  static isStorable(props: Omit<Props, "contentType">): boolean {
-    return AttachmentContentValue.findStorageViolation(props) === null
-  }
+  private static findViolation(props: Props) {
+    if (!CONTENT_TYPES.includes(props.contentType)) {
+      return "content_type_not_allowed"
+    }
 
-  private static findStorageViolation(props: Omit<Props, "contentType">) {
     if (props.byteSize <= 0) {
       return "empty_content"
     }

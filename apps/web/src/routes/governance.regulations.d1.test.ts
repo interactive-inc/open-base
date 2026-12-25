@@ -5,7 +5,8 @@ import { prepareReview } from "@tests/prepare-review"
 import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { suspend } from "@open-base/core/system/notification/test/notification.test-support"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { ReadEffectiveRegulations } from "@open-base/core/governance/regulation/interface/queries/read-effective-regulations"
 
 const root = "governance/regulations"
@@ -436,37 +437,16 @@ test("従業員は周知を記録した確定の版だけを一度確認し、�
 
 test("原本はSystemの添付の内容と名前で固定し、版と同じバッチで紐付ける", async () => {
   const api = await setup()
-  const attachments = new AttachmentAdapter(createContext(api.db))
+  const attachments = new AttachmentRepository(createContext(api.db))
   const upload = async (name: string) => {
     const id = crypto.randomUUID()
-    const reserved = await attachments.reserve({
+    await insertPendingAttachment(api.db, {
       id,
       ownerAccountId: api.person.accountId,
-      objectKey: `att/${id}`,
-      contentType: "application/pdf",
-      byteSize: 100,
       fileName: `${name}.pdf`,
       plaintextSha256: "a".repeat(64),
-      wrappedDek: "test-key",
-      wrappedDekIv: "test-key-iv",
-      contentIv: "test-content-iv",
-      kekVersion: 1,
-      createdAt: api.fixture.at,
+      at: api.fixture.at,
     })
-    if (reserved instanceof Error) {
-      throw reserved
-    }
-    const pending = await attachments.markPending(id)
-    if (pending instanceof Error) {
-      throw pending
-    }
-    // 内容の検査を終えた添付として扱う。
-    await api.db
-      .prepare(
-        "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = ?",
-      )
-      .bind(id)
-      .run()
     return {
       attachment_id: id,
       sha256: "a".repeat(64),

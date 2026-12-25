@@ -1,34 +1,28 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
-import type { AttachmentScanEntity } from "@open-base/core/system/attachment/domain/entities/attachment-scan.entity"
+import type { AttachmentEntity } from "@open-base/core/system/attachment/domain/entities/attachment.entity"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
-import type { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
-import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
-import type { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-scan.adapter"
+import type { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
+import type { AttachmentInspectionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-inspection.adapter"
+import type { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 
 type Deps = Readonly<{
-  attachments: AttachmentAdapter
-  scans: AttachmentScanAdapter
-  objects: AttachmentObjectAdapter
-}>
-
-/** 配備の添付の保存先、鍵を包む鍵、検査器。保存先と鍵が未設定なら添付を扱わない。 */
-type AttachmentStorage = Readonly<{
-  var?: Readonly<{ attachmentScanner?: AttachmentContentScanner }>
-  env: Readonly<{ ATTACHMENTS?: R2Bucket; ATTACHMENT_KEKS?: string }>
+  attachments: AttachmentRepository
+  contents: AttachmentContentAdapter
+  inspection: AttachmentInspectionAdapter
 }>
 
 type Props = Readonly<{
-  /** 配備の保存先、鍵、検査器。 */
-  storage: AttachmentStorage
+  scanner: AttachmentContentScanner
+  /** 配備の保存先と鍵。 */
+  storage: Readonly<{ env: Readonly<{ ATTACHMENTS?: R2Bucket; ATTACHMENT_KEKS?: string }> }>
   attachmentId: string
   now: Date
 }>
 
 /**
- * 預かった添付の内容を配備の検査器で検査し直す。pending はそのまま、failed と unscanned は pending へ戻してから
- * 検査する。clean と infected は変えずに今の状態を返すので、同じ要求を再送しても結果は変わらない。
+ * 預かった添付の内容を配備の検査器で検査し直す。failed と unscanned は、先に pending へ戻してから検査するので、本体を
+ * 読めなければ取り出しと紐付けを拒否し続ける。clean と infected は変えずに返すので、再送しても結果は変わらない。
  * 検査器を構成した配備が、構成する前に預かった unscanned の添付や、検査に失敗した添付に使う。
  */
 export class ScanAttachment {
@@ -39,124 +33,58 @@ export class ScanAttachment {
     Object.freeze(this)
   }
 
-  async execute(props: Props): Promise<AttachmentScanEntity | SystemAttachmentError> {
-    if (props.storage.var?.attachmentScanner === undefined) {
-      return new SystemAttachmentError(
-        "unavailable",
-        "attachment_scanner_unconfigured",
-        "添付の検査器が構成されていません",
-      )
-    }
+  async execute(props: Props): Promise<AttachmentEntity | Error> {
+    const attachment = await this.deps.attachments.findById(props.attachmentId)
 
-    if (!Number.isSafeInteger(props.now.getTime())) {
-      return new SystemAttachmentError("validation", "attachment_scan_invalid", "時刻が不正です")
-    }
-
-    const row = await this.deps.attachments.findById(props.attachmentId)
-
-    if (row instanceof SystemAttachmentError) {
-      return row
-    }
-
-    if (row instanceof Error) {
-      return new SystemAttachmentError(
-        "unexpected",
-        "attachment_read_failed",
-        "添付の取得に失敗しました",
-        { cause: row },
-      )
+    if (attachment instanceof Error) {
+      return attachment
     }
 
     if (
-      row === null ||
-      row.status === "erased" ||
-      row.status === "uploading" ||
-      row.wrappedDek === null ||
-      row.wrappedDekIv === null
+      attachment === null ||
+      attachment.status === "erased" ||
+      attachment.status === "uploading"
     ) {
       return new SystemAttachmentError("not_found", "attachment_not_found", "添付が見つかりません")
     }
 
-    const scans = this.deps.scans
-    const current = await scans.find(row.id)
-
-    if (current instanceof Error) {
-      return current
-    }
-
-    if (current === null) {
-      return new SystemAttachmentError("not_found", "attachment_not_found", "添付が見つかりません")
-    }
-
-    if (current.state === "clean" || current.state === "infected") {
-      return current
+    if (attachment.scanState === "clean" || attachment.scanState === "infected") {
+      return attachment
     }
 
     const pending =
-      current.state === "pending"
-        ? current
-        : await scans.transition(current, "pending", null, props.now)
+      attachment.scanState === "pending" ? attachment : await this.restart(attachment, props.now)
 
     if (pending instanceof Error) {
       return pending
     }
 
-    const registry = AttachmentKekRegistryValue.fromEnv(props.storage.env.ATTACHMENT_KEKS)
-
-    if (registry instanceof Error) {
-      return ScanAttachment.unavailable(registry)
-    }
-
-    const kek = registry.resolve(row.kekVersion)
-
-    if (kek instanceof Error) {
-      return ScanAttachment.unavailable(kek)
-    }
-
-    const ciphertext = await this.deps.objects.get(props.storage, row.objectKey)
-
-    if (ciphertext instanceof Error) {
-      return ScanAttachment.unavailable(ciphertext)
-    }
-
-    const content = await kek.decrypt(ciphertext, {
-      wrappedDek: row.wrappedDek,
-      wrappedDekIv: row.wrappedDekIv,
-      contentIv: row.contentIv,
-      plaintextSha256: row.plaintextSha256,
-      byteSize: row.byteSize,
+    const content = await this.deps.contents.execute({
+      attachment: pending,
+      storage: props.storage,
     })
 
     if (content instanceof Error) {
       return content
     }
 
-    return scans.record({
-      scanner: props.storage.var.attachmentScanner,
-      pending,
-      content: {
-        attachmentId: row.id,
-        contentType: row.contentType,
-        byteSize: row.byteSize,
-        plaintextSha256: row.plaintextSha256,
-        content,
-      },
-      notConfigured: false,
+    const inspected = await this.deps.inspection.execute({
+      scanner: props.scanner,
+      attachment: pending,
+      content,
       at: props.now,
     })
+
+    return inspected instanceof Error
+      ? inspected
+      : await this.deps.attachments.save(pending, inspected)
   }
 
-  /** 本体を読めなければ検査は pending のまま残し、取り出しと紐付けを拒否し続ける。 */
-  private static unavailable(cause: Error): SystemAttachmentError {
-    if (cause instanceof SystemAttachmentError) {
-      return cause
-    }
+  private async restart(attachment: AttachmentEntity, at: Date): Promise<AttachmentEntity | Error> {
+    const pending = attachment.moveScan("pending", null, at)
 
-    return new SystemAttachmentError(
-      "unavailable",
-      "attachment_scan_content_unavailable",
-      "検査する添付の内容を読めません",
-      { cause },
-    )
+    return pending instanceof Error
+      ? pending
+      : await this.deps.attachments.save(attachment, pending)
   }
 }

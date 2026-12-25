@@ -1,7 +1,8 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 
 async function setup() {
   const api = await employedApiFixture("/", "counterparty,organization,contract", [
@@ -10,37 +11,16 @@ async function setup() {
     "contract:read",
     "contract:write",
   ])
-  const attachments = new AttachmentAdapter(createContext(api.db))
+  const attachments = new AttachmentRepository(createContext(api.db))
   const upload = async (name: string, owner = api.person.accountId) => {
     const id = crypto.randomUUID()
-    const reserved = await attachments.reserve({
+    await insertPendingAttachment(api.db, {
       id,
       ownerAccountId: owner,
-      objectKey: `att/${id}`,
-      contentType: "application/pdf",
-      byteSize: 100,
       fileName: `${name}.pdf`,
       plaintextSha256: "a".repeat(64),
-      wrappedDek: "test-key",
-      wrappedDekIv: "test-key-iv",
-      contentIv: "test-content-iv",
-      kekVersion: 1,
-      createdAt: api.fixture.at,
+      at: api.fixture.at,
     })
-    if (reserved instanceof Error) {
-      throw reserved
-    }
-    const pending = await attachments.markPending(id)
-    if (pending instanceof Error) {
-      throw pending
-    }
-    // 内容の検査を終えた添付として扱う。
-    await api.db
-      .prepare(
-        "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = ?",
-      )
-      .bind(id)
-      .run()
     return {
       attachment_id: id,
       sha256: "a".repeat(64),

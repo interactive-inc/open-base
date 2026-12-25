@@ -1,14 +1,14 @@
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
-import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
+import { storeTestAttachment } from "@tests/system/store-test-attachment.test-support"
 import { ScanAttachment } from "@open-base/core/system/attachment/application/scan-attachment"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
-import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-scan.adapter"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
+import { AttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-content.adapter"
+import { AttachmentInspectionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-inspection.adapter"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
 import { StaticAttachmentContentScannerAdapter } from "@open-base/core/system/attachment/test/static-attachment-content-scanner.test-support"
 import type { AttachmentContentScanner } from "@open-base/core/system/attachment/domain/services/attachment-content-scanner.service"
@@ -46,9 +46,7 @@ async function createAttachmentContext(
 }
 
 async function store(context: Context & Parameters<StoreAttachment["execute"]>[0]["storage"]) {
-  const stored = await new StoreAttachment(context, {
-    writer: new StoreEncryptedAttachmentAdapter(context),
-  }).execute({
+  const stored = await storeTestAttachment(context, {
     storage: context,
     ownerAccountId,
     fileName: "receipt.pdf",
@@ -60,6 +58,22 @@ async function store(context: Context & Parameters<StoreAttachment["execute"]>[0
     throw stored
   }
   return stored
+}
+
+async function rescan(
+  context: Awaited<ReturnType<typeof createAttachmentContext>>,
+  attachmentId: string,
+  scanner: AttachmentContentScanner,
+) {
+  const scanned = await new ScanAttachment(context, {
+    attachments: new AttachmentRepository(context),
+    contents: new AttachmentContentAdapter(context),
+    inspection: new AttachmentInspectionAdapter(context),
+  }).execute({ scanner, storage: context, attachmentId, now: later })
+  if (scanned instanceof Error) {
+    throw scanned
+  }
+  return scanned
 }
 
 async function prepareEvidence(context: Context, id: string) {
@@ -77,7 +91,7 @@ describe("添付の内容の検査", () => {
     const context = await createAttachmentContext({ scanner })
     const stored = await store(context)
 
-    expect(stored.scan).toBe("clean")
+    expect(stored.scanState).toBe("clean")
     expect(scanner.calls).toHaveLength(1)
     expect(scanner.calls[0]?.plaintextSha256).toBe(stored.plaintextSha256)
 
@@ -88,7 +102,7 @@ describe("添付の内容の検査", () => {
     expect(prepared.scans).toEqual([{ id: stored.id, state: "clean" }])
     await context.env.DB.batch([...prepared.guards, ...prepared.effects])
 
-    const row = await new AttachmentAdapter(context).findById(stored.id)
+    const row = await new AttachmentRepository(context).findById(stored.id)
     expect(row instanceof Error ? row : row?.status).toBe("linked")
   })
 
@@ -101,7 +115,7 @@ describe("添付の内容の検査", () => {
         scanner: new StaticAttachmentContentScannerAdapter(result),
       })
       const stored = await store(context)
-      expect(stored.scan).toBe(state)
+      expect(stored.scanState).toBe(state)
 
       const prepared = await prepareEvidence(context, stored.id)
       expect(prepared).toBeInstanceOf(SystemAttachmentError)
@@ -128,82 +142,41 @@ describe("添付の内容の検査", () => {
     }
     const context = await createAttachmentContext({ scanner: throwing })
     const stored = await store(context)
-    expect(stored.scan).toBe("failed")
+    expect(stored.scanState).toBe("failed")
 
-    const failed = await new AttachmentScanAdapter(context).find(stored.id)
-    expect(failed instanceof Error ? failed : failed?.reasonCode).toBe("scanner_unavailable")
+    expect(stored.scanReasonCode).toBe("scanner_unavailable")
 
-    const rescanned = await new ScanAttachment(context, {
-      attachments: new AttachmentAdapter(context),
-      scans: new AttachmentScanAdapter(context),
-      objects: new AttachmentObjectAdapter(context),
-    }).execute({
-      storage: {
-        ...context,
-        var: {
-          ...context.var,
-          attachmentScanner: new StaticAttachmentContentScannerAdapter({ verdict: "clean" }),
-        },
-      },
-      attachmentId: stored.id,
-      now: later,
-    })
-    if (rescanned instanceof Error) {
-      throw rescanned
-    }
-    expect(rescanned.state).toBe("clean")
-    expect(rescanned.revision).toBe(4)
+    const rescanned = await rescan(
+      context,
+      stored.id,
+      new StaticAttachmentContentScannerAdapter({ verdict: "clean" }),
+    )
+    expect(rescanned).toMatchObject({ scanState: "clean", scanReasonCode: null, scannedAt: later })
 
-    // clean は変えず、再送しても同じ版を返す。
-    const again = await new ScanAttachment(context, {
-      attachments: new AttachmentAdapter(context),
-      scans: new AttachmentScanAdapter(context),
-      objects: new AttachmentObjectAdapter(context),
-    }).execute({
-      storage: {
-        ...context,
-        var: {
-          ...context.var,
-          attachmentScanner: new StaticAttachmentContentScannerAdapter({ verdict: "infected" }),
-        },
-      },
-      attachmentId: stored.id,
-      now: later,
-    })
-    if (again instanceof Error) {
-      throw again
-    }
+    // clean は変えず、検査し直しても同じ添付を返す。
+    const again = await rescan(
+      context,
+      stored.id,
+      new StaticAttachmentContentScannerAdapter({ verdict: "infected" }),
+    )
     expect(again).toEqual(rescanned)
   })
 
   test("検査器も明示の設定も無ければ pending のまま取り出しと紐付けを拒否する", async () => {
     const context = await createAttachmentContext()
     const stored = await store(context)
-    expect(stored.scan).toBe("pending")
+    expect(stored.scanState).toBe("pending")
 
     const prepared = await prepareEvidence(context, stored.id)
     expect(prepared instanceof SystemAttachmentError ? prepared.code : null).toBe(
       "attachment_scan_pending",
-    )
-
-    const rescan = await new ScanAttachment(context, {
-      attachments: new AttachmentAdapter(context),
-      scans: new AttachmentScanAdapter(context),
-      objects: new AttachmentObjectAdapter(context),
-    }).execute({
-      storage: context,
-      attachmentId: stored.id,
-      now: later,
-    })
-    expect(rescan instanceof SystemAttachmentError ? rescan.code : null).toBe(
-      "attachment_scanner_unconfigured",
     )
   })
 
   test("検査を構成しない明示の下では unscanned として紐付けを許し、状態を返す", async () => {
     const context = await createAttachmentContext({ notConfigured: "true" })
     const stored = await store(context)
-    expect(stored.scan).toBe("unscanned")
+    expect(stored.scanState).toBe("unscanned")
 
     const prepared = await prepareEvidence(context, stored.id)
     if (prepared instanceof Error) {
@@ -212,33 +185,18 @@ describe("添付の内容の検査", () => {
     expect(prepared.scans).toEqual([{ id: stored.id, state: "unscanned" }])
 
     // 後で検査器を構成した配備は、unscanned を検査し直せる。
-    const rescanned = await new ScanAttachment(context, {
-      attachments: new AttachmentAdapter(context),
-      scans: new AttachmentScanAdapter(context),
-      objects: new AttachmentObjectAdapter(context),
-    }).execute({
-      storage: {
-        ...context,
-        var: {
-          ...context.var,
-          attachmentScanner: new StaticAttachmentContentScannerAdapter({ verdict: "infected" }),
-        },
-      },
-      attachmentId: stored.id,
-      now: later,
-    })
-    if (rescanned instanceof Error) {
-      throw rescanned
-    }
-    expect(rescanned.state).toBe("infected")
+    const rescanned = await rescan(
+      context,
+      stored.id,
+      new StaticAttachmentContentScannerAdapter({ verdict: "infected" }),
+    )
+    expect(rescanned.scanState).toBe("infected")
     expect(await prepareEvidence(context, stored.id)).toBeInstanceOf(SystemAttachmentError)
   })
 
   test("設定が true と false 以外なら預からない", async () => {
     const context = await createAttachmentContext({ notConfigured: "yes" })
-    const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
-    }).execute({
+    const stored = await storeTestAttachment(context, {
       storage: context,
       ownerAccountId,
       fileName: "receipt.pdf",
@@ -251,24 +209,40 @@ describe("添付の内容の検査", () => {
     )
   })
 
-  test("状態の遷移は版を一つずつ進め、clean と infected を変えない", async () => {
+  test("検査の結果は、直に書き換えても clean と infected から動かない", async () => {
     const context = await createAttachmentContext({
       scanner: new StaticAttachmentContentScannerAdapter({ verdict: "clean" }),
     })
     const stored = await store(context)
     await expect(
       context.env.DB.prepare(
-        "UPDATE system_attachment_scans SET state = 'pending', revision = revision + 1 WHERE attachment_id = ?",
+        "UPDATE system_attachments SET scan_state = 'pending', scanned_at = NULL WHERE id = ?",
       )
         .bind(stored.id)
         .run(),
     ).rejects.toThrow(/attachment_scan_transition_invalid/)
-    await expect(
-      context.env.DB.prepare(
-        "INSERT INTO system_attachment_scans (attachment_id, state, revision, updated_at) VALUES (?, 'clean', 1, 0)",
-      )
-        .bind(crypto.randomUUID())
-        .run(),
-    ).rejects.toThrow()
+  })
+
+  test("検査の間に別の検査が結果を付けたら、上書きせずに断る", async () => {
+    const context = await createAttachmentContext()
+    const stored = await store(context)
+    const racing: AttachmentContentScanner = {
+      scan: async () => {
+        await rescan(
+          context,
+          stored.id,
+          new StaticAttachmentContentScannerAdapter({ verdict: "infected", reasonCode: "found" }),
+        )
+        return { verdict: "clean" }
+      },
+    }
+
+    await expect(rescan(context, stored.id, racing)).rejects.toMatchObject({
+      code: "attachment_changed",
+    })
+    expect(await new AttachmentRepository(context).findById(stored.id)).toMatchObject({
+      scanState: "infected",
+      scanReasonCode: "found",
+    })
   })
 })

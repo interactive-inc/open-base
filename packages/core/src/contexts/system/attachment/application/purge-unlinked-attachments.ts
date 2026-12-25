@@ -1,7 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
-import type { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { ConflictError } from "@open-base/core/lib/errors"
 import { AttachmentPurgeError } from "@open-base/core/system/attachment/application/errors"
+import type { AttachmentEntity } from "@open-base/core/system/attachment/domain/entities/attachment.entity"
+import type { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
+import type { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 
 /** 業務レコードへ紐づかない添付を保持する期間。 */
 const RETENTION_MILLISECONDS = 24 * 60 * 60 * 1000
@@ -10,7 +12,7 @@ const RETENTION_MILLISECONDS = 24 * 60 * 60 * 1000
 const PURGE_LIMIT = 100
 
 type Deps = Readonly<{
-  attachments: AttachmentAdapter
+  attachments: AttachmentRepository
   objects: AttachmentObjectAdapter
 }>
 
@@ -22,7 +24,7 @@ type Props = Readonly<{
 
 /**
  * 紐付かないまま保持期限を過ぎた添付を消し、消した添付の識別子を返す。
- * 鍵の破棄と紐付けの禁止を本体の削除より先に確定し、失敗した行は消去済みのまま次の実行で再試行する。
+ * 鍵の破棄と紐付けの禁止を本体の削除より先に確定し、失敗した行は消去済みのまま後の実行で再試行する。
  * 消せない添付があっても残りを最後まで進め、一件でも残れば、消した添付と残った添付を失敗で返す。
  */
 export class PurgeUnlinkedAttachments {
@@ -32,9 +34,11 @@ export class PurgeUnlinkedAttachments {
   ) {}
 
   async execute(props: Props): Promise<ReadonlyArray<string> | Error> {
-    const threshold = new Date(props.now.getTime() - RETENTION_MILLISECONDS)
-    const store = this.deps.objects.forStorage({ env: props.storage })
-    const stale = await this.deps.attachments.listStaleUnlinked(threshold, PURGE_LIMIT, props.now)
+    const stale = await this.deps.attachments.findStaleUnlinked(
+      new Date(props.now.getTime() - RETENTION_MILLISECONDS),
+      PURGE_LIMIT,
+      props.now,
+    )
 
     if (stale instanceof Error) {
       return stale
@@ -43,13 +47,14 @@ export class PurgeUnlinkedAttachments {
     const purged: string[] = []
     const failures: Array<Readonly<{ id: string; cause: Error }>> = []
 
-    for (const row of stale) {
-      const removed = await this.purge(row.id, store, threshold, props.now)
+    for (const attachment of stale) {
+      const removed = await this.purge(attachment, props)
 
       if (removed instanceof Error) {
-        failures.push({ id: row.id, cause: removed })
+        failures.push({ id: attachment.id, cause: removed })
+        await this.deps.attachments.postponePurge(attachment.id, props.now)
       } else if (removed) {
-        purged.push(row.id)
+        purged.push(attachment.id)
       }
     }
 
@@ -64,29 +69,30 @@ export class PurgeUnlinkedAttachments {
     return purged
   }
 
-  /** 一件を消し、この実行が消したかを返す。走査の後に紐付いた添付と、別の実行が先に消した添付は false になる。 */
-  private async purge(
-    id: string,
-    store: ReturnType<AttachmentObjectAdapter["forStorage"]>,
-    threshold: Date,
-    now: Date,
-  ): Promise<boolean | Error> {
-    const claimed = await this.deps.attachments.claimUnlinkedPurge(id, threshold, now)
+  /**
+   * 一件を消し、この実行が消したかを返す。走査の後に紐付いた添付、保全された添付、別の実行が先に消し始めた添付には
+   * 触らず false にする。
+   */
+  private async purge(attachment: AttachmentEntity, props: Props): Promise<boolean | Error> {
+    const erased =
+      attachment.status === "erased"
+        ? attachment
+        : await this.deps.attachments.save(attachment, attachment.erase(props.now))
 
-    if (claimed instanceof Error) {
-      return claimed
-    }
-
-    if (claimed === null) {
+    if (erased instanceof ConflictError) {
       return false
     }
 
-    const deleted = await store.delete(claimed.objectKey)
+    if (erased instanceof Error) {
+      return erased
+    }
+
+    const deleted = await this.deps.objects.delete({ env: props.storage }, erased.objectKey)
 
     if (deleted instanceof Error) {
       return deleted
     }
 
-    return await this.deps.attachments.deleteUnlinked(claimed.id)
+    return this.deps.attachments.delete(erased.id)
   }
 }

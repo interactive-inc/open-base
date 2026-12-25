@@ -1,6 +1,6 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { PurgeUnlinkedAttachments } from "@open-base/core/system/attachment/application/purge-unlinked-attachments"
 import type { Bindings } from "@/bindings"
 
@@ -29,7 +29,7 @@ export async function runScheduledAttachmentPurge(
 
   const c = createContext(input)
   return await new PurgeUnlinkedAttachments(c, {
-    attachments: new AttachmentAdapter(c),
+    attachments: new AttachmentRepository(c),
     objects: new AttachmentObjectAdapter(c),
   }).execute({ storage: { ATTACHMENTS: input.env.ATTACHMENTS }, now: input.clock() })
 }

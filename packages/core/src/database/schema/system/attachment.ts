@@ -1,7 +1,6 @@
 import type { AttachmentStatus } from "@open-base/core/system/attachment/domain/values/attachment-status.value"
 import type { AttachmentScanStateValue } from "@open-base/core/system/attachment/domain/values/attachment-scan-state.value"
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 /**
@@ -29,6 +28,16 @@ export const systemAttachments = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     linkedAt: integer("linked_at", { mode: "timestamp_ms" }),
     erasedAt: integer("erased_at", { mode: "timestamp_ms" }),
+    /** 内容の検査の状態。紐付けは clean か unscanned の添付だけに許し、trigger も拒否する。 */
+    scanState: text("scan_state")
+      .notNull()
+      .default("pending")
+      .$type<AttachmentScanStateValue["value"]>(),
+    scanReasonCode: text("scan_reason_code"),
+    /** 検査の結果が付いた時刻。結果を待つ間は NULL。 */
+    scannedAt: integer("scanned_at", { mode: "timestamp_ms" }),
+    /** 掃除が最後に失敗した時刻。掃除は、この時刻の後に預かった添付と同じ順番で、もう一度試す。 */
+    purgeFailedAt: integer("purge_failed_at", { mode: "timestamp_ms" }),
   },
   (table) => [
     index("idx_system_attachments_owner_status").on(table.ownerAccountId, table.status),
@@ -47,10 +56,16 @@ export const systemAttachments = sqliteTable(
       "system_attachments_erased_key",
       sql`(${table.status} = 'erased') = (${table.wrappedDek} IS NULL)`,
     ),
+    check(
+      "system_attachments_scan_state",
+      sql`${table.scanState} IN ('pending', 'clean', 'infected', 'failed', 'unscanned')`,
+    ),
+    check(
+      "system_attachments_scanned_at",
+      sql`(${table.scanState} = 'pending') = (${table.scannedAt} IS NULL)`,
+    ),
   ],
 )
-
-export type SystemAttachmentRow = InferSelectModel<typeof systemAttachments>
 
 /**
  * 添付を消さない約束。登録と解除の監査は、同じバッチで保存し、この行には監査の記録のIDだけを残す。
@@ -99,29 +114,3 @@ export const systemAttachmentPreservations = sqliteTable(
     ),
   ],
 )
-
-/**
- * 添付ごとの内容の検査の状態。添付の予約の時に trigger が pending の行を作り、検査の結果で進める。
- * 紐付けは clean か unscanned の添付だけに許し、trigger も拒否する。
- */
-export const systemAttachmentScans = sqliteTable(
-  "system_attachment_scans",
-  {
-    attachmentId: text("attachment_id")
-      .primaryKey()
-      .references(() => systemAttachments.id, { onDelete: "cascade" }),
-    state: text("state").notNull().$type<AttachmentScanStateValue["value"]>(),
-    revision: integer("revision").notNull(),
-    reasonCode: text("reason_code"),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-  },
-  (table) => [
-    check(
-      "system_attachment_scans_state",
-      sql`${table.state} IN ('pending', 'clean', 'infected', 'failed', 'unscanned')`,
-    ),
-    check("system_attachment_scans_revision", sql`${table.revision} > 0`),
-  ],
-)
-
-export type SystemAttachmentScanRow = InferSelectModel<typeof systemAttachmentScans>

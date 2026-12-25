@@ -1,11 +1,14 @@
-import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
+import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
+import { abortUnless } from "@open-base/core/lib/database/abort-unless"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { loseResponses } from "@tests/system/lose-responses.test-support"
+import { storeTestAttachment } from "@tests/system/store-test-attachment.test-support"
 import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-object.adapter"
-import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment.adapter"
+import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import * as attachmentTables from "@open-base/core/database/schema/system/attachment"
 import * as coreTables from "@open-base/core/database/schema/system/identity/system-core"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
@@ -23,8 +26,9 @@ function receiptBytes(): Uint8Array<ArrayBuffer> {
 async function createAttachmentContext(
   bucket: SystemAttachmentTestBucket,
   kekEnv: string = createSystemAttachmentTestKekEnvironment(1),
+  prepared?: D1Database,
 ) {
-  const db = await createLocalD1Database()
+  const db = prepared ?? (await createLocalD1Database())
 
   return {
     var: {
@@ -49,9 +53,7 @@ describe("添付の保管と取り出し", () => {
 
     const plaintext = receiptBytes()
 
-    const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
-    }).execute({
+    const stored = await storeTestAttachment(context, {
       storage: context,
       ownerAccountId,
       fileName: "領収書.pdf",
@@ -66,7 +68,7 @@ describe("添付の保管と取り出し", () => {
 
     expect(stored.byteSize).toBe(plaintext.byteLength)
 
-    const row = await new AttachmentAdapter(context).findById(stored.id)
+    const row = await new AttachmentRepository(context).findById(stored.id)
 
     if (row instanceof Error || row === null) {
       throw new Error("行が無い")
@@ -95,9 +97,7 @@ describe("添付の保管と取り出し", () => {
 
     const context = await createAttachmentContext(bucket)
 
-    const rejectedType = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
-    }).execute({
+    const rejectedType = await storeTestAttachment(context, {
       storage: context,
       ownerAccountId,
       fileName: "script.exe",
@@ -108,9 +108,7 @@ describe("添付の保管と取り出し", () => {
 
     expect(rejectedType).toBeInstanceOf(Error)
 
-    const rejectedSize = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
-    }).execute({
+    const rejectedSize = await storeTestAttachment(context, {
       storage: context,
       ownerAccountId,
       fileName: "huge.pdf",
@@ -134,9 +132,7 @@ describe("添付の保管と取り出し", () => {
       env: { ...base.env, ATTACHMENT_KEKS: undefined },
     }
 
-    const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
-    }).execute({
+    const stored = await storeTestAttachment(context, {
       storage: context,
       ownerAccountId,
       fileName: "領収書.pdf",
@@ -152,15 +148,111 @@ describe("添付の保管と取り出し", () => {
 test("同じ保存先への再書き込みと競合は元の暗号文を上書きしない", async () => {
   const bucket = new SystemAttachmentTestBucket()
   const context = await createAttachmentContext(bucket)
-  const adapter = new AttachmentObjectAdapter(context).forStorage(context)
+  const adapter = new AttachmentObjectAdapter(context)
   const original = new Uint8Array([1, 2, 3])
   const replacement = new Uint8Array([4, 5, 6])
   const results = await Promise.all([
-    adapter.put("att/immutable-object", original),
-    adapter.put("att/immutable-object", replacement),
+    adapter.put(context, "att/immutable-object", original),
+    adapter.put(context, "att/immutable-object", replacement),
   ])
   expect(results.filter((result) => result instanceof Error)).toHaveLength(1)
   expect(bucket.storedBytes("att/immutable-object")).toEqual(original)
-  expect(await adapter.put("att/immutable-object", original)).toBeInstanceOf(Error)
+  expect(await adapter.put(context, "att/immutable-object", original)).toBeInstanceOf(Error)
   expect(bucket.storedBytes("att/immutable-object")).toEqual(original)
+})
+
+test("添付の置き場所ではないキーには触らない", async () => {
+  const bucket = new SystemAttachmentTestBucket()
+  const context = await createAttachmentContext(bucket)
+  const adapter = new AttachmentObjectAdapter(context)
+  await bucket.put("other/file", new Uint8Array([1]))
+
+  for (const result of [
+    await adapter.put(context, "other/new", new Uint8Array([2])),
+    await adapter.get(context, "other/file"),
+    await adapter.exists(context, "other/file"),
+    await adapter.delete(context, "other/file"),
+  ]) {
+    expect(result).toMatchObject({ code: "attachment_object_key_invalid" })
+  }
+
+  expect(bucket.keys()).toEqual(["other/file"])
+})
+
+describe("預ける本人の確かめと、途切れた応答", () => {
+  /** 預ける本人が今も有効かを、書き込みと同じバッチで確かめる文を添えて預ける。 */
+  function store(context: Awaited<ReturnType<typeof createAttachmentContext>>) {
+    const active = abortUnless({
+      database: context.var.database,
+      condition: sql`EXISTS (SELECT 1 FROM system_accounts
+        WHERE id = ${ownerAccountId} AND status = 'active')`,
+      reason: "system_read_authorization_changed",
+    })
+
+    return storeTestAttachment(
+      context,
+      {
+        storage: context,
+        ownerAccountId,
+        fileName: " 領収書.pdf ",
+        contentType: "application/pdf",
+        content: receiptBytes(),
+        now,
+      },
+      [toD1Statement(context.env.DB, active)],
+    )
+  }
+
+  async function addOwner(db: D1Database, status: "active" | "suspended") {
+    await db
+      .prepare(
+        `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
+         VALUES (?1, ?2, 0, ?3, ?3)`,
+      )
+      .bind(ownerAccountId, status, now.getTime())
+      .run()
+  }
+
+  test("予約の時に止まっている本人の添付は、行も本体も残さない", async () => {
+    const bucket = new SystemAttachmentTestBucket()
+    const context = await createAttachmentContext(bucket)
+    await addOwner(context.env.DB, "suspended")
+
+    expect(await store(context)).toBeInstanceOf(Error)
+    expect(bucket.size()).toBe(0)
+    expect(
+      await context.env.DB.prepare("SELECT count(*) AS n FROM system_attachments").first("n"),
+    ).toBe(0)
+  })
+
+  test("本体を書く間に本人が止まったら、確定せずに掃除へ残す", async () => {
+    const bucket = new SystemAttachmentTestBucket()
+    const context = await createAttachmentContext(bucket)
+    await addOwner(context.env.DB, "active")
+    const put = bucket.put.bind(bucket)
+    bucket.put = async (key, value, options) => {
+      await context.env.DB.prepare("UPDATE system_accounts SET status = 'suspended'").run()
+
+      return put(key, value, options)
+    }
+
+    expect(await store(context)).toBeInstanceOf(Error)
+    expect(
+      await context.env.DB.prepare("SELECT status FROM system_attachments").all(),
+    ).toMatchObject({ results: [{ status: "uploading" }] })
+  })
+
+  test("予約と確定の応答が途切れても、書けていれば預かる", async () => {
+    const bucket = new SystemAttachmentTestBucket()
+    const db = await createLocalD1Database()
+    await addOwner(db, "active")
+
+    const stored = await store(await createAttachmentContext(bucket, undefined, loseResponses(db)))
+
+    expect(stored).toMatchObject({ status: "pending", fileName: "領収書.pdf" })
+    expect(await db.prepare("SELECT id, status FROM system_attachments").all()).toMatchObject({
+      results: [{ id: stored instanceof Error ? null : stored.id, status: "pending" }],
+    })
+    expect(bucket.size()).toBe(1)
+  })
 })

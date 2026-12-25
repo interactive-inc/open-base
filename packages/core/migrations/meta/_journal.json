@@ -589,6 +589,13 @@
       "when": 1700000083000,
       "tag": "0084_attachment_preservation_records",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "6",
+      "when": 1700000084000,
+      "tag": "0085_attachment_scan_state",
+      "breakpoints": true
     }
   ]
 }
