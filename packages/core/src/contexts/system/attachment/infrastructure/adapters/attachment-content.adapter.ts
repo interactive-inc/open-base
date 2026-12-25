@@ -238,6 +238,11 @@ export class AttachmentContentAdapter {
         throw chunk
       }
 
+      // 前の形は本体の全部が一つなので、返し終えるまで暗号文も持つと、二つ分がメモリに残る。
+      if (index === props.last) {
+        this.release(stored)
+      }
+
       if (props.range.length === props.range.byteSize) {
         await hasher.write(chunk)
 
@@ -257,12 +262,14 @@ export class AttachmentContentAdapter {
         props.range.offset + props.range.length - start,
       )
 
+      if (index === props.last) {
+        return
+      }
+
       index += 1
     }
 
-    if (index <= props.last) {
-      throw this.mismatch()
-    }
+    throw this.mismatch()
   }
 
   /** バイトの流れを、決まった大きさに切り直す。最後の一つは短い。渡した列は、次を求めるまでの間だけ使える。 */
