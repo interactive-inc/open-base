@@ -119,20 +119,41 @@ export class LeadRepository {
   }
 
   /**
-   * 一覧と同じ条件に当たるリードの、声を掛けてはいけない印だけを、件数によらず全て読む。宣伝のメールは、拒否より後の日に
-   * 改めて同意を受けていれば、断られていないとみなす。氏名や連絡先は読まない。
+   * 一覧と同じ条件に当たるリードの、声を掛けてはいけない印だけを、件数によらず全て読む。氏名や連絡先は返さない。名簿を入れ直すと、
+   * 断った相手が新しいリードとして入るので、同じ番号かアドレスを持つほかのリードが断っていても、断られたとみなす。電話は、
+   * 断られていない番号がほかにあれば、断られていないとみなす。宣伝のメールは、拒否より後の日に改めて同意を受けていれば、
+   * 断られていないとみなす。
    */
   async refusals(filter: LeadFilter) {
+    const latest = sql`${leads} current JOIN ${heads} head ON head.record_id = current.record_id AND head.revision = current.revision`
+    const phone = this.withoutSymbols(this.at("current", "$.phone"))
+    const mobilePhone = this.withoutSymbols(this.at("current", "$.mobile_phone"))
+    const email = sql`lower(${this.at("current", "$.email")})`
+    const refusesCalls = sql`${this.at("current", "$.call_refusal.on")} IS NOT NULL`
+    const refusal = this.at("current", "$.marketing_email.refusal.on")
+    const consent = this.at("current", "$.marketing_email.consent.on")
+
     const statement = toD1Statement(
       this.c.env.DB,
-      sql`SELECT current.record_id AS id,
-          json_extract(current.snapshot_json, '$.status') = 'excluded' AS is_excluded,
-          json_extract(current.snapshot_json, '$.call_refusal.on') IS NOT NULL AS refuses_calls,
-          coalesce(json_extract(current.snapshot_json, '$.marketing_email.refusal.on')
-            >= coalesce(json_extract(current.snapshot_json, '$.marketing_email.consent.on'), ''), 0) AS refuses_email
-        FROM ${leads} current
-        JOIN ${heads} head ON head.record_id = current.record_id AND head.revision = current.revision
-        WHERE ${this.conditions(filter) ?? sql`1`}`,
+      sql`WITH chosen AS MATERIALIZED (
+          SELECT current.record_id AS id, ${this.at("current", "$.status")} = 'excluded' AS is_excluded,
+            ${refusesCalls} AS refuses_calls, coalesce(${refusal} >= coalesce(${consent}, ''), 0) AS refuses_email,
+            nullif(${phone}, '') AS phone, nullif(${mobilePhone}, '') AS mobile_phone, ${email} AS email
+          FROM ${latest} WHERE ${this.conditions(filter) ?? sql`1`}
+        ), refused_number AS MATERIALIZED (
+          SELECT number FROM (SELECT phone AS number FROM chosen UNION SELECT mobile_phone FROM chosen)
+          WHERE EXISTS (SELECT 1 FROM ${latest} WHERE ${phone} = number AND ${refusesCalls})
+            OR EXISTS (SELECT 1 FROM ${latest} WHERE ${mobilePhone} = number AND ${refusesCalls})
+        ), refused_address AS (
+          SELECT address FROM (SELECT DISTINCT email AS address FROM chosen) CROSS JOIN ${latest}
+          WHERE ${email} = address
+          GROUP BY address HAVING max(${refusal}) >= coalesce(max(${consent}), '')
+        )
+        SELECT id, is_excluded,
+          refuses_calls OR coalesce(coalesce(phone, mobile_phone) IN (SELECT number FROM refused_number)
+            AND coalesce(mobile_phone, phone) IN (SELECT number FROM refused_number), 0) AS refuses_calls,
+          refuses_email OR coalesce(email IN (SELECT address FROM refused_address), 0) AS refuses_email
+        FROM chosen`,
     )
 
     const result = (

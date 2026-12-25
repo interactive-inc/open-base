@@ -152,6 +152,57 @@ test("一覧と同じ条件に当たる全てのリードの、対象外と、�
   expect([...(await refusals({ ids: [excluded.id] })).keys()]).toEqual([excluded.id])
 })
 
+test("断った相手を同じ番号かアドレスで入れ直したリードも、断られたとみなす", async () => {
+  const { db, issued, leads, save } = await setup()
+  const event = (on: string) => ({ on, evidence: { kind: "form" as const, reference: null } })
+  const marketing_email = { consent: event("2027-04-01"), refusal: event("2027-04-01") }
+  const call_refusal = { on: "2027-04-01", note: null }
+  await save({ phone: "03-1111-1111", email: "a@example.com", call_refusal, marketing_email })
+  await save({
+    mobile_phone: "090-2222-2222",
+    email: "b@example.com",
+    marketing_email,
+    call_refusal,
+  })
+  await save({ phone: "-", call_refusal })
+
+  const expected = new Map<string, readonly [refuses_calls: boolean, refuses_email: boolean]>()
+  for (const [extra, refuses] of [
+    [{ phone: "(03)11111111", email: "A@Example.com" }, [true, true]],
+    [{ mobile_phone: "03.1111.1111" }, [true, false]],
+    [{ phone: "09022222222", mobile_phone: "03 1111 1111" }, [true, false]],
+    // 断られていない番号がほかにあるか、断られた後に改めて同意を受けていれば、声を掛けられる。
+    [{ phone: "03-1111-1111", mobile_phone: "090-3333-3333" }, [false, false]],
+    [
+      {
+        email: "b@example.com",
+        marketing_email: { consent: event("2027-04-02"), refusal: null },
+      },
+      [false, false],
+    ],
+    // 番号の欄が記号だけのリードどうしは、同じ番号とみなさない。
+    [{ phone: "-" }, [false, false]],
+    [{}, [false, false]],
+  ] as const) {
+    expected.set((await save(extra)).id, refuses)
+  }
+
+  issued.length = 0
+  const read = await leads.refusals({ ids: [...expected.keys()] })
+  expect(new Map(read.map((one) => [one.id, [one.refuses_calls, one.refuses_email]]))).toEqual(
+    expected,
+  )
+
+  const plan = await db
+    .prepare(`EXPLAIN QUERY PLAN ${issued[0]}`)
+    .bind("[]")
+    .all<{ detail: string }>()
+  const steps = plan.results.map((step) => step.detail)
+  for (const index of ["lead_phone", "lead_mobile_phone", "lead_email"]) {
+    expect(steps).toContain(`SEARCH current USING INDEX ${index} (<expr>=?)`)
+  }
+})
+
 test("どの絞り方も索引で引き、続きを読む一覧は並べ直さない", async () => {
   const { db, issued, context, leads } = await setup()
   const id = crypto.randomUUID()
