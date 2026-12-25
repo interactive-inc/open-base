@@ -8,6 +8,7 @@ import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
+import { openSystemAccess } from "@tests/system/open-system-access.test-support"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/errors"
 import { AttachmentKekRegistryValue } from "@open-base/core/system/attachment/domain/values/attachment-kek-registry.value"
@@ -234,8 +235,9 @@ async function createFixture() {
     ).results
   const preserve = async (attachmentId: string) => {
     const current = await row(attachmentId)
-    const created = await new CreateAttachmentPreservation(context, {
-      preservations: new AttachmentPreservationRepository(context),
+    const access = openSystemAccess(context, rootAccountId, now)
+    const created = await new CreateAttachmentPreservation(access, {
+      preservations: new AttachmentPreservationRepository(access),
     }).execute({
       id: crypto.randomUUID(),
       attachmentId,
@@ -244,7 +246,6 @@ async function createFixture() {
       retainUntil: null,
       reason: "訴訟対応のため保全",
       actorAccountId: rootAccountId,
-      authorization: { assertions: [] },
       now,
     })
     if (created instanceof Error) {

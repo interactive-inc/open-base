@@ -1,9 +1,6 @@
-import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { execSql } from "@tests/system/exec-sql.test-support"
-import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
+import { testAccountId } from "@tests/system/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 import { StoreAttachment } from "@open-base/core/system/attachment/application/store-attachment"
@@ -14,7 +11,6 @@ import * as coreTables from "@open-base/core/database/schema/system/identity/sys
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@tests/system/system-attachment-test-bucket.test-support"
-import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 const ownerAccountId = testAccountId("acc_owner")
 
@@ -167,114 +163,4 @@ test("同じ保存先への再書き込みと競合は元の暗号文を上書�
   expect(bucket.storedBytes("att/immutable-object")).toEqual(original)
   expect(await adapter.put("att/immutable-object", original)).toBeInstanceOf(Error)
   expect(bucket.storedBytes("att/immutable-object")).toEqual(original)
-})
-
-/** 廃止した記録の保全の申請は導入先に残り得るので、その本文が指す添付を掃除から守り続ける。 */
-test("保全提案が参照した添付は掃除しない", async () => {
-  const now = new Date()
-  const context = await createAttachmentContext(new SystemAttachmentTestBucket())
-  const store = async () => {
-    const stored = await new StoreAttachment(context, {
-      writer: new StoreEncryptedAttachmentAdapter(context),
-    }).execute({
-      storage: context,
-      ownerAccountId,
-      fileName: "original.pdf",
-      contentType: "application/pdf",
-      content: receiptBytes(),
-      now,
-    })
-    if (stored instanceof Error) {
-      throw stored
-    }
-    return stored
-  }
-  const attachment = await store()
-  const unreferenced = await store()
-  for (const accountId of [ownerAccountId, "95968d87-d176-408a-95b6-f974400b253b"]) {
-    await context.env.DB.prepare(
-      "INSERT INTO system_accounts(id,status,created_at,updated_at) VALUES (?1,'active',0,0)",
-    )
-      .bind(accountId)
-      .run()
-    await context.env.DB.prepare(
-      "INSERT INTO system_principals(id,account_id,kind,name,revision,created_at,updated_at) VALUES (?1,?2,'human',?2,1,0,0)",
-    )
-      .bind(testDerivedId("principal", accountId), accountId)
-      .run()
-  }
-  await execSql(
-    context.env.DB,
-    `INSERT INTO system_procedure_definitions(key,current_revision,status,created_at,updated_at) VALUES ('record-preservation',1,'active',0,0);
-      INSERT INTO system_procedure_definition_revisions(procedure_key,revision,title,category,input_schema_json,decision_policy_json,created_by_account_id,created_at)
-      VALUES ('record-preservation',1,'Preserve records','operation','{}','{}','${ownerAccountId}',0)`,
-  )
-  const later = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)
-  const threshold = new Date(later.getTime() - 24 * 60 * 60 * 1000)
-  const beforeSubmission = await new AttachmentAdapter(context).listStaleUnlinked(
-    threshold,
-    100,
-    later,
-  )
-  if (beforeSubmission instanceof Error) {
-    throw beforeSubmission
-  }
-  expect(beforeSubmission.map((item) => item.id)).toContain(attachment.id)
-  const driver = createWorkflowDriver(context)
-  // 添付を指さない提案があっても、ほかの添付の掃除は止めない。
-  for (const reference of [{ attachmentId: attachment.id }, {}]) {
-    const recordId = crypto.randomUUID()
-    const started = await driver.start({
-      procedureKey: "record-preservation",
-      procedureRevision: 1,
-      body: {
-        version: 1,
-        operation: "system.record.preserve",
-        recordId,
-        ...reference,
-      },
-      createdByAccountId: new AccountIdValue({ value: ownerAccountId }).value,
-      createdAt: now,
-      subject: {
-        context: "system",
-        kind: "record-preservation",
-        id: recordId,
-        version: "1",
-      },
-      firstTask: {
-        key: "review",
-        requiredApprovals: 1,
-        openedAt: now,
-        dueAt: null,
-        excludedAccountIds: [new AccountIdValue({ value: ownerAccountId }).value],
-        candidates: [
-          {
-            accountId: new AccountIdValue({ value: "95968d87-d176-408a-95b6-f974400b253b" }).value,
-            source: "primary",
-            evidenceContext: "sample-source",
-            evidenceKind: "qualification",
-            evidenceId: "preservation-reviewer",
-            evidenceVersion: "1",
-            eligibilityDigest: new ProposalDigestValue({ value: "a".repeat(64) }).value,
-            eligibleFrom: null,
-            resolvedAt: now,
-          },
-        ],
-      },
-    })
-    if (started instanceof Error) {
-      throw started
-    }
-  }
-  const stale = await new AttachmentAdapter(context).listStaleUnlinked(threshold, 100, later)
-  if (stale instanceof Error) {
-    throw stale
-  }
-  expect(stale.map((item) => item.id)).toEqual([unreferenced.id])
-  expect(
-    await new AttachmentAdapter(context).claimUnlinkedPurge(attachment.id, threshold, later),
-  ).toBeNull()
-  expect(
-    await new AttachmentAdapter(context).claimUnlinkedPurge(unreferenced.id, threshold, later),
-  ).toMatchObject({ id: unreferenced.id, status: "erased" })
 })

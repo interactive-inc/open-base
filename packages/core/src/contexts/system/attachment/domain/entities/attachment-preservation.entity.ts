@@ -1,5 +1,3 @@
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { z } from "zod"
 
@@ -151,32 +149,8 @@ export class AttachmentPreservationEntity {
     })
   }
 
-  audit(before: AttachmentPreservationEntity | null): SystemAuditEventValue | Error {
-    return SystemAuditEventValue.restore({
-      eventId: this.release?.auditEventId ?? this.auditEventId,
-      actorAccountId: this.release?.actorAccountId ?? this.actorAccountId,
-      action:
-        this.release === null
-          ? new SystemAuditActionValue({ name: "systemAttachmentPreservationCreated" }).value
-          : new SystemAuditActionValue({ name: "systemAttachmentPreservationReleased" }).value,
-      targetType: "system:attachment-preservation",
-      targetId: this.id,
-      outcome: "succeeded",
-      reasonCode: null,
-      authorizationJson: JSON.stringify({
-        required_permission_keys: ["system:admin"],
-        principal_kind: "human",
-        step_up: true,
-      }),
-      beforeJson: before === null ? null : JSON.stringify(before.fields()),
-      afterJson: JSON.stringify(this.fields()),
-      metadataJson: null,
-      occurredAtEpochMilliseconds: Date.parse(this.release?.at ?? this.createdAt),
-    })
-  }
-
   /** 監査に残す項目と並びを固定する。 */
-  private fields(): Props {
+  fields(): Readonly<Props> {
     return {
       id: this.id,
       attachmentId: this.attachmentId,

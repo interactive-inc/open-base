@@ -13,9 +13,6 @@ type Props = Readonly<{
   actorAccountId: string
   operationId: string
   expectedRevision: 1
-
-  /** 入口が確かめた権限と再認証。再送の参照と保存のたびに検査し直す。 */
-  authorization: Parameters<AttachmentPreservationRepository["write"]>[0]
   now: Date
 }>
 
@@ -29,16 +26,13 @@ export class ReleaseAttachmentPreservation {
   }
 
   async execute(props: Props) {
-    const command = AttachmentPreservationEntity.prepareRelease(
-      omitKeys(props, ["authorization", "now"]),
-      props.now,
-    )
+    const command = AttachmentPreservationEntity.prepareRelease(omitKeys(props, ["now"]), props.now)
 
     if (command instanceof Error) {
       return command
     }
 
-    const existing = await this.deps.preservations.find(props.authorization, command.id)
+    const existing = await this.deps.preservations.find(command.id)
 
     if (existing instanceof Error) {
       return existing
@@ -72,37 +66,8 @@ export class ReleaseAttachmentPreservation {
       )
     }
 
-    const audit = preservation.audit(existing)
+    const written = await this.deps.preservations.write(existing, preservation)
 
-    if (audit instanceof Error) {
-      return audit
-    }
-
-    const written = await this.deps.preservations.write(props.authorization, preservation, audit)
-
-    if (written === "written") {
-      return { kind: "released" as const, preservation }
-    }
-
-    if (!(written instanceof ConflictError)) {
-      return written
-    }
-
-    const raced = await this.deps.preservations.find(props.authorization, command.id)
-
-    if (raced instanceof Error) {
-      return raced
-    }
-
-    const racedRelease = raced?.release
-
-    return raced !== null &&
-      racedRelease !== null &&
-      racedRelease !== undefined &&
-      racedRelease.operationId === command.operationId &&
-      racedRelease.reason === command.reason &&
-      racedRelease.actorAccountId === command.actorAccountId
-      ? { kind: "replayed" as const, preservation: raced }
-      : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")
+    return written instanceof Error ? written : { kind: "released" as const, preservation }
   }
 }

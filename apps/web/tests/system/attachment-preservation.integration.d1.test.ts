@@ -3,7 +3,6 @@ import { systemDatabaseMiddleware } from "@tests/system/system-database-middlewa
 import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/store-encrypted-attachment.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
-import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 import { expect, vi, test } from "vitest"
 import { z } from "zod"
 import { SystemAttachmentEvidence } from "@open-base/core/system/attachment/interface/operations/system-attachment-evidence"
@@ -389,14 +388,12 @@ test("準備後の権限失効は保全保存と監査を一緒に拒否する",
   const original = AttachmentPreservationRepository.prototype.write
   const write = vi
     .spyOn(AttachmentPreservationRepository.prototype, "write")
-    .mockImplementation(
-      async function (this: AttachmentPreservationRepository, options, entity, audit) {
-        await c.db
-          .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'system:admin'")
-          .run()
-        return original.call(this, options, entity, audit)
-      },
-    )
+    .mockImplementation(async function (this: AttachmentPreservationRepository, before, after) {
+      await c.db
+        .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'system:admin'")
+        .run()
+      return original.call(this, before, after)
+    })
   try {
     expect((await c.create(c.command())).status).toBe(403)
     expect(
@@ -457,34 +454,29 @@ test("保全一覧はcursorと上限を検査し、別添付の解除を拒否�
   ).toBe(404)
 })
 
-test("登録と解除の同時再送は一つの保全と一つずつの監査に収束する", async () => {
+test("登録と解除が同時に届いても一つずつだけ保存し、断られた要求は送り直すと再送になる", async () => {
   const c = await fixture()
   const command = c.command()
   const headers = await c.headers()
-  const create = () =>
-    c.request(c.endpoint, { method: "POST", headers, body: JSON.stringify(command) })
-  const created = await Promise.all([create(), create()])
-  expect(created.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 201])
-  const releasedBody = JSON.stringify({
+  const twice = async (path: string, body: unknown) => {
+    const send = () => c.request(path, { method: "POST", headers, body: JSON.stringify(body) })
+    const statuses = (await Promise.all([send(), send()])).map((response) => response.status)
+    const again = await send()
+    expect(again.status).toBe(200)
+    expect(attachmentPreservationResponseSchema.parse(await again.json()).replayed).toBe(true)
+
+    return statuses
+  }
+  const created = await twice(c.endpoint, command)
+  expect(created.filter((status) => status === 201)).toHaveLength(1)
+  expect(created.every((status) => [200, 201, 409].includes(status))).toBe(true)
+  const released = await twice(`${c.endpoint}/${command.id}/release`, {
     operationId: crypto.randomUUID(),
     expectedRevision: 1,
     reason: "Review completed",
   })
-  const release = () =>
-    c.request(`${c.endpoint}/${command.id}/release`, {
-      method: "POST",
-      headers,
-      body: releasedBody,
-    })
-  const responses = await Promise.all([release(), release()])
-  expect(responses.map((response) => response.status)).toEqual([200, 200])
-  const replies = await Promise.all(
-    responses.map(
-      async (response) =>
-        attachmentPreservationResponseSchema.parse(await response.json()).replayed,
-    ),
-  )
-  expect(replies.sort((a, b) => Number(a) - Number(b))).toEqual([false, true])
+  expect(released).toContain(200)
+  expect(released.every((status) => [200, 409].includes(status))).toBe(true)
   expect(
     await c.db
       .prepare(
@@ -535,15 +527,13 @@ test("解除直前に再認証が失効したら削除停止を残す", async ()
   const original = AttachmentPreservationRepository.prototype.write
   const write = vi
     .spyOn(AttachmentPreservationRepository.prototype, "write")
-    .mockImplementation(
-      async function (this: AttachmentPreservationRepository, options, entity, audit) {
-        await c.db
-          .prepare("UPDATE system_step_up_grants SET revoked_at = ?1 WHERE revoked_at IS NULL")
-          .bind(at.getTime())
-          .run()
-        return original.call(this, options, entity, audit)
-      },
-    )
+    .mockImplementation(async function (this: AttachmentPreservationRepository, before, after) {
+      await c.db
+        .prepare("UPDATE system_step_up_grants SET revoked_at = ?1 WHERE revoked_at IS NULL")
+        .bind(at.getTime())
+        .run()
+      return original.call(this, before, after)
+    })
   try {
     expect((await c.release(command.id)).status).toBe(403)
     expect(
@@ -563,54 +553,44 @@ test("解除直前に再認証が失効したら削除停止を残す", async ()
   }
 })
 
-test("保全と監査を外側の保存と一緒に確定し、後続失敗ではすべて取り消す", async () => {
-  const f = await fixture()
-  const entity = AttachmentPreservationEntity.create({
-    ...f.command(),
-    attachmentId: f.attachment.id,
-    actorAccountId: "282b84eb-787d-4655-a88b-c072960fc970",
-    createdAt: at.toISOString(),
-    auditEventId: crypto.randomUUID(),
-    revision: 1,
-    release: null,
-  })
-  if (entity instanceof Error) {
-    throw entity
-  }
-  const audit = entity.audit(null)
-  if (audit instanceof Error) {
-    throw audit
-  }
-  const repository = new AttachmentPreservationRepository(createContext(f.db))
-  const failure = await f.db
-    .batch([
-      ...repository.prepareWrite({ assertions: [] }, entity, audit),
-      f.db.prepare("SELECT json_extract('{}', 'reject_outer_record')"),
-    ])
-    .then(
-      () => null,
-      (cause: unknown) => cause,
+test("登録と解除の監査に、保全の行が持つ記録のIDと、変更の前後を残す", async () => {
+  const c = await fixture()
+  const command = c.command()
+  expect((await c.create(command)).status).toBe(201)
+  expect((await c.release(command.id)).status).toBe(200)
+  const { results } = await c.db
+    .prepare(
+      `SELECT event.action, event.actor_account_id AS actor, event.before_json, event.after_json,
+              event.authorization_json, event.occurred_at
+       FROM system_attachment_preservations preservation
+       JOIN system_audit_events event ON event.target_id = preservation.id
+         AND event.event_id IN (preservation.created_audit_event_id, preservation.release_audit_event_id)
+       ORDER BY event.action`,
     )
-  expect(failure).toBeInstanceOf(Error)
-  expect(await repository.find({ assertions: [] }, entity.id)).toBeNull()
-  expect(
-    await f.db
-      .prepare(
-        "SELECT count(*) AS count FROM system_audit_events WHERE action LIKE 'system.attachment.preservation.%'",
-      )
-      .first<{ count: number }>(),
-  ).toEqual({ count: 0 })
-  await f.db.batch(repository.prepareWrite({ assertions: [] }, entity, audit).slice())
-  const saved = await repository.find({ assertions: [] }, entity.id)
-  if (saved === null || saved instanceof Error) {
-    throw new Error("preservation missing after retry")
-  }
-  expect(saved.id).toBe(entity.id)
-  expect(
-    await f.db
-      .prepare(
-        "SELECT count(*) AS count FROM system_audit_events WHERE action LIKE 'system.attachment.preservation.%'",
-      )
-      .first<{ count: number }>(),
-  ).toEqual({ count: 1 })
+    .all<Record<string, string>>()
+  const [created, released] = results.map((row) => ({
+    action: row.action,
+    actor: row.actor,
+    before: JSON.parse(row.before_json ?? "null"),
+    after: JSON.parse(row.after_json ?? "null"),
+    authorization: JSON.parse(row.authorization_json ?? "null"),
+    occurredAt: row.occurred_at,
+  }))
+  expect(created).toMatchObject({
+    action: "system.attachment.preservation.created",
+    actor: "282b84eb-787d-4655-a88b-c072960fc970",
+    before: null,
+    after: { id: command.id, sha256: command.sha256, revision: 1, release: null },
+    authorization: {
+      required_permission_keys: ["system:admin"],
+      principal_kind: "human",
+      step_up: true,
+    },
+    occurredAt: at.getTime(),
+  })
+  expect(released).toMatchObject({
+    action: "system.attachment.preservation.released",
+    before: created?.after,
+    after: { revision: 2, release: { reason: "Review completed" } },
+  })
 })

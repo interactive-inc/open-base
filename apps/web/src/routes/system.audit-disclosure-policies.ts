@@ -3,7 +3,7 @@ import { PublishSystemAuditDisclosurePolicy } from "@open-base/core/system/audit
 import { auditDisclosureInputSchema } from "@/api/http/system/audit-disclosure-input"
 import { auditDisclosureScopeInputSchema } from "@/api/http/system/audit-disclosure-scope-query"
 import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/system-audit-disclosure-policy.repository"
-import { AuthorizeAuditPolicy } from "@open-base/core/system/authorization/interface/queries/authorize-audit-policy"
+import { AuthorizeAdministratorOperation } from "@open-base/core/system/authorization/interface/queries/authorize-administrator-operation"
 import { toAuditDisclosureHttpFailure } from "@/api/http/system/to-audit-disclosure-http-failure"
 import { auditDisclosurePolicySchema } from "@/api/http/system/audit-disclosure-policy.schema"
 import { SystemAuditDisclosureHttpError } from "@/api/http/system/errors"
@@ -27,7 +27,7 @@ export const GET = systemFactory.createHandlers(
   zValidator("query", auditDisclosureScopeInputSchema),
   async (context) => {
     context.header("Cache-Control", "no-store")
-    const authorization = new AuthorizeAuditPolicy(context)
+    const authorization = new AuthorizeAdministratorOperation(context)
     const proof = await authorization.execute({
       accountId: context.var.userId,
       tokenVersion: context.var.accountTokenVersion,
@@ -63,7 +63,7 @@ export const POST = systemFactory.createHandlers(
   async (context) => {
     context.header("Cache-Control", "no-store")
     const now = context.var.now()
-    const authorization = new AuthorizeAuditPolicy(context)
+    const authorization = new AuthorizeAdministratorOperation(context)
     const proof = await authorization.execute({
       accountId: context.var.userId,
       tokenVersion: context.var.accountTokenVersion,

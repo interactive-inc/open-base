@@ -1,7 +1,7 @@
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
 import { SystemAttachmentPreservationHttpError } from "@/api/http/system/errors"
 import { ReleaseAttachmentPreservation } from "@open-base/core/system/attachment/application/release-attachment-preservation"
-import { AttachmentPreservationAuthorizationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-preservation-authorization.adapter"
+import { requireAttachmentPreservationAccess } from "@/api/http/system/require-attachment-preservation-access"
 import { toAttachmentPreservationHttpFailure } from "@/api/http/system/to-attachment-preservation-http-failure"
 import { attachmentPreservationSchema } from "@/api/http/system/attachment-preservation.schema"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
@@ -36,28 +36,18 @@ export const POST = systemFactory.createHandlers(
   ),
   async (context) => {
     const now = context.var.now()
-    const authorization = new AttachmentPreservationAuthorizationAdapter(context)
-    const proof = await authorization.authorize({
-      accountId: context.var.userId,
-      tokenVersion: context.var.accountTokenVersion,
-      sessionFamilyId: context.var.accountSessionFamilyId ?? null,
+    const access = await requireAttachmentPreservationAccess(context, {
       now,
       stepUpToken: context.req.header("x-system-step-up") ?? "",
     })
-    if (proof instanceof Error || proof === "forbidden") {
-      throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(proof))
-    }
-    const preservations = new AttachmentPreservationRepository(context)
-    const service = new ReleaseAttachmentPreservation(context, {
-      preservations,
-    })
+    const preservations = new AttachmentPreservationRepository(access)
+    const service = new ReleaseAttachmentPreservation(access, { preservations })
     const parameters = context.req.valid("param")
     const result = await service.execute({
       ...context.req.valid("json"),
       id: parameters.preservationId,
       attachmentId: parameters.attachmentId,
       actorAccountId: context.var.userId,
-      authorization: { assertions: proof },
       now,
     })
     if (result instanceof Error) {

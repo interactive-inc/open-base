@@ -4,6 +4,7 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { openSystemAccess } from "@tests/system/open-system-access.test-support"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
 
 const root = "compliance/privacy-requests"
@@ -789,8 +790,9 @@ test("従業員の添付がすべて保全されていれば、消去の申請�
     )
     .bind(attachmentId, employee.accountId, `att/${attachmentId}`, "a".repeat(64))
     .run()
-  const preserved = await new CreateAttachmentPreservation(createContext(db), {
-    preservations: new AttachmentPreservationRepository(createContext(db)),
+  const access = openSystemAccess(createContext(db), fixture.people[0]!.accountId)
+  const preserved = await new CreateAttachmentPreservation(access, {
+    preservations: new AttachmentPreservationRepository(access),
   }).execute({
     id: crypto.randomUUID(),
     attachmentId,
@@ -799,7 +801,6 @@ test("従業員の添付がすべて保全されていれば、消去の申請�
     retainUntil: null,
     reason: "Kept for a pending dispute",
     actorAccountId: fixture.people[0]!.accountId,
-    authorization: { assertions: [] },
     now: new Date(),
   })
   expect(preserved).not.toBeInstanceOf(Error)

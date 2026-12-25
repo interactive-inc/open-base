@@ -14,9 +14,6 @@ type Props = Readonly<{
   sha256: string
   kind: "hold" | "retention"
   retainUntil: string | null
-
-  /** 入口が確かめた権限と再認証。再送の参照と保存のたびに検査し直す。 */
-  authorization: Parameters<AttachmentPreservationRepository["write"]>[0]
   now: Date
 }>
 
@@ -31,7 +28,7 @@ export class CreateAttachmentPreservation {
 
   async execute(props: Props) {
     const command = AttachmentPreservationEntity.prepareCreation(
-      omitKeys(props, ["authorization", "now"]),
+      omitKeys(props, ["now"]),
       props.now,
     )
 
@@ -39,7 +36,7 @@ export class CreateAttachmentPreservation {
       return command
     }
 
-    const existing = await this.deps.preservations.find(props.authorization, command.id)
+    const existing = await this.deps.preservations.find(command.id)
 
     if (existing instanceof Error) {
       return existing
@@ -63,30 +60,8 @@ export class CreateAttachmentPreservation {
       return preservation
     }
 
-    const audit = preservation.audit(null)
+    const written = await this.deps.preservations.write(null, preservation)
 
-    if (audit instanceof Error) {
-      return audit
-    }
-
-    const written = await this.deps.preservations.write(props.authorization, preservation, audit)
-
-    if (written === "written") {
-      return { kind: "created" as const, preservation }
-    }
-
-    if (!(written instanceof ConflictError)) {
-      return written
-    }
-
-    const raced = await this.deps.preservations.find(props.authorization, command.id)
-
-    if (raced instanceof Error) {
-      return raced
-    }
-
-    return raced !== null && raced.matchesCreation(command)
-      ? { kind: "replayed" as const, preservation: raced }
-      : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")
+    return written instanceof Error ? written : { kind: "created" as const, preservation }
   }
 }

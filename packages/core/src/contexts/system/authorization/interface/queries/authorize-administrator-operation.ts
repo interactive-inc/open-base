@@ -12,7 +12,8 @@ type Props = Readonly<{
   stepUpToken: string | null
 }>
 
-export class AuthorizeAuditPolicy {
+/** 人の現在の `system:admin` と、渡されたときは再認証を確かめる。同じ確かめを、読み書きと同じバッチに並べる文で返す。 */
+export class AuthorizeAdministratorOperation {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }

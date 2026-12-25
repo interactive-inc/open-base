@@ -1,6 +1,5 @@
 import type { AttachmentStatus } from "@open-base/core/system/attachment/domain/values/attachment-status.value"
 import type { AttachmentScanStateValue } from "@open-base/core/system/attachment/domain/values/attachment-scan-state.value"
-import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
@@ -53,6 +52,9 @@ export const systemAttachments = sqliteTable(
 
 export type SystemAttachmentRow = InferSelectModel<typeof systemAttachments>
 
+/**
+ * 添付を消さない約束。登録と解除の監査は、同じバッチで保存し、この行には監査の記録のIDだけを残す。
+ */
 export const systemAttachmentPreservations = sqliteTable(
   "system_attachment_preservations",
   {
@@ -64,18 +66,13 @@ export const systemAttachmentPreservations = sqliteTable(
     reason: text("reason").notNull(),
     createdByAccountId: text("created_by_account_id").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    createdAuditEventId: text("created_audit_event_id")
-      .notNull()
-      .unique()
-      .references(() => systemAuditEvents.eventId),
+    createdAuditEventId: text("created_audit_event_id").notNull().unique(),
     revision: integer("revision").notNull(),
     releaseOperationId: text("release_operation_id").unique(),
     releasedByAccountId: text("released_by_account_id"),
     releasedAt: integer("released_at", { mode: "timestamp_ms" }),
     releaseReason: text("release_reason"),
-    releaseAuditEventId: text("release_audit_event_id")
-      .unique()
-      .references(() => systemAuditEvents.eventId),
+    releaseAuditEventId: text("release_audit_event_id").unique(),
   },
   (table) => [
     index("system_attachment_preservations_target_idx").on(table.attachmentId, table.id),

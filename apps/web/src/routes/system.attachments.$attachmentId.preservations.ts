@@ -2,7 +2,7 @@ import { SystemAttachmentPreservationHttpError } from "@/api/http/system/errors"
 import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/create-attachment-preservation"
 import { attachmentPreservationInputSchema } from "@/api/http/system/attachment-preservation-input"
 import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment-preservation.repository"
-import { AttachmentPreservationAuthorizationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-preservation-authorization.adapter"
+import { requireAttachmentPreservationAccess } from "@/api/http/system/require-attachment-preservation-access"
 import { toAttachmentPreservationHttpFailure } from "@/api/http/system/to-attachment-preservation-http-failure"
 import { attachmentPreservationSchema } from "@/api/http/system/attachment-preservation.schema"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
@@ -35,23 +35,13 @@ export const GET = systemFactory.createHandlers(
     }),
   ),
   async (context) => {
-    const authorization = new AttachmentPreservationAuthorizationAdapter(context)
-    const proof = await authorization.authorize({
-      accountId: context.var.userId,
-      tokenVersion: context.var.accountTokenVersion,
-      sessionFamilyId: context.var.accountSessionFamilyId ?? null,
+    const access = await requireAttachmentPreservationAccess(context, {
       now: context.var.now(),
       stepUpToken: null,
     })
-    if (proof instanceof Error || proof === "forbidden") {
-      throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(proof))
-    }
     const query = context.req.valid("query")
-    const attachmentPreservationRepository = new AttachmentPreservationRepository(context)
+    const attachmentPreservationRepository = new AttachmentPreservationRepository(access)
     const records = await attachmentPreservationRepository.findMany(
-      {
-        assertions: proof,
-      },
       context.req.valid("param").attachmentId,
       query.cursor ?? "",
       query.limit + 1,
@@ -78,26 +68,16 @@ export const POST = systemFactory.createHandlers(
   zValidator("json", attachmentPreservationInputSchema),
   async (context) => {
     const now = context.var.now()
-    const authorization = new AttachmentPreservationAuthorizationAdapter(context)
-    const proof = await authorization.authorize({
-      accountId: context.var.userId,
-      tokenVersion: context.var.accountTokenVersion,
-      sessionFamilyId: context.var.accountSessionFamilyId ?? null,
+    const access = await requireAttachmentPreservationAccess(context, {
       now,
       stepUpToken: context.req.header("x-system-step-up") ?? "",
     })
-    if (proof instanceof Error || proof === "forbidden") {
-      throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(proof))
-    }
-    const preservations = new AttachmentPreservationRepository(context)
-    const service = new CreateAttachmentPreservation(context, {
-      preservations,
-    })
+    const preservations = new AttachmentPreservationRepository(access)
+    const service = new CreateAttachmentPreservation(access, { preservations })
     const result = await service.execute({
       ...context.req.valid("json"),
       attachmentId: context.req.valid("param").attachmentId,
       actorAccountId: context.var.userId,
-      authorization: { assertions: proof },
       now,
     })
     if (result instanceof Error) {
