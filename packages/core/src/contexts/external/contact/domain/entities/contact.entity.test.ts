@@ -79,3 +79,23 @@ test("宣伝のメールの同意と拒否は消さず、日を前に戻さず�
     }),
   ).toBeInstanceOf(ContactEntity)
 })
+
+test("電話を断られた記録は消さず、日を前に戻さず、電話番号の訂正では残す", () => {
+  const phone = contactOf({ channel: { type: "phone", number: "03-0000-0000" } })
+  const refused = { ...phone, call_refusal: { on: "2027-04-01", note: null } }
+  const later = { ...refused, expected_revision: 1 }
+
+  expect(change(phone, later)).toBeInstanceOf(ContactEntity)
+  expect(
+    change(refused, { ...later, channel: { type: "phone", number: "03-0000-0001" } }),
+  ).toBeInstanceOf(ContactEntity)
+  expect(
+    change(refused, { ...later, call_refusal: { on: "2027-05-01", note: "Asked again" } }),
+  ).toBeInstanceOf(ContactEntity)
+
+  for (const call_refusal of [undefined, null, { on: "2027-03-31", note: null }]) {
+    const failure = change(refused, { ...later, call_refusal })
+    expect(failure).toBeInstanceOf(ConflictError)
+    expect(failure).toMatchObject({ code: "contact_call_refusal_removed" })
+  }
+})

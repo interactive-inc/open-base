@@ -4,8 +4,8 @@ import type { ContactChangeValue } from "@open-base/core/external/contact/domain
 type Props = Readonly<{ version: ContactChangeValue }>
 
 /**
- * 連絡先の版。持ち主と手段の種類は最初の版から変えず、取り消した連絡先には版を足さない。宣伝のメールの同意と拒否は
- * 法令の記録の置き場なので、一度記録したものを消さず、日を前に戻さない。
+ * 連絡先の版。持ち主と手段の種類は最初の版から変えず、取り消した連絡先には版を足さない。宣伝のメールの同意と拒否、電話を
+ * 断られた記録は法令の記録の置き場なので、一度記録したものを消さず、日を前に戻さない。
  */
 export class ContactEntity {
   readonly version
@@ -54,6 +54,10 @@ export class ContactEntity {
       return new ConflictError("contact_marketing_record_removed")
     }
 
+    if (this.removesCallRefusal(command)) {
+      return new ConflictError("contact_call_refusal_removed")
+    }
+
     return new ContactEntity({ version: command })
   }
 
@@ -67,5 +71,12 @@ export class ContactEntity {
         !(next.marketing_email?.consent && next.marketing_email.consent.on >= consent.on)) ||
       (refusal && !(next.marketing_email?.refusal && next.marketing_email.refusal.on >= refusal.on))
     )
+  }
+
+  /** この版が持つ電話を断られた記録を、次の版が消すか、日を前に戻すか。 */
+  private removesCallRefusal(next: ContactChangeValue) {
+    const refusal = this.version.call_refusal
+
+    return refusal !== null && !(next.call_refusal && next.call_refusal.on >= refusal.on)
   }
 }

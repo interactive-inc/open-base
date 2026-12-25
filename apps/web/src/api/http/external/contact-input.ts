@@ -4,6 +4,9 @@ import { ContactChangeValue } from "@open-base/core/external/contact/domain/valu
 const id = z.uuid().lowercase()
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 
+/** 電話かFAXの番号。全角の数字と記号は半角にそろえる。 */
+const number = z.string().normalize("NFKC").trim().min(1).max(50)
+
 /** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
 const marketingEvent = z.strictObject({
   on: date,
@@ -13,7 +16,10 @@ const marketingEvent = z.strictObject({
   }),
 })
 
-/** 連絡先の一つの版。持ち主と手段はそれぞれ一つだけ指定する。 */
+/**
+ * 連絡先の一つの版。持ち主と手段はそれぞれ一つだけ指定する。住所の都道府県と市区町村、電話を断られた記録は省ける。
+ * 省けば、記録が無い（null）とみなす。
+ */
 export const contactInputSchema = z
   .strictObject({
     id,
@@ -26,7 +32,8 @@ export const contactInputSchema = z
     ]),
     channel: z.discriminatedUnion("type", [
       z.strictObject({ type: z.literal("email"), address: z.email().max(254) }),
-      z.strictObject({ type: z.literal("phone"), number: z.string().trim().min(1).max(50) }),
+      z.strictObject({ type: z.literal("phone"), number }),
+      z.strictObject({ type: z.literal("fax"), number }),
       z.strictObject({
         type: z.literal("address"),
         country: z
@@ -34,7 +41,12 @@ export const contactInputSchema = z
           .regex(/^[A-Z]{2}$/)
           .nullable(),
         postal_code: z.string().trim().min(1).max(20).nullable(),
-        lines: z.array(z.string().trim().min(1).max(200)).min(1).max(4),
+        /** 都道府県か州。 */
+        region: z.string().trim().min(1).nullable().default(null),
+        /** 市区町村。 */
+        city: z.string().trim().min(1).nullable().default(null),
+        /** 町名、番地、建物。分けていない住所は、全体をここに入れる。 */
+        lines: z.array(z.string().trim().min(1).max(200)),
       }),
     ]),
     purpose: z.enum(["general", "work", "billing", "shipping"]),
@@ -43,6 +55,11 @@ export const contactInputSchema = z
     marketing_email: z
       .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
       .nullable(),
+    /** 電話を断られた日と理由。電話番号だけが持つ。 */
+    call_refusal: z
+      .strictObject({ on: date, note: z.string().trim().min(1).nullable() })
+      .nullable()
+      .default(null),
     status: z.enum(["active", "voided"]),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(3000).optional(),

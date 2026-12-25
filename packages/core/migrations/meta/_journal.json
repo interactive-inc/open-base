@@ -652,6 +652,13 @@
       "when": 1700000092000,
       "tag": "0093_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "6",
+      "when": 1700000093000,
+      "tag": "0094_contact_channels",
+      "breakpoints": true
     }
   ]
 }

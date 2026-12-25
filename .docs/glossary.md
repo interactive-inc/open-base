@@ -148,11 +148,15 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 社外の連絡先 - ContactEntity
 
-社外の人物、所属、組織、部署が持つメールアドレス、電話番号、住所の一件。用途と有効期間を持つ。旧い社外担当者を人物、所属、連絡先に分けたもの。`external/contact`。[[features/external/contacts|社外の連絡先]]
+社外の人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所の一件。用途と有効期間を持つ。旧い社外担当者を人物、所属、連絡先に分けたもの。`external/contact`。[[features/external/contacts|社外の連絡先]]
 
 ## 宣伝のメールの同意と拒否 - MarketingEmail
 
 メールアドレスの連絡先に、日付と根拠とともに残す、宣伝のメールを受け取ることの同意と拒否。一度記録したら消さず、日を前に戻さない。
+
+## 電話を断られた記録 - CallRefusal
+
+電話番号の連絡先に、断られた日と理由で残す、もう電話を掛けないでほしいという相手の意思。断った人にまた掛けないために、一度記録したら消さず、日を前に戻さない。[[features/external/contacts|社外の連絡先]]
 
 ## 社外の組織 - OrganizationEntity
 

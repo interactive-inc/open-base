@@ -15,8 +15,8 @@ const revisionColumns = () => ({
 })
 
 /**
- * 社外の連絡先の版。持ち主（人物、所属、組織、部署）、メールアドレスか電話番号か住所、用途、有効期間、宣伝のメールの
- * 同意と拒否を追記する。
+ * 社外の連絡先の版。持ち主（人物、所属、組織、部署）、メールアドレスか電話番号かFAXの番号か住所、用途、有効期間、宣伝の
+ * メールの同意と拒否、電話を断られた記録を追記する。`contact_value` は、小文字にしたアドレスか、記号を除いた番号で引く。
  */
 export const contactRevisions = sqliteTable("contact_revisions", revisionColumns(), (t) => [
   primaryKey({ columns: [t.recordId, t.revision] }),
@@ -24,6 +24,15 @@ export const contactRevisions = sqliteTable("contact_revisions", revisionColumns
   index("contact_owner_person").on(sql`json_extract(${t.snapshotJson}, '$.owner.person_id')`),
   index("contact_owner_organization").on(
     sql`json_extract(${t.snapshotJson}, '$.owner.organization_id')`,
+  ),
+  index("contact_owner_affiliation").on(
+    sql`json_extract(${t.snapshotJson}, '$.owner.affiliation_id')`,
+  ),
+  index("contact_owner_department").on(
+    sql`json_extract(${t.snapshotJson}, '$.owner.department_id')`,
+  ),
+  index("contact_value").on(
+    sql`coalesce(lower(json_extract(${t.snapshotJson}, '$.channel.address')), replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(json_extract(${t.snapshotJson}, '$.channel.number'), ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', ''), '/', ''), 'ー', ''), '‐', ''), '−', ''))`,
   ),
 ])
 

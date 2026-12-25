@@ -14,8 +14,30 @@ const contact = {
     consent: { on: "2027-04-01", evidence: { kind: "form", reference: null } },
     refusal: null,
   },
+  call_refusal: null,
   status: "active",
   reason: "Exchanged cards",
+}
+
+const phone = {
+  ...contact,
+  channel: { type: "phone", number: "03-0000-0000" },
+  marketing_email: null,
+  call_refusal: { on: "2027-04-01", note: "No sales calls" },
+}
+
+const address = {
+  ...contact,
+  channel: {
+    type: "address",
+    country: "JP",
+    postal_code: "100-0000",
+    region: "Tokyo",
+    city: "Chiyoda",
+    lines: ["1-1 Example"],
+  },
+  marketing_email: null,
+  call_refusal: null,
 }
 
 export const contactCases: ToolCase[] = [
@@ -25,6 +47,29 @@ export const contactCases: ToolCase[] = [
     method: "GET",
     path: "/external/contacts",
     query: { person_id: personId, search: "example.com" },
+  },
+  {
+    tool: "external_contact_records",
+    args: { value: "03-0000-0000" },
+    method: "GET",
+    path: "/external/contacts",
+    query: { value: "03-0000-0000" },
+  },
+  {
+    tool: "external_contact_save",
+    args: { idempotency_key: key, record: phone },
+    method: "POST",
+    path: "/external/contacts",
+    body: phone,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "external_contact_save",
+    args: { idempotency_key: key, record: address },
+    method: "POST",
+    path: "/external/contacts",
+    body: address,
+    headers: { "idempotency-key": key },
   },
   {
     tool: "external_contact_save",

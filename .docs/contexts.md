@@ -52,7 +52,7 @@
 
 ### 取引の相手と商品
 
-- external。organization、person、affiliation、contact、counterparty。社内の`company`と対にした社外の分類。organizationは社外の法人と団体、その中の部署の木と期間、組織と部署へのメモ。personは社外の人物と人物へのメモ。affiliationは人物の組織と部署への所属の期間、相手側の決裁の流れでの役割、所属へのメモ。contactは人物、所属、組織、部署が持つメールアドレス、電話番号、住所と、宣伝のメールの同意と拒否。counterpartyは取引先の役割と期間で、主体として組織か人物を指す。一社が顧客にも仕入先にもなるため、役割に中立な取引先として持つ。それぞれ別々の権限で管理し、互いを直接読まず、`apps/web/src/api/http` が公開操作を合成する。社外の組織図は社内の組織と判断資格とは別に持ち、期間の検査は`lib/half-open-period`、循環の検査は`lib/utils`の部品を使う（[[decisions/006-party-identity-and-relationship|判断]]）。
+- external。organization、person、affiliation、contact、counterparty。社内の`company`と対にした社外の分類。organizationは社外の法人と団体、その中の部署の木と期間、組織と部署へのメモ。personは社外の人物と人物へのメモ。affiliationは人物の組織と部署への所属の期間、相手側の決裁の流れでの役割、所属へのメモ。contactは人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所と、宣伝のメールの同意と拒否、電話を断られた記録。counterpartyは取引先の役割と期間で、主体として組織か人物を指す。一社が顧客にも仕入先にもなるため、役割に中立な取引先として持つ。それぞれ別々の権限で管理し、互いを直接読まず、`apps/web/src/api/http` が公開操作を合成する。社外の組織図は社内の組織と判断資格とは別に持ち、期間の検査は`lib/half-open-period`、循環の検査は`lib/utils`の部品を使う（[[decisions/006-party-identity-and-relationship|判断]]）。
 - catalog。offering。自社が提供する物品とサービス。
 
 ### 売る・買う

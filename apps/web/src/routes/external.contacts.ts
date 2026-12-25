@@ -20,6 +20,8 @@ const querySchema = z
   .strictObject({
     id: z.uuid().lowercase().optional(),
     search: z.string().trim().min(1).max(200).optional(),
+    /** メールアドレスか番号の完全一致。大文字と小文字、番号の記号の違いは無視する。 */
+    value: z.string().trim().min(1).max(254).optional(),
     person_id: uuid,
     affiliation_id: uuid,
     organization_id: uuid,
@@ -103,6 +105,7 @@ export const GET = factory.createHandlers(
     const data = await contactRepository.list({
       id: query.id,
       search: query.search,
+      value: query.value,
       history: query.history,
       offset: query.offset,
       limit: query.limit,

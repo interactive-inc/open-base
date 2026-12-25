@@ -8,14 +8,18 @@ import { apiRequest } from "@/mcp/lib/api-request"
 
 const root = "/external/contacts"
 
-/** 社外の連絡先。持ち主は人物、所属、組織、部署で、宣伝のメールの同意と拒否を日付と根拠とともに持つ。 */
+/**
+ * 社外の連絡先。持ち主は人物、所属、組織、部署で、宣伝のメールの同意と拒否を日付と根拠とともに、電話を断られたことを日付と
+ * 理由とともに持つ。
+ */
 export function registerContactTools(server: McpServer) {
   server.tool(
     "external_contact_records",
-    "List contact points outside your company: one email address, phone number or postal address per record, owned by a person, an affiliation, an organization or a department, with a purpose, a validity period and marketing email consent and refusal. Filter by one owner (department_id needs organization_id); search matches the email address or phone number. Reads record the contact IDs and revisions in the audit, never addresses, numbers or search words.",
+    "List contact points outside your company: one email address, phone number, fax number or postal address per record, owned by a person, an affiliation, an organization or a department, with a purpose, a validity period, marketing email consent and refusal, and whether calls were refused. Filter by one owner (department_id needs organization_id). To find who an address or number belongs to, set value: it matches the whole email address, phone or fax number, ignoring case and the symbols in numbers; a number written with a country code does not match the same number without one, so try both. search matches a part of the address or number as written. Reads record the contact IDs and revisions in the audit, never addresses, numbers or search words.",
     {
       id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),
+      value: z.string().trim().min(1).max(254).optional(),
       person_id: z.uuid().lowercase().optional(),
       affiliation_id: z.uuid().lowercase().optional(),
       organization_id: z.uuid().lowercase().optional(),
@@ -29,7 +33,7 @@ export function registerContactTools(server: McpServer) {
   )
   server.tool(
     "external_contact_save",
-    "Record or correct a contact point only with explicit user intent. Expected revision 0 records it. The owner and the channel type never change. Marketing email consent and refusal are kept for email only: record the date and evidence, never remove a recorded consent or refusal or move its date back, and record a new consent after a refusal with a later date. A refusal on or after the latest consent forbids marketing email. Never merge people because addresses match. Void a mistaken contact instead of deleting it. Retry with the same body and key.",
+    "Record or correct a contact point only with explicit user intent. Expected revision 0 records it. The owner and the channel type never change. Marketing email consent and refusal are kept for email only: record the date and evidence, never remove a recorded consent or refusal or move its date back, and record a new consent after a refusal with a later date. A refusal on or after the latest consent forbids marketing email. When someone asks not to be called, record call_refusal on the phone number with the date and what they said; it is never removed, its date never moves back, and leaving it out of a later version is refused. Never call a number that has one. Put the prefecture or state in region and the town in city, and the rest in lines. Never merge people because addresses match. Void a mistaken contact instead of deleting it. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: contactInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -39,7 +43,7 @@ export function registerContactTools(server: McpServer) {
   )
   server.tool(
     "external_contact_delete",
-    "Delete a contact with all its versions, including a voided one. A contact that ever recorded a marketing email consent or refusal is refused to keep proof of consent; void it instead. A contact referenced by an invoice or inquiry is refused too. Addresses and numbers are not kept in the audit. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    "Delete a contact with all its versions, including a voided one. A contact that ever recorded a marketing email consent or refusal, or a call refusal, is refused to keep that record; void it instead. A contact referenced by an invoice or inquiry is refused too. Addresses and numbers are not kept in the audit. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

@@ -1,18 +1,30 @@
 # 社外の連絡先
 
-社外の人物、所属、組織、部署が持つ連絡の手段を所有する。一つの記録はメールアドレス、電話番号、住所のどれか一つで、用途（`general`、`work`、`billing`、`shipping`）、有効期間、宣伝のメールの同意と拒否を持つ。持ち主の表は直接読まず、入口が公開の照会（`external/person`、`external/organization`、`external/affiliation` の `interface/queries`）で読んで渡す。
+社外の人物、所属、組織、部署が持つ連絡の手段を所有する。一つの記録はメールアドレス、電話番号、FAXの番号、住所のどれか一つで、用途（`general`、`work`、`billing`、`shipping`）、有効期間、宣伝のメールの同意と拒否、電話を断られた記録を持つ。持ち主の表は直接読まず、入口が公開の照会（`external/person`、`external/organization`、`external/affiliation` の `interface/queries`）で読んで渡す。
 
 ## 版と記録
 
 - `contact_revisions` に連絡先の版を追記する。持ち主（`owner`）は人物（`person_id`）、所属（`affiliation_id`）、組織（`organization_id`）、部署（`organization_id` と `department_id`）のどれか一つで、手段（`channel`）の種類とともに最初の版から変えない。アドレスや番号の訂正は同じ種類のまま版を足す。
 - 最初の版では、持ち主が記録されていることを入口が持ち主の公開の照会で読み、無ければ `contact_owner_not_found` で断る。
 - 有効期間（`valid_from`、`valid_until`）は半開区間で、どちらも省ける。
+- 電話とFAXの番号は、全角の数字と記号を半角にそろえて保存する。
+- 住所は `region`（都道府県か州）、`city`（市区町村）、`lines`（その先）に分ける。どれかを必ず持ち、分けていない住所は全体を `lines` に入れる。`region` と `city` を持たない前の版は、どちらも `null` として読む。
 - 名前やメールアドレスの一致で記録をまとめない。同じアドレスでも持ち主ごとに別の記録にする。
 - 取り消した（`voided`）連絡先には版を足さない。
 
 ## 宣伝のメールの同意と拒否
 
 メールアドレスの連絡先だけが、宣伝のメールの同意（`consent`）と拒否（`refusal`）を、日付と根拠（申込みの画面、書面、メール、口頭、名刺、その他と、任意の参照）とともに持つ。法令の記録の置き場なので、一度記録した同意と拒否は消さず、日を前に戻さない。ある日に送ってよいかを答える操作は持たない。記録から送るかどうかを決めることと、送信する側の表示の義務はこのcontextの外にある。
+
+## 電話を断られた記録
+
+電話番号の連絡先だけが、電話を断られた日（`on`）と理由（`note`）を `call_refusal` に持つ。断った人にまた掛けないための記録なので、宣伝のメールの同意と拒否と同じく、消さず、日を前に戻さない。省いた版は `null` として扱い、前の版に記録があれば断る。掛けてよいかを答える操作は持たない。
+
+## 一覧の索引
+
+- 持ち主は `contact_owner_person`、`contact_owner_affiliation`、`contact_owner_organization`、`contact_owner_department` で引く。
+- 値の完全一致（`value`）は `contact_value` で引く。索引の式は、小文字にしたアドレスか、記号を除いた番号。`ContactRepository` の条件と一字でも違うと使われないので、除く記号を変えるときは索引も作り直す。
+- JSON の項目の場所は文に直に書く。束縛した値で渡すと索引が使われない。`infrastructure/repositories/contact.repository.d1.test.ts` が、どの絞り方も索引を使うことを確かめる。
 
 ## 他のcontextへの公開
 
@@ -22,7 +34,7 @@
 
 ## 閲覧と監査
 
-連絡先は個人情報として扱う。一覧は返す前に閲覧した識別子と版を監査に残し、アドレス、番号、住所、検索語は残さない。保存の監査も識別子と版だけを持つ。連絡先を読むには、連絡先の参照の権限に加えて人物、組織、所属の参照の権限が要る。
+連絡先は個人情報として扱う。一覧は返す前に閲覧した識別子と版を監査に残し、アドレス、番号、住所、検索語、完全一致で探した値は残さない。保存の監査も識別子と版だけを持つ。連絡先を読むには、連絡先の参照の権限に加えて人物、組織、所属の参照の権限が要る。
 
 ## 旧い社外担当者
 
@@ -30,12 +42,12 @@
 
 ## データベースの保護
 
-版の連番、更新の拒否、持ち主と手段の種類の固定、取り消した連絡先への版、宣伝のメールの同意と拒否の削除と日の後退、旧い表への追記は、`0046_external_affiliations_contacts.sql` のtriggerとCHECKでも確かめる。
+版の連番、更新の拒否、持ち主と手段の種類の固定、取り消した連絡先への版、宣伝のメールの同意と拒否の削除と日の後退、旧い表への追記は、`0046_external_affiliations_contacts.sql` のtriggerとCHECKでも確かめる。手段の種類と、電話を断られた記録の形も表のCHECKが、その記録の削除と日の後退は `contact_call_refusal_retained` のtriggerが確かめる。
 
 ## 削除
 
-連絡先の中身は、理由を省いて直せ、全ての版ごと消せる（`application/delete-contact`）。宣伝のメールの同意か拒否をどれかの版に持つ連絡先は、同意を証する記録として消さず（`contact_consent_retained`）、`0069_loosen_commerce_external_records.sql`のtriggerも削除を拒否する。同意と拒否は後の版でも外せないので、そうした連絡先は取消で残す。請求書と問い合わせからの参照は、入口のroute（`apps/web/src/routes/external.contacts.$contact.ts`）が `accounting/invoice` と `support/inquiry` の `interface/queries` で読み、真偽をユースケースに渡す（`contact_referenced`）。旧い社外担当者の表と、承認の申請の本文に写した連絡先は参照として数えない。人物、所属、組織、部署を消すときは、`interface/queries/is-owner-referenced-by-contacts` が、連絡先のどれかの版がそれを持ち主にしているかを答える。
+連絡先の中身は、理由を省いて直せ、全ての版ごと消せる（`application/delete-contact`）。宣伝のメールの同意か拒否、電話を断られた記録をどれかの版に持つ連絡先は、同意を証し、断った人にまた掛けないための記録として消さず（`contact_consent_retained`）、`contact_revision_no_delete` のtriggerも削除を拒否する。どれも後の版でも外せないので、そうした連絡先は取消で残す。請求書と問い合わせからの参照は、入口のroute（`apps/web/src/routes/external.contacts.$contact.ts`）が `accounting/invoice` と `support/inquiry` の `interface/queries` で読み、真偽をユースケースに渡す（`contact_referenced`）。旧い社外担当者の表と、承認の申請の本文に写した連絡先は参照として数えない。人物、所属、組織、部署を消すときは、`interface/queries/is-owner-referenced-by-contacts` が、連絡先のどれかの版がそれを持ち主にしているかを答える。
 
 ## 検証
 
-命令の形、版の遷移、宣伝のメールを送ってよいかは `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、記録の無い持ち主、持ち主の固定、冪等な再送、宣伝のメールの記録の保持、監査は `apps/web/src/routes/external.contacts.d1.test.ts`、旧い社外担当者の写しは `apps/web/src/api/http/external/external-affiliations-contacts-migration.d1.test.ts` でローカルD1に対して確かめる。
+命令の形と版の遷移は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、記録の無い持ち主、持ち主の固定、冪等な再送、宣伝のメールの記録と電話を断られた記録の保持、値の完全一致、監査は `apps/web/src/routes/external.contacts.d1.test.ts`、索引を使うことは `infrastructure/repositories/contact.repository.d1.test.ts`、版の表の作り直しで行とtriggerが残ることは `apps/web/src/api/http/external/contact-channels-migration.d1.test.ts`、旧い社外担当者の写しは `apps/web/src/api/http/external/external-affiliations-contacts-migration.d1.test.ts` でローカルD1に対して確かめる。

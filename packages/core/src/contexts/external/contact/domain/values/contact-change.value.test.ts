@@ -48,3 +48,54 @@ test("有効期間は開始を終了より前に置き、宣伝のメールの�
     valid(contactOf({ channel: { type: "phone", number: "+81-3-0000-0000" }, marketing_email })),
   ).toBe(false)
 })
+
+test("FAXは電話と別の手段で持ち、番号の全角の数字と記号を半角にそろえる", () => {
+  const channelOf = (type: "phone" | "fax", number: string) =>
+    new ContactChangeValue(contactOf({ channel: { type, number } })).channel
+
+  expect(channelOf("fax", "０３－００００－００００")).toEqual({
+    type: "fax",
+    number: "03-0000-0000",
+  })
+  expect(channelOf("phone", " (03)0000-0000 内線12 ")).toEqual({
+    type: "phone",
+    number: "(03)0000-0000 内線12",
+  })
+  expect(valid(contactOf({ channel: { type: "fax", number: "0".repeat(51) } }))).toBe(false)
+})
+
+test("住所は都道府県と市区町村を分けて持て、どちらかと残りの行のどれかを必ず持つ", () => {
+  const address = { type: "address" as const, country: "JP", postal_code: null }
+  const lines = ["1-1 Example"]
+  const channelOf = (extra: { region?: string | null; city?: string | null; lines: string[] }) =>
+    contactOf({ channel: { ...address, ...extra } })
+
+  // 都道府県と市区町村を分けずに残した住所も、そのまま読める。
+  expect(new ContactChangeValue(channelOf({ lines })).channel).toEqual({
+    ...address,
+    region: null,
+    city: null,
+    lines,
+  })
+  expect(valid(channelOf({ region: "Tokyo", city: "Chiyoda", lines: Array(6).fill("1-1") }))).toBe(
+    true,
+  )
+  expect(valid(channelOf({ region: "Tokyo", lines: [] }))).toBe(true)
+  expect(valid(channelOf({ city: "Chiyoda", lines: [] }))).toBe(true)
+  expect(valid(channelOf({ lines: [] }))).toBe(false)
+  expect(valid(channelOf({ region: " ", lines }))).toBe(false)
+})
+
+test("電話を断られた記録は電話番号だけが持ち、断られた日を必ず持つ", () => {
+  const phone = { type: "phone" as const, number: "+81-3-0000-0000" }
+  const call_refusal = { on: "2027-04-01", note: "No sales calls" }
+
+  expect(new ContactChangeValue(contactOf({ channel: phone })).call_refusal).toBeNull()
+  expect(valid(contactOf({ channel: phone, call_refusal }))).toBe(true)
+  expect(valid(contactOf({ channel: phone, call_refusal: { ...call_refusal, note: null } }))).toBe(
+    true,
+  )
+  expect(valid(contactOf({ channel: { ...phone, type: "fax" }, call_refusal }))).toBe(false)
+  expect(valid(contactOf({ call_refusal }))).toBe(false)
+  expect(valid({ ...contactOf({ channel: phone }), call_refusal: { note: "No" } })).toBe(false)
+})

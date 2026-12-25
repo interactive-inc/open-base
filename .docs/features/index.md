@@ -66,7 +66,7 @@
 - [[external-organizations|社外の組織]] (external-organizations) — 実装済、危険度低。取引の有無にかかわらず、社外の法人と団体の存在と、その中の部署の木を期間付きで持つ。
 - [[external-people|社外の人物]] (external-people) — 実装済、危険度低。社外の人の存在を、氏名、読み、別名、外部リンク、状態で持つ。
 - [[external-affiliations|社外の所属]] (external-affiliations) — 実装済、危険度低。社外の人物が社外の組織に、任意で部署を添えて、どの役職でいつからいつまでいたかを持つ。
-- [[contacts|社外の連絡先]] (contacts) — 実装済、危険度中。社外の人物、所属、組織、部署が持つメールアドレス、電話番号、住所を一件ずつ持つ。
+- [[contacts|社外の連絡先]] (contacts) — 実装済、危険度中。社外の人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所を一件ずつ持つ。
 - [[customers|取引先]] (customers) — 実装済、危険度中。会社が取引する相手を一つの台帳で管理する。
 
 ### 商品・サービス（catalog）

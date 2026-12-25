@@ -12,7 +12,15 @@ type Props = Readonly<{
   channel:
     | { type: "email"; address: string }
     | { type: "phone"; number: string }
-    | { type: "address"; country: string | null; postal_code: string | null; lines: string[] }
+    | { type: "fax"; number: string }
+    | {
+        type: "address"
+        country: string | null
+        postal_code: string | null
+        region?: string | null | undefined
+        city?: string | null | undefined
+        lines: string[]
+      }
   purpose: "general" | "work" | "billing" | "shipping"
   valid_from: string | null
   valid_until: string | null
@@ -32,12 +40,19 @@ type Props = Readonly<{
       }
     } | null
   } | null
+  call_refusal?: { on: string; note: string | null } | null | undefined
   status: "voided" | "active"
   reason?: string | undefined
 }>
 
 const id = z.uuid().lowercase()
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
+
+/**
+ * 電話かFAXの番号。全角の数字と記号は半角にそろえ、書き方が違っても同じ番号として引けるようにする。内線の番号までは
+ * 入る50文字に限り、番号の欄に文章を入れる誤りを断る。
+ */
+const number = z.string().normalize("NFKC").trim().min(1).max(50)
 
 /** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
 const marketingEvent = z.strictObject({
@@ -60,7 +75,8 @@ const schema = z
     ]),
     channel: z.discriminatedUnion("type", [
       z.strictObject({ type: z.literal("email"), address: z.email().max(254) }),
-      z.strictObject({ type: z.literal("phone"), number: z.string().trim().min(1).max(50) }),
+      z.strictObject({ type: z.literal("phone"), number }),
+      z.strictObject({ type: z.literal("fax"), number }),
       z.strictObject({
         type: z.literal("address"),
         country: z
@@ -68,7 +84,9 @@ const schema = z
           .regex(/^[A-Z]{2}$/)
           .nullable(),
         postal_code: z.string().trim().min(1).max(20).nullable(),
-        lines: z.array(z.string().trim().min(1).max(200)).min(1).max(4),
+        region: z.string().trim().min(1).nullable().default(null),
+        city: z.string().trim().min(1).nullable().default(null),
+        lines: z.array(z.string().trim().min(1).max(200)),
       }),
     ]),
     purpose: z.enum(["general", "work", "billing", "shipping"]),
@@ -77,6 +95,10 @@ const schema = z
     marketing_email: z
       .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
       .nullable(),
+    call_refusal: z
+      .strictObject({ on: date, note: z.string().trim().min(1).nullable() })
+      .nullable()
+      .default(null),
     status: z.enum(["active", "voided"]),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(3000).optional(),
@@ -85,10 +107,11 @@ const schema = z
 
 /**
  * 連絡先の一件。持ち主、手段、用途、有効期間（開始日を含み終了日を含まない。null は確かめていない端）、宣伝のメールの
- * 同意と拒否を持つ。用途は代表や一般の窓口（general）、業務の連絡（work）、請求と支払（billing）、送付（shipping）。
- * 同意の後に拒否を受けたら拒否を、拒否の後に改めて同意を受けたら同意を新しい日で記録し、一度記録した同意と拒否は
- * 消さず、日を前に戻さない。同じアドレスや番号の一致で人物を統合しない。誤って記録した連絡先は取消（voided）にし、
- * 版を足さない。
+ * 同意と拒否、電話を断られた記録を持つ。用途は代表や一般の窓口（general）、業務の連絡（work）、請求と支払（billing）、
+ * 送付（shipping）。住所は都道府県か州（region）、市区町村（city）、その先（lines）に分け、分からない所は空にする。
+ * 同意の後に拒否を受けたら拒否を、拒否の後に改めて同意を受けたら同意を新しい日で記録する。電話を断られた番号には、
+ * 断られた日と理由（call_refusal）を記録する。一度記録した同意と拒否は消さず、日を前に戻さない。同じアドレスや番号の
+ * 一致で人物を統合しない。誤って記録した連絡先は取消（voided）にし、版を足さない。
  */
 export class ContactChangeValue {
   readonly id
@@ -99,6 +122,7 @@ export class ContactChangeValue {
   readonly valid_from
   readonly valid_until
   readonly marketing_email
+  readonly call_refusal
   readonly status
   readonly reason
 
@@ -113,6 +137,7 @@ export class ContactChangeValue {
     this.valid_from = value.valid_from
     this.valid_until = value.valid_until
     this.marketing_email = value.marketing_email
+    this.call_refusal = value.call_refusal
     this.status = value.status
     this.reason = value.reason
 
@@ -129,21 +154,32 @@ export class ContactChangeValue {
     return sameJson(this, other)
   }
 
-  /** 有効期間の形と、宣伝のメールの同意をメールアドレスだけが持つことを確かめる。 */
+  /**
+   * 有効期間の形、住所に場所が書いてあること、宣伝のメールの同意をメールアドレスだけが、電話を断られた記録を電話番号
+   * だけが持つことを確かめる。
+   */
   static isConsistent(
     this: void,
     contact: {
-      channel: { type: "email" | "phone" | "address" }
+      channel:
+        | { type: "email" | "phone" | "fax" }
+        | { type: "address"; region: string | null; city: string | null; lines: string[] }
       valid_from: string | null
       valid_until: string | null
       marketing_email: object | null
+      call_refusal: object | null
     },
   ) {
     return (
       (contact.valid_from === null ||
         contact.valid_until === null ||
         contact.valid_from < contact.valid_until) &&
-      (contact.marketing_email === null || contact.channel.type === "email")
+      (contact.channel.type !== "address" ||
+        contact.channel.region !== null ||
+        contact.channel.city !== null ||
+        contact.channel.lines.length > 0) &&
+      (contact.marketing_email === null || contact.channel.type === "email") &&
+      (contact.call_refusal === null || contact.channel.type === "phone")
     )
   }
 }

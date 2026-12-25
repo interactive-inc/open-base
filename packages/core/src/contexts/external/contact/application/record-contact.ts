@@ -19,7 +19,15 @@ type Props = Readonly<{
   channel:
     | { type: "email"; address: string }
     | { type: "phone"; number: string }
-    | { type: "address"; country: string | null; postal_code: string | null; lines: string[] }
+    | { type: "fax"; number: string }
+    | {
+        type: "address"
+        country: string | null
+        postal_code: string | null
+        region?: string | null | undefined
+        city?: string | null | undefined
+        lines: string[]
+      }
   purpose: "work" | "general" | "billing" | "shipping"
   valid_from: string | null
   valid_until: string | null
@@ -39,6 +47,7 @@ type Props = Readonly<{
       }
     } | null
   } | null
+  call_refusal?: { on: string; note: string | null } | null | undefined
   status: "active" | "voided"
   reason?: string | undefined
   key: string
@@ -68,6 +77,7 @@ export class RecordContact {
       valid_from: props.valid_from,
       valid_until: props.valid_until,
       marketing_email: props.marketing_email,
+      call_refusal: props.call_refusal,
       status: props.status,
       reason: props.reason,
     })

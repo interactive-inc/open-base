@@ -323,3 +323,110 @@ test("連絡先を消す権限が無ければ断る", async () => {
   const { call } = await setup([...readers, "contact:read"])
   expect((await deleteRecord(call, `contacts/${crypto.randomUUID()}`, 1)).status).toBe(403)
 })
+
+test("メールアドレスか番号の完全一致で、持ち主をまたいで連絡先を探し、探した値を監査に残さない", async () => {
+  const { status, read, call, db } = await setup([...readers, "contact:read", "contact:write"])
+  const { person, organization } = await seed(status)
+  const phone = contactOf(
+    { type: "person", person_id: person.id },
+    { channel: { type: "phone", number: "(03) 0000-1111" } },
+  )
+  const fax = contactOf(
+    { type: "organization", organization_id: organization.id },
+    { channel: { type: "fax", number: "０３－００００－１１１１" } },
+  )
+  expect(await status("contacts", phone)).toBe(200)
+  expect(await status("contacts", fax)).toBe(200)
+  const idsOf = async (query: string) =>
+    new Set((await read<{ data: Json[] }>(`contacts?${query}`)).data.map((row) => row.id))
+  expect(await idsOf("value=03-0000-1111")).toEqual(new Set([phone.id, fax.id]))
+  expect(await idsOf(`value=0300001111&organization_id=${organization.id}`)).toEqual(
+    new Set([fax.id]),
+  )
+  expect(await idsOf("value=0000-1111")).toEqual(new Set())
+  expect((await call("contacts?value=")).status).toBe(400)
+  const logs = await db
+    .prepare(
+      "SELECT group_concat(metadata_json) AS log FROM system_audit_events WHERE action='contact.records.read'",
+    )
+    .first<string>("log")
+  expect(logs).toContain(fax.id)
+  expect(logs).not.toMatch(/0000-1111|0300001111/)
+})
+
+test("住所の都道府県と市区町村は省け、一部だけの住所も受ける", async () => {
+  const { status, read } = await setup([...readers, "contact:read", "contact:write"])
+  const { organization } = await seed(status)
+  const owner = { type: "organization", organization_id: organization.id }
+  const address = { type: "address", country: "JP", postal_code: null, lines: ["1-1 Example"] }
+  const contact = contactOf(owner, { channel: address, purpose: "shipping" })
+  expect(await status("contacts", contact)).toBe(200)
+  const split = {
+    ...contact,
+    expected_revision: 1,
+    channel: { ...address, region: "Tokyo", city: "Chiyoda", lines: [] },
+  }
+  expect(await status("contacts", split)).toBe(200)
+  const history = await read<{ data: Json[] }>(`contacts?id=${contact.id}&history=true`)
+  expect(history.data.map((row) => row.channel)).toEqual([
+    split.channel,
+    { ...address, region: null, city: null },
+  ])
+  const nowhere = { ...split, expected_revision: 2, channel: { ...address, lines: [] } }
+  expect(await status("contacts", nowhere)).toBe(400)
+})
+
+test("電話を断られた記録は、省いた版でも消せず、持つ連絡先は取り消すだけにする", async () => {
+  const { status, failure, call, db, read } = await setup([
+    ...readers,
+    "contact:read",
+    "contact:write",
+  ])
+  const { person } = await seed(status)
+  const contact = contactOf(
+    { type: "person", person_id: person.id },
+    { channel: { type: "phone", number: "03-0000-0000" } },
+  )
+  const call_refusal = { on: "2026-05-01", note: "No sales calls" }
+  expect(
+    await status("contacts", {
+      ...contact,
+      channel: { type: "email", address: "you@example.com" },
+      call_refusal,
+    }),
+  ).toBe(400)
+  expect(await status("contacts", contact)).toBe(200)
+  const refused = { ...contact, expected_revision: 1, call_refusal }
+  // 同じ版を同時に直した二つは、片方だけが残る。
+  const raced = await Promise.all([
+    call("contacts", refused),
+    call("contacts", { ...refused, purpose: "general" }),
+  ])
+  expect(new Set(raced.map((response) => response.status))).toEqual(new Set([200, 409]))
+  const latest = await read<{ data: Json[] }>(`contacts?id=${contact.id}`)
+  expect(latest.data).toMatchObject([{ revision: 2, call_refusal }])
+
+  for (const change of [
+    { call_refusal: undefined },
+    { call_refusal: null },
+    { call_refusal: { ...call_refusal, on: "2026-04-30" } },
+  ]) {
+    expect(
+      await failure("contacts", { ...refused, expected_revision: 2, ...change }),
+    ).toMatchObject({ status: 409, error: "contact_call_refusal_removed" })
+  }
+  const voided = { ...refused, expected_revision: 2, status: "voided" }
+  const key = crypto.randomUUID()
+  // 同じ要求が同時に二度届いても、版は一つだけ足し、どちらにも同じ版を返す。
+  const resent = await Promise.all([call("contacts", voided, key), call("contacts", voided, key)])
+  for (const response of resent) {
+    expect(await response.json()).toEqual({ id: contact.id, revision: 3 })
+  }
+  expect(await deleteRecord(call, `contacts/${contact.id}`, 3)).toMatchObject({
+    status: 409,
+    error: "contact_consent_retained",
+  })
+  await expect(
+    db.prepare("DELETE FROM contact_revisions WHERE record_id=?").bind(contact.id).run(),
+  ).rejects.toThrow(/contact_consent_retained/)
+})

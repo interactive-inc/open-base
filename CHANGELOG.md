@@ -4,6 +4,12 @@
 
 ## 未リリース
 
+- 社外の連絡先に、FAX、住所の都道府県と市区町村、電話を断られた記録を足した（`/api/external/contacts`、MCPの `external_contact_save`）。更新の前に、連絡先の版の表を作り直すmigration（`contact_channels`）を当てる。行、版、履歴は変わらず、足した項目は省ける。
+  - 手段の種類に `fax` が増える。種類を決め打ちで読む利用側は直す。
+  - 住所の `region` と `city` に、都道府県か州と市区町村を分けて持てる。その先の行（`lines`）は、どちらかがあれば空でよく、4行までの上限も無くした。これまでの住所は、全体が `lines` に入ったまま読める。
+  - 電話番号に、電話を断られた日と理由（`call_refusal`）を残せる。一度記録したら消さず、日を前に戻さない。記録のある連絡先を、記録を省いて直すと409の `contact_call_refusal_removed` で断り、消すと `contact_consent_retained` で断る。
+  - 電話とFAXの番号は、全角の数字と記号を半角にそろえて保存する。
+- 社外の連絡先を、メールアドレスか番号の完全一致で探せるようにした（`GET /api/external/contacts?value=`、MCPの `external_contact_records` の `value`）。大文字と小文字、番号の区切りの記号の違いは無視する。持ち主で絞る一覧と、人物、組織、所属、部署を消す前の参照の確かめも、全件を読まずに索引で引く。
 - まだ取引の話になっていない相手を、リードとして記録できるようにした（機能キー `lead`、権限 `lead:read` と `lead:write`、危険度は中）。使うには、更新の前にリードの表を足すmigrationを当て、機能を有効にし、営業のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
   - APIは `GET`・`POST /api/marketing/leads` と `DELETE /api/marketing/leads/:lead`、MCPは `lead_records`、`lead_save`、`lead_delete`。一覧の続きは、応答の `next_after` を `after` に渡して読む。
   - 重複は、残さない方を対象外にして残した方を指す。断られて対象外にするリードには、電話か宣伝のメールを断られた記録が要る。重複にするときは、残した方もその記録を持つ。この記録か宣伝のメールの同意を持つリードは消せない。

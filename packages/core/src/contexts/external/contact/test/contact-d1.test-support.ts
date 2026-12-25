@@ -7,7 +7,10 @@ import { ContactRepository } from "@open-base/core/external/contact/infrastructu
 import { contactOf } from "@open-base/core/external/contact/test/contact.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 
-/** 全migrationを適用したローカルD1に、記録する人のアカウントを一つ置く。`save` は渡した版を保存する。 */
+/**
+ * 全migrationを適用したローカルD1に、記録する人のアカウントを一つ置く。`save` は渡した版を保存し、`issued` には文の本文が
+ * 流した順に入る。
+ */
 export async function setupContacts() {
   const db = await createLocalD1Database()
   const accountId = crypto.randomUUID()
@@ -19,14 +22,24 @@ export async function setupContacts() {
     .bind(accountId)
     .run()
 
-  const context = withRevisionAccess(createContext(db), {
-    guards: [],
-    accountId,
-    requestId: crypto.randomUUID(),
-    now: new Date("2026-04-01T00:00:00.000Z"),
-    disclose: async () => {},
-    audit: () => [],
-  })
+  const issued: string[] = []
+  const context = withRevisionAccess(
+    createContext({
+      prepare: (query) => {
+        issued.push(query)
+        return db.prepare(query)
+      },
+      batch: db.batch.bind(db),
+    }),
+    {
+      guards: [],
+      accountId,
+      requestId: crypto.randomUUID(),
+      now: new Date("2026-04-01T00:00:00.000Z"),
+      disclose: async () => {},
+      audit: () => [],
+    },
+  )
 
   const save = async (extra: Parameters<typeof contactOf>[0]) => {
     const command = new ContactChangeValue(contactOf(extra))
@@ -42,5 +55,5 @@ export async function setupContacts() {
     return saved
   }
 
-  return { context, save }
+  return { db, issued, context, save }
 }
