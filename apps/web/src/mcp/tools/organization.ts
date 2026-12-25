@@ -137,11 +137,11 @@ export function registerOrganizationTools(server: McpServer) {
   )
   server.tool(
     "external_organization_relation_records",
-    "List how external organizations relate to each other. In each record the from organization is a member of the association to (member_of), or the parent company or head office of the organization to (parent_of). Set organization_id to get the relations of one organization on either side, and on (a date) to get only those in effect that day; without on, ended and future relations are listed too. A period includes starts_on and excludes ends_on; a null starts_on means the start is unknown, and a null ends_on means the relation continues. An organization may have several parents. Records hold organization IDs only: read the names with ids in external_organization_records. Set history with an ID to read every version.",
+    "List how external organizations relate to each other. In each record the from organization is a member of the association to (member_of), the parent company of to, which is a separate legal entity (parent_of), or a branch office of to, which is the same legal entity (branch_of). Set organization_id to get the relations of one organization on either side, and on (a date) to get only those in effect that day; without on, ended and future relations are listed too. A period includes starts_on and excludes ends_on; a null starts_on means the start is unknown, and a null ends_on means the relation continues. An organization may have several parents. Records hold organization IDs only: read the names with ids in external_organization_records. Set history with an ID to read every version.",
     {
       ...page,
       organization_id: z.uuid().lowercase().optional(),
-      kind: z.enum(["member_of", "parent_of"]).optional(),
+      kind: z.enum(["member_of", "parent_of", "branch_of"]).optional(),
       on: z.iso.date().optional(),
     },
     toolAnnotations.readOnly,
@@ -149,7 +149,7 @@ export function registerOrganizationTools(server: McpServer) {
   )
   server.tool(
     "external_organization_relation_save",
-    "Register or correct a relation between two external organizations only with explicit user intent. The from organization is a member of the association to (member_of), or the parent company or head office of to (parent_of). Expected revision 0 registers it. Send null for starts_on when the start is unknown; never guess it. To end a relation, save the next version with ends_on, the first day it no longer holds. The two organizations and the kind never change: delete a mistaken relation and register it again. Two relations of the same two organizations, direction and kind may not overlap in time. Use note only for the relation itself, such as the class of membership, never for people. Retry with the same body and key.",
+    "Register or correct a relation between two external organizations only with explicit user intent. The from organization is a member of the association to (member_of), the parent company of to, which is a separate legal entity (parent_of), or a branch office of to, which is the same legal entity (branch_of). Note the opposite directions: a parent points at its subsidiary, a branch points at the organization that holds the corporate number. Expected revision 0 registers it. Send null for starts_on when the start is unknown; never guess it. To end a relation, save the next version with ends_on, the first day it no longer holds. The two organizations and the kind never change: delete a mistaken relation and register it again. Two relations of the same two organizations, direction and kind may not overlap in time. Use note only for the relation itself, such as the class of membership, never for people. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: organizationRelationInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

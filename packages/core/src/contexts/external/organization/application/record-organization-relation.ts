@@ -15,7 +15,7 @@ type Props = Readonly<{
   expected_revision: number
   from_organization_id: string
   to_organization_id: string
-  kind: "member_of" | "parent_of"
+  kind: "member_of" | "parent_of" | "branch_of"
   starts_on: string | null
   ends_on: string | null
   note: string | null

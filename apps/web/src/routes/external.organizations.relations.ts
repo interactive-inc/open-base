@@ -16,7 +16,7 @@ const querySchema = z
     id: z.uuid().lowercase().optional(),
     /** 関係のどちらかの側の組織。 */
     organization_id: z.uuid().lowercase().optional(),
-    kind: z.enum(["member_of", "parent_of"]).optional(),
+    kind: z.enum(["member_of", "parent_of", "branch_of"]).optional(),
     /** この日に続いている関係だけを返す。省くと、終わった関係とこれから始まる関係も返す。 */
     on: z.iso.date().optional(),
     history: z

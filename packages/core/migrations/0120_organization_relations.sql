@@ -1,4 +1,4 @@
--- 組織どうしの関係。団体の会員と、親会社か本社を、始まりと終わりの日で持つ。二つの組織と種類は最初の版から変えない。
+-- 組織どうしの関係。団体の会員、親会社、支店を、始まりと終わりの日で持つ。二つの組織と種類は最初の版から変えない。
 CREATE TABLE organization_relation_revisions (
   record_id TEXT NOT NULL CHECK (length(record_id) = 36),
   revision INTEGER NOT NULL CHECK (revision > 0),

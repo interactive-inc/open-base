@@ -6,7 +6,7 @@ type Props = Readonly<{
   expected_revision: number
   from_organization_id: string
   to_organization_id: string
-  kind: "member_of" | "parent_of"
+  kind: "member_of" | "parent_of" | "branch_of"
   starts_on: string | null
   ends_on: string | null
   note: string | null
@@ -20,7 +20,7 @@ const schema = z
     expected_revision: z.number().int().min(0).max(2147483646),
     from_organization_id: id,
     to_organization_id: id,
-    kind: z.enum(["member_of", "parent_of"]),
+    kind: z.enum(["member_of", "parent_of", "branch_of"]),
     starts_on: z.iso.date().nullable(),
     ends_on: z.iso.date().nullable(),
     note: z.string().trim().min(1).nullable(),
@@ -31,8 +31,8 @@ const schema = z
   )
 
 /**
- * 組織どうしの関係に足す一つの版。`from` の組織が、`to` の団体の会員（`member_of`）か、`to` の組織の親会社か本社
- * （`parent_of`）であることを表す。期間は始まりの日を含み終わりの日を含まない。始まりの日が分からなければ null にし、推測の
+ * 組織どうしの関係に足す一つの版。`from` の組織が、`to` の団体の会員（`member_of`）、別の法人である `to` の親会社
+ * （`parent_of`）、同じ法人である `to` の支店（`branch_of`）のどれかであることを表す。期間は始まりの日を含み終わりの日を含まない。始まりの日が分からなければ null にし、推測の
  * 日を入れない。続いている関係の終わりの日も null にする。
  */
 export class OrganizationRelationChangeValue {

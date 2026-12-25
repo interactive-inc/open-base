@@ -16,7 +16,7 @@ const rowSchema = z.strictObject({
   expected_revision: z.number(),
   from_organization_id: z.string(),
   to_organization_id: z.string(),
-  kind: z.enum(["member_of", "parent_of"]),
+  kind: z.enum(["member_of", "parent_of", "branch_of"]),
   starts_on: z.string().nullable(),
   ends_on: z.string().nullable(),
   note: z.string().nullable(),

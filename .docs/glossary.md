@@ -192,7 +192,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 組織どうしの関係 - OrganizationRelationEntity
 
-一つの社外の組織が、もう一つの団体の会員か、もう一つの組織の親会社か本社であること。始まりと終わりの日を持ち、同じ向きの同じ二つの組織の同じ種類の関係は、期間を重ねない。[[features/external/external-organizations|社外の組織]]
+一つの社外の組織が、もう一つの団体の会員、別の法人であるもう一つの親会社、同じ法人であるもう一つの支店のどれかであること。始まりと終わりの日を持ち、同じ向きの同じ二つの組織の同じ種類の関係は、期間を重ねない。[[features/external/external-organizations|社外の組織]]
 
 ## 社外の人物 - PersonEntity
 

@@ -160,16 +160,19 @@ test("向きと種類が違えば別の関係で、親は一つに限らず、�
   const company = await organization()
   const partner = await organization("Example Partner")
   const holding = await organization("Example Group")
+  const branch = await organization("Example Branch")
   for (const relation of [
     relationOf(company, partner),
     relationOf(partner, company),
     relationOf(company, partner, { kind: "parent_of" }),
     relationOf(partner, company, { kind: "parent_of" }),
     relationOf(holding, company, { kind: "parent_of" }),
+    relationOf(branch, company, { kind: "branch_of" }),
   ]) {
     expect((await send(relation)).status).toBe(200)
   }
   expect(await idsOf(`organization_id=${company}&kind=parent_of`)).toHaveLength(3)
+  expect(await idsOf(`organization_id=${company}&kind=branch_of`)).toHaveLength(1)
 })
 
 test("組織の識別子から、その日の関係を両方の向きで引き、続きを読める", async () => {
