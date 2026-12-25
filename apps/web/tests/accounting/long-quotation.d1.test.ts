@@ -130,6 +130,7 @@ type Prepared = Awaited<ReturnType<typeof setup>>
 const draftOf = (api: Prepared, count: number, terms: string) => ({
   id: crypto.randomUUID(),
   name: "Offer",
+  number: crypto.randomUUID(),
   opportunity_id: api.lead.id,
   customer_id: api.party.id,
   customer_name: api.party.name,
@@ -192,6 +193,7 @@ const invoiceOf = (api: Prepared, draft: Draft, orderId: string, from: number) =
   id: crypto.randomUUID(),
   expected_revision: 0,
   kind: "invoice",
+  number: crypto.randomUUID(),
   original: null,
   basis: { type: "order", order_id: orderId },
   counterparty: { id: api.party.id, revision: 1, name: api.party.name },
