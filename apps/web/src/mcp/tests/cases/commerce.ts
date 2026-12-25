@@ -169,6 +169,30 @@ export const commerceCases: ToolCase[] = [
     },
   },
   {
+    tool: "activity_summary",
+    args: {
+      references: [
+        { type: "person", id: opportunity.id },
+        { type: "opportunity", id: opportunity.id },
+      ],
+      from: "2026-01-01",
+    },
+    rejectedArgs: [{ references: [] }],
+    method: "GET",
+    path: "/commerce/activities/summaries",
+    query: {
+      reference: [`person:${opportunity.id}`, `opportunity:${opportunity.id}`],
+      from: "2026-01-01",
+    },
+  },
+  {
+    tool: "activity_counts",
+    args: { from: "2026-01-01", to: "2026-01-31" },
+    method: "GET",
+    path: "/commerce/activities/counts",
+    query: { from: "2026-01-01", to: "2026-01-31" },
+  },
+  {
     tool: "purchase_records",
     args: { due_by: "2026-08-31" },
     method: "GET",

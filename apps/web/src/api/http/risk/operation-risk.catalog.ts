@@ -117,6 +117,8 @@ export const operationRiskCatalog = {
   "GET /commerce/activities": { feature: "activities", level: "low" },
   "POST /commerce/activities": { feature: "activities", level: "low" },
   "DELETE /commerce/activities/:activity": { feature: "activities", level: "low" },
+  "GET /commerce/activities/summaries": { feature: "activities", level: "low" },
+  "GET /commerce/activities/counts": { feature: "activities", level: "low" },
   "GET /commerce/contracts": { feature: "contracts", level: "medium" },
   "POST /commerce/contracts": { feature: "contracts", level: "medium" },
   "GET /marketing/leads": { feature: "leads", level: "medium" },

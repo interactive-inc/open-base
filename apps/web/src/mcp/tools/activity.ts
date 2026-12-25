@@ -54,6 +54,37 @@ export function registerActivityTools(server: McpServer) {
       ),
   )
   server.tool(
+    "activity_summary",
+    "Summarize the activities of up to 100 people, organizations, opportunities, contracts or employees: for each, the last day something was done (last_on), the earliest day still planned, overdue ones included (next_on), and the number of activities by channel, status and call outcome. Calls that did not reach anyone have the outcome absent or unanswered. Pass from to look only at activities on or after that day. A record without activities, or one that does not exist, returns null days and no counts.",
+    {
+      references: z.array(activityReferenceSchema).min(1).max(100),
+      from: z.iso.date().optional(),
+    },
+    toolAnnotations.readOnly,
+    async ({ references, ...query }) => {
+      const search = new URLSearchParams(
+        references.map((reference) => ["reference", `${reference.type}:${reference.id}`]),
+      )
+      return jsonResult(
+        await apiRequest(`/commerce/activities/summaries?${search.toString()}`, { query }),
+      )
+    },
+  )
+  server.tool(
+    "activity_counts",
+    "Count activities in a period by owner, channel, status and call outcome, for example to compare how many calls each employee made and how many connected. from and to are inclusive days; leave them out to count every activity. Owners are employee IDs, or null for activities nobody is in charge of.",
+    {
+      from: z.iso.date().optional(),
+      to: z.iso.date().optional(),
+      owner_employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
+    },
+    toolAnnotations.readOnly,
+    async (query) => jsonResult(await apiRequest("/commerce/activities/counts", { query })),
+  )
+  server.tool(
     "activity_delete",
     "Delete an activity recorded by mistake. To keep one that did not take place, save it as cancelled instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     {

@@ -40,11 +40,15 @@ reviewed: 2026-12-25
 - 済みの電話に、結果を付ける。話せた（`connected`）、本人が不在（`absent`）、出ない（`unanswered`）、断られた（`refused`）の四つ。
 - 担当の従業員、開始と終わりの時刻、場所を持つ。どれも省ける。
 - 指す記録、担当、状態、種類、結果、期間、文字で絞って一覧する。予定だけを選ぶと日の早い順、ほかは新しい順に並ぶ。
+- 指す記録ごとに、最後に済んだ日、次の予定の日、件数を読む。電話の回数とつながらなかった回数も分かるので、次に誰へ連絡するかを決められる。
+- 期間の件数を、担当ごとに数える。誰が何件電話し、何件つながったかを比べられる。
 - 誤って記録した活動を消す。
 
-APIは `/api/commerce/activities` と `DELETE /api/commerce/activities/:activity`（`expected_revision` に読んだ番号）、MCPは `activity_records`、`activity_save`、`activity_delete` を使う。
+APIは `/api/commerce/activities` と `DELETE /api/commerce/activities/:activity`（`expected_revision` に読んだ番号）、MCPは `activity_records`、`activity_save`、`activity_delete` を使う。件数は、記録ごとが `GET /api/commerce/activities/summaries` と `activity_summary`、期間が `GET /api/commerce/activities/counts` と `activity_counts`。
 
 一覧は、指す記録を `reference=person:<ID>` の形で受け、繰り返すとどれか一つでも指す活動を選ぶ。本文（`notes`）は先頭の500字（`notes_excerpt`）と続きがあるか（`has_more_notes`）を返し、`id` を指定すると全てを返す。
+
+記録ごとの件数は、同じ形の `reference` を100件まで受け、種類、状態、電話の結果ごとに分けて返す。次の予定の日（`next_on`）は一番早い予定の日で、過ぎたまま残っている予定も含む。`from` を渡すと、その日以後の活動だけを数える。期間の件数は `from`、`to`、`owner_employee_id` で絞る。
 
 ## 業務の規則
 
@@ -69,10 +73,6 @@ APIは `/api/commerce/activities` と `DELETE /api/commerce/activities/:activity
 - [[不正競争防止法]]で活動の内容を営業秘密として守るには、秘密として管理していることが要る（2条6項）。
 - [[特定商取引法]]は、消費者との訪問販売や電話勧誘販売などを規律する。相手が消費者なら当たり得るため、消費者との取引にあたるかは導入先が判断する。
 - [[特定電子メール法]]では、宣伝のメールはあらかじめ同意した人などにだけ送る（3条）。同意と拒否は[[contacts|社外の連絡先]]が持つ。活動は、送ったことの記録にとどまる。
-
-## まだ持たないこと
-
-- 相手ごとの活動の件数、最後の日、次の予定の日の集計。
 
 ## 対象外
 

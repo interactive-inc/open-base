@@ -11,6 +11,7 @@
   - 名簿のAPIは `GET`・`POST /api/marketing/campaigns/members`、`POST /api/marketing/campaigns/members/additions`、`DELETE /api/marketing/campaigns/:campaign/members/:type/:record`、人数は `GET /api/marketing/campaigns/summaries`。MCPは `campaign_member_records`、`campaign_member_add`、`campaign_member_save`、`campaign_member_delete`、`campaign_summary`。
   - 名簿に居るリードは `lead_referenced`、人物は `person_referenced` で消さない。Coreの `DeleteLead` を直接呼ぶ利用側は、ほかの記録が指しているかを `isReferenced` で渡す。
 - リードの一覧を、識別子を並べて読めるようにした（`GET /api/marketing/leads` の繰り返しの `ids`、MCPの `lead_records` の `ids`）。
+- 活動の件数を読めるようにした。指す記録ごとの最後に済んだ日、次の予定の日、種類と状態と電話の結果ごとの件数は `GET /api/commerce/activities/summaries` とMCPの `activity_summary`、期間の担当ごとの件数は `GET /api/commerce/activities/counts` とMCPの `activity_counts`。
 - 互換性のない変更。商談に、担当の従業員（`owner_employee_id`）、担当の部署（`organization_unit_id`）、関わる社外の人物（`stakeholders`）を足した（`.docs/features/commerce/sales-pipeline.md`）。APIは `/api/commerce/opportunities`、MCPは `opportunity_save` と `opportunity_records`。更新の前に、名前が `opportunity_owner_and_stakeholders` で終わるmigrationを、段階のmigrationに続けて当てる。
   - 商談を書くときは、この三つを必ず送る。無ければ `null`、`null`、空の並びにする。省くと400で断る。これまでの商談は、全ての版がこの値で読める。
   - 担当は、決めるときと替えるときだけ、今日在籍する従業員か、今日ある部署かを確かめ、違えば409の `opportunity_owner_unavailable` か `opportunity_organization_unavailable` で断る。退職した従業員や無くなった部署が担当の商談も、ほかの項目を直せる。担当を持つ商談を書くには `COMPANY_TIME_ZONE` の設定が要る。

@@ -7,6 +7,8 @@ import { createLocalD1Database } from "@tests/system/create-local-d1-database.te
 import { ActivityEntity } from "@open-base/core/commerce/activity/domain/entities/activity.entity"
 import { ActivityChangeValue } from "@open-base/core/commerce/activity/domain/values/activity-change.value"
 import { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
+import { ReadActivityCounts } from "@open-base/core/commerce/activity/interface/queries/read-activity-counts"
+import { ReadActivitySummaries } from "@open-base/core/commerce/activity/interface/queries/read-activity-summaries"
 
 const today = "2027-01-10"
 const page = { references: [], offset: 0, limit: 50 }
@@ -21,15 +23,15 @@ async function setup() {
     )
     .bind(accountId)
     .run()
-  const context = createContext({
-    prepare: (query) => {
-      issued.push(query)
-      return database.prepare(query)
-    },
-    batch: database.batch.bind(database),
-  })
-  const repository = new ActivityRepository(
-    withRevisionAccess(context, {
+  const context = withRevisionAccess(
+    createContext({
+      prepare: (query) => {
+        issued.push(query)
+        return database.prepare(query)
+      },
+      batch: database.batch.bind(database),
+    }),
+    {
       db: database,
       guards: [],
       accountId,
@@ -37,9 +39,9 @@ async function setup() {
       now: new Date("2027-01-10T01:00:00Z"),
       disclose: async () => {},
       audit: () => [],
-    }),
+    },
   )
-  return { database, repository, issued }
+  return { database, context, repository: new ActivityRepository(context), issued }
 }
 
 const activityOf = (change: Partial<ConstructorParameters<typeof ActivityChangeValue>[0]> = {}) =>
@@ -234,5 +236,144 @@ test("一覧の並びは索引の順に読み、日の中だけを並べ直す�
     ["SCAN record USING INDEX activity_records_planned", withinDay],
     ["SEARCH record USING INDEX activity_records_planned (activity_on>?)", withinDay],
     ["SEARCH reference USING PRIMARY KEY (type=? AND record_id=?)", "USE TEMP B-TREE FOR ORDER BY"],
+  ])
+})
+
+test("相手ごとの件数と日は、一覧の件数と最後の済みの日、一番早い予定の日に一致する", async () => {
+  const { context, repository } = await setup()
+  const [person, company, silent] = [
+    { type: "person", id: crypto.randomUUID() },
+    { type: "organization", id: crypto.randomUUID() },
+    { type: "person", id: crypto.randomUUID() },
+  ] as const
+  const save = async (change: Parameters<typeof activityOf>[0]) =>
+    repository.save(activityOf({ references: [person], ...change }), crypto.randomUUID())
+  await save({ activity_on: "2026-12-01", outcome: "absent" })
+  await save({ activity_on: "2027-01-05", outcome: "absent", references: [person, company] })
+  await save({ activity_on: "2027-01-06", channel: "email" })
+  await save({ activity_on: "2027-01-09", status: "cancelled" })
+  // 過ぎたまま残っている予定も、まだ済んでいない。
+  await save({ activity_on: "2027-01-08", status: "planned" })
+  await save({ activity_on: "2027-02-01", status: "planned", references: [company, person] })
+
+  const read = async (props: Parameters<ReadActivitySummaries["execute"]>[0]) =>
+    new Map(
+      (await new ReadActivitySummaries(context).execute(props)).map(
+        ({ type, id, counts, ...days }) => [
+          `${type}:${id}`,
+          { ...days, counts: new Set(counts.map((count) => Object.values(count).join())) },
+        ],
+      ),
+    )
+  const references = [person, company, silent, person]
+  const summaries = await read({ references })
+  expect(summaries.size).toBe(3)
+  expect(summaries.get(`person:${person.id}`)).toEqual({
+    last_on: "2027-01-06",
+    next_on: "2027-01-08",
+    counts: new Set([
+      "call,done,absent,2",
+      "email,done,,1",
+      "call,cancelled,,1",
+      "call,planned,,2",
+    ]),
+  })
+  expect(summaries.get(`organization:${company.id}`)).toEqual({
+    last_on: "2027-01-05",
+    next_on: "2027-02-01",
+    counts: new Set(["call,done,absent,1", "call,planned,,1"]),
+  })
+  expect(summaries.get(`person:${silent.id}`)).toEqual({
+    last_on: null,
+    next_on: null,
+    counts: new Set(),
+  })
+  expect((await read({ references: [person], from: "2027-01-05" })).values().next().value).toEqual({
+    last_on: "2027-01-06",
+    next_on: "2027-01-08",
+    counts: new Set([
+      "call,done,absent,1",
+      "email,done,,1",
+      "call,cancelled,,1",
+      "call,planned,,2",
+    ]),
+  })
+  for (const status of ["planned", "done", "cancelled"] as const) {
+    const listed = await repository.list({ ...page, references: [person], status })
+    const [summary] = await new ReadActivitySummaries(context).execute({ references: [person] })
+    expect(
+      summary?.counts
+        .filter((count) => count.status === status)
+        .reduce((total, count) => total + count.count, 0),
+    ).toBe(listed.length)
+  }
+})
+
+test("期間の件数を、担当、種類、状態、結果ごとに数え、一覧の件数に一致する", async () => {
+  const { database, context, repository } = await setup()
+  await database
+    .prepare(
+      "INSERT INTO company_employees(id,name,created_at,updated_at) VALUES ('employee:1','Member',0,0)",
+    )
+    .run()
+  const save = async (change: Parameters<typeof activityOf>[0]) =>
+    repository.save(activityOf(change), crypto.randomUUID())
+  const owned = { owner_employee_id: "employee:1" }
+  await save({ ...owned, activity_on: "2027-01-01", outcome: "connected" })
+  await save({ ...owned, activity_on: "2027-01-31", outcome: "connected" })
+  await save({ ...owned, activity_on: "2027-01-31", outcome: "unanswered" })
+  await save({ ...owned, activity_on: "2027-02-01", outcome: "connected" })
+  await save({ activity_on: "2027-01-15", channel: "visit", status: "planned" })
+
+  const january = { from: "2027-01-01", to: "2027-01-31" }
+  const read = (props: Parameters<ReadActivityCounts["execute"]>[0]) =>
+    new ReadActivityCounts(context).execute(props)
+  const call = { ...owned, channel: "call", status: "done" }
+  const counts = await read(january)
+  expect(counts).toEqual([
+    { owner_employee_id: null, channel: "visit", status: "planned", outcome: null, count: 1 },
+    { ...call, outcome: "connected", count: 2 },
+    { ...call, outcome: "unanswered", count: 1 },
+  ])
+  expect(counts.reduce((total, row) => total + row.count, 0)).toBe(
+    (await repository.list({ ...page, ...january })).length,
+  )
+  expect(await read({ ...january, ...owned })).toEqual(counts.slice(1))
+  expect((await read({})).reduce((total, row) => total + row.count, 0)).toBe(5)
+  expect(await read({ from: "2028-01-01" })).toEqual([])
+})
+
+test("件数は、相手ごとなら指す記録の索引、期間なら日の索引だけで数える", async () => {
+  const { database, context, issued } = await setup()
+  const references = [{ type: "person", id: crypto.randomUUID() }] as const
+  await new ReadActivitySummaries(context).execute({ references })
+  await new ReadActivitySummaries(context).execute({ references, from: "2027-01-01" })
+  await new ReadActivityCounts(context).execute({ from: "2027-01-01", to: "2027-01-31" })
+  await new ReadActivityCounts(context).execute({})
+  const plans = []
+
+  for (const query of issued) {
+    const plan = await database
+      .prepare(`EXPLAIN QUERY PLAN ${query}`)
+      .bind(...Array.from(query.matchAll(/\?/g), () => "[]"))
+      .all<{ detail: string }>()
+    plans.push(
+      plan.results
+        .map((step) => step.detail)
+        .filter((step) => /^(SCAN|SEARCH) (reference|record|activity_records)\b/.test(step)),
+    )
+  }
+
+  const record = "SEARCH record USING INDEX sqlite_autoindex_activity_records_1 (id=?) LEFT-JOIN"
+  expect(plans).toEqual([
+    ["SEARCH reference USING PRIMARY KEY (type=? AND record_id=?) LEFT-JOIN", record],
+    [
+      "SEARCH reference USING PRIMARY KEY (type=? AND record_id=? AND activity_on>?) LEFT-JOIN",
+      record,
+    ],
+    [
+      "SEARCH activity_records USING COVERING INDEX activity_records_day (activity_on>? AND activity_on<?)",
+    ],
+    ["SCAN activity_records USING COVERING INDEX activity_records_day"],
   ])
 })

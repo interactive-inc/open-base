@@ -279,3 +279,69 @@ test("一覧は知らない種類の記録と、範囲を決めない文字の�
     expect(await status(query), query).toBe(200)
   }
 })
+
+test("相手ごとと期間ごとの件数は、活動を見られる人だけに返し、無い記録には有無を答えずに空を返す", async () => {
+  const api = await employedApiFixture("/", features, [
+    "activity:write",
+    "person:read",
+    "person:write",
+  ])
+  const { call, grant, person } = api
+  const unknown = crypto.randomUUID()
+  const paths = [`${path}/summaries?reference=person:${unknown}`, `${path}/counts`]
+  for (const target of paths) {
+    expect((await call(target)).status).toBe(403)
+    expect((await call(target, undefined, undefined, "person")).status).toBe(404)
+  }
+
+  await grant("activity:read").run()
+  const client = await registerPerson(api)
+  const owned = { owner_employee_id: person.employeeId, references: [client] }
+  const missed = { ...owned, status: "done", outcome: "unanswered" } as const
+  for (const activity of [
+    activityOf({ ...missed, activity_on: "2020-01-10" }),
+    activityOf({ ...missed, activity_on: "2020-01-31" }),
+    activityOf({ ...owned, activity_on: "2099-01-10" }),
+  ]) {
+    expect((await call(path, activity)).status).toBe(200)
+  }
+
+  const missedCalls = { channel: "call", status: "done", outcome: "unanswered", count: 2 }
+  const query = `reference=person:${client.id}&reference=person:${unknown}`
+  const { data: summaries } = (await answer(call(`${path}/summaries?${query}`))) as {
+    data?: { id: string }[]
+  }
+  expect(summaries).toHaveLength(2)
+  expect(summaries?.find((summary) => summary.id === unknown)).toEqual({
+    type: "person",
+    id: unknown,
+    last_on: null,
+    next_on: null,
+    counts: [],
+  })
+  expect(summaries?.find((summary) => summary.id === client.id)).toMatchObject({
+    last_on: "2020-01-31",
+    next_on: "2099-01-10",
+    counts: expect.arrayContaining([
+      missedCalls,
+      { channel: "call", status: "planned", outcome: null, count: 1 },
+    ]),
+  })
+  expect(
+    await answer(call(`${path}/summaries?reference=person:${client.id}&from=2020-01-31`)),
+  ).toMatchObject({ data: [{ counts: expect.arrayContaining([{ ...missedCalls, count: 1 }]) }] })
+  expect(await answer(call(`${path}/counts?from=2020-01-01&to=2020-01-31`))).toEqual({
+    status: 200,
+    data: [{ owner_employee_id: person.employeeId, ...missedCalls }],
+  })
+
+  const many = Array.from({ length: 101 }, () => `reference=person:${unknown}`).join("&")
+  for (const target of [
+    `${path}/summaries`,
+    `${path}/summaries?reference=offering:${unknown}`,
+    `${path}/summaries?${many}`,
+    `${path}/counts?from=2020-01`,
+  ]) {
+    expect((await call(target)).status, target.slice(0, 60)).toBe(400)
+  }
+})

@@ -64,6 +64,8 @@ export const routeOperations = {
   "DELETE /catalog/offerings/:offering": "permission",
   "GET /commerce/activities": "permission",
   "POST /commerce/activities": "permission",
+  "GET /commerce/activities/counts": "permission",
+  "GET /commerce/activities/summaries": "permission",
   "DELETE /commerce/activities/:activity": "permission",
   "GET /commerce/contracts": "permission",
   "POST /commerce/contracts": "permission",

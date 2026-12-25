@@ -1,14 +1,5 @@
-import { activityReferenceSchema } from "@/api/http/commerce/activity-reference.schema"
+import { activityReferenceQuerySchema } from "@/api/http/commerce/activity-reference-query"
 import { z } from "zod"
-
-/** `種類:ID`。繰り返すと、どれか一つでも指している活動を選ぶ。 */
-const reference = z
-  .string()
-  .transform((value) => {
-    const matched = /^([a-z]+):(.+)$/.exec(value)
-    return { type: matched?.[1], id: matched?.[2] }
-  })
-  .pipe(activityReferenceSchema)
 
 const oneYear = 366 * 24 * 60 * 60 * 1000
 
@@ -19,9 +10,10 @@ const oneYear = 366 * 24 * 60 * 60 * 1000
 export const activityQuerySchema = z
   .strictObject({
     id: z.uuid().lowercase().optional(),
+    /** 繰り返すと、どれか一つでも指している活動を選ぶ。 */
     reference: z
       .union([z.string().transform((value) => [value]), z.array(z.string())])
-      .pipe(z.array(reference))
+      .pipe(z.array(activityReferenceQuerySchema))
       .default([]),
     owner_employee_id: z
       .string()
