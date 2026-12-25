@@ -9,7 +9,11 @@ import { contactOf } from "@open-base/core/external/contact/test/contact.test-su
 
 type Fields = ConstructorParameters<typeof ContactChangeValue>[0]
 
-const entityOf = (fields: Fields) => new ContactEntity({ version: new ContactChangeValue(fields) })
+const today = "2027-04-01"
+
+/** Repositoryと同じく、メールが届かなかった日を持たない版を null として読む。 */
+const entityOf = (fields: Fields) =>
+  new ContactEntity({ version: new ContactChangeValue({ undeliverable_on: null, ...fields }) })
 
 function fake(
   state: {
@@ -41,6 +45,7 @@ test("最初の版は持ち主が記録されていることを確かめる", as
       ...contact,
       key: "key",
       isOwnerKnown: true,
+      today,
     }),
   ).toEqual({
     id: contact.id,
@@ -51,6 +56,7 @@ test("最初の版は持ち主が記録されていることを確かめる", as
     ...contact,
     key: "key",
     isOwnerKnown: false,
+    today,
   })
   expect(contactOwnerNotFound).toBeInstanceOf(NotFoundError)
   expect(contactOwnerNotFound).toMatchObject({ code: "contact_owner_not_found" })
@@ -67,6 +73,7 @@ test("後の版は持ち主を確かめ直さない", async () => {
       purpose: "billing",
       key: "key",
       isOwnerKnown: false,
+      today,
     }),
   ).toEqual({ id: latest.id, revision: 2 })
 })
@@ -82,6 +89,7 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       ...contact,
       key: "key",
       isOwnerKnown: false,
+      today,
     }),
   ).toEqual({
     id: contact.id,
@@ -92,8 +100,23 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     purpose: "billing",
     key: "key",
     isOwnerKnown: false,
+    today,
   })
   expect(idempotencyKeyReused).toBeInstanceOf(ConflictError)
   expect(idempotencyKeyReused).toMatchObject({ code: "idempotency_key_reused" })
   expect(saved).toEqual([])
+})
+
+test("届かなかった日を省いた依頼の再送は、引き継いだ日と比べる", async () => {
+  const bounced = contactOf({ undeliverable_on: "2027-03-31" })
+  const { context } = fake({ replay: { ...bounced, expected_revision: 1 } })
+  const command = { ...contactOf({ expected_revision: 1 }), key: "key", isOwnerKnown: false, today }
+
+  expect(await new RecordContact(unitContext, context).execute(command)).toEqual({
+    id: bounced.id,
+    revision: 2,
+  })
+  expect(
+    await new RecordContact(unitContext, context).execute({ ...command, undeliverable_on: null }),
+  ).toMatchObject({ code: "idempotency_key_reused" })
 })

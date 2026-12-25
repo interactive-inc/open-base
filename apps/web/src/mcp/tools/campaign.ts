@@ -19,12 +19,12 @@ const member = {
 export function registerCampaignTools(server: McpServer) {
   server.tool(
     "campaign_records",
-    "List campaigns: planned or running efforts to approach many leads or people by call, email, post (including fax), event or web. parent_id returns the campaigns placed directly under that one. starts_from and starts_until skip campaigns without a start day. search matches a part of the name.",
+    "List campaigns: planned or running efforts to approach many leads or people by call, email, fax, post (letters), event or web. parent_id returns the campaigns placed directly under that one. starts_from and starts_until skip campaigns without a start day. search matches a part of the name.",
     {
       id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),
       status: z.enum(["planned", "active", "finished", "cancelled"]).optional(),
-      channel: z.enum(["call", "email", "post", "event", "web", "other"]).optional(),
+      channel: z.enum(["call", "email", "fax", "post", "event", "web", "other"]).optional(),
       owner_employee_id: z.string().trim().min(1).optional(),
       parent_id: z.uuid().lowercase().optional(),
       starts_from: z.iso.date().optional(),
@@ -71,7 +71,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_member_records",
-    "List the members of one campaign, or the campaigns one lead or person is a member of. Only types and IDs are returned: read their names with lead_records or external_person_records, passing the IDs as ids. Never contact a member whose is_reachable is false: they are excluded or inactive, are a lead that business started with, or refused this campaign's means of contact, possibly after they were added. Refusals count for every lead, or every contact, that has the same number or address, but not between leads and contacts: before you call, look up the number you will dial with phone in lead_records and value in external_contact_records, and do not call when any of them has call_refusal. is_reachable true does not mean that they consented to marketing email. Pass status pending to find whom to approach next. Save each of them that you handled, or must not contact, as done and read that list again from offset 0: saved members leave it, so next_offset would skip some.",
+    "List the members of one campaign, or the campaigns one lead or person is a member of. Only types and IDs are returned: read their names with lead_records or external_person_records, passing the IDs as ids. Never contact a member whose is_reachable is false: they are excluded or inactive, are a lead that business started with, or refused this campaign's means of contact, possibly after they were added; for an email campaign, mail to them bounced. Refusals count for every lead, or every contact, that has the same number or address, but not between leads and contacts: before you call, look up the number you will dial with phone in lead_records and value in external_contact_records, and do not call when any of them has call_refusal; before you send a fax, look the number up with fax in lead_records and value in external_contact_records the same way for fax_refusal. is_reachable true does not mean that they consented to marketing email. Pass status pending to find whom to approach next. Save each of them that you handled, or must not contact, as done and read that list again from offset 0: saved members leave it, so next_offset would skip some.",
     {
       campaign_id: z.uuid().lowercase().optional(),
       member: z.strictObject(member).optional(),
@@ -93,7 +93,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_member_add",
-    "Add leads or people to a campaign, any number at once, only with explicit user intent. It does not contact anyone. Send either members (types and IDs) or leads (conditions as in lead_records; every matching lead is added, and all leads when no condition is given, so check the matches with lead_records first). Excluded and converted leads and inactive people are skipped (add the person of a converted lead instead), and so are those who refused calls for a call campaign or marketing email for an email campaign; the response only counts them. People already listed are left as they are, so sending the same request again adds nobody. New members start as pending with the given assignee. Returns added, already_members and skipped.",
+    "Add leads or people to a campaign, any number at once, only with explicit user intent. It does not contact anyone. Send either members (types and IDs) or leads (conditions as in lead_records; every matching lead is added, and all leads when no condition is given, so check the matches with lead_records first). Excluded and converted leads and inactive people are skipped (add the person of a converted lead instead), and so are those who refused calls for a call campaign, faxes for a fax campaign, or marketing email for an email campaign, or whose mail bounced for an email campaign; the response only counts them. People already listed are left as they are, so sending the same request again adds nobody. New members start as pending with the given assignee. Returns added, already_members and skipped.",
     { idempotency_key: z.uuid().lowercase(), addition: campaignMemberAdditionSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, addition }) =>

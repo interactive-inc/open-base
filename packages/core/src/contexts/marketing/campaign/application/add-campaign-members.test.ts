@@ -16,7 +16,8 @@ const memberOf = (extra: Partial<{ is_excluded: boolean; refuses_calls: boolean 
   id: crypto.randomUUID(),
   is_excluded: false,
   refuses_calls: false,
-  refuses_email: false,
+  refuses_fax: false,
+  cannot_receive_email: false,
   ...extra,
 })
 

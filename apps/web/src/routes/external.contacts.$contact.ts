@@ -16,7 +16,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と連絡先の変更、人物、組織、所属の参照権限を検査し、読んだ最新の版で連絡先を全ての版ごと消す。宣伝のメールの同意か拒否、電話を断られた記録を持つ連絡先と、請求書か問い合わせか署名の記録が指す連絡先は断り、版を削除と同じバッチで照合して、アドレスや番号を入れずに消したことを監査に残す
+// @authorization permission - 在籍と連絡先の変更、人物、組織、所属の参照権限を検査し、読んだ最新の版で連絡先を全ての版ごと消す。宣伝のメールの同意か拒否、電話かFAXを断られた記録を持つ連絡先と、請求書か問い合わせか署名の記録が指す連絡先は断り、版を削除と同じバッチで照合して、アドレスや番号を入れずに消したことを監査に残す
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

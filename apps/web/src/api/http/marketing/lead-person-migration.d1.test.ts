@@ -72,6 +72,7 @@ test("前からあるリードの行を変えず、人物を指さないリー�
     await new RecordLead(context, { leadRepository }).execute({
       ...working,
       person_id: null,
+      today: "2027-07-01",
       isOwnerActive: false,
       isOrganizationKnown: false,
       isPersonKnown: false,

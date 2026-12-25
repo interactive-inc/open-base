@@ -66,7 +66,9 @@ test("名前の一部、番号とメールアドレスの全体、幅で絞り�
   const { save, idsOf } = await setup()
   const company = await save({
     company_name: "Example Trading",
+    company_name_kana: "エグザンプルトレーディング",
     phone: "(03) 0000-1111",
+    fax: "(03) 0000-2222",
     employee_count: 50,
     acquired_on: "2027-04-01",
   })
@@ -82,6 +84,9 @@ test("名前の一部、番号とメールアドレスの全体、幅で絞り�
 
   expect(await idsOf({ search: "EXAMPLE" })).toEqual(both)
   expect(await idsOf({ search: "trading" })).toEqual([company.id])
+  expect(await idsOf({ search: "トレーディング" })).toEqual([company.id])
+  expect(await idsOf({ fax: "０３ー００００ー２２２２" })).toEqual([company.id])
+  expect(await idsOf({ phone: "0300002222" })).toEqual([])
   for (const phone of ["0300001111", "03-0000-1111", "０３ー００００ー１１１１"]) {
     expect(await idsOf({ phone })).toEqual(both)
   }
@@ -96,6 +101,26 @@ test("名前の一部、番号とメールアドレスの全体、幅で絞り�
   expect(await idsOf({ search: "trading" })).toEqual([])
   expect(await idsOf({ phone: "0300001111" })).toEqual([person.id])
   expect(await idsOf({ id: company.id, search: "trading", history: true })).toEqual([company.id])
+})
+
+test("名前と読みの検索は版の本文を読まない索引で、FAXの番号はその索引で選ぶ", async () => {
+  const { db, issued, leads, idsOf } = await setup()
+  await idsOf({ search: "example" })
+  await idsOf({ fax: "03-0000-0001" })
+  await leads.latestFaxRefusal("03-0000-0001")
+  const plans = []
+  for (const query of issued) {
+    const plan = await db
+      .prepare(`EXPLAIN QUERY PLAN ${query}`)
+      .bind(...Array.from(query.matchAll(/\?/g), () => 1))
+      .all<{ detail: string }>()
+    plans.push(plan.results.map((step) => step.detail).join("\n"))
+  }
+  expect(plans).toEqual([
+    expect.stringMatching(/ matched USING (COVERING )?INDEX lead_search/),
+    expect.stringContaining("SEARCH current USING INDEX lead_fax (<expr>=?)"),
+    expect.stringContaining("SEARCH current USING INDEX lead_fax (<expr>=?)"),
+  ])
 })
 
 test("担当、状態、地域、業種、経路で絞り、最後の識別子から続きを読む", async () => {
@@ -162,13 +187,13 @@ test("取引を始めていた最後の版は、始めていない間の訂正�
   expect(await last(2)).toBe(0)
 })
 
-test("一覧と同じ条件に当たる全てのリードの、対象外と、最新の版の電話とメールの拒否だけを返す", async () => {
+test("一覧と同じ条件に当たる全てのリードの、対象外と、最新の版の電話、FAX、メールの印だけを返す", async () => {
   const { context, save } = await setup()
   const refusals = async (filter: Parameters<ReadLeadRefusals["execute"]>[0]) =>
     new Map(
       (await new ReadLeadRefusals(context).execute(filter)).map((lead) => [
         lead.id,
-        [lead.is_excluded, lead.refuses_calls, lead.refuses_email],
+        [lead.is_excluded, lead.refuses_calls, lead.refuses_fax, lead.cannot_receive_email],
       ]),
     )
   const event = (on: string) => ({ on, evidence: { kind: "form" as const, reference: null } })
@@ -185,15 +210,23 @@ test("一覧と同じ条件に当たる全てのリードの、対象外と、�
     marketing_email: { consent: event("2027-04-02"), refusal: event("2027-04-01") },
   })
   const converted = await save({ status: "converted" })
+  const faxed = await save({ fax_refusal: call_refusal })
+  const bounced = await save({
+    email: "you@example.com",
+    email_undeliverable_on: "2027-04-01",
+    marketing_email: { consent: event("2027-04-02"), refusal: null },
+  })
 
   expect(await refusals({})).toEqual(
     new Map([
-      [open.id, [false, false, false]],
-      [excluded.id, [true, true, false]],
-      [refusing.id, [false, false, true]],
-      [agreed.id, [false, false, false]],
+      [open.id, [false, false, false, false]],
+      [excluded.id, [true, true, false, false]],
+      [refusing.id, [false, false, false, true]],
+      [agreed.id, [false, false, false, false]],
       // 取引を始めた相手には、まだ取引の無い相手への声掛けをしない。
-      [converted.id, [true, false, false]],
+      [converted.id, [true, false, false, false]],
+      [faxed.id, [false, false, true, false]],
+      [bounced.id, [false, false, false, true]],
     ]),
   )
   expect([...(await refusals({ source: "Web" })).keys()]).toEqual([open.id])
@@ -213,40 +246,56 @@ test("断った相手を同じ番号かアドレスで入れ直したリード�
     call_refusal,
   })
   await save({ phone: "-", call_refusal })
+  await save({
+    fax: "03-4444-4444",
+    fax_refusal: call_refusal,
+    email: "c@example.com",
+    email_undeliverable_on: "2027-04-01",
+  })
+  await save({ fax: "-", fax_refusal: call_refusal })
 
-  const expected = new Map<string, readonly [refuses_calls: boolean, refuses_email: boolean]>()
+  const none = [false, false, false] as const
+  const expected = new Map<
+    string,
+    readonly [refuses_calls: boolean, refuses_fax: boolean, cannot_receive_email: boolean]
+  >()
   for (const [extra, refuses] of [
-    [{ phone: "(03)11111111", email: "A@Example.com" }, [true, true]],
-    [{ mobile_phone: "03.1111.1111" }, [true, false]],
-    [{ phone: "09022222222", mobile_phone: "03 1111 1111" }, [true, false]],
+    [{ phone: "(03)11111111", email: "A@Example.com" }, [true, false, true]],
+    [{ mobile_phone: "03.1111.1111" }, [true, false, false]],
+    [{ phone: "09022222222", mobile_phone: "03 1111 1111" }, [true, false, false]],
+    [{ fax: "(03)44444444", email: "C@example.com" }, [false, true, true]],
+    // 電話とFAXは、同じ番号でも別の手段として数える。
+    [{ fax: "03-1111-1111", phone: "03-4444-4444" }, none],
     // 断られていない番号がほかにあるか、断られた後に改めて同意を受けていれば、声を掛けられる。
-    [{ phone: "03-1111-1111", mobile_phone: "090-3333-3333" }, [false, false]],
+    [{ phone: "03-1111-1111", mobile_phone: "090-3333-3333" }, none],
     [
       {
         email: "b@example.com",
         marketing_email: { consent: event("2027-04-02"), refusal: null },
       },
-      [false, false],
+      none,
     ],
     // 番号の欄が記号だけのリードどうしは、同じ番号とみなさない。
-    [{ phone: "-" }, [false, false]],
-    [{}, [false, false]],
+    [{ phone: "-", fax: "-" }, none],
+    [{}, none],
   ] as const) {
     expected.set((await save(extra)).id, refuses)
   }
 
   issued.length = 0
   const read = await leads.refusals({ ids: [...expected.keys()] })
-  expect(new Map(read.map((one) => [one.id, [one.refuses_calls, one.refuses_email]]))).toEqual(
-    expected,
-  )
+  expect(
+    new Map(
+      read.map((one) => [one.id, [one.refuses_calls, one.refuses_fax, one.cannot_receive_email]]),
+    ),
+  ).toEqual(expected)
 
   const plan = await db
     .prepare(`EXPLAIN QUERY PLAN ${issued[0]}`)
     .bind("[]")
     .all<{ detail: string }>()
   const steps = plan.results.map((step) => step.detail)
-  for (const index of ["lead_phone", "lead_mobile_phone", "lead_email"]) {
+  for (const index of ["lead_phone", "lead_mobile_phone", "lead_fax", "lead_email"]) {
     expect(steps).toContain(`SEARCH current USING INDEX ${index} (<expr>=?)`)
   }
 })
@@ -270,6 +319,17 @@ test("同じ番号かアドレスを持つどれかのリードの最新の版�
   })
   await save({ ...renumbered, expected_revision: 1, phone: "03-3333-3333" })
   expect(await leads.latestCallRefusal("03-2222-2222")).toBeNull()
+
+  await save({ fax: "03-4444-4444", fax_refusal: { on: "2027-04-01", note: null } })
+  await save({ phone: "03-4444-4444" })
+  expect(await leads.latestFaxRefusal("0344444444")).toEqual({ on: "2027-04-01", note: null })
+  expect(await leads.latestFaxRefusal("03-1111-1111")).toBeNull()
+
+  await save({ email: "c@example.com", email_undeliverable_on: "2027-04-01" })
+  await save({ email: "C@example.com", email_undeliverable_on: "2027-04-02" })
+  await save({ email: "c@example.com" })
+  expect(await leads.latestUndeliverableOn("c@example.com")).toBe("2027-04-02")
+  expect(await leads.latestUndeliverableOn("a@example.com")).toBeNull()
 
   await save({ email: "a@example.com", ...refusedOn("2027-04-01") })
   await save({ email: "A@Example.com", ...refusedOn("2027-04-02") })
@@ -321,6 +381,7 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
       [{ email: "you@example.com" }, "lead_email"],
       [{ phone: "0300000000" }, "lead_phone"],
       [{ phone: "0300000000" }, "lead_mobile_phone"],
+      [{ fax: "0300000000" }, "lead_fax"],
     ] as ReadonlyArray<readonly [Partial<Query>, string]>
   ).map(
     ([query, index]) =>

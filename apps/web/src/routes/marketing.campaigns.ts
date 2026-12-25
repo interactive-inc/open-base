@@ -13,7 +13,7 @@ import { CampaignRepository } from "@open-base/core/marketing/campaign/infrastru
 
 const querySchema = catalogQuerySchema.safeExtend({
   status: z.enum(["planned", "active", "finished", "cancelled"]).optional(),
-  channel: z.enum(["call", "email", "post", "event", "web", "other"]).optional(),
+  channel: z.enum(["call", "email", "fax", "post", "event", "web", "other"]).optional(),
   owner_employee_id: z.string().trim().min(1).optional(),
   parent_id: z.uuid().lowercase().optional(),
   starts_from: z.iso.date().optional(),

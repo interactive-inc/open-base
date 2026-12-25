@@ -48,11 +48,15 @@ type Props = Readonly<{
     } | null
   } | null
   call_refusal?: { on: string; note: string | null } | null | undefined
+  fax_refusal?: { on: string; note: string | null } | null | undefined
+  undeliverable_on?: string | null | undefined
   status: "active" | "voided"
   reason?: string | undefined
   key: string
   /** 最初の版で、持ち主が記録されているか。 */
   isOwnerKnown: boolean
+  /** 会社の時間帯の今日。メールが届かなかった日の上限に使う。 */
+  today: string
 }>
 
 /**
@@ -78,6 +82,8 @@ export class RecordContact {
       valid_until: props.valid_until,
       marketing_email: props.marketing_email,
       call_refusal: props.call_refusal,
+      fax_refusal: props.fax_refusal,
+      undeliverable_on: props.undeliverable_on,
       status: props.status,
       reason: props.reason,
     })
@@ -85,12 +91,14 @@ export class RecordContact {
     const loaded = await this.deps.contactsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.version.equals(command)
+      return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
 
-    const contact = loaded.latest ? loaded.latest.change(command) : ContactEntity.open(command)
+    const contact = loaded.latest
+      ? loaded.latest.change(command, props.today)
+      : ContactEntity.open(command, props.today)
 
     if (contact instanceof ApplicationError) {
       return contact

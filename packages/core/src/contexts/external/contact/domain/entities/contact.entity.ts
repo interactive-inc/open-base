@@ -6,12 +6,22 @@ type Props = Readonly<{ version: ContactChangeValue }>
 /** 登録で受ける連絡先。 */
 type Registration = Pick<
   ContactChangeValue,
-  "owner" | "channel" | "purpose" | "marketing_email" | "call_refusal"
+  | "owner"
+  | "channel"
+  | "purpose"
+  | "marketing_email"
+  | "call_refusal"
+  | "fax_refusal"
+  | "undeliverable_on"
 >
 
+/** 日付のある記録。 */
+type Dated = Readonly<{ on: string }>
+
 /**
- * 連絡先の版。持ち主と手段の種類は最初の版から変えず、取り消した連絡先には版を足さない。宣伝のメールの同意と拒否、電話を
- * 断られた記録は法令の記録の置き場なので、一度記録したものを消さず、日を前に戻さない。
+ * 連絡先の版。持ち主と手段の種類は最初の版から変えず、取り消した連絡先には版を足さない。宣伝のメールの同意と拒否、電話と
+ * FAXを断られた記録は法令の記録の置き場なので、一度記録したものを消さず、日を前に戻さない。メールが届かなかった日は、記録
+ * する日より後にしない。
  */
 export class ContactEntity {
   readonly version
@@ -22,12 +32,16 @@ export class ContactEntity {
   }
 
   /** 最初の版。 */
-  static open(command: ContactChangeValue) {
+  static open(command: ContactChangeValue, today: string) {
     if (command.expected_revision !== 0) {
       return new ConflictError("contact_revision_conflict")
     }
 
-    return new ContactEntity({ version: command })
+    if (command.undeliverable_on && command.undeliverable_on > today) {
+      return new ConflictError("contact_undeliverable_in_future")
+    }
+
+    return new ContactEntity({ version: command.carriedFrom(null) })
   }
 
   /** 登録で新しく作る最初の版。有効で、いつからいつまで使えるかは確かめていない。 */
@@ -43,6 +57,8 @@ export class ContactEntity {
         valid_until: null,
         marketing_email: registration.marketing_email,
         call_refusal: registration.call_refusal,
+        fax_refusal: registration.fax_refusal,
+        undeliverable_on: registration.undeliverable_on ?? null,
         status: "active",
       }),
     })
@@ -57,7 +73,7 @@ export class ContactEntity {
   }
 
   /** 次の版。 */
-  change(command: ContactChangeValue) {
+  change(command: ContactChangeValue, today: string) {
     if (command.expected_revision !== this.revision) {
       return new ConflictError("contact_revision_conflict")
     }
@@ -74,20 +90,36 @@ export class ContactEntity {
       return new ConflictError("contact_subject_fixed")
     }
 
-    if (this.removesMarketingRecord(command)) {
+    if (
+      !this.isKept(this.version.marketing_email?.consent, command.marketing_email?.consent) ||
+      !this.isKept(this.version.marketing_email?.refusal, command.marketing_email?.refusal)
+    ) {
       return new ConflictError("contact_marketing_record_removed")
     }
 
-    if (this.removesCallRefusal(command)) {
+    if (!this.isKept(this.version.call_refusal, command.call_refusal)) {
       return new ConflictError("contact_call_refusal_removed")
     }
 
-    return new ContactEntity({ version: command })
+    if (!this.isKept(this.version.fax_refusal, command.fax_refusal)) {
+      return new ConflictError("contact_fax_refusal_removed")
+    }
+
+    if (command.undeliverable_on && command.undeliverable_on > today) {
+      return new ConflictError("contact_undeliverable_in_future")
+    }
+
+    return new ContactEntity({ version: command.carriedFrom(this.version) })
+  }
+
+  /** この版を足した依頼の再送か。省いた、メールが届かなかった日は、この版が引き継いだ日と比べる。 */
+  isRecordOf(command: ContactChangeValue) {
+    return this.version.equals(command.carriedFrom(this.version))
   }
 
   /**
-   * 登録を受け、新しい同意と拒否と、電話を断られた記録だけを足した次の版。用途や有効期間は変えない。足すものが無ければ
-   * null を返し、版を足さない。
+   * 登録を受け、新しい同意と拒否、電話とFAXを断られた記録、メールが届かなかった日だけを足した次の版。用途や有効期間は変え
+   * ない。足すものが無ければ null を返し、版を足さない。
    */
   absorb(registration: Registration) {
     const command = this.version.absorb(registration)
@@ -95,22 +127,8 @@ export class ContactEntity {
     return command === null ? null : new ContactEntity({ version: command })
   }
 
-  /** この版が持つ宣伝のメールの同意か拒否を、次の版が消すか、日を前に戻すか。 */
-  private removesMarketingRecord(next: ContactChangeValue) {
-    const consent = this.version.marketing_email?.consent
-    const refusal = this.version.marketing_email?.refusal
-
-    return (
-      (consent &&
-        !(next.marketing_email?.consent && next.marketing_email.consent.on >= consent.on)) ||
-      (refusal && !(next.marketing_email?.refusal && next.marketing_email.refusal.on >= refusal.on))
-    )
-  }
-
-  /** この版が持つ電話を断られた記録を、次の版が消すか、日を前に戻すか。 */
-  private removesCallRefusal(next: ContactChangeValue) {
-    const refusal = this.version.call_refusal
-
-    return refusal !== null && !(next.call_refusal && next.call_refusal.on >= refusal.on)
+  /** 日付のある記録を、次の版が同じ日かそれより後の日で持つか。元の記録が無ければ真。 */
+  private isKept(recorded: Dated | null | undefined, next: Dated | null | undefined) {
+    return !recorded || Boolean(next && next.on >= recorded.on)
   }
 }

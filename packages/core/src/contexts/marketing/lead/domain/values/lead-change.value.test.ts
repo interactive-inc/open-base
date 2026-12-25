@@ -41,7 +41,7 @@ test("対象外のときだけ理由を、重複のときだけ残した方を�
   expect(valid({ ...duplicate, id, duplicate_of_id: id })).toBe(false)
 })
 
-test("断られて対象外にするときは、電話か宣伝のメールを断られた記録を必ず持つ", () => {
+test("断られて対象外にするときは、電話かFAXか宣伝のメールを断られた記録を必ず持つ", () => {
   const refused = { status: "excluded", excluded_reason: "refused" } as const
   const refusal = { on: "2027-04-01", evidence: { kind: "email" as const, reference: null } }
 
@@ -49,6 +49,7 @@ test("断られて対象外にするときは、電話か宣伝のメールを�
   expect(valid({ ...refused, marketing_email: { consent: refusal, refusal: null } })).toBe(false)
   expect(valid({ ...refused, marketing_email: { consent: null, refusal } })).toBe(true)
   expect(valid({ ...refused, call_refusal: { on: "2027-04-01", note: null } })).toBe(true)
+  expect(valid({ ...refused, fax_refusal: { on: "2027-04-01", note: null } })).toBe(true)
 })
 
 test("番号の全角の数字と記号を半角にそろえる", () => {
@@ -57,6 +58,13 @@ test("番号の全角の数字と記号を半角にそろえる", () => {
   )
   expect(lead.phone).toBe("03-0000-0000")
   expect(lead.fax).toBe("03 0000 0001")
+})
+
+test("メールが届かなかった日は、メールアドレスのあるリードだけが持つ", () => {
+  const email_undeliverable_on = "2027-04-01"
+  expect(valid({ email: "you@example.com", email_undeliverable_on })).toBe(true)
+  expect(valid({ email_undeliverable_on })).toBe(false)
+  expect(valid({ email_undeliverable_on: null })).toBe(true)
 })
 
 test("ウェブサイトは画面でそのまま開けるhttpかhttpsのURLに限る", () => {
@@ -75,6 +83,10 @@ test("項目ごとの長さは限らず、一件の全体を2万字に収める"
   const converted = leadOf({ status: "converted", note: "a".repeat(room) })
   expect(valid({ ...converted, converted_on: "2027-04-01" })).toBe(true)
   expect(valid({ ...converted, note: `${converted.note}a` })).toBe(false)
+
+  // 省いた版にも引き継ぐ読みは数えず、代わりに読みだけの長さを限る。
+  expect(valid({ ...converted, company_name_kana: "ア".repeat(200) })).toBe(true)
+  expect(valid({ company_name_kana: "ア".repeat(201) })).toBe(false)
 })
 
 test("取引を始めた日は、取引を始めたリードだけが持つ", () => {
@@ -104,18 +116,25 @@ test("担当者と組織と人物は、前の版と違う相手を指すとき�
   expect(none.changesPerson(assigned)).toBe(false)
 })
 
-test("連絡の手段を一件ずつ並べ、電話の拒否は全ての番号に、宣伝のメールの同意と拒否はアドレスに付ける", () => {
+test("連絡の手段を一件ずつ並べ、電話の拒否は全ての電話番号に、FAXの拒否はFAXの番号に、宣伝のメールの同意と拒否と届かなかった日はアドレスに付ける", () => {
   const call_refusal = { on: "2027-04-01", note: null }
+  const fax_refusal = { on: "2027-04-02", note: "Stop sending" }
   const marketing_email = {
     consent: null,
     refusal: { on: "2027-04-01", evidence: { kind: "email" as const, reference: null } },
   }
   const address = { postal_code: null, region: "Tokyo", city: null, lines: ["1-1 Example"] }
-  const none = { marketing_email: null, call_refusal: null }
+  const none = {
+    marketing_email: null,
+    call_refusal: null,
+    fax_refusal: null,
+    undeliverable_on: null,
+  }
 
   for (const unreachable of [{}, { phone: "-", mobile_phone: "ー", fax: "()" }]) {
     expect(
-      new LeadChangeValue(leadOf({ ...unreachable, call_refusal, marketing_email })).contacts,
+      new LeadChangeValue(leadOf({ ...unreachable, call_refusal, fax_refusal, marketing_email }))
+        .contacts,
     ).toEqual([])
   }
   expect(
@@ -125,8 +144,10 @@ test("連絡の手段を一件ずつ並べ、電話の拒否は全ての番号�
         mobile_phone: "090-0000-0000",
         fax: "03-0000-0001",
         email: "you@example.com",
+        email_undeliverable_on: "2027-04-03",
         address,
         call_refusal,
+        fax_refusal,
         marketing_email,
       }),
     ).contacts,
@@ -134,21 +155,22 @@ test("連絡の手段を一件ずつ並べ、電話の拒否は全ての番号�
     {
       name: "phone",
       channel: { type: "phone", number: "03-0000-0000" },
-      marketing_email: null,
+      ...none,
       call_refusal,
     },
     {
       name: "mobile_phone",
       channel: { type: "phone", number: "090-0000-0000" },
-      marketing_email: null,
+      ...none,
       call_refusal,
     },
-    { name: "fax", channel: { type: "fax", number: "03-0000-0001" }, ...none },
+    { name: "fax", channel: { type: "fax", number: "03-0000-0001" }, ...none, fax_refusal },
     {
       name: "email",
       channel: { type: "email", address: "you@example.com" },
+      ...none,
       marketing_email,
-      call_refusal: null,
+      undeliverable_on: "2027-04-03",
     },
     { name: "address", channel: { type: "address", country: null, ...address }, ...none },
   ])

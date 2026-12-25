@@ -215,6 +215,68 @@ test("電話を断った人物と利用停止の人物は電話の名簿に足�
   expect(JSON.stringify(kept)).not.toMatch(/Alex|0000-0000|refusal|Asked/)
 })
 
+test("FAXを断られた相手はFAXの名簿に、メールが届かない相手はメールの名簿に足さず、ほかの手段には足せる", async () => {
+  const { add, post, campaignWith, members } = await setup([
+    ...campaigns,
+    ...counterparts,
+    "organization:read",
+    "affiliation:read",
+    "contact:read",
+    "contact:write",
+  ])
+  const refusal = { on: "2026-04-01", note: null }
+  const [faxed, bounced, partial] = [personOf(), personOf(), personOf()]
+  for (const person of [faxed, bounced, partial]) {
+    expect(await post("external/people", person)).toMatchObject({ status: 200 })
+  }
+  const email = (address: string, extra: Json = {}) => ({
+    channel: { type: "email", address },
+    ...extra,
+  })
+  const undeliverable_on = "2026-04-01"
+  const latest = contactOf(partial.id, email("alex@example.com"))
+  for (const contact of [
+    contactOf(faxed.id, { channel: { type: "fax", number: "03-0000-0001" }, fax_refusal: refusal }),
+    contactOf(bounced.id, email("you@example.com", { undeliverable_on })),
+    // 届かないアドレスのほかに届くアドレスがある人物には、メールで声を掛けられる。
+    contactOf(partial.id, email("old@example.com", { undeliverable_on })),
+    latest,
+  ]) {
+    expect(await post("external/contacts", contact)).toMatchObject({ status: 200 })
+  }
+  const leads = [
+    leadOf({ fax: "03-0000-0002", fax_refusal: refusal }),
+    leadOf({ email: "me@example.com", email_undeliverable_on: undeliverable_on }),
+  ]
+  for (const lead of leads) {
+    expect(await post("marketing/leads", lead)).toMatchObject({ status: 200 })
+  }
+  const everyone = [
+    ...leads.map((lead) => ({ type: "lead", id: lead.id })),
+    ...[faxed, bounced, partial].map((person) => ({ type: "person", id: person.id })),
+  ]
+  const added = async (channel: "fax" | "email" | "call" | "post") => {
+    const campaign_id = await campaignWith({ channel })
+    expect(await add({ campaign_id, members: everyone })).toMatchObject({ status: 200 })
+    return { campaign_id, ids: (await members(`campaign_id=${campaign_id}`)).data.map((m) => m.id) }
+  }
+
+  expect(new Set((await added("fax")).ids)).toEqual(new Set([leads[1]?.id, bounced.id, partial.id]))
+  const mailing = await added("email")
+  expect(new Set(mailing.ids)).toEqual(new Set([leads[0]?.id, faxed.id, partial.id]))
+  for (const channel of ["call", "post"] as const) {
+    expect((await added(channel)).ids).toHaveLength(5)
+  }
+
+  const later = { ...latest, expected_revision: 1, undeliverable_on }
+  expect(await post("external/contacts", later)).toMatchObject({ status: 200 })
+  expect(
+    (await members(`member=person:${partial.id}`)).data.find(
+      (member) => member.campaign_id === mailing.campaign_id,
+    ),
+  ).toMatchObject({ is_reachable: false })
+})
+
 test("取引を始めたリードは名簿から外し、代わりに足す人物にも、リードが断られたことが効く", async () => {
   const { add, post, campaignWith, members } = await setup([
     ...campaigns,

@@ -15,6 +15,8 @@ const contact = {
     refusal: null,
   },
   call_refusal: null,
+  fax_refusal: null,
+  undeliverable_on: "2027-04-02",
   status: "active",
   reason: "Exchanged cards",
 }
@@ -23,7 +25,16 @@ const phone = {
   ...contact,
   channel: { type: "phone", number: "03-0000-0000" },
   marketing_email: null,
+  undeliverable_on: null,
   call_refusal: { on: "2027-04-01", note: "No sales calls" },
+}
+
+const fax = {
+  ...contact,
+  channel: { type: "fax", number: "03-0000-0001" },
+  marketing_email: null,
+  undeliverable_on: null,
+  fax_refusal: { on: "2027-04-01", note: "Stop sending" },
 }
 
 const address = {
@@ -37,7 +48,7 @@ const address = {
     lines: ["1-1 Example"],
   },
   marketing_email: null,
-  call_refusal: null,
+  undeliverable_on: null,
 }
 
 export const contactCases: ToolCase[] = [
@@ -61,6 +72,14 @@ export const contactCases: ToolCase[] = [
     method: "POST",
     path: "/external/contacts",
     body: phone,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "external_contact_save",
+    args: { idempotency_key: key, record: fax },
+    method: "POST",
+    path: "/external/contacts",
+    body: fax,
     headers: { "idempotency-key": key },
   },
   {

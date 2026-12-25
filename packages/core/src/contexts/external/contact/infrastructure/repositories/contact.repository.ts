@@ -9,6 +9,9 @@ import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
+/** 電話かFAXを断られた日と、相手の言葉。 */
+const refusal = z.strictObject({ on: z.string(), note: z.string().nullable() })
+
 /** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
 const marketingEvent = z.strictObject({
   on: z.string(),
@@ -19,8 +22,8 @@ const marketingEvent = z.strictObject({
 })
 
 /**
- * 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。住所の都道府県と市区町村、電話を断られた記録は、
- * それらを分けて持つ前の版には無い。
+ * 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。住所の都道府県と市区町村、電話とFAXを断られた記録、メールが
+ * 届かなかった日は、それらを持つ前の版には無い。
  */
 const rowSchema = z.strictObject({
   id: z.string(),
@@ -54,7 +57,9 @@ const rowSchema = z.strictObject({
   marketing_email: z
     .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
     .nullable(),
-  call_refusal: z.strictObject({ on: z.string(), note: z.string().nullable() }).nullish(),
+  call_refusal: refusal.nullable().default(null),
+  fax_refusal: refusal.nullable().default(null),
+  undeliverable_on: z.string().nullable().default(null),
   status: z.enum(["active", "voided"]),
   /** 理由。省ける。書いたときは版に残す。 */
   reason: z.string().optional(),
@@ -62,11 +67,12 @@ const rowSchema = z.strictObject({
 
 const storage = { table: contacts, target: "contact" }
 
-/** 電話か宣伝のメールを断った人物を読んだ行。 */
+/** 電話かFAXを断ったか、宣伝のメールを受け取れない人物を読んだ行。 */
 const refusalSchema = z.object({
   id: z.string(),
   refuses_calls: z.number().transform((value) => value === 1),
-  refuses_email: z.number().transform((value) => value === 1),
+  refuses_fax: z.number().transform((value) => value === 1),
+  cannot_receive_email: z.number().transform((value) => value === 1),
 })
 
 type ContactQuery = CatalogQuery &
@@ -83,12 +89,13 @@ export class ContactRepository {
 
   /**
    * 連絡先の版を一覧する。持ち主と、メールアドレスか番号の完全一致（`value`）で絞り、検索語はアドレスと番号の一部に一致
-   * させる。読んだ識別子と版だけを監査に残し、アドレス、番号、検索語は残さない。
+   * させる。読んだ識別子と版だけを監査に残し、アドレス、番号、検索語は残さない。断られた記録と届かなかった日は、無ければ
+   * null で返す。
    */
-  list(query: ContactQuery) {
+  async list(query: ContactQuery) {
     const page = omitKeys(query, ["owner", "value"])
 
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+    const rows = await this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
@@ -100,13 +107,21 @@ export class ContactRepository {
       },
       page,
     )
+
+    return rows.map((row) => ({
+      ...row,
+      call_refusal: row.call_refusal ?? null,
+      fax_refusal: row.fax_refusal ?? null,
+      undeliverable_on: row.undeliverable_on ?? null,
+    }))
   }
 
   /**
    * 人物と所属が持つ番号とアドレスのうち、断られたものがあり、断られていない使えるものが残っていない人物を読む。断られたかは
-   * 番号とアドレスごとに決める。同じ番号かアドレスを持つ全ての連絡先の記録を、持ち主が違うものも数え、宣伝のメールは、拒否
-   * より後の日に改めて同意を受けていれば、断られていないとみなす。取り消した連絡先は、断られた記録だけを数える。使えるのは、
-   * 取り消しておらず、その日に有効で、所属のものなら所属が続いている連絡先に限る。
+   * 手段と、番号かアドレスごとに決める。同じ番号かアドレスを持つ全ての連絡先の記録を、持ち主が違うものも数え、宣伝のメールは、
+   * 拒否より後の日に改めて同意を受けていれば、断られていないとみなす。電話とFAXが同じ番号でも、断られた手段だけを避ける。メールが
+   * 届かなかったアドレスも、断られたのと同じに数える。取り消した連絡先は、断られた記録だけを数える。使えるのは、取り消しておらず、
+   * その日に有効で、所属のものなら所属が続いている連絡先に限る。
    */
   async refusals(
     query: Readonly<{
@@ -135,20 +150,22 @@ export class ContactRepository {
               AND coalesce(${this.at("$.valid_until")} > ${query.on}, 1) AS is_usable
           FROM owned current WHERE ${isLatest}
         ), refused AS (
-          SELECT wanted.value FROM (SELECT DISTINCT value FROM reached) wanted
+          SELECT wanted.type, wanted.value FROM (SELECT DISTINCT type, value FROM reached) wanted
           CROSS JOIN ${contacts} current ON ${this.savedValue()} = wanted.value
           WHERE ${isLatest}
-          GROUP BY wanted.value
-          HAVING max(${this.at("$.call_refusal.on")}) IS NOT NULL
+          GROUP BY wanted.type, wanted.value
+          HAVING max(CASE wanted.type WHEN 'phone' THEN ${this.at("$.call_refusal.on")} WHEN 'fax' THEN ${this.at("$.fax_refusal.on")} END) IS NOT NULL
+            OR max(CASE WHEN ${this.at("$.status")} = 'active' THEN ${this.at("$.undeliverable_on")} END) IS NOT NULL
             OR max(${this.at("$.marketing_email.refusal.on")}) >= coalesce(
               max(CASE WHEN ${this.at("$.status")} = 'active' THEN ${this.at("$.marketing_email.consent.on")} END), '')
         ), judged AS (
-          SELECT person_id, type, is_usable, value IN (SELECT value FROM refused) AS is_refused FROM reached
+          SELECT person_id, type, is_usable, (type, value) IN (SELECT type, value FROM refused) AS is_refused FROM reached
         )
         SELECT person_id AS id,
           max(type = 'phone' AND is_refused) AND NOT max(type = 'phone' AND NOT is_refused AND is_usable) AS refuses_calls,
-          max(type = 'email' AND is_refused) AND NOT max(type = 'email' AND NOT is_refused AND is_usable) AS refuses_email
-        FROM judged GROUP BY person_id HAVING refuses_calls OR refuses_email`,
+          max(type = 'fax' AND is_refused) AND NOT max(type = 'fax' AND NOT is_refused AND is_usable) AS refuses_fax,
+          max(type = 'email' AND is_refused) AND NOT max(type = 'email' AND NOT is_refused AND is_usable) AS cannot_receive_email
+        FROM judged GROUP BY person_id HAVING refuses_calls OR refuses_fax OR cannot_receive_email`,
     )
 
     const result = (
@@ -197,7 +214,7 @@ export class ContactRepository {
   }
 
   /**
-   * 連絡先を全ての版ごと消し、消したことを同じバッチで監査に残す。宣伝のメールの同意か拒否、電話を断られた記録を持つ
+   * 連絡先を全ての版ごと消し、消したことを同じバッチで監査に残す。宣伝のメールの同意か拒否、電話かFAXを断られた記録を持つ
    * 連絡先は trigger が拒否し、請求書と問い合わせからの参照はユースケースが先に確かめる。
    */
   delete(command: RevisionToDelete) {
@@ -263,6 +280,8 @@ export class ContactRepository {
       valid_until: contact.version.valid_until,
       marketing_email: contact.version.marketing_email,
       call_refusal: contact.version.call_refusal,
+      fax_refusal: contact.version.fax_refusal,
+      undeliverable_on: contact.version.undeliverable_on ?? null,
       status: contact.version.status,
       reason: contact.version.reason,
     }

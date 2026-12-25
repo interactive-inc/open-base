@@ -33,10 +33,11 @@ const refusal = {
 }
 const consent = { on: "2027-02-01", evidence: { kind: "form" as const, reference: null } }
 
-/** 会社と氏名と全ての連絡の手段が分かり、電話もメールも断られているリード。 */
+/** 会社と氏名と全ての連絡の手段が分かり、電話もFAXもメールも断られているリード。 */
 const fullLead = (extra: Json = {}) => ({
   ...leadOf({
     company_name: "Example Trading",
+    company_name_kana: "エグザンプルトレーディング",
     person_name: "Alex Example",
     department: "Sales Division 1",
     title: "Manager",
@@ -44,11 +45,13 @@ const fullLead = (extra: Json = {}) => ({
     mobile_phone: "090-0000-0000",
     fax: "03-0000-0001",
     email: "alex@example.com",
+    email_undeliverable_on: "2026-04-01",
     address: { postal_code: "000-0000", region: "Tokyo", city: "Chiyoda", lines: ["1-1 Example"] },
     website: "https://example.com/",
     industry: "Wholesale",
     employee_count: 120,
     call_refusal: { on: "2027-03-02", note: "No sales calls" },
+    fax_refusal: { on: "2027-03-03", note: "Stop sending" },
     marketing_email: { consent, refusal },
   }),
   ...extra,
@@ -169,6 +172,7 @@ test("リードの言葉を落とさずに全ての記録へ写し、最後に�
     {
       id: organization_id,
       name: "Example Trading",
+      name_kana: "エグザンプルトレーディング",
       corporate_number: "9999999999990",
       status: "active",
       website: "https://example.com/",
@@ -191,7 +195,14 @@ test("リードの言葉を落とさずに全ての記録へ写し、最後に�
   ])
 
   const owner = { type: "person", person_id }
-  const contact = { owner, purpose: "work", marketing_email: null, call_refusal: null }
+  const contact = {
+    owner,
+    purpose: "work",
+    marketing_email: null,
+    call_refusal: null,
+    fax_refusal: null,
+    undeliverable_on: null,
+  }
   expect(await versions("contact")).toMatchObject([
     {
       ...contact,
@@ -203,11 +214,16 @@ test("リードの言葉を落とさずに全ての記録へ写し、最後に�
       channel: { type: "phone", number: "090-0000-0000" },
       call_refusal: lead.call_refusal,
     },
-    { ...contact, channel: { type: "fax", number: "03-0000-0001" } },
+    {
+      ...contact,
+      channel: { type: "fax", number: "03-0000-0001" },
+      fax_refusal: lead.fax_refusal,
+    },
     {
       ...contact,
       channel: { type: "email", address: "alex@example.com" },
       marketing_email: lead.marketing_email,
+      undeliverable_on: "2026-04-01",
     },
     { ...contact, channel: { type: "address", country: null, ...lead.address } },
   ])
@@ -474,7 +490,7 @@ test("今ある相手を選ぶと、その記録を直さずに使い、連絡�
     expect(await send(path, body)).toMatchObject({ status: 200 })
   }
 
-  const id = await open(fullLead({ fax: null, address: null }))
+  const id = await open(fullLead({ fax: null, address: null, email_undeliverable_on: null }))
   const pointing = await open(leadOf({ organization_id: organization.id }))
   const individual = await open(leadOf({ company_name: null, person_name: "Alex Example" }))
   const before = await counts()
@@ -864,7 +880,7 @@ test("状態を戻して始め直すと同じ相手を使って商談だけを�
 test("取引開始を取り消したら、作った記録を一件ずつ消せて、もう一度始められる", async () => {
   const { send, convert, open, versions, counts, opportunityOf, call } = await setup()
   const opportunity = opportunityOf(await registerOpportunityStage(call))
-  const lead = fullLead({ call_refusal: null, marketing_email: null })
+  const lead = fullLead({ call_refusal: null, fax_refusal: null, marketing_email: null })
   const id = await open(lead)
   const untouched = await counts()
   const started = await convert(id, { ...alone, opportunity })
@@ -950,6 +966,9 @@ test("始められないリード、使えない段階や担当、写せない�
     person_name: "b".repeat(201),
     title: "c".repeat(201),
     mobile_phone: "0".repeat(51),
+    // 全体の長さに数えない項目を除く。
+    company_name_kana: undefined,
+    email_undeliverable_on: undefined,
     note: "",
   })
   // 相手の識別子を書き足す余地の無い、上限ちょうどの長さにする。

@@ -16,9 +16,12 @@ const marketingEvent = z.strictObject({
   }),
 })
 
+/** 電話かFAXを断られた日と、相手の言葉。 */
+const refusal = z.strictObject({ on: date, note: z.string().trim().min(1).nullable() })
+
 /**
- * 連絡先の一つの版。持ち主と手段はそれぞれ一つだけ指定する。住所の都道府県と市区町村、電話を断られた記録は省ける。
- * 省けば、記録が無い（null）とみなす。
+ * 連絡先の一つの版。持ち主と手段はそれぞれ一つだけ指定する。住所の都道府県と市区町村、電話とFAXを断られた記録は省ける。
+ * 省けば、記録が無い（null）とみなす。メールが届かなかった日は、省けば同じアドレスの前の版から引き継ぐ。
  */
 export const contactInputSchema = z
   .strictObject({
@@ -56,10 +59,11 @@ export const contactInputSchema = z
       .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
       .nullable(),
     /** 電話を断られた日と理由。電話番号だけが持つ。 */
-    call_refusal: z
-      .strictObject({ on: date, note: z.string().trim().min(1).nullable() })
-      .nullable()
-      .default(null),
+    call_refusal: refusal.nullable().default(null),
+    /** FAXを断られた日と理由。FAXの番号だけが持つ。 */
+    fax_refusal: refusal.nullable().default(null),
+    /** メールが届かなかった日。メールアドレスだけが持つ。 */
+    undeliverable_on: date.nullable().optional(),
     status: z.enum(["active", "voided"]),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(3000).optional(),

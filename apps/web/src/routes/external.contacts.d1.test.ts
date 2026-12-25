@@ -430,3 +430,84 @@ test("電話を断られた記録は、省いた版でも消せず、持つ連�
     db.prepare("DELETE FROM contact_revisions WHERE record_id=?").bind(contact.id).run(),
   ).rejects.toThrow(/contact_consent_retained/)
 })
+
+test("FAXを断られた記録も、FAXの番号だけが持ち、省いた版でも消せず、持つ連絡先は取り消すだけにする", async () => {
+  const { status, failure, call, read } = await setup([...readers, "contact:read", "contact:write"])
+  const { organization } = await seed(status)
+  const contact = contactOf(
+    { type: "organization", organization_id: organization.id },
+    { channel: { type: "fax", number: "03-0000-0001" }, purpose: "general" },
+  )
+  const fax_refusal = { on: "2026-05-01", note: "Stop sending" }
+  const phone = { type: "phone", number: "03-0000-0001" }
+  expect(await status("contacts", { ...contact, channel: phone, fax_refusal })).toBe(400)
+  expect(await status("contacts", contact)).toBe(200)
+  const refused = { ...contact, expected_revision: 1, fax_refusal }
+  expect(await status("contacts", refused)).toBe(200)
+
+  for (const change of [
+    { fax_refusal: undefined },
+    { fax_refusal: null },
+    { fax_refusal: { ...fax_refusal, on: "2026-04-30" } },
+  ]) {
+    expect(
+      await failure("contacts", { ...refused, expected_revision: 2, ...change }),
+    ).toMatchObject({ status: 409, error: "contact_fax_refusal_removed" })
+  }
+  expect(await status("contacts", { ...refused, expected_revision: 2, status: "voided" })).toBe(200)
+  expect(await deleteRecord(call, `contacts/${contact.id}`, 3)).toMatchObject({
+    status: 409,
+    error: "contact_consent_retained",
+  })
+  const history = await read<{ data: Json[] }>(`contacts?id=${contact.id}&history=true`)
+  expect(history.data.map((row) => row.fax_refusal)).toEqual([fax_refusal, fax_refusal, null])
+})
+
+test("メールが届かなかった日は、日本の今日より後を断り、同じアドレスの版だけが引き継ぐ", async () => {
+  const { status, call, read } = await setup([...readers, "contact:read", "contact:write"])
+  const { person } = await seed(status)
+  const contact = contactOf({ type: "person", person_id: person.id })
+  expect(await status("contacts", contact)).toBe(200)
+  const bounced = { ...contact, expected_revision: 1, undeliverable_on: "2027-04-02" }
+  const saveAt = async (now: string, body: Json, key = crypto.randomUUID()) => {
+    const response = await call("contacts", body, key, undefined, undefined, undefined, now)
+    return { status: response.status, ...((await response.json()) as Json) }
+  }
+
+  // 日本では、協定世界時の15時に日付が変わる。
+  expect(await saveAt("2027-04-01T14:59:59.000Z", bounced)).toMatchObject({
+    status: 409,
+    error: "contact_undeliverable_in_future",
+  })
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await saveAt("2027-04-01T15:00:00.000Z", bounced, key)).toEqual({
+      status: 200,
+      id: contact.id,
+      revision: 2,
+    })
+  }
+
+  const noted = { ...contact, expected_revision: 2, purpose: "billing" }
+  expect(await status("contacts", noted)).toBe(200)
+  const moved = {
+    ...noted,
+    expected_revision: 3,
+    channel: { type: "email", address: "me@example.com" },
+  }
+  expect(await status("contacts", moved)).toBe(200)
+  const history = await read<{ data: Json[] }>(`contacts?id=${contact.id}&history=true`)
+  expect(history.data.map((row) => row.undeliverable_on)).toEqual([
+    null,
+    "2027-04-02",
+    "2027-04-02",
+    null,
+  ])
+
+  const phone = { type: "phone", number: "03-0000-0000" }
+  const unmailed = contactOf(contact.owner as Json, {
+    channel: phone,
+    undeliverable_on: "2026-05-01",
+  })
+  expect(await status("contacts", unmailed)).toBe(400)
+})

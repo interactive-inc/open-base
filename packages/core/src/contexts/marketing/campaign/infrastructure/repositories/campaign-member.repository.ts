@@ -37,7 +37,7 @@ const storedSchema = rowSchema.extend({ idempotency_key: z.string() })
 
 const listedSchema = rowSchema.extend({
   /** キャンペーンの手段。相手が断った手段かを確かめるのに使う。 */
-  channel: z.enum(["call", "email", "post", "event", "web", "other"]),
+  channel: z.enum(["call", "email", "fax", "post", "event", "web", "other"]),
 })
 
 type Key = Readonly<{ campaign_id: string; type: "lead" | "person"; id: string }>

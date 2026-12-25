@@ -8,6 +8,9 @@ const text = z.string().trim().min(1)
 /** 電話かFAXの番号。全角の数字と記号は半角にそろえる。 */
 const number = z.string().normalize("NFKC").trim().min(1)
 
+/** 電話かFAXを断られた日と、相手の言葉。 */
+const refusal = z.strictObject({ on: date, note: text.nullable() })
+
 /** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
 const marketingEvent = z.strictObject({
   on: date,
@@ -17,12 +20,16 @@ const marketingEvent = z.strictObject({
   }),
 })
 
-/** リードの一つの版。分からない項目は null で渡す。省いた項目を空とみなさないので、訂正で値を消してしまうことが無い。 */
+/**
+ * リードの一つの版。分からない項目は null で渡す。省いた項目を空とみなさないので、訂正で値を消してしまうことが無い。会社名の
+ * 読みとメールが届かなかった日は省け、省けば前の版から引き継ぐ。会社名かメールアドレスを変えた版には引き継がない。
+ */
 export const leadInputSchema = z
   .strictObject({
     id,
     expected_revision: z.number().int().min(0).max(2147483646),
     company_name: text.nullable(),
+    company_name_kana: text.max(200).nullable().optional(),
     organization_id: id.nullable(),
     person_name: text.nullable(),
     person_id: id.nullable(),
@@ -32,6 +39,8 @@ export const leadInputSchema = z
     mobile_phone: number.nullable(),
     fax: number.nullable(),
     email: z.email().max(254).nullable(),
+    /** メールが届かなかった日。また届くようになれば null で外す。 */
+    email_undeliverable_on: date.nullable().optional(),
     address: z
       .strictObject({
         postal_code: text.nullable(),
@@ -51,7 +60,9 @@ export const leadInputSchema = z
       .enum(["duplicate", "refused", "unreachable", "not_target", "closed", "other"])
       .nullable(),
     duplicate_of_id: id.nullable(),
-    call_refusal: z.strictObject({ on: date, note: text.nullable() }).nullable(),
+    call_refusal: refusal.nullable(),
+    /** FAXを断られた日と理由。省けば、記録が無いとみなす。 */
+    fax_refusal: refusal.nullable().default(null),
     marketing_email: z
       .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
       .nullable(),

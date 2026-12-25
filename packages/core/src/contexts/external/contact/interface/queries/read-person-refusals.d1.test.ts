@@ -20,7 +20,7 @@ async function setup() {
     new Map(
       (await new ReadPersonRefusals(contacts.context).execute({ people, on })).map((person) => [
         person.id,
-        [person.refuses_calls, person.refuses_email],
+        [person.refuses_calls, person.refuses_fax, person.cannot_receive_email],
       ]),
     )
 
@@ -32,8 +32,9 @@ const phone = phoneOf("03-0000-0000")
 const other = phoneOf("03-1111-1111")
 const call_refusal = { on: "2026-05-01", note: null }
 const ids = (count: number) => Array.from({ length: count }, () => crypto.randomUUID())
-const calls = [true, false]
-const email = [false, true]
+const calls = [true, false, false]
+const fax = [false, true, false]
+const email = [false, false, true]
 
 test("断られていない使える番号が一つでも残れば、電話を断った人物とみなさない", async () => {
   const { own, read } = await setup()
@@ -113,9 +114,56 @@ test("同じアドレスの最後の拒否の後に同意が無ければ、宣�
   expect(await read(people)).toEqual(new Map([refusing, mistaken].map((person) => [person, email])))
 })
 
+test("FAXの拒否は同じ番号の電話に関わらず、届かなかったアドレスは断られたのと同じに数える", async () => {
+  const { own, save, read } = await setup()
+  const [faxed, dialed, bounced, reachable, corrected] = ids(5) as [
+    string,
+    string,
+    string,
+    string,
+    string,
+  ]
+  const fax_refusal = { on: "2026-05-01", note: null }
+  const mailOf = (address: string) => ({ type: "email" as const, address })
+  await own(faxed, { channel: { type: "fax", number: phone.number }, fax_refusal })
+  // 同じ番号の電話は、FAXを断られたことに関わらない。
+  await own(dialed, { channel: phone })
+  await own(bounced, { channel: mailOf("a@example.com"), undeliverable_on: "2026-05-01" })
+  await own(bounced, {
+    channel: mailOf("b@example.com"),
+    marketing_email: { consent: null, refusal: eventOn("2026-05-01") },
+  })
+  await own(reachable, { channel: mailOf("A@example.com") })
+  await own(reachable, { channel: mailOf("c@example.com") })
+  const mistaken = {
+    id: crypto.randomUUID(),
+    owner: { type: "person" as const, person_id: corrected },
+    channel: mailOf("d@example.com"),
+  }
+  await save({ ...mistaken, undeliverable_on: "2026-05-01" })
+  const people = [faxed, dialed, bounced, reachable, corrected]
+
+  expect(await read(people)).toEqual(
+    new Map([
+      [faxed, fax],
+      [bounced, email],
+      [corrected, email],
+    ]),
+  )
+  // 取り消した連絡先に残る、届かなかった日は数えない。
+  await save({
+    ...mistaken,
+    expected_revision: 1,
+    undeliverable_on: "2026-05-01",
+    status: "voided",
+  })
+  await own(corrected, { channel: mistaken.channel })
+  expect(await read([corrected])).toEqual(new Map())
+})
+
 test("続いている所属の番号だけを使える番号とみなし、連絡先と所属を索引で引く", async () => {
   const { db, issued, save, own, read } = await setup()
-  const [staying, left, organization] = ids(3) as [string, string, string]
+  const [staying, left, over, organization] = ids(4) as [string, string, string, string]
   const account = await db.prepare("SELECT id FROM system_accounts").first<string>("id")
 
   const record = (table: string, id: string, snapshot: Record<string, unknown>) =>
@@ -136,6 +184,8 @@ test("続いている所属の番号だけを使える番号とみなし、連�
   for (const [person, ends_on, ending] of [
     [staying, null, null],
     [left, on, { type: "left" }],
+    // 終わったことだけが分かり、終わった日が分からない。
+    [over, null, { type: "unknown" }],
   ] as const) {
     const affiliation = crypto.randomUUID()
     await record("person_revisions", person, { name: "Alex Example" })
@@ -158,7 +208,9 @@ test("続いている所属の番号だけを使える番号とみなし、連�
   }
 
   issued.length = 0
-  expect(await read([staying, left])).toEqual(new Map([[left, calls]]))
+  expect(await read([staying, left, over])).toEqual(
+    new Map([left, over].map((person) => [person, calls])),
+  )
   expect(issued).toHaveLength(2)
 
   const plans = await Promise.all(

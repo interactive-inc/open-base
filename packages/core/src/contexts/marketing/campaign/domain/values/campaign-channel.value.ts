@@ -1,6 +1,6 @@
-type Props = Readonly<{ name: "call" | "email" | "post" | "event" | "web" | "other" }>
+type Props = Readonly<{ name: "call" | "email" | "fax" | "post" | "event" | "web" | "other" }>
 
-/** キャンペーンで声を掛ける手段。相手が断ったのがこの手段でなければ、声を掛けてよい。 */
+/** キャンペーンで声を掛ける手段。相手がこの手段を断っていなければ、声を掛けてよい。 */
 export class CampaignChannelValue {
   readonly name
 
@@ -9,14 +9,23 @@ export class CampaignChannelValue {
     Object.freeze(this)
   }
 
-  /** 相手に、この手段で声を掛けてよいか。対象外の相手には、どの手段でも掛けない。 */
+  /**
+   * 相手に、この手段で声を掛けてよいか。対象外の相手には、どの手段でも掛けない。メールは、宣伝のメールを断られたときと、
+   * どのアドレスにも届かないときに掛けない。
+   */
   accepts(
-    target: Readonly<{ is_excluded: boolean; refuses_calls: boolean; refuses_email: boolean }>,
+    target: Readonly<{
+      is_excluded: boolean
+      refuses_calls: boolean
+      refuses_fax: boolean
+      cannot_receive_email: boolean
+    }>,
   ) {
     return !(
       target.is_excluded ||
       (this.name === "call" && target.refuses_calls) ||
-      (this.name === "email" && target.refuses_email)
+      (this.name === "fax" && target.refuses_fax) ||
+      (this.name === "email" && target.cannot_receive_email)
     )
   }
 }

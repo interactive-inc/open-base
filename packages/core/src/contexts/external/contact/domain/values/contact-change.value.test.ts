@@ -49,6 +49,17 @@ test("有効期間は開始を終了より前に置き、宣伝のメールの�
   ).toBe(false)
 })
 
+test("FAXを断られた記録はFAXの番号だけが、メールが届かなかった日はメールアドレスだけが持つ", () => {
+  const number = "03-0000-0000"
+  const fax_refusal = { on: "2027-04-01", note: null }
+  expect(valid(contactOf({ channel: { type: "fax", number }, fax_refusal }))).toBe(true)
+  expect(valid(contactOf({ channel: { type: "phone", number }, fax_refusal }))).toBe(false)
+  expect(valid(contactOf({ fax_refusal }))).toBe(false)
+  const undeliverable_on = "2027-04-01"
+  expect(valid(contactOf({ undeliverable_on }))).toBe(true)
+  expect(valid(contactOf({ channel: { type: "fax", number }, undeliverable_on }))).toBe(false)
+})
+
 test("FAXは電話と別の手段で持ち、番号の書き方をそろえる", () => {
   const channelOf = (type: "phone" | "fax", number: string) =>
     new ContactChangeValue(contactOf({ channel: { type, number } })).channel

@@ -8,7 +8,7 @@ const withoutSymbols = (number: SQL) =>
   sql`replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(${number}, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', ''), '/', ''), 'ー', ''), '‐', ''), '−', '')`
 
 /**
- * リードの版。会社名と氏名、確かめた組織と人物、連絡の手段、得た経路と日、状態と対象外の理由、断られた記録、担当、取引を
+ * リードの版。会社名と読みと氏名、確かめた組織と人物、連絡の手段、得た経路と日、状態と対象外の理由、断られた記録、担当、取引を
  * 始めた日を追記する。索引は、担当、組織、人物、残した方、メールアドレス、番号の完全一致のために持つ。`lead_search` は、
  * 当たりの多い絞り方と名前の一部、従業員数と取得日の幅を、版の本文を読まずに確かめる。
  */
@@ -45,6 +45,7 @@ export const leadRevisions = sqliteTable(
     index("lead_mobile_phone").on(
       withoutSymbols(sql`json_extract(${t.snapshotJson}, '$.mobile_phone')`),
     ),
+    index("lead_fax").on(withoutSymbols(sql`json_extract(${t.snapshotJson}, '$.fax')`)),
     index("lead_search").on(
       t.recordId,
       t.revision,
@@ -57,6 +58,7 @@ export const leadRevisions = sqliteTable(
       sql`json_extract(${t.snapshotJson}, '$.industry')`,
       sql`json_extract(${t.snapshotJson}, '$.employee_count')`,
       sql`json_extract(${t.snapshotJson}, '$.acquired_on')`,
+      sql`json_extract(${t.snapshotJson}, '$.company_name_kana')`,
     ),
   ],
 )

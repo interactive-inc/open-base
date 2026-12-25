@@ -285,6 +285,64 @@ test("誤って入れたリードは消せ、断られた相手と同意の記�
   expect(await save(duplicate)).toMatchObject({ status: 200, revision: 3 })
 })
 
+test("会社名の読みとFAXの番号で探せ、FAXを断られた記録は省いた版でも消せず、持つリードは消さない", async () => {
+  const { save, list, remove } = await setup()
+  const fax_refusal = { on: "2027-04-01", note: "Stop sending" }
+  const lead = {
+    ...leadOf({ fax: "０３ー００００ー０００１" }),
+    company_name_kana: "エグザンプルホールディングス",
+    fax_refusal,
+  }
+  expect(await save(lead)).toMatchObject({ status: 200 })
+  expect(await save(leadOf({ phone: "03-0000-0001" }))).toMatchObject({ status: 200 })
+  for (const query of ["search=ホールディングス", "fax=0300000001"]) {
+    expect((await list(query)).data).toMatchObject([{ id: lead.id, fax_refusal }])
+  }
+
+  const { fax_refusal: _refusal, company_name_kana: _kana, ...omitted } = lead
+  expect(await save({ ...omitted, expected_revision: 1 })).toMatchObject({
+    status: 409,
+    error: "lead_fax_refusal_removed",
+  })
+  const refused = { status: "excluded", excluded_reason: "refused", fax_refusal }
+  expect(await save({ ...omitted, expected_revision: 1, ...refused })).toMatchObject({
+    status: 200,
+  })
+  expect((await list(`id=${lead.id}`)).data).toMatchObject([
+    { revision: 2, company_name_kana: "エグザンプルホールディングス" },
+  ])
+  expect(await remove(lead.id, 2)).toMatchObject({ status: 409, error: "lead_consent_retained" })
+})
+
+test("メールが届かなかった日は、日本の今日より後を断り、同じアドレスの版だけが引き継ぐ", async () => {
+  const { save, list, call } = await setup()
+  const lead = leadOf({ email: "you@example.com" })
+  const bounced = { ...lead, email_undeliverable_on: "2027-04-02" }
+  const saveAt = (now: string) =>
+    call("marketing/leads", bounced, undefined, undefined, undefined, undefined, now)
+
+  // 日本では、協定世界時の15時に日付が変わる。
+  const early = await saveAt("2027-04-01T14:59:59.000Z")
+  expect([early.status, await early.json()]).toMatchObject([
+    409,
+    { error: "lead_undeliverable_in_future" },
+  ])
+  expect((await saveAt("2027-04-01T15:00:00.000Z")).status).toBe(200)
+
+  expect(await save({ ...lead, expected_revision: 1, note: "Called" })).toMatchObject({
+    status: 200,
+  })
+  expect(await save({ ...lead, expected_revision: 2, email: "me@example.com" })).toMatchObject({
+    status: 200,
+  })
+  const history = await list(`id=${lead.id}&history=true`)
+  expect(history.data.map((row) => row.email_undeliverable_on)).toEqual([
+    null,
+    "2027-04-02",
+    "2027-04-02",
+  ])
+})
+
 test("リードを変える権限が無ければ、消すことも断る", async () => {
   const { remove } = await setup(["lead:read"])
   expect(await remove(crypto.randomUUID(), 1)).toMatchObject({ status: 403 })

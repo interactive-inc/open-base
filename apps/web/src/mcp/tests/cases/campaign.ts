@@ -4,8 +4,8 @@ const key = crypto.randomUUID()
 const campaign = {
   id: crypto.randomUUID(),
   expected_revision: 0,
-  name: "Spring calls",
-  channel: "call",
+  name: "Spring notices",
+  channel: "fax",
   status: "planned",
   starts_on: "2027-04-01",
   ends_on: null,

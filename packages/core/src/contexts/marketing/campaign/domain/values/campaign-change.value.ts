@@ -5,7 +5,7 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
-  channel: "call" | "email" | "post" | "event" | "web" | "other"
+  channel: "call" | "email" | "fax" | "post" | "event" | "web" | "other"
   status: "planned" | "active" | "finished" | "cancelled"
   starts_on: string | null
   ends_on: string | null
@@ -26,7 +26,7 @@ const schema = z
     id,
     expected_revision: z.number().int().min(0).max(2147483646),
     name: text,
-    channel: z.enum(["call", "email", "post", "event", "web", "other"]),
+    channel: z.enum(["call", "email", "fax", "post", "event", "web", "other"]),
     status: z.enum(["planned", "active", "finished", "cancelled"]),
     starts_on: z.iso.date().nullable(),
     ends_on: z.iso.date().nullable(),

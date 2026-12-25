@@ -19,6 +19,8 @@ const requestOf = (extra: Partial<Request> = {}): Request => ({
   purpose: "work",
   marketing_email: null,
   call_refusal: null,
+  fax_refusal: null,
+  undeliverable_on: null,
   key: "key",
   isOwnerKnown: true,
   ...extra,
@@ -120,7 +122,10 @@ test("取り消した連絡先と、番号を直した連絡先の識別子は�
 })
 
 test("同時に同じ連絡先が保存されたら読み直し、三度続けて断られたら諦める", async () => {
-  const rival = ContactEntity.open(new ContactChangeValue(contactOf())) as ContactEntity
+  const rival = ContactEntity.open(
+    new ContactChangeValue(contactOf()),
+    "2027-04-01",
+  ) as ContactEntity
   const raced = register([], 1, [rival])
 
   expect(await raced.useCase.execute(requestOf())).toEqual({ id: rival.id, revision: 1 })

@@ -13,6 +13,7 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   company_name: string | null
+  company_name_kana?: string | null | undefined
   organization_id: string | null
   person_name: string | null
   person_id: string | null
@@ -22,6 +23,7 @@ type Props = Readonly<{
   mobile_phone: string | null
   fax: string | null
   email: string | null
+  email_undeliverable_on?: string | null | undefined
   address: {
     postal_code: string | null
     region: string | null
@@ -44,6 +46,7 @@ type Props = Readonly<{
     | null
   duplicate_of_id: string | null
   call_refusal: { on: string; note: string | null } | null
+  fax_refusal?: { on: string; note: string | null } | null | undefined
   marketing_email: { consent: MarketingEvent | null; refusal: MarketingEvent | null } | null
   owner_employee_id: string | null
   note: string | null
@@ -58,8 +61,14 @@ const id = z.uuid().lowercase()
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 const text = z.string().trim().min(1)
 
+/** 会社名の読み。省いた版にも引き継ぐので `MAX_LENGTH` に数えず、代わりに読みだけの長さを限る。 */
+const kana = text.max(200)
+
 /** 電話かFAXの番号。全角の数字と記号は半角にそろえ、書き方が違っても同じ番号として引けるようにする。 */
 const number = z.string().normalize("NFKC").trim().min(1)
+
+/** 電話かFAXを断られた日と、相手の言葉。 */
+const refusal = z.strictObject({ on: date, note: text.nullable() })
 
 /** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
 const marketingEvent = z.strictObject({
@@ -75,6 +84,7 @@ const schema = z
     id,
     expected_revision: z.number().int().min(0).max(2147483646),
     company_name: text.nullable(),
+    company_name_kana: kana.nullable().optional(),
     organization_id: id.nullable(),
     person_name: text.nullable(),
     person_id: id.nullable(),
@@ -84,6 +94,7 @@ const schema = z
     mobile_phone: number.nullable(),
     fax: number.nullable(),
     email: z.email().max(254).nullable(),
+    email_undeliverable_on: date.nullable().optional(),
     address: z
       .strictObject({
         postal_code: text.nullable(),
@@ -103,7 +114,8 @@ const schema = z
       .enum(["duplicate", "refused", "unreachable", "not_target", "closed", "other"])
       .nullable(),
     duplicate_of_id: id.nullable(),
-    call_refusal: z.strictObject({ on: date, note: text.nullable() }).nullable(),
+    call_refusal: refusal.nullable(),
+    fax_refusal: refusal.nullable().default(null),
     marketing_email: z
       .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
       .nullable(),
@@ -128,13 +140,17 @@ const schema = z
  * （converted）のどれか。取引を始めた日（converted_on）は、取引を始めたリードだけが持つ。
  *
  * 当たらない理由は、重複（duplicate）、断られた（refused）、つながらない（unreachable）、対象でない（not_target）、
- * 廃業（closed）、その他（other）で、重複のときは残した方のリードを `duplicate_of_id` で指す。断られたときは、電話か宣伝の
+ * 廃業（closed）、その他（other）で、重複のときは残した方のリードを `duplicate_of_id` で指す。断られたときは、電話かFAXか宣伝の
  * メールを断られた記録を必ず持つ。理由は状態を戻すと消えるので、断られたことは消せない記録の方に残す。
+ *
+ * 会社名の読み（company_name_kana）と、メールが届かなかった日（email_undeliverable_on）は、省けば前の版から引き継ぎ、null で
+ * 外す。会社名を変えた版には読みを、メールアドレスを変えた版には届かなかった日を引き継がない。
  */
 export class LeadChangeValue {
   readonly id
   readonly expected_revision
   readonly company_name
+  readonly company_name_kana
   readonly organization_id
   readonly person_name
   readonly person_id
@@ -144,6 +160,7 @@ export class LeadChangeValue {
   readonly mobile_phone
   readonly fax
   readonly email
+  readonly email_undeliverable_on
   readonly address
   readonly website
   readonly industry
@@ -154,6 +171,7 @@ export class LeadChangeValue {
   readonly excluded_reason
   readonly duplicate_of_id
   readonly call_refusal
+  readonly fax_refusal
   readonly marketing_email
   readonly owner_employee_id
   readonly note
@@ -166,6 +184,7 @@ export class LeadChangeValue {
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.company_name = value.company_name
+    this.company_name_kana = value.company_name_kana
     this.organization_id = value.organization_id
     this.person_name = value.person_name
     this.person_id = value.person_id
@@ -175,6 +194,7 @@ export class LeadChangeValue {
     this.mobile_phone = value.mobile_phone
     this.fax = value.fax
     this.email = value.email
+    this.email_undeliverable_on = value.email_undeliverable_on
     this.address = value.address
     this.website = value.website
     this.industry = value.industry
@@ -185,6 +205,7 @@ export class LeadChangeValue {
     this.excluded_reason = value.excluded_reason
     this.duplicate_of_id = value.duplicate_of_id
     this.call_refusal = value.call_refusal
+    this.fax_refusal = value.fax_refusal
     this.marketing_email = value.marketing_email
     this.owner_employee_id = value.owner_employee_id
     this.note = value.note
@@ -201,11 +222,18 @@ export class LeadChangeValue {
 
   /**
    * 連絡の手段を、一件ずつの連絡先として並べる。電話を断られた記録は、どの番号に掛けても断られたと分かるように電話番号の
-   * 全てに付け、宣伝のメールの同意と拒否はメールアドレスに付ける。数字の無い番号は、空欄の代わりの記号とみなして並べない。
+   * 全てに付け、FAXを断られた記録はFAXの番号に、宣伝のメールの同意と拒否と届かなかった日はメールアドレスに付ける。数字の無い
+   * 番号は、空欄の代わりの記号とみなして並べない。
    */
   get contacts() {
-    const refused = { marketing_email: null, call_refusal: this.call_refusal }
-    const plain = { marketing_email: null, call_refusal: null }
+    const plain = {
+      marketing_email: null,
+      call_refusal: null,
+      fax_refusal: null,
+      undeliverable_on: null,
+    }
+
+    const refused = { ...plain, call_refusal: this.call_refusal }
 
     return [
       this.isDialable(this.phone) && {
@@ -222,12 +250,14 @@ export class LeadChangeValue {
         name: "fax",
         channel: { type: "fax" as const, number: this.fax },
         ...plain,
+        fax_refusal: this.fax_refusal,
       },
       this.email !== null && {
         name: "email",
         channel: { type: "email" as const, address: this.email },
+        ...plain,
         marketing_email: this.marketing_email,
-        call_refusal: null,
+        undeliverable_on: this.email_undeliverable_on ?? null,
       },
       this.address !== null && {
         name: "address",
@@ -257,9 +287,22 @@ export class LeadChangeValue {
     return this.person_id !== null && this.person_id !== previous?.person_id
   }
 
-  /** 取引を始めた日を、前の版から引き継ぐ。取引を始める前の状態に戻した版は持たない。 */
+  /**
+   * 省いた会社名の読みとメールが届かなかった日と、利用者の送らない取引を始めた日を、前の版から引き継ぐ。会社名かメール
+   * アドレスを変えた版には、前の会社名の読みと、前のアドレスに届かなかった日を引き継がない。取引を始める前の状態に戻した版は、
+   * 取引を始めた日を持たない。
+   */
   carriedFrom(previous: LeadChangeValue | null) {
     return this.with({
+      company_name_kana:
+        (this.company_name_kana === undefined && this.company_name === previous?.company_name
+          ? previous.company_name_kana
+          : this.company_name_kana) ?? null,
+      email_undeliverable_on:
+        (this.email_undeliverable_on === undefined &&
+        this.email?.toLowerCase() === previous?.email?.toLowerCase()
+          ? previous?.email_undeliverable_on
+          : this.email_undeliverable_on) ?? null,
       converted_on: this.status === "converted" ? (previous?.converted_on ?? null) : null,
     })
   }
@@ -282,18 +325,24 @@ export class LeadChangeValue {
     })
   }
 
-  /** 名前があり、住所に場所が書いてあり、対象外の理由と残した方と断られた記録と取引を始めた日が状態とそろっているか。 */
+  /**
+   * 名前があり、住所に場所が書いてあり、届かなかった日にはメールアドレスがあり、対象外の理由と残した方と断られた記録と取引を
+   * 始めた日が状態とそろっているか。
+   */
   static isConsistent(
     this: void,
     lead: {
       id: string
       company_name: string | null
       person_name: string | null
+      email: string | null
+      email_undeliverable_on?: string | null | undefined
       address: { region: string | null; city: string | null; lines: string[] } | null
       status: string
       excluded_reason: string | null
       duplicate_of_id: string | null
       call_refusal: object | null
+      fax_refusal: object | null
       marketing_email: { refusal: object | null } | null
       converted_on?: string | null | undefined
     },
@@ -309,17 +358,27 @@ export class LeadChangeValue {
       lead.duplicate_of_id !== lead.id &&
       (lead.excluded_reason !== "refused" ||
         lead.call_refusal !== null ||
+        lead.fax_refusal !== null ||
         Boolean(lead.marketing_email?.refusal)) &&
+      (!lead.email_undeliverable_on || lead.email !== null) &&
       (!lead.converted_on || lead.status === "converted")
     )
   }
 
   /**
-   * 一覧に並べて返せる長さか。項目ごとには限らず、全体の文字数で決める。利用者の送らない取引を始めた日は数えず、受け付けた
-   * リードが保存で断られることを防ぐ。
+   * 一覧に並べて返せる長さか。項目ごとには限らず、全体の文字数で決める。前の版から引き継ぐ項目は数えず、受け付けたリードが
+   * 保存で断られることを防ぐ。FAXを断られた記録は、あるときだけ数え、この項目を持たない前の版を今まで通り読む。
    */
-  static isReadableInList(this: void, lead: object) {
-    return JSON.stringify({ ...lead, converted_on: undefined }).length <= MAX_LENGTH
+  static isReadableInList(this: void, lead: { fax_refusal: object | null }) {
+    const counted = {
+      ...lead,
+      company_name_kana: undefined,
+      email_undeliverable_on: undefined,
+      converted_on: undefined,
+      fax_refusal: lead.fax_refusal ?? undefined,
+    }
+
+    return JSON.stringify(counted).length <= MAX_LENGTH
   }
 
   private isDialable(number: string | null): number is string {
@@ -332,6 +391,7 @@ export class LeadChangeValue {
       id: this.id,
       expected_revision: this.expected_revision,
       company_name: this.company_name,
+      company_name_kana: this.company_name_kana,
       organization_id: this.organization_id,
       person_name: this.person_name,
       person_id: this.person_id,
@@ -341,6 +401,7 @@ export class LeadChangeValue {
       mobile_phone: this.mobile_phone,
       fax: this.fax,
       email: this.email,
+      email_undeliverable_on: this.email_undeliverable_on,
       address: this.address,
       website: this.website,
       industry: this.industry,
@@ -351,6 +412,7 @@ export class LeadChangeValue {
       excluded_reason: this.excluded_reason,
       duplicate_of_id: this.duplicate_of_id,
       call_refusal: this.call_refusal,
+      fax_refusal: this.fax_refusal,
       marketing_email: this.marketing_email,
       owner_employee_id: this.owner_employee_id,
       note: this.note,

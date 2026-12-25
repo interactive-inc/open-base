@@ -41,6 +41,8 @@ type Props = Readonly<{
     } | null
   } | null
   call_refusal?: { on: string; note: string | null } | null | undefined
+  fax_refusal?: { on: string; note: string | null } | null | undefined
+  undeliverable_on?: string | null | undefined
   status: "voided" | "active"
   reason?: string | undefined
 }>
@@ -54,6 +56,9 @@ const number = z
   .overwrite((value) => ContactChangeValue.plainNumber(value))
   .min(1)
   .max(50)
+
+/** 電話かFAXを断られた日と、相手の言葉。 */
+const refusal = z.strictObject({ on: date, note: z.string().trim().min(1).nullable() })
 
 /** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
 const marketingEvent = z.strictObject({
@@ -96,10 +101,9 @@ const schema = z
     marketing_email: z
       .strictObject({ consent: marketingEvent.nullable(), refusal: marketingEvent.nullable() })
       .nullable(),
-    call_refusal: z
-      .strictObject({ on: date, note: z.string().trim().min(1).nullable() })
-      .nullable()
-      .default(null),
+    call_refusal: refusal.nullable().default(null),
+    fax_refusal: refusal.nullable().default(null),
+    undeliverable_on: date.nullable().optional(),
     status: z.enum(["active", "voided"]),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(3000).optional(),
@@ -108,11 +112,13 @@ const schema = z
 
 /**
  * 連絡先の一件。持ち主、手段、用途、有効期間（開始日を含み終了日を含まない。null は確かめていない端）、宣伝のメールの
- * 同意と拒否、電話を断られた記録を持つ。用途は代表や一般の窓口（general）、業務の連絡（work）、請求と支払（billing）、
- * 送付（shipping）。住所は都道府県か州（region）、市区町村（city）、その先（lines）に分け、分からない所は空にする。
+ * 同意と拒否、電話とFAXを断られた記録、メールが届かなかった日を持つ。用途は代表や一般の窓口（general）、業務の連絡（work）、
+ * 請求と支払（billing）、送付（shipping）。住所は都道府県か州（region）、市区町村（city）、その先（lines）に分け、分からない所は空にする。
  * 同意の後に拒否を受けたら拒否を、拒否の後に改めて同意を受けたら同意を新しい日で記録する。電話を断られた番号には、
- * 断られた日と理由（call_refusal）を記録する。一度記録した同意と拒否は消さず、日を前に戻さない。同じアドレスや番号の
- * 一致で人物を統合しない。誤って記録した連絡先は取消（voided）にし、版を足さない。
+ * 断られた日と理由（call_refusal）を、FAXを断られた番号には `fax_refusal` を記録する。一度記録した同意と拒否は消さず、日を
+ * 前に戻さない。メールが届かなかった日（undeliverable_on）は、省けば同じアドレスの前の版から引き継ぎ、また届くようになれば
+ * null で外す。アドレスを直した版には引き継がない。同じアドレスや番号の一致で人物を統合しない。誤って記録した連絡先は取消
+ * （voided）にし、版を足さない。
  */
 export class ContactChangeValue {
   readonly id
@@ -124,6 +130,8 @@ export class ContactChangeValue {
   readonly valid_until
   readonly marketing_email
   readonly call_refusal
+  readonly fax_refusal
+  readonly undeliverable_on
   readonly status
   readonly reason
 
@@ -139,6 +147,8 @@ export class ContactChangeValue {
     this.valid_until = value.valid_until
     this.marketing_email = value.marketing_email
     this.call_refusal = value.call_refusal
+    this.fax_refusal = value.fax_refusal
+    this.undeliverable_on = value.undeliverable_on
     this.status = value.status
     this.reason = value.reason
 
@@ -155,36 +165,55 @@ export class ContactChangeValue {
     return sameJson(this, other)
   }
 
+  /** 省いた、メールが届かなかった日に、前の版の日を引き継ぐ。アドレスを直した版には引き継がない。 */
+  carriedFrom(previous: ContactChangeValue | null) {
+    const isSameDestination =
+      previous !== null &&
+      ContactChangeValue.destinationOf(this.channel) ===
+        ContactChangeValue.destinationOf(previous.channel)
+
+    return this.with({
+      undeliverable_on:
+        this.undeliverable_on === undefined && isSameDestination
+          ? previous.undeliverable_on
+          : (this.undeliverable_on ?? null),
+    })
+  }
+
   /**
-   * 登録で受けた宣伝のメールの同意と拒否と、電話を断られた記録のうち、この版より新しいものを足した次の版。ほかの項目は
-   * 変えない。足すものが無ければ null を返す。
+   * 登録で受けた宣伝のメールの同意と拒否、電話とFAXを断られた記録、メールが届かなかった日のうち、この版より新しいものを足した
+   * 次の版。ほかの項目は変えない。足すものが無ければ null を返す。
    */
   absorb(
-    registration: Pick<ContactChangeValue, "marketing_email" | "call_refusal">,
+    registration: Pick<
+      ContactChangeValue,
+      "marketing_email" | "call_refusal" | "fax_refusal" | "undeliverable_on"
+    >,
   ): ContactChangeValue | null {
     const consent = this.later(this.marketing_email?.consent, registration.marketing_email?.consent)
     const refusal = this.later(this.marketing_email?.refusal, registration.marketing_email?.refusal)
     const callRefusal = this.later(this.call_refusal, registration.call_refusal)
+    const faxRefusal = this.later(this.fax_refusal, registration.fax_refusal)
+
+    const isBouncedSince = (registration.undeliverable_on ?? "") > (this.undeliverable_on ?? "")
 
     if (
       consent === (this.marketing_email?.consent ?? null) &&
       refusal === (this.marketing_email?.refusal ?? null) &&
-      callRefusal === this.call_refusal
+      callRefusal === this.call_refusal &&
+      faxRefusal === this.fax_refusal &&
+      !isBouncedSince
     ) {
       return null
     }
 
-    return new ContactChangeValue({
-      id: this.id,
+    return this.with({
       expected_revision: this.revision,
-      owner: this.owner,
-      channel: this.channel,
-      purpose: this.purpose,
-      valid_from: this.valid_from,
-      valid_until: this.valid_until,
       marketing_email: consent || refusal ? { consent, refusal } : null,
       call_refusal: callRefusal,
-      status: this.status,
+      fax_refusal: faxRefusal,
+      undeliverable_on: isBouncedSince ? registration.undeliverable_on : this.undeliverable_on,
+      reason: undefined,
     })
   }
 
@@ -223,8 +252,8 @@ export class ContactChangeValue {
   }
 
   /**
-   * 有効期間の形、住所に場所が書いてあること、宣伝のメールの同意をメールアドレスだけが、電話を断られた記録を電話番号
-   * だけが持つことを確かめる。
+   * 有効期間の形、住所に場所が書いてあること、宣伝のメールの同意と届かなかった日をメールアドレスだけが、電話を断られた記録を
+   * 電話番号だけが、FAXを断られた記録をFAXの番号だけが持つことを確かめる。
    */
   static isConsistent(
     this: void,
@@ -236,6 +265,8 @@ export class ContactChangeValue {
       valid_until: string | null
       marketing_email: object | null
       call_refusal: object | null
+      fax_refusal: object | null
+      undeliverable_on?: string | null | undefined
     },
   ) {
     return (
@@ -247,7 +278,9 @@ export class ContactChangeValue {
         contact.channel.city !== null ||
         contact.channel.lines.length > 0) &&
       (contact.marketing_email === null || contact.channel.type === "email") &&
-      (contact.call_refusal === null || contact.channel.type === "phone")
+      (contact.call_refusal === null || contact.channel.type === "phone") &&
+      (contact.fax_refusal === null || contact.channel.type === "fax") &&
+      (!contact.undeliverable_on || contact.channel.type === "email")
     )
   }
 
@@ -257,5 +290,25 @@ export class ContactChangeValue {
     received: Dated | null | undefined,
   ): Dated | null {
     return received && (!held || received.on > held.on) ? received : (held ?? null)
+  }
+
+  /** 渡した項目だけを替えた版。 */
+  private with(changes: Partial<Props>) {
+    return new ContactChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      owner: this.owner,
+      channel: this.channel,
+      purpose: this.purpose,
+      valid_from: this.valid_from,
+      valid_until: this.valid_until,
+      marketing_email: this.marketing_email,
+      call_refusal: this.call_refusal,
+      fax_refusal: this.fax_refusal,
+      undeliverable_on: this.undeliverable_on,
+      status: this.status,
+      reason: this.reason,
+      ...changes,
+    })
   }
 }

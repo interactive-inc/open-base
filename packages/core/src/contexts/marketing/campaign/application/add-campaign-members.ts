@@ -19,7 +19,8 @@ type Props = Readonly<{
       id: string
       is_excluded: boolean
       refuses_calls: boolean
-      refuses_email: boolean
+      refuses_fax: boolean
+      cannot_receive_email: boolean
     }>
   >
   key: string
@@ -30,8 +31,8 @@ type Props = Readonly<{
 }>
 
 /**
- * 相手を何人でもまとめて名簿に足す。対象外の相手と、キャンペーンの手段で断った相手は足さず、数だけを返す。もう居る相手の
- * 行は変えないので、同じ依頼を送り直しても増えない。途中で失敗したら一人も足さない。
+ * 相手を何人でもまとめて名簿に足す。対象外の相手と、キャンペーンの手段を断ったか受け取れない相手は足さず、数だけを返す。もう
+ * 居る相手の行は変えないので、同じ依頼を送り直しても増えない。途中で失敗したら一人も足さない。
  */
 export class AddCampaignMembers {
   constructor(

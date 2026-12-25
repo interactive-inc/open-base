@@ -145,6 +145,7 @@ export const POST = factory.createHandlers(
       key: key.data,
       // 持ち主は最初の版から変えないので、最初の版だけで確かめる。
       isOwnerKnown: command.expected_revision === 0 && (await isKnownOwner(context, command.owner)),
+      today: c.var.businessDateOf(actor.now.toISOString()),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

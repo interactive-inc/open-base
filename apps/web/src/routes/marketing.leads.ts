@@ -26,6 +26,7 @@ const querySchema = catalogQuerySchema
     /** 前の応答の `next_after`。この識別子より後のリードを返す。 */
     after: id.optional(),
     phone: text,
+    fax: text,
     email: text,
     organization_id: id.optional(),
     person_id: id.optional(),
@@ -90,6 +91,7 @@ export const POST = factory.createHandlers(
     if (command.person_id !== null) {
       requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
     }
+    const today = c.var.businessDateOf(actor.now.toISOString())
     const context = withRevisionAccess(c, actor)
     const leadRepository = new LeadRepository(context)
     const recordLead = new RecordLead(context, { leadRepository })
@@ -98,16 +100,14 @@ export const POST = factory.createHandlers(
       key: key.data,
       isOwnerActive:
         command.owner_employee_id !== null &&
-        (await c.var.employees.allActiveOn(
-          [command.owner_employee_id],
-          c.var.businessDateOf(actor.now.toISOString()),
-        )),
+        (await c.var.employees.allActiveOn([command.owner_employee_id], today)),
       isOrganizationKnown:
         command.organization_id !== null &&
         (await new IsKnownOrganization(context).execute({ id: command.organization_id })),
       isPersonKnown:
         command.person_id !== null &&
         (await new IsKnownPerson(context).execute({ id: command.person_id })),
+      today,
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

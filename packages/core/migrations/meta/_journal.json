@@ -911,6 +911,20 @@
       "when": 1700000129000,
       "tag": "0130_affiliation_unknown_end",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "6",
+      "when": 1700000130000,
+      "tag": "0131_contact_fax_refusal",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "6",
+      "when": 1700000131000,
+      "tag": "0132_lead_kana_and_fax",
+      "breakpoints": true
     }
   ]
 }

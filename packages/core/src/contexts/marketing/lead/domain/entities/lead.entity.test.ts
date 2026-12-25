@@ -9,8 +9,13 @@ const organization_id = crypto.randomUUID()
 const person_id = crypto.randomUUID()
 type Fields = Parameters<typeof leadOf>[0]
 
+const today = "2027-06-30"
+
 const open = (extra: Fields = {}) =>
-  LeadEntity.open(new LeadChangeValue({ ...lead, ...extra })) as LeadEntity
+  LeadEntity.open(new LeadChangeValue({ ...lead, ...extra }), today) as LeadEntity
+
+/** 今日、次の版を足す。 */
+const change = (current: LeadEntity, command: LeadChangeValue) => current.change(command, today)
 
 const next = (extra: Fields = {}) =>
   new LeadChangeValue({ ...lead, expected_revision: 1, ...extra })
@@ -18,11 +23,11 @@ const next = (extra: Fields = {}) =>
 const event = (on: string) => ({ on, evidence: { kind: "email" as const, reference: null } })
 
 test("最初の版は版0から始め、次の版は今の版を前提にする", () => {
-  expect(LeadEntity.open(next())).toMatchObject({ code: "lead_revision_conflict" })
-  expect(open().change(next({ expected_revision: 2 }))).toMatchObject({
+  expect(LeadEntity.open(next(), today)).toMatchObject({ code: "lead_revision_conflict" })
+  expect(change(open(), next({ expected_revision: 2 }))).toMatchObject({
     code: "lead_revision_conflict",
   })
-  expect(open().change(next())).toBeInstanceOf(LeadEntity)
+  expect(change(open(), next())).toBeInstanceOf(LeadEntity)
 })
 
 /** 取引を始めた、2番目の版のリード。 */
@@ -44,15 +49,17 @@ test("状態はどの向きにも直せる。取引を始めた状態には、�
 
   for (const from of states) {
     for (const to of states) {
-      expect(open(from).change(next(to))).toBeInstanceOf(LeadEntity)
+      expect(change(open(from), next(to))).toBeInstanceOf(LeadEntity)
     }
-    expect(open(from).change(next({ status: "converted" }))).toMatchObject({
+    expect(change(open(from), next({ status: "converted" }))).toMatchObject({
       constructor: ConflictError,
       code: "lead_conversion_required",
     })
-    expect(converted().change(next({ ...from, expected_revision: 2 }))).toBeInstanceOf(LeadEntity)
+    expect(change(converted(), next({ ...from, expected_revision: 2 }))).toBeInstanceOf(LeadEntity)
   }
-  expect(LeadEntity.open(new LeadChangeValue({ ...lead, status: "converted" }))).toMatchObject({
+  expect(
+    LeadEntity.open(new LeadChangeValue({ ...lead, status: "converted" }), today),
+  ).toMatchObject({
     code: "lead_conversion_required",
   })
 })
@@ -63,7 +70,14 @@ test("取引を始めた版は、相手と日のほかを今の版のまま残�
   const conversion = { expected_revision: 1, organization_id, converted_on: "2027-04-01" }
 
   expect((working.convert({ ...conversion, person_id: null }) as LeadEntity).version).toEqual(
-    new LeadChangeValue({ ...lead, ...facts, ...conversion, status: "converted" }),
+    new LeadChangeValue({
+      ...lead,
+      ...facts,
+      ...conversion,
+      company_name_kana: null,
+      email_undeliverable_on: null,
+      status: "converted",
+    }),
   )
 })
 
@@ -89,12 +103,16 @@ test("取引を始めたリード、古い版、対象外のリードからは�
 })
 
 test("取引を始めた日は後の版が引き継ぎ、状態を戻すと消え、もう一度始められる", () => {
-  const corrected = converted().change(
+  const corrected = change(
+    converted(),
     next({ expected_revision: 2, status: "converted", note: "Corrected" }),
   ) as LeadEntity
   expect(corrected.version).toMatchObject({ status: "converted", converted_on: "2027-04-01" })
 
-  const reopened = corrected.change(next({ expected_revision: 3, status: "working" })) as LeadEntity
+  const reopened = change(
+    corrected,
+    next({ expected_revision: 3, status: "working" }),
+  ) as LeadEntity
   expect(reopened.version).toMatchObject({ status: "working", converted_on: null })
 
   expect(
@@ -126,7 +144,7 @@ test("取引開始の再送は、日を除いてリードと版と相手が同�
 
 test("保存の再送は、引き継いだ日を除いて比べる", () => {
   const command = next({ expected_revision: 2, status: "converted", note: "Corrected" })
-  const corrected = converted().change(command) as LeadEntity
+  const corrected = change(converted(), command) as LeadEntity
 
   expect(corrected.isRecordOf(command)).toBe(true)
   expect(corrected.isRecordOf(next({ expected_revision: 2, status: "converted" }))).toBe(false)
@@ -136,14 +154,62 @@ test("電話を断られた記録は消さず、日を前に戻さず、状態�
   const refused = open({ call_refusal: { on: "2027-04-01", note: null } })
 
   for (const call_refusal of [null, { on: "2027-03-31", note: null }]) {
-    const failure = refused.change(next({ call_refusal }))
+    const failure = change(refused, next({ call_refusal }))
     expect(failure).toBeInstanceOf(ConflictError)
     expect(failure).toMatchObject({ code: "lead_call_refusal_removed" })
   }
 
   expect(
-    refused.change(next({ status: "working", call_refusal: { on: "2027-04-02", note: "Again" } })),
+    change(refused, next({ status: "working", call_refusal: { on: "2027-04-02", note: "Again" } })),
   ).toBeInstanceOf(LeadEntity)
+})
+
+test("FAXを断られた記録も、消さず、日を前に戻さず、残した方も持つことを確かめ、持つリードを残す", () => {
+  const fax_refusal = { on: "2027-04-01", note: null }
+  const refused = open({ fax_refusal })
+
+  for (const recorded of [undefined, null, { on: "2027-03-31", note: null }]) {
+    expect(change(refused, next({ fax_refusal: recorded }))).toMatchObject({
+      constructor: ConflictError,
+      code: "lead_fax_refusal_removed",
+    })
+  }
+  expect(change(refused, next({ fax_refusal, status: "working" }))).toBeInstanceOf(LeadEntity)
+  expect(refused.isRetained).toBe(true)
+  expect(refused.isRefusalKeptBy(open())).toBe(false)
+  expect(refused.isRefusalKeptBy(refused)).toBe(true)
+})
+
+test("会社名の読みと届かなかった日は、会社名とアドレスが同じ版だけが引き継ぎ、null で外す", () => {
+  const known = { email: "you@example.com" }
+  const first = open({
+    ...known,
+    company_name_kana: "エグザンプルホールディングス",
+    email_undeliverable_on: today,
+  })
+  const carried = (extra: Fields) => {
+    const command = next({ ...known, ...extra })
+    const changed = change(first, command)
+    if (changed instanceof ConflictError) {
+      return changed.code
+    }
+    expect(changed.isRecordOf(command)).toBe(true)
+    return [changed.version.company_name_kana, changed.version.email_undeliverable_on]
+  }
+
+  expect(carried({ note: "Call back", email: "YOU@example.com" })).toEqual([
+    "エグザンプルホールディングス",
+    today,
+  ])
+  expect(carried({ company_name: "Renamed", email: "other@example.com" })).toEqual([null, null])
+  expect(carried({ company_name_kana: null, email_undeliverable_on: null })).toEqual([null, null])
+  expect(carried({ email_undeliverable_on: "2027-07-01" })).toBe("lead_undeliverable_in_future")
+  expect(
+    LeadEntity.open(
+      new LeadChangeValue({ ...lead, ...known, email_undeliverable_on: "2027-07-01" }),
+      today,
+    ),
+  ).toMatchObject({ constructor: ConflictError, code: "lead_undeliverable_in_future" })
 })
 
 test("宣伝のメールの同意と拒否は消さず、日を前に戻さない", () => {
@@ -155,16 +221,16 @@ test("宣伝のメールの同意と拒否は消さず、日を前に戻さな�
     { consent: null, refusal },
     { consent: event("2027-03-31"), refusal: null },
   ]) {
-    expect(consented.change(next({ marketing_email }))).toMatchObject({
+    expect(change(consented, next({ marketing_email }))).toMatchObject({
       code: "lead_marketing_record_removed",
     })
   }
 
   expect(
-    consented.change(next({ marketing_email: { consent: event("2027-04-01"), refusal } })),
+    change(consented, next({ marketing_email: { consent: event("2027-04-01"), refusal } })),
   ).toBeInstanceOf(LeadEntity)
   expect(
-    open({ marketing_email: { consent: null, refusal } }).change(next({ marketing_email: null })),
+    change(open({ marketing_email: { consent: null, refusal } }), next({ marketing_email: null })),
   ).toMatchObject({ code: "lead_marketing_record_removed" })
 })
 

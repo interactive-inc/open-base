@@ -20,6 +20,7 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   company_name: string | null
+  company_name_kana?: string | null | undefined
   organization_id: string | null
   person_name: string | null
   person_id: string | null
@@ -29,6 +30,7 @@ type Props = Readonly<{
   mobile_phone: string | null
   fax: string | null
   email: string | null
+  email_undeliverable_on?: string | null | undefined
   address: {
     postal_code: string | null
     region: string | null
@@ -51,6 +53,7 @@ type Props = Readonly<{
     | null
   duplicate_of_id: string | null
   call_refusal: { on: string; note: string | null } | null
+  fax_refusal?: { on: string; note: string | null } | null | undefined
   marketing_email: { consent: MarketingEvent | null; refusal: MarketingEvent | null } | null
   owner_employee_id: string | null
   note: string | null
@@ -62,6 +65,8 @@ type Props = Readonly<{
   isOrganizationKnown: boolean
   /** 指す人物が記録されているか。人物を新しく指すときだけ使う。 */
   isPersonKnown: boolean
+  /** 会社の時間帯の今日。メールが届かなかった日の上限に使う。 */
+  today: string
 }>
 
 /**
@@ -82,6 +87,7 @@ export class RecordLead {
       id: props.id,
       expected_revision: props.expected_revision,
       company_name: props.company_name,
+      company_name_kana: props.company_name_kana,
       organization_id: props.organization_id,
       person_name: props.person_name,
       person_id: props.person_id,
@@ -91,6 +97,7 @@ export class RecordLead {
       mobile_phone: props.mobile_phone,
       fax: props.fax,
       email: props.email,
+      email_undeliverable_on: props.email_undeliverable_on,
       address: props.address,
       website: props.website,
       industry: props.industry,
@@ -101,6 +108,7 @@ export class RecordLead {
       excluded_reason: props.excluded_reason,
       duplicate_of_id: props.duplicate_of_id,
       call_refusal: props.call_refusal,
+      fax_refusal: props.fax_refusal,
       marketing_email: props.marketing_email,
       owner_employee_id: props.owner_employee_id,
       note: props.note,
@@ -115,7 +123,9 @@ export class RecordLead {
         : new ConflictError("idempotency_key_reused")
     }
 
-    const lead = loaded.latest ? loaded.latest.change(command) : LeadEntity.open(command)
+    const lead = loaded.latest
+      ? loaded.latest.change(command, props.today)
+      : LeadEntity.open(command, props.today)
 
     if (lead instanceof ApplicationError) {
       return lead

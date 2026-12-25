@@ -9,14 +9,22 @@ import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 
 type Fields = ReturnType<typeof leadOf>
 
-/** Repositoryと同じく、取引を始めた日を持たない版を null として読む。 */
+/** Repositoryと同じく、後から足した項目を持たない版を null として読む。 */
 const entityOf = (fields: Fields) =>
-  new LeadEntity({ version: new LeadChangeValue({ converted_on: null, ...fields }) })
+  new LeadEntity({
+    version: new LeadChangeValue({
+      company_name_kana: null,
+      email_undeliverable_on: null,
+      converted_on: null,
+      ...fields,
+    }),
+  })
 const unchecked = {
   key: "key",
   isOwnerActive: false,
   isOrganizationKnown: false,
   isPersonKnown: false,
+  today: "2027-04-01",
 }
 
 function record(

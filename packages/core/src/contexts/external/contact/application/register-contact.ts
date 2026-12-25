@@ -41,6 +41,8 @@ type Props = Readonly<{
   purpose: "general" | "work" | "billing" | "shipping"
   marketing_email: { consent: MarketingEvent | null; refusal: MarketingEvent | null } | null
   call_refusal: { on: string; note: string | null } | null
+  fax_refusal: { on: string; note: string | null } | null
+  undeliverable_on: string | null
   key: string
   /** 持ち主が記録されているか。新しく作るときだけ使う。 */
   isOwnerKnown: boolean
@@ -48,8 +50,8 @@ type Props = Readonly<{
 
 /**
  * 持ち主の連絡先を、手段と宛先で探し、無ければ作る。取り消していない同じ宛先があれば、それより新しい宣伝のメールの同意と
- * 拒否と、電話を断られた記録だけを足し、足すものが無ければ版を足さない。取り消した連絡先には版を足せないので、同じ宛先でも
- * 新しく作る。識別子を持ち主と宛先から決めるので、同じ登録を何度送っても、同時に送っても、連絡先は一つになる。
+ * 拒否、電話とFAXを断られた記録、メールが届かなかった日だけを足し、足すものが無ければ版を足さない。取り消した連絡先には版を
+ * 足せないので、同じ宛先でも新しく作る。識別子を持ち主と宛先から決めるので、同じ登録を何度送っても、同時に送っても、連絡先は一つになる。
  */
 export class RegisterContact {
   constructor(

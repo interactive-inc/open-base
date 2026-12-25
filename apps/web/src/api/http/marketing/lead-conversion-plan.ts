@@ -126,6 +126,7 @@ export class LeadConversionPlan {
       id: this.props.organization.id,
       expected_revision: 0,
       name: this.props.organization.name,
+      name_kana: this.props.lead.company_name_kana,
       aliases: [],
       corporate_number: this.props.conversion.corporate_number,
       status: "active" as const,
@@ -424,8 +425,8 @@ export class LeadConversionPlan {
   }
 
   /**
-   * 連絡先へ写す、断られた記録。リードは番号とアドレスごとに断られたとみなすので、名簿を入れ直した別のリードだけが断って
-   * いても写す。ほかのリードの同意は写さない。
+   * 連絡先へ写す、断られた記録とメールが届かなかった日。リードは番号とアドレスごとに断られたとみなすので、名簿を入れ直した
+   * 別のリードだけが断っていても写す。ほかのリードの同意は写さない。
    */
   private async refusalOf(channel: LeadChangeValue["contacts"][number]["channel"]) {
     const leadRepository = new LeadRepository(this.props.context)
@@ -436,11 +437,18 @@ export class LeadConversionPlan {
       return refusal && { call_refusal: refusal }
     }
 
+    if (channel.type === "fax") {
+      return { fax_refusal: await leadRepository.latestFaxRefusal(channel.number) }
+    }
+
     if (channel.type === "email") {
       const consent = this.props.lead.marketing_email?.consent ?? null
       const refusal = await leadRepository.latestEmailRefusal(channel.address)
 
-      return refusal && { marketing_email: { consent, refusal } }
+      return {
+        ...(refusal && { marketing_email: { consent, refusal } }),
+        undeliverable_on: await leadRepository.latestUndeliverableOn(channel.address),
+      }
     }
 
     return null

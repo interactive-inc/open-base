@@ -12,7 +12,7 @@ type Props = Readonly<{
   id: string
   expected_revision: number
   name: string
-  channel: "call" | "email" | "post" | "event" | "web" | "other"
+  channel: "call" | "email" | "fax" | "post" | "event" | "web" | "other"
   status: "planned" | "active" | "finished" | "cancelled"
   starts_on: string | null
   ends_on: string | null

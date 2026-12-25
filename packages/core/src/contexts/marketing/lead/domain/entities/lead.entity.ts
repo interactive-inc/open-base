@@ -12,8 +12,9 @@ type Conversion = Readonly<{
 
 /**
  * リードの版。対象外にした相手が後で問い合わせてくることがあるので、状態はどの向きにも直せる。取引を始めた状態にするのは
- * 取引開始（`convert`）だけで、相手を記録しないまま始めたことにするのを防ぐ。電話を断られた記録と、宣伝のメールの同意と
- * 拒否は、もう一度声を掛けてしまうことを防ぐために、一度記録したものを消さず、日を前に戻さない。
+ * 取引開始（`convert`）だけで、相手を記録しないまま始めたことにするのを防ぐ。電話とFAXを断られた記録と、宣伝のメールの同意と
+ * 拒否は、もう一度声を掛けてしまうことを防ぐために、一度記録したものを消さず、日を前に戻さない。メールが届かなかった日は、
+ * 記録する日より後にしない。
  */
 export class LeadEntity {
   readonly version
@@ -24,13 +25,17 @@ export class LeadEntity {
   }
 
   /** 最初の版。 */
-  static open(command: LeadChangeValue) {
+  static open(command: LeadChangeValue, today: string) {
     if (command.expected_revision !== 0) {
       return new ConflictError("lead_revision_conflict")
     }
 
     if (command.status === "converted") {
       return new ConflictError("lead_conversion_required")
+    }
+
+    if (command.email_undeliverable_on && command.email_undeliverable_on > today) {
+      return new ConflictError("lead_undeliverable_in_future")
     }
 
     return new LeadEntity({ version: command.carriedFrom(null) })
@@ -53,12 +58,13 @@ export class LeadEntity {
   get isRetained() {
     return (
       this.version.call_refusal !== null ||
+      this.version.fax_refusal !== null ||
       Boolean(this.version.marketing_email?.consent ?? this.version.marketing_email?.refusal)
     )
   }
 
   /** 次の版。 */
-  change(command: LeadChangeValue) {
+  change(command: LeadChangeValue, today: string) {
     if (command.expected_revision !== this.revision) {
       return new ConflictError("lead_revision_conflict")
     }
@@ -71,6 +77,10 @@ export class LeadEntity {
       return new ConflictError("lead_call_refusal_removed")
     }
 
+    if (!this.isKept(this.version.fax_refusal, command.fax_refusal)) {
+      return new ConflictError("lead_fax_refusal_removed")
+    }
+
     if (
       !this.isKept(this.version.marketing_email?.consent, command.marketing_email?.consent) ||
       !this.isKept(this.version.marketing_email?.refusal, command.marketing_email?.refusal)
@@ -78,10 +88,14 @@ export class LeadEntity {
       return new ConflictError("lead_marketing_record_removed")
     }
 
+    if (command.email_undeliverable_on && command.email_undeliverable_on > today) {
+      return new ConflictError("lead_undeliverable_in_future")
+    }
+
     return new LeadEntity({ version: command.carriedFrom(this.version) })
   }
 
-  /** この版を足した依頼の再送か。取引を始めた日は依頼に入らないので、この版が引き継いだ日と比べる。 */
+  /** この版を足した依頼の再送か。取引を始めた日のように依頼に入らない項目は、この版が引き継いだ値と比べる。 */
   isRecordOf(command: LeadChangeValue) {
     return this.version.equals(command.carriedFrom(this.version))
   }
@@ -121,10 +135,11 @@ export class LeadEntity {
     )
   }
 
-  /** 電話か宣伝のメールを断られた記録を、残した方も持つか。残した方だけを見て、断られた相手にまた声を掛けることを防ぐ。 */
+  /** 電話かFAXか宣伝のメールを断られた記録を、残した方も持つか。残した方だけを見て、断られた相手にまた声を掛けることを防ぐ。 */
   isRefusalKeptBy(survivor: LeadEntity) {
     return (
       this.isKept(this.version.call_refusal, survivor.version.call_refusal) &&
+      this.isKept(this.version.fax_refusal, survivor.version.fax_refusal) &&
       this.isKept(this.version.marketing_email?.refusal, survivor.version.marketing_email?.refusal)
     )
   }

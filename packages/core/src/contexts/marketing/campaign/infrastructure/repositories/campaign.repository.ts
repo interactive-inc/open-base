@@ -20,7 +20,7 @@ const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
   name: z.string(),
-  channel: z.enum(["call", "email", "post", "event", "web", "other"]),
+  channel: z.enum(["call", "email", "fax", "post", "event", "web", "other"]),
   status: z.enum(["planned", "active", "finished", "cancelled"]),
   starts_on: z.string().nullable(),
   ends_on: z.string().nullable(),

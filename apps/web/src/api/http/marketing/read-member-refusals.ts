@@ -6,8 +6,8 @@ import { ReadLeadRefusals } from "@open-base/core/marketing/lead/interface/queri
 type Member = Readonly<{ type: "lead" | "person"; id: string }>
 
 /**
- * リードと社外の人物が、対象外か、電話と宣伝のメールを断ったかを読む。リードはリードの記録で、人物は利用状態と連絡先の
- * 記録で決まる。記録の無い相手は返さない。
+ * リードと社外の人物が、対象外か、電話とFAXを断ったか、宣伝のメールを受け取れないかを読む。リードはリードの記録で、人物は
+ * 利用状態と連絡先の記録で決まる。記録の無い相手は返さない。
  */
 export async function readMemberRefusals(
   context: Context,
@@ -33,7 +33,8 @@ export async function readMemberRefusals(
       id: person.id,
       is_excluded: person.status === "inactive",
       refuses_calls: refusals.get(person.id)?.refuses_calls ?? false,
-      refuses_email: refusals.get(person.id)?.refuses_email ?? false,
+      refuses_fax: refusals.get(person.id)?.refuses_fax ?? false,
+      cannot_receive_email: refusals.get(person.id)?.cannot_receive_email ?? false,
     })),
   ]
 }
