@@ -391,11 +391,46 @@ test("訂正は内容の差を求め、取引先の版を直すときだけ版�
   expect(
     checkOf(first, { ...corrected, counterparty_revision: 2, counterparty_name: "Renamed" }),
   ).toBe("version")
-  const annex = { ...document, attachment_id: crypto.randomUUID() }
-  const attached = apply(first, {
-    ...corrected,
-    reference: "C-002",
-    documents: [document, annex],
-  })
-  expect(attached.addedDocuments).toEqual([annex])
+})
+
+test("締結した後に届いた原本は、訂正で原本だけを足せ、外すことも差し替えることもできない", () => {
+  const late = { ...document, attachment_id: crypto.randomUUID() }
+  const attached: Fields = {
+    ...concluded,
+    expected_revision: 1,
+    documents: [document, late],
+    change: { type: "corrected" },
+    reason: "Countersigned copy received",
+  }
+  const first = apply(null, concluded)
+  expect(apply(first, attached).addedDocuments).toEqual([late])
+  expect(checkOf(first, attached)).toBe("none")
+  const refused: Partial<Fields>[] = [
+    { documents: [] },
+    { documents: [late] },
+    { documents: [late, document] },
+    { change: { type: "amended", agreed_on: "2026-05-01", effective_on: "2026-05-01" } },
+  ]
+  for (const invalid of refused) {
+    expectFailure(
+      change(first, { ...attached, ...invalid }),
+      ConflictError,
+      "invalid_contract_transition",
+    )
+  }
+  const terminated: Fields = {
+    ...concluded,
+    expected_revision: 1,
+    status: "terminated",
+    termination: { notified_on: "2026-08-01", terminated_on: "2026-09-30", initiated_by: "self" },
+    change: { type: "terminated" },
+    reason: "Notice sent",
+  }
+  const ended: Fields = {
+    ...terminated,
+    expected_revision: 2,
+    documents: [document, late],
+    change: { type: "corrected" },
+  }
+  expect(apply(apply(first, terminated), ended).addedDocuments).toEqual([late])
 })

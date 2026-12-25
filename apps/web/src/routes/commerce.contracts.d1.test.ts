@@ -139,13 +139,23 @@ test("原本は本人が預けた未使用の添付だけを内容を固定し�
   expect((await call(path, { ...amended, documents: [annex] })).status).toBe(409)
   expect((await call(path, amended)).status).toBe(200)
   expect(await attachments.findById(annex.attachment_id)).toMatchObject({ status: "linked" })
+  const late = await upload("countersigned")
+  const attached = {
+    ...amended,
+    expected_revision: 2,
+    documents: [original, annex, late],
+    change: { type: "corrected" },
+    reason: "Countersigned copy received",
+  }
+  expect((await call(path, attached)).status).toBe(200)
+  expect(await attachments.findById(late.attachment_id)).toMatchObject({ status: "linked" })
   const saved = await db
     .prepare(
       "SELECT count(*) AS n FROM system_audit_events WHERE action='contract.record.saved' AND target_id=?",
     )
     .bind(contract.id)
     .first<number>("n")
-  expect(saved).toBe(2)
+  expect(saved).toBe(3)
 })
 
 test("原本を1回に30件ずつ結べ、再送しても一度だけ結ぶ", async () => {

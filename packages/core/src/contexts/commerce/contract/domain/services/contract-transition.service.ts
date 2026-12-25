@@ -100,7 +100,8 @@ export class ContractTransitionService {
           this.sameTerms(previous, next, ContractTransitionService.CORRECTABLE) &&
           (!this.sameTerms(previous, next) ||
             !termination ||
-            previous.owner_employee_id !== next.owner_employee_id)
+            previous.owner_employee_id !== next.owner_employee_id ||
+            previous.documents.length !== next.documents.length)
         )
       case "terminated":
         return this.terminates(previous, next)
