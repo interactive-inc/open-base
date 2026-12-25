@@ -330,6 +330,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 まだ取引の話になっていない相手の一件。会社名か氏名しか分からないことがあり、確かめた相手は社外の組織と人物に入れる。一件の売り込みを追う商談とは別に持つ。`marketing/lead`。[[features/marketing/leads|リード]]
 
+## キャンペーン - CampaignEntity
+
+多くの相手にまとめて声を掛ける企画の一件。電話、メール、催しなどの手段を一つ持ち、ほかのキャンペーンを親にして束ねられる。`marketing/campaign`。[[features/marketing/campaigns|キャンペーン]]
+
 ## 商談 - Opportunity
 
 引き合いから受注または失注までの一件の営業。任意の担当の従業員と部署、関わる社外の人物（関係者、`stakeholders`）を持つ。[[features/commerce/sales-pipeline|商談]]

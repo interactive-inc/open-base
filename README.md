@@ -27,6 +27,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [取引先と商品](.docs/features/external/customers.md)                      | `counterparty`、`offering`                         | 組織か人物を主体にした取引先、商品・サービス、提供期間と価格                     |
 | [社外の組織と人物](.docs/features/external/external-organizations.md)     | `organization`、`person`、`affiliation`、`contact` | 社外の組織と部署の木、組織図、人物、所属と決裁の役割、連絡先と宣伝のメールの同意 |
 | [リード](.docs/features/marketing/leads.md)                               | `lead`                                             | 取引の前の相手、担当と状態、重複の印、電話と宣伝の拒否                           |
+| [キャンペーン](.docs/features/marketing/campaigns.md)                     | `campaign`                                         | 声掛けの企画、手段と期間、親で束ねる                                             |
 | [営業](.docs/features/commerce/sales-pipeline.md)                         | `opportunity`、`quotation`、`order`                | 会社が決める段階と商談、見積、受注と取消                                         |
 | [活動](.docs/features/commerce/activities.md)                             | `activity`                                         | 電話、メール、打合せ、訪問の予定と記録、電話の結果                               |
 | [契約](.docs/features/commerce/contracts.md)                              | `contract`                                         | 契約の版、変更・更新・解約、期限の近い契約、原本                                 |

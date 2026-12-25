@@ -52,6 +52,7 @@ import { EXPENSE_PERMISSION_KEYS } from "@open-base/core/accounting/expense/perm
 import { QUOTATION_PERMISSION_KEYS } from "@open-base/core/commerce/quotation/permissions"
 import { ACTIVITY_PERMISSION_KEYS } from "@open-base/core/commerce/activity/permissions"
 import { OPPORTUNITY_PERMISSION_KEYS } from "@open-base/core/commerce/opportunity/permissions"
+import { CAMPAIGN_PERMISSION_KEYS } from "@open-base/core/marketing/campaign/permissions"
 import { LEAD_PERMISSION_KEYS } from "@open-base/core/marketing/lead/permissions"
 import { OFFERING_PERMISSION_KEYS } from "@open-base/core/catalog/offering/permissions"
 import {
@@ -114,6 +115,7 @@ const PERMISSION_KEYS = [
   ...QUOTATION_PERMISSION_KEYS,
   ...ACTIVITY_PERMISSION_KEYS,
   ...OPPORTUNITY_PERMISSION_KEYS,
+  ...CAMPAIGN_PERMISSION_KEYS,
   ...LEAD_PERMISSION_KEYS,
   ...OFFERING_PERMISSION_KEYS,
 ] as const

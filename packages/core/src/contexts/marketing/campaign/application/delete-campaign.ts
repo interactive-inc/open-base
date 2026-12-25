@@ -1,0 +1,57 @@
+import { ApplicationError, ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import type { CampaignRepository } from "@open-base/core/marketing/campaign/infrastructure/repositories/campaign.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+
+type Deps = Readonly<{
+  campaignRepository: CampaignRepository
+}>
+
+type Props = Readonly<{ id: string; expected_revision: number }>
+
+/**
+ * キャンペーンを全ての版ごと消す。下にほかのキャンペーンを置いたものは消さず、先に置き直すまで断る。読んだ最新の版を
+ * 前提にする。再送は無いキャンペーンとして返す。
+ */
+export class DeleteCampaign {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const command = new RevisionToDelete({
+      id: props.id,
+      expected_revision: props.expected_revision,
+    })
+
+    const campaign = await this.deps.campaignRepository.find(command.id)
+
+    if (campaign === null) {
+      return new NotFoundError("campaign_not_found")
+    }
+
+    if (campaign.revision !== command.expected_revision) {
+      return new ConflictError("campaign_revision_conflict")
+    }
+
+    if (await this.deps.campaignRepository.hasChildren(command.id)) {
+      return new ConflictError("campaign_referenced")
+    }
+
+    const result = await this.deps.campaignRepository.delete(command)
+
+    if (result instanceof NotFoundError) {
+      return new NotFoundError("campaign_not_found", undefined, { cause: result })
+    }
+
+    // 同じバッチで断られるのは、読んだ後に版が進んだときだけ。
+    if (result instanceof ApplicationError) {
+      return new ConflictError("campaign_revision_conflict", undefined, { cause: result })
+    }
+
+    return result
+  }
+}

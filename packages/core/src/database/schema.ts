@@ -194,6 +194,7 @@ import {
   opportunityCatalogRevisions,
   opportunityStageRevisions,
 } from "@open-base/core/database/schema/commerce/opportunity"
+import { campaignRevisions } from "@open-base/core/database/schema/marketing/campaign"
 import { leadRevisions } from "@open-base/core/database/schema/marketing/lead"
 import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
 import { planPhaseRevisions, planReportRevisions } from "@open-base/core/database/schema/work/plan"
@@ -456,6 +457,7 @@ export const schema = {
   activityReferences,
   opportunityCatalogRevisions,
   opportunityStageRevisions,
+  campaignRevisions,
   leadRevisions,
   projectRecords,
   projectRevisions,
