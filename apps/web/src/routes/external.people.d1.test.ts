@@ -47,6 +47,14 @@ test("人物の権限、冪等な再送、版の競合を確かめ、同名で�
     .first<string>("metadata_json")
   expect(log).not.toContain("Alex")
   expect(log).not.toContain("arekkusu")
+  // 識別子を並べると、記録のある人物だけをまとめて返す。
+  const listed = async (...ids: string[]) =>
+    (await (await call(`people?${ids.map((id) => `ids=${id}`).join("&")}`)).json()) as {
+      data: Json[]
+    }
+  const both = await listed(namesake.id, alex.id, crypto.randomUUID())
+  expect(new Set(both.data.map((item) => item.id))).toEqual(new Set([alex.id, namesake.id]))
+  expect((await listed(alex.id)).data).toMatchObject([{ id: alex.id }])
 })
 
 test("人物へのメモは読む権限を絞り、本文を監査に入れず、記録できなければ返さない", async () => {

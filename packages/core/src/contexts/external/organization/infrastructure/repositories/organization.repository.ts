@@ -40,18 +40,25 @@ export class OrganizationRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 検索語は名称、別名、法人番号に一致させる。外部リンクを渡すと、最新の版がその外部リンクを持つ組織だけを返す。
+   * 検索語は名称、別名、法人番号に一致させる。識別子を並べると、そのどれかの組織だけを、外部リンクを渡すと、最新の版が
+   * その外部リンクを持つ組織だけを返す。
    */
-  list(query: CatalogQuery & { link?: Readonly<{ kind: string; id: string }> }) {
+  list(
+    query: CatalogQuery &
+      Readonly<{ ids?: readonly string[]; link?: Readonly<{ kind: string; id: string }> }>,
+  ) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
-        scope: query.link
-          ? sql`current.record_id IN ${new QueryBuilder()
+        scope: and(
+          query.ids &&
+            sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify(query.ids)}))`,
+          query.link &&
+            sql`current.record_id IN ${new QueryBuilder()
               .select({ id: links.organizationId })
               .from(links)
-              .where(and(eq(links.kind, query.link.kind), eq(links.externalId, query.link.id)))}`
-          : undefined,
+              .where(and(eq(links.kind, query.link.kind), eq(links.externalId, query.link.id)))}`,
+        ),
         predicate: (search) =>
           sql`(EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.aliases') alias WHERE instr(lower(alias.value), lower(${search})) > 0) OR json_extract(current.snapshot_json, '$.corporate_number') = ${search})`,
       },

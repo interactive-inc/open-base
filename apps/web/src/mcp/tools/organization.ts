@@ -25,9 +25,10 @@ const page = {
 export function registerOrganizationTools(server: McpServer) {
   server.tool(
     "external_organization_records",
-    "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number, status, and what your company found out about them (website, region, industry, employee_count, capital_yen, established_year; absent or null when unknown). These are not your company's own organization units. Search matches the name, an alias or the exact corporate number; set history with an ID to read every version. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system).",
+    "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number, status, and what your company found out about them (website, region, industry, employee_count, capital_yen, established_year; absent or null when unknown). These are not your company's own organization units. Search matches the name, an alias or the exact corporate number; set history with an ID to read every version. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system). ids returns those organizations at once, for example the ones activities refer to.",
     {
       ...page,
+      ids: z.array(z.uuid().lowercase()).optional(),
       search: z.string().trim().min(1).max(200).optional(),
       link_kind: z
         .string()
@@ -37,7 +38,10 @@ export function registerOrganizationTools(server: McpServer) {
       link_id: z.string().trim().min(1).max(500).optional(),
     },
     toolAnnotations.readOnly,
-    async (query) => jsonResult(await apiRequest(root, { query })),
+    async ({ ids, ...query }) => {
+      const search = new URLSearchParams(ids?.map((id) => ["ids", id]))
+      return jsonResult(await apiRequest(`${root}?${search.toString()}`, { query }))
+    },
   )
   server.tool(
     "external_organization_save",

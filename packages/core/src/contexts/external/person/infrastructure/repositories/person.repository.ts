@@ -33,19 +33,25 @@ export class PersonRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 検索語は氏名、読み、別名に一致させる。外部リンクを渡すと、最新の版がその外部リンクを持つ人物だけを返す。読んだ識別子
-   * と版だけを監査に残し、氏名、検索語、外部リンクは残さない。
+   * 検索語は氏名、読み、別名に一致させる。識別子を並べると、そのどれかの人物だけを、外部リンクを渡すと、最新の版がその
+   * 外部リンクを持つ人物だけを返す。読んだ識別子と版だけを監査に残し、氏名、検索語、外部リンクは残さない。
    */
-  list(query: CatalogQuery & { link?: Readonly<{ kind: string; id: string }> }) {
+  list(
+    query: CatalogQuery &
+      Readonly<{ ids?: readonly string[]; link?: Readonly<{ kind: string; id: string }> }>,
+  ) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
-        scope: query.link
-          ? sql`current.record_id IN ${new QueryBuilder()
+        scope: and(
+          query.ids &&
+            sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify(query.ids)}))`,
+          query.link &&
+            sql`current.record_id IN ${new QueryBuilder()
               .select({ id: links.personId })
               .from(links)
-              .where(and(eq(links.kind, query.link.kind), eq(links.externalId, query.link.id)))}`
-          : undefined,
+              .where(and(eq(links.kind, query.link.kind), eq(links.externalId, query.link.id)))}`,
+        ),
         predicate: (search) =>
           sql`(instr(lower(coalesce(json_extract(current.snapshot_json, '$.kana'), '')), lower(${search})) > 0 OR EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.aliases') alias WHERE instr(lower(alias.value), lower(${search})) > 0))`,
       },

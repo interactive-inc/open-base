@@ -29,10 +29,10 @@ const note = {
 export const personCases: ToolCase[] = [
   {
     tool: "external_person_records",
-    args: { search: "Alex" },
+    args: { ids: [personId], search: "Alex" },
     method: "GET",
     path: "/external/people",
-    query: { search: "Alex" },
+    query: { ids: personId, search: "Alex" },
   },
   {
     tool: "external_person_save",

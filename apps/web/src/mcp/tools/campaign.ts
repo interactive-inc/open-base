@@ -71,7 +71,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_member_records",
-    "List the members of one campaign, or the campaigns one lead or person is a member of. Only types and IDs are returned: read names and numbers with lead_records (ids) or external_person_records. Never contact a member whose is_reachable is false: they are excluded, or refused this campaign's means of contact, possibly after they were added. Pass status pending to find whom to approach next.",
+    "List the members of one campaign, or the campaigns one lead or person is a member of. Only types and IDs are returned: read their names with lead_records or external_person_records, passing the IDs as ids. Never contact a member whose is_reachable is false: they are excluded, or refused this campaign's means of contact, possibly after they were added. Pass status pending to find whom to approach next.",
     {
       campaign_id: z.uuid().lowercase().optional(),
       member: z.strictObject(member).optional(),

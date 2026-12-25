@@ -114,6 +114,25 @@ test("組織の版、冪等な再送、版の競合、法人番号の検査と�
   })
 })
 
+test("識別子を並べると、記録のある組織だけを最新の版でまとめて返す", async () => {
+  const { status, read } = await setup()
+  const first = organizationOf()
+  const second = organizationOf({ name: "Example Printing" })
+  for (const organization of [first, second, organizationOf({ name: "Other" })]) {
+    expect(await status(root, organization)).toBe(200)
+  }
+  expect(await status(root, { ...second, expected_revision: 1, name: "Renamed" })).toBe(200)
+  const query = [first.id, second.id, crypto.randomUUID()].map((id) => `ids=${id as string}`)
+  const { data } = await read<{ data: Json[] }>(`${root}?${query.join("&")}`)
+  expect(data).toHaveLength(2)
+  expect(data).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: first.id, revision: 1 }),
+      expect.objectContaining({ id: second.id, revision: 2, name: "Renamed" }),
+    ]),
+  )
+})
+
 test("相手の仕事と規模は省け、知らない利用側の保存と登録では消えず、null で外す", async () => {
   const { call, status, read } = await setup()
   const known = {

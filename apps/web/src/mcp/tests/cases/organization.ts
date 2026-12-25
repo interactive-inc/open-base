@@ -46,10 +46,10 @@ const root = "/external/organizations"
 export const organizationCases: ToolCase[] = [
   {
     tool: "external_organization_records",
-    args: { search: "Example" },
+    args: { ids: [organizationId], search: "Example" },
     method: "GET",
     path: root,
-    query: { search: "Example" },
+    query: { ids: organizationId, search: "Example" },
   },
   {
     tool: "external_organization_save",

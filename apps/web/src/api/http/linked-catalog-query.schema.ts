@@ -1,13 +1,17 @@
 import { ExternalLinkValue } from "@open-base/core/lib/validation/external-link.value"
 import { z } from "zod"
 
+const id = z.uuid().lowercase()
+
 /**
  * 外部リンクで引ける台帳の一覧の問い合わせ。`link_kind` と `link_id` は組で渡し、最新の版がその外部リンクを持つ記録
  * だけを返す。履歴とは組み合わせない。メールの ID は小文字にそろえてから照合する。
  */
 export const linkedCatalogQuerySchema = z
   .strictObject({
-    id: z.uuid().lowercase().optional(),
+    id: id.optional(),
+    /** 繰り返すと、そのどれかの記録を返す。名簿や活動が指す記録を、一度に読む。 */
+    ids: z.union([id.transform((value) => [value]), z.array(id)]).optional(),
     search: z.string().trim().min(1).max(200).optional(),
     history: z
       .enum(["true", "false"])
