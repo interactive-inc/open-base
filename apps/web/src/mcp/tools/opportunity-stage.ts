@@ -23,7 +23,7 @@ export function registerOpportunityStageTools(server: McpServer) {
   )
   server.tool(
     "opportunity_stage_save",
-    "Register or amend a stage of sales opportunities only with explicit user intent. Expected revision 0 registers it. The company chooses its own names, order and probabilities, so ask instead of inventing them. Define one lost stage per kind of loss when the company wants to tell losses apart. A won stage has probability 100 and a lost stage 0. The outcome never changes after registration. A new name or probability applies at once to every opportunity in the stage and to the current forecast, while saved outlook snapshots keep the old ones. Reorder by changing position; two stages may share a position while you swap them. To stop using a stage, set it inactive: opportunities already in it stay and still count, but none can move into it. Retry with the same body and key.",
+    "Register or amend a stage of sales opportunities only with explicit user intent. Requires opportunity:stage; opportunity:write alone is not enough. Expected revision 0 registers it. The company chooses its own names, order and probabilities, so ask instead of inventing them. Define one lost stage per kind of loss when the company wants to tell losses apart. A won stage has probability 100 and a lost stage 0. The outcome never changes after registration. A new name or probability applies at once to every opportunity in the stage and to the current forecast, while saved outlook snapshots keep the old ones. Reorder by changing position; two stages may share a position while you swap them. To stop using a stage, set it inactive: opportunities already in it stay and still count, but none can move into it. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: opportunityStageInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -37,7 +37,7 @@ export function registerOpportunityStageTools(server: McpServer) {
   )
   server.tool(
     "opportunity_stage_delete",
-    "Delete a stage of sales opportunities with all its versions only with explicit user intent. A stage that any opportunity has ever been in is refused; set it inactive instead. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    "Delete a stage of sales opportunities with all its versions only with explicit user intent. Requires opportunity:stage. A stage that any opportunity has ever been in is refused; set it inactive instead. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

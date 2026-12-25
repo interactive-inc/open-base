@@ -170,3 +170,7 @@ BEGIN SELECT raise(ABORT, 'catalog_revision_immutable'); END;
 --> statement-breakpoint
 -- 確度は段階が持つので、期間ごとの確度は消す。
 DROP TABLE target_probability_revisions;
+--> statement-breakpoint
+-- 段階を決める権限を、初期の管理者のロールに付ける。root は managed で後から変更できないため、ほかの業務と同じく直接含める。
+INSERT OR IGNORE INTO system_iam_role_permissions (role_id, permission_key)
+SELECT id, 'opportunity:stage' FROM system_iam_roles WHERE key = 'company:root';

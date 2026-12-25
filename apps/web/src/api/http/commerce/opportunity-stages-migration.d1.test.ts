@@ -193,7 +193,19 @@ test("記録のある会社には前の五つの段階を行として移し、�
 test("期間の確度が無い会社の段階は確度0で始まり、何も記録していない会社には段階を足さない", async () => {
   const { stages } = await migrate(opportunities(crypto.randomUUID(), [{}]))
   expect(stages.map((stage) => stage.probability)).toEqual([0, 0, 0, 0, 0])
-  expect((await migrate([])).stages).toEqual([])
+  const empty = await migrate([])
+  expect(empty.stages).toEqual([])
+  // 最初の段階を登録できるように、段階を決める権限を初期の管理者のロールに付ける。
+  const granted = await empty.db
+    .prepare(
+      "SELECT permission.permission_key AS key FROM system_iam_role_permissions permission JOIN system_iam_roles role ON role.id = permission.role_id WHERE role.key = 'company:root' AND permission.permission_key GLOB 'opportunity:*' ORDER BY key",
+    )
+    .all<{ key: string }>()
+  expect(granted.results.map((row) => row.key)).toEqual([
+    "opportunity:read",
+    "opportunity:stage",
+    "opportunity:write",
+  ])
 })
 
 test("見込みの写しは、額と確度と行の順を変えずに段階の名前を持って読める", async () => {

@@ -10,6 +10,7 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     [
       "opportunity:read",
       "opportunity:write",
+      "opportunity:stage",
       "counterparty:write",
       "organization:read",
       "counterparty:read",

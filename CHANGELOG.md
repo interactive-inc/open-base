@@ -12,7 +12,8 @@
   - 商談のどれかの版の関係者になった人物は、商談を消すまで消せない（409の `person_referenced`）。
   - Coreの `RecordOpportunity` を直接呼ぶ利用側は、三つの項目のほか、担当の従業員が在籍しているか（`isOwnerActive`）、担当の部署があるか（`isOrganizationUnitActive`）、関係者が全て記録されているか（`areStakeholdersKnown`）を渡す。担当が無ければ `false`、関係者がいなければ `true` でよい。`DeletePerson` を直接呼ぶ利用側で商談を使うものは、`IsPersonReferencedByOpportunities` の答えも `isReferenced` に含める。
 - 互換性のない変更。商談の段階を、会社が登録して決める台帳にした（`.docs/decisions/035-company-defined-opportunity-stages.md`）。更新の前に、名前が `opportunity_stages` で終わるmigrationを当てる。
-  - 段階は、名前、終わりの種類（`outcome`。進行中の `open`、受注の `won`、失注の `lost`）、確度、並び順、使うかどうかを持つ。APIは `GET`・`POST /api/commerce/opportunities/stages` と `DELETE /api/commerce/opportunities/stages/:stage`、MCPは `opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete`。権限は `opportunity:read` と `opportunity:write` のまま。何も記録していない会社は、最初の段階を登録するまで商談を作れない（409の `opportunity_stage_unavailable`）。
+  - 段階は、名前、終わりの種類（`outcome`。進行中の `open`、受注の `won`、失注の `lost`）、確度、並び順、使うかどうかを持つ。APIは `GET`・`POST /api/commerce/opportunities/stages` と `DELETE /api/commerce/opportunities/stages/:stage`、MCPは `opportunity_stage_records`、`opportunity_stage_save`、`opportunity_stage_delete`。何も記録していない会社は、最初の段階を登録するまで商談を作れない（409の `opportunity_stage_unavailable`）。
+  - 段階を登録し、直し、消すには、新しい権限 `opportunity:stage` が要る。確度は会社の見通しをすぐ変え、これまでも商談の権限では変えられなかった（`target:write` が要った）ため、商談を直す権限（`opportunity:write`）とは分ける。用意しているシステム管理者のロールには、migrationが権限を付ける。自分で作ったロールには、段階を決める人のものに足す。
   - 商談の `stage` は、段階の識別子の `stage_id` になる。`expected_close_on` は `close_on` に変わり、終わった商談ではその日を表す。一覧は `stage_id` で絞れる（MCPの `opportunity_records` も同じ）。
   - どの段階からでも始められ、どの段階へも移れる。受注の段階には取引先と期日が要る（422の `opportunity_won_incomplete`）。失注の理由は省け、長さの上限も無くした。失注でない段階に付けると422の `opportunity_loss_reason_unexpected` で断る。取引先の差し替えを断る符号は、`invalid_opportunity_transition` から `opportunity_customer_fixed` に変わる。
   - 見積は、失注の段階にいない商談なら出せる。最初の段階でも、受注の段階でも出せる。

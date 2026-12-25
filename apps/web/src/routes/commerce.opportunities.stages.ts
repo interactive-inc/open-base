@@ -28,7 +28,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と商談台帳の変更権限を検査し、商談の段階の版を足す
+// @authorization permission - 在籍と、商談の段階を決める権限を検査し、段階の版を足す。商談の変更権限だけでは足せない
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", opportunityStageInputSchema),
@@ -38,7 +38,7 @@ export const POST = factory.createHandlers(
     if (!key.success) {
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     }
-    const actor = await c.var.requireEmployedActor("opportunity:write", "opportunity:read")
+    const actor = await c.var.requireEmployedActor("opportunity:stage", "opportunity:read")
     const context = withRevisionAccess(c, actor)
     const opportunityStageRepository = new OpportunityStageRepository(context)
     const recordOpportunityStage = new RecordOpportunityStage(context, {

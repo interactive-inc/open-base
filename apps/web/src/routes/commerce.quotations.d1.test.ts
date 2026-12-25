@@ -9,6 +9,7 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
     [
       "opportunity:read",
       "opportunity:write",
+      "opportunity:stage",
       "counterparty:write",
       "organization:read",
       "counterparty:read",

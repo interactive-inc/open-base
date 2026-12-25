@@ -21,6 +21,7 @@ async function setup() {
       "offering:write",
       "opportunity:read",
       "opportunity:write",
+      "opportunity:stage",
       "quotation:read",
       "quotation:write",
       "order:read",

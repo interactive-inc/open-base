@@ -11,6 +11,7 @@ const snapshots = "commerce/targets/snapshots"
 const sales = [
   "opportunity:read",
   "opportunity:write",
+  "opportunity:stage",
   "counterparty:read",
   "counterparty:write",
   "organization:read",

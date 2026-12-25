@@ -19,6 +19,7 @@ feature_key: opportunity
 permissions:
   - opportunity:read
   - opportunity:write
+  - opportunity:stage
 settings:
   - COMPANY_TIME_ZONE
 laws:
@@ -67,7 +68,7 @@ APIは `/api/commerce/opportunities`（`stage_id`、`owner_employee_id`、`organ
 - 商談を直すときも、担当の従業員、担当の部署、関係者を必ず送る。無ければ `null`、`null`、空の並びにする。書き忘れて前の担当と関係者を消すことを防ぐ。
 - 見込みの金額（`amount_yen`）は円の整数で、版ごとに直せる。[[sales-targets|営業目標と予測]]は、この額に段階の確度を掛けて見込みを数える。
 - 商談の閲覧では、取引先、担当、関係者は識別子だけが見え、名前や連絡先はそれぞれの台帳で別に認可する。関係者の役割は商談が持つので、商談を閲覧できる人に見える。
-- 段階を登録し、直し、消すのは、商談を変更する権限（`opportunity:write`）を持つ人とする。
+- 段階を登録し、直し、消すのは、段階を決める権限（`opportunity:stage`）を持つ人とする。名前と確度は会社の全ての商談の表示と見込みを変えるので、商談を変更する権限（`opportunity:write`）だけでは変えられない。
 - 消すときは読んだ最新の版を前提にする。保存、閲覧、削除のログは残さない（[[decisions/015-work-records-leave-no-log|判断の記録]]）。成功した後の再送は404を返す。
 - [[activities|活動]]と、見積、受注、[[sales-targets|営業目標]]の見込みの写しのどれかの版が指す商談は消さない。入口が削除の前に参照を読み、`opportunity_referenced` で断る。商談が指す取引先は、取引先の側で消さない。
 

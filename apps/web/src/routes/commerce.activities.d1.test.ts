@@ -214,6 +214,7 @@ test("活動が指す人物、組織、商談は、活動を消すか付け替�
     "organization:write",
     "opportunity:read",
     "opportunity:write",
+    "opportunity:stage",
   ])
   const { call } = api
   const opportunity = { type: "opportunity", id: crypto.randomUUID() } as const

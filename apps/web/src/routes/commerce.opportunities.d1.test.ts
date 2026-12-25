@@ -16,6 +16,7 @@ test("商談を作り、受注と失注にし、進行中に戻すのを、版�
   const { subjectOf, call, grant } = await employedApiFixture("/", features, [
     "opportunity:read",
     "opportunity:write",
+    "opportunity:stage",
     "counterparty:write",
     "organization:read",
   ])
@@ -94,6 +95,7 @@ test("担当の従業員と部署で商談を絞り、どちらも変えると�
   const { call, db, fixture, person } = await employedApiFixture("/", features, [
     "opportunity:read",
     "opportunity:write",
+    "opportunity:stage",
   ])
   const save = async (body: unknown, now?: string) => {
     const response = await call(path, body, undefined, features, undefined, person, now)
@@ -168,6 +170,7 @@ test("関係者は人物の台帳を読める人だけが入れ、関係者に�
   const { call, grant } = await employedApiFixture("/", `${features},person`, [
     "opportunity:read",
     "opportunity:write",
+    "opportunity:stage",
     "person:write",
   ])
   const answer = async (body: unknown, enabled?: string) => {
@@ -227,6 +230,7 @@ test("段階は会社が並べ、使う段階を替えても今いる商談は�
   const { call, db } = await employedApiFixture("/", features, [
     "opportunity:read",
     "opportunity:write",
+    "opportunity:stage",
   ])
   const list = async (query = "") =>
     ((await (await call(`${stages}${query}`)).json()) as { data: Record<string, unknown>[] }).data
@@ -320,7 +324,7 @@ test("段階は会社が並べ、使う段階を替えても今いる商談は�
   expect(await countAuditEvents(db, "opportunity_stage.record.deleted", first.id)).toBe(0)
 })
 
-test("段階を読む権限と直す権限が無ければ断る", async () => {
+test("段階を決めるには専用の権限が要り、商談を直す権限だけでは段階を変えられない", async () => {
   const { call, grant } = await employedApiFixture("/", features, ["counterparty:read"])
   expect((await call(stages)).status).toBe(403)
   await grant("opportunity:read").run()
@@ -334,11 +338,14 @@ test("段階を読む権限と直す権限が無ければ断る", async () => {
     position: 1,
     status: "active",
   }
+  // 段階の名前と確度は会社の全ての商談の表示と見込みを変えるので、商談を直す人の全てには許さない。
+  await grant("opportunity:write").run()
   expect((await call(stages, stage)).status).toBe(403)
   expect((await deleteRecord(call, `${stages}/${stage.id}`, 1)).status).toBe(403)
-  await grant("opportunity:write").run()
+  await grant("opportunity:stage").run()
   expect((await call(stages, stage, "not-a-uuid")).status).toBe(400)
   expect((await call(stages, stage)).status).toBe(200)
+  expect((await deleteRecord(call, `${stages}/${stage.id}`, 1)).status).toBe(200)
 })
 
 test("商談、活動、取引先は理由を省いて書けて消せ、指す記録が残る間と古い版では断る", async () => {
@@ -348,6 +355,7 @@ test("商談、活動、取引先は理由を省いて書けて消せ、指す�
     [
       "opportunity:read",
       "opportunity:write",
+      "opportunity:stage",
       "activity:read",
       "activity:write",
       "counterparty:read",

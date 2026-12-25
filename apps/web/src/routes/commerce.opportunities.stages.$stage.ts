@@ -13,13 +13,13 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と商談台帳の変更権限を検査し、読んだ最新の版で商談の段階を全ての版ごと消す。商談のどれかの版が指す段階はtriggerが断る
+// @authorization permission - 在籍と、商談の段階を決める権限を検査し、読んだ最新の版で段階を全ての版ごと消す。商談のどれかの版が指す段階はtriggerが断る
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await c.var.requireEmployedActor("opportunity:write", "opportunity:read")
+    const actor = await c.var.requireEmployedActor("opportunity:stage", "opportunity:read")
     const context = withRevisionAccess(c, actor)
     const opportunityStageRepository = new OpportunityStageRepository(context)
     const deleteOpportunityStage = new DeleteOpportunityStage(context, {
