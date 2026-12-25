@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { resolve, join } from "node:path"
 import { z } from "zod"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { reviewHttpFixture as httpFixture } from "@tests/talent/review-http.test-support"
 
 function payload(result: unknown) {
@@ -109,6 +110,34 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
     })
     expect(cycle.isError).not.toBe(true)
     expect(payload(cycle).id).toBe(cycleId)
+    // 会社の責任で判断者を決める段階も、APIと同じ書き方で受け付ける。
+    const governed = await owner.callTool({
+      name: "review_cycles_create",
+      arguments: {
+        id: crypto.randomUUID(),
+        name: "役員の評価",
+        starts_on: "2026-01-01",
+        ends_on: "2026-12-31",
+        reason: "評価期間を開始",
+        evaluation_workflow: {
+          version: 1,
+          steps: [
+            {
+              key: "final",
+              name: "最終確認",
+              approvers: [],
+              governance_authority: {
+                organization_id: CompanyOrganizationIdValue.DEFAULT,
+                responsibility_code: "APPROVE",
+                scope: null,
+              },
+            },
+          ],
+        },
+        idempotency_key: crypto.randomUUID(),
+      },
+    })
+    expect(governed.isError, JSON.stringify(governed)).not.toBe(true)
     const created = await owner.callTool({
       name: "review_sheets_create",
       arguments: {

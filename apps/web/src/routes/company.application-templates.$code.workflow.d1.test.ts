@@ -39,14 +39,23 @@ async function setup() {
       schema_json: { fields },
       completion_operation_key: completion,
     })
-  const publishWorkflow = (code: string, field: string) =>
+  const publishWorkflow = (
+    code: string,
+    field: string,
+    firstStep: Readonly<Record<string, unknown>> = {},
+  ) =>
     send(
       `${templates}/${code}/workflow`,
       {
         version: 1,
         expected_revision: 0,
         steps: [
-          { key: "first", name: "First", approvers: [{ type: "employee", employee_code: "R2" }] },
+          {
+            key: "first",
+            name: "First",
+            approvers: [{ type: "employee", employee_code: "R2" }],
+            ...firstStep,
+          },
           {
             key: "second",
             name: "Second",
@@ -126,6 +135,15 @@ test("後の操作がある手続きの本文は業務が決めるので、条�
   expect((await f.create("erasure", [], "system.attachment.erase")).status).toBe(201)
 
   expect((await f.publishWorkflow("erasure", "scope.attachment_count")).status).toBe(200)
+})
+
+test("つづりの違う設定は、承認の流れに使えない", async () => {
+  const f = await setup()
+  await f.create("spending", [title, amount])
+
+  const misspelled = await f.publishWorkflow("spending", "amount", { exclude_prior_decider: true })
+  expect(misspelled.status).toBe(400)
+  expect((await f.publishWorkflow("spending", "amount")).status).toBe(200)
 })
 
 test("最初の段階の候補が多すぎる申請は、何も残さずに断る", async () => {

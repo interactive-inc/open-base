@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
+import { zApplicationWorkflow } from "@/api/http/application-templates/application-workflow.schema"
 import { apiRequest } from "@/mcp/lib/api-request"
 
 const uuid = z.uuid().lowercase()
@@ -18,50 +19,6 @@ const assessment = z.strictObject({
   goal_id: uuid,
   score: z.number().int().min(0).max(100),
   comment: reason,
-})
-const selector = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("direct_manager") }),
-  z.strictObject({ type: z.literal("department_manager") }),
-  z.strictObject({ type: z.literal("management_chain") }),
-  z.strictObject({ type: z.literal("target_department_manager") }),
-  z.strictObject({ type: z.literal("employee"), employee_code: z.string().min(1).max(100) }),
-  z.strictObject({
-    type: z.literal("responsibility"),
-    responsibility_type: z.string().regex(/^[A-Z][A-Z0-9_]*$/),
-    organization_unit_code: z.string().nullable().optional(),
-  }),
-])
-const workflow = z.strictObject({
-  version: z.literal(1),
-  steps: z
-    .array(
-      z.strictObject({
-        key: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/),
-        name: z.string().min(1).max(200),
-        approvers: z.array(selector).min(1).max(20),
-        approval_mode: z.enum(["any", "all", "minimum"]).optional(),
-        minimum_approvals: z.number().int().min(1).max(100).optional(),
-        rejection_behavior: z.enum(["reject", "return"]).optional(),
-        allow_delegation: z.boolean().optional(),
-        exclude_prior_deciders: z.boolean().optional(),
-        due_days: z.number().int().min(0).max(365).nullable().optional(),
-        escalation_approvers: z.array(selector).max(20).optional(),
-        condition_mode: z.enum(["all", "any"]).optional(),
-        conditions: z
-          .array(
-            z.strictObject({
-              source: z.enum(["payload", "applicant"]),
-              field: z.string().min(1).max(200),
-              operator: z.enum(["eq", "neq", "gt", "gte", "lt", "lte", "in", "exists"]),
-              value: z.unknown().optional(),
-            }),
-          )
-          .max(20)
-          .optional(),
-      }),
-    )
-    .min(1)
-    .max(20),
 })
 const common = { expected_revision: z.number().int().positive(), reason }
 const command = z.discriminatedUnion("operation", [
@@ -150,8 +107,8 @@ export function registerReviewTools(server: McpServer) {
           })
           .optional(),
         reason,
-        goal_workflow: workflow.optional(),
-        evaluation_workflow: workflow.optional(),
+        goal_workflow: zApplicationWorkflow.optional(),
+        evaluation_workflow: zApplicationWorkflow.optional(),
         idempotency_key: uuid,
       },
       annotations: write,

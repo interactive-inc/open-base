@@ -22,6 +22,8 @@
   - 条件の項目は、配列を添字でたどれる（`goals.0.weight`）。`eq`、`neq`、`in` は、配列や入れ子の値もJSONの形で比べる。
   - 承認の後の操作の無い手続きは、様式の項目を全て埋めても決められない条件があれば、承認の流れも様式も公開できない（422の `workflow_condition_undecidable`）。
   - 更新の前に、公開済みの手続きの条件が読む項目と申請者の属性の名前、比べる値の型を確かめる。省ける項目を読む条件は、`all` で `exists` の条件と並べ直す。条件を決められないまま判断を待っている申請は、承認できない。却下か取り下げの後に、出し直す。
+- 互換性のない変更。承認の流れの段階、判断者の選び方、条件に、知らない項目があれば400で断る。これまでは、つづりの違う設定を黙って捨てて公開していた。migrationは無い。
+- MCPの `review_cycles_create` で、会社の責任で判断者を決める段階（`governance_authority`）も、APIと同じ書き方で設定できるようにした。
 - 承認の候補が100人を超える段階のある申請と、その前の段階を閉じる承認を、500ではなく422の `workflow_unresolvable` で断る。
 - 互換性のない変更。Coreの、手続きの承認者を決めるコードを `company/organization` から `company/procedure` に移した。migrationは無い。importしている利用側は、次のように直す。
   - `RevalidateCompanyProcedureAuthority`、`RevalidateCompanyProcedureExecution`、`CompanyProcedureDecisionValue`、`UnresolvableWorkflowStepError` の置き場所の `company/organization` を `company/procedure` に替える。

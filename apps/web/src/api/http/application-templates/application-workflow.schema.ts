@@ -14,16 +14,16 @@ const responsibilityType = z
   .regex(/^[A-Z][A-Z0-9_]*$/)
 
 const zWorkflowApproverSelector = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("employee"), employee_code: code }),
-  z.object({ type: z.literal("direct_manager") }),
-  z.object({ type: z.literal("department_manager") }),
-  z.object({ type: z.literal("target_department_manager") }),
-  z.object({
+  z.strictObject({ type: z.literal("employee"), employee_code: code }),
+  z.strictObject({ type: z.literal("direct_manager") }),
+  z.strictObject({ type: z.literal("department_manager") }),
+  z.strictObject({ type: z.literal("target_department_manager") }),
+  z.strictObject({
     type: z.literal("responsibility"),
     responsibility_type: responsibilityType,
     organization_unit_code: code.nullable().default(null),
   }),
-  z.object({ type: z.literal("management_chain") }),
+  z.strictObject({ type: z.literal("management_chain") }),
 ])
 
 const zGovernanceAuthority = z.strictObject({
@@ -48,15 +48,16 @@ const zGovernanceAuthority = z.strictObject({
     .nullable(),
 })
 
-const zWorkflowCondition = z.object({
+const zWorkflowCondition = z.strictObject({
   source: z.enum(["payload", "applicant"]),
   field: z.string().min(1).max(200),
   operator: z.enum(["eq", "neq", "gt", "gte", "lt", "lte", "in", "exists"]),
   value: z.unknown().optional(),
 })
 
+/** 知らない項目は断る。つづりの違う設定を黙って捨てると、承認が思ったより緩くなる。 */
 const zApplicationWorkflowStep = z
-  .object({
+  .strictObject({
     key: code,
     name: z.string().min(1).max(200),
     approvers: z.array(zWorkflowApproverSelector).max(20),
