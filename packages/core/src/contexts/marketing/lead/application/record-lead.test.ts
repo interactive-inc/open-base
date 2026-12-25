@@ -10,7 +10,12 @@ import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 type Fields = ReturnType<typeof leadOf>
 
 const entityOf = (fields: Fields) => new LeadEntity({ version: new LeadChangeValue(fields) })
-const unchecked = { key: "key", isOwnerActive: false, isOrganizationKnown: false }
+const unchecked = {
+  key: "key",
+  isOwnerActive: false,
+  isOrganizationKnown: false,
+  isPersonKnown: false,
+}
 
 function record(
   state: { latest?: Fields; replay?: Fields; survivor?: Fields; isSurvivor?: boolean } = {},
@@ -31,18 +36,30 @@ function record(
   return { saved, useCase: new RecordLead(unitContext, { leadRepository }) }
 }
 
-test("担当者と組織は新しく指すときだけ確かめ、使えなければ理由ごとに断る", async () => {
+test("担当者と組織と人物は新しく指すときだけ確かめ、使えなければ理由ごとに断る", async () => {
   const assigned = leadOf({
     owner_employee_id: "employee-1",
     organization_id: crypto.randomUUID(),
+    person_id: crypto.randomUUID(),
   })
+  const checked = {
+    ...assigned,
+    ...unchecked,
+    isOwnerActive: true,
+    isOrganizationKnown: true,
+    isPersonKnown: true,
+  }
   const first = record()
-  expect(
-    await first.useCase.execute({ ...assigned, ...unchecked, isOrganizationKnown: true }),
-  ).toMatchObject({ constructor: ConflictError, code: "lead_owner_unavailable" })
-  expect(
-    await first.useCase.execute({ ...assigned, ...unchecked, isOwnerActive: true }),
-  ).toMatchObject({ constructor: ConflictError, code: "lead_organization_unavailable" })
+  for (const [missing, code] of [
+    [{ isOwnerActive: false }, "lead_owner_unavailable"],
+    [{ isOrganizationKnown: false }, "lead_organization_unavailable"],
+    [{ isPersonKnown: false }, "lead_person_unavailable"],
+  ] as const) {
+    expect(await first.useCase.execute({ ...checked, ...missing })).toMatchObject({
+      constructor: ConflictError,
+      code,
+    })
+  }
   expect(first.saved).toEqual([])
 
   // 担当者が退職した後も、ほかの項目は直せる。

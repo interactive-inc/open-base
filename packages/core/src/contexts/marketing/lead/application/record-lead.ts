@@ -22,6 +22,7 @@ type Props = Readonly<{
   company_name: string | null
   organization_id: string | null
   person_name: string | null
+  person_id: string | null
   department: string | null
   title: string | null
   phone: string | null
@@ -59,6 +60,8 @@ type Props = Readonly<{
   isOwnerActive: boolean
   /** 指す組織が記録されているか。組織を新しく指すときだけ使う。 */
   isOrganizationKnown: boolean
+  /** 指す人物が記録されているか。人物を新しく指すときだけ使う。 */
+  isPersonKnown: boolean
 }>
 
 /**
@@ -81,6 +84,7 @@ export class RecordLead {
       company_name: props.company_name,
       organization_id: props.organization_id,
       person_name: props.person_name,
+      person_id: props.person_id,
       department: props.department,
       title: props.title,
       phone: props.phone,
@@ -125,6 +129,10 @@ export class RecordLead {
 
     if (command.changesOrganization(previous) && !props.isOrganizationKnown) {
       return new ConflictError("lead_organization_unavailable")
+    }
+
+    if (command.changesPerson(previous) && !props.isPersonKnown) {
+      return new ConflictError("lead_person_unavailable")
     }
 
     if (command.duplicate_of_id !== null) {

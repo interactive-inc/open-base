@@ -71,11 +71,12 @@ test("項目ごとの長さは限らず、一件の全体を2万字に収める"
   expect(valid({ note: "a".repeat(10_000), title: "b".repeat(10_000) })).toBe(false)
 })
 
-test("担当者と組織は、前の版と違う相手を指すときだけ確かめる", () => {
+test("担当者と組織と人物は、前の版と違う相手を指すときだけ確かめる", () => {
   const owner_employee_id = "employee-1"
   const organization_id = crypto.randomUUID()
+  const person_id = crypto.randomUUID()
   const none = new LeadChangeValue(leadOf())
-  const assigned = new LeadChangeValue(leadOf({ owner_employee_id, organization_id }))
+  const assigned = new LeadChangeValue(leadOf({ owner_employee_id, organization_id, person_id }))
 
   expect(assigned.changesOwner(null)).toBe(true)
   expect(assigned.changesOwner(none)).toBe(true)
@@ -84,4 +85,7 @@ test("担当者と組織は、前の版と違う相手を指すときだけ確�
   expect(assigned.changesOrganization(none)).toBe(true)
   expect(assigned.changesOrganization(assigned)).toBe(false)
   expect(none.changesOrganization(assigned)).toBe(false)
+  expect(assigned.changesPerson(none)).toBe(true)
+  expect(assigned.changesPerson(assigned)).toBe(false)
+  expect(none.changesPerson(assigned)).toBe(false)
 })

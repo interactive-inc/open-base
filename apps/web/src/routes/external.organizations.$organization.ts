@@ -9,7 +9,7 @@ import { IsPartyReferencedByAffiliations } from "@open-base/core/external/affili
 import { IsOwnerReferencedByContacts } from "@open-base/core/external/contact/interface/queries/is-owner-referenced-by-contacts"
 import { IsSubjectReferencedByCounterparties } from "@open-base/core/external/counterparty/interface/queries/is-subject-referenced-by-counterparties"
 import { IsExternalReferencedByInquiries } from "@open-base/core/support/inquiry/interface/queries/is-external-referenced-by-inquiries"
-import { IsOrganizationReferencedByLeads } from "@open-base/core/marketing/lead/interface/queries/is-organization-referenced-by-leads"
+import { IsPartyReferencedByLeads } from "@open-base/core/marketing/lead/interface/queries/is-party-referenced-by-leads"
 import { IsPartyReferencedByPrivacyRecords } from "@open-base/core/compliance/privacy/interface/queries/is-party-referenced-by-privacy-records"
 import { IsPartyReferencedByShareholders } from "@open-base/core/governance/shareholder/interface/queries/is-party-referenced-by-shareholders"
 import { IsReferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/is-referenced-by-activities"
@@ -46,8 +46,9 @@ export const DELETE = factory.createHandlers(
         type: "organization",
         id: organization,
       })) ||
-      (await new IsOrganizationReferencedByLeads(context).execute({
-        organizationId: organization,
+      (await new IsPartyReferencedByLeads(context).execute({
+        type: "organization",
+        id: organization,
       })) ||
       (await new IsExternalReferencedByInquiries(context).execute({
         type: "organization",

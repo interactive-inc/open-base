@@ -163,7 +163,7 @@ export function registerOrganizationTools(server: McpServer) {
   )
   server.tool(
     "external_organization_delete",
-    "Delete an organization outside your company with all versions, including an inactive one, together with their external links. An organization still referenced by a department, note, relation to another organization, affiliation, contact, counterparty, lead, activity, screening, inquiry, privacy record or shareholder link is refused: delete or re-point those first. Registering again with the same key afterwards creates a new organization. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    "Delete an organization outside your company with all versions, including an inactive one, together with their external links. An organization still referenced by a department, note, relation to another organization, affiliation, contact, counterparty, activity, screening, inquiry, privacy record, shareholder link or the latest version of a lead is refused: delete or re-point those first. Registering again with the same key afterwards creates a new organization. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     { id: z.uuid().lowercase(), expected_revision: z.number().int().positive().max(2147483647) },
     toolAnnotations.destructive,
     async ({ id, expected_revision }) =>

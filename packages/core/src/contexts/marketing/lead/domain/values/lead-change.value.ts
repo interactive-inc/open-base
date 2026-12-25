@@ -15,6 +15,7 @@ type Props = Readonly<{
   company_name: string | null
   organization_id: string | null
   person_name: string | null
+  person_id: string | null
   department: string | null
   title: string | null
   phone: string | null
@@ -75,6 +76,7 @@ const schema = z
     company_name: text.nullable(),
     organization_id: id.nullable(),
     person_name: text.nullable(),
+    person_id: id.nullable(),
     department: text.nullable(),
     title: text.nullable(),
     phone: number.nullable(),
@@ -116,8 +118,8 @@ const schema = z
   .refine((lead) => LeadChangeValue.isReadableInList(lead), "lead too long")
 
 /**
- * リードの一つの版。会社名か氏名しか分からないことがある、まだ確かめていない相手を表す。確かめた組織があれば
- * `organization_id` で指す。住所は都道府県か州（region）、市区町村（city）、その先（lines）に分ける。
+ * リードの一つの版。会社名か氏名しか分からないことがある、まだ確かめていない相手を表す。確かめた組織と人物があれば
+ * `organization_id` と `person_id` で指す。住所は都道府県か州（region）、市区町村（city）、その先（lines）に分ける。
  *
  * 状態は、まだ当たっていない（new）、対応している（working）、時期を待つ（nurturing）、当たらない（excluded）のどれか。
  * 当たらない理由は、重複（duplicate）、断られた（refused）、つながらない（unreachable）、対象でない（not_target）、
@@ -130,6 +132,7 @@ export class LeadChangeValue {
   readonly company_name
   readonly organization_id
   readonly person_name
+  readonly person_id
   readonly department
   readonly title
   readonly phone
@@ -159,6 +162,7 @@ export class LeadChangeValue {
     this.company_name = value.company_name
     this.organization_id = value.organization_id
     this.person_name = value.person_name
+    this.person_id = value.person_id
     this.department = value.department
     this.title = value.title
     this.phone = value.phone
@@ -201,6 +205,11 @@ export class LeadChangeValue {
   /** 前の版と違う組織を指すか。指す版だけで、組織が記録されていることを確かめる。 */
   changesOrganization(previous: LeadChangeValue | null) {
     return this.organization_id !== null && this.organization_id !== previous?.organization_id
+  }
+
+  /** 前の版と違う人物を指すか。指す版だけで、人物が記録されていることを確かめる。 */
+  changesPerson(previous: LeadChangeValue | null) {
+    return this.person_id !== null && this.person_id !== previous?.person_id
   }
 
   /** 名前があり、住所に場所が書いてあり、対象外の理由と残した方と断られた記録が状態とそろっているか。 */

@@ -8,9 +8,9 @@ const withoutSymbols = (number: SQL) =>
   sql`replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(${number}, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', ''), '/', ''), 'ー', ''), '‐', ''), '−', '')`
 
 /**
- * リードの版。会社名と氏名、連絡の手段、得た経路と日、状態と対象外の理由、断られた記録、担当を追記する。索引は、担当、組織、
- * 残した方、メールアドレス、番号の完全一致のために持つ。`lead_search` は、当たりの多い絞り方と名前の一部、従業員数と取得日の
- * 幅を、版の本文を読まずに確かめる。
+ * リードの版。会社名と氏名、確かめた組織と人物、連絡の手段、得た経路と日、状態と対象外の理由、断られた記録、担当を追記する。
+ * 索引は、担当、組織、人物、残した方、メールアドレス、番号の完全一致のために持つ。`lead_search` は、当たりの多い絞り方と
+ * 名前の一部、従業員数と取得日の幅を、版の本文を読まずに確かめる。
  */
 export const leadRevisions = sqliteTable(
   "lead_revisions",
@@ -34,6 +34,9 @@ export const leadRevisions = sqliteTable(
     index("lead_organization")
       .on(sql`json_extract(${t.snapshotJson}, '$.organization_id')`)
       .where(sql`json_extract(${t.snapshotJson}, '$.organization_id') IS NOT NULL`),
+    index("lead_person")
+      .on(sql`json_extract(${t.snapshotJson}, '$.person_id')`)
+      .where(sql`json_extract(${t.snapshotJson}, '$.person_id') IS NOT NULL`),
     index("lead_duplicate_of")
       .on(sql`json_extract(${t.snapshotJson}, '$.duplicate_of_id')`)
       .where(sql`json_extract(${t.snapshotJson}, '$.duplicate_of_id') IS NOT NULL`),

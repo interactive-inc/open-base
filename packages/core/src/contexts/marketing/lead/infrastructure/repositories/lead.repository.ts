@@ -22,13 +22,14 @@ const marketingEvent = z.strictObject({
   }),
 })
 
-/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。確かめた人物は、それを持つ前の版には無い。 */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
   company_name: z.string().nullable(),
   organization_id: z.string().nullable(),
   person_name: z.string().nullable(),
+  person_id: z.string().nullable().default(null),
   department: z.string().nullable(),
   title: z.string().nullable(),
   phone: z.string().nullable(),
@@ -74,6 +75,7 @@ type LeadFilter = Readonly<{
   phone?: string
   email?: string
   organization_id?: string
+  person_id?: string
   duplicate_of_id?: string
   /** 担当の従業員。null は、担当が決まっていないリード。 */
   owner_employee_id?: string | null
@@ -107,7 +109,7 @@ export class LeadRepository {
    * アドレス、検索語は残さない。
    */
   list(query: CatalogQuery & LeadFilter) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+    return this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
         ...storage,
         // 担当ごとの一覧は、索引 `lead_owner` が持つ識別子の順に読む。
@@ -261,6 +263,7 @@ export class LeadRepository {
         ? undefined
         : sql`lower(${this.at("current", "$.email")}) = lower(${filter.email})`,
       this.same("current", "$.organization_id", filter.organization_id),
+      this.same("current", "$.person_id", filter.person_id),
       this.same("current", "$.duplicate_of_id", filter.duplicate_of_id),
       this.same("current", "$.owner_employee_id", filter.owner_employee_id ?? undefined),
       this.matching(filter),
@@ -334,6 +337,7 @@ export class LeadRepository {
       company_name: lead.version.company_name,
       organization_id: lead.version.organization_id,
       person_name: lead.version.person_name,
+      person_id: lead.version.person_id,
       department: lead.version.department,
       title: lead.version.title,
       phone: lead.version.phone,

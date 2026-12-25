@@ -35,7 +35,7 @@
 
 ## 削除
 
-人物とメモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-person`、`application/delete-person-note`、共通の処理は `lib/d1/revision-store`）。`0069_loosen_commerce_external_records.sql`が、メモが指す人物の削除をtriggerで拒否し、消した版の外部リンクの写し（`person_links`）と登録の受付（`person_registration_receipts`）を版と一緒に消すtriggerを足した。受付だけを消すことは、指す版が残る間は拒否する。所属、連絡先、取引先、取引前の確認、問い合わせ、個人データの請求、株主、活動、商談、見積、キャンペーンの名簿からの参照は、入口のroute（`apps/web/src/routes/external.people.$person.ts`）がそれぞれの所有者の `interface/queries/is-*-referenced-by-*` で読み、真偽をユースケースに渡す（`person_referenced`）。
+人物とメモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-person`、`application/delete-person-note`、共通の処理は `lib/d1/revision-store`）。`0069_loosen_commerce_external_records.sql`が、メモが指す人物の削除をtriggerで拒否し、消した版の外部リンクの写し（`person_links`）と登録の受付（`person_registration_receipts`）を版と一緒に消すtriggerを足した。受付だけを消すことは、指す版が残る間は拒否する。所属、連絡先、取引先、取引前の確認、問い合わせ、個人データの請求、株主、活動、商談、見積、リード、キャンペーンの名簿からの参照は、入口のroute（`apps/web/src/routes/external.people.$person.ts`）がそれぞれの所有者の `interface/queries/is-*-referenced-by-*` で読み、真偽をユースケースに渡す（`person_referenced`）。
 
 ## 他の所有者から指すこと
 

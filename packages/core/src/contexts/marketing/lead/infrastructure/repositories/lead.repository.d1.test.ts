@@ -6,7 +6,7 @@ import { LeadEntity } from "@open-base/core/marketing/lead/domain/entities/lead.
 import { LeadChangeValue } from "@open-base/core/marketing/lead/domain/values/lead-change.value"
 import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
 import { ReadLeadRefusals } from "@open-base/core/marketing/lead/interface/queries/read-lead-refusals"
-import { IsOrganizationReferencedByLeads } from "@open-base/core/marketing/lead/interface/queries/is-organization-referenced-by-leads"
+import { IsPartyReferencedByLeads } from "@open-base/core/marketing/lead/interface/queries/is-party-referenced-by-leads"
 import { leadOf } from "@open-base/core/marketing/lead/test/lead.test-support"
 
 const page = { history: false, offset: 0, limit: 50 }
@@ -115,6 +115,31 @@ test("担当、状態、地域、業種、経路で絞り、最後の識別子�
   expect(await idsOf({ ids: [taken.id, crypto.randomUUID()] })).toEqual([taken.id])
   expect(await idsOf({ ids: all, status: "new" })).toEqual([free.id])
   expect(await idsOf({ ids: [] })).toEqual([])
+})
+
+test("確かめた組織と人物で絞り、最新の版が指す相手だけを消せなくする", async () => {
+  const { context, save, idsOf } = await setup()
+  const organization_id = crypto.randomUUID()
+  const person_id = crypto.randomUUID()
+  const known = await save({ organization_id, person_id })
+  await save({ ...known, expected_revision: 1, status: "working" })
+  await save({ status: "new" })
+
+  expect(await idsOf({ person_id })).toEqual([known.id])
+  expect(await idsOf({ organization_id, status: "working" })).toEqual([known.id])
+  expect(await idsOf({ person_id, status: "new" })).toEqual([])
+
+  const isReferenced = (type: "organization" | "person", id: string) =>
+    new IsPartyReferencedByLeads(context).execute({ type, id })
+  expect(await isReferenced("organization", organization_id)).toBe(true)
+  expect(await isReferenced("person", person_id)).toBe(true)
+  expect(await isReferenced("person", organization_id)).toBe(false)
+
+  // 外せば、前の版が指していても消せる。
+  await save({ ...known, expected_revision: 2, organization_id: null, person_id: null })
+  expect(await idsOf({ person_id })).toEqual([])
+  expect(await isReferenced("organization", organization_id)).toBe(false)
+  expect(await isReferenced("person", person_id)).toBe(false)
 })
 
 test("一覧と同じ条件に当たる全てのリードの、対象外と、最新の版の電話とメールの拒否だけを返す", async () => {
@@ -230,6 +255,7 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
     [
       [{ owner_employee_id: "employee-1" }, "lead_owner"],
       [{ organization_id: id }, "lead_organization"],
+      [{ person_id: id }, "lead_person"],
       [{ duplicate_of_id: id }, "lead_duplicate_of"],
       [{ email: "you@example.com" }, "lead_email"],
       [{ phone: "0300000000" }, "lead_phone"],
@@ -248,7 +274,8 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
   }
   await leads.refusals({ ids: [id] })
   await leads.isSurvivor(id)
-  await new IsOrganizationReferencedByLeads(context).execute({ organizationId: id })
+  await new IsPartyReferencedByLeads(context).execute({ type: "organization", id })
+  await new IsPartyReferencedByLeads(context).execute({ type: "person", id })
 
   const expected = [
     ...ordered.map(([, step]) => step),
@@ -256,6 +283,7 @@ test("どの絞り方も索引で引き、続きを読む一覧は並べ直さ�
     "SEARCH current USING INDEX sqlite_autoindex_lead_revisions_1 (record_id=? AND revision=?)",
     "SEARCH lead_revisions USING INDEX lead_duplicate_of (<expr>=?)",
     "SEARCH lead_revisions USING INDEX lead_organization (<expr>=?)",
+    "SEARCH lead_revisions USING INDEX lead_person (<expr>=?)",
   ]
   expect(issued).toHaveLength(expected.length)
 

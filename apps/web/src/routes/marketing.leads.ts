@@ -10,6 +10,7 @@ import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 import { requireReadableFeature } from "@/api/http/features/require-readable-feature"
 import { IsKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import { IsKnownPerson } from "@open-base/core/external/person/interface/queries/read-known-person"
 import { RecordLead } from "@open-base/core/marketing/lead/application/record-lead"
 import { LeadRepository } from "@open-base/core/marketing/lead/infrastructure/repositories/lead.repository"
 
@@ -27,6 +28,7 @@ const querySchema = catalogQuerySchema
     phone: text,
     email: text,
     organization_id: id.optional(),
+    person_id: id.optional(),
     duplicate_of_id: id.optional(),
     owner_employee_id: text,
     /** 担当が決まっていないリードだけを返す。 */
@@ -68,7 +70,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍とリードの変更権限を検査し、担当者の在籍と、指す組織が記録されていることを組織の参照権限で確かめる
+// @authorization permission - 在籍とリードの変更権限を検査し、担当者の在籍と、指す組織と人物が記録されていることをそれぞれの参照権限で確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", leadInputSchema),
@@ -85,6 +87,9 @@ export const POST = factory.createHandlers(
         message: "organization_reference_forbidden",
       })
     }
+    if (command.person_id !== null) {
+      requireReadableFeature(c, actor, { key: "person", message: "person_reference_forbidden" })
+    }
     const context = withRevisionAccess(c, actor)
     const leadRepository = new LeadRepository(context)
     const recordLead = new RecordLead(context, { leadRepository })
@@ -100,6 +105,9 @@ export const POST = factory.createHandlers(
       isOrganizationKnown:
         command.organization_id !== null &&
         (await new IsKnownOrganization(context).execute({ id: command.organization_id })),
+      isPersonKnown:
+        command.person_id !== null &&
+        (await new IsKnownPerson(context).execute({ id: command.person_id })),
     })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)

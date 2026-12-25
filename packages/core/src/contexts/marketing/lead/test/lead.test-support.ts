@@ -10,6 +10,7 @@ export function leadOf(extra: Partial<Fields> = {}): Fields {
     company_name: "Example Holdings",
     organization_id: null,
     person_name: null,
+    person_id: null,
     department: null,
     title: null,
     phone: null,

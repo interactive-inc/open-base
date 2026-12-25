@@ -10,7 +10,7 @@ type Json = Record<string, unknown>
 type Page = { data: Json[]; next_after: string | null; next_offset: number | null }
 
 async function setup(granted: string[] = permissions) {
-  const api = await employedApiFixture("/", "lead,organization", granted)
+  const api = await employedApiFixture("/", "lead,organization,person", granted)
   const save = async (body: Json, key?: string) => {
     const response = await api.call("marketing/leads", body, key)
     return { status: response.status, ...((await response.json()) as Json) }
@@ -138,33 +138,34 @@ test("一覧は最後の識別子から続け、担当の決まっていない�
   }
 })
 
-test("担当者は在籍、組織は記録と参照の権限を確かめ、リードが指す組織は消さない", async () => {
-  const { call, save, grant } = await setup([...permissions, "organization:write"])
+test("担当者は在籍、組織と人物は記録と参照の権限を確かめ、リードが指す組織と人物は消さない", async () => {
+  const { call, save, list, grant } = await setup([
+    ...permissions,
+    "organization:write",
+    "person:write",
+  ])
   expect(await save(leadOf({ owner_employee_id: "unknown" }))).toMatchObject({
     status: 409,
     error: "lead_owner_unavailable",
   })
-  const organization = {
-    id: crypto.randomUUID(),
-    expected_revision: 0,
-    name: "Example Holdings",
-    aliases: [],
-    corporate_number: null,
-    status: "active",
+  const party = { expected_revision: 0, name: "Alex Example", status: "active" }
+  for (const [type, path, fields] of [
+    ["organization", "external/organizations", { aliases: [], corporate_number: null }],
+    ["person", "external/people", { kana: null }],
+  ] as const) {
+    const id = crypto.randomUUID()
+    const lead = leadOf({ [`${type}_id`]: id })
+    expect(await save(lead)).toMatchObject({ status: 403, error: `${type}_reference_forbidden` })
+    await grant(`${type}:read`).run()
+    expect(await save(lead)).toMatchObject({ status: 409, error: `lead_${type}_unavailable` })
+    expect((await call(path, { ...party, ...fields, id })).status).toBe(200)
+    expect(await save(lead)).toMatchObject({ status: 200 })
+    expect((await list(`${type}_id=${id}`)).data).toMatchObject([{ id: lead.id }])
+    expect(await deleteRecord(call, `${path}/${id}`, 1)).toMatchObject({
+      status: 409,
+      error: `${type}_referenced`,
+    })
   }
-  const lead = leadOf({ organization_id: organization.id })
-  expect(await save(lead)).toMatchObject({
-    status: 403,
-    error: "organization_reference_forbidden",
-  })
-  await grant("organization:read").run()
-  expect(await save(lead)).toMatchObject({ status: 409, error: "lead_organization_unavailable" })
-  expect((await call("external/organizations", organization)).status).toBe(200)
-  expect(await save(lead)).toMatchObject({ status: 200 })
-  expect(await deleteRecord(call, `external/organizations/${organization.id}`, 1)).toMatchObject({
-    status: 409,
-    error: "organization_referenced",
-  })
 })
 
 test("重複は残した方を指して対象外にし、残した方は重複にも削除もできない", async () => {

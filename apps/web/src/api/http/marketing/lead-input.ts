@@ -25,6 +25,7 @@ export const leadInputSchema = z
     company_name: text.nullable(),
     organization_id: id.nullable(),
     person_name: text.nullable(),
+    person_id: id.nullable(),
     department: text.nullable(),
     title: text.nullable(),
     phone: number.nullable(),

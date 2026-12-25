@@ -4,6 +4,11 @@
 
 ## 未リリース
 
+- 互換性のない変更。リードが、確かめた社外の人物（`person_id`）を指せるようにした。更新の前に、名前が `lead_person` で終わるmigrationを当てる。索引を一つ足すだけで、行は変わらない。更新した後に保存したリードは、前の版に戻すと扱えない。
+  - `POST /api/marketing/leads` とMCPの `lead_save` は全ての項目を求めるので、`person_id` の無い入力を400で断る。分からなければ `null` にする。新しく指すときは、人物の機能と参照の権限（403の `person_reference_forbidden`）と、記録があること（409の `lead_person_unavailable`）を確かめる。
+  - 応答に `person_id` が加わる。これまでの版の応答には現れない。無いものは `null` と同じに読む。一覧は `person_id` で絞れる。
+  - 組織と人物は、リードの最新の版が指しているときだけ消せない。これまでは、前の版だけが指す組織も消せなかった。
+  - Coreを直接呼ぶ利用側は、`RecordLead` に `person_id` と `isPersonKnown` を渡す。`IsOrganizationReferencedByLeads` は `IsPartyReferencedByLeads`（`type` と `id`）に替え、その答えを `DeletePerson` の `isReferenced` にも含める。
 - 商談が、元になったリード（`lead_id`）と、きっかけになったキャンペーン（`campaign_id`）を指せるようにした。更新の前に、名前が `opportunity_lead_and_campaign` で終わるmigrationを当てる。索引を二つ足すだけで、行は変わらない。更新した後に保存した商談は、前の版に戻すと扱えない。
   - どちらも省ける。省いた版は前の版のものを引き継ぎ、`null` で外す。書いた版でだけ、それぞれの機能と参照の権限（403の `lead_reference_forbidden`、`campaign_reference_forbidden`）と、記録があること（409の `opportunity_lead_unavailable`、`opportunity_campaign_unavailable`）を確かめる。これまでの版の応答には、この二つの項目が現れない。無いものは `null` と同じに読む。
   - `GET /api/commerce/opportunities` とMCPの `opportunity_records` を、`lead_id` と `campaign_id` で絞れる。`campaign_id` は、下に置いたキャンペーンの商談も返し、キャンペーンの参照の権限が要る。
