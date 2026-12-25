@@ -16,7 +16,8 @@ export const linkedCatalogQuerySchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
-    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    /** 上限を置かない。応答の `next_offset` をそのまま渡して、最後の記録まで読める。 */
+    offset: z.coerce.number().int().min(0).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     link_kind: z
       .string()

@@ -636,6 +636,8 @@ test("営業先に絞っても続きは同じ印で読め、組織ごとに取�
     ids: prospects.slice(2),
     next_offset: null,
   })
+  // どれだけ奥の頁も断らず、件数の多い台帳を最後まで読める。
+  expect(await list("offset=1000000")).toMatchObject({ status: 200, ids: [], next_offset: null })
 
   const query = issued.find((statement) => statement.includes("excluded.id"))
   const plan = await db

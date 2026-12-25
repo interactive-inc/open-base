@@ -193,6 +193,7 @@ test("組織の識別子から、その日の関係を両方の向きで引き�
   const first = await send(undefined, undefined, `${relations}?organization_id=${company}&limit=1`)
   expect(first.body).toMatchObject({ data: [{ id: both[0] }], next_offset: 1 })
   expect(await idsOf(`organization_id=${company}&limit=1&offset=1`)).toEqual([both[1]])
+  expect(await idsOf("offset=1000000")).toEqual([])
 })
 
 test("関係のどちらかの側にある組織は消せず、関係を消せば消せ、ログを残さない", async () => {

@@ -15,6 +15,7 @@
 - 社外の組織を、取引先でない組織（`without_counterparty`）と、進行中のリードが無い組織（`without_open_lead`）に絞れるようにした。次に声を掛ける相手を選ぶときに使う。migrationは無い。
   - 絞るには、取引先かリードの機能が有効で、その参照の権限が要る（403の `counterparty_reference_forbidden`、`lead_reference_forbidden`）。
   - 対象外のリードしか無い組織は、断られた相手でも出る。声を掛ける前に、組織でリードを引いて断られた記録を確かめる。
+- 社外の組織と人物の一覧を、10万件より後も読めるようにした。応答の `next_offset` をそのまま渡して、最後の記録まで読める。
 - 届いた請求書を払ってよいかの承認と、その結果を、支払依頼として記録できるようにした（`.docs/features/accounting/payment-requests.md`。機能キー `payment-request`、権限 `payment_request:read`・`payment_request:request`・`payment_request:write`、危険度は高）。使うには、更新の前に名前が `payment_requests` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付け、承認に使う手続きを `PAYMENT_REQUEST_APPROVAL_PROCEDURE` に指定する。用意しているシステム管理者のロールには、migrationが権限を付ける。送金はせず、仕訳も作らない。
   - APIは `GET`・`POST /api/accounting/payment-requests` と、証憑を返す `GET /api/accounting/payment-requests/:paymentRequest/revisions/:revision/evidence/:attachmentId`、MCPは `payment_request_records` と `payment_request_save`。`record_attachment_url` は、支払依頼（`payment_request`）の証憑のURLも示す。
   - 相手は名前だけでもよく、取引先、口座、購買は任意で指せる。証憑が一つ以上ある依頼を、出した人と異なる人が承認する。承認した後は内容を変えず、別の承認を受けて取り消す。
