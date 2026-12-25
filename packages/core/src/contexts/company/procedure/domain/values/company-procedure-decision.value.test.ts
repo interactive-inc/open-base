@@ -89,6 +89,35 @@ test.each([role, { type: "technical_role", roleKey: "reviewer" }, { type: "unkno
   },
 )
 
+test("前の段階で判断した人を外す設定は、書かなければ外さない", () => {
+  const settings = [{}, { exclude_prior_deciders: false }, { exclude_prior_deciders: true }]
+  const policy = CompanyProcedureDecisionValue.parse({
+    schemaVersion: 1,
+    qualificationContext: "company",
+    approverRoles: [],
+    workflow: {
+      version: 1,
+      steps: settings.map((setting, index) => ({
+        key: `step-${index}`,
+        name: "Review",
+        approvers: [employee],
+        ...setting,
+      })),
+    },
+    workflowRevision: 1,
+  })
+
+  if (policy instanceof Error) {
+    throw policy
+  }
+
+  expect(policy.workflow?.steps.map((step) => step.exclude_prior_deciders)).toEqual([
+    false,
+    false,
+    true,
+  ])
+})
+
 test("名指しした従業員番号を、全ての段階と期限を過ぎてから加わる人から集める", () => {
   const named = (code: string) => ({ type: "employee", employee_code: code })
   const policy = CompanyProcedureDecisionValue.create({

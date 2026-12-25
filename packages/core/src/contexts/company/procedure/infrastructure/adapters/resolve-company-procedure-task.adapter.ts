@@ -22,6 +22,8 @@ type Props = Readonly<{
   applicant: CompanyEmployeeDirectoryEntry
   /** null なら申請者。 */
   authoritySubject: ProcedureAuthoritySubject | null
+  /** ここまでの段階で判断した人と、その人に判断を委ねた人。 */
+  priorDeciderIds: ReadonlyArray<EmployeeId>
   /** この段階の次を開く。最初の段階を開くときは null。 */
   afterTaskKey: string | null
   openedAt: Date
@@ -70,8 +72,10 @@ export class ResolveCompanyProcedureTaskAdapter {
     }
 
     const authoritySubject = new StepAuthoritySubjectService().resolve({
+      step,
       applicantId: props.applicant.id,
       authoritySubject: props.authoritySubject,
+      priorDeciderIds: props.priorDeciderIds,
     })
 
     const resolved =

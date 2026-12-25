@@ -104,6 +104,7 @@ export class PrepareProcedureStart {
       payload: body,
       applicant,
       authoritySubject: props.authoritySubject,
+      priorDeciderIds: [],
       afterTaskKey: null,
       openedAt: props.startedAt,
     })

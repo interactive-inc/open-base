@@ -114,6 +114,7 @@ export class PrepareProcedureDecision {
               payload: JSON.parse(workflowCase.proposal.bodyJson),
               applicant: authorized.applicant,
               authoritySubject: props.authoritySubject,
+              priorDeciderIds: authorized.deciderIds,
               afterTaskKey: task.key,
               openedAt: props.decidedAt,
             })
@@ -197,12 +198,19 @@ export class PrepareProcedureDecision {
       return representation
     }
 
+    const priorAccountIds = workflowCase.tasks
+      .filter((earlier) => earlier.key !== task.key)
+      .flatMap((earlier) => earlier.deciderAccountIds)
+
+    const deciderAccountIds = [
+      ...priorAccountIds,
+      ...task.deciderAccountIds,
+      props.actor.accountId,
+      representation.accountId,
+    ]
+
     const participants = await new ReadProcedureParticipantsAdapter(this.c).execute({
-      accountIds: [
-        workflowCase.proposal.createdByAccountId,
-        props.actor.accountId,
-        representation.accountId,
-      ],
+      accountIds: [workflowCase.proposal.createdByAccountId, ...deciderAccountIds],
       at: props.decidedAt,
     })
 
@@ -220,9 +228,14 @@ export class PrepareProcedureDecision {
     // 退職した人の申請では null になる。
     const applicant = participants.get(workflowCase.proposal.createdByAccountId) ?? null
 
+    const employeeIdsOf = (accountIds: ReadonlyArray<string>) =>
+      accountIds.flatMap((accountId) => participants.get(accountId)?.id ?? [])
+
     const authoritySubject = new StepAuthoritySubjectService().resolve({
+      step,
       applicantId: applicant?.id ?? null,
       authoritySubject: props.authoritySubject,
+      priorDeciderIds: employeeIdsOf(priorAccountIds),
     })
 
     if (
@@ -256,6 +269,7 @@ export class PrepareProcedureDecision {
       applicant,
       representedAccountId: representation.accountId,
       delegationId: representation.delegationId,
+      deciderIds: employeeIdsOf(deciderAccountIds),
     }
   }
 

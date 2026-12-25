@@ -505,6 +505,7 @@ describe("Company reporting graph through organization changes", () => {
       payload: {},
       applicant,
       authoritySubject: null,
+      priorDeciderIds: [],
       afterTaskKey: null,
       openedAt,
     })

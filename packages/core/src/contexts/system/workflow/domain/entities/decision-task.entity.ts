@@ -11,7 +11,6 @@ const shapeSchema = z.object({
   requiredApprovals: countSchema,
   requiredParticipants: countSchema,
   candidates: z.array(z.unknown()).min(1).max(100),
-  exclusions: z.array(z.unknown()).max(100),
   openedAt: z.date(),
   dueAt: z.date().nullable(),
 })

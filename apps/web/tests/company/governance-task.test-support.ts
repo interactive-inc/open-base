@@ -165,6 +165,7 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
     escalation_approvers: [],
     rejection_behavior: "reject",
     allow_delegation: true,
+    exclude_prior_deciders: false,
     governance_authority: {
       organization_id: CompanyOrganizationIdValue.DEFAULT,
       responsibility_code: "APPROVE",

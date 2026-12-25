@@ -206,7 +206,7 @@ export function registerApplicationTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "application_templates_workflow_save",
-    description: `Replace the approval workflow of an application template at the revision you read. Steps use the shape returned by application_templates_workflow_show (key, name, approvers, approval_mode, conditions, rejection_behavior, ...); the API validates them. Requires application_template:manage. ${intentNote} After a revision conflict read again.`,
+    description: `Replace the approval workflow of an application template at the revision you read. Steps use the shape returned by application_templates_workflow_show (key, name, approvers, approval_mode, conditions, rejection_behavior, ...); the API validates them. Set exclude_prior_deciders on a step to keep everyone who decided an earlier step, and whoever they decided for, from deciding it too. Requires application_template:manage. ${intentNote} After a revision conflict read again.`,
     annotations: toolAnnotations.write,
     input: {
       code: templateCode,

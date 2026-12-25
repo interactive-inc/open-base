@@ -48,6 +48,7 @@ async function resolveFirstTask(
       departmentCode: null,
       excludedEmployeeIds,
     },
+    priorDeciderIds: [],
     afterTaskKey: null,
     openedAt: c.at,
   })
@@ -152,6 +153,7 @@ describe("Company Taskの判断時点の資格", () => {
       escalation_approvers: [],
       rejection_behavior: "reject",
       allow_delegation: true,
+      exclude_prior_deciders: false,
     }
     const resolver = new RevalidateCompanyProcedureAuthority({
       env: { DB: database, COMPANY_TIME_ZONE: "Asia/Tokyo" },
@@ -295,6 +297,7 @@ test.each([
     conditions: [],
     rejection_behavior: "reject",
     allow_delegation: true,
+    exclude_prior_deciders: false,
   })
   const expected: Pick<
     (typeof task.candidates)[number],
@@ -335,6 +338,7 @@ test("a candidate consolidated from normal and escalation selectors holds a sing
     conditions: [],
     rejection_behavior: "reject",
     allow_delegation: true,
+    exclude_prior_deciders: false,
   })
   expect(task.requiredApprovals).toBe(2)
   expect(task.candidates.map((candidate) => candidate.accountId)).toEqual([
@@ -378,6 +382,7 @@ const reviewStep: CompanyProcedureStep = {
   escalation_approvers: [],
   rejection_behavior: "reject",
   allow_delegation: true,
+  exclude_prior_deciders: false,
 }
 
 test.each([

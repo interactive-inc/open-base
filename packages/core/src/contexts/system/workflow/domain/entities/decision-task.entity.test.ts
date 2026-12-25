@@ -80,6 +80,11 @@ describe("段階を開く", () => {
     })
   })
 
+  test("外す人の数は限らない", () => {
+    const excludedAccountIds = Array.from({ length: 150 }, (_, index) => account(`left-${index}`))
+    expect(open({ excludedAccountIds })).toMatchObject({ outcome: null })
+  })
+
   const later = new Date(at.getTime() + 1000)
   test.each([
     {

@@ -69,6 +69,8 @@ const zApplicationWorkflowStep = z
     escalation_approvers: z.array(zWorkflowApproverSelector).max(20).default([]),
     rejection_behavior: z.enum(["reject", "return"]).default("reject"),
     allow_delegation: z.boolean().default(true),
+    /** 前の段階で判断した人と、その人に判断を委ねた人を、この段階の判断から外す。 */
+    exclude_prior_deciders: z.boolean().default(false),
   })
   .superRefine((step, ctx) => {
     if (step.governance_authority !== undefined) {

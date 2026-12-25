@@ -43,6 +43,7 @@ const workflow = z.strictObject({
         minimum_approvals: z.number().int().min(1).max(100).optional(),
         rejection_behavior: z.enum(["reject", "return"]).optional(),
         allow_delegation: z.boolean().optional(),
+        exclude_prior_deciders: z.boolean().optional(),
         due_days: z.number().int().min(0).max(365).nullable().optional(),
         escalation_approvers: z.array(selector).max(20).optional(),
         condition_mode: z.enum(["all", "any"]).optional(),

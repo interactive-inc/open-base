@@ -14,6 +14,9 @@
   - 評価の提出と判断のエラーを、申請とそろえた。`approval_authority_unresolvable` は `workflow_unresolvable` に、`decision_not_authorized` は理由に応じて `forbidden`、`already_decided`、`applicant_inactive` になる。次の段階の判断者を決められない承認は、409の `review_decision_conflict` ではなく、422の `workflow_unresolvable` で断る。
   - Coreを直接呼ぶ利用側は、無くした `ResolveCompanyProcedureTask` と `AuthorizeCompanyProcedureDecision` の代わりに、`PrepareProcedureStart` と `PrepareProcedureDecision` を使い、返る文を `SaveWorkflowCase` で保存する。`RevalidateCompanyProcedureAuthority` と `RevalidateCompanyProcedureExecution` は `execute` で呼び、資格を見る相手、部署、外す人を `authoritySubject` にまとめて渡す。
 - 互換性のない変更。AIと機械のアカウントを、従業員に結び付いていても、承認者の候補にしない。`POST /api/company/authority-resolutions` の答えにも入れない。migrationは無い。
+- 承認の段階に、前の段階で判断した人を外す設定（`exclude_prior_deciders`）を足した。同じ人が二つの段階を通せない承認に使う。APIとMCPの、申請と評価の承認の流れで設定できる。設定しなければ、これまでと変わらない。migrationは無い。
+  - 判断した人と、その人に判断を任せた人を外す。残りの人では人数が足りないときは、前の段階を閉じる承認を422の `workflow_unresolvable` で断る。
+  - 前の版に戻すと、設定は残るが効かない。
 - 互換性のない変更。承認の段階の条件を本文から決められないときは、段階を飛ばさずに、申請と承認を422の `workflow_unresolvable` で断る。これまでは、条件の項目が本文に無いか、数の大小を数でない値と比べると、条件が成り立たない（`neq` は成り立つ）ものとして進み、要る承認が黙って抜けることがあった。migrationは無い。
   - `all` は成り立たない条件が一つ、`any` は成り立つ条件が一つあれば、決められない条件が残っていても断らない。`exists` と、申請者の属性の条件の答えは変わらない。
   - 条件の項目は、配列を添字でたどれる（`goals.0.weight`）。`eq`、`neq`、`in` は、配列や入れ子の値もJSONの形で比べる。
