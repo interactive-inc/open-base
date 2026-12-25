@@ -15,7 +15,7 @@
 
 取引先が記録されていることは `interface/queries/read-known-counterparty` で読む。問い合わせの相手に取引先を指すときに `support/inquiry` が使う。
 
-契約、購買、請求、消費税、営業目標、拡張は取引先を指したまま変えない。`interface/queries` の `is-party-active`、`is-customer-version-current`、`current-customer-extensions` を使う。取引先の主体は `interface/queries/read-counterparty-subject` で読む。主体は最初の版から変わらないので、読んだ主体を保存まで確かめ直さない。請求書が送る相手の連絡先を主体のものに限るときに使う。
+契約、購買、請求、消費税、営業目標、拡張は取引先を指したまま変えない。`interface/queries` の `is-party-active`、`is-customer-version-current`、`current-customer-extensions` を使う。`is-customer-version-current` は、指した版の後に担当と理由だけを替えた版が足されても最新とみなす。取引先の主体は `interface/queries/read-counterparty-subject` で読む。主体は最初の版から変わらないので、読んだ主体を保存まで確かめ直さない。請求書が送る相手の連絡先を主体のものに限るときに使う。
 
 ## データベースの保護
 
