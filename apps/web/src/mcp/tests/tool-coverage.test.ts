@@ -28,6 +28,7 @@ import { affiliationCases } from "@/mcp/tests/cases/affiliation"
 import { contactCases } from "@/mcp/tests/cases/contact"
 import { bankAccountCases } from "@/mcp/tests/cases/bank-account"
 import { creditLimitCases } from "@/mcp/tests/cases/credit-limit"
+import { screeningCases } from "@/mcp/tests/cases/screening"
 import { leadCases } from "@/mcp/tests/cases/lead"
 import { campaignCases } from "@/mcp/tests/cases/campaign"
 import { inquiryCases } from "@/mcp/tests/cases/inquiry"
@@ -135,6 +136,7 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       contactCases,
       bankAccountCases,
       creditLimitCases,
+      screeningCases,
       leadCases,
       campaignCases,
       inquiryCases,

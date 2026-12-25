@@ -14,6 +14,7 @@ import { IsPartyReferencedByShareholders } from "@open-base/core/governance/shar
 import { IsReferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/is-referenced-by-activities"
 import { IsPersonReferencedByOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/is-person-referenced-by-opportunities"
 import { IsCampaignMember } from "@open-base/core/marketing/campaign/interface/queries/is-campaign-member"
+import { IsPartyReferencedByScreenings } from "@open-base/core/external/screening/interface/queries/is-party-referenced-by-screenings"
 import { DeletePerson } from "@open-base/core/external/person/application/delete-person"
 import { PersonRepository } from "@open-base/core/external/person/infrastructure/repositories/person.repository"
 
@@ -22,7 +23,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、読んだ最新の版で人物を全ての版ごと消す。メモ、所属、連絡先、取引先、問い合わせ、個人情報の請求、株主名簿、活動、商談、キャンペーンの名簿からの参照が残れば断り、版を削除と同じバッチで照合して、消したことを監査に残す
+// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、読んだ最新の版で人物を全ての版ごと消す。メモ、所属、連絡先、取引先、問い合わせ、個人情報の請求、株主名簿、活動、商談、キャンペーンの名簿、取引前の確認からの参照が残れば断り、版を削除と同じバッチで照合して、消したことを監査に残す
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -57,7 +58,8 @@ export const DELETE = factory.createHandlers(
       })) ||
       (await new IsReferencedByActivities(context).execute({ type: "person", id: person })) ||
       (await new IsPersonReferencedByOpportunities(context).execute({ personId: person })) ||
-      (await new IsCampaignMember(context).execute({ type: "person", id: person }))
+      (await new IsCampaignMember(context).execute({ type: "person", id: person })) ||
+      (await new IsPartyReferencedByScreenings(context).execute({ type: "person", id: person }))
     const result = await deletePerson.execute({
       id: person,
       ...c.req.valid("query"),

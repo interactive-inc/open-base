@@ -347,6 +347,9 @@ export const operationRiskCatalog = {
     variants: [{ match: { status: ["approved"] }, level: "medium", approval: true }],
   },
   "GET /external/credit-limits/effective": { feature: "credit-limits", level: "medium" },
+  "GET /external/screenings": { feature: "screenings", level: "medium" },
+  "POST /external/screenings": { feature: "screenings", level: "medium" },
+  "DELETE /external/screenings/:screening": { feature: "screenings", level: "medium" },
   "GET /external/organizations": { feature: "external-organizations", level: "low" },
   "POST /external/organizations": { feature: "external-organizations", level: "low" },
   "DELETE /external/organizations/:organization": {

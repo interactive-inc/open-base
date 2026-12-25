@@ -7,6 +7,7 @@ import { PLAN_PERMISSION_KEYS } from "@open-base/core/work/plan/permissions"
 import { COUNTERPARTY_PERMISSION_KEYS } from "@open-base/core/external/counterparty/permissions"
 import { BANK_ACCOUNT_PERMISSION_KEYS } from "@open-base/core/external/bank-account/permissions"
 import { CREDIT_LIMIT_PERMISSION_KEYS } from "@open-base/core/external/credit-limit/permissions"
+import { SCREENING_PERMISSION_KEYS } from "@open-base/core/external/screening/permissions"
 import { CONTACT_PERMISSION_KEYS } from "@open-base/core/external/contact/permissions"
 import { ORGANIZATION_PERMISSION_KEYS } from "@open-base/core/external/organization/permissions"
 import { AFFILIATION_PERMISSION_KEYS } from "@open-base/core/external/affiliation/permissions"
@@ -74,6 +75,7 @@ const PERMISSION_KEYS = [
   ...COUNTERPARTY_PERMISSION_KEYS,
   ...BANK_ACCOUNT_PERMISSION_KEYS,
   ...CREDIT_LIMIT_PERMISSION_KEYS,
+  ...SCREENING_PERMISSION_KEYS,
   ...CONTACT_PERMISSION_KEYS,
   ...ORGANIZATION_PERMISSION_KEYS,
   ...PERSON_PERMISSION_KEYS,

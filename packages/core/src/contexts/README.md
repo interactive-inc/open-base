@@ -19,7 +19,7 @@
 集客   marketing    lead、campaign
   ↑
 土台   external     organization、person → affiliation → contact、counterparty
-                    bank-account、credit-limit
+                    bank-account、credit-limit、screening
        catalog、goal
   ↑
 会社   company

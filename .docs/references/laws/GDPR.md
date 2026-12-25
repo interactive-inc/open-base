@@ -15,6 +15,7 @@ features:
   - customers
   - bank-accounts
   - credit-limits
+  - screenings
   - contacts
   - leads
   - campaigns

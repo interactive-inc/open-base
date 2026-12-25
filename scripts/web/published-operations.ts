@@ -16,6 +16,10 @@ export const publishedOperations: ReadonlyMap<string, string> = new Map([
     "保存の期間を過ぎた健康の記録を消す唯一の手段",
   ],
   [
+    "packages/core/src/contexts/external/screening/interface/queries/is-party-cleared.ts",
+    "相手の確認が済むまで取引を進めない導入先が、結果を読めない人の操作で、済んでいるかだけを確かめる",
+  ],
+  [
     "packages/core/src/contexts/system/attachment/application/scan-attachment.ts",
     "検査器を後から構成した配備が、預かり済みの添付を検査し直す",
   ],

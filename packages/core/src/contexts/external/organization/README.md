@@ -38,7 +38,7 @@
 
 ## 削除
 
-組織、部署、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-organization`、`delete-organization-department`、`delete-organization-note`）。`0069_loosen_commerce_external_records.sql`が、部署かメモが指す組織と、別の部署の親か統合先、メモが指す部署の削除をtriggerで拒否し、消した版の外部リンクの写しと登録の受付を版と一緒に消すtriggerを足した。部署とメモは経路の組織のものだけを消す。所属、連絡先、取引先、リード、問い合わせ、個人データの請求、株主からの参照は、入口のroute（`apps/web/src/routes/external.organizations.$organization.ts` と `external.organizations.$organization.departments.$department.ts`）が各所有者の `interface/queries/is-*-referenced-by-*` で読み、真偽をユースケースに渡す（`organization_referenced`、`department_referenced`）。
+組織、部署、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-organization`、`delete-organization-department`、`delete-organization-note`）。`0069_loosen_commerce_external_records.sql`が、部署かメモが指す組織と、別の部署の親か統合先、メモが指す部署の削除をtriggerで拒否し、消した版の外部リンクの写しと登録の受付を版と一緒に消すtriggerを足した。部署とメモは経路の組織のものだけを消す。所属、連絡先、取引先、取引前の確認、リード、問い合わせ、個人データの請求、株主、活動からの参照は、入口のroute（`apps/web/src/routes/external.organizations.$organization.ts` と `external.organizations.$organization.departments.$department.ts`）が各所有者の `interface/queries/is-*-referenced-by-*` で読み、真偽をユースケースに渡す（`organization_referenced`、`department_referenced`）。
 
 ## 他の所有者から指すこと
 

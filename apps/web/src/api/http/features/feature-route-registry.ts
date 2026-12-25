@@ -18,6 +18,7 @@ export const featureRouteRegistry: Readonly<
     counterparty: ["/external/counterparties"],
     "bank-account": ["/external/bank-accounts"],
     "credit-limit": ["/external/credit-limits"],
+    screening: ["/external/screenings"],
     contact: ["/external/contacts"],
     organization: ["/external/organizations"],
     person: ["/external/people"],

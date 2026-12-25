@@ -13,6 +13,7 @@ import { IsOrganizationReferencedByLeads } from "@open-base/core/marketing/lead/
 import { IsPartyReferencedByPrivacyRecords } from "@open-base/core/compliance/privacy/interface/queries/is-party-referenced-by-privacy-records"
 import { IsPartyReferencedByShareholders } from "@open-base/core/governance/shareholder/interface/queries/is-party-referenced-by-shareholders"
 import { IsReferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/is-referenced-by-activities"
+import { IsPartyReferencedByScreenings } from "@open-base/core/external/screening/interface/queries/is-party-referenced-by-screenings"
 import { DeleteOrganization } from "@open-base/core/external/organization/application/delete-organization"
 import { OrganizationRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization.repository"
 
@@ -21,7 +22,7 @@ const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
 })
 
-// @authorization permission - 在籍と社外の組織の参照と変更の権限を検査し、読んだ最新の版で組織を全ての版ごと消す。部署、メモ、所属、連絡先、取引先、リード、問い合わせ、個人情報の第三者提供、株主名簿、活動からの参照が残れば断り、版を削除と同じバッチで照合する
+// @authorization permission - 在籍と社外の組織の参照と変更の権限を検査し、読んだ最新の版で組織を全ての版ごと消す。部署、メモ、所属、連絡先、取引先、リード、問い合わせ、個人情報の第三者提供、株主名簿、活動、取引前の確認からの参照が残れば断り、版を削除と同じバッチで照合する
 export const DELETE = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),
@@ -61,6 +62,10 @@ export const DELETE = factory.createHandlers(
         id: organization,
       })) ||
       (await new IsReferencedByActivities(context).execute({
+        type: "organization",
+        id: organization,
+      })) ||
+      (await new IsPartyReferencedByScreenings(context).execute({
         type: "organization",
         id: organization,
       }))

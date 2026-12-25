@@ -126,6 +126,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
   "external/counterparty": ["counterparties"],
   "external/bank-account": ["bank-accounts"],
   "external/credit-limit": ["credit-limits"],
+  "external/screening": ["screenings"],
   "external/contact": ["contacts"],
   "external/organization": ["organizations"],
   "external/person": ["people"],

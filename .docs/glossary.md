@@ -158,6 +158,10 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 取引先に掛けで売ってよいと会社が決めた額の、一回の決定。通貨、額、効く日、見直す日、根拠を持ち、申請した人と異なる人の承認を受けて効く。額を改めるときは新しい決定を作る。信用調査はしない。`external/credit-limit`。[[features/external/credit-limits|与信の限度額]]
 
+## 取引前の確認 - ScreeningEntity
+
+取引を始める前に、社外の組織か人物を人が確かめたことの一件。依頼、結果（懸念の有無）、取り消しのどれかの状態を持ち、結果には確かめた日、方法、いつまで有効かを付ける。確かめ直すときは新しい確認を作る。取引してよいかは表さない。`external/screening`。[[features/external/screenings|取引前の確認]]
+
 ## 社外の連絡先 - ContactEntity
 
 社外の人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所の一件。用途と有効期間を持つ。旧い社外担当者を人物、所属、連絡先に分けたもの。`external/contact`。[[features/external/contacts|社外の連絡先]]

@@ -4,6 +4,12 @@
 
 ## 未リリース
 
+- 取引を始める前に相手を確かめたことを、取引前の確認として記録できるようにした（機能キー `screening`、権限 `screening:read`・`screening:request`・`screening:write`、危険度は中）。相手は社外の組織か人物で、取引先に登録する前でも確かめられる。使うには、更新の前に名前が `screenings` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。外部の名簿への照会はせず、取引してよいかも決めない。
+  - APIは `GET`・`POST /api/external/screenings` と `DELETE /api/external/screenings/:screening`、MCPは `screening_records`、`screening_save`、`screening_delete`。
+  - 依頼の権限だけの人は、確認を頼めるが結果を読めない。組織、人物、取引先を読める人にも、結果と、確認があることを返さない。
+  - 結果を一度でも付けた記録は、取り消した後も消さない。結果の付いていない依頼は消せる。
+  - 取引を進める前に確かめる利用側は、Coreの `IsPartyCleared` に相手の種類、識別子、日を渡すと、その日に確認が済んでいるかを真偽だけで受け取れる。このリポジトリの入口は、どの取引にも確認を求めない。
+  - 確認のある組織と人物は `organization_referenced`、`person_referenced` で消さない。Coreの `DeleteOrganization` と `DeletePerson` を直接呼ぶ利用側は、`IsPartyReferencedByScreenings` の答えも `isReferenced` に含める。
 - 取引先に掛けで売ってよい額を、与信の限度額として記録できるようにした（機能キー `credit-limit`、権限 `credit_limit:read`・`credit_limit:request`・`credit_limit:write`、危険度は中）。前提の `counterparty` が無効なら無効になる。使うには、更新の前に名前が `credit_limits` で終わるmigrationを当て、機能を有効にし、使う人のロールへ権限を付け、承認に使う手続きを `CREDIT_LIMIT_APPROVAL_PROCEDURE` に指定する。用意しているシステム管理者のロールには、migrationが権限を付ける。信用調査はしない。
   - APIは `GET`・`POST /api/external/credit-limits` と `GET /api/external/credit-limits/effective`、MCPは `credit_limit_records`、`credit_limit_save`、`credit_limit_effective`。
   - 一つの記録が一回の決定になる。申請した人と異なる人が承認した申請だけを限度額として記録し、取引先と日を渡すと、その日に効いている額を通貨ごとに返す。売掛と受注の残りは引かない。

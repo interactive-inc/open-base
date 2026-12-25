@@ -59,6 +59,7 @@ export const featureSlugs = [
   "safe-driving",
   "sales-pipeline",
   "sales-targets",
+  "screenings",
   "shareholder-register",
   "skills-and-training",
   "surveys",
