@@ -1,3 +1,4 @@
+import { OfferingChangeValue } from "@open-base/core/catalog/offering/domain/values/offering-change.value"
 import { z } from "zod"
 
 const offeringName = z.string().trim().min(1).max(200)
@@ -25,26 +26,9 @@ export const offeringInputSchema = z
               }),
             )
             .min(1)
-            .max(100)
-            .refine(
-              (items) =>
-                items.every(
-                  (a, i) =>
-                    (a.ends_on === null || a.starts_on <= a.ends_on) &&
-                    items
-                      .slice(i + 1)
-                      .every(
-                        (b) =>
-                          a.currency !== b.currency ||
-                          (a.ends_on !== null && a.ends_on < b.starts_on) ||
-                          (b.ends_on !== null && b.ends_on < a.starts_on),
-                      ),
-                ),
-              "invalid or overlapping prices",
-            ),
+            .refine(OfferingChangeValue.hasSeparatePeriods, "invalid or overlapping prices"),
         }),
       )
-      .max(50)
       .refine((plans) => new Set(plans.map((p) => p.id)).size === plans.length, "duplicate plan")
       .optional(),
     status: z.enum(["active", "inactive"]),

@@ -1,6 +1,13 @@
 import { z } from "zod"
 import { sameJson } from "@open-base/core/lib/utils"
 
+type Price = {
+  currency: string
+  amount_minor: number
+  starts_on: string
+  ends_on: string | null
+}
+
 type Props = Readonly<{
   id: string
   expected_revision: number
@@ -14,12 +21,7 @@ type Props = Readonly<{
     | {
         id: string
         name: string
-        prices: {
-          currency: string
-          amount_minor: number
-          starts_on: string
-          ends_on: string | null
-        }[]
+        prices: Price[]
       }[]
     | undefined
   reason?: string | undefined
@@ -27,6 +29,7 @@ type Props = Readonly<{
 
 /** 利用者が送る商品・サービスの一つの版。料金の期間は同じ通貨で重ならず、提供の期間は始まりが終わりを越えない。 */
 export class OfferingChangeValue {
+  /** 一覧と帳票に一行で出すので、200字まで。 */
   private static readonly nameSchema = z.string().trim().min(1).max(200)
 
   private static readonly schema = z
@@ -53,26 +56,12 @@ export class OfferingChangeValue {
                 }),
               )
               .min(1)
-              .max(100)
               .refine(
-                (items) =>
-                  items.every(
-                    (a, i) =>
-                      (a.ends_on === null || a.starts_on <= a.ends_on) &&
-                      items
-                        .slice(i + 1)
-                        .every(
-                          (b) =>
-                            a.currency !== b.currency ||
-                            (a.ends_on !== null && a.ends_on < b.starts_on) ||
-                            (b.ends_on !== null && b.ends_on < a.starts_on),
-                        ),
-                  ),
+                (prices) => OfferingChangeValue.hasSeparatePeriods(prices),
                 "invalid or overlapping prices",
               ),
           }),
         )
-        .max(50)
         .refine((plans) => new Set(plans.map((p) => p.id)).size === plans.length, "duplicate plan")
         .optional(),
       status: z.enum(["active", "inactive"]),
@@ -133,5 +122,22 @@ export class OfferingChangeValue {
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: OfferingChangeValue) {
     return sameJson(this, other)
+  }
+
+  /** 料金の期間が始まりより前に終わらず、同じ通貨で重ならないか。始まりの順に並べ、隣どうしを比べる。 */
+  static hasSeparatePeriods(this: void, prices: readonly Price[]) {
+    const sorted = prices.toSorted(
+      (a, b) => a.currency.localeCompare(b.currency) || a.starts_on.localeCompare(b.starts_on),
+    )
+
+    return sorted.every((price, index) => {
+      const next = sorted[index + 1]
+
+      return (
+        (price.ends_on === null || price.starts_on <= price.ends_on) &&
+        (next?.currency !== price.currency ||
+          (price.ends_on !== null && price.ends_on < next.starts_on))
+      )
+    })
   }
 }

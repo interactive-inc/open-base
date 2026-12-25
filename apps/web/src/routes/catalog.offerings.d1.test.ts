@@ -97,3 +97,30 @@ test("商品・サービスの変更権限が無い人は消せない", async ()
   const { remove } = await setup(["offering:read"])
   expect((await remove(crypto.randomUUID(), 1)).status).toBe(403)
 })
+
+test("プランと料金は件数で断らず、同じ通貨の期間の重なりを断る", async () => {
+  const { call } = await setup()
+  const prices = Array.from({ length: 120 }, (_, index) => ({
+    currency: "JPY",
+    amount_minor: index,
+    starts_on: `${2000 + index}-01-01`,
+    ends_on: `${2000 + index}-12-31`,
+  }))
+  const plans = Array.from({ length: 60 }, (_, index) => ({
+    id: crypto.randomUUID(),
+    name: `Plan ${index + 1}`,
+    prices,
+  }))
+  const product = { ...productOf(), plans }
+  expect((await call(offerings, product)).status).toBe(200)
+  expect(await (await call(`${offerings}?id=${product.id}`)).json()).toMatchObject({
+    data: [{ plans }],
+  })
+  const overlapping = { ...prices[60]!, starts_on: "2060-06-01" }
+  const refused = await call(offerings, {
+    ...productOf(),
+    plans: [{ ...plans[0]!, prices: [...prices, overlapping] }],
+  })
+  expect(refused.status).toBe(400)
+  expect(await refused.text()).toContain("invalid or overlapping prices")
+})

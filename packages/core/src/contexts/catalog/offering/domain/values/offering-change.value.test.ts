@@ -34,3 +34,53 @@ test("販売開始日より早い終了日を拒否する", () => {
       }),
   ).toThrow()
 })
+
+/** 一つのプランに料金を並べた商品。 */
+const pricedWith = (
+  prices: { currency: string; starts_on: string; ends_on: string | null }[],
+  planCount = 1,
+) =>
+  new OfferingChangeValue({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "商品",
+    code: "A",
+    type: "product",
+    status: "active",
+    plans: Array.from({ length: planCount }, () => ({
+      id: crypto.randomUUID(),
+      name: "基本",
+      prices: prices.map((price) => ({ ...price, amount_minor: 1 })),
+    })),
+  })
+
+/** 一日だけの料金を、1900年から一日ずつ並べる。 */
+const daily = (count: number) =>
+  Array.from({ length: count }, (_, index) => {
+    const on = new Date(Date.UTC(1900, 0, 1 + index)).toISOString().slice(0, 10)
+
+    return { currency: "JPY", starts_on: on, ends_on: on }
+  })
+
+test("料金の期間は、並べた順によらず、同じ通貨の重なりと逆の期間だけを拒否する", () => {
+  const first = { currency: "JPY", starts_on: "2026-01-01", ends_on: "2026-03-31" }
+  const second = { currency: "JPY", starts_on: "2026-04-01", ends_on: null }
+  const dollar = { ...first, currency: "USD", ends_on: null }
+  expect(pricedWith([second, dollar, first]).plans?.[0]?.prices).toHaveLength(3)
+  for (const overlapping of [
+    [second, dollar, { ...first, ends_on: "2026-04-01" }],
+    [second, dollar, { ...first, ends_on: null }],
+    [first, dollar, first],
+    [{ ...first, starts_on: "2026-01-10", ends_on: "2026-01-20" }, second, first],
+    [{ ...first, ends_on: "2025-12-31" }],
+  ]) {
+    expect(() => pricedWith(overlapping)).toThrow("invalid or overlapping prices")
+  }
+})
+
+test("プランと料金の件数で断らず、重なりは件数が増えても見つける", () => {
+  const prices = daily(5000)
+  expect(pricedWith(prices).plans?.[0]?.prices).toHaveLength(5000)
+  expect(pricedWith(prices.slice(0, 1), 60).plans).toHaveLength(60)
+  expect(() => pricedWith([...prices, prices[2500]!])).toThrow("invalid or overlapping prices")
+})
