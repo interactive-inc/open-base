@@ -119,7 +119,7 @@ export class AuthorizeSystemRead {
   SELECT binding.id, binding.role_id, binding.resource_type, binding.resource_id,
     binding.created_at, binding.revoked_at, role.key, role.kind, role.resource_type AS role_resource_type,
     role.created_at AS role_created_at, role.updated_at, permission.permission_key
-  FROM system_role_bindings binding JOIN system_iam_roles role ON role.id = binding.role_id
+  FROM system_account_role_bindings binding JOIN system_iam_roles role ON role.id = binding.role_id
   LEFT JOIN system_iam_role_permissions permission ON permission.role_id = role.id
   WHERE binding.account_id = ${authentication.accountId} AND binding.created_at <= (SELECT at FROM evaluation)
     AND role.created_at <= (SELECT at FROM evaluation)

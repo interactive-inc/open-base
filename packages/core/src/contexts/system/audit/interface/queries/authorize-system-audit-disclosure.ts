@@ -140,7 +140,7 @@ export class AuthorizeSystemAuditDisclosure {
   private static authorization(input: AuthorizationInput): SQL {
     return sql`WITH grants AS (
   SELECT binding.id, binding.role_id, binding.created_at, binding.revoked_at, role.updated_at, permission.permission_key
-  FROM system_role_bindings binding JOIN system_iam_roles role ON role.id = binding.role_id
+  FROM system_account_role_bindings binding JOIN system_iam_roles role ON role.id = binding.role_id
   JOIN system_iam_role_permissions permission ON permission.role_id = role.id
   WHERE binding.account_id = ${input.accountId} AND binding.resource_type IS NULL AND binding.resource_id IS NULL
     AND role.resource_type IS NULL AND role.created_at <= ${input.at} AND binding.created_at <= ${input.at}

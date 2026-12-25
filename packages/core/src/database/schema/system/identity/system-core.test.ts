@@ -58,6 +58,7 @@ describe("canonical System core schema", () => {
       "system_browser_login_codes",
       "system_cli_login_codes",
       "system_cli_login_states",
+      "system_group_role_bindings",
       "system_iam_role_permissions",
       "system_iam_roles",
       "system_identity_bindings",

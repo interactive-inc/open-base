@@ -25,6 +25,9 @@ test("権限のないAccountも保持し、他Accountの付与件数によらず
       resource_id TEXT, created_at INTEGER, revoked_at INTEGER
     )`,
     "CREATE INDEX system_role_bindings_account_idx ON system_role_bindings(account_id, created_at)",
+    `CREATE VIEW system_account_role_bindings AS
+      SELECT id, account_id, NULL AS group_id, role_id, resource_type, resource_id, created_at, revoked_at
+      FROM system_role_bindings`,
   ]) {
     await database.prepare(statement).run()
   }

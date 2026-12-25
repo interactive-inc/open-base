@@ -21,7 +21,7 @@ export class ListSystemPermissionHolderAccounts {
       const result = await toD1Statement(
         this.c.env.DB,
         sql`SELECT DISTINCT binding.account_id
-           FROM system_role_bindings binding
+           FROM system_account_role_bindings binding
            INNER JOIN system_iam_role_permissions permission
              ON permission.role_id = binding.role_id AND permission.permission_key = ${input.permissionKey}
            INNER JOIN system_accounts account ON account.id = binding.account_id

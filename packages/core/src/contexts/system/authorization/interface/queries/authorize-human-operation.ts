@@ -88,7 +88,7 @@ export class AuthorizeHumanOperation {
     return sql`WITH grants AS (
   SELECT binding.id AS binding_id, binding.role_id, binding.created_at, binding.revoked_at,
     role.updated_at AS role_updated_at, permission.permission_key
-  FROM system_role_bindings binding
+  FROM system_account_role_bindings binding
   JOIN system_iam_roles role ON role.id = binding.role_id
   JOIN system_iam_role_permissions permission ON permission.role_id = role.id
   WHERE binding.account_id = ${v.accountId} AND binding.resource_type IS NULL AND binding.resource_id IS NULL

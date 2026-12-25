@@ -52,7 +52,7 @@ LEFT JOIN (
     binding.created_at AS binding_created_at,
     binding.revoked_at,
     permission.permission_key
-  FROM system_role_bindings AS binding
+  FROM system_account_role_bindings AS binding
   INNER JOIN system_iam_roles AS role ON role.id = binding.role_id
   LEFT JOIN system_iam_role_permissions AS permission ON permission.role_id = role.id
   WHERE binding.account_id = ${accountId}

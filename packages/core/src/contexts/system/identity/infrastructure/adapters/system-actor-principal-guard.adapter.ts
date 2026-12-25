@@ -19,7 +19,7 @@ export class SystemActorPrincipalGuardAdapter {
       sql`WITH actor_permissions AS (
          SELECT DISTINCT permission.permission_key AS key
          FROM system_accounts account
-         INNER JOIN system_role_bindings binding ON binding.account_id = account.id
+         INNER JOIN system_account_role_bindings binding ON binding.account_id = account.id
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
          WHERE account.id = ${actorAccountId}
            AND account.status = 'active'
@@ -27,10 +27,9 @@ export class SystemActorPrincipalGuardAdapter {
            AND binding.revoked_at IS NULL
        ), target_permissions AS (
          SELECT DISTINCT permission.permission_key AS key
-         FROM system_principals principal
-         INNER JOIN system_role_bindings binding ON binding.account_id = principal.account_id
+         FROM system_account_role_bindings binding
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE principal.id = ${principalId}
+         WHERE binding.account_id = (SELECT account_id FROM system_principals WHERE id = ${principalId})
            AND binding.revoked_at IS NULL
        )
        SELECT CASE WHEN

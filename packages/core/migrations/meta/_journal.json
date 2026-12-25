@@ -680,6 +680,13 @@
       "when": 1700000096000,
       "tag": "0097_task_evidence_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "6",
+      "when": 1700000097000,
+      "tag": "0098_group_roles",
+      "breakpoints": true
     }
   ]
 }

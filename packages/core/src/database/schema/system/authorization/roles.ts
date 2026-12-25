@@ -110,3 +110,32 @@ export const systemRoleBindings = sqliteTable(
     ),
   ],
 )
+
+/** グループへ付けた System Role。グループの正本は別の表が持ち、`system_group_members` のviewで一員と結ぶ。 */
+export const systemGroupRoleBindings = sqliteTable(
+  "system_group_role_bindings",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id").notNull(),
+    roleId: text("role_id")
+      .notNull()
+      .references(() => systemIamRoles.id, { onDelete: "restrict" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    uniqueIndex("system_group_role_bindings_active_uniq")
+      .on(table.groupId, table.roleId)
+      .where(sql`${table.revokedAt} IS NULL`),
+    index("system_group_role_bindings_group_idx").on(table.groupId),
+    index("system_group_role_bindings_role_idx").on(table.roleId),
+    check(
+      "system_group_role_bindings_group_length",
+      sql`length(${table.groupId}) BETWEEN 1 AND 128`,
+    ),
+    check(
+      "system_group_role_bindings_chronology",
+      sql`${table.revokedAt} IS NULL OR ${table.revokedAt} >= ${table.createdAt}`,
+    ),
+  ],
+)

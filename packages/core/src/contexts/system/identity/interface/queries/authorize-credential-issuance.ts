@@ -26,7 +26,7 @@ export class AuthorizeCredentialIssuance {
           WHERE actor.id = ${input.actorAccountId} AND actor.status = 'active' AND actor.closed_at IS NULL)
         AND (
           (${Number(input.allowSelf)} = 1 AND ${input.actorAccountId} = ${input.accountId})
-          OR EXISTS (SELECT 1 FROM system_role_bindings binding
+          OR EXISTS (SELECT 1 FROM system_account_role_bindings binding
             INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
             INNER JOIN system_iam_roles role ON role.id = binding.role_id
             WHERE binding.account_id = ${input.actorAccountId} AND binding.resource_type IS NULL
@@ -34,17 +34,17 @@ export class AuthorizeCredentialIssuance {
               AND binding.revoked_at IS NULL AND binding.created_at <= ${input.now.getTime()}
               AND permission.permission_key = 'system:admin')
           OR (
-            EXISTS (SELECT 1 FROM system_role_bindings binding
+            EXISTS (SELECT 1 FROM system_account_role_bindings binding
               INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
               INNER JOIN system_iam_roles role ON role.id = binding.role_id
               WHERE binding.account_id = ${input.actorAccountId} AND binding.resource_type IS NULL
                 AND role.resource_type IS NULL AND role.created_at <= ${input.now.getTime()}
                 AND binding.revoked_at IS NULL AND binding.created_at <= ${input.now.getTime()}
                 AND permission.permission_key = 'iam:write')
-            AND NOT EXISTS (SELECT 1 FROM system_role_bindings target_binding
+            AND NOT EXISTS (SELECT 1 FROM system_account_role_bindings target_binding
               INNER JOIN system_iam_role_permissions target_permission ON target_permission.role_id = target_binding.role_id
               WHERE target_binding.account_id = ${input.accountId} AND target_binding.revoked_at IS NULL
-                AND NOT EXISTS (SELECT 1 FROM system_role_bindings actor_binding
+                AND NOT EXISTS (SELECT 1 FROM system_account_role_bindings actor_binding
                   INNER JOIN system_iam_role_permissions actor_permission ON actor_permission.role_id = actor_binding.role_id
                   INNER JOIN system_iam_roles actor_role ON actor_role.id = actor_binding.role_id
                   WHERE actor_binding.account_id = ${input.actorAccountId} AND actor_binding.resource_type IS NULL

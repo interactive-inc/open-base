@@ -71,7 +71,7 @@ export class AuthorizeMachineOperation {
         this.c.env.DB,
         sql`WITH actor_permissions AS (
       SELECT DISTINCT permission.permission_key AS key
-      FROM system_role_bindings binding
+      FROM system_account_role_bindings binding
       JOIN system_iam_roles role ON role.id = binding.role_id
       JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
       WHERE binding.account_id = ${input.actor.accountId} AND binding.created_at <= ${input.now.getTime()} AND binding.revoked_at IS NULL

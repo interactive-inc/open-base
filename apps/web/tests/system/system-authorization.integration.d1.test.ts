@@ -24,6 +24,9 @@ CREATE TABLE system_role_bindings (
   id TEXT PRIMARY KEY, account_id TEXT NOT NULL, role_id TEXT NOT NULL,
   resource_type TEXT, resource_id TEXT, created_at INTEGER NOT NULL, revoked_at INTEGER
 );
+CREATE VIEW system_account_role_bindings AS
+  SELECT id, account_id, NULL AS group_id, role_id, resource_type, resource_id, created_at, revoked_at
+  FROM system_role_bindings;
 `
 
 describe("canonical System authorization", () => {

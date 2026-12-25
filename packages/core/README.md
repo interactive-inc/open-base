@@ -168,6 +168,14 @@ pnpm run copy:tables --out ../app/packages/open-base/tables/notification.sql \
 - 外部キー、trigger、viewが指すほかの表が足りないと、つながる先まで全て挙げて止まる。一緒に渡すか、前に足した表なら `--existing` で渡す。`--existing` の表はSQLに含まない。同じ形の表が、付くtriggerとその表を読むviewまで含めて既にあるときだけ使う。表とtriggerが読むviewが足りなくても知らせない。出すviewがほかのviewを読むときは、`--existing` に無ければ一緒に出す。
 - `--existing` にはviewも渡せる。渡したviewの先の表は求めないので、読む表が元と違っていてよい。同じ名前と列のviewを、利用側が先に作る。
 - 今も有効なアカウントは、view `system_active_accounts`（`account_id`、主体の種類の `kind`、`created_at`）だけから読む。アカウントの表の形が違う利用側は、自分の表の上にこのviewを作れば、通知と承認のコードと表をそのまま使える。`created_at` は、アカウントと主体が別の時刻に作られるなら、後の方にする。
+- 権限は、view `system_account_role_bindings`（`id`、`account_id`、`group_id`、`role_id`、`resource_type`、`resource_id`、`created_at`、`revoked_at`）だけから読む。本人に付けたロールの表 `system_role_bindings` と、グループに付けたロールの表 `system_group_role_bindings` を合わせたもので、`group_id` が `null` なら本人に付けたロールになる。
+- だれがどのグループの一員かは、view `system_group_members`（`group_id`、`account_id`）が答える。元のviewは会社の部署とチームの表を読む。会社の表を持たない利用側は、同じ名前と列のviewを自分の表の上に先に作り、`--existing system_group_members` を渡す。グループを使わないなら、行の無いviewでよい。
+
+  ```sql
+  CREATE VIEW system_group_members AS SELECT NULL AS group_id, NULL AS account_id WHERE 0;
+  ```
+
+- `system_group_members` を自分で作るときは、今の一員だけを返し、同じ人とグループの組を一度だけ返す。閉じたグループと抜けた人は入れない。要求ごとに読むので、アカウントから索引で引ける形にし、アカウントで絞れる表を左に置いて `CROSS JOIN` で結ぶ。順を任せると、全てのグループの割り当てから読み始めることがある。
 - 当てる前に、名前の衝突を確かめる。SQLが作る表、索引、trigger、viewの名前を、利用側のD1の `sqlite_master` と照らす。同じ名前の違う表があれば足さない。
 - migrationが入れた行は含まない。行を持つ表を渡すと、コマンドがその名前を挙げる。ロールと権限の初めの行などは、利用側が決めて入れる。
 - 後でcoreの表が変わったら、同じ表を取り出し直して前のSQLと比べ、変わった列、索引、triggerだけを直すmigrationを利用側で書く。適用済みのSQLは書き換えない。

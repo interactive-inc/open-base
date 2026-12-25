@@ -254,6 +254,7 @@ import {
   systemIamRoles,
   systemIamRolePermissions,
   systemRoleBindings,
+  systemGroupRoleBindings,
 } from "@open-base/core/database/schema/system/authorization/roles"
 import { systemBatchJobs } from "@open-base/core/database/schema/system/delivery/batch-jobs"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
@@ -499,6 +500,7 @@ export const schema = {
   systemIamRoles,
   systemIamRolePermissions,
   systemRoleBindings,
+  systemGroupRoleBindings,
   systemBatchJobs,
   systemAccounts,
   systemIdentityBindings,

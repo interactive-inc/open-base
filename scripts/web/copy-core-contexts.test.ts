@@ -282,9 +282,54 @@ describe("表の取り出し", () => {
     expect(() => extractTables(schema, ["project_records"])).toThrow("project_revisions")
 
     const tables = ["project_records", "project_revisions", "company_employees"]
-    expect(apply(extractTables(schema, tables, ["system_accounts"]))).toEqual(
+    const existing = ["system_accounts", "system_group_members"]
+    expect(apply(extractTables(schema, tables, existing))).toEqual(
       attached([...tables, "project_current"]),
     )
+  })
+
+  test("会社の表を持たない写す先は、グループの一員のviewを自分で作れば、ロールの表とviewだけを取り出せる", () => {
+    const tables = ["system_role_bindings", "system_group_role_bindings", "system_iam_roles"]
+    expect(() => extractTables(schema, tables, ["system_accounts"])).toThrow(
+      /渡してください\ncompany_assignments\ncompany_employees\ncompany_unit_members\ncompany_units$/,
+    )
+
+    const existing = ["system_accounts", "system_group_members"]
+    const sql = extractTables(schema, tables, existing)
+    expect(apply(sql)).toEqual(attached([...tables, "system_account_role_bindings"]))
+
+    using database = new DatabaseSync(":memory:")
+    database.exec(`CREATE TABLE system_accounts (id TEXT PRIMARY KEY, closed_at INTEGER);
+      CREATE TABLE group_people (group_name TEXT, person TEXT);
+      CREATE VIEW system_group_members AS
+        SELECT group_name AS group_id, person AS account_id FROM group_people;`)
+    executeSql(database, sql, "added")
+    database.exec(`INSERT INTO system_accounts (id) VALUES ('person');
+      INSERT INTO system_iam_roles (id, key, kind, name, created_at, updated_at)
+        VALUES ('92ab97b6-273c-42c6-8b7e-895d366202c0', 'custom:example', 'custom', 'Example', 1, 1);
+      INSERT INTO system_group_role_bindings (id, group_id, role_id, created_at)
+        VALUES ('b73a3d9e-3d0a-4c9e-9a5c-6b1f2f0c8d11', 'group', '92ab97b6-273c-42c6-8b7e-895d366202c0', 1);
+      INSERT INTO group_people VALUES ('group', 'person');`)
+    expect(
+      database.prepare("SELECT account_id, group_id FROM system_account_role_bindings").all(),
+    ).toEqual([{ account_id: "person", group_id: "group" }])
+  })
+
+  test("写す先に既にあるviewは出さず、出すviewが読むviewは一緒に出す", () => {
+    const bindings = ["system_role_bindings"]
+    const views = ["system_group_members", "system_account_role_bindings"]
+    expect(
+      apply(extractTables(schema, bindings, ["system_accounts", "system_iam_roles", ...views])),
+    ).toEqual(attached(bindings))
+
+    const company = ["company_units", "company_employees", "company_assignments"]
+    expect(
+      extractTables(
+        schema,
+        ["system_group_role_bindings"],
+        [...company, "company_unit_members", ...bindings, "system_iam_roles"],
+      ).match(/(?<=CREATE VIEW )\w+/g),
+    ).toEqual(views)
   })
 
   test("最終の形に無い名前とviewの名前は受け付けない", () => {

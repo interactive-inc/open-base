@@ -148,7 +148,7 @@ export class SystemPasswordResetAdapter {
       sql`WITH actor_permissions AS (
          SELECT DISTINCT permission.permission_key AS key
          FROM system_accounts account
-         INNER JOIN system_role_bindings binding ON binding.account_id = account.id
+         INNER JOIN system_account_role_bindings binding ON binding.account_id = account.id
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
          WHERE account.id = ${actorAccountId}
            AND account.status = 'active'
@@ -156,7 +156,7 @@ export class SystemPasswordResetAdapter {
            AND binding.revoked_at IS NULL
        ), target_permissions AS (
          SELECT DISTINCT permission.permission_key AS key
-         FROM system_role_bindings binding
+         FROM system_account_role_bindings binding
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
          WHERE binding.account_id = ${targetAccountId} AND binding.revoked_at IS NULL
        )
