@@ -3,7 +3,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { readWorkRecipient } from "@/api/http/work/read-work-recipient"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { createSystemWorkTestFixture } from "@tests/system/create-system-work-test-fixture.test-support"
 import { ApproveSystemWorkResult } from "@open-base/core/work/task/application/approve-system-work-result"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
@@ -525,6 +525,15 @@ test("全ての本文が上限の長さの依頼と成果も、監査と一緒�
     result: { summary: long, evidence: [] },
   })
   expect(await submitted.repository.append(submitted.next, accepted.next)).toBeUndefined()
+})
+
+test("一行に入らない大きさの版は、大きさを理由に断る", async () => {
+  const f = await fixture()
+  const accepted = await f.transition(f.entity, "accept")
+  const refusal = new Error("D1_ERROR: string or blob too big: SQLITE_TOOBIG")
+  vi.spyOn(f.db, "batch").mockRejectedValueOnce(refusal)
+  expect(httpStatus(await accepted.repository.append(accepted.next, f.entity))).toBe(413)
+  expect(await accepted.repository.append(accepted.next, f.entity)).toBeUndefined()
 })
 
 test("domainを迂回する直接SQLでも不正な遷移、主体の差替え、欠落した状態を拒否する", async () => {

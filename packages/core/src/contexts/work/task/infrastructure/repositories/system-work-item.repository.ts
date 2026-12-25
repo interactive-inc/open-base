@@ -552,7 +552,7 @@ export class SystemWorkItemRepository {
     for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
       visited.add(error)
 
-      if (error instanceof PayloadTooLargeError) {
+      if (error instanceof PayloadTooLargeError || /SQLITE_TOOBIG/.test(error.message)) {
         return new SystemWorkItemError("too_large", cause)
       }
 
