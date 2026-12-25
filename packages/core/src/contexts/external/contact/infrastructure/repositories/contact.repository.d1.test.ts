@@ -30,7 +30,14 @@ test("メールアドレスと番号の完全一致は、大文字と小文字�
 
   expect(await idsOf("first-last@EXAMPLE.com")).toEqual([mail.id])
   expect(await idsOf("last@example.com")).toEqual([])
-  for (const value of ["0300001111", "03-0000-1111", "０３ー００００ー１１１１", "03/0000/1111"]) {
+  for (const value of [
+    "0300001111",
+    "03-0000-1111",
+    "０３ー００００ー１１１１",
+    "03/0000/1111",
+    "03\u20130000\u20131111",
+    "\u202a03-0000-1111\u202c",
+  ]) {
     expect(new Set(await idsOf(value))).toEqual(new Set([phone.id, fax.id]))
   }
   expect(await idsOf("0000-1111")).toEqual([])

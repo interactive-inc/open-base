@@ -64,7 +64,10 @@ const storage = { table: contacts, target: "contact" }
 type ContactQuery = CatalogQuery &
   Readonly<{ owner?: z.infer<typeof rowSchema>["owner"]; value?: string }>
 
-/** 番号の書き方で違う記号。番号を比べるときに除く。索引 `contact_value` の式と同じ並びにする。 */
+/**
+ * 番号の書き方で違う記号。番号を比べるときに除く。長音は保存しても残り、`‐` と `−` は書き方をそろえずに保存した前の版に
+ * 残るので、一緒に除く。索引 `contact_value` の式と同じ並びにする。
+ */
 const NUMBER_SYMBOLS = [" ", "-", "(", ")", "+", ".", "/", "ー", "‐", "−"]
 
 export class ContactRepository {
@@ -148,7 +151,7 @@ export class ContactRepository {
    */
   private reaching(value: string): SQL {
     const saved = sql`coalesce(lower(json_extract(current.snapshot_json, '$.channel.address')), ${this.withoutSymbols(sql`json_extract(current.snapshot_json, '$.channel.number')`)})`
-    const wanted = value.normalize("NFKC")
+    const wanted = ContactChangeValue.plainNumber(value)
 
     return sql`${saved} IN (lower(${wanted}), ${this.withoutSymbols(sql`${wanted}`)})`
   }

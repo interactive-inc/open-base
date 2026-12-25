@@ -4,8 +4,8 @@ import { ContactChangeValue } from "@open-base/core/external/contact/domain/valu
 const id = z.uuid().lowercase()
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 
-/** 電話かFAXの番号。全角の数字と記号は半角にそろえる。 */
-const number = z.string().normalize("NFKC").trim().min(1).max(50)
+/** 電話かFAXの番号。書き方をそろえてから、長さを確かめる。 */
+const number = z.string().overwrite(ContactChangeValue.plainNumber).min(1).max(50)
 
 /** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
 const marketingEvent = z.strictObject({

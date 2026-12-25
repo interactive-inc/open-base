@@ -48,11 +48,12 @@ type Props = Readonly<{
 const id = z.uuid().lowercase()
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
 
-/**
- * 電話かFAXの番号。全角の数字と記号は半角にそろえ、書き方が違っても同じ番号として引けるようにする。内線の番号までは
- * 入る50文字に限り、番号の欄に文章を入れる誤りを断る。
- */
-const number = z.string().normalize("NFKC").trim().min(1).max(50)
+/** 電話かFAXの番号。内線の番号までは入る50文字に限り、番号の欄に文章を入れる誤りを断る。 */
+const number = z
+  .string()
+  .overwrite((value) => ContactChangeValue.plainNumber(value))
+  .min(1)
+  .max(50)
 
 /** 宣伝のメールの同意か拒否を最後に受けた日と、その根拠。 */
 const marketingEvent = z.strictObject({
@@ -152,6 +153,18 @@ export class ContactChangeValue {
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: ContactChangeValue) {
     return sameJson(this, other)
+  }
+
+  /**
+   * 番号の書き方をそろえ、書き方が違っても同じ番号として引けるようにする。全角の数字と記号を半角に、ハイフンの代わりに
+   * 使われるダッシュ、マイナス、罫線をハイフンにし、画面から写したときに紛れる見えない文字を除く。
+   */
+  static plainNumber(this: void, number: string) {
+    return number
+      .normalize("NFKC")
+      .replace(/[\u2010-\u2015\u2212\u2500]/gu, "-")
+      .replace(/\p{Cf}/gu, "")
+      .trim()
   }
 
   /**

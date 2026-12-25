@@ -49,7 +49,7 @@ test("有効期間は開始を終了より前に置き、宣伝のメールの�
   ).toBe(false)
 })
 
-test("FAXは電話と別の手段で持ち、番号の全角の数字と記号を半角にそろえる", () => {
+test("FAXは電話と別の手段で持ち、番号の書き方をそろえる", () => {
   const channelOf = (type: "phone" | "fax", number: string) =>
     new ContactChangeValue(contactOf({ channel: { type, number } })).channel
 
@@ -61,6 +61,18 @@ test("FAXは電話と別の手段で持ち、番号の全角の数字と記号�
     type: "phone",
     number: "(03)0000-0000 内線12",
   })
+  for (const line of ["\u2011", "\u2013", "\u2014", "\u2015", "\u2212", "\u2500"]) {
+    expect(channelOf("phone", `03${line}0000${line}0000`)).toEqual({
+      type: "phone",
+      number: "03-0000-0000",
+    })
+  }
+  // 連絡先のアプリなどから写すと、見えない文字が前後に付く。
+  expect(channelOf("phone", "\u202a03-0000-0000\u202c")).toEqual({
+    type: "phone",
+    number: "03-0000-0000",
+  })
+  expect(valid(contactOf({ channel: { type: "phone", number: "\u202a\u202c" } }))).toBe(false)
   expect(valid(contactOf({ channel: { type: "fax", number: "0".repeat(51) } }))).toBe(false)
 })
 
