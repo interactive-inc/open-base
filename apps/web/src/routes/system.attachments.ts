@@ -25,7 +25,7 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
     throw new SystemAttachmentFileRequiredError()
   }
 
-  const access = await requireAttachmentOwnerAccess(context)
+  const access = requireAttachmentOwnerAccess(context)
   const attachments = new AttachmentRepository(access)
   const storeAttachment = new StoreAttachment(access, {
     attachments,

@@ -98,6 +98,18 @@ export class AuthorizeSystemRead {
     }
   }
 
+  /**
+   * 発行元とSession familyが今も有効なことだけを、書き込みと同じバッチで確かめる文を作る。権限を使わず、自分の記録だけを
+   * 扱う操作に使う。同じ資格の並行した利用や、関係の無い権限の変更では断らない。
+   */
+  prepareActive(props: Props): D1PreparedStatement {
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN EXISTS (${AuthorizeSystemRead.authorizationSql(props.authentication, props.at.getTime())})
+        THEN 1 ELSE json_extract('{}','system_read_authorization_changed') END`,
+    )
+  }
+
   private static authorizationSql(authentication: SystemReadAuthentication, now: number): SQL {
     return sql`WITH evaluation AS (
   SELECT max(${now}, CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at

@@ -12,7 +12,7 @@ import { systemFactory } from "@/api/http/system/system-factory"
  */
 // @authorization owner - アップロード本人の未紐づけ添付に限定する
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
-  const access = await requireAttachmentOwnerAccess(context)
+  const access = requireAttachmentOwnerAccess(context)
   const read = await new ReadUnlinkedAttachment(access).execute({
     attachmentId: context.req.param("attachmentId") ?? "",
     storage: context,

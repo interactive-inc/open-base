@@ -761,6 +761,53 @@ describe("GET /attachments/:attachmentId", () => {
   })
 })
 
+test.each([
+  [
+    "同じ資格がもう一度使われて",
+    "UPDATE system_machine_credentials SET last_used_at = last_used_at + 1, updated_at = updated_at + 1",
+  ],
+  [
+    "関係の無い権限が付いて",
+    `INSERT INTO system_role_bindings (id, account_id, role_id, created_at)
+     SELECT id, '4f810255-55d5-43c8-b43f-2df5e7bf5a3c', id, 0 FROM system_iam_roles
+     WHERE id NOT IN (SELECT role_id FROM system_role_bindings) ORDER BY id LIMIT 1`,
+  ],
+  [
+    "主体の名前が変わって",
+    "UPDATE system_principals SET name = 'Renamed', revision = revision + 1, updated_at = updated_at + 1",
+  ],
+])("本体を読み書きする間に%sも、自分の添付を預けて取り出せる", async (_change, statement) => {
+  const fixture = await createFixture("agent")
+  const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+  const headers = { authorization: `Bearer ${token}` }
+  const changed: Array<number> = []
+  const change = async () => {
+    const result = await fixture.db.prepare(statement).run()
+    changed.push(result.meta.changes)
+  }
+  const putObject = fixture.bucket.put.bind(fixture.bucket)
+  fixture.bucket.put = async (...input) => {
+    const object = await putObject(...input)
+    await change()
+    return object
+  }
+  fixture.afterObjectRead(change)
+
+  const created = await fixture.request("/attachments", {
+    method: "POST",
+    headers,
+    body: receiptForm(),
+  })
+  expect(created.status).toBe(201)
+  const body = await createdBody(created)
+  const response = await fixture.request(`/attachments/${body.id}`, { headers })
+
+  expect(response.status).toBe(200)
+  expect(await response.text()).toContain("領収書")
+  expect(await fixture.auditActions(body.id)).toEqual(["attachment.read"])
+  expect(changed).toEqual([1, 1])
+})
+
 for (const change of ["none", "revoked", "expired"] as const) {
   test(`外部tokenの添付取得は認証の変化を開示直前に検査する: ${change}`, async () => {
     const fixture = await createFixture(null, true, change === "expired" ? 2 : 300)
