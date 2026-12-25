@@ -4,6 +4,7 @@
 
 ## 未リリース
 
+- チームと同じ識別子の部署を台帳に書く変更を、422の `unit_id_in_use` で断る。これまでは、チームの名前と置き場所が部署の値に書き換わっていた。
 - 互換性のない変更。問い合わせの版が、そこから生まれたリード（`lead_id`）と商談（`opportunity_id`）を指せるようにした。新しい版を配備する前に、名前が `inquiry_lead_and_opportunity` で終わるmigrationを当てる。行は変わらない。
   - 省いた版は前の版のものを引き継ぎ、`null` で外す。書いた版でだけ、それぞれの機能と参照の権限（`lead_reference_forbidden`、`opportunity_reference_forbidden`）と、記録があること（`lead_not_found`、`opportunity_not_found`）を確かめる。
   - 問い合わせの一覧を `lead_id` と `opportunity_id` で絞れる。これまでの版の応答には、この二つの項目が現れない。無いものは `null` と同じに読む。
@@ -223,7 +224,7 @@
   - 段階を閉じる条件、次の段階を開く条件、状態の移り方を `WorkflowCaseEntity` の一か所にした。
   - 実行の許可を、出す時と使う時に分けて書ける。承認と同時に一人へ許可を出し、後で本人が期限までに一度だけ使う手続きを作れる。
 - 互換性のない変更。Core の判断の委任を、`CreateDelegation`、`RevokeDelegation`、`ListDelegations` に分け、`SystemD1ProcedureDelegationAdapter` を無くした。`CreateDelegation` に、手続きと一緒に案件の対象と版（`subject`）を渡せる。
-  - 任せる人か任される人のアカウントが保存する直前に停止されると、409の `delegation account is not active` で断る。期間の重なりは、これまでどおり409の `delegation period overlaps` になる。
+  - 任せる側か任される側のアカウントが今有効な人でなければ、409の `delegation account is not an active human` で断る。AIと機械に任せた委任は、これまで作れても判断には使えなかったので、作るときに断るようにした。期間の重なりは、これまでどおり409の `delegation period overlaps` になる。
   - 委任を読み書きできないとき、`/api/company/approval-delegations` は500でなく503の `delegation_unavailable` を返す。取り消す委任が無いときの404と、期間が重なるときの409は、本文に符号の `delegation_not_found`、`delegation_overlap` も返す。
 - 互換性のない変更。Core の `BuildProcedurePublication` は、D1の文でなく Drizzle の組み立てを返す。D1の `batch` に並べる利用側は `toD1Statement` で変える。`SystemProcedureRepository` の `publish` は手続きの版だけを受け取り、`withGuards` は無くした。APIの動きは変わらない。
 - 申請の要約値（`digest`）を、本文に加えて、系列、版、手続きの版、出した人にも結びつけた。本文が同じでも、出し直した申請は違う値になる。前に出した申請の値は変わらず、そのまま判断できる。

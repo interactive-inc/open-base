@@ -322,3 +322,28 @@ test("部署は組織を管理する人だけが非公開にでき、下のチ�
   })
   expect((await mine(`units/${salesId}`)).body.archived_at).toEqual(expect.any(String))
 })
+
+test("チームと同じ識別子の部署は、どの入口からも作れず、チームはそのまま残る", async () => {
+  const { api, owner, as } = await open()
+  const mine = as(owner)
+  await publishCompanyRoot(api.db, {
+    actorAccountId: owner.accountId,
+    recordedAt: api.fixture.at.getTime(),
+  })
+  const company = (await mine("units")).body.data.find((unit) => unit.kind === "COMPANY")
+  const { id } = (await mine("units", team)).body
+  const before = await mine(`units/${id}`)
+
+  await expect(
+    api.fixture.write([
+      record("organization-unit", "unit:sales", {
+        organizationUnitId: id,
+        code: "SALES",
+        officialName: "Sales",
+        kind: "DEPARTMENT",
+        parentOrganizationUnitId: company?.id ?? null,
+      }),
+    ]),
+  ).rejects.toMatchObject({ cause: { kind: "invalid", error: { code: "unit_id_in_use" } } })
+  expect(await mine(`units/${id}`)).toEqual(before)
+})

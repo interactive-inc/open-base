@@ -14,9 +14,10 @@ import { execSql } from "@tests/system/exec-sql.test-support"
 import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
 
-const [creator, delegator, delegate, other] = [1, 2, 3, 4].map(
+const [creator, delegator, delegate, other, agent] = [1, 2, 3, 4, 5].map(
   (index) => new AccountIdValue({ value: testAccountId(index) }).value,
 ) as [
+  AccountIdValue["value"],
   AccountIdValue["value"],
   AccountIdValue["value"],
   AccountIdValue["value"],
@@ -29,13 +30,13 @@ const subject = { context: "records", kind: "entry", id: "entry-1", version: "1"
 
 async function createFixture() {
   const database = await createLocalD1Database()
-  const accounts = [creator, delegator, delegate, other]
+  const accounts = [creator, delegator, delegate, other, agent]
   await execSql(
     database,
     `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
        VALUES ${accounts.map((id) => `('${id}', 'active', 0, 1, 1)`).join(",")};
      INSERT INTO system_principals (id, account_id, kind, name, revision, created_at, updated_at)
-       VALUES ${accounts.map((id) => `('${testDerivedId("principal", id)}', '${id}', 'human', 'Example', 1, 1, 1)`).join(",")};
+       VALUES ${accounts.map((id) => `('${testDerivedId("principal", id)}', '${id}', '${id === agent ? "agent" : "human"}', 'Example', 1, 1, 1)`).join(",")};
      INSERT INTO system_procedure_definitions (key, current_revision, status, created_at, updated_at)
        VALUES ${[change, transfer].map((key) => `('${key}', 1, 'active', 1, 1)`).join(",")};
      INSERT INTO system_procedure_numbers (procedure_key) VALUES ('change'), ('transfer');
@@ -127,7 +128,7 @@ test("期間も範囲も重なる委任だけを断る", async () => {
   }
 })
 
-test("取り消した期間には新しい委任を作れ、有効でない人を含む委任は作れない", async () => {
+test("取り消した期間には新しい委任を作れ、有効でない人かAIを含む委任は作れない", async () => {
   const f = await createFixture()
   await f.create()
   await f.revoke(1)
@@ -136,10 +137,12 @@ test("取り消した期間には新しい委任を作れ、有効でない人�
     f.database,
     `UPDATE system_accounts SET status = 'suspended', token_version = 1 WHERE id = '${other}'`,
   )
-  for (const inactive of [{ delegatorAccountId: other }, { delegateAccountId: other }]) {
-    expect(
-      await f.create({ ...inactive, startsAt: new Date(300), endsAt: new Date(400) }),
-    ).toMatchObject({ code: "delegation_account_unavailable" })
+  for (const accountId of [other, agent]) {
+    for (const refused of [{ delegatorAccountId: accountId }, { delegateAccountId: accountId }]) {
+      expect(
+        await f.create({ ...refused, startsAt: new Date(300), endsAt: new Date(400) }),
+      ).toMatchObject({ code: "delegation_account_unavailable" })
+    }
   }
   expect(await f.create({ delegateAccountId: delegator })).toMatchObject({
     reason: "invalid_shape",

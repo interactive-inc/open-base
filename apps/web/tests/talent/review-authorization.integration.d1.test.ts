@@ -125,9 +125,9 @@ async function delegatedFixture() {
     delegatorAccountId: fixture.people[1]!.accountId,
     delegateAccountId: fixture.people[3]!.accountId,
     procedureKey: null,
-    startsAt: new Date(fixture.at.getTime() - 1000),
+    startsAt: fixture.at,
     endsAt: new Date(fixture.at.getTime() + 600000),
-    createdAt: new Date(fixture.at.getTime() - 2000),
+    createdAt: fixture.at,
   })
   if (delegation instanceof Error) {
     throw delegation

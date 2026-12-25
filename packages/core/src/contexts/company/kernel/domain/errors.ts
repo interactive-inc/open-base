@@ -12,6 +12,8 @@ type CompanyResourceValidationCode =
   | "external_account_in_use"
   /** Account か従業員が、既に別の相手と結び付いている。 */
   | "account_link_in_use"
+  /** 部署の識別子を、台帳に載らないチームが使っている。 */
+  | "unit_id_in_use"
   /** 記録の持ち主を変えようとした。 */
   | "owner_changed"
   /** 参照先が無いか、記録の期間の途中で終わる。 */

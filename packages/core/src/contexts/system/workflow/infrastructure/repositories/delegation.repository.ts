@@ -15,7 +15,7 @@ import { and, asc, eq, gt, isNull, lt, notExists, or, sql, type SQL } from "driz
 /** 判断の委任を、番号と範囲と一緒に読み書きする。 */
 export class DelegationRepository {
   private static readonly refusals = {
-    delegation_account_unavailable: "delegation account is not active",
+    delegation_account_unavailable: "delegation account is not an active human",
     delegation_overlap: "delegation period overlaps",
     delegation_changed: "delegation was already changed",
   }
@@ -45,8 +45,8 @@ export class DelegationRepository {
   /**
    * 新しい委任を足すか、読んだ委任の取り消しを残し、番号の付いた委任を返す。
    *
-   * 任せる人と任される人のどちらかが今は有効でなければ `delegation_account_unavailable`、同じ人の、範囲も期間も重なる委任が
-   * あれば `delegation_overlap`、先に取り消されていれば `delegation_changed` で断る。
+   * 判断するのは人だけなので、任せる側と任される側のどちらかが今は有効な人でなければ `delegation_account_unavailable`、
+   * 同じ人の、範囲も期間も重なる委任があれば `delegation_overlap`、先に取り消されていれば `delegation_changed` で断る。
    */
   async save(
     delegation: DelegationEntity,
@@ -81,6 +81,7 @@ export class DelegationRepository {
 
     const active = new ActiveAccountIdsSql().execute({
       accountIds: [delegation.delegatorAccountId, delegation.delegateAccountId],
+      humanAt: delegation.createdAt,
     })
 
     // どちらかが範囲を限らないか、同じ範囲を指していれば、一つの判断に二つの委任が当たる。

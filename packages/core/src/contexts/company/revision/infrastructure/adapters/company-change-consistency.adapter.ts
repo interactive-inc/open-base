@@ -1,6 +1,6 @@
 import {
   CompanyConflictError,
-  type CompanyResourceValidationError,
+  CompanyResourceValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyChangeConsistencyValue } from "@open-base/core/company/revision/domain/values/company-change-consistency.value"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -117,6 +117,10 @@ export class CompanyChangeConsistencyAdapter {
         return new CompanyConflictError("会社の記録が更新されています", "company_revision_conflict")
       }
 
+      if (await this.usesTeamId(props.change)) {
+        return new CompanyResourceValidationError("unit_id_in_use")
+      }
+
       const touched = await read([
         sql`(resource_type, resource_id) IN (
           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
@@ -137,6 +141,25 @@ export class CompanyChangeConsistencyAdapter {
     } catch (cause) {
       return new Error("Company ledger consistency is unavailable", { cause })
     }
+  }
+
+  /** 書く部署の識別子を、チームが使っているか。今日の部署の表はチームも並べて持つので、書くとチームの行が部署に変わる。 */
+  private async usesTeamId(change: CompanyChangeValue): Promise<boolean> {
+    const unitIds = change.resources
+      .filter((resource) => resource.type === "organization-unit")
+      .map((resource) => resource.readText("organizationUnitId"))
+
+    if (unitIds.length === 0) {
+      return false
+    }
+
+    const team = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT id FROM company_units WHERE membership = 'chosen'
+        AND id IN (SELECT value FROM json_each(${JSON.stringify(unitIds)})) LIMIT 1`,
+    ).first()
+
+    return team !== null
   }
 
   /** 一つの属性の値で記録を選び、選んだ記録は全ての版を読む。値を変えた後の版を落とすと、期間が閉じない。 */

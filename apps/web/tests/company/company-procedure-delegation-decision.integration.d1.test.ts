@@ -16,7 +16,9 @@ import { SystemProposals } from "@open-base/core/system/workflow/interface/queri
 import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 async function fixture(firstStartsLater = true, singleDelegation = false) {
-  const c = await createGovernanceTaskTestContext()
+  const setup = await createGovernanceTaskTestContext()
+  // 委任は、アカウントができた後に作る。申請と判断はその2秒後にする。
+  const c = { ...setup, at: new Date(setup.at.getTime() + 2000) }
   const first = c.people[1]
   const second = c.people[2]
   if (first === undefined || second === undefined) {
@@ -49,7 +51,7 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
       procedureKey: null,
       startsAt: new Date(c.at.getTime() - offset),
       endsAt: new Date(c.at.getTime() + 600_000),
-      createdAt: new Date(c.at.getTime() - 2000),
+      createdAt: setup.at,
     })
     if (result instanceof Error) {
       throw result
