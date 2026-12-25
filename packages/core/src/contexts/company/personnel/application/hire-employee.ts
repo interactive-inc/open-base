@@ -138,25 +138,6 @@ export class HireEmployee {
       return lifecycleRevision
     }
 
-    const prepared = await this.deps.completion.prepare({
-      session: props.session,
-      employeeId: null,
-      input: props.action,
-      sourceApplicationId: null,
-      idempotencyKey: props.idempotencyKey,
-      requestedByEmployeeId: props.session.employeeId,
-      expectedCompanyRevision: props.expectedCompanyRevision,
-      expectedEmployeeRevision: 0,
-      expectedOrganizationRevision: lifecycleRevision,
-      payloadFingerprint,
-    })
-
-    if (prepared instanceof CompanyOperationError) {
-      const completed = await this.findCompleted(props, method, payloadFingerprint)
-
-      return completed ?? this.toFailure("入社発令を準備できません", prepared)
-    }
-
     const passwordHash = method === "password" ? await this.hashPassword(props) : null
 
     if (passwordHash instanceof ApplicationError) {
@@ -179,14 +160,27 @@ export class HireEmployee {
       return account
     }
 
-    const companyStatements = await this.deps.persistence.prepare({
-      ...prepared.persistence,
-      prospectiveEmployee: {
-        ...prepared.persistence.prospectiveEmployee!,
-        email: props.email,
-        accountId: account.accountId,
-      },
+    const prepared = await this.deps.completion.prepare({
+      session: props.session,
+      employeeId: null,
+      account: { id: account.accountId, email: props.email },
+      input: props.action,
+      sourceApplicationId: null,
+      idempotencyKey: props.idempotencyKey,
+      requestedByEmployeeId: props.session.employeeId,
+      expectedCompanyRevision: props.expectedCompanyRevision,
+      expectedEmployeeRevision: 0,
+      expectedOrganizationRevision: lifecycleRevision,
+      payloadFingerprint,
     })
+
+    if (prepared instanceof CompanyOperationError) {
+      const completed = await this.findCompleted(props, method, payloadFingerprint)
+
+      return completed ?? this.toFailure("入社発令を準備できません", prepared)
+    }
+
+    const companyStatements = await this.deps.persistence.prepare(prepared)
 
     if (companyStatements instanceof CompanyOperationError) {
       return this.toFailure("入社発令を保存用に変換できません", companyStatements)

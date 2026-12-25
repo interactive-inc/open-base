@@ -4,8 +4,6 @@ import { ReadEmploymentMovements } from "@open-base/core/company/personnel/inter
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 
 const schema = `CREATE TABLE company_organizations (id TEXT PRIMARY KEY, revision INTEGER NOT NULL);
-CREATE TABLE company_employments (id TEXT PRIMARY KEY, employee_id TEXT);
-CREATE TABLE company_workforce_resource_bindings (resource_type TEXT, resource_id TEXT, organization_id TEXT);
 CREATE TABLE company_resource_revisions (organization_id TEXT, resource_type TEXT, resource_id TEXT,
 revision INTEGER, organization_revision INTEGER, state TEXT, effective_from TEXT, effective_to TEXT, attributes_json TEXT, corrects_revision INTEGER);
 INSERT INTO company_organizations VALUES ('01900060-0000-7000-8000-027c16aed276', 3), ('01900060-0000-7000-8000-12268fccf2cc', 1);`
@@ -125,24 +123,6 @@ test("壊れた保存内容や読取失敗をゼロ件に読み替えない", as
   expect(await readEmploymentMovements.execute(query)).toBeInstanceOf(Error)
 })
 
-test("既存契約の一部でも公開履歴へ未接続なら部分集計を返さない", async () => {
-  const database = await fixture()
-  const readEmploymentMovements = new ReadEmploymentMovements(createContext(database))
-  await database
-    .prepare(
-      "INSERT INTO company_employments VALUES ('employment:unconnected', '9e174baf-3240-4253-9cba-16bc3e431cca')",
-    )
-    .run()
-  await database
-    .prepare(
-      "INSERT INTO company_workforce_resource_bindings VALUES ('employment', 'employment:unconnected', '01900060-0000-7000-8000-027c16aed276')",
-    )
-    .run()
-  expect(await readEmploymentMovements.execute(query)).toEqual(
-    new Error("company employment history migration is incomplete"),
-  )
-})
-
 test("後の会社版で採用・再雇用を追加しても過去版の集計を再取得できる", async () => {
   const database = await createLocalD1Database({ schema })
   const readEmploymentMovements = new ReadEmploymentMovements(createContext(database))
@@ -155,14 +135,6 @@ test("後の会社版で採用・再雇用を追加しても過去版の集計�
     await database
       .prepare("UPDATE company_organizations SET revision = ? WHERE id = ?")
       .bind(organizationRevision, query.organizationId)
-      .run()
-    await database
-      .prepare("INSERT INTO company_employments VALUES (?, ?)")
-      .bind(id, employeeId)
-      .run()
-    await database
-      .prepare("INSERT INTO company_workforce_resource_bindings VALUES ('employment', ?, ?)")
-      .bind(id, query.organizationId)
       .run()
     await database
       .prepare(

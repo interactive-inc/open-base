@@ -83,19 +83,23 @@ export class GetCurrentCompanyProfile {
       throw new InternalError("failed to load employee profile revision", { cause: profile })
     }
 
+    if (profile === null) {
+      throw new NotFoundError("employee not found")
+    }
+
     return zAppAuthMe.parse({
       account_id: session.accountId,
       id: employee.id,
       code: employee.employeeCode,
-      name: profile?.person.readText("officialName") ?? employee.officialName,
+      name: profile.person.readText("officialName"),
       email: employee.email ?? "",
       role: session.roleKeys[0] ?? "authenticated",
       dept_name: employee.primaryAssignment?.organizationUnitName ?? null,
       position: employee.primaryAssignment?.positionTitle ?? null,
       permissions: [...session.permissions],
       role_keys: [...session.roleKeys],
-      phone: profile === null ? employee.phone : (profile.person.readNullableText("phone") ?? null),
-      profile: profile?.version ?? null,
+      phone: profile.person.readNullableText("phone") ?? null,
+      profile: profile.version,
     })
   }
 }

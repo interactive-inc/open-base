@@ -2,6 +2,8 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { CompanyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { z } from "zod"
@@ -14,7 +16,7 @@ type Query = Readonly<{
 }>
 const rowSchema = z.object({ account_id: z.string(), employee_id: z.string() })
 
-/** 終了と取消を旧対応で補わず、同じ営業日のAccount対応を一括して読む。 */
+/** 同じ営業日のAccount対応を、台帳からまとめて読む。 */
 export class ReadCompanyAccountEmployeeLinks {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -37,43 +39,21 @@ export class ReadCompanyAccountEmployeeLinks {
     }
 
     try {
-      const filters = [
-        sql`revision.state = 'active'`,
-        sql`(revision.effective_to IS NULL OR ${asOf} < revision.effective_to)`,
-        sql`json_extract(revision.attributes_json, '$.accountId') = link.account_id`,
-        sql`json_extract(revision.attributes_json, '$.employeeId') = link.employee_id`,
-      ]
-
-      for (const entry of [
-        [sql`link.account_id`, query.accountIds],
-        [sql`link.employee_id`, query.employeeIds],
-      ] satisfies ReadonlyArray<readonly [SQL, ReadonlyArray<string> | undefined]>) {
-        if (entry[1] === undefined) {
-          continue
-        }
-
-        filters.push(
-          sql`${entry[0]} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(entry[1])])}))`,
-        )
-      }
-
       const rows = await toD1Statement(
         this.c.env.DB,
-        sql`SELECT link.account_id, link.employee_id
-        FROM company_account_employee_resource_bindings link
-        JOIN company_resource_revisions revision
-          ON revision.organization_id = link.organization_id
-          AND revision.resource_type = 'account-employee-link'
-          AND revision.resource_id = link.resource_id
-          AND revision.revision = (
-            SELECT current_link.revision FROM company_resource_revisions current_link
-            WHERE current_link.organization_id = link.organization_id
-              AND current_link.resource_type = 'account-employee-link'
-              AND current_link.resource_id = link.resource_id
-              AND current_link.effective_from <= ${asOf}
-            ORDER BY current_link.effective_from DESC, current_link.revision DESC LIMIT 1)
-        WHERE ${sql.join(filters, sql` AND `)}
-        ORDER BY link.employee_id, link.account_id`,
+        sql`SELECT json_extract(link.attributes_json, '$.accountId') AS account_id,
+          json_extract(link.attributes_json, '$.employeeId') AS employee_id
+        FROM company_resource_revisions AS link
+        WHERE link.organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND link.resource_type = 'account-employee-link'
+          ${this.ownedBy("accountId", query.accountIds)} ${this.ownedBy("employeeId", query.employeeIds)}
+          AND link.state = 'active' AND (link.effective_to IS NULL OR ${asOf} < link.effective_to)
+          AND link.id = (
+            SELECT version.id FROM company_resource_revisions AS version
+            WHERE version.organization_id = link.organization_id AND version.resource_type = link.resource_type
+              AND version.resource_id = link.resource_id AND version.effective_from <= ${asOf}
+              AND ${sql.raw(new CompanyEffectiveResourceRevisionSql().execute({ alias: "version" }))}
+            ORDER BY version.effective_from DESC, version.revision DESC LIMIT 1)
+        ORDER BY employee_id, account_id`,
       ).all()
 
       if (!rows.success) {
@@ -102,5 +82,16 @@ export class ReadCompanyAccountEmployeeLinks {
     } catch (cause) {
       return new Error("failed to read Company Account links", { cause })
     }
+  }
+
+  /** 索引を使えるように、属性の名前は文に埋め込む。 */
+  private ownedBy(
+    attribute: keyof AccountEmployeeLink,
+    ids: ReadonlyArray<string> | undefined,
+  ): SQL {
+    return ids === undefined
+      ? sql``
+      : sql`AND json_extract(link.attributes_json, ${sql.raw(`'$.${attribute}'`)}) IN (
+            SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`
   }
 }

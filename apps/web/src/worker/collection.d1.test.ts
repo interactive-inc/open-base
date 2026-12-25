@@ -957,11 +957,11 @@ test("同姓同名の借り手を改名・兼務・異動後も従業員IDで区
   await rename(3, "Example")
   expect(await names()).toMatchObject({ records: [second("Example"), first] })
   const root = await DB.prepare(
-    "SELECT organization_unit_id FROM company_organization_unit_period_versions WHERE kind='COMPANY' LIMIT 1",
-  ).first<string>("organization_unit_id")
-  const employmentId = await DB.prepare("SELECT id FROM company_employments WHERE employee_id=?")
+    "SELECT id FROM company_units WHERE kind='COMPANY' LIMIT 1",
+  ).first<string>("id")
+  const employmentId = await DB.prepare("SELECT employment_id FROM company_employees WHERE id=?")
     .bind(observer.employeeId)
-    .first<string>("id")
+    .first<string>("employment_id")
   if (!root || !employmentId) {
     throw new Error("Missing employment")
   }
@@ -1013,13 +1013,13 @@ test("同姓同名の借り手を改名・兼務・異動後も従業員IDで区
   ])
   expect(await names()).toMatchObject({ records: [second("Example"), first] })
   const projected = await DB.prepare(
-    `SELECT assignment_type,organization_unit_id FROM company_organization_assignment_period_versions p WHERE employee_id=? AND is_void=0 AND NOT EXISTS(SELECT 1 FROM company_organization_assignment_period_versions n WHERE n.period_id=p.period_id AND n.revision>p.revision) ORDER BY assignment_type`,
+    `SELECT type,unit_id FROM company_assignments WHERE employee_id=? ORDER BY type`,
   )
     .bind(observer.employeeId)
     .all()
   expect(projected.results).toEqual([
-    { assignment_type: "CONCURRENT", organization_unit_id: b.attributes.organizationUnitId },
-    { assignment_type: "PRIMARY", organization_unit_id: c.attributes.organizationUnitId },
+    { type: "concurrent", unit_id: b.attributes.organizationUnitId },
+    { type: "primary", unit_id: c.attributes.organizationUnitId },
   ])
   const logged = await DB.prepare(
     "SELECT metadata_json FROM system_audit_events WHERE action='apps.search' ORDER BY occurred_at DESC LIMIT 1",

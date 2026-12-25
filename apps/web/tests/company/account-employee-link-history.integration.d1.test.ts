@@ -9,7 +9,7 @@ import { hc } from "hono/client"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { ReadAccountEmployeeLink } from "@open-base/core/company/profile/interface/queries/read-account-employee-link"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
-import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
+import { ReadWorkforceDay } from "@open-base/core/company/organization/interface/queries/read-workforce-day"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
@@ -98,8 +98,8 @@ async function fixture() {
       .prepare(`SELECT json_array(
     (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'),
     (SELECT count(*) FROM company_resource_revisions), (SELECT count(*) FROM company_resource_heads),
-    (SELECT count(*) FROM company_command_receipts), (SELECT count(*) FROM company_account_employee_links),
-    (SELECT count(*) FROM company_account_employee_resource_bindings)) AS snapshot`)
+    (SELECT count(*) FROM company_command_receipts),
+    (SELECT count(*) FROM company_employees WHERE account_id IS NOT NULL)) AS snapshot`)
       .first<string>("snapshot")
   const expectPresence = async (date: string, present: boolean) => {
     const asOf = CalendarDateValue.restore(date)
@@ -116,19 +116,12 @@ async function fixture() {
       throw directory
     }
     expect(directory.map((entry) => entry.employee.id)).toEqual(present ? [person.employeeId] : [])
-    const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot(asOf)
-    if (!snapshot.ok) {
-      throw snapshot.cause
+    const day = await new ReadWorkforceDay(f.context).execute({ asOf })
+    if (day instanceof Error) {
+      throw day
     }
-    expect(
-      snapshot.members.find((entry) => entry.employee.id === person.employeeId)?.accountLink,
-    ).toEqual(
-      present
-        ? {
-            ...person,
-            accountId: WorkforceIdValue.restore("system_account", person.accountId),
-          }
-        : null,
+    expect(day.accountLinks.filter((link) => String(link.accountId) === person.accountId)).toEqual(
+      present ? [person] : [],
     )
     const published = await new RevisionFixture({ database: f.database }).findMany({
       organizationId: CompanyOrganizationIdValue.DEFAULT,
@@ -157,17 +150,11 @@ async function fixture() {
 }
 
 describe("Account対応の公開履歴と会社の参照", () => {
-  test("公開対応の取消後に既存の不変な対応表から資格を復活させない", async () => {
+  test("対応を取り消したAccountに、従業員の資格を残さない", async () => {
     const f = await fixture()
     await f.expectPresence("2030-01-01", true)
     expect(Number((await f.post({ ...f.resource, revision: 2, state: "void" })).status)).toBe(201)
     await f.expectPresence("2030-01-01", false)
-    expect(
-      await f.database
-        .prepare("SELECT employee_id FROM company_account_employee_links WHERE account_id = ?1")
-        .bind(f.person.accountId)
-        .first<string>("employee_id"),
-    ).toBe(f.person.employeeId)
   })
   test("将来の終了と再開、終了日の訂正で同じ日付の公開API・名簿・資格が一致する", async () => {
     const f = await fixture()
@@ -243,49 +230,6 @@ describe("Account対応の公開履歴と会社の参照", () => {
       expect(await f.persisted()).toBe(before)
     }
     await f.expectPresence("2030-01-01", true)
-  })
-  test("公開履歴に無い古い対応があるAccountは、終わりのある期間でも別の従業員に付けられない", async () => {
-    const f = await fixture()
-    const accountId = "edc7ed60-7891-449f-a5fe-4f9e49b81a2a"
-    const linked = "7f1b3c56-6a0f-4a52-9d6e-3b1f0c7a9e01"
-    const other = "7f1b3c56-6a0f-4a52-9d6e-3b1f0c7a9e02"
-    await f.write(
-      [linked, other].flatMap((id) => [
-        {
-          ...f.resource,
-          type: "person" as const,
-          id: `person:${id}`,
-          attributes: { officialName: "Example Person" },
-        },
-        {
-          ...f.resource,
-          type: "employee" as const,
-          id,
-          attributes: { personId: `person:${id}`, employeeCode: null },
-        },
-      ]),
-    )
-    await execSql(
-      f.database,
-      `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
-        VALUES ('${accountId}', 'active', 0, 0, 0);
-      INSERT INTO company_account_employee_links (account_id, employee_id)
-        VALUES ('${accountId}', '${linked}');`,
-    )
-    const before = await f.persisted()
-    const next = {
-      ...f.resource,
-      id: "link:legacy",
-      effectiveTo: "2099-01-01",
-      attributes: { accountId, employeeId: other },
-    }
-    const response = await f.post(next)
-    expect([response.status, await response.json()]).toEqual([422, { code: "invalid_resource" }])
-    expect(await f.persisted()).toBe(before)
-    // 同じ従業員との対応なら、公開できる。
-    expect((await f.post({ ...next, attributes: { accountId, employeeId: linked } })).status).toBe(
-      201,
-    )
   })
   test("同時再送と異なるキーの競合で対応の改訂は一度だけ保存する", async () => {
     const f = await fixture()
@@ -376,7 +320,7 @@ describe("Account対応の公開履歴と会社の参照", () => {
     const revision = await f.revision()
     await execSql(
       f.database,
-      "CREATE TRIGGER reject_account_link BEFORE INSERT ON company_account_employee_resource_bindings BEGIN SELECT RAISE(ABORT, 'injected link failure'); END;",
+      "CREATE TRIGGER reject_account_link BEFORE INSERT ON company_resource_heads WHEN NEW.resource_type = 'account-employee-link' BEGIN SELECT RAISE(ABORT, 'injected link failure'); END;",
     )
     expect(Number((await f.post(next, "link:create", revision)).status)).toBe(503)
     expect(await f.persisted()).toBe(before)
@@ -391,17 +335,6 @@ describe("Account対応の公開履歴と会社の参照", () => {
         CalendarDateValue.restore("2030-01-01"),
       ),
     ).toMatchObject([{ employee: { id: "7e872dde-51a8-4551-a45f-35639886d177" } }])
-    for (const sql of [
-      "UPDATE company_account_employee_resource_bindings SET account_id = 'account:changed'",
-      "DELETE FROM company_account_employee_resource_bindings",
-    ]) {
-      expect(
-        await f.database
-          .prepare(sql)
-          .run()
-          .catch((cause: unknown) => cause),
-      ).toBeInstanceOf(Error)
-    }
   })
   test("変更と成功済み再送でもCompanyの操作資格とorganizationを再検査する", async () => {
     const f = await fixture()

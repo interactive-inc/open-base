@@ -24,7 +24,7 @@ import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operat
 import { BuildIdentityAttachment } from "@open-base/core/system/attachment/interface/operations/build-identity-attachment"
 import { AuthorizeIdentityAttachment } from "@open-base/core/system/attachment/interface/queries/authorize-identity-attachment"
 import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
-import { CompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/company-workforce-resource-projection"
+import { CompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/company-employment-resource-projection"
 import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
@@ -212,13 +212,13 @@ export class ExternalIdentityImportRepository {
             : { kind: "unavailable", cause: journal }
         }
 
-        const projection = await new CompanyWorkforceResourceProjection(this.c).prepare(
+        const employments = await new CompanyEmploymentResourceProjection(this.c).prepare(
           change,
           journal.fingerprint,
         )
 
-        if (projection instanceof Error) {
-          return { kind: "unavailable", cause: projection }
+        if (employments instanceof Error) {
+          return { kind: "unavailable", cause: employments }
         }
 
         const accounts = new CompanyAccountResourceProjection(this.c).prepare(change)
@@ -229,7 +229,7 @@ export class ExternalIdentityImportRepository {
 
         statements.push(
           ...journal.statements,
-          ...projection,
+          ...employments,
           ...accounts,
           ...prepared.flatMap((item) => item.after),
           ...authorization,
@@ -424,23 +424,12 @@ export class ExternalIdentityImportRepository {
       return { kind: "conflict", reason: "unbound_workforce" }
     }
 
-    const link = await toD1Statement(
-      this.c.env.DB,
-      sql`SELECT resource_id AS employee_id
-      FROM company_workforce_resource_bindings
-      WHERE resource_type = 'employee' AND employee_id = ${currentLink.employeeId} AND organization_id = ${organizationId}`,
-    ).first<{ employee_id: string }>()
-
-    if (link === null) {
-      return { kind: "conflict", reason: "unbound_workforce" }
-    }
-
     const repository = new ReadCompanyResources(this.c)
 
     const employees = await repository.findMany({
       organizationId,
       types: ["employee"],
-      ids: [link.employee_id],
+      ids: [currentLink.employeeId],
       effectiveOn: context.effectiveOn,
       organizationRevision: context.command.expectedRevision,
     })

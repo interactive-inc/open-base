@@ -4,10 +4,10 @@ import { describe, expect, vi, test } from "vitest"
 import { hc } from "hono/client"
 import { z } from "zod"
 import {
-  createUnpublishedEmployeeFixture,
-  type UnpublishedEmployeeRoutes,
-} from "@tests/company/unpublished-employee.test-support"
-import { CompanyOrganizationResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-organization-resource-journal.adapter"
+  createRegisteredEmployeeFixture,
+  type RegisteredEmployeeRoutes,
+} from "@tests/company/registered-employee.test-support"
+import { OrganizationUnitChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-unit-change.repository"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -41,13 +41,12 @@ const operationKey = (key: string) =>
     : CompanyIdValue.derive("test-operation", key)
 
 async function fixture() {
-  const base = await createUnpublishedEmployeeFixture()
-  await base.publish()
+  const base = await createRegisteredEmployeeFixture()
   const fetcher: typeof fetch = async (
     input: Parameters<typeof fetch>[0],
     init?: Parameters<typeof fetch>[1],
   ) => base.app.request(input, init, { ...base.environment, NOW: base.clock.now.toISOString() })
-  const client = hc<UnpublishedEmployeeRoutes>("http://localhost", { fetch: fetcher }).company
+  const client = hc<RegisteredEmployeeRoutes>("http://localhost", { fetch: fetcher }).company
   const connect = () =>
     publishCompanyRoot(base.database, {
       actorAccountId: base.actor.accountId,
@@ -94,20 +93,12 @@ async function fixture() {
       },
       json: { reason: "Confirmed organization change", resources },
     })
-  const legacy = async () =>
-    (
-      await base.database
-        .prepare(
-          "SELECT * FROM company_organization_unit_period_versions ORDER BY period_id, revision",
-        )
-        .all()
-    ).results
   const state = async () =>
     await base.database
       .prepare(`SELECT (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS companyRevision,
     (SELECT revision FROM company_organization_lifecycle_states WHERE id = 1) AS lifecycleRevision,
     (SELECT count(*) FROM company_command_receipts) AS receipts, (SELECT count(*) FROM company_resource_revisions) AS resources,
-    (SELECT count(*) FROM company_organization_change_operations) AS operations, (SELECT count(*) FROM company_organization_resource_bindings) AS bindings`)
+    (SELECT count(*) FROM company_organization_change_receipts) AS operations`)
       .first()
   return {
     ...base,
@@ -118,31 +109,11 @@ async function fixture() {
     observe,
     snapshot,
     change,
-    legacy,
     state,
   }
 }
 
-describe("organization resources and the company period records", () => {
-  test("最上位の組織が公開履歴に無いあいだは、組織を新設せずに断る", async () => {
-    const f = await fixture()
-    const before = await f.state()
-    const refused = await f.create("UNCONNECTED")
-    expect(Number(refused.status)).toBe(422)
-    expect(await refused.json()).toMatchObject({ code: "unconnected_organization_unit" })
-    expect(await f.state()).toEqual(before)
-    await f.connect()
-    expect(Number((await f.create("UNCONNECTED")).status)).toBe(201)
-  })
-
-  test("公開履歴との対応は削除できない", async () => {
-    const f = await fixture()
-    await f.connect()
-    await expect(
-      f.database.prepare("DELETE FROM company_organization_resource_bindings").run(),
-    ).rejects.toThrow("immutable")
-  })
-
+describe("organization resources and the organization unit API", () => {
   test("保存先の形でない操作IDは、組織を保存せず入力の誤りとして断る", async () => {
     const f = await fixture()
     await f.connect()
@@ -187,44 +158,6 @@ describe("organization resources and the company period records", () => {
     ).toBe(200)
     expect(Number((await f.create("SHARED")).status)).toBe(200)
     expect(await f.state()).toEqual(before)
-  })
-
-  test("接続台帳の照会失敗を未接続と扱わず、新設を全体拒否して再試行できる", async () => {
-    const f = await fixture()
-    await f.connect()
-    const before = await f.state()
-    const history = await f.legacy()
-    const prepare = f.database.prepare.bind(f.database)
-    const interception = vi.spyOn(f.database, "prepare").mockImplementation((sql) => {
-      const statement = prepare(sql)
-      if (
-        sql.startsWith('SELECT organization_unit_id FROM "company_organization_resource_bindings"')
-      ) {
-        const bind = statement.bind.bind(statement)
-        vi.spyOn(statement, "bind").mockImplementation((...values) => {
-          const bound = bind(...values)
-          const all = bound.all.bind(bound)
-          vi.spyOn(bound, "all").mockImplementation(async () =>
-            Object.defineProperty({ ...(await all()), results: [] }, "success", { value: false }),
-          )
-          return bound
-        })
-      }
-      return statement
-    })
-    try {
-      expect(Number((await f.create("RETRY_BINDING_READ")).status)).toBe(503)
-    } finally {
-      interception.mockRestore()
-    }
-    expect(await f.state()).toEqual(before)
-    expect(await f.legacy()).toEqual(history)
-    expect(Number((await f.create("RETRY_BINDING_READ")).status)).toBe(201)
-    expect(
-      (await f.snapshot()).resources.find(
-        (resource) => resource.attributes.code === "RETRY_BINDING_READ",
-      ),
-    ).toMatchObject({ revision: 1 })
   })
 
   test("公開APIで新設した組織を既存一覧から参照できる", async () => {
@@ -400,35 +333,31 @@ describe("organization resources and the company period records", () => {
     if (resource === undefined) {
       throw new Error("resource missing")
     }
-    const journalAdapter = new CompanyOrganizationResourceJournalAdapter(
-      createContext({ env: f.environment }),
-    )
-    const original = journalAdapter.prepare.bind(journalAdapter)
+    const unitChanges = new OrganizationUnitChangeRepository(createContext({ env: f.environment }))
+    const readSnapshot = unitChanges.readSnapshot.bind(unitChanges)
     const interception = vi
-      .spyOn(CompanyOrganizationResourceJournalAdapter.prototype, "prepare")
-      .mockImplementationOnce(
-        async function (this: CompanyOrganizationResourceJournalAdapter, change) {
-          const statements = await original(change)
-          expect(
-            Number(
-              (
-                await f.change(
-                  [
-                    {
-                      ...resource,
-                      revision: 2,
-                      attributes: { ...resource.attributes, officialName: "Public winner" },
-                    },
-                  ],
-                  current.organizationRevision,
-                  "public-winner",
-                )
-              ).status,
-            ),
-          ).toBe(201)
-          return statements
-        },
-      )
+      .spyOn(OrganizationUnitChangeRepository.prototype, "readSnapshot")
+      .mockImplementationOnce(async () => {
+        const snapshot = await readSnapshot()
+        expect(
+          Number(
+            (
+              await f.change(
+                [
+                  {
+                    ...resource,
+                    revision: 2,
+                    attributes: { ...resource.attributes, officialName: "Public winner" },
+                  },
+                ],
+                current.organizationRevision,
+                "public-winner",
+              )
+            ).status,
+          ),
+        ).toBe(201)
+        return snapshot
+      })
     try {
       expect(
         Number((await f.rename("CONCURRENT", "Would overwrite winner", "legacy-loser")).status),
@@ -458,13 +387,13 @@ describe("organization resources and the company period records", () => {
     const before = await f.state()
     await execSql(
       f.database,
-      "CREATE TRIGGER fail_period BEFORE INSERT ON company_organization_unit_period_versions BEGIN SELECT RAISE(ABORT, 'storage unavailable'); END;",
+      "CREATE TRIGGER fail_state BEFORE UPDATE ON company_organization_lifecycle_states BEGIN SELECT RAISE(ABORT, 'storage unavailable'); END;",
     )
     expect(
       Number((await f.change([changed], current.organizationRevision, "public-retry")).status),
     ).toBe(503)
     expect(await f.state()).toEqual(before)
-    await execSql(f.database, "DROP TRIGGER fail_period")
+    await execSql(f.database, "DROP TRIGGER fail_state")
     expect(
       Number((await f.change([changed], current.organizationRevision, "public-retry")).status),
     ).toBe(201)

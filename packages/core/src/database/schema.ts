@@ -192,23 +192,9 @@ import { opportunityCatalogRevisions } from "@open-base/core/database/schema/com
 import { projectRecords, projectRevisions } from "@open-base/core/database/schema/work/project"
 import { planPhaseRevisions, planReportRevisions } from "@open-base/core/database/schema/work/plan"
 import { routineDefinitions, routineRuns } from "@open-base/core/database/schema/work/routine"
-import { employmentPeriodVersions } from "@open-base/core/database/schema/company/employment/employment-periods"
-import {
-  employments,
-  employmentAttributes,
-} from "@open-base/core/database/schema/company/employment/employment"
 import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
-  organizationChangeOperations,
-  organizationUnits,
-  organizationUnitPeriodVersions,
-  organizationAssignmentPeriodVersions,
-  organizationResponsibilityPeriodVersions,
-} from "@open-base/core/database/schema/company/organization/organization"
-import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
-import {
   personnelActions,
-  employeeStatusPeriodVersions,
   employeeLifecycleRevisions,
 } from "@open-base/core/database/schema/company/employment/employee-lifecycle"
 import {
@@ -216,7 +202,6 @@ import {
   lifecycleOutbox,
 } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { personnelAnnotations } from "@open-base/core/database/schema/company/personnel/personnel-annotation"
-import { accountEmployeeLinks } from "@open-base/core/database/schema/company/profile/account-employee-links"
 import {
   companyAccountProfiles,
   companyExternalIdentityImports,
@@ -246,9 +231,9 @@ import {
   companyUnits,
   employees,
 } from "@open-base/core/database/schema/company/revision/today"
-import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import {
   companyBootstrapReceipts,
+  companyOrganizationChangeReceipts,
   companyProfileChangeReceipts,
 } from "@open-base/core/database/schema/company/organization/receipts"
 import { tasks, taskRevisions, taskEvidence } from "@open-base/core/database/schema/work/task"
@@ -469,23 +454,12 @@ export const schema = {
   planReportRevisions,
   routineDefinitions,
   routineRuns,
-  employmentPeriodVersions,
-  employments,
-  employmentAttributes,
   organizationLifecycleState,
-  organizationChangeOperations,
-  organizationUnits,
-  organizationUnitPeriodVersions,
-  organizationAssignmentPeriodVersions,
-  organizationResponsibilityPeriodVersions,
-  companyOrganizationResourceBindings,
   personnelActions,
-  employeeStatusPeriodVersions,
   employeeLifecycleRevisions,
   personnelActionRequests,
   lifecycleOutbox,
   personnelAnnotations,
-  accountEmployeeLinks,
   companyAccountProfiles,
   companyExternalIdentityImports,
   companyExternalIdentitySources,
@@ -499,8 +473,8 @@ export const schema = {
   companyResourceHeads,
   companyResourceRevisions,
   companyCommandReceipts,
-  companyWorkforceResourceBindings,
   companyBootstrapReceipts,
+  companyOrganizationChangeReceipts,
   companyProfileChangeReceipts,
   employees,
   companyUnits,

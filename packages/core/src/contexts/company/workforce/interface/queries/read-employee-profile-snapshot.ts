@@ -1,6 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
@@ -69,11 +68,8 @@ export class ReadEmployeeProfileSnapshot {
         WHERE id = ${CompanyOrganizationIdValue.DEFAULT}${props.organizationRevision === undefined ? sql`` : sql` AND revision >= ${props.organizationRevision}`}
       ), employee AS (
         SELECT resource.* FROM company_resource_revisions AS resource
-        JOIN company_workforce_resource_bindings AS binding
-          ON binding.organization_id = resource.organization_id
-          AND binding.resource_id = resource.resource_id AND binding.resource_type = 'employee'
         CROSS JOIN snapshot
-        WHERE binding.employee_id = ${props.employeeId} AND resource.organization_id = ${CompanyOrganizationIdValue.DEFAULT}
+        WHERE resource.resource_id = ${props.employeeId} AND resource.organization_id = ${CompanyOrganizationIdValue.DEFAULT}
           AND resource.resource_type = 'employee' AND resource.organization_revision <= snapshot.revision
           AND resource.effective_from <= ${props.effectiveOn}
           AND ${effective}
@@ -99,13 +95,14 @@ export class ReadEmployeeProfileSnapshot {
 
       if (row === null) {
         if (props.organizationRevision === undefined) {
-          const binding = await toD1Statement(
+          const recorded = await toD1Statement(
             this.c.env.DB,
-            sql`SELECT 1 AS present FROM ${companyWorkforceResourceBindings} WHERE employee_id = ${props.employeeId} AND resource_type = 'employee'`,
+            sql`SELECT 1 AS present FROM company_resource_heads
+            WHERE organization_id = ${CompanyOrganizationIdValue.DEFAULT} AND resource_type = 'employee' AND resource_id = ${props.employeeId}`,
           ).first<unknown>()
 
-          if (binding !== null) {
-            return new Error("bound employee has no effective public profile")
+          if (recorded !== null) {
+            return new Error("employee has no effective public profile")
           }
         }
 

@@ -85,12 +85,12 @@ test("公開操作を呼べるのはドメインの外側で、永続化実装�
 })
 
 test("会社基盤内でも別の所有者のテーブルを直接変更できない", () => {
-  const owners = new Map([["company_employments", "company/employment"]])
+  const owners = new Map([["company_employees", "company/employment"]])
   for (const sql of [
-    "UPDATE company_employments SET status = ?",
-    "INSERT OR IGNORE INTO company_employments VALUES (?)",
-    "DELETE FROM company_employments",
-    "REPLACE INTO company_employments VALUES (?)",
+    "UPDATE company_employees SET status = ?",
+    "INSERT OR IGNORE INTO company_employees VALUES (?)",
+    "DELETE FROM company_employees",
+    "REPLACE INTO company_employees VALUES (?)",
   ]) {
     const source = "db.prepare(" + JSON.stringify(sql) + ")"
     expect(inspectTableReferences("example.ts", "company/personnel", source, owners)).toHaveLength(

@@ -11,15 +11,6 @@ export class HalfOpenPeriod {
     Object.freeze(this)
   }
 
-  /** 期間の並びに、重なる組が一つでもあるか判定する。 */
-  static haveOverlap(periods: ReadonlyArray<Props>): boolean {
-    return periods.some((left, index) => {
-      const period = new HalfOpenPeriod(left)
-
-      return periods.slice(index + 1).some((right) => period.overlaps(right))
-    })
-  }
-
   /** 日付が含まれるか判定する。 */
   containsDate(date: string): boolean {
     return this.startsOn <= date && (this.endsOn === null || date < this.endsOn)

@@ -1,12 +1,10 @@
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
 import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
-import type { PersonnelActionCompletionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-completion.adapter"
 import type { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
 type Deps = Readonly<{
-  completion: PersonnelActionCompletionAdapter
   persistence: PersonnelActionPersistenceAdapter
 }>
 
@@ -25,14 +23,6 @@ export class ApplyDirectPersonnelAction {
   }
 
   async execute(props: Props): Promise<PersonnelActionRecord | CompanyOperationError> {
-    const written = await this.deps.persistence.write(props.confirmed)
-
-    return written instanceof CompanyOperationError
-      ? this.deps.completion.explainRejection({
-          employeeId: props.confirmed.command.employeeId,
-          expectedEmployeeRevision: props.confirmed.command.expectedEmployeeRevision,
-          rejection: written,
-        })
-      : written
+    return this.deps.persistence.write(props.confirmed)
   }
 }

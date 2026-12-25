@@ -56,7 +56,7 @@ describe("Company Taskの判断時点の資格", () => {
     const accountId = new AccountIdValue({
       value: String(
         await database
-          .prepare("SELECT account_id FROM company_account_employee_links")
+          .prepare("SELECT account_id FROM company_employees")
           .first<string>("account_id"),
       ),
     }).value

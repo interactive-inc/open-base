@@ -8,13 +8,11 @@ import { PersonnelActionCompletionAdapter } from "@open-base/core/company/person
 
 /** 直接の発令を、間に承認を挟まない入口と同じ順に、確かめてから確定する。 */
 export function createDirectPersonnelAction(c: Context) {
-  const completion = new PersonnelActionCompletionAdapter(c)
   const prepare = new PrepareDirectPersonnelAction(c, {
     actions: new PersonnelActionAdapter(c),
-    completion,
+    completion: new PersonnelActionCompletionAdapter(c),
   })
   const apply = new ApplyDirectPersonnelAction(c, {
-    completion,
     persistence: new PersonnelActionPersistenceAdapter(c),
   })
   return {

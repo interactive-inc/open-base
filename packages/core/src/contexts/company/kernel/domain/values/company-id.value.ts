@@ -38,14 +38,6 @@ export class CompanyIdValue {
     return new CompanyIdValue({ kind, parts }).id
   }
 
-  /**
-   * 組織の変更操作の ID。trigger は ID を組み立て直せないため、操作は旧来の鍵（`org-resource:<fingerprint>` など）を
-   * operation_key に持ち、ID はその鍵から決まる UUID にする。
-   */
-  static ofOrganizationOperation(operationKey: string): string {
-    return CompanyIdValue.derive("organization-operation", operationKey)
-  }
-
   private static rotateRight(value: number, bits: number): number {
     return (value >>> bits) | (value << (32 - bits))
   }

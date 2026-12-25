@@ -13,8 +13,6 @@ type Props = Readonly<{
   expectedRevision: number
   correctsRevision: number
   startsOn: CalendarDate
-  commandId: string
-  recordedAt: number
 }>
 
 type EmploymentStartCorrectionPlan = Readonly<{
@@ -47,8 +45,6 @@ export class PlanEmploymentStartCorrection {
       history: history.resources,
       correctsRevision: props.correctsRevision,
       startsOn: props.startsOn,
-      commandId: props.commandId,
-      recordedAt: props.recordedAt,
     })
 
     if (employment instanceof Error) {

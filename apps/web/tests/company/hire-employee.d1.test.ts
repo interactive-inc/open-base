@@ -55,7 +55,6 @@ async function createRegisteredContext() {
        payload_fingerprint TEXT, recorded_by_account_id TEXT, operation_id TEXT);
      CREATE TABLE company_resource_revisions (organization_id TEXT, resource_type TEXT,
        resource_id TEXT, revision INTEGER, command_id TEXT, attributes_json TEXT);
-     CREATE TABLE company_account_employee_resource_bindings (employee_id TEXT, account_id TEXT);
      INSERT INTO system_iam_roles VALUES
        ('1f178fc9-9b4d-4247-8dc8-8f1344bf445d', 'company:member', 'managed', NULL, 'Member', NULL, 0, 0);
      INSERT INTO system_iam_role_permissions VALUES
@@ -72,8 +71,10 @@ async function createRegisteredContext() {
        ('${CompanyOrganizationIdValue.DEFAULT}', 'employee', 'employee-1', 1, 'initial-workforce:action-1',
         '{"personId":"person:employee-1","employeeCode":"E900"}'),
        ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:employee-1', 1, 'initial-workforce:action-1',
-        '{"officialName":"Example Person","email":"you@example.com","phone":null}');
-     INSERT INTO company_account_employee_resource_bindings VALUES ('employee-1', '${EMPLOYEE_ACCOUNT_ID}');`,
+        '{"officialName":"Example Person","email":"you@example.com","phone":null}'),
+       ('${CompanyOrganizationIdValue.DEFAULT}', 'account-employee-link', 'account-link:employee-1', 1,
+        'initial-workforce:action-1',
+        '{"accountId":"${EMPLOYEE_ACCOUNT_ID}","employeeId":"employee-1"}');`,
   )
   await database
     .prepare(
@@ -162,7 +163,7 @@ async function createRegistrationApi() {
     .bind(crypto.randomUUID(), api.person.accountId)
     .run()
   const department = await api.db
-    .prepare("SELECT code FROM company_organization_unit_period_versions WHERE kind = 'COMPANY'")
+    .prepare("SELECT code FROM company_units WHERE kind = 'COMPANY'")
     .first<string>("code")
   const revision = await api.db
     .prepare("SELECT revision FROM company_organizations WHERE id = ?1")

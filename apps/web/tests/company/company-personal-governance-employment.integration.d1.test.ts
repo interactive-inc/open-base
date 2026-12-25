@@ -168,27 +168,20 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     expect(await f.resolve("2030-09-01")).toBe(false)
     expect(await f.read("2030-06-30")).toHaveLength(1)
     expect(await f.read("2030-07-01")).toEqual([])
-    const history = await new ReadCompanyResources(
-      createContext(f.database),
-    ).findEmploymentDependentHistory(
-      CompanyOrganizationIdValue.DEFAULT,
-      await f.companyRevision(),
-      f.creator.employeeId,
-    )
-    if (history instanceof Error) {
-      throw history
-    }
-    const head = history
-      .filter((resource) => resource.type === type && resource.id === f.resource.id)
-      .toSorted((left, right) => right.revision - left.revision)[0]
-    if (head === undefined) {
+    const head = await f.database
+      .prepare(
+        "SELECT revision FROM company_resource_heads WHERE resource_type = ?1 AND resource_id = ?2",
+      )
+      .bind(type, f.resource.id)
+      .first<number>("revision")
+    if (head === null) {
       throw new Error("personal assignment missing")
     }
     expect(
       Number(
         (
           await f.write(
-            [{ ...f.resource, revision: head.revision + 1, effectiveFrom: "2030-09-01" }],
+            [{ ...f.resource, revision: head + 1, effectiveFrom: "2030-09-01" }],
             await f.companyRevision(),
             "personal:reappoint",
           )
@@ -295,20 +288,13 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     if (retired instanceof Error) {
       throw retired
     }
-    const history = await new ReadCompanyResources(
-      createContext(f.database),
-    ).findEmploymentDependentHistory(
-      CompanyOrganizationIdValue.DEFAULT,
-      await f.companyRevision(),
-      f.creator.employeeId,
-    )
-    if (history instanceof Error) {
-      throw history
-    }
-    const last = history
-      .filter((resource) => resource.type === type && resource.id === f.resource.id)
-      .toSorted((left, right) => right.revision - left.revision)[0]
-    if (last === undefined) {
+    const last = await f.database
+      .prepare(
+        "SELECT revision FROM company_resource_heads WHERE resource_type = ?1 AND resource_id = ?2",
+      )
+      .bind(type, f.resource.id)
+      .first<number>("revision")
+    if (last === null) {
       throw new Error("appointment missing")
     }
     expect(
@@ -318,7 +304,7 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
             [
               {
                 ...f.resource,
-                revision: last.revision + 1,
+                revision: last + 1,
                 state: "void",
                 effectiveFrom: "2030-06-15",
               },

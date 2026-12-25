@@ -1,6 +1,4 @@
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
-import { createContext } from "@open-base/core/lib/database/create-context"
-import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createCompanyAuthorityEmploymentTestContext } from "@tests/company/company-authority-employment.test-support"
@@ -304,21 +302,13 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       throw retired
     }
     const repository = new RevisionFixture({ database: f.database })
-    const history = await new ReadCompanyResources(
-      createContext(f.database),
-    ).findEmploymentDependentHistory(
-      CompanyOrganizationIdValue.DEFAULT,
-      await f.companyRevision(),
-      f.creator.employeeId,
-    )
-    if (history instanceof Error) {
-      throw history
-    }
-    const head = history
-      .filter((resource) => resource.id === f.appointment.id)
-      .toSorted((left, right) => left.revision - right.revision)
-      .at(-1)
-    if (head === undefined) {
+    const head = await f.database
+      .prepare(
+        "SELECT revision FROM company_resource_heads WHERE resource_type = ?1 AND resource_id = ?2",
+      )
+      .bind(type, f.appointment.id)
+      .first<number>("revision")
+    if (head === null) {
       throw new Error("appointment history missing")
     }
     const edit = CompanyChangeValue.create({
@@ -329,11 +319,11 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       recordedAt: f.at.getTime(),
       resources: [
         {
-          organizationId: head.organizationId,
-          type: head.type,
-          id: head.id,
-          attributes: head.attributes,
-          revision: head.revision + 1,
+          organizationId: f.appointment.organizationId,
+          type: f.appointment.type,
+          id: f.appointment.id,
+          attributes: f.appointment.attributes,
+          revision: head + 1,
           state: "void",
           effectiveFrom: CalendarDateValue.restore("2030-06-15"),
           effectiveTo: null,

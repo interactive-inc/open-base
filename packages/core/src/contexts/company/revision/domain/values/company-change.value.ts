@@ -1,5 +1,6 @@
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { EvidenceReference } from "@open-base/core/company/revision/domain/values/evidence-reference.value"
 import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
@@ -20,6 +21,14 @@ type Props = Omit<Draft, "resources"> &
 
 /** 一つのコマンドで会社台帳に足す版の組。どの会社版を前提にしたかを持つ。訂正に根拠を求めるかは入口が決める。 */
 export class CompanyChangeValue {
+  /** 変わると組織の版を進める種類。部署、所属、上長、責任。 */
+  private static readonly ORGANIZATION_TYPES: ReadonlyArray<ResourceRevisionValue["type"]> = [
+    "organization-unit",
+    "assignment",
+    "reporting-relation",
+    "responsibility-assignment",
+  ]
+
   readonly #organizationId: string
   readonly commandId: string
   readonly expectedRevision: number
@@ -56,6 +65,16 @@ export class CompanyChangeValue {
 
   static isValid(input: unknown): input is CompanyChangeValue {
     return typeof input === "object" && input !== null && #organizationId in input
+  }
+
+  /** 組織の版を進める変更か。版を持つのは既定の会社だけになる。 */
+  get affectsOrganization(): boolean {
+    return (
+      new CompanyOrganizationIdValue({ id: this.#organizationId }).isDefault &&
+      this.resources.some((resource) =>
+        CompanyChangeValue.ORGANIZATION_TYPES.includes(resource.type),
+      )
+    )
   }
 
   matches(

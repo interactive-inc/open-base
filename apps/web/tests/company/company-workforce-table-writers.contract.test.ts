@@ -9,52 +9,11 @@ const productionFiles = productionSources("company")
   )
   .sort()
 
-const WRITES_WORKFORCE_TABLE =
-  /(?:INSERT(?:\s+OR\s+[A-Z]+)?\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:company_(?:employees|employments|account_employee_links)\b|\$\{(?:employees|employments|accountEmployeeLinks)\})|\.(?:insert|update|delete)\(\s*(?:employees|employments|accountEmployeeLinks)\s*\)/u
+const WRITES_EMPLOYEE_TABLE =
+  /(?:INSERT(?:\s+OR\s+[A-Z]+)?\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:company_employees\b|\$\{employees\})|\.(?:insert|update|delete)\(\s*employees\s*\)/u
 
-/**
- * 従業員、雇用、Account との対応の表は、公開 resource から作る。
- *
- * 表を手で書く実装が増えると、同じ事実を公開履歴と表の二か所へ別々に書く状態へ戻る。表へ書く
- * 製品のコードを次の 4 つに固定し、増やすときはこの一覧と理由を一緒に変える。
- */
-const ALLOWED_WRITERS = [
-  // 公開した雇用を、雇用の表と期間へ投影する。
-  "packages/core/src/contexts/company/employment/interface/operations/company-employment-resource-projection.ts",
-  // 台帳から、今日の従業員の表を作り直す。
-  "packages/core/src/contexts/company/revision/infrastructure/adapters/company-today.adapter.ts",
-  // 訂正で元の発令を戻す段階に、子の期間を開き直せるよう雇用の終わりだけを動かす。
-  "packages/core/src/database/statements/company/employment/employment-changes.ts",
-  // 会社の初期構築の、Account と従業員の対応の挿入。
-  "packages/core/src/database/statements/company/profile.ts",
-]
-
-test("従業員、雇用、対応の表へ書く製品のコードを、投影と決められた例外に限る", () => {
-  const writers = productionFiles.filter((file) => WRITES_WORKFORCE_TABLE.test(sourceText(file)))
-
-  expect(writers).toEqual(ALLOWED_WRITERS.toSorted())
-})
-
-const WRITES_ORGANIZATION_PERIOD =
-  /(?:INSERT(?:\s+OR\s+[A-Z]+)?\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:company_organization_(?:assignment|responsibility)_period_versions\b|\$\{organization(?:Assignment|Responsibility)PeriodVersions\})/u
-
-/**
- * 所属と責務の期間は、人事発令と組織変更が同じ変更の計算結果から、公開 resource と同じ batch で書く。
- * 期間と公開 resource は期間の対応表で結ぶ。書く製品のコードを次の 3 つに固定する。
- */
-const ALLOWED_ORGANIZATION_PERIOD_WRITERS = [
-  // 組織変更と、公開した所属と責務の投影が渡す期間を書く。
-  "packages/core/src/contexts/company/organization/infrastructure/adapters/organization-unit-change-statement.adapter.ts",
-  // 人事発令が計算した所属と責務の期間を書く。
-  "packages/core/src/database/statements/company/organization.ts",
-  // 会社の初期構築の最初の所属と責務を書く。
-  "packages/core/src/contexts/company/organization/infrastructure/repositories/company-bootstrap.repository.ts",
-]
-
-test("所属と責務の期間へ書く製品のコードを、決められた 3 つに限る", () => {
-  const writers = productionFiles.filter((file) =>
-    WRITES_ORGANIZATION_PERIOD.test(sourceText(file)),
-  )
-
-  expect(writers).toEqual(ALLOWED_ORGANIZATION_PERIOD_WRITERS.toSorted())
+test("今日の従業員の表へ書く製品のコードを、台帳から作り直すところだけに限る", () => {
+  expect(productionFiles.filter((file) => WRITES_EMPLOYEE_TABLE.test(sourceText(file)))).toEqual([
+    "packages/core/src/contexts/company/revision/infrastructure/adapters/company-today.adapter.ts",
+  ])
 })

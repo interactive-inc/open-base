@@ -98,34 +98,6 @@ describe("Company authority resolution HTTP", () => {
     })
   })
 
-  test("公開Account対応が期間台帳に接続していなければ承認候補を返さない", async () => {
-    const database = await createUnregisteredCompanyDatabase()
-    await seed(database)
-    await execSql(database, "DROP TRIGGER company_account_employee_resource_bindings_delete_guard")
-    await execSql(
-      database,
-      "DELETE FROM company_account_employee_resource_bindings WHERE account_id = 'f916f832-e97a-448a-a4c4-399ca2b9d39d'",
-    )
-    const response = await createApp().request(
-      "/company/authority-resolutions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-company-organization-id": organizationId,
-        },
-        body: JSON.stringify({
-          as_of: asOf,
-          subject_employee_id: null,
-          criteria: [{ responsibility_code: "APPROVE", scope: null }],
-        }),
-      },
-      { DB: database, NOW: "2026-01-01T00:00:00Z" },
-    )
-    expect(response.status).toBe(503)
-    expect(await response.json()).toMatchObject({ code: "company_read_unavailable" })
-  })
-
   test.each([
     { kind: "service", accountCreatedAt: 1, principalCreatedAt: 1 },
     { kind: "agent", accountCreatedAt: 1, principalCreatedAt: 1 },

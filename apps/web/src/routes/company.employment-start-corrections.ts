@@ -188,8 +188,6 @@ export const POST = companyFactory.createHandlers(
       expectedRevision,
       correctsRevision: body.correctsRevision,
       startsOn: CalendarDateValue.restore(body.startsOn),
-      commandId: headers["idempotency-key"],
-      recordedAt,
     })
     if (planned === null) {
       throw new CompanyEmployeeNotFoundError()

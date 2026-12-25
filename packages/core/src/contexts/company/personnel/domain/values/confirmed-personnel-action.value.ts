@@ -1,17 +1,17 @@
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
-import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
 import type { DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/values/direct-personnel-action-command.value"
 import type { PersonnelActionProjection } from "@open-base/core/company/personnel/domain/values/personnel-action-projection.value"
 import type { PersonnelActionRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-record.value"
+import type { PersonnelReferencesValue } from "@open-base/core/company/personnel/domain/values/personnel-references.value"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 
-/** 検証を終えて保存を待つ人事発令。発令の行を書く処理と、公開した雇用、所属、上長の履歴を進める処理が同じ内容を読む。 */
-export type ConfirmedPersonnelAction = {
+/** 検証を終えて保存を待つ人事発令。 */
+export type ConfirmedPersonnelAction = Readonly<{
   command: DirectPersonnelActionCommand
   action: PersonnelActionRecord
   projection: PersonnelActionProjection
-  scheduleBefore: LifecycleSchedule
+  references: PersonnelReferencesValue
   businessDate: string
-  employeeCodes: ReadonlyMap<EmployeeId, string>
-  revisions: { employeeRevision: number; organizationRevision: number }
-  prospectiveEmployee?: { code: string; name: string; email?: string | null; accountId?: string }
-}
+  revisions: Readonly<{ employeeRevision: number; organizationRevision: number }>
+  /** 会社の台帳に足す変更。台帳を変えない発令では null。 */
+  change: CompanyChangeValue | null
+}>

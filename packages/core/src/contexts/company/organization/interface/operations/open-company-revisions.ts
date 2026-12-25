@@ -3,7 +3,7 @@ import type { CompanyChangeValue } from "@open-base/core/company/revision/domain
 import { OpenCompanyRevisionRepository } from "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
 import { OrganizationRevisionProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-revision-projection.adapter"
 
-/** 組織の整合を確かめ、期間の表への投影と一緒に会社の版を追記する。 */
+/** 組織の整合を確かめ、発令の履歴やAccountの表示名と一緒に会社の版を追記する。 */
 export class OpenCompanyRevisions {
   constructor(private readonly c: Context) {
     Object.freeze(this)

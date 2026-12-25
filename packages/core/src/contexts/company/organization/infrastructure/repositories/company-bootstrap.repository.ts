@@ -1,6 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationReceiptsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization-receipts.adapter"
 import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
+import { organizationChanges } from "@open-base/core/database/statements/company/organization"
 import { profileChanges } from "@open-base/core/database/statements/company/profile"
 import type { CompanyBootstrapEntity } from "@open-base/core/company/organization/domain/entities/company-bootstrap.entity"
 import {
@@ -9,22 +10,14 @@ import {
   CompanyValidationError,
   type CompanyOperationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { InitialCompanyResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/initial-company-resource-journal.adapter"
-import { CompanyBootstrapRootSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-bootstrap-root-snapshot.adapter"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/proposal-digest.value"
 import { z } from "zod"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { sql } from "drizzle-orm"
-import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
-import {
-  organizationAssignmentPeriodVersions,
-  organizationChangeOperations,
-  organizationResponsibilityPeriodVersions,
-  organizationUnitPeriodVersions,
-  organizationUnits,
-} from "@open-base/core/database/schema/company/organization/organization"
 import { companyBootstrapReceipts } from "@open-base/core/database/schema/company/organization/receipts"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -105,9 +98,11 @@ export class CompanyBootstrapRepository {
       return this.unavailable(cause)
     }
   }
-  private async apply(command: CompanyBootstrapEntity, fingerprint: string, declaration: string) {
-    const db = this.c.env.DB
-
+  private async apply(
+    command: CompanyBootstrapEntity,
+    fingerprint: string,
+    declaration: string,
+  ): Promise<CompanyBootstrapResult | Error> {
     if (
       command.timeZone !== this.c.env.COMPANY_TIME_ZONE ||
       (await this.hasCompanyState(command))
@@ -115,55 +110,41 @@ export class CompanyBootstrapRepository {
       return this.conflict()
     }
 
-    const rootId = await toD1Statement(
-      db,
-      sql`SELECT organization_unit_id FROM ${organizationUnitPeriodVersions} WHERE kind = 'COMPANY' LIMIT 1`,
-    ).first<string>("organization_unit_id")
-
-    if (rootId === null) {
-      return this.conflict()
-    }
-
-    const snapshots = new CompanyBootstrapRootSnapshotAdapter(this.c)
-    const snapshot = await snapshots.find(rootId)
-
-    if (snapshot instanceof Error) {
-      return this.unavailable(snapshot)
-    }
-
-    if (snapshot === null) {
-      return this.conflict()
-    }
-
     const employeeId = this.c.var.uuid()
-    const employmentId = this.c.var.uuid()
-    const assignmentPeriodId = CompanyIdValue.derive("bootstrap-assignment", employeeId)
     const actionId = CompanyIdValue.derive("bootstrap-employee", employeeId)
 
-    const companyResources = await new InitialCompanyResourceJournalAdapter(this.c).prepare(
-      command,
-      snapshot,
-      fingerprint,
-      { employeeId, employmentId, assignmentPeriodId, actionId },
-    )
+    // 最初の雇用も、ほかの発令と同じ形で訂正できるようにする。
+    const change = CompanyChangeValue.create({
+      commandId: `lifecycle:${actionId}:0`,
+      expectedRevision: 0,
+      actorAccountId: command.accountId,
+      reason: command.reason,
+      recordedAt: command.recordedAt,
+      resources: command.resourcesOf(employeeId),
+    })
 
-    if (companyResources instanceof Error) {
-      return companyResources
+    if (change instanceof Error) {
+      return change
     }
 
-    const organizationActionId = CompanyIdValue.derive("bootstrap-organization", employeeId)
+    const journal = await new CompanyResourceJournal(this.c).prepare(change)
+
+    if (journal instanceof Error) {
+      return journal
+    }
+
     const actionRecordedAt = Math.floor(command.recordedAt / 1_000)
 
     const summary = CanonicalSystemJsonValue.create({
       kind: "initial_state",
       eventOn: command.effectiveOn,
-      department: { code: companyResources.root.code, name: command.organizationName },
+      department: { code: command.rootOf(employeeId).code, name: command.organizationName },
       positionTitle: null,
       managerEmployeeCode: null,
       status: "active",
       employmentType: command.employmentType,
       employeeId,
-      employmentId,
+      employmentId: change.resources.find((resource) => resource.type === "employment")?.id,
       actorAccountId: command.accountId,
       reason: command.reason,
     })
@@ -174,34 +155,14 @@ export class CompanyBootstrapRepository {
 
     const digest = await ProposalDigestValue.create(summary)
 
-    const summaryJson = summary.toString()
-    const changeCount = 3 + command.initialResponsibilities.length
-
-    const statements: D1PreparedStatement[] = [
-      snapshots.prepareGuard(snapshot),
-      toD1Statement(
-        db,
-        sql`SELECT CASE WHEN
-        NOT EXISTS (SELECT 1 FROM company_employees) AND
-        EXISTS (SELECT 1 FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT} AND revision = 0 AND name IN ('', ${command.organizationName}) AND representative_name IN ('', ${command.representativeName})) AND
-        (SELECT count(*) FROM ${organizationUnits}) = 1 AND
-        (SELECT count(*) FROM ${organizationUnitPeriodVersions}) = 1 AND
-        NOT EXISTS (SELECT 1 FROM ${organizationAssignmentPeriodVersions}) AND
-        NOT EXISTS (SELECT 1 FROM ${organizationResponsibilityPeriodVersions})
-        THEN 1 ELSE json_extract('', '$') END`,
-      ),
-      ...companyResources.beginning,
-      ...companyResources.workforce.identityStatements,
-      toD1Statement(
-        this.c.env.DB,
+    await this.c.env.DB.batch([
+      ...journal.statements,
+      ...[
         profileChanges.registerBootstrapProfile({
           accountId: command.accountId,
           displayName: command.employeeName,
           recordedAt: command.recordedAt,
         }),
-      ),
-      toD1Statement(
-        this.c.env.DB,
         lifecycleChanges.recordBootstrapAction({
           actionId,
           employeeId,
@@ -209,101 +170,38 @@ export class CompanyBootstrapRepository {
           recordedAt: actionRecordedAt,
           recordedByAccountId: command.accountId,
           payloadFingerprint: digest.value,
-          summaryJson,
+          summaryJson: summary.toString(),
         }),
-      ),
-      toD1Statement(
-        this.c.env.DB,
         lifecycleChanges.initializeBootstrapRevision({ employeeId, updatedAt: actionRecordedAt }),
-      ),
-      ...companyResources.workforce.employmentStatements,
-      ...companyResources.workforce.commitStatements,
-      toD1Statement(
-        db,
-        sql`INSERT INTO ${organizationChangeOperations}
-             (id, expected_revision, change_count, applied_count, resulting_revision,
-              status, recorded_at, request_fingerprint, actor_account_id, reason,
-              evidence_references_json)
-           SELECT ${organizationActionId}, revision, ${changeCount}, 0, revision + ${changeCount}, 'PENDING',
-             ${command.recordedAt}, ${fingerprint}, ${command.accountId}, ${command.reason}, '[]'
-           FROM ${organizationLifecycleState} WHERE id = 1`,
-      ),
-      toD1Statement(
-        db,
-        sql`INSERT INTO ${organizationUnitPeriodVersions}
-        (period_id, revision, organization_unit_id, code, official_name, kind, parent_organization_unit_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        VALUES (${companyResources.root.periodId}, 2, ${companyResources.root.organizationUnitId}, ${companyResources.root.code},
-          ${companyResources.root.officialName}, 'COMPANY', NULL, ${companyResources.root.startsOn},
-          ${companyResources.closeOriginal ? command.observedOn : null}, ${companyResources.closeOriginal ? 0 : 1},
-          ${organizationActionId}, ${command.recordedAt})`,
-      ),
-      toD1Statement(
-        db,
-        sql`INSERT INTO ${organizationUnitPeriodVersions}
-        (period_id, revision, organization_unit_id, code, official_name, kind, parent_organization_unit_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        VALUES (${companyResources.currentPeriodId}, 1, ${companyResources.root.organizationUnitId}, ${companyResources.root.code},
-          ${command.organizationName}, 'COMPANY', NULL, ${command.observedOn}, NULL, 0, ${organizationActionId}, ${command.recordedAt})`,
-      ),
-      toD1Statement(
-        db,
-        sql`INSERT INTO ${organizationAssignmentPeriodVersions}
-             (period_id, revision, employment_id, employee_id, organization_unit_id,
-              assignment_type, position_title, manager_employee_id, starts_on, ends_on,
-              is_void, recorded_by_action_id, recorded_at)
-           VALUES (${assignmentPeriodId}, 1, ${employmentId}, ${employeeId}, ${companyResources.root.organizationUnitId},
-                   'PRIMARY', NULL, NULL, ${command.effectiveOn}, NULL, 0, ${organizationActionId}, ${command.recordedAt})`,
-      ),
-      ...command.initialResponsibilities.map((responsibilityType) =>
-        toD1Statement(
-          db,
-          sql`INSERT INTO ${organizationResponsibilityPeriodVersions}
-        (period_id, revision, employment_id, employee_id, organization_unit_id, responsibility_type, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        VALUES (${CompanyIdValue.derive("bootstrap-responsibility", responsibilityType.toLowerCase(), employeeId)},
-          1, ${employmentId}, ${employeeId}, ${companyResources.root.organizationUnitId}, ${responsibilityType},
-          ${command.observedOn}, NULL, 0, ${organizationActionId}, ${command.recordedAt})`,
-        ),
-      ),
-      ...companyResources.completion,
-      toD1Statement(
-        db,
-        sql`UPDATE ${organizationChangeOperations}
-           SET status = 'COMPLETED'
-           WHERE id = ${organizationActionId} AND status = 'PENDING'`,
-      ),
+        organizationChanges.advanceRevision({ updatedAt: command.recordedAt }),
+      ].map((statement) => toD1Statement(this.c.env.DB, statement)),
       new OrganizationReceiptsAdapter(this.c).prepareRecordBootstrapReceipt({
         commandId: command.commandId,
         actorAccountId: command.accountId,
         fingerprint,
         employeeId,
+        organizationRevision: change.expectedRevision + 1,
         declarationJson: declaration,
-        sourceJson: snapshot.sourceJson,
         recordedAt: command.recordedAt,
       }),
-    ]
+      journal.commit,
+    ])
 
-    const results = await this.c.env.DB.batch(statements)
-
-    if (results.length !== statements.length || results.some((result) => !result.success)) {
-      return this.unavailable(new Error("Company bootstrap batch did not succeed"))
-    }
-
-    return { employeeId, organizationRevision: 3, replayed: false }
+    return { employeeId, organizationRevision: change.expectedRevision + 1, replayed: false }
   }
+
+  /** 台帳に一つでも変更があるか、別の会社名を預かっていれば、初期化で上書きしない。 */
   private async hasCompanyState(command: CompanyBootstrapEntity): Promise<boolean> {
     return (
       (await toD1Statement(
         this.c.env.DB,
-        sql`SELECT 1 FROM company_employees
-      UNION ALL SELECT 1 FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT}
-        AND (revision > 0 OR name NOT IN ('', ${command.organizationName}) OR representative_name NOT IN ('', ${command.representativeName}))
-      UNION ALL SELECT 1 WHERE (SELECT count(*) FROM ${organizationUnits}) <> 1
-        OR (SELECT count(*) FROM ${organizationUnitPeriodVersions}) <> 1
-        OR EXISTS (SELECT 1 FROM ${organizationAssignmentPeriodVersions})
-        OR EXISTS (SELECT 1 FROM ${organizationResponsibilityPeriodVersions})
-      LIMIT 1`,
+        sql`SELECT 1 FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT}
+          AND (revision > 0 OR name NOT IN ('', ${command.organizationName})
+            OR representative_name NOT IN ('', ${command.representativeName}))`,
       ).first()) !== null
     )
   }
+
   private async replay(
     commandId: string,
     fingerprint: string,

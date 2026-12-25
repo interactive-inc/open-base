@@ -5,7 +5,6 @@ import {
   CompanyValidationError,
   CompanyConflictError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { CompanyPersonnelResourceJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/company-personnel-resource-journal.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
@@ -28,65 +27,34 @@ export class PersonnelActionPersistenceAdapter {
     Object.freeze(this)
   }
 
+  /** 発令を確定する文。役職の参照根拠と、確認した会社の版も確かめ直す。 */
   async prepare(
     props: ConfirmedPersonnelAction,
   ): Promise<D1PreparedStatement[] | CompanyOperationError> {
-    const prepared = await this.prepareResult(props)
+    const refused = await this.validatePositionReference(props)
 
-    return prepared instanceof CompanyOperationError ? prepared : prepared.statements
-  }
+    if (refused !== null) {
+      return refused
+    }
 
-  private async prepareResult(
-    props: ConfirmedPersonnelAction,
-  ): Promise<
-    | Readonly<{ statements: D1PreparedStatement[]; action: PersonnelActionRecord }>
-    | CompanyOperationError
-  > {
+    const statements = await new PersonnelActionStatementsAdapter(this.c).prepare(props)
+
     if (
-      props.projection.newEmploymentType === null &&
-      props.projection.mutations.some(
-        (mutation) => mutation.periodType === "employment" && mutation.before === null,
-      )
+      statements instanceof CompanyOperationError ||
+      props.command.expectedCompanyRevision === undefined
     ) {
-      return new CompanyUnexpectedError("新しい雇用の区分が指定されていません")
-    }
-
-    const referenceError = await this.validatePositionReference(props)
-
-    if (referenceError !== null) {
-      return referenceError
-    }
-
-    const journal = await new CompanyPersonnelResourceJournalAdapter(this.c).prepare(props)
-
-    if (journal instanceof CompanyOperationError) {
-      return journal
-    }
-
-    const action = { ...props.action, summary: journal.summary }
-
-    const statements = new PersonnelActionStatementsAdapter(this.c).prepare({
-      ...props,
-      action,
-      journal,
-    })
-
-    if (statements instanceof CompanyOperationError) {
       return statements
     }
 
-    if (props.command.expectedCompanyRevision !== undefined) {
-      statements.unshift(
-        toD1Statement(
-          this.c.env.DB,
-          sql`SELECT CASE WHEN EXISTS (
+    return [
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN EXISTS (
           SELECT 1 FROM company_organizations WHERE id = ${CompanyOrganizationIdValue.DEFAULT} AND revision = ${props.command.expectedCompanyRevision}
         ) THEN 1 ELSE json_extract('', '$') END`,
-        ),
-      )
-    }
-
-    return { statements, action }
+      ),
+      ...statements,
+    ]
   }
 
   private async validatePositionReference(
@@ -137,23 +105,23 @@ export class PersonnelActionPersistenceAdapter {
   async write(
     props: ConfirmedPersonnelAction,
   ): Promise<PersonnelActionRecord | CompanyOperationError> {
-    const prepared = await this.prepareResult(props)
+    const statements = await this.prepare(props)
 
-    if (prepared instanceof CompanyOperationError) {
-      return prepared
+    if (statements instanceof CompanyOperationError) {
+      return statements
     }
 
     try {
       const results = await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
-        ...prepared.statements,
+        ...statements,
       ])
 
       if (results.some((result) => !result.success)) {
         throw new Error("employee lifecycle batch did not succeed")
       }
 
-      return prepared.action
+      return props.action
     } catch (cause) {
       if (new PersonnelWriteFailureAdapter(this.c).isConflict(cause)) {
         return new CompanyConflictError("人事情報が同時に更新されました", "personnel_action_stale")
@@ -172,11 +140,11 @@ export class PersonnelActionPersistenceAdapter {
       accountId: string
       executedAt: Date
       executionGuards: ReadonlyArray<D1PreparedStatement>
-      persistence: ConfirmedPersonnelAction
+      confirmed: ConfirmedPersonnelAction
       request: Readonly<{ id: string; applicationId: number }>
     }>,
   ): Promise<true | CompanyOperationError | Error> {
-    const statements = await this.prepare(props.persistence)
+    const statements = await this.prepare(props.confirmed)
 
     if (statements instanceof CompanyOperationError) {
       return statements
@@ -221,7 +189,7 @@ export class PersonnelActionPersistenceAdapter {
         toD1Statement(
           this.c.env.DB,
           sql`UPDATE ${personnelActionRequests}
-             SET applied_action_id = ${props.persistence.action.id}, target_employee_id = ${props.persistence.action.employeeId}
+             SET applied_action_id = ${props.confirmed.action.id}, target_employee_id = ${props.confirmed.action.employeeId}
              WHERE id = ${props.request.id} AND application_id = ${props.request.applicationId}
                AND applied_action_id IS NULL AND withdrawn_at IS NULL`,
         ),

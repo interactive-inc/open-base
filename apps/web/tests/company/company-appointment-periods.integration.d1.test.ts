@@ -211,9 +211,9 @@ test("退職日の訂正で任期が後任と重なるときは、発令を保�
   }
 
   const employmentId = await f.database
-    .prepare("SELECT id FROM company_employments WHERE employee_id = ?")
+    .prepare("SELECT employment_id FROM company_employees WHERE id = ?")
     .bind(successor.employeeId)
-    .first<string>("id")
+    .first<string>("employment_id")
 
   if (employmentId === null) {
     throw new Error("employment fixture is missing")

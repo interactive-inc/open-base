@@ -1,6 +1,5 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
-import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@tests/company/company-grade-assignment.test-support"
@@ -129,10 +128,7 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
     throw new Error("Position reference missing")
   }
   const employeeId = f.people[0]!.employeeId
-  const revisions = await new ReadEmployeeLifecycle(f.context).loadRevisions(employeeId)
-  if (revisions instanceof Error) {
-    throw revisions
-  }
+  const revisions = await f.lifecycleRevisions(employeeId)
   const command = {
     session: {
       accountId: new AccountIdValue({ value: f.creator.accountId }).value,

@@ -134,6 +134,21 @@ test("参照先が記録の全ての期間にあれば受け付け、無いか�
   ).toBe("reference_not_covered")
 })
 
+test("続いた二つの期間は一つの参照先として扱い、間が空けば断る", () => {
+  const next = (from: string) => [
+    ...company.slice(1),
+    unit(root, null, { to: "2030-06-01" }),
+    { ...unit(root, null, { from }), id: "period:next" },
+  ]
+
+  expect(
+    refusal(next("2030-06-01"), [assignment("assignment:a", employeeA, employmentA)]),
+  ).toBeNull()
+  expect(refusal(next("2030-06-02"), [assignment("assignment:a", employeeA, employmentA)])).toBe(
+    "reference_not_covered",
+  )
+})
+
 test("ほかの従業員の雇用では、配属の期間を覆えない", () => {
   expect(refusal(company, [assignment("assignment:a", employeeA, employmentB)])).toBe(
     "reference_not_covered",

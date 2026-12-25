@@ -46,6 +46,7 @@ const dependencies: Record<string, readonly string[]> = {
     "system/attachment",
     "company/kernel",
     "company/revision",
+    "company/employment",
     "company/workforce",
   ],
   "company/organization": [
@@ -226,17 +227,10 @@ const statements: Record<string, readonly string[]> = {
     "database/statements/company/profile",
   ],
   "company/personnel": [
-    "database/statements/company/employment/employment-changes",
     "database/statements/company/employment/lifecycle-changes",
     "database/statements/company/organization",
-    "database/statements/company/workforce",
   ],
   "company/profile": ["database/statements/company/revision"],
-  "company/workforce": [
-    "database/statements/company/employment/employment-changes",
-    "database/statements/company/employment/lifecycle-changes",
-    "database/statements/company/revision",
-  ],
   "system/attachment": ["database/statements/system/identity"],
   "system/authorization": ["database/statements/system/identity"],
 }
@@ -249,13 +243,12 @@ function owner(path: string) {
 // 業務の確定処理と履歴を同じバッチで保存する実装にだけ、文の準備を許す。
 const journalWriters = new Set([
   "company/revision/infrastructure/repositories/company-revision.repository.ts",
-  "company/organization/infrastructure/adapters/company-organization-resource-journal.adapter.ts",
-  "company/organization/infrastructure/adapters/initial-company-resource-journal.adapter.ts",
+  "company/organization/infrastructure/repositories/company-bootstrap.repository.ts",
   "company/organization/infrastructure/repositories/organization-profile-change.repository.ts",
-  "company/personnel/infrastructure/adapters/company-personnel-resource-journal.adapter.ts",
+  "company/organization/infrastructure/repositories/organization-unit-change.repository.ts",
+  "company/personnel/infrastructure/adapters/personnel-action-completion.adapter.ts",
+  "company/personnel/infrastructure/adapters/personnel-action-statements.adapter.ts",
   "company/profile/infrastructure/repositories/external-identity-import.repository.ts",
-  "company/workforce/infrastructure/adapters/additional-employment-persistence.adapter.ts",
-  "company/workforce/interface/operations/published-initial-workforce.ts",
 ])
 
 /** ドメインをエンティティ、値、サービスと所有者のエラー定義に限る。テストの置き場所も同じ。 */

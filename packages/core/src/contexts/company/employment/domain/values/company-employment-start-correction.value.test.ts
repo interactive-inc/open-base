@@ -33,8 +33,6 @@ function plan(startsOn: string, correctsRevision = 1) {
     history,
     correctsRevision,
     startsOn: CalendarDateValue.restore(startsOn),
-    commandId: "correct:start",
-    recordedAt: 1_000,
   })
 }
 
@@ -102,8 +100,6 @@ test.each([
     history: source,
     correctsRevision: 3,
     startsOn: CalendarDateValue.restore(startsOn),
-    commandId: "correct:start-again",
-    recordedAt: 2_000,
   })
   if (second instanceof Error) {
     throw second
@@ -159,8 +155,6 @@ test("開始日訂正は後続の契約更新と休職の属性を変更しな�
     history: source,
     correctsRevision: 1,
     startsOn: CalendarDateValue.restore("2026-02-01"),
-    commandId: "correct:contract-start",
-    recordedAt: 1_000,
   })
   if (result instanceof Error) {
     throw result

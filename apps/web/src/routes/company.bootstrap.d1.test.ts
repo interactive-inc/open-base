@@ -13,7 +13,6 @@ import { openCompanyAccess } from "@open-base/core/company/revision/test/open-co
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { POST as definitionsPOST } from "@/routes/company.definitions"
-import { CompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/company-responsibility-journal"
 import { POST as organizationChangesPOST } from "@/routes/company.organization-changes"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-governance-authority-resolution.adapter"
@@ -28,17 +27,15 @@ import { GET as snapshotsGET } from "@/routes/company.organization-snapshots"
 import { GET as unitsGET, POST as unitsPOST } from "@/routes/company.organization-units"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
-import { CompanyBootstrapRootSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/company-bootstrap-root-snapshot.adapter"
 import { SystemHTTPException } from "@/api/http/system/errors"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
 import { POST as systemBootstrapPOST } from "@/routes/system.bootstrap"
 import { SystemAccessTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/system-access-token.adapter"
-import { describe, expect, vi, test } from "vitest"
+import { describe, expect, test } from "vitest"
 import { hc } from "hono/client"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
 import type { PrepareDirectPersonnelAction } from "@open-base/core/company/personnel/application/prepare-direct-personnel-action"
-import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -72,10 +69,6 @@ type BootstrapState = {
   resources: number
   commands: number
   bootstraps: number
-  bindings: number
-  periods: number
-  assignments: number
-  responsibilities: number
   revision: number
 }
 const responseSchema = z.object({
@@ -212,14 +205,24 @@ async function fixture() {
     (SELECT count(*) FROM company_resource_revisions) AS resources,
     (SELECT count(*) FROM company_command_receipts) AS commands,
     (SELECT count(*) FROM company_bootstrap_receipts) AS bootstraps,
-    (SELECT count(*) FROM company_organization_resource_bindings) AS bindings,
-    (SELECT count(*) FROM company_organization_unit_period_versions) AS periods,
-    (SELECT count(*) FROM company_organization_assignment_period_versions) AS assignments,
-    (SELECT count(*) FROM company_organization_responsibility_period_versions) AS responsibilities,
     (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS revision`)
       .first<BootstrapState>()
+  const lifecycleRevisions = async (employeeId: string) => {
+    const revisions = await database
+      .prepare(`SELECT employee.revision AS employeeRevision, organization.revision AS organizationRevision
+        FROM company_employee_lifecycle_revisions employee
+        JOIN company_organization_lifecycle_states organization ON organization.id = 1
+        WHERE employee.employee_id = ?1`)
+      .bind(employeeId)
+      .first<{ employeeRevision: number; organizationRevision: number }>()
+    if (revisions === null) {
+      throw new Error("lifecycle revisions missing")
+    }
+    return revisions
+  }
   return {
     database,
+    lifecycleRevisions,
     clock,
     environment,
     authorization,
@@ -235,7 +238,7 @@ async function fixture() {
 }
 
 describe("Company bootstrap through System authentication", () => {
-  test("会社を確認した日の組織期間境界で、最初の所属も人事発令から終了できる", async () => {
+  test("会社を確認した日に、最初の所属を人事発令から終了できる", async () => {
     const f = await fixture()
     const response = await f.post()
     expect(Number(response.status)).toBe(201)
@@ -253,18 +256,7 @@ describe("Company bootstrap through System authentication", () => {
         },
       },
     }
-    const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(employeeId)
-    if (revisions instanceof Error) {
-      throw revisions
-    }
-    const code = await f.database
-      .prepare(
-        "SELECT code FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-      )
-      .first<string>("code")
-    if (code === null) {
-      throw new Error("root code missing")
-    }
+    const revisions = await f.lifecycleRevisions(employeeId)
     const command = {
       session: {
         accountId: new AccountIdValue({ value: created.account_id }).value,
@@ -278,7 +270,7 @@ describe("Company bootstrap through System authentication", () => {
       kind: "assignment_ended",
       employeeCode: declaration.code,
       eventOn: CalendarDateValue.restore(f.observedOn),
-      departmentCode: code,
+      departmentCode: "COMPANY",
       assignmentType: "primary",
     } satisfies Parameters<PrepareDirectPersonnelAction["execute"]>[0]
     const authorize = async () => {
@@ -331,62 +323,59 @@ describe("Company bootstrap through System authentication", () => {
     expect(
       await f.database
         .prepare(
-          "SELECT state, effective_from FROM company_resource_heads WHERE resource_type = 'assignment'",
+          "SELECT starts_on AS startsOn, ends_on AS endsOn FROM company_resource_effective_periods WHERE resource_type = 'assignment'",
         )
-        .first<{ state: string; effective_from: string }>(),
-    ).toEqual({ state: "void", effective_from: f.observedOn })
+        .first<{ startsOn: string; endsOn: string }>(),
+    ).toEqual({ startsOn: declaration.hire_date, endsOn: f.observedOn })
   })
-  test("明示した会社文脈と雇用を公開し、元のルート履歴を保ち、会社責務を自動付与しない", async () => {
+  test("明示した会社文脈と雇用を一つの変更で台帳に書き、会社責務を自動付与しない", async () => {
     const f = await fixture()
-    const original = await f.database
-      .prepare("SELECT * FROM company_organization_unit_period_versions")
-      .first<Record<string, unknown>>()
     const response = await f.post()
     expect(Number(response.status)).toBe(201)
     const created = responseSchema.parse(await response.json())
     expect(created).toMatchObject({
       employee_id: expect.any(String),
-      organization_revision: 3,
+      organization_revision: 1,
       replayed: false,
     })
     expect(await f.state()).toEqual({
       employees: 1,
-      resources: 9,
-      commands: 3,
+      resources: 7,
+      commands: 1,
       bootstraps: 1,
-      bindings: 1,
-      periods: 3,
-      assignments: 1,
-      responsibilities: 0,
-      revision: 3,
+      revision: 1,
     })
-    expect(
+    const heads = (
       await f.database
-        .prepare(
-          "SELECT * FROM company_organization_unit_period_versions WHERE period_id = (SELECT period_id FROM company_organization_unit_period_versions WHERE revision = 2) AND revision = 1",
-        )
-        .first<Record<string, unknown>>(),
-    ).toEqual(original)
-    expect(
-      await f.database
-        .prepare("SELECT employment_type, hire_date FROM company_employments")
-        .first<{ employment_type: string; hire_date: string }>(),
-    ).toEqual({ employment_type: "PART_TIME", hire_date: declaration.hire_date })
-    expect(
-      await f.database
-        .prepare(`SELECT head.state, head.effective_from, binding.period_revision,
-      json_extract(head.attributes_json, '$.employeeId') AS employee_id,
-      json_extract(head.attributes_json, '$.organizationUnitId') AS organization_unit_id
-      FROM company_resource_heads head JOIN company_assignment_period_bindings binding ON binding.resource_id = head.resource_id
-      WHERE head.resource_type = 'assignment'`)
-        .first(),
-    ).toMatchObject({
-      state: "active",
-      effective_from: declaration.hire_date,
-      period_revision: 1,
-      employee_id: created.employee_id,
-      organization_unit_id: original?.organization_unit_id,
-    })
+        .prepare(`SELECT resource_type AS type, state, effective_from AS startsOn, attributes_json AS attributes
+          FROM company_resource_heads
+          WHERE resource_type IN ('organization-unit', 'employment', 'assignment') ORDER BY resource_type`)
+        .all<{ type: string; state: string; startsOn: string; attributes: string }>()
+    ).results.map((head) => ({
+      ...head,
+      attributes: z.record(z.string(), z.unknown()).parse(JSON.parse(head.attributes)),
+    }))
+    expect(heads).toMatchObject([
+      {
+        type: "assignment",
+        state: "active",
+        startsOn: declaration.hire_date,
+        attributes: {
+          employeeId: created.employee_id,
+          organizationUnitId: heads[2]?.attributes.organizationUnitId,
+        },
+      },
+      {
+        type: "employment",
+        startsOn: declaration.hire_date,
+        attributes: { employeeId: created.employee_id, employmentType: "PART_TIME" },
+      },
+      {
+        type: "organization-unit",
+        startsOn: "1970-01-01",
+        attributes: { code: "COMPANY", officialName: declaration.organization_name },
+      },
+    ])
     const profile = await f.client.company.profile.$get(
       {
         header: {
@@ -409,7 +398,7 @@ describe("Company bootstrap through System authentication", () => {
     expect(Number(beforeConfirmation.status)).toBe(200)
     expect(await beforeConfirmation.json()).toMatchObject({ resources: [] })
     expect(await profile.json()).toMatchObject({
-      organizationRevision: 3,
+      organizationRevision: 1,
       resources: [
         {
           attributes: {
@@ -475,7 +464,7 @@ describe("Company bootstrap through System authentication", () => {
     expect(Number((await f.post({ ...declaration, name: "Different" })).status)).toBe(409)
   })
 
-  test.each(["company-profile", "unit-period", "assignment", "assignment-binding", "receipt"])(
+  test.each(["company-profile", "organization-unit", "assignment", "receipt"])(
     "%sの保存失敗を全取消し、同じ依頼で再試行する",
     async (stage) => {
       const f = await fixture()
@@ -486,15 +475,14 @@ describe("Company bootstrap through System authentication", () => {
           "BEFORE INSERT ON company_resource_revisions WHEN NEW.resource_type = 'company-profile'",
         ],
         [
-          "unit-period",
-          "BEFORE INSERT ON company_organization_unit_period_versions WHEN NEW.revision = 2",
+          "organization-unit",
+          "BEFORE INSERT ON company_resource_revisions WHEN NEW.resource_type = 'organization-unit'",
         ],
         ["receipt", "BEFORE INSERT ON company_bootstrap_receipts"],
         [
           "assignment",
           "BEFORE INSERT ON company_resource_revisions WHEN NEW.resource_type = 'assignment'",
         ],
-        ["assignment-binding", "BEFORE INSERT ON company_assignment_period_bindings"],
       ])
       const definition = definitions.get(stage)
       if (definition === undefined) {
@@ -522,7 +510,7 @@ describe("Company bootstrap through System authentication", () => {
     expect(responses.map((response) => Number(response.status)).toSorted((a, b) => a - b)).toEqual([
       200, 201,
     ])
-    expect(await f.state()).toMatchObject({ employees: 1, bootstraps: 1, revision: 3 })
+    expect(await f.state()).toMatchObject({ employees: 1, bootstraps: 1, revision: 1 })
     expect(Number((await f.post(declaration, "different-command")).status)).toBe(409)
     const erased = await f.database
       .prepare("DELETE FROM company_bootstrap_receipts")
@@ -551,25 +539,10 @@ describe("Company bootstrap through System authentication", () => {
       name: declaration.organization_name,
       representative_name: declaration.representative_name,
     })
-    const responsibilities = await f.database
-      .prepare(
-        "SELECT responsibility_type, starts_on FROM company_organization_responsibility_period_versions ORDER BY responsibility_type",
-      )
-      .all<{ responsibility_type: string; starts_on: string }>()
-    expect(responsibilities.results).toEqual([
-      { responsibility_type: "MANAGER", starts_on: f.observedOn },
-      { responsibility_type: "PEOPLE_OPERATIONS", starts_on: f.observedOn },
+    expect(await responsibilitiesOf(f.database)).toEqual([
+      { type: "MANAGER", startsOn: f.observedOn, endsOn: null },
+      { type: "PEOPLE_OPERATIONS", startsOn: f.observedOn, endsOn: null },
     ])
-    const proof = await f.database
-      .prepare(
-        "SELECT operation.request_fingerprint AS actual, receipt.fingerprint AS expected FROM company_organization_change_operations operation JOIN company_bootstrap_receipts receipt ON receipt.actor_account_id = operation.actor_account_id WHERE operation.reason = ?1",
-      )
-      .bind(declaration.reason)
-      .first<{ actual: string; expected: string }>()
-    if (proof === null) {
-      throw new Error("initial authority proof missing")
-    }
-    expect(proof.actual).toBe(proof.expected)
   })
 
   test("認証・会社範囲・管理資格を参照済みの再送にも適用する", async () => {
@@ -647,39 +620,30 @@ describe("Company bootstrap through System authentication", () => {
     expect(await f.state()).toEqual(before)
   })
 
-  test.each(["organization", "profile"])("確認直後の%s変更も同じbatchで検出する", async (kind) => {
+  test("確認した直後に会社が変わっていれば、保存せずに断る", async () => {
     const f = await fixture()
-    const adapter = new CompanyBootstrapRootSnapshotAdapter(createContext(f.database))
-    const prepare = adapter.prepareGuard.bind(adapter)
-    const interception = vi
-      .spyOn(CompanyBootstrapRootSnapshotAdapter.prototype, "prepareGuard")
-      .mockImplementationOnce((snapshot) => {
-        const guard = prepare(snapshot)
-        interceptWriteBatch(f.database, async (statements, batch) => {
-          if (kind === "organization") {
-            await f.publishRoot()
-          } else {
-            await execSql(
-              f.database,
-              `UPDATE company_organizations SET representative_name = 'Changed Representative' WHERE id = '${CompanyOrganizationIdValue.DEFAULT}'`,
-            )
-          }
-          return batch(statements)
-        })
-        return guard
-      })
-    try {
-      expect(Number((await f.post()).status)).toBe(409)
-    } finally {
-      interception.mockRestore()
-    }
-    expect(await f.state()).toMatchObject({
-      employees: 0,
-      bootstraps: 0,
-      periods: kind === "organization" ? 2 : 1,
+    interceptWriteBatch(f.database, async (statements, batch) => {
+      await f.publishRoot()
+      return batch(statements)
     })
+    expect(Number((await f.post()).status)).toBe(409)
+    expect(await f.state()).toMatchObject({ employees: 0, bootstraps: 0, resources: 1 })
   })
 })
+
+/** 台帳から求めた責任の期間。責任の種類の順に並べる。 */
+async function responsibilitiesOf(database: D1Database) {
+  return (
+    await database
+      .prepare(`SELECT json_extract(definition.attributes_json, '$.code') AS type,
+          holding.starts_on AS startsOn, holding.ends_on AS endsOn
+        FROM company_resource_effective_periods holding
+        JOIN company_resource_heads definition ON definition.resource_type = 'responsibility'
+          AND definition.resource_id = json_extract(holding.attributes_json, '$.responsibilityId')
+        WHERE holding.resource_type = 'responsibility-assignment' ORDER BY type, startsOn`)
+      .all<{ type: string; startsOn: string; endsOn: string | null }>()
+  ).results
+}
 
 async function responsibilityLifecycleFixture() {
   const f = await fixture()
@@ -699,19 +663,8 @@ async function responsibilityLifecycleFixture() {
       },
     },
   }
-  const code = await f.database
-    .prepare(
-      "SELECT code FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-    )
-    .first<string>("code")
-  if (code === null) {
-    throw new Error("root code missing")
-  }
   const apply = async (input: PersonnelActionInput, key: string) => {
-    const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(employeeId)
-    if (revisions instanceof Error) {
-      throw revisions
-    }
+    const revisions = await f.lifecycleRevisions(employeeId)
     return createDirectPersonnelAction(openCompanyAccess(context)).execute({
       session: {
         accountId: new AccountIdValue({ value: created.account_id }).value,
@@ -725,41 +678,27 @@ async function responsibilityLifecycleFixture() {
       ...input,
     })
   }
-  const responsibilities = async () =>
-    (
-      await f.database
-        .prepare(`SELECT responsibility_type, starts_on, ends_on, is_void, revision
-    FROM company_organization_responsibility_period_versions current WHERE revision = (
-      SELECT max(revision) FROM company_organization_responsibility_period_versions latest WHERE latest.period_id = current.period_id)
-    ORDER BY responsibility_type`)
-        .all()
-    ).results
+  const responsibilities = () => responsibilitiesOf(f.database)
   const repository = new RevisionFixture({ database: f.database })
   const publicResource = async (responsibilityType = "PEOPLE_OPERATIONS") => {
-    const id = await f.database
-      .prepare(
-        "SELECT resource_id FROM company_responsibility_resource_bindings WHERE employee_id = ?1 AND responsibility_type = ?2 ORDER BY recorded_at DESC LIMIT 1",
-      )
-      .bind(employeeId, responsibilityType)
-      .first<string>("resource_id")
-    if (id === null) {
-      throw new Error("public responsibility missing")
+    const resources = await repository.findMany({
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
+      types: ["responsibility", "responsibility-assignment"],
+    })
+    if (!resources.ok) {
+      throw resources.cause
     }
-    const history = await new ReadCompanyResources(
-      createContext(f.database),
-    ).findEmploymentDependentHistory(
-      CompanyOrganizationIdValue.DEFAULT,
-      (await f.state())?.revision ?? 0,
-      employeeId,
+    const definition = resources.resources.find(
+      (resource) =>
+        resource.type === "responsibility" && resource.readText("code") === responsibilityType,
     )
-    if (history instanceof Error) {
-      throw history
-    }
-    const resource = history
-      .filter((resource) => resource.type === "responsibility-assignment" && resource.id === id)
-      .toSorted((left, right) => right.revision - left.revision)[0]
+    const resource = resources.resources.find(
+      (candidate) =>
+        candidate.type === "responsibility-assignment" &&
+        candidate.readText("responsibilityId") === definition?.id,
+    )
     if (resource === undefined) {
-      throw new Error("public responsibility history missing")
+      throw new Error("public responsibility missing")
     }
     return {
       organizationId: resource.organizationId,
@@ -813,7 +752,6 @@ async function responsibilityLifecycleFixture() {
     ...f,
     apply,
     responsibilities,
-    code,
     context,
     employeeId,
     accountId: created.account_id,
@@ -830,7 +768,7 @@ test("人事担当の退職と訂正で責務の種類と終了日を保持す�
   const responsibilitiesBefore = await f.responsibilities()
   await execSql(
     f.database,
-    "CREATE TRIGGER fail_responsibility_close BEFORE INSERT ON company_organization_responsibility_period_versions WHEN NEW.revision > 1 BEGIN SELECT RAISE(ABORT, 'responsibility unavailable'); END",
+    "CREATE TRIGGER fail_responsibility_close BEFORE INSERT ON company_resource_revisions WHEN NEW.resource_type = 'responsibility-assignment' BEGIN SELECT RAISE(ABORT, 'responsibility unavailable'); END",
   )
   expect(
     await f.apply(
@@ -861,7 +799,7 @@ test("人事担当の退職と訂正で責務の種類と終了日を保持す�
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
   const replacementOn = tomorrow.toISOString().slice(0, 10)
   expect(await f.responsibilities()).toMatchObject([
-    { responsibility_type: "PEOPLE_OPERATIONS", ends_on: replacementOn, is_void: 0 },
+    { type: "PEOPLE_OPERATIONS", endsOn: replacementOn },
   ])
   const corrected = await f.apply(
     {
@@ -884,9 +822,8 @@ test("人事担当の退職と訂正で責務の種類と終了日を保持す�
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
   expect(await f.responsibilities()).toMatchObject([
     {
-      responsibility_type: "PEOPLE_OPERATIONS",
-      ends_on: tomorrow.toISOString().slice(0, 10),
-      is_void: 0,
+      type: "PEOPLE_OPERATIONS",
+      endsOn: tomorrow.toISOString().slice(0, 10),
     },
   ])
 })
@@ -899,7 +836,7 @@ test("部署責任者の終了は同じ部署の人事担当を終了しない",
       {
         kind: "department_responsibility_ended",
         employeeCode: declaration.code,
-        departmentCode: f.code,
+        departmentCode: "COMPANY",
         eventOn: CalendarDateValue.restore(f.observedOn),
       },
       "responsibility:missing-manager",
@@ -918,7 +855,7 @@ test("退職では在籍終了後の責任者予約も取消し、別種の責�
       {
         kind: "department_responsibility_started",
         employeeCode: declaration.code,
-        departmentCode: f.code,
+        departmentCode: "COMPANY",
         eventOn: futureOn,
       },
       "responsibility:future-manager",
@@ -937,8 +874,7 @@ test("退職では在籍終了後の責任者予約も取消し、別種の責�
     throw retired
   }
   expect(await f.responsibilities()).toMatchObject([
-    { responsibility_type: "MANAGER", starts_on: futureOn, is_void: 1 },
-    { responsibility_type: "PEOPLE_OPERATIONS", ends_on: futureOn, is_void: 0 },
+    { type: "PEOPLE_OPERATIONS", endsOn: futureOn },
   ])
   expect(
     await f.apply(
@@ -959,15 +895,13 @@ test("退職では在籍終了後の責任者予約も取消し、別種の責�
   future.setUTCDate(future.getUTCDate() + 1)
   expect(await f.responsibilities()).toMatchObject([
     {
-      responsibility_type: "MANAGER",
-      starts_on: futureOn,
-      ends_on: future.toISOString().slice(0, 10),
-      is_void: 0,
+      type: "MANAGER",
+      startsOn: futureOn,
+      endsOn: future.toISOString().slice(0, 10),
     },
     {
-      responsibility_type: "PEOPLE_OPERATIONS",
-      ends_on: future.toISOString().slice(0, 10),
-      is_void: 0,
+      type: "PEOPLE_OPERATIONS",
+      endsOn: future.toISOString().slice(0, 10),
     },
   ])
 })
@@ -982,7 +916,7 @@ test("部署責任者を終了しても先に任用された別種の責務を�
       {
         kind: "department_responsibility_started",
         employeeCode: declaration.code,
-        departmentCode: f.code,
+        departmentCode: "COMPANY",
         eventOn: startsOn,
       },
       "responsibility:manager-start",
@@ -995,24 +929,22 @@ test("部署責任者を終了しても先に任用された別種の責務を�
       {
         kind: "department_responsibility_ended",
         employeeCode: declaration.code,
-        departmentCode: f.code,
+        departmentCode: "COMPANY",
         eventOn: endsOn,
       },
       "responsibility:manager-end",
     ),
   ).toMatchObject({ replayed: false })
   expect(await f.responsibilities()).toMatchObject([
-    { responsibility_type: "MANAGER", starts_on: startsOn, ends_on: endsOn, is_void: 0 },
-    { responsibility_type: "PEOPLE_OPERATIONS", ends_on: null, is_void: 0 },
+    { type: "MANAGER", startsOn: startsOn, endsOn: endsOn },
+    { type: "PEOPLE_OPERATIONS", endsOn: null },
   ])
 })
 
 test("申請の実行準備も人事担当の責務を正しい種類で終了する", async () => {
   const f = await responsibilityLifecycleFixture()
-  const revisions = await new ReadEmployeeLifecycle(f.context).loadRevisions(f.employeeId)
-  if (revisions instanceof Error) {
-    throw revisions
-  }
+  const nextDay = new Date(Date.parse(f.observedOn) + 86400000).toISOString().slice(0, 10)
+  const revisions = await f.lifecycleRevisions(f.employeeId)
   const input = {
     kind: "retired",
     employeeCode: declaration.code,
@@ -1036,21 +968,21 @@ test("申請の実行準備も人事担当の責務を正しい種類で終了�
   if (prepared instanceof Error) {
     throw prepared
   }
-  expect(prepared.persistence.projection.schedule.responsibilities).toMatchObject([
-    { responsibilityType: "PEOPLE_OPERATIONS" },
+  expect(
+    prepared.change?.resources.filter((resource) => resource.type === "responsibility-assignment"),
+  ).toMatchObject([
+    { id: (await f.publicResource()).id, effectiveFrom: f.observedOn, effectiveTo: nextDay },
   ])
 })
 
-test("初期化した責務を公開資格として解決し、確認前の資格は作らない", async () => {
+test("初期化した責務を資格として解決し、確認前の資格は作らない", async () => {
   const f = await responsibilityLifecycleFixture()
-  const resource = await f.publicResource()
-  const binding = await f.database
-    .prepare(
-      "SELECT organization_unit_id FROM company_responsibility_resource_bindings WHERE resource_id = ?1",
-    )
-    .bind(resource.id)
-    .first<string>("organization_unit_id")
-  if (binding === null) {
+  const root = await f.repository.findMany({
+    organizationId: CompanyOrganizationIdValue.DEFAULT,
+    types: ["organization-unit"],
+  })
+  const scopeId = root.ok ? root.resources[0]?.readText("organizationUnitId") : null
+  if (scopeId === null || scopeId === undefined) {
     throw new Error("organization missing")
   }
   const resolved = await new CompanyGovernanceAuthorityResolutionAdapter(
@@ -1067,7 +999,7 @@ test("初期化した責務を公開資格として解決し、確認前の資�
       criteria: [
         {
           responsibilityCode: "PEOPLE_OPERATIONS",
-          scope: { scopeType: "organization-unit", scopeId: binding },
+          scope: { scopeType: "organization-unit", scopeId },
         },
       ],
     },
@@ -1082,7 +1014,7 @@ test("初期化した責務を公開資格として解決し、確認前の資�
   expect(await f.publicOn(prior)).toEqual([])
 })
 
-test("公開責務の終了と再送が同じ期間台帳へ反映され、以後の人事発令とも一致する", async () => {
+test("公開責務の終了と再送が一度だけ台帳へ反映され、以後の人事発令とも一致する", async () => {
   const f = await responsibilityLifecycleFixture()
   const endsOn = new Date(Date.parse(`${f.observedOn}T00:00:00Z`) + 86400000)
     .toISOString()
@@ -1098,16 +1030,14 @@ test("公開責務の終了と再送が同じ期間台帳へ反映され、以�
     Number((await f.writePublic(resources, "responsibility:public-end", revision)).status),
   ).toBe(200)
   expect(await f.state()).toEqual(saved)
-  expect(await f.responsibilities()).toMatchObject([
-    { responsibility_type: "PEOPLE_OPERATIONS", ends_on: endsOn, is_void: 0 },
-  ])
+  expect(await f.responsibilities()).toMatchObject([{ type: "PEOPLE_OPERATIONS", endsOn: endsOn }])
   expect(await f.publicOn(endsOn)).toEqual([])
   const started = await f.apply(
     {
       kind: "department_responsibility_started",
       employeeCode: declaration.code,
       eventOn: CalendarDateValue.restore(f.observedOn),
-      departmentCode: f.code,
+      departmentCode: "COMPANY",
     },
     "responsibility:public-manager",
   )
@@ -1123,7 +1053,7 @@ test("公開責務の終了と再送が同じ期間台帳へ反映され、以�
         kind: "department_responsibility_ended",
         employeeCode: declaration.code,
         eventOn: CalendarDateValue.restore(endsOn),
-        departmentCode: f.code,
+        departmentCode: "COMPANY",
       },
       "responsibility:manager-ended",
     ),
@@ -1131,7 +1061,7 @@ test("公開責務の終了と再送が同じ期間台帳へ反映され、以�
   expect(await f.publicOn(endsOn)).toEqual([])
 })
 
-test("退職・訂正で公開責務と期間台帳を一緒に変更し、再入社だけでは復活させない", async () => {
+test("退職とその訂正で責務も変え、再入社だけでは復活させない", async () => {
   const f = await responsibilityLifecycleFixture()
   const retirementOn = CalendarDateValue.restore(f.observedOn)
   const correctedOn = CalendarDateValue.restore(
@@ -1181,63 +1111,16 @@ test("退職・訂正で公開責務と期間台帳を一緒に変更し、再�
   expect(await f.publicOn(after)).toEqual([])
 })
 
-test("公開責務の所有者変更を拒否し、履歴と再送結果を保全する", async () => {
-  const f = await responsibilityLifecycleFixture()
-  const source = await f.publicResource()
-  const before = await f.state()
-  const end = new Date(Date.parse(`${f.observedOn}T00:00:00Z`) + 86400000)
-    .toISOString()
-    .slice(0, 10)
-  expect(
-    Number(
-      (
-        await f.writePublic(
-          [
-            {
-              ...source,
-              revision: source.revision + 1,
-              attributes: { ...source.attributes, authorityScopeId: null },
-            },
-          ],
-          "responsibility:scope-change",
-        )
-      ).status,
-    ),
-  ).toBe(422)
-  expect(await f.state()).toEqual(before)
-  const deleted = await f.database
-    .prepare("DELETE FROM company_responsibility_period_bindings")
-    .run()
-    .catch((cause: unknown) => cause)
-  expect(deleted).toBeInstanceOf(Error)
-  expect(await f.state()).toEqual(before)
-  expect(
-    Number(
-      (
-        await f.writePublic(
-          [{ ...source, revision: source.revision + 1, effectiveTo: end }],
-          "responsibility:half-write",
-        )
-      ).status,
-    ),
-  ).toBe(201)
-})
-
 test("責務の公開保存失敗では初期化を全取消し、同じ依頼で再試行できる", async () => {
   const f = await fixture()
   const before = await f.state()
   await execSql(
     f.database,
-    "CREATE TRIGGER reject_initial_responsibility BEFORE INSERT ON company_responsibility_period_bindings BEGIN SELECT RAISE(ABORT, 'injected responsibility binding failure'); END;",
+    "CREATE TRIGGER reject_initial_responsibility BEFORE INSERT ON company_resource_revisions WHEN NEW.resource_type = 'responsibility-assignment' BEGIN SELECT RAISE(ABORT, 'injected responsibility failure'); END;",
   )
   const input = { ...declaration, initial_responsibilities: ["PEOPLE_OPERATIONS" as const] }
   expect(Number((await f.post(input, "responsibility:bootstrap-failure")).status)).toBe(503)
   expect(await f.state()).toEqual(before)
-  expect(
-    await f.database
-      .prepare("SELECT count(*) FROM company_responsibility_resource_bindings")
-      .first<number>("count(*)"),
-  ).toBe(0)
   await execSql(f.database, "DROP TRIGGER reject_initial_responsibility")
   expect(Number((await f.post(input, "responsibility:bootstrap-failure")).status)).toBe(201)
 })
@@ -1279,7 +1162,7 @@ test("将来の責務予約に空白を残し、人事発令の終了で予約�
         kind: "department_responsibility_started",
         employeeCode: declaration.code,
         eventOn: date(0),
-        departmentCode: f.code,
+        departmentCode: "COMPANY",
       },
       "responsibility:gap-manager",
     ),
@@ -1290,7 +1173,7 @@ test("将来の責務予約に空白を残し、人事発令の終了で予約�
         kind: "department_responsibility_ended",
         employeeCode: declaration.code,
         eventOn: date(1),
-        departmentCode: f.code,
+        departmentCode: "COMPANY",
       },
       "responsibility:gap-manager-end",
     ),
@@ -1313,7 +1196,7 @@ test("人事発令の後で公開責務を編集した場合、過去発令の�
       kind: "department_responsibility_started",
       employeeCode: declaration.code,
       eventOn: date(0),
-      departmentCode: f.code,
+      departmentCode: "COMPANY",
     },
     "responsibility:correct-basis",
   )
@@ -1349,7 +1232,7 @@ test("人事発令の後で公開責務を編集した場合、過去発令の�
           kind: "department_responsibility_started",
           employeeCode: declaration.code,
           eventOn: date(1),
-          departmentCode: f.code,
+          departmentCode: "COMPANY",
         },
       },
       "responsibility:stale-correction",
@@ -1360,36 +1243,6 @@ test("人事発令の後で公開責務を編集した場合、過去発令の�
     ...source,
     revision: source.revision + 1,
     attributes: { ...source.attributes, delegationAllowed: true },
-  })
-})
-
-test("期間台帳だけを変える人事発令を拒否し、復旧後に同じ依頼を保存できる", async () => {
-  const f = await responsibilityLifecycleFixture()
-  const before = await f.state()
-  const journal = new CompanyResponsibilityJournal(createContext(f.database))
-  const prepare = journal.prepare.bind(journal)
-  const interception = vi
-    .spyOn(CompanyResponsibilityJournal.prototype, "prepare")
-    .mockImplementationOnce(async (props) => {
-      const prepared = await prepare(props)
-      if (prepared instanceof Error) {
-        return prepared
-      }
-      return { ...prepared, resources: [], bindings: [] }
-    })
-  const input = {
-    kind: "retired" as const,
-    employeeCode: declaration.code,
-    retirementOn: CalendarDateValue.restore(f.observedOn),
-  }
-  try {
-    expect(await f.apply(input, "responsibility:private-half-write")).toBeInstanceOf(Error)
-  } finally {
-    interception.mockRestore()
-  }
-  expect(await f.state()).toEqual(before)
-  expect(await f.apply(input, "responsibility:private-half-write")).toMatchObject({
-    replayed: false,
   })
 })
 

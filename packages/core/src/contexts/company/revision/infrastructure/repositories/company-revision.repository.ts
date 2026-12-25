@@ -15,9 +15,8 @@ import {
 import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 import { CompanyRevisionEntity } from "@open-base/core/company/revision/domain/entities/company-revision.entity"
 
-/** 一意の索引、Accountとの対応の確かめ、公開していない期間を守る期間の表の trigger が返す文。 */
-const databaseRefusals =
-  /UNIQUE constraint failed|company account link|company personnel reporting|company root period|employment change would|organization (?:assignment|responsibility|root|unit) /
+/** 一意の索引と、Accountとの対応の確かめが返す文。 */
+const databaseRefusals = /UNIQUE constraint failed|company account link/
 
 type CompanyCommandReceiptRow = Readonly<{
   fingerprint: string

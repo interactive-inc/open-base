@@ -9,6 +9,7 @@ const identifiers = "0082_company_open_identifiers.sql"
 const input = "0083_personnel_action_input.sql"
 const today = "0088_company_today.sql"
 const oneTime = "0090_company_one_time_records.sql"
+const ledgerOnly = "0091_company_ledger_only.sql"
 const read = (name: string) => readFileSync(join(CORE_MIGRATIONS_DIRECTORY, name), "utf8")
 
 /** 指定した移行より前の全部の移行。 */
@@ -495,7 +496,83 @@ test("一度きりの移行の記録は、台帳に同じ理由の版があり�
   expect(await schemaOf(missing)).toEqual(schema)
 })
 
-test("空白を含まない1から128文字のIDと、4種の雇用形態を受け付ける", async () => {
+test("期間と結び付けの表は、同じ事実が台帳にそろっているときだけ消し、部署の操作の受付を残す", async () => {
+  const database = await filledUntil(ledgerOnly)
+  const schema = await schemaOf(database)
+  await expect(execSql(database, read(ledgerOnly))).rejects.toThrow(/CHECK constraint failed/)
+  expect(await schemaOf(database)).toEqual(schema)
+
+  const version = (type: string, resourceId: string, commandId: string, attributes: object) =>
+    insert(database, "company_resource_revisions", {
+      organization_id: organization,
+      resource_type: type,
+      resource_id: resourceId,
+      revision: 1,
+      organization_revision: 1,
+      state: "active",
+      effective_from: "2024-01-01",
+      attributes_json: JSON.stringify(attributes),
+      command_id: commandId,
+      actor_account_id: account,
+      reason: "Example",
+      recorded_at: 1,
+    })
+  await fill(database, [
+    database.prepare("DELETE FROM company_employment_attributes"),
+    database.prepare("DELETE FROM company_resource_heads WHERE resource_type = 'employment'"),
+    insertHead(database, "employee", manager, { personId: person }),
+    insertHead(database, "employment", employment, {
+      employeeId: employee,
+      employmentType: "FULL_TIME",
+    }),
+    insertHead(database, "employment", ended, {
+      employeeId: employee,
+      employmentType: "PART_TIME",
+    }),
+    version("organization-unit", period, `legacy-org:${operation}`, {
+      organizationUnitId: unit,
+      code: "EXAMPLE",
+      officialName: "Example",
+      kind: "DEPARTMENT",
+      parentOrganizationUnitId: null,
+    }),
+    version("assignment", id("73"), `lifecycle:${action}:0`, {
+      employeeId: employee,
+      employmentId: employment,
+      organizationUnitId: unit,
+      assignmentType: "PRIMARY",
+      positionTitle: null,
+    }),
+  ])
+  // 上長の関係だけが足りない。
+  await expect(execSql(database, read(ledgerOnly))).rejects.toThrow(/CHECK constraint failed/)
+
+  await fill(database, [
+    version("reporting-relation", id("72"), `lifecycle:${action}:0`, {
+      employeeId: employee,
+      organizationUnitId: unit,
+      managerEmployeeId: manager,
+    }),
+  ])
+  await execSql(database, read(ledgerOnly))
+
+  const after = await rowsOf(database)
+  expect([...after.keys()].filter((name) => /_period_versions$|_bindings$/.test(name))).toEqual([
+    "system_identity_bindings",
+    "system_role_bindings",
+  ])
+  expect(after.get("company_organization_change_receipts")).toEqual([
+    JSON.stringify({
+      id: operation,
+      request_fingerprint: "0".repeat(64),
+      organization_unit_id: unit,
+      recorded_at: 1,
+    }),
+  ])
+  expect((await database.prepare("PRAGMA foreign_key_check").all()).results).toEqual([])
+})
+
+test("空白を含まない1から128文字のIDを受け付ける", async () => {
   const database = await createLocalD1Database()
   const employ = (employeeId: string) =>
     insert(database, "company_employees", {
@@ -510,17 +587,6 @@ test("空白を含まない1から128文字のIDと、4種の雇用形態を受�
   for (const refused of ["", " ", "a b", "a\tb", "a\u3000b", "a\u00a0b", "x".repeat(129)]) {
     await expect(employ(refused)).rejects.toThrow(/CHECK constraint failed/)
   }
-
-  const contract = (type: string) =>
-    insert(
-      database,
-      "company_employments",
-      employmentRow(`employment:${type}`, "employee:one", type, "2024-12-31"),
-    ).run()
-  for (const type of ["FULL_TIME", "CONTRACT", "PART_TIME", "CONTRACTOR"]) {
-    await contract(type)
-  }
-  await expect(contract("OTHER")).rejects.toThrow(/CHECK constraint failed/)
 })
 
 test("人物の外部アカウントは、有効なものの中で提供元、場所、識別子の組を一つに限る", async () => {

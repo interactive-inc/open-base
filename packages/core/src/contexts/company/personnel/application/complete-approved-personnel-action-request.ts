@@ -111,7 +111,7 @@ export class CompleteApprovedPersonnelActionRequest {
       accountId: props.accountId,
       executedAt: props.completedAt,
       executionGuards,
-      persistence: prepared.persistence,
+      confirmed: prepared,
       request: { id: props.request.id, applicationId: props.request.applicationId },
     })
 

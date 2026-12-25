@@ -187,15 +187,6 @@ describe("employee profile writes share the public Person history", () => {
   test("氏名の成功応答、名簿、人物履歴、Account表示名が一致し、過去の氏名を保全する", async () => {
     const context = await fixture()
     const profile = await context.version()
-    await execSql(
-      context.database,
-      "DROP TRIGGER IF EXISTS company_account_employee_links_delete_guard",
-    )
-    await context.database
-      .prepare(
-        "DELETE FROM company_account_employee_links WHERE account_id = 'e419466c-18a7-4fec-a665-7bf591769bf4'",
-      )
-      .run()
     const response = await context.write(
       { name: "Changed Person", profile },
       "name-change",
@@ -562,46 +553,6 @@ describe("employee profile writes share the public Person history", () => {
     })
     expect(scheduled.ok && scheduled.resources[0]?.readText("officialName")).toBe("Future Person")
     expect(scheduled.ok && scheduled.resources[0]?.readText("phone")).toBe("010-1000-1000")
-  })
-
-  test("公開正本に未接続の従業員は版を返さず、片方だけ更新しない", async () => {
-    const context = await fixture()
-    await execSql(
-      context.database,
-      "INSERT INTO company_employees (id, name, code, email, phone, created_at, updated_at) VALUES ('f16bf60f-1a1b-4eaf-96be-b9006f755c00', 'Legacy Person', 'LEGACY-001', NULL, NULL, 0, 0);",
-    )
-    context.actors.current = CompanyActorValue.restore({
-      accountId: "e419466c-18a7-4fec-a665-7bf591769bf4",
-      employeeId: "f16bf60f-1a1b-4eaf-96be-b9006f755c00",
-      organizationIds: [CompanyOrganizationIdValue.DEFAULT],
-      capabilities: [],
-    })
-    expect(responseSchema.parse(await (await context.read()).json())).toEqual({
-      name: "Legacy Person",
-      phone: null,
-      profile: null,
-    })
-    expect(
-      (
-        await context.write({
-          phone: "020-2000-2000",
-          profile: {
-            employeeId: "f16bf60f-1a1b-4eaf-96be-b9006f755c00",
-            personRevision: 1,
-            organizationRevision: 1,
-            effectiveOn: "2026-06-02",
-          },
-        })
-      ).status,
-    ).toBe(409)
-    expect(await context.counts()).toEqual({ revisions: 1, receipts: 1, organization_revision: 1 })
-    expect(
-      await context.database
-        .prepare(
-          "SELECT phone FROM company_employees WHERE id = 'f16bf60f-1a1b-4eaf-96be-b9006f755c00'",
-        )
-        .first<{ phone: string | null }>(),
-    ).toEqual({ phone: null })
   })
 })
 

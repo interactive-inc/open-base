@@ -10,16 +10,6 @@ type OrganizationalAuthorityErrorCode =
   | "organizational_authority_account_employee_missing"
   | "organizational_authority_manager_cycle"
 
-type OrganizationChangeValidationCode =
-  | "empty_change"
-  | "invalid_revision"
-  | "invalid_operation"
-  | "invalid_audit"
-  | "invalid_identity"
-  | "unknown_employee"
-  | "invalid_organization"
-  | "invalid_workforce"
-
 export class InvalidOrganizationLifecycleStateError extends DomainError {
   readonly code = "invalid_organization_lifecycle_state"
 
@@ -29,28 +19,12 @@ export class InvalidOrganizationLifecycleStateError extends DomainError {
   }
 }
 
-export class InvalidOrganizationPeriodProjectionError extends DomainError {
-  readonly code = "invalid_organization_period_projection"
-
-  constructor() {
-    super("organization period rows cannot be projected to the canonical workforce model")
-    this.name = "InvalidOrganizationPeriodProjectionError"
-  }
-}
-
 export class InvalidOrganizationUnitProjectionError extends DomainError {
   readonly code = "invalid_organization_unit_projection"
 
   constructor() {
     super("organization unit rows cannot be projected to the canonical model")
     this.name = "InvalidOrganizationUnitProjectionError"
-  }
-}
-
-export class OrganizationChangeValidationError extends DomainError {
-  constructor(readonly code: OrganizationChangeValidationCode) {
-    super(code)
-    this.name = "OrganizationChangeValidationError"
   }
 }
 

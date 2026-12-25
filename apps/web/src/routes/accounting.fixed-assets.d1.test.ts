@@ -1,3 +1,4 @@
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { FixedAssetRunEntity } from "@open-base/core/accounting/fixed-asset/domain/entities/fixed-asset-run.entity"
@@ -216,7 +217,7 @@ test("固定資産は仕訳の機能を前提にし、操作ごとの権限と�
 })
 
 test("基準以上の登録は本人以外の承認を受けた下書きの版だけで記録し、再送は同じ版を返す", async () => {
-  const { send, listed, approved, db } = await setup()
+  const { send, listed, approved, db, fixture } = await setup()
   const small = asset()
   const key = crypto.randomUUID()
   for (let i = 0; i < 2; i++) {
@@ -286,11 +287,10 @@ test("基準以上の登録は本人以外の承認を受けた下書きの版�
   const unknown = await send(assets, asset({ organization_unit_id: crypto.randomUUID() }))
   expect(unknown.status).toBe(409)
   expect(await unknown.text()).toContain("fixed_asset_organization_unavailable")
-  const unit = await db
-    .prepare(
-      "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-    )
-    .first<string>("id")
+  const { organizationUnitId: unit } = await publishCompanyRoot(db, {
+    actorAccountId: fixture.creator.accountId,
+    recordedAt: fixture.at.getTime(),
+  })
   expect((await send(assets, asset({ organization_unit_id: unit }))).status).toBe(200)
   const outOfRange = await send(
     assets,

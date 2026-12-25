@@ -1,107 +1,57 @@
-import { type LifecycleSchedule } from "@open-base/core/company/kernel/domain/values/lifecycle-schedule.value"
-import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
-import {
-  CompanyOperationError,
-  CompanyUnexpectedError,
-} from "@open-base/core/company/kernel/domain/errors"
-import type { Context } from "@open-base/core/lib/database/execution-context"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { assignmentChanges } from "@open-base/core/database/statements/company/organization"
-import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
-import { sql } from "drizzle-orm"
-import { lifecycleOutbox } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
-import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import type { EmployeeHistoryEntity } from "@open-base/core/company/personnel/domain/entities/employee-history.entity"
 import type { ConfirmedPersonnelAction } from "@open-base/core/company/personnel/domain/values/confirmed-personnel-action.value"
 import { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
-import { LifecycleMutationSequenceValue } from "@open-base/core/company/personnel/domain/values/lifecycle-mutation-sequence.value"
 import { PersonnelRecordJsonValue } from "@open-base/core/company/personnel/domain/values/personnel-record-json.value"
-import { PersonnelPeriodStatementsAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-period-statements.adapter"
+import { PersonnelWriteFailureAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-write-failure.adapter"
+import { CompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/company-resource-journal"
+import { lifecycleOutbox } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
+import { organizationChanges } from "@open-base/core/database/statements/company/organization"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { sql } from "drizzle-orm"
 
-type CurrentLifecycleProjection = {
-  status: "active" | "leave" | "retired"
-  departmentCode: string | null
-  assignmentType: "primary" | null
-  positionTitle: string | null
-}
-
-type Props = ConfirmedPersonnelAction &
-  Readonly<{
-    /** 公開した人、雇用、所属の履歴を進める文と、その履歴が扱う期間。 */
-    journal: Readonly<{
-      statements: ReadonlyArray<D1PreparedStatement>
-      identityStatements: ReadonlyArray<D1PreparedStatement>
-      openingEmploymentStatements: ReadonlyArray<D1PreparedStatement>
-    }>
-  }>
-
-/** 人事発令を確定する文。版の競合の検査、発令の行、期間の版、公開した履歴、監査を一つのbatchに並べる。 */
+/** 人事発令を確定する文。台帳の版、従業員と組織の版、発令の行、監査を一つのbatchに並べる。 */
 export class PersonnelActionStatementsAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  prepare(props: Props): D1PreparedStatement[] | CompanyOperationError {
-    const periodStatements = new PersonnelPeriodStatementsAdapter(this.c)
-    const nextEmployeeRevision = props.revisions.employeeRevision + 1
+  async prepare(
+    props: ConfirmedPersonnelAction,
+  ): Promise<D1PreparedStatement[] | CompanyOperationError> {
+    const journal =
+      props.change === null
+        ? { statements: [], commit: null }
+        : await new CompanyResourceJournal(this.c).prepare(props.change)
 
-    const canonicalMutations = new LifecycleMutationSequenceValue({
-      mutations: props.projection.mutations,
-    }).organizational
+    if (journal instanceof Error) {
+      return new PersonnelWriteFailureAdapter(this.c).refusal(journal)
+    }
 
-    // 訂正元を戻す途中で置換後の雇用を再び閉じない。各段階で親を開いてから子を開き、子を閉じてから親を閉じる。
-    const persistenceMutations = [
-      ...new LifecycleMutationSequenceValue({
-        mutations: props.projection.mutations.slice(0, props.projection.restorationMutationCount),
-      }).inWriteOrder,
-      ...new LifecycleMutationSequenceValue({
-        mutations: props.projection.mutations.slice(props.projection.restorationMutationCount),
-      }).inWriteOrder,
+    return [
+      // 新しい従業員の行は台帳の文が作る。発令の行がそれを参照するので、台帳の文を先に置く。
+      ...journal.statements,
+      ...this.recordAction(props),
+      ...(props.change?.affectsOrganization === true
+        ? [
+            toD1Statement(
+              this.c.env.DB,
+              organizationChanges.advanceRevision({ updatedAt: props.change.recordedAt }),
+            ),
+          ]
+        : []),
+      ...this.audit(props),
+      ...(journal.commit === null ? [] : [journal.commit]),
     ]
+  }
 
-    const nextOrganizationRevision =
-      props.revisions.organizationRevision + canonicalMutations.length
-
+  private recordAction(props: ConfirmedPersonnelAction): ReadonlyArray<D1PreparedStatement> {
     const input = new PersonnelActionInputValue({ action: props.command.input })
-    const sourceAction = input.effective
 
-    const statements: Array<D1PreparedStatement> = []
-
-    // 新しい従業員は、公開した人と従業員からの投影として作る。発令の行が参照するので先に置く。
-    if (props.prospectiveEmployee !== undefined) {
-      if (props.journal.identityStatements.length === 0) {
-        return new CompanyUnexpectedError("新しい従業員の公開記録がありません")
-      }
-
-      statements.push(...props.journal.identityStatements)
-    }
-
-    if (props.projection.affectsOrganization) {
-      statements.push(
-        toD1Statement(
-          this.c.env.DB,
-          assignmentChanges.registerOrganizationChange({
-            id: props.action.id,
-            expectedRevision: props.revisions.organizationRevision,
-            changeCount: canonicalMutations.length,
-            recordedAt: props.action.recordedAt * 1_000,
-            actorAccountId: String(props.command.session.accountId),
-            reason: `personnel_action:${props.action.kind}`,
-            evidenceReferencesJson: new PersonnelRecordJsonValue({
-              record: [
-                {
-                  context: "company",
-                  kind: "personnel_action",
-                  id: props.action.id,
-                  version: String(nextEmployeeRevision),
-                },
-              ],
-            }).text,
-          }),
-        ),
-      )
-    }
-
-    statements.push(
+    const statements = [
       toD1Statement(
         this.c.env.DB,
         lifecycleChanges.ensureRevision({
@@ -118,9 +68,6 @@ export class PersonnelActionStatementsAdapter {
         }),
       ),
       abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
-    )
-
-    statements.push(
       toD1Statement(
         this.c.env.DB,
         lifecycleChanges.recordAction({
@@ -140,123 +87,90 @@ export class PersonnelActionStatementsAdapter {
           summaryJson: new PersonnelRecordJsonValue({ record: props.action.summary }).text,
         }),
       ),
-      abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
-      // 訂正では元の発令を戻し終えてから新しい雇用を開く。同じ従業員の有効な雇用を並べない。
-      ...persistenceMutations.flatMap((mutation, index) => [
-        ...(index === props.projection.restorationMutationCount
-          ? props.journal.openingEmploymentStatements
-          : []),
-        ...periodStatements.prepare({
-          mutation,
-        }),
-      ]),
-      ...(persistenceMutations.length <= props.projection.restorationMutationCount
-        ? props.journal.openingEmploymentStatements
-        : []),
-      ...props.journal.statements,
-    )
+    ]
 
-    if (props.projection.affectsOrganization) {
-      statements.push(
-        toD1Statement(this.c.env.DB, assignmentChanges.completeOrganizationChange(props.action.id)),
-        abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
-      )
+    if (props.action.kind !== "hire" && props.action.kind !== "retired") {
+      return statements
     }
 
-    if (props.action.kind === "hire" || props.action.kind === "retired") {
-      statements.push(
-        toD1Statement(
-          this.c.env.DB,
-          sql`INSERT INTO ${lifecycleOutbox}
-               (personnel_action_id, effect_type, payload_json, attempt_count,
-                next_attempt_at, processed_at, last_error_code, created_at)
-             VALUES (${props.action.id}, ${props.action.kind}, ${new PersonnelRecordJsonValue({ record: { actionId: props.action.id, employeeId: props.action.employeeId } }).text}, 0, ${props.action.recordedAt}, NULL, NULL, ${props.action.recordedAt})`,
-        ),
-      )
-    }
+    const payload = new PersonnelRecordJsonValue({
+      record: { actionId: props.action.id, employeeId: props.action.employeeId },
+    })
 
-    statements.push(
-      ...this.c.var.revisions.access.audit({
-        targetType: "employee",
-        targetId: props.action.employeeId,
-        revision: nextEmployeeRevision,
-        action:
-          props.action.kind === "corrected"
-            ? "employee.lifecycle.corrected"
-            : "employee.lifecycle.applied",
-        before: this.toSafeAuditState(
-          this.currentProjection(props.scheduleBefore, props.businessDate),
-          props.revisions.employeeRevision,
-          props.revisions.organizationRevision,
-        ),
-        after: this.toSafeAuditState(
-          this.currentProjection(props.projection.schedule, props.businessDate),
-          nextEmployeeRevision,
-          nextOrganizationRevision,
-        ),
-        metadata: {
-          ...("positionReference" in sourceAction && sourceAction.positionReference !== undefined
-            ? { positionReference: sourceAction.positionReference }
-            : {}),
-          actionKind: props.action.kind,
-          effectiveOn: props.action.eventOn,
-          ...(props.command.expectedCompanyRevision === undefined
-            ? {}
-            : { expectedCompanyRevision: props.command.expectedCompanyRevision }),
-        },
-      }),
-    )
-
-    return statements
+    return [
+      ...statements,
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO ${lifecycleOutbox}
+             (personnel_action_id, effect_type, payload_json, attempt_count,
+              next_attempt_at, processed_at, last_error_code, created_at)
+           VALUES (${props.action.id}, ${props.action.kind}, ${payload.text}, 0, ${props.action.recordedAt}, NULL, NULL, ${props.action.recordedAt})`,
+      ),
+    ]
   }
 
-  private currentProjection(schedule: LifecycleSchedule, date: string): CurrentLifecycleProjection {
-    const employment = schedule.employments.find((period) =>
-      new HalfOpenPeriod(period).containsDate(date),
-    )
+  private audit(props: ConfirmedPersonnelAction): ReadonlyArray<D1PreparedStatement> {
+    const action = new PersonnelActionInputValue({ action: props.command.input }).effective
 
-    if (employment === undefined) {
+    return this.c.var.revisions.access.audit({
+      targetType: "employee",
+      targetId: props.action.employeeId,
+      revision: props.revisions.employeeRevision + 1,
+      action:
+        props.action.kind === "corrected"
+          ? "employee.lifecycle.corrected"
+          : "employee.lifecycle.applied",
+      before: {
+        ...this.stateOf(props, props.projection.before),
+        employeeRevision: props.revisions.employeeRevision,
+        organizationRevision: props.revisions.organizationRevision,
+      },
+      after: {
+        ...this.stateOf(props, props.projection.after),
+        employeeRevision: props.revisions.employeeRevision + 1,
+        organizationRevision:
+          props.revisions.organizationRevision + Number(props.change?.affectsOrganization === true),
+      },
+      metadata: {
+        ...("positionReference" in action && action.positionReference !== undefined
+          ? { positionReference: action.positionReference }
+          : {}),
+        actionKind: props.action.kind,
+        effectiveOn: props.action.eventOn,
+        ...(props.command.expectedCompanyRevision === undefined
+          ? {}
+          : { expectedCompanyRevision: props.command.expectedCompanyRevision }),
+      },
+    })
+  }
+
+  /** 会社の営業日の、監査に残してよい在籍状態と主務。 */
+  private stateOf(props: ConfirmedPersonnelAction, history: EmployeeHistoryEntity) {
+    const employment = history.employmentOn(props.businessDate)
+    const primary = history.assignmentOn(props.businessDate, "primary")
+
+    if (employment === null || primary === null) {
       return {
-        status: "retired",
+        status:
+          employment === null
+            ? "retired"
+            : employment.period.attributes.status === "ON_LEAVE"
+              ? "leave"
+              : "active",
         departmentCode: null,
         assignmentType: null,
         positionTitle: null,
       }
     }
 
-    const status = schedule.statuses.find(
-      (period) =>
-        period.employmentPeriodId === employment.employmentId &&
-        new HalfOpenPeriod(period).containsDate(date),
-    )
-
-    const primary = schedule.assignments.find(
-      (period) =>
-        period.employmentPeriodId === employment.employmentId &&
-        period.assignmentType === "primary" &&
-        new HalfOpenPeriod(period).containsDate(date),
-    )
-
     return {
-      status: status?.status ?? "active",
-      departmentCode: primary?.departmentCode ?? null,
-      assignmentType: primary === undefined ? null : "primary",
-      positionTitle: primary?.positionTitle ?? null,
-    }
-  }
-
-  private toSafeAuditState(
-    state: CurrentLifecycleProjection,
-    employeeRevision: number,
-    organizationRevision: number,
-  ) {
-    return {
-      status: state.status,
-      departmentCode: state.departmentCode,
-      assignmentType: state.assignmentType,
-      positionTitle: state.positionTitle,
-      employeeRevision,
-      organizationRevision,
+      status: employment.period.attributes.status === "ON_LEAVE" ? "leave" : "active",
+      departmentCode: props.references.departmentCodeOn(
+        String(primary.period.attributes.organizationUnitId),
+        props.businessDate,
+      ),
+      assignmentType: "primary",
+      positionTitle: primary.period.attributes.positionTitle ?? null,
     }
   }
 }

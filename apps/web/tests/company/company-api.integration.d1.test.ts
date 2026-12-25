@@ -251,10 +251,10 @@ describe("canonical Company API", () => {
     ).toMatchObject({ name: "Updated Person", code: "E002" })
     expect(
       await database
-        .prepare("SELECT status FROM company_employments WHERE id = ?")
+        .prepare("SELECT status FROM company_employees WHERE employment_id = ?")
         .bind(employment.id)
         .first(),
-    ).toMatchObject({ status: "ON_LEAVE" })
+    ).toMatchObject({ status: "leave" })
   })
 
   test("存在しない参照先への従業員・雇用登録は422で拒否し、修正後に同じkeyで再試行できる", async () => {
@@ -978,10 +978,10 @@ test("UUIDでない識別子の従業員と雇用を登録し、その識別子�
   expect(await api.status("employees?id=E-001")).toBe(200)
   expect(
     await api.db
-      .prepare("SELECT employee_id, employment_type FROM company_employments WHERE id = ?1")
+      .prepare("SELECT id, status FROM company_employees WHERE employment_id = ?1")
       .bind("E-001:first")
       .first(),
-  ).toEqual({ employee_id: "E-001", employment_type: "CONTRACTOR" })
+  ).toEqual({ id: "E-001", status: "active" })
 })
 
 test.each(["has space", "x".repeat(129)])(

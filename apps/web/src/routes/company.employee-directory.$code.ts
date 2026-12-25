@@ -81,6 +81,9 @@ export const GET = companyFactory.createHandlers(
     if (profile instanceof Error) {
       throw new CompanyReadUnavailableError(profile)
     }
+    if (profile === null) {
+      throw new CompanyEmployeeNotFoundError()
+    }
     const externalAccounts = await new ReadEmployeeExternalAccounts(c).execute({
       employeeId: employee.id,
     })
@@ -90,8 +93,8 @@ export const GET = companyFactory.createHandlers(
     return context.json(
       {
         code: employee.employeeCode,
-        name: profile?.person.readText("officialName") ?? employee.officialName,
-        profile: profile?.version ?? null,
+        name: profile.person.readText("officialName"),
+        profile: profile.version,
         dept_name: employee.primaryAssignment?.organizationUnitName ?? null,
         position: employee.primaryAssignment?.positionTitle ?? null,
         email: employee.email ?? "",

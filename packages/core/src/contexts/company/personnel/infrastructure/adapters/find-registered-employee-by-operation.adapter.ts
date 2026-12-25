@@ -25,16 +25,19 @@ export class FindRegisteredEmployeeByOperationAdapter {
         sql`SELECT action.kind, action.payload_fingerprint, action.recorded_by_account_id,
                 json_extract(employee.attributes_json, '$.employeeCode') AS employee_code,
                 json_extract(person.attributes_json, '$.officialName') AS official_name,
-                link.account_id
+                json_extract(link.attributes_json, '$.accountId') AS account_id
            FROM company_personnel_actions AS action
            JOIN company_resource_revisions AS employee ON employee.resource_type = 'employee'
              AND employee.resource_id = action.employee_id
-             AND employee.command_id = 'initial-workforce:' || action.id
+             AND employee.command_id IN ('lifecycle:' || action.id || ':0', 'initial-workforce:' || action.id)
            JOIN company_resource_revisions AS person ON person.organization_id = employee.organization_id
              AND person.resource_type = 'person'
              AND person.resource_id = json_extract(employee.attributes_json, '$.personId')
              AND person.command_id = employee.command_id
-           JOIN company_account_employee_resource_bindings AS link ON link.employee_id = action.employee_id
+           JOIN company_resource_revisions AS link ON link.organization_id = employee.organization_id
+             AND link.resource_type = 'account-employee-link'
+             AND json_extract(link.attributes_json, '$.employeeId') = action.employee_id
+             AND link.command_id = employee.command_id
           WHERE action.operation_id = ${operationId}`,
       ).first<{
         kind: string

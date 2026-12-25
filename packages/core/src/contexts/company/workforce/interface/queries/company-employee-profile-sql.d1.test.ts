@@ -12,7 +12,7 @@ async function profile(database: D1Database, employeeId: string) {
   ).first<Record<string, string | null>>()
 }
 
-test("接続済みの従業員は、表の列が食い違っても公開 resource の値を返す", async () => {
+test("従業員の表の列が食い違っても、台帳の値を返す", async () => {
   const f = await createCompanyAssignmentResourceTestContext()
   const published = await profile(f.database, f.creator.employeeId)
   await f.database
@@ -22,21 +22,4 @@ test("接続済みの従業員は、表の列が食い違っても公開 resourc
 
   expect(published?.official_name).toMatch(/\S/)
   expect(await profile(f.database, f.creator.employeeId)).toEqual(published)
-})
-
-test("未接続の従業員は、接続までの原記録である表の値を返す", async () => {
-  const f = await createCompanyAssignmentResourceTestContext()
-  await f.database
-    .prepare(
-      `INSERT INTO company_employees (id, name, code, email, phone, created_at, updated_at)
-       VALUES ('31cf526f-0921-48a3-be38-c1458aaf2671', 'Unconnected Person', 'LEGACY-9', 'you@example.com', NULL, 0, 0)`,
-    )
-    .run()
-
-  expect(await profile(f.database, "31cf526f-0921-48a3-be38-c1458aaf2671")).toEqual({
-    official_name: "Unconnected Person",
-    employee_code: "LEGACY-9",
-    email: "you@example.com",
-    phone: null,
-  })
 })

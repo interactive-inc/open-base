@@ -3,30 +3,30 @@ import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
-async function legacyLinks(database: D1Database) {
+async function todayLinks(database: D1Database) {
   const rows = await database
     .prepare(
-      "SELECT account_id, employee_id FROM company_account_employee_links ORDER BY account_id",
+      "SELECT account_id, id AS employee_id FROM company_employees WHERE account_id IS NOT NULL ORDER BY account_id",
     )
     .all<{ account_id: string; employee_id: string }>()
   return rows.results.map((row) => `${row.account_id}=${row.employee_id}`)
 }
 
-test("公開したAccountと従業員の対応を手書きの挿入なしで対応表へ投影する", async () => {
+test("公開したAccountと従業員の対応を、今日の従業員の表へ写す", async () => {
   const c = await createGovernanceTaskTestContext()
   const published = c.resources
     .filter((resource) => resource.type === "account-employee-link")
     .map(
       (resource) =>
-        `${z.string().parse(z.string().parse(z.string().parse(z.string().parse(resource.attributes.accountId))))}=${z.string().parse(z.string().parse(z.string().parse(z.string().parse(resource.attributes.employeeId))))}`,
+        `${z.string().parse(resource.attributes.accountId)}=${z.string().parse(resource.attributes.employeeId)}`,
     )
     .toSorted()
 
   expect(published.length).toBeGreaterThan(1)
-  expect(await legacyLinks(c.database)).toEqual(published)
+  expect(await todayLinks(c.database)).toEqual(published)
 })
 
-test("同じ対の再公開は対応表を変えず、別の相手への付け替えは全体を中断する", async () => {
+test("同じ対の再公開は従業員の表を変えず、別の相手への付け替えは全体を中断する", async () => {
   const c = await createGovernanceTaskTestContext()
   const links = c.resources.filter((resource) => resource.type === "account-employee-link")
   const first = links[0]
@@ -34,10 +34,10 @@ test("同じ対の再公開は対応表を変えず、別の相手への付け�
   if (first === undefined || second === undefined) {
     throw new Error("link fixtures are missing")
   }
-  const before = await legacyLinks(c.database)
+  const before = await todayLinks(c.database)
 
   await c.write([{ ...first, revision: 2 }])
-  expect(await legacyLinks(c.database)).toEqual(before)
+  expect(await todayLinks(c.database)).toEqual(before)
 
   const revision = await c.database
     .prepare(
@@ -53,7 +53,7 @@ test("同じ対の再公開は対応表を変えず、別の相手への付け�
       },
     ]),
   ).rejects.toThrow()
-  expect(await legacyLinks(c.database)).toEqual(before)
+  expect(await todayLinks(c.database)).toEqual(before)
   expect(
     await c.database
       .prepare(

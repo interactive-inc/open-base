@@ -1,8 +1,8 @@
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
-import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
-import { CompanyEmploymentJournalChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-journal-change.value"
+import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
+import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import { CompanyEmploymentStartCorrectionTargetValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction-target.value"
 import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
@@ -30,8 +30,6 @@ export class CompanyEmploymentStartCorrectionValue {
       history: ReadonlyArray<HistoricalEmployment>
       correctsRevision: number
       startsOn: CalendarDate
-      commandId: string
-      recordedAt: number
     }>,
   ): CompanyEmploymentStartCorrectionValue | CompanyResourceValidationError {
     if (
@@ -76,8 +74,11 @@ export class CompanyEmploymentStartCorrectionValue {
       return new CompanyResourceValidationError("invalid_resource")
     }
 
-    const employeeId = WorkforceIdValue.restore("employee", timeline.employeeId)
-    const employmentId = WorkforceIdValue.restore("employment", timeline.employmentId)
+    const effective = CompanyResourceEffectiveHistoryValue.create(input.history)
+
+    if (effective instanceof Error) {
+      return effective
+    }
 
     const expectedPeriods = timeline.periods.map((period, index) => ({
       startsOn: index === 0 ? input.startsOn : period.startsOn,
@@ -85,41 +86,56 @@ export class CompanyEmploymentStartCorrectionValue {
       status: period.status,
     }))
 
-    const planned = CompanyEmploymentJournalChangeValue.create({
-      organizationId: timeline.organizationId,
-      history: input.history,
-      correctingStartRevision: input.correctsRevision,
-      employment: {
-        periodId: employmentId,
-        revision: timeline.revision,
-        startsOn: input.startsOn,
-        endsOn: timeline.endsOn,
-        isVoid: false,
-        recordedByActionId: input.commandId,
-        recordedAt: input.recordedAt,
-        employeeId,
-        employmentId,
-      },
-      statuses: expectedPeriods.map((period, index) => ({
-        periodId: `${input.commandId}:status:${index}`,
-        revision: timeline.revision,
-        startsOn: period.startsOn,
-        endsOn: period.endsOn,
-        isVoid: false,
-        recordedByActionId: input.commandId,
-        recordedAt: input.recordedAt,
-        employmentPeriodId: employmentId,
-        employeeId,
-        status: period.status,
-      })),
-      initialAttributes: firstActive.attributes,
-    })
+    const dates = [
+      ...new Set([
+        input.startsOn,
+        ...effective.resources.flatMap((resource) =>
+          resource.effectiveTo === null
+            ? [resource.effectiveFrom]
+            : [resource.effectiveFrom, resource.effectiveTo],
+        ),
+      ]),
+    ].toSorted()
 
-    if (planned instanceof Error) {
-      return planned
+    const resources: CompanyResourceDraft[] = []
+
+    for (const entry of dates.entries()) {
+      const current = effective.resources
+        .filter((resource) => resource.effectiveFrom <= entry[1])
+        .toSorted((left, right) => right.effectiveFrom.localeCompare(left.effectiveFrom))[0]
+
+      const period = expectedPeriods.find((candidate) =>
+        new HalfOpenPeriod(candidate).containsDate(entry[1]),
+      )
+
+      const resource: CompanyResourceDraft = {
+        organizationId: timeline.organizationId,
+        type: "employment",
+        id: timeline.employmentId,
+        revision: timeline.revision + resources.length + 1,
+        state: entry[1] < input.startsOn ? "void" : "active",
+        effectiveFrom: entry[1],
+        effectiveTo: dates[entry[0] + 1] ?? null,
+        attributes: {
+          ...(current?.attributes ?? firstActive.attributes),
+          status:
+            period === undefined ? "TERMINATED" : period.status === "leave" ? "ON_LEAVE" : "ACTIVE",
+        },
+      }
+
+      // 直した後の開始日の版は、同じ日の版が既にあっても必ず足す。どの版が訂正かを残すため。
+      if (
+        entry[1] === input.startsOn ||
+        current === undefined ||
+        current.revision === input.correctsRevision ||
+        current.effectiveFrom !== entry[1] ||
+        current.effectiveTo !== resource.effectiveTo ||
+        current.state !== resource.state ||
+        current.attributes["status"] !== resource.attributes["status"]
+      ) {
+        resources.push(resource)
+      }
     }
-
-    const resources = planned.resources.map((resource) => resource.toProps())
 
     // 直した後の開始日より前に残る版の取消も、同じ訂正の一部にする。訂正でない取消は、使用中の雇用では断られる。
     const corrections = resources

@@ -34,8 +34,9 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
   const database = imported.database
   const people = (
     await database
-      .prepare(`SELECT employee.id, link.account_id FROM company_employees employee
-    JOIN company_account_employee_links link ON link.employee_id = employee.id ORDER BY employee.name`)
+      .prepare(
+        "SELECT id, account_id FROM company_employees WHERE account_id IS NOT NULL ORDER BY name",
+      )
       .all<{ id: string; account_id: string }>()
   ).results.map((row) => ({
     employeeId: WorkforceIdValue.restore("employee", row.id),

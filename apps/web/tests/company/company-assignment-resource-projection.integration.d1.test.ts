@@ -1,12 +1,11 @@
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
-import { createContext } from "@open-base/core/lib/database/create-context"
+import { CompanyChangeConsistencyAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-change-consistency.adapter"
 import { captureMethod } from "@tests/capture-method"
-import { ReadCompanyResources } from "@open-base/core/company/revision/interface/queries/read-company-resources"
+import { EmployeeLedgerAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-ledger.adapter"
+import { CompanyUnexpectedError } from "@open-base/core/company/kernel/domain/errors"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { CompanyAssignmentResourceHistory } from "@open-base/core/company/organization/interface/queries/company-assignment-resource-history"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
-import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -40,10 +39,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         "reporting:manager-before-exit",
       ),
     ).toMatchObject({ replayed: false })
-    const revisions = await new ReadEmployeeLifecycle(f.context).loadRevisions(managerId)
-    if (revisions instanceof Error) {
-      throw revisions
-    }
+    const revisions = await f.lifecycleRevisions(managerId)
     const request = {
       json: {
         action: { kind: "retired", employeeCode: "MANAGER-001", retirementOn: "2030-06-30" },
@@ -337,11 +333,11 @@ describe("公開Assignmentと業務の所属期間", () => {
       employeeCode: "MANAGER-001",
       retirementOn: CalendarDateValue.restore("2030-06-30"),
     } satisfies PersonnelActionInput
-    const original = captureMethod(ReadCompanyResources.prototype, "findReportingRelationHistory")
+    const original = captureMethod(EmployeeLedgerAdapter.prototype, "read")
     const intercepted = vi
-      .spyOn(ReadCompanyResources.prototype, "findReportingRelationHistory")
-      .mockImplementationOnce(async function (this: ReadCompanyResources, ...args) {
-        const history = await original(this, ...args)
+      .spyOn(EmployeeLedgerAdapter.prototype, "read")
+      .mockImplementationOnce(async function (this: EmployeeLedgerAdapter, ...args) {
+        const ledger = await original(this, ...args)
         expect(
           Number(
             (
@@ -365,7 +361,7 @@ describe("公開Assignmentと業務の所属期間", () => {
             ).status,
           ),
         ).toBe(201)
-        return history
+        return ledger
       })
     try {
       expect(
@@ -791,11 +787,6 @@ describe("公開Assignmentと業務の所属期間", () => {
         resource.readText("managerEmployeeId"),
       ),
     ).toEqual([f.people[rejected + 1]!.employeeId])
-    expect(
-      await f.database
-        .prepare("SELECT count(*) AS count FROM company_personnel_reporting_bindings")
-        .first<number>("count"),
-    ).toBe(1)
   })
 
   test("上長変更を公開履歴へ保存し、役職変更と独立した複数上長を保全する", async () => {
@@ -815,11 +806,11 @@ describe("公開Assignmentと業務の所属期間", () => {
     const before = await f.persisted()
     await execSql(
       f.database,
-      "CREATE TRIGGER reject_reporting_binding BEFORE INSERT ON company_personnel_reporting_bindings BEGIN SELECT RAISE(ABORT, 'injected reporting binding failure'); END;",
+      "CREATE TRIGGER reject_action BEFORE INSERT ON company_personnel_actions BEGIN SELECT RAISE(ABORT, 'injected action failure'); END;",
     )
     expect(await f.personnel(input, "reporting:start")).toBeInstanceOf(Error)
     expect(await f.persisted()).toEqual(before)
-    await execSql(f.database, "DROP TRIGGER reject_reporting_binding")
+    await execSql(f.database, "DROP TRIGGER reject_action")
     expect(await f.personnel(input, "reporting:start")).toMatchObject({ replayed: false })
     const saved = await f.persisted()
     expect(await f.personnel(input, "reporting:start")).toMatchObject({ replayed: true })
@@ -885,13 +876,6 @@ describe("公開Assignmentと業務の所属期間", () => {
     expect(resolution.candidates.map((candidate) => candidate.employeeId).sort()).toEqual(
       [manager.employeeId, additional.employeeId].sort(),
     )
-    expect(
-      await f.database
-        .prepare(
-          "SELECT count(*) AS count FROM company_organization_assignment_period_versions WHERE manager_employee_id IS NOT NULL",
-        )
-        .first<number>("count"),
-    ).toBe(0)
   })
 
   test("上長変更の訂正で発効前を復元し、退職で対応する指揮命令を終了する", async () => {
@@ -988,8 +972,8 @@ describe("公開Assignmentと業務の所属期間", () => {
     expect(await f.personnel(input, "reporting:cycle")).toBeInstanceOf(Error)
     expect(await f.persisted()).toEqual(before)
     const reader = vi
-      .spyOn(ReadCompanyResources.prototype, "findReportingRelationHistory")
-      .mockResolvedValue(new Error("injected reporting read failure"))
+      .spyOn(EmployeeLedgerAdapter.prototype, "read")
+      .mockResolvedValue(new CompanyUnexpectedError("injected ledger read failure"))
     try {
       expect(
         await f.personnel(
@@ -1012,31 +996,22 @@ describe("公開Assignmentと業務の所属期間", () => {
   test("主務を変えない兼務の追加も公開し、保存失敗と再送で所属を重複させない", async () => {
     const f = await createCompanyAssignmentResourceTestContext()
     await f.initializeAssignment()
-    const code = await f.database
-      .prepare(
-        "SELECT code FROM company_organization_unit_period_versions WHERE organization_unit_id = ?1 LIMIT 1",
-      )
-      .bind(f.root.id)
-      .first<string>("code")
-    if (code === null) {
-      throw new Error("root code missing")
-    }
     const input = {
       kind: "concurrent_assignment_started",
       employeeCode: "EMPLOYEE-001",
       eventOn: CalendarDateValue.restore("2030-04-01"),
-      departmentCode: code,
+      departmentCode: "COMPANY",
       positionTitle: "Coordinator",
       managerEmployeeCode: null,
     } satisfies PersonnelActionInput
     const before = await f.persisted()
     await execSql(
       f.database,
-      "CREATE TRIGGER reject_new_assignment_binding BEFORE INSERT ON company_assignment_period_bindings BEGIN SELECT RAISE(ABORT, 'injected assignment binding failure'); END;",
+      "CREATE TRIGGER reject_action BEFORE INSERT ON company_personnel_actions BEGIN SELECT RAISE(ABORT, 'injected action failure'); END;",
     )
     expect(await f.personnel(input, "personnel:first-concurrent")).toBeInstanceOf(Error)
     expect(await f.persisted()).toEqual(before)
-    await execSql(f.database, "DROP TRIGGER reject_new_assignment_binding")
+    await execSql(f.database, "DROP TRIGGER reject_action")
     expect(await f.personnel(input, "personnel:first-concurrent")).toMatchObject({
       replayed: false,
     })
@@ -1205,19 +1180,16 @@ describe("公開Assignmentと業務の所属期間", () => {
       ),
     ).toBe(201)
     expect(
-      await f.personnel(
-        {
-          kind: "position_changed",
-          employeeCode: "EMPLOYEE-001",
-          eventOn: CalendarDateValue.restore("2030-03-01"),
-          departmentCode: "TEAM",
-          assignmentType: "primary",
-          positionTitle: "Lead",
-          changeType: "promotion",
-        },
-        "personnel:reference",
+      Number(
+        (
+          await f.write(
+            [{ ...source, revision: 3, state: "void", effectiveFrom: "2030-03-01" }],
+            await f.companyRevision(),
+            "assignment-gap",
+          )
+        ).status,
       ),
-    ).toMatchObject({ replayed: false })
+    ).toBe(201)
     expect(
       await f.database
         .prepare(
@@ -1271,22 +1243,13 @@ describe("公開Assignmentと業務の所属期間", () => {
     expect(
       Number((await f.write([f.assignment], await f.companyRevision(), "root-start")).status),
     ).toBe(201)
-    const code = await f.database
-      .prepare(
-        "SELECT code FROM company_organization_unit_period_versions WHERE organization_unit_id = ?1 ORDER BY revision DESC LIMIT 1",
-      )
-      .bind(f.root.id)
-      .first<string>("code")
-    if (code === null) {
-      throw new Error("root code missing")
-    }
     expect(
       await f.personnel(
         {
           kind: "assignment_ended",
           employeeCode: "EMPLOYEE-001",
           eventOn: CalendarDateValue.restore("2030-04-01"),
-          departmentCode: code,
+          departmentCode: "COMPANY",
           assignmentType: "primary",
         },
         "personnel:root-end",
@@ -1424,8 +1387,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       .first<number>("count(*)")
     await execSql(
       f.database,
-      `CREATE TRIGGER fail_assignment_binding BEFORE UPDATE ON company_assignment_resource_bindings
-      BEGIN SELECT RAISE(ABORT, 'injected assignment journal failure'); END;`,
+      "CREATE TRIGGER reject_action BEFORE INSERT ON company_personnel_actions BEGIN SELECT RAISE(ABORT, 'injected action failure'); END;",
     )
     expect(await f.personnel(input, "personnel:retry")).toBeInstanceOf(Error)
     expect(await f.persisted()).toEqual(before)
@@ -1439,7 +1401,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         resource.readText("positionTitle"),
       ),
     ).toEqual(["Coordinator"])
-    await execSql(f.database, "DROP TRIGGER fail_assignment_binding")
+    await execSql(f.database, "DROP TRIGGER reject_action")
     expect(await f.personnel(input, "personnel:retry")).toMatchObject({ replayed: false })
     expect(await f.publicAssignments("2030-05-01")).toEqual([])
     const after = await f.persisted()
@@ -1704,17 +1666,15 @@ describe("公開Assignmentと業務の所属期間", () => {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
-        snapshot: [title],
+        day: [title],
       })
     }
     expect(
       (
         await f.database
-          .prepare(`SELECT period.starts_on, period.ends_on, period.position_title
-          FROM company_organization_assignment_period_versions period
-          JOIN company_assignment_period_bindings binding ON binding.period_id = period.period_id
-            AND binding.period_revision = period.revision
-          WHERE binding.resource_id = ?1 AND period.is_void = 0 ORDER BY period.starts_on`)
+          .prepare(`SELECT starts_on, ends_on, json_extract(attributes_json, '$.positionTitle') AS position_title
+          FROM company_resource_effective_periods
+          WHERE resource_type = 'assignment' AND resource_id = ?1 ORDER BY starts_on`)
           .bind(f.assignment.id)
           .all()
       ).results,
@@ -1772,7 +1732,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
-        snapshot: [title],
+        day: [title],
       })
     }
 
@@ -1793,7 +1753,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
-        snapshot: [title],
+        day: [title],
       })
     }
   })
@@ -1835,7 +1795,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
-        snapshot: [title],
+        day: [title],
       })
     }
 
@@ -1861,7 +1821,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       expect(await f.positionTitles(date)).toEqual({
         published: ["Coordinator"],
         directory: ["Coordinator"],
-        snapshot: ["Coordinator"],
+        day: ["Coordinator"],
       })
     }
   })
@@ -1916,7 +1876,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
-        snapshot: [title],
+        day: [title],
       })
     }
   })
@@ -1949,7 +1909,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
-        snapshot: [title],
+        day: [title],
       })
     }
   })
@@ -2032,7 +1992,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     })
   })
 
-  test("所属履歴の読取前に別変更が確定しても入力不正とせず競合を返す", async () => {
+  test("台帳の確かめの前に別変更が確定しても入力不正とせず競合を返す", async () => {
     const f = await createCompanyAssignmentResourceTestContext()
     expect(Number((await f.write()).status)).toBe(201)
     const pending = {
@@ -2040,10 +2000,11 @@ describe("公開Assignmentと業務の所属期間", () => {
       revision: 2,
       attributes: { ...f.assignment.attributes, positionTitle: "Retried" },
     }
-    const historyRead = vi
-      .spyOn(CompanyAssignmentResourceHistory.prototype, "readRevisions")
-      .mockImplementationOnce(async (resource) => {
-        historyRead.mockRestore()
+    const consistency = captureMethod(CompanyChangeConsistencyAdapter.prototype, "execute")
+    const check = vi
+      .spyOn(CompanyChangeConsistencyAdapter.prototype, "execute")
+      .mockImplementationOnce(async function (this: CompanyChangeConsistencyAdapter, ...args) {
+        check.mockRestore()
         expect(
           Number(
             (
@@ -2060,14 +2021,12 @@ describe("公開Assignmentと業務の所属期間", () => {
             ).status,
           ),
         ).toBe(201)
-        return new CompanyAssignmentResourceHistory(createContext(f.database)).readRevisions(
-          resource,
-        )
+        return consistency(this, ...args)
       })
     try {
       expect(Number((await f.write([pending], f.revision + 1, "pending")).status)).toBe(409)
     } finally {
-      historyRead.mockRestore()
+      check.mockRestore()
     }
     expect(await f.persisted()).toMatchObject({ company_revision: f.revision + 2 })
     expect(await f.read("2030-06-01")).toMatchObject({
@@ -2085,8 +2044,8 @@ describe("公開Assignmentと業務の所属期間", () => {
     const f = await createCompanyAssignmentResourceTestContext()
     const before = await f.persisted()
     const unavailable = vi
-      .spyOn(CompanyAssignmentResourceHistory.prototype, "readRevisions")
-      .mockResolvedValue(new Error("history unavailable"))
+      .spyOn(CompanyChangeConsistencyAdapter.prototype, "execute")
+      .mockResolvedValue(new Error("ledger unavailable"))
     try {
       expect(Number((await f.write()).status)).toBe(503)
       expect(await f.persisted()).toEqual(before)

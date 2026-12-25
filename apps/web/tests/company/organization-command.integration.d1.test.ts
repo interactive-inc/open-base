@@ -16,7 +16,7 @@ import { RevisionFixture } from "@open-base/core/company/revision/test/revision-
 import { type CompanyResourceWriteResult } from "@open-base/core/company/revision/domain/values/company-resource-write-result.value"
 import { createUnregisteredCompanyDatabase } from "@tests/company/create-unregistered-company-database.test-support"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
-import { createUnpublishedEmployeeFixture } from "@tests/company/unpublished-employee.test-support"
+import { createRegisteredEmployeeFixture } from "@tests/company/registered-employee.test-support"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
 /** 組織の変更要求の ID。 */
@@ -374,8 +374,7 @@ describe("organization command receipts and boundaries", () => {
 
 describe("legacy organization routes stay inside their Company scope", () => {
   test("別organizationの管理者は既定組織の参照・変更・成功済み依頼の再送ができない", async () => {
-    const f = await createUnpublishedEmployeeFixture()
-    await f.publish()
+    const f = await createRegisteredEmployeeFixture()
     await publishCompanyRoot(f.database, {
       actorAccountId: f.actor.accountId,
       recordedAt: f.clock.now.getTime(),

@@ -1,15 +1,9 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { sql } from "drizzle-orm"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
-import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/queries/company-employee-directory"
 import { EmployeeEntity } from "@open-base/core/company/workforce/domain/entities/employee.entity"
-import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 
-type FindEmployeeProps =
-  | Readonly<{ id: EmployeeId; asOf: CalendarDate; code?: never }>
-  | Readonly<{ code: string; id?: never; asOf?: CalendarDate }>
+type FindEmployeeProps = Readonly<{ code: string; asOf?: CalendarDate }>
 
 export class EmployeeRepository {
   constructor(private readonly c: Context) {
@@ -17,38 +11,6 @@ export class EmployeeRepository {
   }
 
   async find(props: FindEmployeeProps): Promise<EmployeeEntity | null | Error> {
-    if (props.id !== undefined) {
-      // 接続済みの従業員は公開履歴、未接続の従業員は接続までの原記録である表から読む。
-      try {
-        const row = await toD1Statement(
-          this.c.env.DB,
-          sql`${new CompanyEmployeeProfileSql().execute({ businessDate: props.asOf })}
-           SELECT id, official_name AS officialName, employee_code AS employeeCode, email, phone
-           FROM employee_profiles WHERE id = ${props.id}`,
-        ).first<{
-          id: string
-          officialName: string | null
-          employeeCode: string | null
-          email: string | null
-          phone: string | null
-        }>()
-
-        if (row === null) {
-          return null
-        }
-
-        return EmployeeEntity.restore({
-          id: props.id,
-          officialName: row.officialName ?? "",
-          employeeCode: row.employeeCode,
-          email: row.email,
-          phone: row.phone,
-        })
-      } catch (cause) {
-        return cause instanceof Error ? cause : new Error("failed to find Company employee")
-      }
-    }
-
     const employee = await new CompanyEmployeeDirectory(this.c).findByCode(props.code, props.asOf)
 
     if (employee === null || employee instanceof Error) {

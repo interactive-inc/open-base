@@ -1,10 +1,9 @@
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import { DeleteOrganizationUnit } from "@open-base/core/company/organization/application/delete-organization-unit"
 import { UpdateOrganizationUnit } from "@open-base/core/company/organization/application/update-organization-unit"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { ReadCurrentOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-current-organization-units"
-import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
+import { OrganizationUnitChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-unit-change.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyBodyInvalidError,
@@ -118,12 +117,8 @@ export const PUT = companyFactory.createHandlers(
       await context.var.requireCompanyAccess(),
     )
     const body = context.req.valid("json")
-    const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
-    const validator = new ValidateOrganizationChangeAdapter(company)
-    const updateOrganizationUnit = new UpdateOrganizationUnit(company, {
-      organizationWorkforceChangeRepository,
-      validator,
-    })
+    const unitChanges = new OrganizationUnitChangeRepository(company)
+    const updateOrganizationUnit = new UpdateOrganizationUnit(company, { unitChanges })
     const result = await updateOrganizationUnit.execute({
       actor,
       operationId,
@@ -195,12 +190,8 @@ export const DELETE = companyFactory.createHandlers(
       await context.var.requireCompanyAccess(),
     )
     const body = context.req.valid("json")
-    const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
-    const validator = new ValidateOrganizationChangeAdapter(company)
-    const deleteOrganizationUnit = new DeleteOrganizationUnit(company, {
-      organizationWorkforceChangeRepository,
-      validator,
-    })
+    const unitChanges = new OrganizationUnitChangeRepository(company)
+    const deleteOrganizationUnit = new DeleteOrganizationUnit(company, { unitChanges })
     const result = await deleteOrganizationUnit.execute({
       actor,
       operationId,

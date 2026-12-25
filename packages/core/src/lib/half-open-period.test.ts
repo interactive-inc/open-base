@@ -21,10 +21,6 @@ describe("half-open period", () => {
     const right = { startsOn: "2026-05-01", endsOn: null }
     expect(new HalfOpenPeriod(left).overlaps(right)).toBe(false)
     expect(new HalfOpenPeriod(left).overlaps({ startsOn: "2026-04-30", endsOn: null })).toBe(true)
-    expect(HalfOpenPeriod.haveOverlap([left, right])).toBe(false)
-    expect(
-      HalfOpenPeriod.haveOverlap([left, right, { startsOn: "2026-01-01", endsOn: "2026-04-02" }]),
-    ).toBe(true)
   })
 
   test("requires an open-ended inner period to sit in an open-ended outer period", () => {

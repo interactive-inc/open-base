@@ -57,10 +57,12 @@ export class PersonnelWriteFailureAdapter {
           "invalid_employment_employer",
           { cause: failure },
         )
-      : new CompanyConflictError(
-          "発令の後の参照先、期間、指揮命令が整合しません",
-          "personnel_action_invalid_transition",
-          { cause: failure },
-        )
+      : failure.code === "hierarchy_cycle"
+        ? new CompanyConflictError("上司関係が循環しています", "manager_cycle", { cause: failure })
+        : new CompanyConflictError(
+            "発令の後の参照先、期間、指揮命令が整合しません",
+            "personnel_action_invalid_transition",
+            { cause: failure },
+          )
   }
 }

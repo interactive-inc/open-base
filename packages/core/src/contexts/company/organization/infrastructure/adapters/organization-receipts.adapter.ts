@@ -22,8 +22,8 @@ type BootstrapReceipt = Readonly<{
   actorAccountId: string
   fingerprint: string
   employeeId: string
+  organizationRevision: number
   declarationJson: string
-  sourceJson: string
   recordedAt: number
 }>
 
@@ -44,9 +44,9 @@ export class OrganizationReceiptsAdapter {
     return toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${companyBootstrapReceipts}
-        (command_id, organization_id, actor_account_id, fingerprint, employee_id, organization_revision, declaration_json, source_json, recorded_at)
+        (command_id, organization_id, actor_account_id, fingerprint, employee_id, organization_revision, declaration_json, recorded_at)
         VALUES (${receipt.commandId}, ${CompanyOrganizationIdValue.DEFAULT}, ${receipt.actorAccountId}, ${receipt.fingerprint},
-          ${receipt.employeeId}, 3, ${receipt.declarationJson}, ${receipt.sourceJson}, ${receipt.recordedAt})`,
+          ${receipt.employeeId}, ${receipt.organizationRevision}, ${receipt.declarationJson}, ${receipt.recordedAt})`,
     )
   }
 }

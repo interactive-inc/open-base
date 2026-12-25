@@ -1,13 +1,13 @@
 import { setCompanyExecution } from "@tests/company/company-execution.test-support"
 import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
-import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { execSql } from "@tests/system/exec-sql.test-support"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { Hono } from "hono"
+import { EmployeeLedgerAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-ledger.adapter"
 import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
@@ -18,7 +18,6 @@ import { CompanyEmployeeDirectory } from "@open-base/core/company/workforce/inte
 import { CompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/queries/company-employment-resource-history"
 import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
 import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
-import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
 import { ReadCanonicalOrganizationState } from "@open-base/core/company/organization/interface/queries/read-canonical-organization-state"
 import type { CompanyHttpEnvironment } from "@/api/http/company/company-request-environment"
 import { GET as GET_ORGANIZATION_TREE } from "@/routes/company.organization-tree"
@@ -193,10 +192,22 @@ async function fixture(companyActor = actor) {
     writeBatch,
     readOrganization: (path: string, date = "2026-06-01") =>
       app.request(path, {}, { ...context(`${date}T00:00:00Z`).env }),
-    workforce: (date = "2026-06-01") =>
-      new ReadOrganizationWorkforceSnapshot(lifecycleContext).readAllSnapshot(
-        CalendarDateValue.restore(date),
-      ),
+    /** 台帳から求めた雇用の期間。訂正と取消を反映し、開始日の順に並べる。 */
+    employmentPeriods: async () =>
+      (
+        await database
+          .prepare(`SELECT json_extract(attributes_json, '$.status') AS status, starts_on AS startsOn, ends_on AS endsOn
+            FROM company_resource_effective_periods
+            WHERE resource_type = 'employment' AND resource_id = ?1 ORDER BY starts_on`)
+          .bind(employment.id)
+          .all<{ status: string; startsOn: string; endsOn: string | null }>()
+      ).results,
+    employmentType: (id: string) =>
+      database
+        .prepare(`SELECT json_extract(attributes_json, '$.employmentType') AS type
+          FROM company_resource_heads WHERE resource_type = 'employment' AND resource_id = ?1`)
+        .bind(id)
+        .first<string>("type"),
     organization: (date = "2026-06-01") =>
       new ReadCanonicalOrganizationState({
         env: lifecycleContext.env,
@@ -270,37 +281,39 @@ async function fixture(companyActor = actor) {
     applyPersonnelAction: async (
       input: PersonnelActionInput,
       key: string,
-      interleave: Readonly<{
-        /** 呼出し側が版を確認した後、発令を始める前に実行する。 */
-        afterObserved?: () => Promise<void>
-        /** 発令が使うDB。準備の途中へ別の確定を差し込むために置き換える。 */
-        database?: D1Database
-      }> = {},
+      /** 呼出し側が版を確認した後、発令を始める前に実行する。 */
+      afterObserved?: () => Promise<void>,
     ) => {
       const revisions =
         confirmed.get(key) ??
-        (await new ReadEmployeeLifecycle(lifecycleContext).loadRevisions(employeeId))
-      if (revisions instanceof Error) {
-        throw revisions
+        (await database
+          .prepare(`SELECT employee.revision AS employeeRevision, organization.revision AS organizationRevision
+            FROM company_employee_lifecycle_revisions employee
+            JOIN company_organization_lifecycle_states organization ON organization.id = 1
+            WHERE employee.employee_id = ?1`)
+          .bind(employeeId)
+          .first<{ employeeRevision: number; organizationRevision: number }>())
+      if (revisions === null) {
+        throw new Error("lifecycle revisions missing")
       }
-      await interleave.afterObserved?.()
-      const result = await createDirectPersonnelAction(
-        openCompanyAccess({
-          ...lifecycleContext,
-          env: { ...lifecycleContext.env, DB: interleave.database ?? database },
-        }),
-      ).execute({
-        session: {
-          accountId: new AccountIdValue({ value: actor.accountId }).value,
-          employeeId: WorkforceIdValue.restore("employee", "956ba876-937f-459d-b143-0e2f29d25f74"),
-          hasPermission: (permission) => permission === "employee:lifecycle:apply",
+      await afterObserved?.()
+      const result = await createDirectPersonnelAction(openCompanyAccess(lifecycleContext)).execute(
+        {
+          session: {
+            accountId: new AccountIdValue({ value: actor.accountId }).value,
+            employeeId: WorkforceIdValue.restore(
+              "employee",
+              "956ba876-937f-459d-b143-0e2f29d25f74",
+            ),
+            hasPermission: (permission) => permission === "employee:lifecycle:apply",
+          },
+          employeeId,
+          idempotencyKey: key,
+          expectedEmployeeRevision: revisions.employeeRevision,
+          expectedOrganizationRevision: revisions.organizationRevision,
+          ...input,
         },
-        employeeId,
-        idempotencyKey: key,
-        expectedEmployeeRevision: revisions.employeeRevision,
-        expectedOrganizationRevision: revisions.organizationRevision,
-        ...input,
-      })
+      )
       if (!(result instanceof Error)) {
         confirmed.set(key, revisions)
       }
@@ -342,11 +355,6 @@ async function expectOtherEmployeeReadable(f: Awaited<ReturnType<typeof fixture>
   const reports = await f.readOrganization("/company/my-direct-reports")
   const lines = await f.readOrganization("/company/reporting-lines/OTHER-001")
   expect([tree.status, reports.status, lines.status]).toEqual([200, 200, 200])
-  const snapshot = await f.workforce()
-  if (!snapshot.ok) {
-    throw snapshot.cause
-  }
-  expect(snapshot.members.map((member) => member.employee.id)).toEqual([otherEmployeeId])
   expect(await f.organization()).toMatchObject({
     employees: [{ employeeId: actor.employeeId, status: "ACTIVE" }],
   })
@@ -626,12 +634,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     expect(await (await f.readEmployment("2026-07-02")).json()).toMatchObject({
       resources: [{ id: employment.id, attributes: { status: "ON_LEAVE" } }],
     })
-    expect(
-      await f.database
-        .prepare("SELECT hire_date FROM company_employments WHERE id = ?1")
-        .bind(employment.id)
-        .first<{ hire_date: string }>(),
-    ).toEqual({ hire_date: "2026-02-01" })
+    expect((await f.employmentPeriods())[0]?.startsOn).toBe("2026-02-01")
   })
 
   test("新規雇用の複数revisionを一つの会社版で登録して時点参照を揃える", async () => {
@@ -686,12 +689,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         .bind(organizationId)
         .first<number>("revision"),
     ).toBe(revision)
-    expect(
-      await f.database
-        .prepare("SELECT hire_date FROM company_employments WHERE id = ?1")
-        .bind(employment.id)
-        .first<{ hire_date: string }>(),
-    ).toEqual({ hire_date: "2026-01-01" })
+    expect((await f.employmentPeriods())[0]?.startsOn).toBe("2026-01-01")
     const correction = await f.writeBatch(
       [
         { ...employment, revision: 2, state: "void", effectiveTo: "2026-02-01" },
@@ -707,12 +705,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     expect({ status: correction.status, body: await correction.json() }).toMatchObject({
       status: 201,
     })
-    expect(
-      await f.database
-        .prepare("SELECT hire_date FROM company_employments WHERE id = ?1")
-        .bind(employment.id)
-        .first<{ hire_date: string }>(),
-    ).toEqual({ hire_date: "2026-02-01" })
+    expect((await f.employmentPeriods())[0]?.startsOn).toBe("2026-02-01")
     expect(await (await f.readEmployment("2026-01-15")).json()).toMatchObject({ resources: [] })
     expect(await (await f.readEmployment("2026-02-15")).json()).toMatchObject({
       resources: [{ id: employment.id, effectiveFrom: "2026-02-01" }],
@@ -772,15 +765,10 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         "earlier-start:leave",
       ),
     ).toMatchObject({ replayed: false })
-    expect(
-      await f.database
-        .prepare("SELECT hire_date, status FROM company_employments WHERE id = ?1")
-        .bind(employment.id)
-        .first<{ hire_date: string; status: string }>(),
-    ).toEqual({
-      hire_date: "2025-12-01",
-      status: "ON_LEAVE",
-    })
+    expect(await f.employmentPeriods()).toMatchObject([
+      { status: "ACTIVE", startsOn: "2025-12-01", endsOn: "2026-07-01" },
+      { status: "ON_LEAVE", startsOn: "2026-07-01", endsOn: null },
+    ])
     expect(await (await f.readEmployment("2025-12-15")).json()).toMatchObject({
       resources: [{ id: employment.id, effectiveFrom: "2025-12-01" }],
     })
@@ -827,26 +815,24 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       throw new Error("missing company revision")
     }
     const correction = [
-      { ...employment, revision: 4, state: "void" as const, effectiveTo: "2026-02-01" },
-      { ...employment, revision: 5, effectiveFrom: "2026-02-01", effectiveTo: "2026-07-01" },
+      { ...employment, revision: 3, state: "void" as const, effectiveTo: "2026-02-01" },
+      { ...employment, revision: 4, effectiveFrom: "2026-02-01", effectiveTo: "2026-07-01" },
       {
         ...employment,
-        revision: 6,
+        revision: 5,
         effectiveFrom: "2026-07-01",
         attributes: { ...employment.attributes, status: "ON_LEAVE" },
       },
     ]
     const response = await f.writeBatch(correction, revision, "correct:later-start-with-leave", [
-      { type: "employment", id: employment.id, revision: 4, correctsRevision: 2 },
-      { type: "employment", id: employment.id, revision: 5, correctsRevision: 2 },
+      { type: "employment", id: employment.id, revision: 3, correctsRevision: 1 },
+      { type: "employment", id: employment.id, revision: 4, correctsRevision: 1 },
     ])
     expect({ status: response.status, body: await response.json() }).toMatchObject({ status: 201 })
-    expect(
-      await f.database
-        .prepare("SELECT hire_date, status FROM company_employments WHERE id = ?1")
-        .bind(employment.id)
-        .first<{ hire_date: string; status: string }>(),
-    ).toEqual({ hire_date: "2026-02-01", status: "ON_LEAVE" })
+    expect(await f.employmentPeriods()).toMatchObject([
+      { status: "ACTIVE", startsOn: "2026-02-01", endsOn: "2026-07-01" },
+      { status: "ON_LEAVE", startsOn: "2026-07-01", endsOn: null },
+    ])
     expect(await (await f.readEmployment("2026-01-15")).json()).toMatchObject({ resources: [] })
     expect(await (await f.readEmployment("2026-04-01")).json()).toMatchObject({
       resources: [{ id: employment.id, attributes: { status: "ACTIVE" } }],
@@ -886,12 +872,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         ).status,
       ),
     ).toBe(201)
-    expect(
-      await f.database
-        .prepare("SELECT hire_date FROM company_employments WHERE id = ?1")
-        .bind(employment.id)
-        .first<{ hire_date: string }>(),
-    ).toEqual({ hire_date: "2025-12-01" })
+    expect((await f.employmentPeriods())[0]?.startsOn).toBe("2025-12-01")
     expect(await (await f.readEmployment("2025-12-15")).json()).toMatchObject({
       resources: [{ id: employment.id, effectiveFrom: "2025-12-01" }],
     })
@@ -1083,28 +1064,13 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       expect(await f.directory(`${date}T03:00:00Z`)).toMatchObject({ employment: { status } })
       expect(await f.access(`${date}T03:00:00Z`)).toMatchObject({ status })
     }
-    /** 在籍状態の期間ごとに、最も新しい版を開始日の順で読む。 */
-    const statusPeriods = async (f: Fixture) =>
-      (
-        await f.database
-          .prepare(`SELECT period.status, period.starts_on, period.ends_on, period.is_void
-          FROM company_employee_status_period_versions AS period
-          WHERE period.employment_period_id = ?1 AND NOT EXISTS (
-            SELECT 1 FROM company_employee_status_period_versions AS newer
-            WHERE newer.period_id = period.period_id AND newer.revision > period.revision)
-          ORDER BY period.starts_on`)
-          .bind(employment.id)
-          .all<{ status: string; starts_on: string; ends_on: string | null; is_void: number }>()
-      ).results
-    const statusPeriodVersionCount = (f: Fixture) =>
+    const employmentVersionCount = (f: Fixture) =>
       f.database
-        .prepare(
-          "SELECT count(*) AS total FROM company_employee_status_period_versions WHERE employment_period_id = ?1",
-        )
+        .prepare("SELECT count(*) AS total FROM company_resource_revisions WHERE resource_id = ?1")
         .bind(employment.id)
         .first<number>("total")
 
-    test("後ろへ直した開始日で正本・状態の期間・一覧・在籍判定が揃い、後続の復職を消さない", async () => {
+    test("後ろへ直した開始日で正本・一覧・在籍判定が揃い、後続の復職を消さない", async () => {
       const f = await fixture()
       await f.initialize()
       expect(
@@ -1124,34 +1090,27 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         status: 201,
       })
       const expectCorrected = async (
-        later: ReadonlyArray<Awaited<ReturnType<typeof statusPeriods>>[number]> = [
-          { status: "active", starts_on: "2026-08-01", ends_on: null, is_void: 0 },
+        later: ReadonlyArray<Awaited<ReturnType<Fixture["employmentPeriods"]>>[number]> = [
+          { status: "ACTIVE", startsOn: "2026-08-01", endsOn: null },
         ],
       ) => {
         await expectStatus(f, "2026-04-15", "ACTIVE")
         await expectStatus(f, "2026-05-15", "ACTIVE")
         await expectStatus(f, "2026-06-15", "ON_LEAVE")
         await expectStatus(f, "2026-08-15", "ACTIVE")
-        expect(await statusPeriods(f)).toEqual([
-          { status: "active", starts_on: "2026-01-01", ends_on: "2026-06-01", is_void: 0 },
-          { status: "leave", starts_on: "2026-05-01", ends_on: "2026-08-01", is_void: 1 },
-          { status: "leave", starts_on: "2026-06-01", ends_on: "2026-08-01", is_void: 0 },
+        expect(await f.employmentPeriods()).toEqual([
+          { status: "ACTIVE", startsOn: "2026-01-01", endsOn: "2026-06-01" },
+          { status: "ON_LEAVE", startsOn: "2026-06-01", endsOn: "2026-08-01" },
           ...later,
         ])
-        expect(
-          await f.database
-            .prepare("SELECT hire_date FROM company_employments WHERE id = ?1")
-            .bind(employment.id)
-            .first<{ hire_date: string }>(),
-        ).toEqual({ hire_date: "2026-01-01" })
       }
       await expectCorrected()
 
-      const versions = await statusPeriodVersionCount(f)
+      const versions = await employmentVersionCount(f)
       expect(
         (await f.writeBatch(correction, 4, "leave:correct-start", correcting(4, 2))).status,
       ).toBe(200)
-      expect(await statusPeriodVersionCount(f)).toBe(versions)
+      expect(await employmentVersionCount(f)).toBe(versions)
       await expectCorrected()
 
       expect(
@@ -1164,13 +1123,13 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         ).status,
       ).toBe(201)
       await expectCorrected([
-        { status: "active", starts_on: "2026-08-01", ends_on: "2026-10-01", is_void: 0 },
-        { status: "leave", starts_on: "2026-10-01", ends_on: null, is_void: 0 },
+        { status: "ACTIVE", startsOn: "2026-08-01", endsOn: "2026-10-01" },
+        { status: "ON_LEAVE", startsOn: "2026-10-01", endsOn: null },
       ])
       await expectStatus(f, "2026-10-15", "ON_LEAVE")
     })
 
-    test("前へ直した開始日でも正本・状態の期間・一覧・在籍判定が揃う", async () => {
+    test("前へ直した開始日でも正本・一覧・在籍判定が揃う", async () => {
       const f = await fixture()
       await f.initialize()
       expect(
@@ -1190,10 +1149,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       await expectStatus(f, "2026-04-15", "ACTIVE")
       await expectStatus(f, "2026-05-15", "ON_LEAVE")
       await expectStatus(f, "2026-06-15", "ON_LEAVE")
-      expect(await statusPeriods(f)).toEqual([
-        { status: "active", starts_on: "2026-01-01", ends_on: "2026-05-01", is_void: 0 },
-        { status: "leave", starts_on: "2026-05-01", ends_on: null, is_void: 0 },
-        { status: "leave", starts_on: "2026-06-01", ends_on: null, is_void: 1 },
+      expect(await f.employmentPeriods()).toEqual([
+        { status: "ACTIVE", startsOn: "2026-01-01", endsOn: "2026-05-01" },
+        { status: "ON_LEAVE", startsOn: "2026-05-01", endsOn: null },
       ])
     })
 
@@ -1209,9 +1167,10 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       await expectStatus(f, "2026-04-15", "ACTIVE")
       await expectStatus(f, "2026-05-15", "ON_LEAVE")
       await expectStatus(f, "2026-06-15", "ON_LEAVE")
-      expect(await statusPeriods(f)).toEqual([
-        { status: "active", starts_on: "2026-01-01", ends_on: "2026-05-01", is_void: 0 },
-        { status: "leave", starts_on: "2026-05-01", ends_on: null, is_void: 0 },
+      expect(await f.employmentPeriods()).toEqual([
+        { status: "ACTIVE", startsOn: "2026-01-01", endsOn: "2026-05-01" },
+        { status: "ON_LEAVE", startsOn: "2026-05-01", endsOn: "2026-06-01" },
+        { status: "ON_LEAVE", startsOn: "2026-06-01", endsOn: null },
       ])
     })
   })
@@ -1243,19 +1202,17 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     expect(
       await f.applyPersonnelAction({ ...input, employmentType: "FULL_TIME" }, "type:rehire"),
     ).toMatchObject({ code: "idempotency_conflict" })
-    expect(
-      await f.database
-        .prepare("SELECT employment_type FROM company_employments WHERE id = ?1")
-        .bind(employment.id)
-        .first<{ employment_type: string }>(),
-    ).toEqual({ employment_type: "FULL_TIME" })
-    const oldContract = await f.database
+    expect(await f.employmentType(employment.id)).toBe("FULL_TIME")
+    const rehired = await f.database
       .prepare(
-        "SELECT id, employment_type FROM company_employments WHERE id <> ?1 AND employee_id = ?2",
+        "SELECT resource_id AS id FROM company_resource_heads WHERE resource_type = 'employment' AND resource_id <> ?1",
       )
-      .bind(employment.id, employeeId)
-      .first<{ id: string; employment_type: string }>()
-    expect(oldContract?.employment_type).toBe("PART_TIME")
+      .bind(employment.id)
+      .first<string>("id")
+    if (rehired === null) {
+      throw new Error("missing rehire record")
+    }
+    expect(await f.employmentType(rehired)).toBe("PART_TIME")
     expect(await (await f.readEmployment("2026-05-01")).json()).toMatchObject({
       resources: expect.arrayContaining([
         expect.objectContaining({
@@ -1266,7 +1223,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     const actionId = await f.database
       .prepare("SELECT id FROM company_personnel_actions WHERE operation_id = 'type:rehire'")
       .first<string>("id")
-    if (actionId === null || oldContract === null) {
+    if (actionId === null) {
       throw new Error("missing rehire record")
     }
     expect(
@@ -1289,21 +1246,15 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         }),
       ]),
     })
-    expect(
-      await f.database
-        .prepare("SELECT employment_type FROM company_employments WHERE id = ?1")
-        .bind(oldContract.id)
-        .first<{ employment_type: string }>(),
-    ).toEqual({ employment_type: "PART_TIME" })
+    expect(await f.employmentType(employment.id)).toBe("FULL_TIME")
     expect(await f.listPersonnelActions()).not.toBeInstanceOf(Error)
   })
 
-  test("人事発令の公開履歴保存が失敗したら、期間・発令・監査も確定しない", async () => {
+  test("人事発令の台帳への保存が失敗したら、発令・受付・監査も確定しない", async () => {
     const f = await fixture()
     await f.initialize()
     const tables = [
       "company_personnel_actions",
-      "company_employee_status_period_versions",
       "company_resource_revisions",
       "company_command_receipts",
       "system_audit_events",
@@ -1366,11 +1317,13 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     const f = await fixture()
     await f.initialize()
     let written: number | null = null
-    const action = await f.applyPersonnelAction(leaveOnEmploymentEnd, "journal:observed", {
-      afterObserved: async () => {
+    const action = await f.applyPersonnelAction(
+      leaveOnEmploymentEnd,
+      "journal:observed",
+      async () => {
         written = (await shortenEmployment(f)).status
       },
-    })
+    )
     expect(written as number | null).toBe(201)
     expect(action).toMatchObject({ code: "personnel_action_stale" })
     await expectOnlyWriteCommitted(f, "journal:observed")
@@ -1379,61 +1332,19 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
   test("発令の準備中に公開writeが確定したら、投影の不一致ではなく古い発令として拒否する", async () => {
     const f = await fixture()
     await f.initialize()
-    // 発令が公開雇用の版を読んだ直後、次のDB操作の前に公開writeを確定する。
-    let armed = false
+    // 発令が従業員の台帳を読んだ直後、保存する前に公開writeを確定する。
     let written: number | null = null
-    const interleave = async () => {
-      if (!armed || written !== null) {
-        return
-      }
-      armed = false
-      written = (await shortenEmployment(f)).status
-    }
-    const statement = (inner: D1PreparedStatement, sql: string): D1PreparedStatement =>
-      new Proxy(inner, {
-        get(target, property, receiver) {
-          if (property === "bind") {
-            return (...values: unknown[]) => statement(target.bind(...values), sql)
-          }
-          if (
-            property === "first" ||
-            property === "all" ||
-            property === "run" ||
-            property === "raw"
-          ) {
-            return async (...args: unknown[]) => {
-              await interleave()
-              const result = await Reflect.apply(
-                Reflect.get(target, property, receiver) as (...values: unknown[]) => unknown,
-                target,
-                args,
-              )
-              if (sql.startsWith("SELECT revision, state, effective_from, effective_to")) {
-                armed = written === null
-              }
-              return result
-            }
-          }
-          return Reflect.get(target, property, receiver)
-        },
+    const read = EmployeeLedgerAdapter.prototype.read
+    const interception = vi
+      .spyOn(EmployeeLedgerAdapter.prototype, "read")
+      .mockImplementationOnce(async function (this: EmployeeLedgerAdapter, props) {
+        const ledger = await read.call(this, props)
+        written = (await shortenEmployment(f)).status
+        return ledger
       })
-    const database = new Proxy(f.database, {
-      get(target, property, receiver) {
-        if (property === "prepare") {
-          return (sql: string) => statement(target.prepare(sql), sql.trim())
-        }
-        if (property === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            await interleave()
-            return target.batch(statements)
-          }
-        }
-        return Reflect.get(target, property, receiver)
-      },
-    })
-    const action = await f.applyPersonnelAction(leaveOnEmploymentEnd, "journal:preparing", {
-      database,
-    })
+    const action = await f
+      .applyPersonnelAction(leaveOnEmploymentEnd, "journal:preparing")
+      .finally(() => interception.mockRestore())
     expect(written as number | null).toBe(201)
     expect(action).toMatchObject({ code: "personnel_action_stale" })
     await expectOnlyWriteCommitted(f, "journal:preparing")
@@ -1592,12 +1503,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       (await f.write({ ...employee, revision: 2, state: "void", effectiveFrom: "2026-10-01" }, 2))
         .status,
     ).toBe(201)
-    const past = await f.workforce("2026-09-30")
-    expect(past).toMatchObject({
-      ok: true,
-      members: [{ employee: { id: employeeId, officialName: "Example Person" } }],
-    })
-    expect(await f.workforce("2026-10-01")).toEqual({ ok: true, members: [] })
+    expect(await f.organization("2026-09-30")).toMatchObject({ employees: [{ employeeId }] })
     expect(await f.organization("2026-10-01")).toMatchObject({ employees: [] })
     expect(await f.directory("2026-09-30T00:00:00Z")).toMatchObject({
       officialName: "Example Person",
@@ -1624,10 +1530,6 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         )
       ).status,
     ).toBe(201)
-    expect(await f.workforce()).toMatchObject({
-      ok: true,
-      members: [{ employee: { id: employeeId, officialName: "Example Person" } }],
-    })
     expect(await f.organization()).not.toBeInstanceOf(Error)
     expect(await f.directory("2026-06-01T00:00:00Z")).toBeNull()
     expect(await f.access("2026-06-01T00:00:00Z")).toBeNull()
@@ -1676,19 +1578,19 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     })
   })
 
-  test("期間保存が失敗したら公開履歴・receipt・業務台帳のすべてを戻し、同じkeyで再試行できる", async () => {
+  test("発令の行の保存が失敗したら、台帳・receipt・従業員の版のすべてを戻し、同じkeyで再試行できる", async () => {
     const f = await fixture()
     expect((await f.write(person, 0)).status).toBe(201)
     expect((await f.write(employee, 1)).status).toBe(201)
     await execSql(
       f.database,
-      "CREATE TRIGGER reject_resource_status BEFORE INSERT ON company_employee_status_period_versions BEGIN SELECT RAISE(ABORT, 'injected storage failure'); END;",
+      "CREATE TRIGGER reject_resource_status BEFORE INSERT ON company_personnel_actions BEGIN SELECT RAISE(ABORT, 'injected storage failure'); END;",
     )
     expect((await f.write(employment, 2)).status).toBe(503)
     for (const query of [
       "SELECT resource_id FROM company_resource_heads WHERE resource_type = 'employment'",
       "SELECT resource_id FROM company_resource_revisions WHERE resource_type = 'employment'",
-      "SELECT id FROM company_employments",
+      "SELECT employment_id FROM company_employees WHERE employment_id IS NOT NULL",
       "SELECT id FROM company_personnel_actions",
       "SELECT employee_id FROM company_employee_lifecycle_revisions",
       "SELECT command_id FROM company_command_receipts WHERE command_id = 'command:2'",
@@ -1703,27 +1605,6 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     ).toBe(2)
     await execSql(f.database, "DROP TRIGGER reject_resource_status")
     expect((await f.write(employment, 2)).status).toBe(201)
-  })
-
-  test("既存の別経路の人事変更を公開resourceの更新で上書きしない", async () => {
-    const f = await fixture()
-    await f.initialize()
-    await f.database
-      .prepare(
-        "UPDATE company_employee_lifecycle_revisions SET revision = revision + 1 WHERE employee_id = ?1",
-      )
-      .bind(employeeId)
-      .run()
-    expect(
-      (await f.write({ ...employment, revision: 2, effectiveTo: "2026-10-01" }, 3)).status,
-    ).toBe(422)
-    expect(
-      await f.database
-        .prepare("SELECT revision FROM company_resource_heads WHERE resource_id = ?1")
-        .bind(employment.id)
-        .first<number>("revision"),
-    ).toBe(1)
-    expect(await f.access("2026-10-15T00:00:00Z")).toMatchObject({ status: "ACTIVE" })
   })
 
   test("重なる雇用と未対応の雇用区分を拒否し、同じEmployeeの台帳を壊さない", async () => {
@@ -1793,7 +1674,7 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     expect((await f.write(overlapping, 5)).status).toBe(422)
     expect(
       await f.database
-        .prepare("SELECT id FROM company_employments WHERE id = ?1")
+        .prepare("SELECT resource_id FROM company_resource_heads WHERE resource_id = ?1")
         .bind(overlapping.id)
         .first(),
     ).toBeNull()

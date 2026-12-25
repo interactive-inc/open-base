@@ -20,10 +20,6 @@ async function createDatabase(): Promise<D1Database> {
   )
   await execSql(
     database,
-    "CREATE TABLE company_account_employee_resource_bindings (employee_id TEXT, account_id TEXT)",
-  )
-  await execSql(
-    database,
     `CREATE TABLE company_account_profiles (organization_id TEXT, account_id TEXT,
     display_name TEXT, created_at INTEGER, updated_at INTEGER)`,
   )
@@ -34,12 +30,10 @@ async function createDatabase(): Promise<D1Database> {
       '{"personId":"person:employee-1","employeeCode":"E900"}'),
     ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:employee-1', 1, 'initial-workforce:action-1',
       '{"officialName":"Example Person","email":null,"phone":null}'),
+    ('${CompanyOrganizationIdValue.DEFAULT}', 'account-employee-link', 'account-link:employee-1', 1, 'initial-workforce:action-1',
+      '{"accountId":"d5858208-e680-4db8-a05d-8bf4f900c24e","employeeId":"employee-1"}'),
     ('${CompanyOrganizationIdValue.DEFAULT}', 'person', 'person:employee-1', 2, 'rename',
       '{"officialName":"Renamed Person","email":null,"phone":null}')`,
-  )
-  await execSql(
-    database,
-    "INSERT INTO company_account_employee_resource_bindings VALUES ('employee-1', 'd5858208-e680-4db8-a05d-8bf4f900c24e')",
   )
   await execSql(
     database,

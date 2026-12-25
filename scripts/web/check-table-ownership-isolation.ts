@@ -76,15 +76,6 @@ const AUTH_TABLES: ReadonlySet<string> = new Set([
 ])
 /** SQLだけが読み書きし、Drizzleに定義の無い表の所有者。Drizzleに定義を足したら、ここから外す。 */
 const UNDECLARED_TABLE_OWNERS: Readonly<Record<string, readonly string[]>> = {
-  "company/organization": [
-    "company_assignment_period_bindings",
-    "company_assignment_resource_adoptions",
-    "company_assignment_resource_bindings",
-    "company_personnel_reporting_bindings",
-    "company_responsibility_period_bindings",
-    "company_responsibility_resource_bindings",
-  ],
-  "company/profile": ["company_account_employee_resource_bindings"],
   "system/delivery": [
     "system_dead_letters",
     "system_inbox_messages",

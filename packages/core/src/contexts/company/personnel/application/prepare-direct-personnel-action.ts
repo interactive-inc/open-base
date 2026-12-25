@@ -227,12 +227,8 @@ export class PrepareDirectPersonnelAction {
     })
 
     return prepared instanceof CompanyOperationError
-      ? this.deps.completion.explainRejection({
-          employeeId: props.employeeId,
-          expectedEmployeeRevision: props.expectedEmployeeRevision,
-          rejection: prepared,
-        })
-      : { replayed: false, confirmed: prepared.persistence }
+      ? prepared
+      : { replayed: false, confirmed: prepared }
   }
 
   /** 同じ冪等キーで確定した発令があれば、同じ要求の再送かを確かめて返す。 */

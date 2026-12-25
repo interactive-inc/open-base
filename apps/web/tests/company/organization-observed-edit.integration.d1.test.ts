@@ -1,6 +1,5 @@
 import { openCompanyAccess } from "@open-base/core/company/revision/test/open-company-access.test-support"
 import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permissions"
-import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
@@ -12,9 +11,9 @@ import {
   CompanyForbiddenError,
   CompanyValidationError,
 } from "@open-base/core/company/kernel/domain/errors"
-import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
+import { OrganizationUnitChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-unit-change.repository"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
-import { createUnpublishedEmployeeFixture } from "@tests/company/unpublished-employee.test-support"
+import { createRegisteredEmployeeFixture } from "@tests/company/registered-employee.test-support"
 import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 
@@ -25,8 +24,7 @@ const observedSchema = z.object({
 })
 
 async function fixture() {
-  const base = await createUnpublishedEmployeeFixture()
-  await base.publish()
+  const base = await createRegisteredEmployeeFixture()
   await publishCompanyRoot(base.database, {
     actorAccountId: base.actor.accountId,
     recordedAt: base.clock.now.getTime(),
@@ -93,8 +91,7 @@ async function fixture() {
     base.database
       .prepare(`SELECT
     (SELECT revision FROM company_organization_lifecycle_states WHERE id = 1) AS revision,
-    (SELECT count(*) FROM company_organization_unit_period_versions) AS periods,
-    (SELECT count(*) FROM company_organization_change_operations) AS operations,
+    (SELECT count(*) FROM company_organization_change_receipts) AS operations,
     (SELECT count(*) FROM company_resource_revisions) AS resources,
     (SELECT count(*) FROM company_command_receipts) AS receipts`)
       .first()
@@ -207,35 +204,31 @@ describe("organization edits preserve the version the caller observed", () => {
       expect(await f.state()).toEqual(before)
     })
 
-    test(`${method}: 最初の照会後に同じ依頼が確定しても保存済み結果を返す`, async () => {
+    test(`${method}: 最初の照会後に同じ依頼が確定した要求は409になり、実行し直すと保存済みの結果を返す`, async () => {
       const f = await fixture()
       const observed = await f.observe()
-      const company = f.company
-      const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(
-        company,
-      )
-      const readSnapshot = organizationWorkforceChangeRepository.readSnapshot.bind(
-        organizationWorkforceChangeRepository,
-      )
+      const unitChanges = new OrganizationUnitChangeRepository(f.company)
+      const readSnapshot = unitChanges.readSnapshot.bind(unitChanges)
       const interception = vi
-        .spyOn(OrganizationWorkforceChangeRepository.prototype, "readSnapshot")
-        .mockImplementationOnce(async (asOf) => {
+        .spyOn(OrganizationUnitChangeRepository.prototype, "readSnapshot")
+        .mockImplementationOnce(async () => {
           expect((await f.mutate(method, observed, "racing-replay")).status).toBe(
             method === "PUT" ? 200 : 204,
           )
-          return readSnapshot(asOf)
+          return readSnapshot()
         })
       try {
-        expect((await f.mutate(method, observed, "racing-replay")).status).toBe(
-          method === "PUT" ? 200 : 204,
-        )
+        expect((await f.mutate(method, observed, "racing-replay")).status).toBe(409)
       } finally {
         interception.mockRestore()
       }
+      expect((await f.mutate(method, observed, "racing-replay")).status).toBe(
+        method === "PUT" ? 200 : 204,
+      )
       expect(
         await f.database
           .prepare(
-            "SELECT count(*) AS count FROM company_organization_change_operations WHERE id = ?1",
+            "SELECT count(*) AS count FROM company_organization_change_receipts WHERE id = ?1",
           )
           .bind(CompanyIdValue.derive("test-operation", "racing-replay"))
           .first<number>("count"),
@@ -258,8 +251,7 @@ describe("organization edits preserve the version the caller observed", () => {
   test("HTTP以外からの呼び出しでも確認条件と現在の権限を検査する", async () => {
     const f = await fixture()
     const observed = await f.observe()
-    const company = f.company
-    const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
+    const unitChanges = new OrganizationUnitChangeRepository(f.company)
     const input = {
       operationId: "a8d9afb7-6c37-41bd-a661-e97cf1d26265",
       code: "OBSERVED",
@@ -272,12 +264,8 @@ describe("organization edits preserve the version the caller observed", () => {
     }
     expect((await f.mutate("PUT", observed, "intervening")).status).toBe(200)
     const before = await f.state()
-    const validator = new ValidateOrganizationChangeAdapter(company)
     for (const operation of [UpdateOrganizationUnit, DeleteOrganizationUnit]) {
-      const application = new operation(company, {
-        organizationWorkforceChangeRepository,
-        validator,
-      })
+      const application = new operation(f.company, { unitChanges })
       expect(await application.execute(input)).toBeInstanceOf(CompanyConflictError)
       expect(
         await application.execute({ ...input, expectedOrganizationRevision: -1 }),
@@ -292,12 +280,7 @@ describe("organization edits preserve the version the caller observed", () => {
         capabilities: ["company:read", "company:write"],
         permissions: COMPANY_PERMISSION_KEYS,
       })
-      expect(
-        await new operation(company, {
-          organizationWorkforceChangeRepository,
-          validator,
-        }).execute({ ...input, actor }),
-      ).toBeInstanceOf(CompanyForbiddenError)
+      expect(await application.execute({ ...input, actor })).toBeInstanceOf(CompanyForbiddenError)
     }
     expect(await f.state()).toEqual(before)
   })

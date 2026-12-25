@@ -1,3 +1,4 @@
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
@@ -39,11 +40,10 @@ async function setup(others: string[] = all, features = "objective") {
           .bind(crypto.randomUUID(), person.accountId, role),
       ),
   ])
-  const unit = await db
-    .prepare(
-      "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-    )
-    .first<string>("id")
+  const { organizationUnitId: unit } = await publishCompanyRoot(db, {
+    actorAccountId: fixture.creator.accountId,
+    recordedAt: fixture.at.getTime(),
+  })
   const as = (who: Person, path: string, record?: unknown, key?: string, enabled?: string) =>
     call(path, record, key, enabled, undefined, who as never)
   const read = async (who: Person, path: string) => {

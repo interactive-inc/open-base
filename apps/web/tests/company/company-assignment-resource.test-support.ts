@@ -2,7 +2,6 @@ import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/permi
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { createDirectPersonnelAction } from "@tests/company/create-direct-personnel-action.test-support"
-import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { expect } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
@@ -16,11 +15,10 @@ import * as changes from "@/routes/company.organization-changes"
 import * as executions from "@/routes/company.personnel-action-executions"
 import * as employments from "@/routes/company.employments"
 import * as employees from "@/routes/company.employees"
-import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
-import { ReadOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/queries/read-organization-workforce-snapshot"
+import { ReadWorkforceDay } from "@open-base/core/company/organization/interface/queries/read-workforce-day"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { PersonnelActionInputValue } from "@open-base/core/company/personnel/domain/values/personnel-action-input.value"
 
@@ -75,7 +73,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
   }
   const employeeId = base.people[0]!.employeeId
   const employment = await base.database
-    .prepare("SELECT id FROM company_employments WHERE employee_id = ?")
+    .prepare("SELECT employment_id AS id FROM company_employees WHERE id = ?")
     .bind(employeeId)
     .first<{ id: string }>()
   if (employment === null) {
@@ -132,26 +130,32 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     (SELECT revision FROM company_organizations WHERE id = '${CompanyOrganizationIdValue.DEFAULT}') AS company_revision,
     (SELECT revision FROM company_organization_lifecycle_states WHERE id = 1) AS organization_revision,
     (SELECT count(*) FROM company_resource_revisions) AS resources,
-    (SELECT count(*) FROM company_organization_assignment_period_versions) AS periods,
-    (SELECT count(*) FROM company_assignment_period_bindings) AS bindings,
     (SELECT count(*) FROM company_command_receipts) AS receipts,
     (SELECT count(*) FROM company_personnel_actions) AS actions,
-    (SELECT count(*) FROM company_employment_period_versions) AS employments,
     (SELECT count(*) FROM company_lifecycle_outbox_entries) AS outbox`)
       .first()
   /** 確定した要求の版。同じキーの再送は、前に確かめた版のまま送る。 */
   const confirmed = new Map<string, { employeeRevision: number; organizationRevision: number }>()
+  const lifecycleRevisions = async (targetId = employeeId) => {
+    const revisions = await base.database
+      .prepare(`SELECT employee.revision AS employeeRevision, organization.revision AS organizationRevision
+        FROM company_employee_lifecycle_revisions employee
+        JOIN company_organization_lifecycle_states organization ON organization.id = 1
+        WHERE employee.employee_id = ?1`)
+      .bind(targetId)
+      .first<{ employeeRevision: number; organizationRevision: number }>()
+    if (revisions === null) {
+      throw new Error("lifecycle revisions missing")
+    }
+    return revisions
+  }
   const personnel = async (input: PersonnelActionInput, key: string, targetId = employeeId) => {
     const context = {
       ...base.context,
       env: base.context.env,
       var: { ...base.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
     }
-    const revisions =
-      confirmed.get(key) ?? (await new ReadEmployeeLifecycle(context).loadRevisions(targetId))
-    if (revisions instanceof Error) {
-      throw revisions
-    }
+    const revisions = confirmed.get(key) ?? (await lifecycleRevisions(targetId))
     const result = await createDirectPersonnelAction(context).execute({
       session: {
         accountId: new AccountIdValue({ value: base.creator.accountId }).value,
@@ -235,24 +239,18 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     }
     return snapshot.resources
   }
-  /** 基準日の主務の役職を、正本・従業員の一覧・人員のsnapshotからそれぞれ読む。 */
+  /** 基準日の主務の役職を、正本・従業員の一覧・一日の会社の状態からそれぞれ読む。 */
   const positionTitles = async (date: string) => {
     const employee = await read(date)
     if (employee instanceof Error) {
       throw employee
     }
-    const snapshot = await new ReadOrganizationWorkforceSnapshot(base.context).readAllSnapshot(
-      CalendarDateValue.restore(date),
-    )
-    if (!snapshot.ok) {
-      throw snapshot.cause
+    const day = await new ReadWorkforceDay(base.context).execute({
+      asOf: CalendarDateValue.restore(date),
+    })
+    if (day instanceof Error) {
+      throw day
     }
-    const periods =
-      snapshot.members
-        .find((member) => member.employee.id === employeeId)
-        ?.schedule.assignments.filter(
-          (period) => !period.isVoid && new HalfOpenPeriod(period).containsDate(date),
-        ) ?? []
     return {
       published: (await publicAssignments(date)).map(
         (resource) => resource.readNullableText("positionTitle") ?? null,
@@ -261,7 +259,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
         employee?.primaryAssignment === null || employee?.primaryAssignment === undefined
           ? []
           : [employee.primaryAssignment.positionTitle],
-      snapshot: periods.map((period) => period.positionTitle),
+      day: (day.findEmployee(employeeId)?.assignments ?? []).map((period) => period.positionTitle),
     }
   }
   const publicReporting = async (date: string) => {
@@ -326,6 +324,7 @@ export async function createCompanyAssignmentResourceTestContext(databaseOverrid
     revision,
     root,
     persisted,
+    lifecycleRevisions,
     personnel,
     assignEmployeeCode,
     companyRevision,

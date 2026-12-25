@@ -1,8 +1,8 @@
 import { EmploymentTypeValue } from "@open-base/core/company/kernel/domain/values/employment-type.value"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
-import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 import { z } from "zod"
 import { createCompanyAuthorityEmploymentTestContext } from "@tests/company/company-authority-employment.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
@@ -142,35 +142,21 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       )
       expect(await f.persisted()).toEqual(before)
     }
-    expect(
-      await f.database
-        .prepare(
-          "SELECT count(*) AS count FROM company_organization_change_operations WHERE status = 'PENDING'",
-        )
-        .first<number>("count"),
-    ).toBe(0)
   },
 )
 
-test("期間保存の失敗では開始した組織変更と人事記録も取り消す", async () => {
+test("組織の版の保存に失敗すれば、会社の版も従業員の版も残さない", async () => {
   const f = await fixture("office-assignment")
   const before = await f.persisted()
   const resources = [f.employment, f.appointment, f.assignment]
   const revision = await f.companyRevision()
   await execSql(
     f.database,
-    "CREATE TRIGGER reject_workforce_assignment BEFORE INSERT ON company_organization_assignment_period_versions WHEN NEW.revision > 1 BEGIN SELECT RAISE(ABORT, 'injected workforce persistence failure'); END;",
+    "CREATE TRIGGER reject_organization_revision BEFORE UPDATE ON company_organization_lifecycle_states BEGIN SELECT RAISE(ABORT, 'injected persistence failure'); END;",
   )
   expect(Number((await f.write(resources, revision, "workforce:retry")).status)).toBe(503)
   expect(await f.persisted()).toEqual(before)
-  expect(
-    await f.database
-      .prepare(
-        "SELECT count(*) AS count FROM company_organization_change_operations WHERE status = 'PENDING'",
-      )
-      .first<number>("count"),
-  ).toBe(0)
-  await execSql(f.database, "DROP TRIGGER reject_workforce_assignment")
+  await execSql(f.database, "DROP TRIGGER reject_organization_revision")
   expect(Number((await f.write(resources, revision, "workforce:retry")).status)).toBe(201)
 })
 
@@ -189,37 +175,6 @@ test("同じ版からの同時変更は一方だけ確定し、勝者の再送�
   const winningKey = responses[0]?.status === 201 ? "workforce:first" : "workforce:second"
   expect(Number((await f.write(resources, revision, winningKey)).status)).toBe(200)
   expect(await f.persisted()).toEqual(saved)
-  expect(
-    await f.database
-      .prepare(
-        "SELECT count(*) AS count FROM company_organization_change_operations WHERE status = 'PENDING'",
-      )
-      .first<number>("count"),
-  ).toBe(0)
-})
-
-test("公開commandを通らない雇用の直接短縮でも、所属を取り残せない", async () => {
-  const f = await fixture("office-assignment")
-  const before = await f.database
-    .prepare("SELECT * FROM company_employments WHERE id = ?")
-    .bind(f.employment.id)
-    .first<Record<string, unknown>>()
-  const attempted = await f.database
-    .prepare("UPDATE company_employments SET termination_date = '2030-06-30' WHERE id = ?")
-    .bind(f.employment.id)
-    .run()
-    .catch((cause: unknown) => cause)
-  expect(attempted).toBeInstanceOf(Error)
-  if (!(attempted instanceof Error)) {
-    throw new Error("Orphan assignment was accepted")
-  }
-  expect(attempted.message).toContain("employment change would orphan an organization assignment")
-  expect(
-    await f.database
-      .prepare("SELECT * FROM company_employments WHERE id = ?")
-      .bind(f.employment.id)
-      .first<Record<string, unknown>>(),
-  ).toEqual(before)
 })
 
 test("人物・従業員・雇用を一つの会社版で確定し、後段の失敗では全体を取り消す", async () => {
@@ -335,12 +290,6 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
       .bind(employee.id)
       .first<string>("code"),
   ).toBe("EMP-ATOMIC")
-  expect(
-    await f.database
-      .prepare("SELECT employment_type FROM company_employments WHERE id = ?")
-      .bind(employment.id)
-      .first<string>("employment_type"),
-  ).toBe("PART_TIME")
 
   const nextPerson = {
     ...changedPerson,
@@ -359,7 +308,7 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
   }
   await execSql(
     f.database,
-    "CREATE TRIGGER reject_employment_update BEFORE UPDATE ON company_employments BEGIN SELECT RAISE(ABORT, 'injected employment failure'); END;",
+    "CREATE TRIGGER reject_employment_update BEFORE UPDATE ON company_employee_lifecycle_revisions BEGIN SELECT RAISE(ABORT, 'injected employment failure'); END;",
   )
   expect(
     Number(
@@ -400,75 +349,81 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
 })
 
 test.each(["responsibility", "manager"] as const)(
-  "一括変更でも未接続の%sを期間外へ取り残さない",
+  "雇用と所属を短くする一括変更で、%sを期間外へ取り残さない",
   async (kind) => {
     const f = await fixture("office-assignment")
-    const revision = await f.database
-      .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
-      .first<number>("revision")
-    if (revision === null) {
-      throw new Error("organization revision missing")
-    }
     const other = f.people[1]
     if (other === undefined) {
       throw new Error("other employee missing")
     }
-    const otherEmployment = await f.database
-      .prepare("SELECT id FROM company_employments WHERE employee_id = ?")
+    const otherEmploymentId = await f.database
+      .prepare("SELECT employment_id FROM company_employees WHERE id = ?")
       .bind(other.employeeId)
-      .first<{ id: string }>()
-    if (otherEmployment === null) {
+      .first<string>("employment_id")
+    if (otherEmploymentId === null) {
       throw new Error("other employment missing")
     }
-    const operationId = CompanyIdValue.derive("test-operation", `legacy:${kind}`)
-    const legacyPeriod =
+    const base = {
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
+      revision: 1,
+      state: "active" as const,
+      effectiveFrom: CalendarDateValue.restore("2030-03-01"),
+      effectiveTo: null,
+    }
+    const { employeeId, organizationUnitId } = f.assignment.attributes
+    const holding: CompanyResourceDraft[] =
       kind === "responsibility"
-        ? f.database
-            .prepare(`
-    INSERT INTO company_organization_responsibility_period_versions
-      (period_id, revision, employment_id, employee_id, organization_unit_id, responsibility_type,
-       starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-    VALUES (?1, 1, ?2, ?3, ?4, 'PEOPLE_OPERATIONS', '2030-03-01', NULL, 0, ?5, ?6)
-  `)
-            .bind(
-              `legacy-period:${kind}`,
-              f.employment.id,
-              f.employment.attributes.employeeId,
-              f.assignment.attributes.organizationUnitId,
-              operationId,
-              f.at.getTime(),
-            )
-        : f.database
-            .prepare(`
-    INSERT INTO company_organization_assignment_period_versions
-      (period_id, revision, employment_id, employee_id, organization_unit_id, assignment_type,
-       position_title, manager_employee_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-    VALUES (?1, 1, ?2, ?3, ?4, 'PRIMARY', NULL, ?5, '2030-03-01', NULL, 0, ?6, ?7)
-  `)
-            .bind(
-              `legacy-period:${kind}`,
-              otherEmployment.id,
-              other.employeeId,
-              f.assignment.attributes.organizationUnitId,
-              f.employment.attributes.employeeId,
-              operationId,
-              f.at.getTime(),
-            )
-    await f.database.batch([
-      f.database
-        .prepare(`INSERT INTO company_organization_change_operations
-      (id, expected_revision, change_count, applied_count, resulting_revision, status, recorded_at,
-       actor_account_id, reason, evidence_references_json, request_fingerprint)
-      VALUES (?1, ?2, 1, 0, ?2 + 1, 'PENDING', ?3, ?4, 'Confirm existing organization history', '[]', ?5)
-    `)
-        .bind(operationId, revision, f.at.getTime(), f.creator.accountId, "b".repeat(64)),
-      legacyPeriod,
-      f.database
-        .prepare(
-          "UPDATE company_organization_change_operations SET status = 'COMPLETED' WHERE id = ?",
-        )
-        .bind(operationId),
-    ])
+        ? [
+            {
+              ...base,
+              type: "responsibility",
+              id: "responsibility:people",
+              attributes: { code: "PEOPLE_OPERATIONS", officialName: "People" },
+            },
+            {
+              ...base,
+              type: "authority-scope",
+              id: "scope:people",
+              attributes: { scopeType: "organization-unit", scopeId: organizationUnitId },
+            },
+            {
+              ...base,
+              type: "responsibility-assignment",
+              id: "holding:people",
+              attributes: {
+                responsibilityId: "responsibility:people",
+                holderType: "employee",
+                holderId: employeeId,
+                authorityScopeId: "scope:people",
+                delegationAllowed: false,
+              },
+            },
+          ]
+        : [
+            {
+              ...base,
+              type: "assignment",
+              id: "assignment:other",
+              attributes: {
+                employeeId: other.employeeId,
+                employmentId: otherEmploymentId,
+                organizationUnitId,
+                assignmentType: "PRIMARY",
+                positionTitle: null,
+              },
+            },
+            {
+              ...base,
+              type: "reporting-relation",
+              id: "reporting:other",
+              attributes: {
+                employeeId: other.employeeId,
+                managerEmployeeId: employeeId,
+                organizationUnitId,
+              },
+            },
+          ]
+    await f.writeRevision(holding)
     const before = await f.persisted()
     expect(
       Number(
@@ -476,7 +431,7 @@ test.each(["responsibility", "manager"] as const)(
           await f.write(
             [f.employment, f.assignment, f.appointment],
             await f.companyRevision(),
-            `workforce:legacy-${kind}`,
+            `workforce:${kind}`,
           )
         ).status,
       ),

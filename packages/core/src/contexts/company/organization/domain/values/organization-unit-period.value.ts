@@ -1,22 +1,27 @@
-import { CompanyIdValue } from "@open-base/core/company/kernel/domain/values/company-id.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
+import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/values/organization-unit-id.value"
+import type { WorkforcePeriodId } from "@open-base/core/company/kernel/domain/values/workforce-period-id.value"
 import { WorkforceIdValue } from "@open-base/core/company/kernel/domain/values/workforce-id.value"
+import type { CompanyResourceDraft } from "@open-base/core/company/revision/domain/values/company-resource-draft.value"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
-import type { WorkforcePeriod } from "@open-base/core/company/workforce/domain/values/workforce-period.value"
 
 type OrganizationUnitKind = "COMPANY" | "DIVISION" | "DEPARTMENT" | "TEAM" | "OTHER"
 
-type Props = WorkforcePeriod &
-  Readonly<{
-    organizationUnitId: OrganizationUnitId
-    code: string
-    officialName: string
-    kind: OrganizationUnitKind
-    parentOrganizationUnitId: OrganizationUnitId | null
-  }>
+type Props = Readonly<{
+  periodId: WorkforcePeriodId
+  revision: number
+  startsOn: CalendarDate
+  endsOn: CalendarDate | null
+  organizationUnitId: OrganizationUnitId
+  code: string
+  officialName: string
+  kind: OrganizationUnitKind
+  parentOrganizationUnitId: OrganizationUnitId | null
+}>
 
 /**
- * 組織単位の名称、分類、親子関係の有効期間。
+ * 組織単位の名称、分類、親子関係の有効期間。台帳の一つの記録が一つの期間になる。
  * 訂正は同じ periodId の新しい版、改組は新しい periodId として追記する。
  */
 export class OrganizationUnitPeriodValue {
@@ -28,22 +33,10 @@ export class OrganizationUnitPeriodValue {
     "OTHER",
   ]
 
-  /**
-   * 公開履歴から組み立てた組織単位の期間は人事の発令を持たない。記録した操作の欄には、
-   * どの発令とも重ならない決まった UUID を入れる。
-   */
-  private static readonly RESOURCE_ACTION_ID = CompanyIdValue.derive(
-    "personnel-action",
-    "company-resource",
-  )
-
   readonly periodId: Props["periodId"]
   readonly revision: Props["revision"]
   readonly startsOn: Props["startsOn"]
   readonly endsOn: Props["endsOn"]
-  readonly isVoid: Props["isVoid"]
-  readonly recordedByActionId: Props["recordedByActionId"]
-  readonly recordedAt: Props["recordedAt"]
   readonly organizationUnitId: Props["organizationUnitId"]
   readonly code: Props["code"]
   readonly officialName: Props["officialName"]
@@ -55,9 +48,6 @@ export class OrganizationUnitPeriodValue {
     this.revision = props.revision
     this.startsOn = props.startsOn
     this.endsOn = props.endsOn
-    this.isVoid = props.isVoid
-    this.recordedByActionId = props.recordedByActionId
-    this.recordedAt = props.recordedAt
     this.organizationUnitId = props.organizationUnitId
     this.code = props.code
     this.officialName = props.officialName
@@ -66,13 +56,13 @@ export class OrganizationUnitPeriodValue {
     Object.freeze(this)
   }
 
-  static isKind(value: string): value is OrganizationUnitKind {
+  private static isKind(value: string): value is OrganizationUnitKind {
     return OrganizationUnitPeriodValue.KINDS.includes(value)
   }
 
-  /** 公開した組織単位の版から期間を作る。項目が欠けた版や形の違う識別子は受け取らない。 */
+  /** 組織単位の版から期間を作る。取り消した版、項目が欠けた版、形の違う識別子は受け取らない。 */
   static fromResource(resource: ResourceRevisionValue): OrganizationUnitPeriodValue | null {
-    if (resource.type !== "organization-unit") {
+    if (resource.type !== "organization-unit" || resource.state === "void") {
       return null
     }
 
@@ -99,12 +89,6 @@ export class OrganizationUnitPeriodValue {
         revision: resource.revision,
         startsOn: resource.effectiveFrom,
         endsOn: resource.effectiveTo,
-        isVoid: resource.state === "void",
-        recordedByActionId: WorkforceIdValue.restore(
-          "personnel_action",
-          OrganizationUnitPeriodValue.RESOURCE_ACTION_ID,
-        ),
-        recordedAt: 0,
         organizationUnitId: WorkforceIdValue.restore("organization_unit", organizationUnitId),
         code,
         officialName,
@@ -116,6 +100,42 @@ export class OrganizationUnitPeriodValue {
       })
     } catch {
       return null
+    }
+  }
+
+  /** 名称か親を直した、次の版。 */
+  revise(
+    props: Pick<Props, "officialName" | "parentOrganizationUnitId">,
+  ): OrganizationUnitPeriodValue {
+    return new OrganizationUnitPeriodValue({ ...this, ...props, revision: this.revision + 1 })
+  }
+
+  /** 台帳に足す版。 */
+  toDraft(): CompanyResourceDraft {
+    return {
+      organizationId: CompanyOrganizationIdValue.DEFAULT,
+      type: "organization-unit",
+      id: this.periodId,
+      revision: this.revision,
+      state: "active",
+      effectiveFrom: this.startsOn,
+      effectiveTo: this.endsOn,
+      attributes: {
+        organizationUnitId: this.organizationUnitId,
+        code: this.code,
+        officialName: this.officialName,
+        kind: this.kind,
+        parentOrganizationUnitId: this.parentOrganizationUnitId,
+      },
+    }
+  }
+
+  /** その日で閉じる版。始まる日に閉じれば、期間そのものを取り消す。 */
+  toClosedDraft(on: CalendarDate): CompanyResourceDraft {
+    return {
+      ...this.toDraft(),
+      revision: this.revision + 1,
+      ...(this.startsOn === on ? { state: "void" as const } : { effectiveTo: on }),
     }
   }
 }

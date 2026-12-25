@@ -1,3 +1,4 @@
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { ApplicationError } from "@open-base/core/lib/errors"
 import { createContext } from "@open-base/core/lib/database/create-context"
@@ -382,13 +383,12 @@ test("確定していない予算だけを取り消し、取り消した予算�
 })
 
 test("組織の単位の予算は確定する日の組織の単位の版を固定し、仕訳に組織が無いので予実を返さない", async () => {
-  const { send, register, confirm, listed, db, read, call } = await setup()
+  const { send, register, confirm, listed, db, read, call, fixture } = await setup()
   await register()
-  const unit = await db
-    .prepare(
-      "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-    )
-    .first<string>("id")
+  const { organizationUnitId: unit } = await publishCompanyRoot(db, {
+    actorAccountId: fixture.creator.accountId,
+    recordedAt: fixture.at.getTime(),
+  })
   const missing = await send(
     budget({ scope: { kind: "organization", organization_id: crypto.randomUUID() } }),
   )

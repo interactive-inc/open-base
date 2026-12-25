@@ -1,9 +1,8 @@
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
-import { ValidateOrganizationChangeAdapter } from "@open-base/core/company/organization/infrastructure/adapters/validate-organization-change.adapter"
 import { CreateOrganizationUnit } from "@open-base/core/company/organization/application/create-organization-unit"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { ReadCurrentOrganizationUnits } from "@open-base/core/company/organization/interface/queries/read-current-organization-units"
-import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
+import { OrganizationUnitChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-unit-change.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyBodyInvalidError,
@@ -97,12 +96,8 @@ export const POST = companyFactory.createHandlers(
       await context.var.requireCompanyAccess(),
     )
     const body = context.req.valid("json")
-    const organizationWorkforceChangeRepository = new OrganizationWorkforceChangeRepository(company)
-    const validator = new ValidateOrganizationChangeAdapter(company)
-    const createOrganizationUnit = new CreateOrganizationUnit(company, {
-      organizationWorkforceChangeRepository,
-      validator,
-    })
+    const unitChanges = new OrganizationUnitChangeRepository(company)
+    const createOrganizationUnit = new CreateOrganizationUnit(company, { unitChanges })
     const result = await createOrganizationUnit.execute({
       actor,
       operationId,

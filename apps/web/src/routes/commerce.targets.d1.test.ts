@@ -1,3 +1,4 @@
+import { publishCompanyRoot } from "@tests/company/publish-company-root.test-support"
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { countAuditEvents } from "@tests/count-audit-events"
@@ -61,11 +62,10 @@ async function setup(others: string[] = all) {
           .bind(crypto.randomUUID(), person.accountId, role),
       ),
   ])
-  const unit = await db
-    .prepare(
-      "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-    )
-    .first<string>("id")
+  const { organizationUnitId: unit } = await publishCompanyRoot(db, {
+    actorAccountId: fixture.creator.accountId,
+    recordedAt: fixture.at.getTime(),
+  })
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(
     new Date(fixture.context.env.NOW ?? ""),
   )

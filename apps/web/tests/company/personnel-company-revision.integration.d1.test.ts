@@ -7,7 +7,6 @@ import { PersonnelActionCompletionAdapter } from "@open-base/core/company/person
 import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-persistence.adapter"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@tests/company/company-grade-assignment.test-support"
-import { ReadEmployeeLifecycle } from "@open-base/core/company/organization/interface/queries/read-employee-lifecycle"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 
 async function fixture() {
@@ -18,10 +17,7 @@ async function fixture() {
     env: f.context.env,
     var: { ...f.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
   }
-  const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(employeeId)
-  if (revisions instanceof Error) {
-    throw revisions
-  }
+  const revisions = await f.lifecycleRevisions(employeeId)
   const command = {
     session: {
       accountId: new AccountIdValue({ value: f.creator.accountId }).value,
@@ -82,13 +78,11 @@ test("確認済み会社版の変更で人事発令全体を拒否し、同じ�
 
 test("確かめてから確定するまでに同じ従業員の発令が確定したら、確かめた発令は何も残さずに断る", async () => {
   const f = await fixture()
-  const completion = new PersonnelActionCompletionAdapter(f.context)
   const prepare = new PrepareDirectPersonnelAction(f.context, {
     actions: new PersonnelActionAdapter(f.context),
-    completion,
+    completion: new PersonnelActionCompletionAdapter(f.context),
   })
   const apply = new ApplyDirectPersonnelAction(f.context, {
-    completion,
     persistence: new PersonnelActionPersistenceAdapter(f.context),
   })
   const initial = await f.persisted()
@@ -120,7 +114,7 @@ test("保存準備後の会社版変更でも発令・雇用・等級・監査�
   const f = await fixture()
   const originalPrepare = f.database.prepare.bind(f.database)
   const originalBatch = f.database.batch.bind(f.database)
-  const guards = new WeakSet<D1PreparedStatement>()
+  const saves = new WeakSet<D1PreparedStatement>()
   const persistedWithAudit = async () => ({
     state: await f.persisted(),
     audit: (await f.database.prepare("SELECT * FROM system_audit_events ORDER BY event_id").all())
@@ -130,21 +124,18 @@ test("保存準備後の会社版変更でも発令・雇用・等級・監査�
   let injected = false
   f.database.prepare = (sql) => {
     const statement = originalPrepare(sql)
-    if (
-      sql.includes("THEN 1 ELSE json_extract('', '$') END") &&
-      sql.includes("company_organizations")
-    ) {
+    if (sql.startsWith("INSERT INTO company_personnel_actions")) {
       const bind = statement.bind.bind(statement)
       statement.bind = (...values: unknown[]) => {
         const bound = bind(...values)
-        guards.add(bound)
+        saves.add(bound)
         return bound
       }
     }
     return statement
   }
   f.database.batch = async (statements) => {
-    if (!injected && statements.some((statement) => guards.has(statement))) {
+    if (!injected && statements.some((statement) => saves.has(statement))) {
       injected = true
       expect(
         Number(

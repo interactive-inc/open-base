@@ -102,20 +102,18 @@ test("同じ退職日への訂正でも、雇用の終わりと公開履歴が�
   const employment = () =>
     f.database
       .prepare(
-        `SELECT employment.status, employment.termination_date, period.ends_on, period.is_void
-        FROM company_employments AS employment
-        JOIN company_employment_period_versions AS period ON period.period_id = employment.id
-        WHERE employment.employee_id = ?1
-        ORDER BY period.revision DESC LIMIT 1`,
+        `SELECT json_extract(attributes_json, '$.status') AS status, starts_on, ends_on
+        FROM company_resource_effective_periods
+        WHERE resource_type = 'employment' AND json_extract(attributes_json, '$.employeeId') = ?1
+        ORDER BY starts_on DESC LIMIT 1`,
       )
       .bind(f.people[0]!.employeeId)
       .first()
   const before = await employment()
   expect(before).toEqual({
     status: "TERMINATED",
-    termination_date: "2030-06-30",
-    ends_on: "2030-07-01",
-    is_void: 0,
+    starts_on: "2030-07-01",
+    ends_on: null,
   })
   expect(
     await f.personnel(

@@ -132,6 +132,7 @@ const owners: Readonly<Partial<Record<ResourceType, ReadonlyArray<string>>>> = {
   employee: ["personId"],
   employment: ["employeeId"],
   assignment: ["employeeId"],
+  "reporting-relation": ["employeeId"],
   "organization-unit": ["organizationUnitId"],
   "grade-assignment": ["employeeId", "employmentId"],
   "account-employee-link": ["accountId", "employeeId"],

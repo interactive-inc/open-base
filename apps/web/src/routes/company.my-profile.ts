@@ -5,7 +5,6 @@ import { UpdateEmployeePhone } from "@open-base/core/company/change/application/
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { EmployeeProfileRepository } from "@open-base/core/company/change/infrastructure/repositories/employee-profile.repository"
 import { ReadEmployeeProfileSnapshot } from "@open-base/core/company/workforce/interface/queries/read-employee-profile-snapshot"
-import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyBodyInvalidError,
@@ -52,28 +51,17 @@ export const GET = companyFactory.createHandlers(async (context) => {
   if (profile instanceof Error) {
     throw new CompanyReadUnavailableError(profile)
   }
-  if (profile !== null) {
-    return context.json(
-      {
-        name: profile.person.readText("officialName"),
-        phone: profile.person.readNullableText("phone") ?? null,
-        profile: profile.version,
-      },
-      200,
-    )
-  }
-  const employeeRepository = new EmployeeRepository({
-    env: { DB: context.env.DB },
-    var: context.var,
-  })
-  const employee = await employeeRepository.find({ id: actor.employeeId, asOf: effectiveOn })
-  if (employee instanceof Error) {
-    throw new CompanyReadUnavailableError(employee)
-  }
-  if (employee === null) {
+  if (profile === null) {
     throw new CompanyEmployeeNotFoundError()
   }
-  return context.json({ name: employee.officialName, phone: employee.phone, profile: null }, 200)
+  return context.json(
+    {
+      name: profile.person.readText("officialName"),
+      phone: profile.person.readNullableText("phone") ?? null,
+      profile: profile.version,
+    },
+    200,
+  )
 })
 
 // @authorization owner - 本人のCompany連絡先だけを更新する

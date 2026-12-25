@@ -1,3 +1,5 @@
+import { EmployeeHistoryEntity } from "@open-base/core/company/personnel/domain/entities/employee-history.entity"
+import { PersonnelReferencesValue } from "@open-base/core/company/personnel/domain/values/personnel-references.value"
 import { FingerprintPersonnelActionRequestService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action-request.service"
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
 import {
@@ -69,6 +71,8 @@ const action: PersonnelActionRecord = {
   summary: { kind: input.kind, eventOn: input.eventOn, status: "leave" },
 }
 
+const history = new EmployeeHistoryEntity({ employeeId, records: [] })
+
 function complete(
   state: Readonly<{
     request: PersonnelActionRequestRecord | null
@@ -86,30 +90,20 @@ function complete(
     }),
     completion: repositoryFake(PersonnelActionCompletionAdapter, {
       prepare: async () => ({
-        action,
-        persistence: {
-          command: {
-            session,
-            employeeId,
-            input,
-            idempotencyKey: action.operationId,
-            expectedEmployeeRevision: 1,
-            expectedOrganizationRevision: null,
-          },
-          action,
-          projection: {
-            newEmploymentType: null,
-            schedule: { employments: [], statuses: [], assignments: [], responsibilities: [] },
-            mutations: [],
-            restorationMutationCount: 0,
-            summary: action.summary,
-            affectsOrganization: false,
-          },
-          scheduleBefore: { employments: [], statuses: [], assignments: [], responsibilities: [] },
-          businessDate: "2030-06-01",
-          employeeCodes: new Map(),
-          revisions: { employeeRevision: 1, organizationRevision: 0 },
+        command: {
+          session,
+          employeeId,
+          input,
+          idempotencyKey: action.operationId,
+          expectedEmployeeRevision: 1,
+          expectedOrganizationRevision: null,
         },
+        action,
+        projection: { before: history, after: history, summary: action.summary },
+        references: new PersonnelReferencesValue({ units: [], employees: [], definitions: [] }),
+        businessDate: CalendarDateValue.restore("2030-06-01"),
+        revisions: { employeeRevision: 1, organizationRevision: 0 },
+        change: null,
       }),
     }),
     persistence: repositoryFake(PersonnelActionPersistenceAdapter, {

@@ -1,11 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import {
-  companyOrganizations,
-  companyResourceRevisions,
-} from "@open-base/core/database/schema/company/revision"
+import { companyOrganizations } from "@open-base/core/database/schema/company/revision"
 import { sql, type SQL } from "drizzle-orm"
-import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-resource-correction.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date-text.value"
 import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
@@ -298,110 +294,6 @@ export class ReadCompanyResources {
     } catch (cause) {
       return { ok: false, cause }
     }
-  }
-
-  /** 選んだ記録の、基準版までに保存された訂正。履歴から有効な期間を組み立てるときに、版の並びと一緒に渡す。 */
-  async findCorrections(
-    organizationId: string,
-    revision: number,
-    ids: ReadonlyArray<string>,
-  ): Promise<ReadonlyArray<CompanyResourceCorrection> | Error> {
-    const corrections = await toD1Statement(
-      this.c.env.DB,
-      sql`SELECT resource_type AS type, resource_id AS id, revision, corrects_revision AS correctsRevision
-            FROM ${companyResourceRevisions}
-           WHERE organization_id = ${organizationId} AND corrects_revision IS NOT NULL
-             AND organization_revision <= ${revision}
-             AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
-    ).all<CompanyResourceCorrection>()
-
-    if (!corrections.success) {
-      return new Error("Company corrections are unavailable")
-    }
-
-    return corrections.results
-  }
-
-  /** この従業員の上長の関係と、この従業員が上長になっている関係の、全ての版。 */
-  async findReportingRelationHistory(
-    organizationId: string,
-    revision: number,
-    employeeId: string,
-  ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
-    return this.findResourceHistory(
-      organizationId,
-      ["reporting-relation"],
-      ["employeeId", "managerEmployeeId"],
-      revision,
-      employeeId,
-    )
-  }
-
-  /** この従業員の雇用に付随する記録の、全ての版。 */
-  async findEmploymentDependentHistory(
-    organizationId: string,
-    revision: number,
-    employeeId: string,
-  ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
-    return this.findResourceHistory(
-      organizationId,
-      [
-        "office-assignment",
-        "grade-assignment",
-        "organizational-authority",
-        "responsibility-assignment",
-        "collective-body-membership",
-      ],
-      ["employeeId", "holderId"],
-      revision,
-      employeeId,
-    )
-  }
-
-  private async findResourceHistory(
-    organizationId: string,
-    types: ReadonlyArray<ResourceRevisionValue["type"]>,
-    attributes: ReadonlyArray<string>,
-    revision: number,
-    employeeId: string,
-  ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
-    const candidates = attributes.map(
-      (attribute) => sql`SELECT candidate.resource_id FROM company_resource_revisions AS candidate
-        WHERE candidate.organization_id = ${organizationId}
-          AND json_extract(candidate.attributes_json, ${sql.raw(`'$.${attribute}'`)}) = ${employeeId}`,
-    )
-
-    const history = await toD1Statement(
-      this.c.env.DB,
-      sql`SELECT organization_id, resource_type, resource_id, revision, state,
-                      effective_from, effective_to, attributes_json
-                 FROM ${companyResourceRevisions}
-                WHERE organization_id = ${organizationId} AND resource_type IN (${sql.join(
-                  types.map((type) => sql`${type}`),
-                  sql`, `,
-                )})
-                  AND resource_id IN (${sql.join(candidates, sql` UNION `)})
-                  AND organization_revision <= ${revision}
-                ORDER BY resource_type, resource_id, revision`,
-    ).all<CompanyResourceRow>()
-
-    if (!history.success) {
-      return new Error("Company resource history is unavailable")
-    }
-
-    const resources: ResourceRevisionValue[] = []
-
-    for (const row of history.results) {
-      const resource = ReadCompanyResources.toCompanyResource(row)
-
-      if (resource instanceof Error) {
-        return resource
-      }
-
-      resources.push(resource)
-    }
-
-    return resources
   }
 
   /**

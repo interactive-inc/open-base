@@ -97,10 +97,9 @@ export const POST = companyFactory.createHandlers(
     if (employee === null) {
       throw new CompanyEmployeeNotFoundError()
     }
-    const completion = new PersonnelActionCompletionAdapter(companyContext)
     const prepareDirectPersonnelAction = new PrepareDirectPersonnelAction(companyContext, {
       actions: new PersonnelActionAdapter(companyContext),
-      completion,
+      completion: new PersonnelActionCompletionAdapter(companyContext),
     })
     const prepared = await prepareDirectPersonnelAction.execute({
       session,
@@ -116,7 +115,6 @@ export const POST = companyFactory.createHandlers(
     }
     // 発令の前に承認を求める導入先は、確かめた内容（prepared.confirmed）をここで承認に回し、済んでから確定する。
     const applyDirectPersonnelAction = new ApplyDirectPersonnelAction(companyContext, {
-      completion,
       persistence: new PersonnelActionPersistenceAdapter(companyContext),
     })
     const recorded = prepared.replayed

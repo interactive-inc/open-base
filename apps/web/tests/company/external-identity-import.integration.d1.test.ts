@@ -98,9 +98,6 @@ describe("外部identityとCompany正本の同期", () => {
       throw active
     }
     expect(active).toHaveLength(1)
-    await execSql(c.database, "DROP TRIGGER IF EXISTS company_account_employee_links_delete_guard")
-    await execSql(c.database, "DELETE FROM company_account_employee_links")
-    expect(await reader.findMany({ asOf: CalendarDateValue.restore("2030-07-01") })).toEqual(active)
   })
   test.each([
     "UPDATE system_role_bindings SET revoked_at = 1 WHERE id = '721e4694-365f-47cd-8983-0743ec63c76d'",
@@ -317,7 +314,6 @@ describe("外部identityとCompany正本の同期", () => {
       "system_identity_bindings",
       "system_identity_profiles",
       "company_employees",
-      "company_employments",
       "company_resource_revisions",
       "company_external_identity_sources",
       "company_external_identity_imports",
@@ -616,14 +612,11 @@ describe("外部identityとCompany正本の同期", () => {
     ).toMatchObject({ employmentType: "PART_TIME", status: "ACTIVE" })
     expect(
       await c.database
-        .prepare("SELECT hire_date, employment_type FROM company_employments")
+        .prepare(
+          "SELECT starts_on FROM company_resource_effective_periods WHERE resource_type = 'employment'",
+        )
         .first<Record<string, unknown>>(),
-    ).toEqual({ hire_date: "2026-01-01", employment_type: "PART_TIME" })
-    expect(
-      await c.database
-        .prepare("SELECT starts_on, status FROM company_employee_status_period_versions")
-        .first<Record<string, unknown>>(),
-    ).toEqual({ starts_on: "2026-01-01", status: "active" })
+    ).toEqual({ starts_on: "2026-01-01" })
     expect(
       await c.database
         .prepare(
@@ -745,7 +738,7 @@ describe("外部identityとCompany正本の同期", () => {
 
   test.each([
     "company_resource_revisions",
-    "company_employee_status_period_versions",
+    "company_employees",
     "system_audit_events",
     "company_external_identity_imports",
   ])("%sの保存失敗でAccountを含む同期全体を取り消し、同じcommandで再試行できる", async (table) => {

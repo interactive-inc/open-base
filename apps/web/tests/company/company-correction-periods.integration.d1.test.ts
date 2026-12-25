@@ -641,7 +641,7 @@ test("上長の交代は、開始日を後ろへ直した上長関係の、直�
   ).toEqual([second.employeeId])
 })
 
-test("人事発令の責務の開始日を後ろへ直すと、組織の責務の期間からも直す前の期間を外す", async () => {
+test("人事発令の責務の開始日を後ろへ直すと、直す前の期間を外す", async () => {
   const f = await createCompanyAssignmentResourceTestContext()
   await f.initializeAssignment()
 
@@ -657,16 +657,14 @@ test("人事発令の責務の開始日を後ろへ直すと、組織の責務�
     ),
   ).toMatchObject({ replayed: false })
 
-  const binding = await f.database
+  const started = await f.database
     .prepare(
-      `SELECT binding.resource_id AS id, binding.responsibility_id AS responsibilityId,
-              binding.authority_scope_id AS authorityScopeId, binding.employee_id AS holderId
-         FROM company_responsibility_resource_bindings binding`,
+      "SELECT resource_id AS id, attributes_json AS attributes FROM company_resource_revisions WHERE resource_type = 'responsibility-assignment' AND command_id LIKE 'lifecycle:%'",
     )
-    .first<{ id: string; responsibilityId: string; authorityScopeId: string; holderId: string }>()
+    .first<{ id: string; attributes: string }>()
 
-  if (binding === null) {
-    throw new Error("responsibility binding is missing")
+  if (started === null) {
+    throw new Error("responsibility assignment is missing")
   }
 
   const corrected = await f.write(
@@ -674,24 +672,18 @@ test("人事発令の責務の開始日を後ろへ直すと、組織の責務�
       {
         organizationId: CompanyOrganizationIdValue.DEFAULT,
         type: "responsibility-assignment",
-        id: binding.id,
+        id: started.id,
         revision: 2,
         state: "active",
         effectiveFrom: "2030-05-01",
         effectiveTo: null,
-        attributes: {
-          responsibilityId: binding.responsibilityId,
-          holderType: "employee",
-          holderId: binding.holderId,
-          authorityScopeId: binding.authorityScopeId,
-          delegationAllowed: false,
-        },
+        attributes: JSON.parse(started.attributes),
       },
     ],
     await f.companyRevision(),
     "responsibility:corrected",
     {
-      corrections: [correcting("responsibility-assignment", binding.id, 2, 1)],
+      corrections: [correcting("responsibility-assignment", started.id, 2, 1)],
       evidenceReferences,
     },
   )
@@ -700,12 +692,9 @@ test("人事発令の責務の開始日を後ろへ直すと、組織の責務�
 
   const periods = await f.database
     .prepare(
-      `SELECT starts_on, ends_on FROM company_organization_responsibility_period_versions period
-        WHERE is_void = 0 AND revision = (SELECT max(latest.revision)
-          FROM company_organization_responsibility_period_versions latest
-         WHERE latest.period_id = period.period_id)
-        ORDER BY starts_on`,
+      "SELECT starts_on, ends_on FROM company_resource_effective_periods WHERE resource_type = 'responsibility-assignment' AND resource_id = ?1",
     )
+    .bind(started.id)
     .all()
 
   expect(periods.results).toEqual([{ starts_on: "2030-05-01", ends_on: null }])

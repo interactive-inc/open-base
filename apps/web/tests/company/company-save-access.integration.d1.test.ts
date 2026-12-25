@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
 import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-profile-change.repository"
-import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-workforce-change.repository"
+import { OrganizationUnitChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-unit-change.repository"
 import { CompanyRevisionRepository } from "@open-base/core/company/revision/infrastructure/repositories/company-revision.repository"
 import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { captureMethod } from "@tests/capture-method"
@@ -61,7 +61,7 @@ async function setup() {
     revision: await revision(),
     resources: await rows("company_resource_revisions"),
     receipts: await rows("company_command_receipts"),
-    units: await rows("company_organization_unit_period_versions"),
+    units: await rows("company_organization_change_receipts"),
     audits: await rows("system_audit_events"),
   })
   return { ...api, revision, read, put, written }
@@ -152,11 +152,11 @@ const saves = {
   組織単位: {
     send: (f: Fixture) => f.call("company/organization-units", { code: "TEAM", name: "Team" }),
     intercept: (before: () => Promise<unknown>) => {
-      const append = captureMethod(OrganizationWorkforceChangeRepository.prototype, "append")
-      vi.spyOn(OrganizationWorkforceChangeRepository.prototype, "append").mockImplementationOnce(
-        async function (this: OrganizationWorkforceChangeRepository, ...args) {
+      const change = captureMethod(OrganizationUnitChangeRepository.prototype, "save")
+      vi.spyOn(OrganizationUnitChangeRepository.prototype, "save").mockImplementationOnce(
+        async function (this: OrganizationUnitChangeRepository, ...args) {
           await before()
-          return append(this, ...args)
+          return change(this, ...args)
         },
       )
     },
