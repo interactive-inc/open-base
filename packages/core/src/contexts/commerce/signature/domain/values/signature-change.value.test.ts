@@ -19,6 +19,8 @@ test("準備は宛先も書類も決まる前から受け、件数で断らな�
   const many = Array.from({ length: 200 }, (_, index) => index)
   for (const fields of [
     { ...prepared, signers: [] },
+    // 一人が二つの会社を代表して署名する。
+    { ...prepared, signers: [prepared.signers[0]!, prepared.signers[0]!] },
     {
       ...prepared,
       subject,

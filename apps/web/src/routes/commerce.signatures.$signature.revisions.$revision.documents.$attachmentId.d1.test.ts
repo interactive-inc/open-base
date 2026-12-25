@@ -36,6 +36,8 @@ async function setup() {
       at: fixture.at,
     })),
   })
+  const save = (version: ReturnType<typeof signatureOf>) =>
+    api.call(root, version, undefined, undefined, undefined, person, now)
   const original = await upload("original", "%PDF-1.7 agreement")
   const signed = await upload("signed", returned)
   const prepared = signatureOf({ documents: [original] })
@@ -45,7 +47,7 @@ async function setup() {
     sent,
     { ...completedAfter(sent), documents: [original, signed] },
   ]) {
-    const saved = await api.call(root, version, undefined, undefined, undefined, person, now)
+    const saved = await save(version)
     expect(saved.status, await saved.clone().text()).toBe(200)
   }
   const open = (
@@ -79,7 +81,7 @@ async function setup() {
       metadata: JSON.parse(metadata_json!) as unknown,
     }))
   }
-  return { db, fixture, person, reader, storage, upload, prepared, original, signed, open, reads }
+  return { db, fixture, person, reader, upload, save, prepared, original, signed, open, reads }
 }
 
 test("署名の記録を読める人は、版が指す書類を保存だけできる見出しで取り出せ、取り出しが監査に残る", async () => {
@@ -131,6 +133,24 @@ test("版が指さない書類、無い記録、無い版、結んでいない�
     })
   }
   expect(await reads()).toEqual([])
+})
+
+test("準備の間に外した原本は、外す前の版からだけ取り出せ、もう一度結ぶには預け直す", async () => {
+  const { open, save, upload } = await setup()
+  const draft = await upload("original", "%PDF-1.7 draft")
+  const first = signatureOf({ documents: [draft] })
+  const removed = { ...first, expected_revision: 1, documents: [] }
+  const restored = { ...first, expected_revision: 2 }
+  expect((await save(first)).status).toBe(200)
+  expect((await save(removed)).status).toBe(200)
+  expect((await open(1, draft.attachment_id, { signature: first.id })).status).toBe(200)
+  expect((await open(2, draft.attachment_id, { signature: first.id })).status).toBe(404)
+
+  const refused = await save(restored)
+  expect(refused.status).toBe(409)
+  expect(await refused.json()).toMatchObject({ error: "signature_document_invalid" })
+  const again = await upload("original", "%PDF-1.7 draft")
+  expect((await save({ ...restored, documents: [again] })).status).toBe(200)
 })
 
 test("署名の記録の参照の権限が無ければ、契約や記録の変更の権限を持つ人にも返さない", async () => {
