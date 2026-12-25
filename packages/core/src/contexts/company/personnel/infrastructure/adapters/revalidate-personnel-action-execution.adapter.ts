@@ -1,5 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { RevalidateCompanyProcedureExecution } from "@open-base/core/company/procedure/interface/operations/revalidate-company-procedure-execution"
+import { ResolvePersonnelActionAuthoritySubjectService } from "@open-base/core/company/personnel/domain/services/resolve-personnel-action-authority-subject.service"
 import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/values/company-personnel-session.value"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import { PersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action.adapter"
@@ -29,15 +30,7 @@ export class RevalidatePersonnelActionExecutionAdapter {
       expectedProposalDigest: input.request.proposalDigest,
       expectedPayload: input.request.action,
       completionOperationKey: "company.personnel-action.apply",
-      authoritySubject: {
-        employeeId: input.request.targetEmployeeId,
-        departmentCode: input.request.targetDepartmentCode,
-        excludedEmployeeIds: new Set(
-          input.request.targetEmployeeId === null
-            ? [input.request.requestedByEmployeeId]
-            : [input.request.requestedByEmployeeId, input.request.targetEmployeeId],
-        ),
-      },
+      authoritySubject: new ResolvePersonnelActionAuthoritySubjectService().resolve(input.request),
       executor: { accountId: input.session.accountId, employeeId: input.session.employeeId },
       executedAt: input.executedAt,
     })

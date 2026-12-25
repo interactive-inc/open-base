@@ -19,7 +19,6 @@ import { SystemProposals } from "@open-base/core/system/workflow/interface/queri
 import * as attachmentTables from "@open-base/core/database/schema/system/attachment"
 import * as coreTables from "@open-base/core/database/schema/system/identity/system-core"
 import { ExecuteAttachmentErasureAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/execute-attachment-erasure.adapter"
-import { AttachmentErasureDecisionAuditAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-erasure-decision-audit.adapter"
 import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachment-erasure-request.adapter"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@tests/system/create-system-attachment-test-kek-environment.test-support"
@@ -193,12 +192,6 @@ async function createFixture() {
   }
   const decide = async (number: number, action: "approve" | "reject") => {
     const current = await proposal(number)
-    const audit = new AttachmentErasureDecisionAuditAdapter(
-      openSystemAccess(context, reviewerAccountId, now),
-    ).build({ proposal: current, action, taskKey: "review", round: 1 })
-    if (audit instanceof Error) {
-      throw audit
-    }
     const decided = await driver.decide({
       caseId: current.caseId,
       taskKey: "review",
@@ -210,7 +203,6 @@ async function createFixture() {
       comment: null,
       decidedAt: now,
       nextTask: null,
-      after: audit,
     })
     if (decided instanceof Error) {
       throw decided
@@ -329,7 +321,7 @@ describe("添付DEKの破棄", () => {
     expect((await c.row(attachmentId)).wrappedDek).not.toBeNull()
   })
 
-  test("承認確定後の実行でDEKを破棄し、原本と複製の暗号文を復号不能にして申請・判断・実行を監査に残す", async () => {
+  test("承認確定後の実行でDEKを破棄し、原本と複製の暗号文を復号不能にして申請と実行を監査に残す", async () => {
     const c = await createFixture()
     const attachmentId = await c.store("receipt.pdf")
     const before = await c.row(attachmentId)
@@ -353,11 +345,6 @@ describe("添付DEKの破棄", () => {
         action: "system.attachment.erasure.requested",
         actor_account_id: officerAccountId,
         reason_code: null,
-      },
-      {
-        action: "system.attachment.erasure.decided",
-        actor_account_id: reviewerAccountId,
-        reason_code: "approve",
       },
       {
         action: "system.attachment.key.destroyed",

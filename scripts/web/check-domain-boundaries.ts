@@ -62,6 +62,7 @@ const dependencies: Record<string, readonly string[]> = {
   ],
   "company/procedure": [
     "system/identity",
+    "system/authorization",
     "system/workflow",
     "company/kernel",
     "company/workforce",

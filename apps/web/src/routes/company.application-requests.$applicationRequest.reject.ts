@@ -48,7 +48,7 @@ export const POST = factory.createHandlers(
 
     const updated = await decideSystemApplication(c, {
       number: applicationId,
-      actorEmployeeId: session.employeeId,
+      session,
       action: "reject",
       decisionTarget: {
         proposalVersion: body.decision_target.proposal_version,

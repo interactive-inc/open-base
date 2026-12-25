@@ -47,8 +47,12 @@ export const httpTopics: ReadonlySet<string> = new Set([
   "risk",
 ])
 
-/** 話題のフォルダの所有者。SystemとCompanyの入口の部品は、ほかの業務を読まない。 */
+/** 話題のフォルダの所有者。SystemとCompanyの入口の部品は、ほかの業務を読まない。会社の申請の部品は、Companyが持つ。 */
 export function httpOwner(topic: string | undefined) {
+  if (topic === "application-requests") {
+    return "company"
+  }
+
   return topic === "system" || topic === "company" ? topic : null
 }
 

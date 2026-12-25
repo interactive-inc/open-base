@@ -4,9 +4,14 @@
 
 ## 未リリース
 
+- 互換性のない変更。申請への判断をCoreの `RecordApplicationDecision` に移し、送り直しと監査をどの申請でもそろえた。migrationは無い。
+  - 判断は全て、判断と同じバッチで監査に残る（`action` は `application.decided`、対象は申請の系列）。これまでは、個人データの消去の申請への判断だけが `system.attachment.erasure.decided` で残っていた。その名前の監査は、これから増えない。
+  - 同じ人が同じ版と段階に同じ向きの判断を送り直すと、判断を足さずに200で今の状態を返す。これまでは、承認で終わった申請への承認の他は409になった。
+  - 承認で終わった申請を、その段階を承認していない人が承認しようとすると、200でなく409の `already_decided` で断る。
+  - 代理の判断を保存する直前に委任が取り消されたときは、`already_decided` でなく、`forbidden` か `authority_changed` で断る。
+  - Coreの `SaveWorkflowCase` は、委任が切れていると `workflow_delegation_ended` を返す。
 - 互換性のない変更。申請の前の版を、提案の履歴の道でなく、申請の詳細で読むようにした。更新の前に、名前が `application_case_subject` と `remove_proposal_history_permissions` で終わるmigrationを当てる。
   - `GET /api/company/application-requests/:applicationRequest` とMCPの `application_requests_show` が、`version` で前の版を返す。読めるのは、その版を出した人、その版で判断した人、`application:read:all` を持つ人だけ。取り下げた申請は、版を指定したときだけ `status` が `withdrawn` で返る。
-  - 人事変更と個人データの消去の申請も、同じ決まりで前の版を読める。これまでは、人事変更だけ前の版を読めなかった。
   - `GET /api/system/proposals/:number/versions/:version`、MCPの `proposal_versions_show`、権限の `system:procedure:read` と `system:procedure:read:all` を無くした。二つの権限だけで前の版を読んでいた人には、`application:read:all` を付ける。migrationは、ロールに付いた二つの権限の行を消す。
   - 申請の案件の対象を、申請の系列と版を指す一つの形にそろえた。migrationは、人事変更と普通の申請の案件の対象だけを、判断を待つものも終わったものも書き直し、要約値、状態、時刻は変えない。
   - migrationを当ててから新しい版を配備するまでに、前の版が受け付けた申請は、前の形の対象になり、新しい版では見つからない。その間は申請を止めるか、配備の後に、名前が `application_case_subject` で終わるmigrationのSQLをもう一度流す。何度流しても結果は同じ。

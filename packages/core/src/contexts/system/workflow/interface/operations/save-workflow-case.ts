@@ -15,7 +15,8 @@ type Props = Readonly<{
 
 /**
  * 案件の文と業務の文を、一つのバッチで保存する。読んだ後に案件が変わっていれば `workflow_case_changed`、関わる人が今は
- * 有効でなければ `workflow_account_unavailable` を返す。ほかの理由で止まったときは、呼ぶ側が見分けられるよう元の失敗を返す。
+ * 有効でなければ `workflow_account_unavailable`、代理の委任が切れていれば `workflow_delegation_ended` を返す。ほかの理由で
+ * 止まったときは、呼ぶ側が見分けられるよう元の失敗を返す。
  */
 export class SaveWorkflowCase {
   constructor(private readonly c: Context) {
@@ -34,9 +35,11 @@ export class SaveWorkflowCase {
 
       return true
     } catch (cause) {
-      const reason = ["workflow_case_changed", "workflow_account_unavailable"].find((candidate) =>
-        isAbortedByGuard(cause, candidate),
-      )
+      const reason = [
+        "workflow_case_changed",
+        "workflow_account_unavailable",
+        "workflow_delegation_ended",
+      ].find((candidate) => isAbortedByGuard(cause, candidate))
 
       if (reason !== undefined) {
         return new ConflictError(reason, undefined, { cause })

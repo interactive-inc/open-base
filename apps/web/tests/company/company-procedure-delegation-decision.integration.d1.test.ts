@@ -1,6 +1,9 @@
 import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@tests/company/governance-task.test-support"
+import { RecordApplicationDecision } from "@open-base/core/company/procedure/application/record-application-decision"
+import { ApplicationStateValue } from "@open-base/core/company/procedure/domain/values/application-state.value"
+import { ApplicationWorkflowAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/application-workflow.adapter"
 import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/procedure/infrastructure/adapters/resolve-company-governance-task.adapter"
 import { PrepareProcedureDecision } from "@open-base/core/company/procedure/interface/operations/prepare-procedure-decision"
 import { CompanyProcedureDecisionValue } from "@open-base/core/company/procedure/domain/values/company-procedure-decision.value"
@@ -11,6 +14,7 @@ import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domai
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/system-procedure.repository"
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
+import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 
 async function fixture(firstStartsLater = true, singleDelegation = false) {
@@ -214,6 +218,33 @@ test("代理人は未判断の委任元が残っていても、同じ段階で�
     throw votes
   }
   expect(votes.map((vote) => vote.actorAccountId)).toEqual([c.delegate.accountId])
+})
+
+test("代理の判断を保存する直前に委任が取り消されたら、判断を残さずに資格が変わったと返す", async () => {
+  const c = await fixture(true, true)
+  const proposal = await c.read()
+  const database = interruptLocalD1(c.database, /insert into "system_human_attestations"/i, () =>
+    c.database
+      .prepare("UPDATE system_delegations SET revoked_at = ?1 WHERE id = ?2")
+      .bind(c.at.getTime(), c.secondDelegation.id)
+      .run(),
+  )
+  const context = { ...c.context, env: { ...c.context.env, DB: database } }
+
+  expect(
+    await new RecordApplicationDecision(context, {
+      applications: new ApplicationWorkflowAdapter(context),
+    }).execute({
+      number: c.started.number,
+      actor: c.delegate,
+      action: "approve",
+      decisionTarget: new ApplicationStateValue({ proposal }).decisionTarget,
+      comment: null,
+      decidedAt: c.at,
+      authoritySubject: null,
+    }),
+  ).toMatchObject({ code: "authority_changed", cause: { code: "workflow_delegation_ended" } })
+  expect(await c.query.listAttestations(c.started.workflowCase.id)).toEqual([])
 })
 
 test("保存済み代理判断は委任元の後続本人判断後も元の委任と照合する", async () => {

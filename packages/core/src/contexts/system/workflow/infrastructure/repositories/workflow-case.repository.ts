@@ -22,6 +22,7 @@ import { ExecutionGrantEntity } from "@open-base/core/system/workflow/domain/ent
 import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
 import { WorkflowCaseEntity } from "@open-base/core/system/workflow/domain/entities/workflow-case.entity"
+import { EffectiveDelegationSql } from "@open-base/core/system/workflow/interface/queries/effective-delegation-sql"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 
 /** 案件を、提案の版、判断段階、判断、実行の許可と一緒に読み書きする。 */
@@ -119,7 +120,7 @@ export class WorkflowCaseRepository {
    * 積んだ変化を、起きた順に保存する文。業務の書き込みと同じバッチに並べると、両方が確定するか、両方が取り消される。
    *
    * 読んだ後に案件が変わっていれば `workflow_case_changed`、判断する人か許可を受ける人、使う人が今は有効でなければ
-   * `workflow_account_unavailable` の理由でバッチを止める。
+   * `workflow_account_unavailable`、代理の委任が切れていれば `workflow_delegation_ended` の理由でバッチを止める。
    */
   prepareSave(workflowCase: WorkflowCaseEntity): ReadonlyArray<BatchStatement> {
     const statements = workflowCase.changes.flatMap((change) => {
@@ -272,6 +273,9 @@ export class WorkflowCaseRepository {
         [attestation.actorAccountId, attestation.representedAccountId],
         attestation.decidedAt,
       ),
+      ...(attestation.delegationId === null
+        ? []
+        : [this.requireDelegation(workflowCase.id, attestation)]),
       this.c.var.database.insert(attestations).values({
         ...attestation,
         caseId: workflowCase.id,
@@ -295,6 +299,22 @@ export class WorkflowCaseRepository {
           + (SELECT count(*) + count(${grants.usedAt}) FROM ${grants} WHERE ${grants.caseId} = ${caseId})
           = ${stored.entries}`,
       reason: "workflow_case_changed",
+    })
+  }
+
+  /** 代理の委任が、判断する時刻に、この案件へまだ効いていなければバッチを止める。 */
+  private requireDelegation(caseId: string, attestation: HumanAttestationEntity): BatchStatement {
+    return abortUnless({
+      database: this.c.var.database,
+      condition: sql`EXISTS (
+        SELECT 1 FROM system_delegations AS delegation
+        JOIN system_cases AS workflow_case ON workflow_case.id = ${caseId}
+        WHERE delegation.id = ${attestation.delegationId}
+          AND delegation.delegator_account_id = ${attestation.representedAccountId}
+          AND delegation.delegate_account_id = ${attestation.actorAccountId}
+          AND ${new EffectiveDelegationSql().execute({ at: attestation.decidedAt })}
+      )`,
+      reason: "workflow_delegation_ended",
     })
   }
 

@@ -7,6 +7,7 @@ import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/oper
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/values/employee-id.value"
 import { CompanyOrganizationIdValue } from "@open-base/core/company/kernel/domain/values/company-organization-id.value"
+import { ResolvePersonnelActionAuthoritySubjectService } from "@open-base/core/company/personnel/domain/services/resolve-personnel-action-authority-subject.service"
 import { PersonnelActionRequestRecordAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/personnel-action-request-record.adapter"
 import { CompanyRevisionGuard } from "@open-base/core/company/revision/interface/operations/company-revision-guard"
 
@@ -65,13 +66,7 @@ export class PersonnelActionRequestWorkflowAdapter {
         accountId: props.accountId,
         employeeId: props.request.requestedByEmployeeId,
       },
-      authoritySubject: {
-        employeeId: props.request.targetEmployeeId,
-        departmentCode: props.request.targetDepartmentCode,
-        excludedEmployeeIds: new Set(
-          props.request.targetEmployeeId === null ? [] : [props.request.targetEmployeeId],
-        ),
-      },
+      authoritySubject: new ResolvePersonnelActionAuthoritySubjectService().resolve(props.request),
       startedAt: props.createdAt,
     })
 

@@ -14,7 +14,6 @@ const actions = Object.freeze({
   systemAccountCreated: "system.account.created",
   systemAccountProvisioned: "system.account.provisioned",
   systemAccountStatusUpdated: "system.account.status_updated",
-  systemAttachmentErasureDecided: "system.attachment.erasure.decided",
   systemAttachmentErasureRequested: "system.attachment.erasure.requested",
   systemAttachmentKeyDestroyed: "system.attachment.key.destroyed",
   systemAttachmentPreservationCreated: "system.attachment.preservation.created",

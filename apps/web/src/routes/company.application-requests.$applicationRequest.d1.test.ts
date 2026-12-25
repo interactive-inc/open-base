@@ -251,7 +251,7 @@ async function setupReassigned(
     return decided.json()
   }
   const status = () => db.prepare("SELECT status FROM system_cases ORDER BY rowid").raw()
-  return { id, path, as, decide, status, env: fixture.context.env }
+  return { id, path, as, decide, status, people: fixture.people, env: fixture.context.env }
 }
 
 test("判断者を付け替えた申請は、付け替えた後の判断者が全員承認すると承認で終わる", async () => {
@@ -274,6 +274,49 @@ test("保存の直前に別の人が同じ段階を承認しても、入口が�
   expect(await f.decide(1, "approve")).toMatchObject({ status: "approved" })
   expect(others).toMatchObject([{ status: "pending" }])
   expect(await f.status()).toEqual([["approved"]])
+})
+
+test("同じ判断の送り直しは、判断も監査も足さずに今の状態を返し、ほかの人の判断は断る", async () => {
+  const f = await setupReassigned()
+  const { decision_target } = z
+    .object({ decision_target: z.unknown() })
+    .parse(await (await f.as(1, f.path)).json())
+  const decide = async (index: number, action: "approve" | "reject", comment = "Reviewed") => {
+    const response = await f.as(index, `${f.path}/${action}`, { decision_target, comment })
+    return { status: response.status, body: await response.json() }
+  }
+
+  expect(await decide(1, "approve")).toEqual({ status: 200, body: { status: "pending" } })
+  expect(await decide(1, "approve", "Again")).toEqual({ status: 200, body: { status: "pending" } })
+  expect(await decide(1, "reject")).toMatchObject({
+    status: 409,
+    body: { code: "already_decided" },
+  })
+  expect(await decide(2, "approve")).toEqual({ status: 200, body: { status: "approved" } })
+  expect(await decide(1, "approve")).toEqual({ status: 200, body: { status: "approved" } })
+  expect(await decide(3, "approve")).toMatchObject({
+    status: 409,
+    body: { code: "already_decided" },
+  })
+
+  const audits = await f.env.DB.prepare(
+    `SELECT event.action, event.actor_account_id AS actor, event.reason_code AS reason,
+       json_extract(event.metadata_json, '$.number') AS number,
+       json_extract(event.metadata_json, '$.round') AS round,
+       json_extract(event.metadata_json, '$.status') AS status
+     FROM system_audit_events AS event
+     JOIN system_proposal_series AS series ON series.id = event.target_id
+     WHERE event.target_type = 'application' AND event.action = 'application.decided'
+     ORDER BY event.rowid`,
+  ).all()
+  const decided = { action: "application.decided", reason: "approve", number: f.id, round: 3 }
+  expect(audits.results).toEqual([
+    { ...decided, actor: f.people[1]!.accountId, status: "pending" },
+    { ...decided, actor: f.people[2]!.accountId, status: "approved" },
+  ])
+  expect(
+    await f.env.DB.prepare("SELECT comment FROM system_human_attestations ORDER BY rowid").raw(),
+  ).toEqual([["Reviewed"], ["Reviewed"]])
 })
 
 /** 三人が揃うと過半数で決まる合議の後に、名指しの一人が判断する申請を出す。 */
@@ -428,12 +471,12 @@ test("条件の項目が無いまま出してあった申請は、段階を閉�
     ),
   ])
 
-  expect(await f.decide("approve")).toEqual({ status: "pending" })
+  expect(await f.decide("approve")).toMatchObject({ status: "pending" })
   expect(await f.decide("approve", undefined, 2)).toMatchObject({
     name: "UnprocessableError",
     code: "workflow_unresolvable",
   })
-  expect(await f.decide("reject", undefined, 2)).toEqual({ status: "pending" })
+  expect(await f.decide("reject", undefined, 2)).toMatchObject({ status: "pending" })
 })
 
 test("実行し直しても別の判断と重なったら、判断済みではなく対象が変わったと返す", async () => {
@@ -527,7 +570,7 @@ test("出し直す前の版は、申請者、判断した人、全ての申請�
   )
   await f.as(0, `${f.path}/resubmit`, { payload: { ...terms, health_terms: "revised" } })
   await f.env.DB.prepare(
-    `UPDATE system_role_bindings SET revoked_at = created_at + 1
+    `UPDATE system_role_bindings SET revoked_at = created_at
      WHERE account_id = (SELECT created_by_account_id FROM system_cases LIMIT 1)`,
   ).run()
 
@@ -553,7 +596,8 @@ test("出し直す前の版は、申請者、判断した人、全ての申請�
   expect((await f.as(0, `${f.path}?version=3`)).status).toBe(404)
   expect((await f.as(0, `${f.path}?version=0`)).status).toBe(400)
 
-  await f.as(0, f.path, undefined, "DELETE")
+  const withdrawn = await f.as(0, f.path, undefined, "DELETE")
+  expect(withdrawn.status, await withdrawn.text()).toBe(204)
   expect((await f.as(0, f.path)).status).toBe(404)
   expect(await (await f.as(0, `${f.path}?version=2`)).json()).toMatchObject({
     status: "withdrawn",
@@ -570,7 +614,10 @@ function contextOf(fixture: Fixture, index: number, database = fixture.database)
     env: { ...fixture.context.env, DB: database },
     var: {
       ...fixture.context.var,
-      requireCompanyAccess: async () => fixture.context.var.revisions.access,
+      requireCompanyAccess: async () => ({
+        ...fixture.context.var.revisions.access,
+        accountId: person.accountId,
+      }),
       session: new CompanySessionValue({
         ...person,
         employmentStatus: "ACTIVE",
@@ -612,7 +659,7 @@ async function setupOverlap() {
   const decide = (action: "approve" | "reject", database?: D1Database, index = 1) =>
     decideSystemApplication(contextOf(fixture, index, database), {
       number: application.id,
-      actorEmployeeId: fixture.people[index]!.employeeId,
+      session: contextOf(fixture, index).var.session,
       action,
       decisionTarget: {
         proposalVersion: target.proposal_version,
@@ -648,7 +695,7 @@ test("出し直しと取り下げが重なったら、後の要求は競合を�
     withdrawnAt: f.fixture.at,
     mode: "resubmit" as const,
   }
-  expect(await f.decide("reject")).toEqual({ status: "pending" })
+  expect(await f.decide("reject")).toMatchObject({ status: "pending" })
 
   const resubmit = (database?: D1Database) =>
     reviseSystemApplication(contextOf(f.fixture, 0, database), input)
