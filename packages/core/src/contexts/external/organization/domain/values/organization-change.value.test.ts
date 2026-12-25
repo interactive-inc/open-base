@@ -96,3 +96,36 @@ test("最下位の桁から奇数の桁を1倍、偶数の桁を2倍で数える
   // Σ が9の倍数なら検査用数字は9。
   expect(OrganizationChangeValue.isCorporateNumber("9000000000000")).toBe(true)
 })
+
+test("ウェブサイトは http か https の URL だけ、数は0以上の整数、設立の年は4桁までの西暦を受け付ける", () => {
+  const known = {
+    website: "https://example.com/about",
+    region: "Tokyo",
+    industry: "Printing",
+    employee_count: 0,
+    capital_yen: 10_000_000,
+    established_year: 1998,
+  }
+  expect(new OrganizationChangeValue(organizationOf(known))).toMatchObject(known)
+  const nothing = {
+    website: null,
+    region: null,
+    industry: null,
+    employee_count: null,
+    capital_yen: null,
+    established_year: null,
+  }
+  expect(new OrganizationChangeValue(organizationOf(nothing))).toMatchObject(nothing)
+  for (const extra of [
+    { website: "javascript:alert(1)" },
+    { website: "example.com" },
+    { region: " " },
+    { industry: "" },
+    { employee_count: -1 },
+    { capital_yen: 1.5 },
+    { established_year: 0 },
+    { established_year: 19980401 },
+  ]) {
+    expect(() => new OrganizationChangeValue(organizationOf(extra))).toThrow()
+  }
+})

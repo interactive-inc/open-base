@@ -114,6 +114,43 @@ test("組織の版、冪等な再送、版の競合、法人番号の検査と�
   })
 })
 
+test("相手の仕事と規模は省け、知らない利用側の保存と登録では消えず、null で外す", async () => {
+  const { call, status, read } = await setup()
+  const known = {
+    website: "https://example.com",
+    region: "Tokyo",
+    industry: "Printing",
+    employee_count: 30,
+    capital_yen: 10_000_000,
+    established_year: 1998,
+  }
+  const plain = organizationOf()
+  const unknown = organizationOf({ name: "Example Printing" })
+  const organization = { ...unknown, ...known }
+  const latest = async () => (await read<{ data: Json[] }>(`${root}?id=${organization.id}`)).data[0]
+  expect(await status(root, plain)).toBe(200)
+  expect(await status(root, organization)).toBe(200)
+  expect(await status(root, organizationOf({ website: "javascript:alert(1)" }))).toBe(400)
+  expect(await status(root, organizationOf({ representative: "Example" }))).toBe(400)
+  // 入れていない組織の応答には、項目が現れない。
+  expect((await read<{ data: Json[] }>(`${root}?id=${plain.id}`)).data[0]).not.toHaveProperty(
+    "website",
+  )
+  const unaware = { ...unknown, expected_revision: 1, name: "Renamed" }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await (await call(root, unaware, key)).json()).toEqual({
+      id: organization.id,
+      revision: 2,
+    })
+  }
+  expect(await latest()).toMatchObject({ ...known, name: "Renamed", revision: 2 })
+  expect(
+    await status(root, { ...unaware, expected_revision: 2, website: null, employee_count: 31 }),
+  ).toBe(200)
+  expect(await latest()).toMatchObject({ ...known, website: null, employee_count: 31, revision: 3 })
+})
+
 test("部署の木は循環、親の期間からのはみ出し、別の組織の親を拒否し、ある日の組織図を返す", async () => {
   const { db, call, status, read, person } = await setup()
   const organization = organizationOf()

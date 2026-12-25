@@ -204,3 +204,55 @@ test("登録は名称を別名から除いて作り、名称の一致では足�
     expected_revision: 1,
   })
 })
+
+test("相手の仕事と規模を省いた版と登録の版は前の版の値を引き継ぎ、null で一つずつ外す", () => {
+  const known = {
+    website: "https://example.com",
+    region: "Tokyo",
+    industry: "Printing",
+    employee_count: 30,
+    capital_yen: 10_000_000,
+    established_year: 1998,
+  }
+  const plain = changeOrganization(null, organizationOf())
+  const first = changeOrganization(null, organizationOf(known))
+  if (plain instanceof ApplicationError || first instanceof ApplicationError) {
+    throw new Error("not opened")
+  }
+  // 誰も入れていない項目は、版に現れない。
+  expect(JSON.parse(JSON.stringify(plain.version))).not.toHaveProperty("website")
+  const renamed = changeOrganization(
+    first.version,
+    organizationOf({ expected_revision: 1, name: "Renamed" }),
+  )
+  if (renamed instanceof ApplicationError) {
+    throw new Error(renamed.code)
+  }
+  expect(renamed.version).toMatchObject(known)
+  const absorbed = renamed.absorb(
+    new OrganizationRegistrationValue({
+      name: "Renamed",
+      aliases: [],
+      links: [{ kind: "crm-account", id: "A-1" }],
+      reason: "Import",
+    }),
+  )
+  if (absorbed === null || absorbed instanceof ApplicationError) {
+    throw new Error("not absorbed")
+  }
+  expect(absorbed.version).toMatchObject({ ...known, expected_revision: 2 })
+  const cleared = changeOrganization(
+    absorbed.version,
+    organizationOf({ expected_revision: 3, region: null, employee_count: 31 }),
+  )
+  if (cleared instanceof ApplicationError) {
+    throw new Error(cleared.code)
+  }
+  expect(cleared.version).toMatchObject({ ...known, region: null, employee_count: 31 })
+  // 省いた依頼の再送は、保存した版が引き継いだ値と比べる。
+  const repeated = organizationOf({ expected_revision: 1, name: "Renamed" })
+  expect(renamed.isRecordOf(new OrganizationChangeValue(repeated))).toBe(true)
+  expect(
+    renamed.isRecordOf(new OrganizationChangeValue({ ...repeated, industry: "Publishing" })),
+  ).toBe(false)
+})

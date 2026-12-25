@@ -18,6 +18,7 @@ type Props = Readonly<{
   person_id: string
   organization_id: string
   department_id: string | null
+  department_name?: string | null | undefined
   title: string | null
   starts_on: string | null
   ends_on: string | null
@@ -53,6 +54,7 @@ export class RecordAffiliation {
       person_id: props.person_id,
       organization_id: props.organization_id,
       department_id: props.department_id,
+      department_name: props.department_name,
       title: props.title,
       starts_on: props.starts_on,
       ends_on: props.ends_on,
@@ -64,7 +66,7 @@ export class RecordAffiliation {
     const loaded = await this.deps.affiliationsRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.version.equals(command)
+      return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }

@@ -146,6 +146,7 @@ test("records project effort, computes forecasts, and retains corrected revision
     }),
     key: crypto.randomUUID(),
     isSubjectKnown: true,
+    isOwnerActive: false,
   })
   const withoutOffering = { ...project, offering_id: null }
   expect(await primary.save(withoutOffering, key)).toMatchObject({
@@ -169,6 +170,7 @@ test("records project effort, computes forecasts, and retains corrected revision
     }),
     key: crypto.randomUUID(),
     isSubjectKnown: true,
+    isOwnerActive: false,
   })
   expect(await primary.save(project, key)).toMatchObject({
     constructor: ConflictError,

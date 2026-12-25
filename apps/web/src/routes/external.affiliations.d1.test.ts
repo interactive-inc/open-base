@@ -449,3 +449,27 @@ test("所属を消す権限が無ければ断る", async () => {
     403,
   )
 })
+
+test("登録していない部署の名前を残し、知らない利用側の保存では消えず、登録した部署とは一緒に持てない", async () => {
+  const { call, status, read } = await setup()
+  const { person, organization } = await seed(status)
+  const unnamed = affiliationOf(person.id, organization.id)
+  const affiliation = { ...unnamed, department_name: "Sales Planning" }
+  const department = departmentOf(organization.id, "2026-04-01", null)
+  expect(await status(`organizations/${organization.id}/departments`, department)).toBe(200)
+  expect(await status(root, { ...affiliation, department_id: department.id })).toBe(400)
+  expect(await status(root, affiliation)).toBe(200)
+
+  const unaware = { ...unnamed, expected_revision: 1, title: "Director" }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await (await call(root, unaware, key)).json()).toEqual({
+      id: affiliation.id,
+      revision: 2,
+    })
+  }
+  const latest = async () => (await read<{ data: Json[] }>(`${root}?id=${affiliation.id}`)).data[0]
+  expect(await latest()).toMatchObject({ title: "Director", department_name: "Sales Planning" })
+  expect(await status(root, { ...unaware, expected_revision: 2, department_name: null })).toBe(200)
+  expect(await latest()).toMatchObject({ department_name: null, revision: 3 })
+})

@@ -56,6 +56,66 @@ test("取引先は組織か人物の主体を必ず指し、主体の機能と�
   expect((await call("counterparties", renamed)).status).toBe(200)
 })
 
+test("担当の従業員は在籍する人だけに決め、担当を知らない利用側の保存では消えず、担当で絞れる", async () => {
+  const { call, fixture, person, subjectOf } = await employedApiFixture(
+    "/external/",
+    "counterparty,organization",
+    ["counterparty:read", "counterparty:write", "organization:read"],
+  )
+  const partyOf = (extra: Record<string, unknown> = {}) =>
+    subjectOf({
+      id: crypto.randomUUID(),
+      name: "Example",
+      expected_revision: 0,
+      status: "active",
+      ...extra,
+    })
+  const idsOf = async (owner: string) => {
+    const response = await call(`counterparties?owner_employee_id=${owner}`)
+    const { data } = (await response.json()) as { data: { id: string }[] }
+    return data.map(({ id }) => id)
+  }
+  const other = fixture.people[0]!.employeeId
+  const unowned = await partyOf()
+  const party = { ...unowned, owner_employee_id: person.employeeId }
+  const plain = await partyOf()
+
+  const unknown = await call(
+    "counterparties",
+    await partyOf({ owner_employee_id: crypto.randomUUID() }),
+  )
+  expect(unknown.status).toBe(409)
+  expect(await unknown.text()).toContain("counterparty_owner_unavailable")
+  expect((await call("counterparties", party)).status).toBe(200)
+  expect((await call("counterparties", plain)).status).toBe(200)
+  expect(await idsOf(person.employeeId)).toEqual([party.id])
+
+  const unaware = { ...unowned, name: "Renamed", expected_revision: 1 }
+  const key = crypto.randomUUID()
+  // 同じ要求が同時に二度届いても、版は一つだけ足す。
+  for (const response of await Promise.all([
+    call("counterparties", unaware, key),
+    call("counterparties", unaware, key),
+  ])) {
+    expect(await response.json()).toEqual({ id: party.id, revision: 2 })
+  }
+  expect(await idsOf(person.employeeId)).toEqual([party.id])
+
+  const next = { ...unaware, expected_revision: 2 }
+  // 同じ版を同時に直した二つは、片方だけが残る。
+  const raced = await Promise.all([
+    call("counterparties", { ...next, owner_employee_id: other }),
+    call("counterparties", { ...next, owner_employee_id: other, name: "Raced" }),
+  ])
+  expect(raced.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([200, 409])
+  expect(await idsOf(person.employeeId)).toEqual([])
+  expect(await idsOf(other)).toEqual([party.id])
+
+  const cleared = { ...next, expected_revision: 3, owner_employee_id: null }
+  expect((await call("counterparties", cleared)).status).toBe(200)
+  expect(await idsOf(other)).toEqual([])
+})
+
 test("商品からサービスへのすり替えを拒否する", async () => {
   const { call } = await employedApiFixture("/", "offering", ["offering:read", "offering:write"])
   const product = {

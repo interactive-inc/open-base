@@ -4,7 +4,9 @@
 
 ## 版と記録
 
-- `counterparty_catalog_revisions` に取引先の版を追記する。名称、別名、任意の区分（`party_type`）、主体、役割の期間、状態を持つ。
+- `counterparty_catalog_revisions` に取引先の版を追記する。名称、別名、任意の区分（`party_type`）、主体、役割の期間、状態、任意の担当の従業員（`owner_employee_id`）を持つ。
+- 担当の在籍は、入口のrouteがCompanyの従業員の公開操作で読み、真偽をユースケースに渡す。決めるときと替えるときだけ確かめ、違えば `counterparty_owner_unavailable` で断る。担当を省いた版は `CustomerChangeValue.carriedFrom` が前の版の担当を引き継ぎ、`null` で外す。
+- 一覧は `owner_employee_id` を渡すと、最新の版の担当がその従業員の取引先だけを、索引 `counterparty_owner` で引いて返す。
 - 主体は組織か人物の識別子と種類で、最初の版から変えない。区分を明示したときは、法人・団体なら組織を、個人なら人物を指す。一つの組織か人物を二つの取引先から指さない。
 - 主体の組織か人物が記録されていることは、最初の版で組織と人物の公開の照会（`interface/queries/read-known-*`）を呼んで確かめ、無ければ `counterparty_subject_not_found` で断る。主体の種類の機能が無効か、その参照の権限が無ければ、入口のrouteが先に `counterparty_subject_forbidden` で断る。
 - `0046_external_affiliations_contacts.sql` が既存の取引先ごとに組織（区分が個人なら人物）を写し、主体を持つ版を一つ足した。それより前の版は主体を持たないので、命令の形として読まない。
@@ -25,4 +27,4 @@
 
 ## 検証
 
-主体の形と区分の対応は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、主体の機能と権限、記録の無い主体、主体の重なり、主体の固定は `apps/web/src/routes/external.counterparties.d1.test.ts`、既存の取引先の移行は `apps/web/src/api/http/external/external-affiliations-contacts-migration.d1.test.ts` でローカルD1に対して確かめる。
+主体の形と区分の対応は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、主体の機能と権限、記録の無い主体、主体の重なり、主体の固定は `apps/web/src/routes/external.counterparties.d1.test.ts`、担当の在籍、引き継ぎ、絞り込みも同じ試験で、索引を使うことと、担当の無い前の版が残ることは `infrastructure/repositories/customer.repository.d1.test.ts` で、既存の取引先の移行は `apps/web/src/api/http/external/external-affiliations-contacts-migration.d1.test.ts` でローカルD1に対して確かめる。

@@ -9,6 +9,12 @@ const organization = {
   name: "Example Holdings",
   aliases: ["Example"],
   corporate_number: "9999999999990",
+  website: "https://example.com",
+  region: "Tokyo",
+  industry: "Printing",
+  employee_count: 30,
+  capital_yen: 10_000_000,
+  established_year: 1998,
   status: "active",
   reason: "Register",
 }

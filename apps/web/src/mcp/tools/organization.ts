@@ -25,7 +25,7 @@ const page = {
 export function registerOrganizationTools(server: McpServer) {
   server.tool(
     "external_organization_records",
-    "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number and status. These are not your company's own organization units. Search matches the name, an alias or the exact corporate number; set history with an ID to read every version. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system).",
+    "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number, status, and what your company found out about them (website, region, industry, employee_count, capital_yen, established_year; absent or null when unknown). These are not your company's own organization units. Search matches the name, an alias or the exact corporate number; set history with an ID to read every version. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system).",
     {
       ...page,
       search: z.string().trim().min(1).max(200).optional(),
@@ -41,7 +41,7 @@ export function registerOrganizationTools(server: McpServer) {
   )
   server.tool(
     "external_organization_save",
-    "Register or correct an external organization only with explicit user intent. Expected revision 0 registers it. A corporate number must be 13 digits with a valid check digit and not belong to another organization. Links are kind and ID pairs naming the same organization in another system; no other organization may hold the same link. Omit links to keep the previous version's links, or send an empty list to remove them all. Never merge organizations because their names match. Retry with the same body and key.",
+    "Register or correct an external organization only with explicit user intent. Expected revision 0 registers it. A corporate number must be 13 digits with a valid check digit and not belong to another organization. Links are kind and ID pairs naming the same organization in another system; no other organization may hold the same link. Omit links to keep the previous version's links, or send an empty list to remove them all. website (http or https), region (prefecture or state), industry, employee_count, capital_yen (whole yen) and established_year are optional: omit one to keep the previous value, or send null to clear it. Never store a representative or any other person here; register people as external people. Never merge organizations because their names match. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: organizationInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

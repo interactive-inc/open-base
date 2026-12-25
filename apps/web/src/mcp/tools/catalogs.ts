@@ -133,7 +133,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "counterparty",
       counterpartyInputSchema,
-      "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only",
+      "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only. owner_employee_id is the active employee of your company to tell when the party gets in touch: omit it to keep the previous owner, or send null to clear it",
     ],
     [
       "offering",
@@ -182,6 +182,15 @@ export function registerCatalogTools(server: McpServer) {
                 .describe(
                   "Only active contracts whose renewal or end deadline is on or before this date",
                 ),
+            }
+          : {}),
+        ...(catalog === "counterparty"
+          ? {
+              owner_employee_id: z
+                .string()
+                .regex(/^\S{1,128}$/)
+                .optional()
+                .describe("Only counterparties this employee is in charge of"),
             }
           : {}),
         ...(catalog === "purchase"

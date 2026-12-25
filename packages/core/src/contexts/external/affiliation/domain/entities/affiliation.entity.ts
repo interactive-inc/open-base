@@ -51,6 +51,11 @@ export class AffiliationEntity {
       return new ConflictError("affiliation_subject_fixed")
     }
 
-    return new AffiliationEntity({ version: command })
+    return new AffiliationEntity({ version: command.carriedFrom(this.version) })
+  }
+
+  /** この版を足した依頼の再送か。部署の名前を省いた依頼は、この版が引き継いだ名前と比べる。 */
+  isRecordOf(command: AffiliationChangeValue) {
+    return this.version.equals(command.carriedFrom(this.version))
   }
 }

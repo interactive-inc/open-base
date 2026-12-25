@@ -23,15 +23,19 @@ type Props = Readonly<{
         ends_on: string | null
       }[]
     | undefined
+  owner_employee_id?: string | null | undefined
   reason?: string | undefined
   key: string
   /** 最初の版で、主体の組織か人物が記録されているか。 */
   isSubjectKnown: boolean
+  /** 担当の従業員が在籍しているか。担当を指定しなければ false。 */
+  isOwnerActive: boolean
 }>
 
 /**
  * 取引先の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば断る。主体の組織か人物が記録されていることと、
- * 別の取引先が指していないことは最初の版で確かめる。後の版では主体を変えない。
+ * 別の取引先が指していないことは最初の版で確かめる。後の版では主体を変えない。担当の従業員の在籍は、担当を決めるか替える
+ * ときだけ確かめるので、担当が退職した後も、ほかの項目を直せる。
  */
 export class RecordCustomer {
   constructor(
@@ -51,13 +55,14 @@ export class RecordCustomer {
       status: props.status,
       party_type: props.party_type,
       relationships: props.relationships,
+      owner_employee_id: props.owner_employee_id,
       reason: props.reason,
     })
 
     const loaded = await this.deps.customersRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.version.equals(command)
+      return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
@@ -71,6 +76,10 @@ export class RecordCustomer {
 
       if (next instanceof ApplicationError) {
         return next
+      }
+
+      if (next.changesOwner(loaded.latest) && !props.isOwnerActive) {
+        return new ConflictError("counterparty_owner_unavailable")
       }
 
       return this.deps.customersRepository.save(next, props.key)
@@ -92,6 +101,10 @@ export class RecordCustomer {
 
     if (customer instanceof ApplicationError) {
       return customer
+    }
+
+    if (customer.changesOwner(null) && !props.isOwnerActive) {
+      return new ConflictError("counterparty_owner_unavailable")
     }
 
     return this.deps.customersRepository.save(customer, props.key)

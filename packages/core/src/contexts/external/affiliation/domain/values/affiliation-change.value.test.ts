@@ -60,3 +60,13 @@ test("決裁の役割と根拠は決めた語彙だけを受け取る", () => {
   expect(() => change({ role: "owner" })).toThrow()
   expect(() => change({ evidence: "rumor" })).toThrow()
 })
+
+test("部署の名前は、登録した部署を指さないときだけ持てる", () => {
+  expect(new AffiliationChangeValue(affiliationOf()).department_name).toBeUndefined()
+  expect(valid(affiliationOf({ department_name: "Sales Planning" }))).toBe(true)
+  expect(valid(affiliationOf({ department_name: " " }))).toBe(false)
+  expect(valid(affiliationOf({ department_id: departmentId, department_name: null }))).toBe(true)
+  expect(valid(affiliationOf({ department_id: departmentId, department_name: "Sales" }))).toBe(
+    false,
+  )
+})

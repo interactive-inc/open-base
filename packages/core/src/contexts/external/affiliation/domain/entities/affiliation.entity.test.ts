@@ -147,3 +147,33 @@ test("所属のメモは所属を変えず、取り下げたメモに版を足�
   expect(affiliationNoteRetracted).toBeInstanceOf(ConflictError)
   expect(affiliationNoteRetracted).toMatchObject({ code: "affiliation_note_retracted" })
 })
+
+test("部署の名前を省いた版は前の版の名前を引き継ぎ、null で外す", () => {
+  const affiliation = affiliationOf({ department_name: "Sales Planning" })
+  const first = changeAffiliation(null, affiliation)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
+  const { department_name: _, ...unaware } = { ...affiliation, expected_revision: 1 }
+  const titled = changeAffiliation(first.version, { ...unaware, title: "Director" })
+  if (titled instanceof ApplicationError) {
+    throw new Error(titled.code)
+  }
+  expect(titled.version.department_name).toBe("Sales Planning")
+  const repeated = new AffiliationChangeValue({ ...unaware, title: "Director" })
+  expect(titled.isRecordOf(repeated)).toBe(true)
+  expect(
+    titled.isRecordOf(
+      new AffiliationChangeValue({ ...unaware, title: "Director", department_name: "Other" }),
+    ),
+  ).toBe(false)
+  const cleared = changeAffiliation(titled.version, {
+    ...unaware,
+    expected_revision: 2,
+    department_name: null,
+  })
+  if (cleared instanceof ApplicationError) {
+    throw new Error(cleared.code)
+  }
+  expect(cleared.version.department_name).toBeNull()
+})

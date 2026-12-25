@@ -26,6 +26,7 @@ const rowSchema = z.strictObject({
       }),
     )
     .optional(),
+  owner_employee_id: z.string().nullable().optional(),
   reason: z.string().optional(),
 })
 
@@ -34,10 +35,15 @@ const storage = { table: counterparties, target: "customer" }
 export class CustomerRepository {
   constructor(private readonly c: Context) {}
 
-  list(query: CatalogQuery) {
+  /** `owner_employee_id` を渡すと、その従業員が担当の取引先だけを返す。 */
+  list(query: CatalogQuery & { owner_employee_id?: string }) {
     return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
       {
         ...storage,
+        scope:
+          query.owner_employee_id === undefined
+            ? undefined
+            : sql`json_extract(current.snapshot_json, '$.owner_employee_id') = ${query.owner_employee_id}`,
         predicate: (search) =>
           sql`EXISTS (SELECT 1 FROM json_each(snapshot_json, '$.aliases') alias WHERE instr(lower(alias.value), lower(${search})) > 0)`,
       },
@@ -99,6 +105,7 @@ export class CustomerRepository {
       status: entity.version.status,
       party_type: entity.version.party_type,
       relationships: entity.version.relationships,
+      owner_employee_id: entity.version.owner_employee_id,
       reason: entity.version.reason,
     }
   }

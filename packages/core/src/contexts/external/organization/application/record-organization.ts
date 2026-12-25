@@ -18,6 +18,12 @@ type Props = Readonly<{
   corporate_number: string | null
   status: "active" | "inactive"
   links?: { kind: string; id: string }[] | undefined
+  website?: string | null | undefined
+  region?: string | null | undefined
+  industry?: string | null | undefined
+  employee_count?: number | null | undefined
+  capital_yen?: number | null | undefined
+  established_year?: number | null | undefined
   reason?: string | undefined
   key: string
 }>
@@ -25,8 +31,8 @@ type Props = Readonly<{
 /**
  * 社外の組織の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。版を足さなかった登録に使った
  * 冪等キーも、受付を読んで拒否する。法人番号を新しく持たせる版では、別の組織が同じ番号を持たないことを読んで確かめる。
- * 外部リンクを省いた版は前の版の外部リンクを引き継ぐ。新しく持たせる外部リンクは、別の組織の最新の版が持たないことを
- * 読んで確かめ、保存の時にはtriggerが確かめる。
+ * 外部リンク、ウェブサイトや業種など、省いた項目は前の版の値を引き継ぐ。新しく持たせる外部リンクは、別の組織の最新の版が
+ * 持たないことを読んで確かめ、保存の時にはtriggerが確かめる。
  */
 export class RecordOrganization {
   constructor(
@@ -45,6 +51,12 @@ export class RecordOrganization {
       corporate_number: props.corporate_number,
       status: props.status,
       links: props.links,
+      website: props.website,
+      region: props.region,
+      industry: props.industry,
+      employee_count: props.employee_count,
+      capital_yen: props.capital_yen,
+      established_year: props.established_year,
       reason: props.reason,
     })
 

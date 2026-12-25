@@ -12,6 +12,12 @@ type Props = Readonly<{
   corporate_number: string | null
   status: "active" | "inactive"
   links?: { kind: string; id: string }[] | undefined
+  website?: string | null | undefined
+  region?: string | null | undefined
+  industry?: string | null | undefined
+  employee_count?: number | null | undefined
+  capital_yen?: number | null | undefined
+  established_year?: number | null | undefined
   reason?: string | undefined
 }>
 
@@ -44,6 +50,27 @@ const links = z
   .max(MAX_EXTERNAL_LINKS)
   .refine(ExternalLinkValue.areDistinct, "duplicate links")
 
+/** 都道府県か州、業種。導入先の分け方のまま持つ。 */
+const label = z.string().trim().min(1)
+
+/** 従業員数、資本金の円の額。 */
+const amount = z.number().int().min(0)
+
+/** 相手の仕事と規模。省けば前の版の値を引き継ぎ、null で外す。 */
+const profile = {
+  /** 画面がリンクとして開くので、スクリプトを動かす URL を断り、http か https に限る。 */
+  website: z
+    .url({ protocol: /^https?$/ })
+    .nullable()
+    .optional(),
+  region: label.nullable().optional(),
+  industry: label.nullable().optional(),
+  employee_count: amount.nullable().optional(),
+  capital_yen: amount.nullable().optional(),
+  /** 設立の西暦の年。4桁までにして、年月日を数字で入れる誤りを断る。 */
+  established_year: z.number().int().min(1).max(9999).nullable().optional(),
+}
+
 const schema = z.strictObject({
   id,
   expected_revision: revision,
@@ -61,14 +88,16 @@ const schema = z.strictObject({
     )
     .nullable(),
   status: z.enum(["active", "inactive"]),
+  ...profile,
   reason,
 })
 
 /**
  * 社外の法人か団体の版。法人番号は任意で、13桁で検査用数字が合うものだけを受け付ける。別の組織が使っている
  * 法人番号は持てない。外部リンクは別のシステムで同じ組織を指す種類と ID の組で、別の組織の最新の版が持つ外部リンクは
- * 持てない。外部リンクを省いた版は前の版の外部リンクを引き継ぎ、空の並びを渡すとすべて外す。同名や別名の一致だけで
- * 組織を統合しない。
+ * 持てない。外部リンクを省いた版は前の版の外部リンクを引き継ぎ、空の並びを渡すとすべて外す。ウェブサイト、都道府県か州、
+ * 業種、従業員数、資本金、設立の年は、自社が調べた値で、相手の申告とは限らない。省いた版は前の版の値を引き継ぎ、null で
+ * 外す。同名や別名の一致だけで組織を統合しない。
  */
 export class OrganizationChangeValue {
   readonly id
@@ -78,6 +107,12 @@ export class OrganizationChangeValue {
   readonly corporate_number
   readonly status
   readonly links
+  readonly website
+  readonly region
+  readonly industry
+  readonly employee_count
+  readonly capital_yen
+  readonly established_year
   readonly reason
 
   constructor(props: Props) {
@@ -90,6 +125,12 @@ export class OrganizationChangeValue {
     this.corporate_number = value.corporate_number
     this.status = value.status
     this.links = value.links
+    this.website = value.website
+    this.region = value.region
+    this.industry = value.industry
+    this.employee_count = value.employee_count
+    this.capital_yen = value.capital_yen
+    this.established_year = value.established_year
     this.reason = value.reason
 
     Object.freeze(this)
@@ -105,7 +146,9 @@ export class OrganizationChangeValue {
     return sameJson(this, other)
   }
 
-  /** 外部リンクを省いた版に、前の版の値を引き継ぐ。前の版が無ければ空の並びにする。 */
+  /**
+   * 省いた項目に、前の版の値を引き継ぐ。前の版が無ければ、外部リンクは空の並びにし、ほかは省いたままにする。
+   */
   carriedFrom(previous: OrganizationChangeValue | null) {
     return new OrganizationChangeValue({
       id: this.id,
@@ -115,6 +158,14 @@ export class OrganizationChangeValue {
       corporate_number: this.corporate_number,
       status: this.status,
       links: this.links ?? previous?.links ?? [],
+      website: this.website === undefined ? previous?.website : this.website,
+      region: this.region === undefined ? previous?.region : this.region,
+      industry: this.industry === undefined ? previous?.industry : this.industry,
+      employee_count:
+        this.employee_count === undefined ? previous?.employee_count : this.employee_count,
+      capital_yen: this.capital_yen === undefined ? previous?.capital_yen : this.capital_yen,
+      established_year:
+        this.established_year === undefined ? previous?.established_year : this.established_year,
       reason: this.reason,
     })
   }
@@ -157,6 +208,12 @@ export class OrganizationChangeValue {
       corporate_number: this.corporate_number,
       status: this.status,
       links,
+      website: this.website,
+      region: this.region,
+      industry: this.industry,
+      employee_count: this.employee_count,
+      capital_yen: this.capital_yen,
+      established_year: this.established_year,
       reason: registration.reason,
     })
   }

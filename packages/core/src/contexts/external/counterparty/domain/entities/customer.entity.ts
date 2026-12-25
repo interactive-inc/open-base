@@ -50,6 +50,19 @@ export class CustomerEntity {
       return new ConflictError("invalid_customer_transition")
     }
 
-    return new CustomerEntity({ version: command })
+    return new CustomerEntity({ version: command.carriedFrom(this.version) })
+  }
+
+  /** この版を足した依頼の再送か。担当を省いた依頼は、この版が引き継いだ担当と比べる。 */
+  isRecordOf(command: CustomerChangeValue) {
+    return this.version.equals(command.carriedFrom(this.version))
+  }
+
+  /** 担当の従業員を新しく決めたか、替えたか。担当を外す版と、前の版のままの版では false。 */
+  changesOwner(previous: CustomerEntity | null) {
+    return (
+      typeof this.version.owner_employee_id === "string" &&
+      this.version.owner_employee_id !== previous?.version.owner_employee_id
+    )
   }
 }

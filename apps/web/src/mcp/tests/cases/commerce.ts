@@ -112,6 +112,13 @@ const purchase = {
 }
 export const commerceCases: ToolCase[] = [
   {
+    tool: "counterparty_records",
+    args: { owner_employee_id: "employee-1" },
+    method: "GET",
+    path: "/external/counterparties",
+    query: { owner_employee_id: "employee-1" },
+  },
+  {
     tool: "counterparty_delete",
     args: { id: opportunity.id, expected_revision: 1 },
     method: "DELETE",

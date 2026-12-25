@@ -17,7 +17,15 @@ import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 // @authorization permission - 在籍と顧客台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator(
+    "query",
+    catalogQuerySchema.safeExtend({
+      owner_employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .optional(),
+    }),
+  ),
   async (c) => {
     const repository = new CustomerRepository(
       withRevisionAccess(c, await c.var.requireEmployedActor("counterparty:read")),
@@ -31,7 +39,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と顧客台帳の変更権限を検査し、最初の版では主体の組織か人物の機能と参照権限を検査して、主体が記録され別の取引先が指していないことを確かめる
+// @authorization permission - 在籍と顧客台帳の変更権限を検査し、最初の版では主体の組織か人物の機能と参照権限を検査して、主体が記録され別の取引先が指していないことを確かめる。担当の従業員は、決めるか替えるときに在籍を確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", counterpartyInputSchema),
@@ -56,11 +64,22 @@ export const POST = factory.createHandlers(
         : new IsKnownPerson(context)
     const isSubjectKnown =
       command.expected_revision === 0 && (await isKnownSubject.execute({ id: command.subject.id }))
+    const isOwnerActive =
+      typeof command.owner_employee_id === "string" &&
+      (await c.var.employees.allActiveOn(
+        [command.owner_employee_id],
+        c.var.businessDateOf(actor.now.toISOString()),
+      ))
     const customersRepository = new CustomerRepository(context)
     const recordCustomer = new RecordCustomer(context, {
       customersRepository,
     })
-    const result = await recordCustomer.execute({ ...command, key: key.data, isSubjectKnown })
+    const result = await recordCustomer.execute({
+      ...command,
+      key: key.data,
+      isSubjectKnown,
+      isOwnerActive,
+    })
     if (result instanceof ApplicationError) {
       throw toHttpException(result)
     }

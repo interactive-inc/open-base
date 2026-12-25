@@ -62,7 +62,7 @@ export class OrganizationEntity {
     return new OrganizationEntity({ version: command.carriedFrom(this.version) })
   }
 
-  /** 登録を受け、足りない外部リンクと別名を足した次の版。名称、法人番号、状態は変えない。足すものが無ければ null を返し、版を足さない。 */
+  /** 登録を受け、足りない外部リンクと別名を足した次の版。ほかの項目は変えない。足すものが無ければ null を返し、版を足さない。 */
   absorb(registration: OrganizationRegistrationValue) {
     const command = this.version.absorb(registration)
 
@@ -73,7 +73,7 @@ export class OrganizationEntity {
     return new OrganizationEntity({ version: command })
   }
 
-  /** この版を足した依頼の再送か。外部リンクを省いた依頼は、この版が引き継いだ値と比べる。 */
+  /** この版を足した依頼の再送か。省いた項目は、この版が引き継いだ値と比べる。 */
   isRecordOf(command: OrganizationChangeValue) {
     return this.version.carriedFrom(null).equals(command.carriedFrom(this.version))
   }

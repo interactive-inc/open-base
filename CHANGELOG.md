@@ -10,6 +10,11 @@
   - 電話番号に、電話を断られた日と理由（`call_refusal`）を残せる。一度記録したら消さず、日を前に戻さない。記録のある連絡先を、記録を省いて直すと409の `contact_call_refusal_removed` で断り、消すと `contact_consent_retained` で断る。
   - 電話とFAXの番号は、全角の数字と記号を半角にそろえて保存する。
 - 社外の連絡先を、メールアドレスか番号の完全一致で探せるようにした（`GET /api/external/contacts?value=`、MCPの `external_contact_records` の `value`）。大文字と小文字、番号の区切りの記号の違いは無視する。持ち主で絞る一覧と、人物、組織、所属、部署を消す前の参照の確かめも、全件を読まずに索引で引く。
+- 社外の組織、取引先、社外の所属に、省ける項目を足した。省いた版は前の版の値を引き継ぎ、`null` で外すので、項目を知らない利用側が保存しても消えない。一度も入れていない記録の応答には、項目が現れない。
+  - 社外の組織に、ウェブサイト（`website`）、都道府県か州（`region`）、業種（`industry`）、従業員数（`employee_count`）、資本金（`capital_yen`）、設立の年（`established_year`）を足した（`/api/external/organizations`、MCPの `external_organization_save`）。自社が調べた値で、取引の規模の判定には使わない。
+  - 取引先に、担当の従業員（`owner_employee_id`）を足した（`/api/external/counterparties`、MCPの `counterparty_save`）。決めるときと替えるときに在籍を確かめ、違えば409の `counterparty_owner_unavailable` で断る。一覧は `owner_employee_id` で絞れる（MCPの `counterparty_records` も同じ）。更新の前に、索引を足すmigration（`counterparty_owner`）を当てる。
+  - 社外の所属に、登録していない部署の名前（`department_name`）を足した（`/api/external/affiliations`、MCPの `external_affiliation_save`）。登録した部署を指す所属は持てない。
+  - Coreの `RecordCustomer` を直接呼ぶ利用側は、担当の従業員が在籍しているか（`isOwnerActive`）を渡す。担当を指定しなければ `false` でよい。
 - まだ取引の話になっていない相手を、リードとして記録できるようにした（機能キー `lead`、権限 `lead:read` と `lead:write`、危険度は中）。使うには、更新の前にリードの表を足すmigrationを当て、機能を有効にし、営業のロールへ権限を付ける。用意しているシステム管理者のロールには、migrationが権限を付ける。
   - APIは `GET`・`POST /api/marketing/leads` と `DELETE /api/marketing/leads/:lead`、MCPは `lead_records`、`lead_save`、`lead_delete`。一覧の続きは、応答の `next_after` を `after` に渡して読む。
   - 重複は、残さない方を対象外にして残した方を指す。断られて対象外にするリードには、電話か宣伝のメールを断られた記録が要る。重複にするときは、残した方もその記録を持つ。この記録か宣伝のメールの同意を持つリードは消せない。

@@ -25,6 +25,12 @@ const rowSchema = z.strictObject({
   corporate_number: z.string().nullable(),
   status: z.enum(["active", "inactive"]),
   links: z.array(z.strictObject({ kind: z.string(), id: z.string() })).optional(),
+  website: z.string().nullable().optional(),
+  region: z.string().nullable().optional(),
+  industry: z.string().nullable().optional(),
+  employee_count: z.number().nullable().optional(),
+  capital_yen: z.number().nullable().optional(),
+  established_year: z.number().nullable().optional(),
   reason: z.string().optional(),
 })
 
@@ -176,6 +182,12 @@ export class OrganizationRepository {
       corporate_number: organization.version.corporate_number,
       status: organization.version.status,
       links: organization.version.links,
+      website: organization.version.website,
+      region: organization.version.region,
+      industry: organization.version.industry,
+      employee_count: organization.version.employee_count,
+      capital_yen: organization.version.capital_yen,
+      established_year: organization.version.established_year,
       reason: organization.version.reason,
     }
   }

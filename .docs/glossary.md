@@ -140,7 +140,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 取引先 - Customer
 
-取引する相手方の法人や個人。社外の組織か社外の人物を主体として指し、自社との取引の役割と期間を持つ。[[features/external/customers|取引先]]
+取引する相手方の法人や個人。社外の組織か社外の人物を主体として指し、自社との取引の役割と期間、任意の担当の従業員を持つ。[[features/external/customers|取引先]]
 
 ## 取引先の主体 - CounterpartySubject
 
@@ -160,7 +160,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 社外の組織 - OrganizationEntity
 
-自社の外の法人や団体。取引が無くても持てる。名称、別名、法人番号、外部リンク、状態を持つ。自社が把握した情報で、社内の組織とは別に持つ。`external/organization`。[[features/external/external-organizations|社外の組織]]
+自社の外の法人や団体。取引が無くても持てる。名称、別名、法人番号、外部リンク、状態と、自社が調べた相手の仕事と規模（業種、従業員数、資本金など）を持つ。自社が把握した情報で、社内の組織とは別に持つ。`external/organization`。[[features/external/external-organizations|社外の組織]]
 
 ## 法人番号 - CorporateNumber
 
@@ -188,7 +188,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 社外の所属 - AffiliationEntity
 
-社外の人物が社外の組織に、任意で部署を添えて、どの役職でいつからいつまでいたか。兼任はできるが、同じ人物、組織、部署の期間は重ねない。社内の所属（Assignment）とは別の記録。`external/affiliation`。[[features/external/external-affiliations|社外の所属]]
+社外の人物が社外の組織に、任意で部署を添えて、どの役職でいつからいつまでいたか。部署を登録していなければ、部署の名前をそのまま残せる。兼任はできるが、同じ人物、組織、部署の期間は重ねない。社内の所属（Assignment）とは別の記録。`external/affiliation`。[[features/external/external-affiliations|社外の所属]]
 
 ## 決裁の流れでの役割 - AffiliationRole
 

@@ -12,7 +12,10 @@ const relationship = z
   })
   .refine(CustomerChangeValue.hasOrderedDates, "invalid relationship dates")
 
-/** 取引先の一つの版。`subject` は取引の相手そのもので、社外の組織か社外の人物を指す。 */
+/**
+ * 取引先の一つの版。`subject` は取引の相手そのもので、社外の組織か社外の人物を指す。`owner_employee_id` は担当の従業員で、
+ * 省くと前の版の担当を引き継ぎ、null を渡すと外す。
+ */
 export const counterpartyInputSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
@@ -31,6 +34,11 @@ export const counterpartyInputSchema = z
       .refine(CustomerChangeValue.hasSeparateRelationships, "overlapping relationship periods")
       .optional(),
     status: z.enum(["active", "inactive"]),
+    owner_employee_id: z
+      .string()
+      .regex(/^\S{1,128}$/)
+      .nullable()
+      .optional(),
     /** 理由。省ける。書いたときは版に残す。 */
     reason: z.string().trim().min(1).max(3000).optional(),
   })

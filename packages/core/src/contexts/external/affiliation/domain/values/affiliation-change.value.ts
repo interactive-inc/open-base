@@ -7,6 +7,7 @@ type Props = Readonly<{
   person_id: string
   organization_id: string
   department_id: string | null
+  department_name?: string | null | undefined
   title: string | null
   starts_on: string | null
   ends_on: string | null
@@ -29,6 +30,7 @@ const schema = z
     person_id: id,
     organization_id: id,
     department_id: id.nullable(),
+    department_name: z.string().trim().min(1).nullable().optional(),
     title: z.string().trim().min(1).max(200).nullable(),
     starts_on: date.nullable(),
     ends_on: date.nullable(),
@@ -46,13 +48,18 @@ const schema = z
     (affiliation) => AffiliationChangeValue.isWellFormed(affiliation),
     "invalid affiliation period",
   )
+  .refine(
+    (affiliation) => AffiliationChangeValue.hasOneDepartment(affiliation),
+    "department_name requires a null department_id",
+  )
 
 /**
  * 社外の人物が、社外の組織の、任意の部署に、任意の役職でいた期間。期間は開始日を含み終了日を含まない。開始日が分からな
- * ければ null にし、推測の日を入れない。部署を指す所属は、部署の期間と比べるので開始日が要る。兼任は別の所属として持つ。
- * 人物、組織、部署は最初の版から変えず、異動は次の所属を足して終了日と終わり方で記録する。終わり方は、退任や退職
- * （left）、同じ人物の同じ組織の次の所属への異動（transferred）、確かめていない終了（unknown）。誤って記録した所属は
- * 取消（voided）にし、版を足さない。自社が把握した情報で、社内の所属とは別に持つ。
+ * ければ null にし、推測の日を入れない。部署を指す所属は、部署の期間と比べるので開始日が要る。部署を登録していなければ、
+ * 名刺などの部署の名前（department_name）をそのまま残せる。名前を省いた版は前の版の名前を引き継ぎ、null で外す。兼任は
+ * 別の所属として持つ。人物、組織、部署は最初の版から変えず、異動は次の所属を足して終了日と終わり方で記録する。終わり方は、
+ * 退任や退職（left）、同じ人物の同じ組織の次の所属への異動（transferred）、確かめていない終了（unknown）。誤って記録した
+ * 所属は取消（voided）にし、版を足さない。自社が把握した情報で、社内の所属とは別に持つ。
  */
 export class AffiliationChangeValue {
   readonly id
@@ -60,6 +67,7 @@ export class AffiliationChangeValue {
   readonly person_id
   readonly organization_id
   readonly department_id
+  readonly department_name
   readonly title
   readonly starts_on
   readonly ends_on
@@ -75,6 +83,7 @@ export class AffiliationChangeValue {
     this.person_id = value.person_id
     this.organization_id = value.organization_id
     this.department_id = value.department_id
+    this.department_name = value.department_name
     this.title = value.title
     this.starts_on = value.starts_on
     this.ends_on = value.ends_on
@@ -93,6 +102,33 @@ export class AffiliationChangeValue {
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: AffiliationChangeValue) {
     return sameJson(this, other)
+  }
+
+  /** 部署の名前を省いた版に、前の版の名前を引き継ぐ。 */
+  carriedFrom(previous: AffiliationChangeValue) {
+    return new AffiliationChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      person_id: this.person_id,
+      organization_id: this.organization_id,
+      department_id: this.department_id,
+      department_name:
+        this.department_name === undefined ? previous.department_name : this.department_name,
+      title: this.title,
+      starts_on: this.starts_on,
+      ends_on: this.ends_on,
+      ending: this.ending,
+      status: this.status,
+      reason: this.reason,
+    })
+  }
+
+  /** 部署の名前は、登録した部署を指さないときだけ持つ。指すときの名前は、部署の記録が持つ。 */
+  static hasOneDepartment(
+    this: void,
+    affiliation: { department_id: string | null; department_name?: string | null | undefined },
+  ) {
+    return affiliation.department_id === null || !affiliation.department_name
   }
 
   /** 終了日が開始日より後で、部署を指すなら開始日があり、終わり方が終了日と対応し、異動先が自分でないか。 */

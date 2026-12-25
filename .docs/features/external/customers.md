@@ -6,6 +6,7 @@ aliases:
   - 顧客
   - 仕入先
   - 取引先台帳
+  - 取引先の担当
 layer: business
 context: external/counterparty
 status: 実装済
@@ -32,7 +33,7 @@ laws:
   - 独占禁止法
   - 番号法
 retention: 導入先が定める
-reviewed: 2026-12-21
+reviewed: 2026-12-25
 ---
 
 # 取引先
@@ -43,9 +44,10 @@ reviewed: 2026-12-21
 
 - 取引先の名称、別名、法人・団体か個人かの区分、主体、利用状態を登録して訂正する。主体は[[external-organizations|社外の組織]]か[[external-people|社外の人物]]のどちらか一つを指す。
 - 顧客、仕入先、協力会社の役割を、開始日と終了日の付いた期間で持たせる。異なる役割は同時に有効にできる。
+- 担当の従業員を一人決める。相手から連絡が来たときに、誰に知らせるかを決めるために使う。担当の従業員で取引先を絞る。
 - 名称や別名で候補を探し、識別子で対象を確定する。過去の版を履歴で見る。
 - 誤って登録した取引先や要らなくなった取引先を、全ての版ごと消す。登録と訂正の理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
-- APIは `DELETE /api/external/counterparties/:counterparty`（`expected_revision` に読んだ最新の版）。MCPは `counterparty_delete`。
+- APIは `GET`・`POST /api/external/counterparties`（担当で絞る条件は `owner_employee_id`）と `DELETE /api/external/counterparties/:counterparty`（`expected_revision` に読んだ最新の版）。MCPは `counterparty_records`、`counterparty_save`、`counterparty_delete`。
 
 ## 業務の規則
 
@@ -55,6 +57,8 @@ reviewed: 2026-12-21
 - 主体は最初の版から変えない。区分を明示したときは、法人・団体なら組織を、個人なら人物を指す。一つの組織か人物を二つの取引先から指さない。
 - 主体を指すには、主体の種類の機能が有効で、その参照の権限が要る。主体が記録されていることを保存と同時に確かめる。
 - 既存の取引先は `0046_external_affiliations_contacts.sql` が、区分が個人なら人物を、それ以外は組織を同じ識別子で作り、主体を指す版を一つ足した。区分が未指定の取引先は区分を未指定のまま組織を指す。
+- 担当（`owner_employee_id`）は省ける。決めるときと替えるときだけ、その日に在籍する従業員かを確かめ、違えば `counterparty_owner_unavailable` で断る。担当が退職した後も、担当を替えない版は足せる。担当を省いた版は前の版の担当を引き継ぎ、`null` で外すので、この項目を知らない利用側が保存しても消えない。退職で担当を自動では外さない。
+- 担当は知らせる相手を決めるだけで、取引先を読む権限や変える権限を与えない。
 - 同名やメールアドレスの一致だけで取引先を統合しない。
 - 閲覧した識別子と版を監査に残す。名称や検索語は監査に含めない。監査を記録できなければ内容を返さない。
 - 消すときは読んだ最新の版を前提にし、消したことを同じバッチで監査（`customer.record.deleted`）に残す。監査には識別子と版だけを残す。成功した後の再送は404を返す。

@@ -27,7 +27,16 @@ const links = z
   .max(50)
   .refine(ExternalLinkValue.areDistinct, "duplicate links")
 
-/** 社外の組織の一つの版。外部リンクを省くと前の版の外部リンクを引き継ぎ、空の並びを渡すとすべて外す。 */
+/** 都道府県か州、業種。導入先の分け方のまま持つ。 */
+const label = z.string().trim().min(1)
+
+/** 従業員数、資本金の円の額。 */
+const amount = z.number().int().min(0)
+
+/**
+ * 社外の組織の一つの版。外部リンクを省くと前の版の外部リンクを引き継ぎ、空の並びを渡すとすべて外す。ウェブサイトから
+ * 設立の年までは、省くと前の版の値を引き継ぎ、null を渡すと外す。
+ */
 export const organizationInputSchema = z.strictObject({
   id,
   expected_revision: revision,
@@ -42,5 +51,16 @@ export const organizationInputSchema = z.strictObject({
     .refine(OrganizationChangeValue.isCorporateNumber, "invalid corporate number")
     .nullable(),
   status: z.enum(["active", "inactive"]),
+  /** 画面がリンクとして開くので、スクリプトを動かす URL を断り、http か https に限る。 */
+  website: z
+    .url({ protocol: /^https?$/ })
+    .nullable()
+    .optional(),
+  region: label.nullable().optional(),
+  industry: label.nullable().optional(),
+  employee_count: amount.nullable().optional(),
+  capital_yen: amount.nullable().optional(),
+  /** 設立の西暦の年。4桁までにして、年月日を数字で入れる誤りを断る。 */
+  established_year: z.number().int().min(1).max(9999).nullable().optional(),
   reason,
 })

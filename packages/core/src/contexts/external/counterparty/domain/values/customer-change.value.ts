@@ -16,13 +16,15 @@ type Props = Readonly<{
         ends_on: string | null
       }[]
     | undefined
+  owner_employee_id?: string | null | undefined
   reason?: string | undefined
 }>
 
 /**
  * 取引先の版。主体（subject）は取引の相手そのもので、社外の組織（organization）か社外の人物（person）を指す。取引先は
  * 自社から見た取引の立場だけを持ち、名称や連絡先の正本は組織と人物が持つ。主体は最初の版から変えず、一つの組織か人物を
- * 二つの取引先から指さない。
+ * 二つの取引先から指さない。担当の従業員（owner_employee_id）は、相手から連絡が来たときに知らせる一人で、担当を省いた版は
+ * 前の版の担当を引き継ぎ、null で外す。
  */
 export class CustomerChangeValue {
   private static readonly nameSchema = z.string().trim().min(1).max(200)
@@ -54,6 +56,12 @@ export class CustomerChangeValue {
         .refine(CustomerChangeValue.hasSeparateRelationships, "overlapping relationship periods")
         .optional(),
       status: z.enum(["active", "inactive"]),
+      /** 担当の従業員。会社の従業員の ID の形に合わせる。 */
+      owner_employee_id: z
+        .string()
+        .regex(/^\S{1,128}$/)
+        .nullable()
+        .optional(),
       /** 理由。省ける。書いたときは版に残す。 */
       reason: z.string().trim().min(1).max(3000).optional(),
     })
@@ -67,6 +75,7 @@ export class CustomerChangeValue {
   readonly status
   readonly party_type
   readonly relationships
+  readonly owner_employee_id
   readonly reason
 
   constructor(props: Props) {
@@ -81,6 +90,7 @@ export class CustomerChangeValue {
 
     this.party_type = value.party_type
     this.relationships = value.relationships
+    this.owner_employee_id = value.owner_employee_id
     this.reason = value.reason
     Object.freeze(this)
   }
@@ -93,6 +103,23 @@ export class CustomerChangeValue {
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: CustomerChangeValue) {
     return sameJson(this, other)
+  }
+
+  /** 担当を省いた版に、前の版の担当を引き継ぐ。 */
+  carriedFrom(previous: CustomerChangeValue) {
+    return new CustomerChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      name: this.name,
+      aliases: this.aliases,
+      subject: this.subject,
+      status: this.status,
+      party_type: this.party_type,
+      relationships: this.relationships,
+      owner_employee_id:
+        this.owner_employee_id === undefined ? previous.owner_employee_id : this.owner_employee_id,
+      reason: this.reason,
+    })
   }
 
   /** 役割の期間の前後がそろっているか。端が null なら確かめない。 */

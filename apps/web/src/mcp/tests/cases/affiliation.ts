@@ -10,6 +10,7 @@ const affiliation = {
   person_id: personId,
   organization_id: organizationId,
   department_id: null,
+  department_name: "Purchasing",
   title: "Purchasing manager",
   starts_on: "2027-04-01",
   ends_on: null,
