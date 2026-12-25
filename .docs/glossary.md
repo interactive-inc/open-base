@@ -148,7 +148,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 取引先 - Customer
 
-取引する相手方の法人や個人。社外の組織か社外の人物を主体として指し、自社との取引の役割と期間、任意の担当の従業員を持つ。[[features/external/customers|取引先]]
+取引する相手方の法人や個人。社外の組織か社外の人物を主体として指し、自社との取引の役割と期間、会社が付ける番号（別の取引先と重ならない）、任意の担当の従業員を持つ。[[features/external/customers|取引先]]
 
 ## 取引先の主体 - CounterpartySubject
 
@@ -156,7 +156,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 取引先の口座 - BankAccountEntity
 
-取引先に払うときの振込先の一件。銀行、支店、種類、番号、名義を持ち、番号を変えると前の番号が理由とともに履歴に残る。送金はしない。`external/bank-account`。[[features/external/bank-accounts|取引先の口座]]
+取引先に払うときの振込先の一件。銀行、支店、種類、番号、名義とその読みを持ち、番号を変えると前の番号が理由とともに履歴に残る。送金はしない。`external/bank-account`。[[features/external/bank-accounts|取引先の口座]]
 
 ## 与信の限度額 - CreditLimitEntity
 
@@ -168,7 +168,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## 社外の連絡先 - ContactEntity
 
-社外の人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所の一件。用途と有効期間を持つ。旧い社外担当者を人物、所属、連絡先に分けたもの。`external/contact`。[[features/external/contacts|社外の連絡先]]
+社外の人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所の一件。用途と有効期間を持ち、メールアドレスにはメールが届かなかった日も残す。旧い社外担当者を人物、所属、連絡先に分けたもの。`external/contact`。[[features/external/contacts|社外の連絡先]]
 
 ## 宣伝のメールの同意と拒否 - MarketingEmail
 
@@ -178,9 +178,13 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 電話番号の連絡先に、断られた日と理由で残す、もう電話を掛けないでほしいという相手の意思。断った人にまた掛けないために、一度記録したら消さず、日を前に戻さない。[[features/external/contacts|社外の連絡先]]
 
+## FAXを断られた記録 - FaxRefusal
+
+FAXの番号の連絡先に、断られた日と理由で残す、もうFAXを送らないでほしいという相手の意思。電話を断られた記録と同じ決まりで、番号の数字が同じでも電話とは別に数える。[[features/external/contacts|社外の連絡先]]
+
 ## 社外の組織 - OrganizationEntity
 
-自社の外の法人や団体。取引が無くても持てる。名称、別名、法人番号、外部リンク、状態と、自社が調べた相手の仕事と規模（業種、従業員数、資本金など）を持つ。自社が把握した情報で、社内の組織とは別に持つ。`external/organization`。[[features/external/external-organizations|社外の組織]]
+自社の外の法人や団体。取引が無くても持てる。名称と読み、別名、法人番号、外部リンク、状態と、自社が調べた相手の仕事と規模（業種、従業員数、資本金、売上高、決算の月など）、代表者の名前を持つ。自社が把握した情報で、社内の組織とは別に持つ。`external/organization`。[[features/external/external-organizations|社外の組織]]
 
 ## 法人番号 - CorporateNumber
 
@@ -360,7 +364,7 @@ APIやwebhookなどで外部とつなぐ接続点の定義。[[features/system/n
 
 ## キャンペーン - CampaignEntity
 
-多くの相手にまとめて声を掛ける企画の一件。電話、メール、催しなどの手段を一つ持ち、ほかのキャンペーンを親にして束ねられる。`marketing/campaign`。[[features/marketing/campaigns|キャンペーン]]
+多くの相手にまとめて声を掛ける企画の一件。電話、メール、FAX、催しなどの手段を一つ持ち、ほかのキャンペーンを親にして束ねられる。`marketing/campaign`。[[features/marketing/campaigns|キャンペーン]]
 
 ## 名簿 - CampaignMemberEntity
 

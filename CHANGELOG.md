@@ -4,6 +4,17 @@
 
 ## 未リリース
 
+- 社外の組織、所属、連絡先、リード、口座、取引先に項目を足した。どれも省け、送らない利用側の書き込みはこれまで通り動く。これまでの版は書き換えず、足した項目は `null` で返る。更新の前に、名前が `organization_kana_and_revenue`、`affiliation_unknown_end`、`contact_fax_refusal`、`lead_kana_and_fax`、`counterparty_code` で終わるmigrationを、番号の順に当てる。所属の表は作り直し、行は全て残る。ほかは索引とtriggerだけが変わり、当てた後も前の版はそのまま動く。当てずに更新すると、終わった日が分からない所属を保存できず、組織とリードの検索が遅くなる。更新した後に保存した版は、前の版に戻すと扱えない。
+  - 社外の組織（`/api/external/organizations`、`external_organization_save`）。名称の読み（`name_kana`）、代表者の名前（`representative_name`）、売上高（`annual_revenue_yen`）、決算の月（`fiscal_year_end_month`、1から12）。検索は読みの一部でも当たる。`min_annual_revenue_yen`、`max_annual_revenue_yen`、`fiscal_year_end_month` で絞れる。一度も入れていない仕事と規模の項目は、これまでは応答に現れなかったが、`null` で返る。
+  - 社外の所属（`/api/external/affiliations`、`external_affiliation_save`）。終わった日が分からない所属を、`ends_on` を `null` のまま、`ending` に退職（`left`）か不明（`unknown`）を入れて記録できる。`ends_on` が `null` なら続いていると読んでいた利用側は、`ending` も見る。異動（`transferred`）には、これまで通り日が要る。終わった日が分からない所属は、期間の重なりを確かめない。
+  - 社外の連絡先（`/api/external/contacts`、`external_contact_save`）。FAXの番号に、FAXを断られた記録（`fax_refusal`）を持てる。電話を断られた記録と同じく、消すか省いた版は409の `contact_fax_refusal_removed` で断り、持つ連絡先は消せない。メールアドレスに、メールが届かなかった日（`undeliverable_on`）を持てる。会社の今日より後は409の `contact_undeliverable_in_future` で断り、アドレスを直した版には引き継がない。
+  - リード（`/api/marketing/leads`、`lead_save`）。会社名の読み（`company_name_kana`）、FAXを断られた記録（`fax_refusal`）、メールが届かなかった日（`email_undeliverable_on`）。検索は読みの一部でも当たり、`fax` で番号の完全一致でも探せる。取引開始は、読みを新しい組織に、断られた記録と届かなかった日を連絡先に写す。
+  - 取引先の口座（`/api/external/bank-accounts`、`bank_account_save`）。名義の読み（`holder_name_kana`）。検索は読みの一部でも当たる。同じ口座かを見分けるときには比べない。読みのある口座を指す支払依頼は、承認の本文に読みも載せる。読みの無い口座の本文は変わらないので、出してある申請はそのまま使える。
+  - 取引先（`/api/external/counterparties`、`counterparty_save`）。会社が付ける番号（`code`）。別の取引先の最新の版が持つ番号は409の `counterparty_code_taken` で断る。利用を止めた取引先も持ち続けるので、使い直すときは `null` で外す。一覧は `code` の完全一致で探せる。番号だけを替えても、見積や購買をやり直さなくてよい。
+  - Coreを直接呼ぶ利用側は、`RecordContact` と `RecordLead` に、会社の今日（`today`）を渡す。`RegisterContact` には `fax_refusal` と `undeliverable_on` を渡し、無ければ `null` にする。`AddCampaignMembers` に渡す印は、`refuses_email` の代わりに `cannot_receive_email` にし、`refuses_fax` を足す。`ReadPersonRefusals` と `ReadLeadRefusals` が、この名前で返す。
+- 互換性のない変更。キャンペーンの手段に、FAX（`fax`）を足し、郵送（`post`）から分けた。応答の `channel` を読む利用側は `fax` も受ける。郵送として登録したFAXのキャンペーンは、`fax` に直すまで、FAXを断った相手を確かめない。migrationは無い。
+  - FAXのキャンペーンの名簿には、FAXを断ったリードと人物を足さず、足した後に断った相手は `is_reachable` が `false` になる。
+  - メールのキャンペーンの名簿には、宣伝のメールを断った相手に加えて、メールが届かなかったアドレスしか無い相手も足さない。
 - 互換性のない変更。申請を出す、出し直す、取り下げる操作を、Coreの `SubmitApplication`、`ResubmitApplication`、`WithdrawApplication` に移した。migrationは無い。
   - `PUT /api/company/application-requests/:applicationRequest` とMCPの `application_requests_update` を無くした。出した申請は書き換えられないので、必ず断っていた。直すときは、差し戻された後に出し直すか、取り下げて新しく出す。
   - 人事変更と個人データの消去の申請も、判断を待つ間は、申請した人が取り下げられる。これまでは409の `system_template_requires_dedicated_route` で断っていた。取り下げた人事変更の申請は、一覧に `status` が `withdrawn`、`withdrawn_at` が取り下げた日時で載る。
@@ -72,11 +83,11 @@
   - 途中で止まっても、同じ要求をもう一度送れば続きから終わる。もうできた商談と違う内容を送ると、409の `lead_opportunity_recorded` で断る。二人が同時に始めても、どの記録も一つになる。取り消した後にもう一度始めると、同じ相手の記録を使い、頼まれた商談を新しく作る。
   - 名称か法人番号が同じ組織があれば、何も作らずに409の `organization_ambiguous` で断り、候補の `organization_ids` を返す。どれかを `organization_id` で選ぶか、どれも別の相手だと確かめたうえで `allow_similar_organization` を真にする。
   - 使うには、リードに加えて `organization`、`person`、`affiliation`、`contact`、`counterparty` の機能（商談も作るなら `opportunity`）を有効にし、それぞれの参照と変更の権限を付ける。足りなければ、何も作る前に403で断る。
-  - リードの応答に、取引を始めた日（`converted_on`）が加わる。これまでの版の応答には現れない。無いものは `null` と同じに読む。一覧は `status=converted` で絞れる。
+  - リードの応答に、取引を始めた日（`converted_on`）が加わる。これまでの版では `null` で返る。一覧は `status=converted` で絞れる。
   - 取引を始めたリードは、キャンペーンの名簿に足さず、進行中のリードにも数えない。
 - 互換性のない変更。リードが、確かめた社外の人物（`person_id`）を指せるようにした。更新の前に、名前が `lead_person` で終わるmigrationを当てる。索引を一つ足すだけで、行は変わらない。更新した後に保存したリードは、前の版に戻すと扱えない。
   - `POST /api/marketing/leads` とMCPの `lead_save` は全ての項目を求めるので、`person_id` の無い入力を400で断る。分からなければ `null` にする。新しく指すときは、人物の機能と参照の権限（403の `person_reference_forbidden`）と、記録があること（409の `lead_person_unavailable`）を確かめる。
-  - 応答に `person_id` が加わる。これまでの版の応答には現れない。無いものは `null` と同じに読む。一覧は `person_id` で絞れる。
+  - 応答に `person_id` が加わる。これまでの版では `null` で返る。一覧は `person_id` で絞れる。
   - 組織と人物は、リードの最新の版が指しているときだけ消せない。これまでは、前の版だけが指す組織も消せなかった。
   - Coreを直接呼ぶ利用側は、`RecordLead` に `person_id` と `isPersonKnown` を渡す。`IsOrganizationReferencedByLeads` は `IsPartyReferencedByLeads`（`type` と `id`）に替え、その答えを `DeletePerson` の `isReferenced` にも含める。
 - 商談が、元になったリード（`lead_id`）と、きっかけになったキャンペーン（`campaign_id`）を指せるようにした。更新の前に、名前が `opportunity_lead_and_campaign` で終わるmigrationを当てる。索引を二つ足すだけで、行は変わらない。更新した後に保存した商談は、前の版に戻すと扱えない。

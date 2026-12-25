@@ -61,12 +61,12 @@
 
 ### 取引の相手と商品
 
-- external。organization、person、affiliation、contact、counterparty、bank-account、credit-limit、screening。社内の`company`と対にした社外の分類。organizationは社外の法人と団体、その中の部署の木と期間、団体の会員と親会社か本社という組織どうしの関係、組織と部署へのメモ。personは社外の人物と人物へのメモ。affiliationは人物の組織と部署への所属の期間、相手側の決裁の流れでの役割、所属へのメモ。contactは人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所と、宣伝のメールの同意と拒否、電話を断られた記録。counterpartyは取引先の役割と期間、担当の従業員で、主体として組織か人物を指す。一社が顧客にも仕入先にもなるため、役割に中立な取引先として持つ。bank-accountは取引先に払うときの銀行、支店、番号、名義。credit-limitは取引先に掛けで売る限度額の申請と、承認を受けた決定。screeningは取引を始める前に組織か人物を確かめる依頼と結果。それぞれ別々の権限で管理し、互いを直接読まず、`apps/web/src/api/http` が公開操作を合成する。社外の組織図は社内の組織と判断資格とは別に持ち、期間の検査は`lib/half-open-period`、循環の検査は`lib/utils`の部品を使う（[[decisions/006-party-identity-and-relationship|判断]]）。
+- external。organization、person、affiliation、contact、counterparty、bank-account、credit-limit、screening。社内の`company`と対にした社外の分類。organizationは社外の法人と団体、その中の部署の木と期間、団体の会員と親会社か本社という組織どうしの関係、組織と部署へのメモ。personは社外の人物と人物へのメモ。affiliationは人物の組織と部署への所属の期間、相手側の決裁の流れでの役割、所属へのメモ。contactは人物、所属、組織、部署が持つメールアドレス、電話番号、FAXの番号、住所と、宣伝のメールの同意と拒否、電話とFAXを断られた記録。counterpartyは取引先の役割と期間、会社が付ける番号、担当の従業員で、主体として組織か人物を指す。一社が顧客にも仕入先にもなるため、役割に中立な取引先として持つ。bank-accountは取引先に払うときの銀行、支店、番号、名義。credit-limitは取引先に掛けで売る限度額の申請と、承認を受けた決定。screeningは取引を始める前に組織か人物を確かめる依頼と結果。それぞれ別々の権限で管理し、互いを直接読まず、`apps/web/src/api/http` が公開操作を合成する。社外の組織図は社内の組織と判断資格とは別に持ち、期間の検査は`lib/half-open-period`、循環の検査は`lib/utils`の部品を使う（[[decisions/006-party-identity-and-relationship|判断]]）。
 - catalog。offering。自社が提供する物品とサービスと、その価格表。
 
 ### 売る・買う
 
-- marketing。lead、campaign。取引の話になる前の相手を見つけて声を掛ける。leadは、会社名か氏名しか分からないことがある相手の、連絡の手段、得た経路、状態、担当、重複の印と、電話を断られた記録、宣伝のメールの同意と拒否。campaignは、多くの相手にまとめて声を掛ける企画の手段、期間、状態、親と、相手の名簿の進み具合と反応。
+- marketing。lead、campaign。取引の話になる前の相手を見つけて声を掛ける。leadは、会社名か氏名しか分からないことがある相手の、連絡の手段、得た経路、状態、担当、重複の印と、電話とFAXを断られた記録、宣伝のメールの同意と拒否。campaignは、多くの相手にまとめて声を掛ける企画の手段、期間、状態、親と、相手の名簿の進み具合と反応。
 - commerce。opportunity、activity、quotation、order、contract、signature、purchase、inventory、target。会社が決める商談の段階と、商談の受注・失注・再開、相手との活動の予定と記録、見積の版と提示条件、受注と取消、取引先との契約の版と更新・解約の期限、外の製品か紙で行った署名の記録、購買と外注の依頼・発注・受領・検収と支払期日、期間の営業目標の版、見込みの写しと達成の見通し、在庫の品目と置き場の版、入出庫、棚卸の版。
 
 ### 届ける
