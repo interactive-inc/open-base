@@ -3,7 +3,12 @@ import type { RevisionPort } from "@open-base/core/lib/d1/revision-port"
 import { omitKeys } from "@open-base/core/lib/utils"
 import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm"
 import { alias, QueryBuilder } from "drizzle-orm/sqlite-core"
-import { ConflictError, ForbiddenError, NotFoundError } from "@open-base/core/lib/errors"
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  PayloadTooLargeError,
+} from "@open-base/core/lib/errors"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-query"
 import type { CatalogStorage } from "@open-base/core/lib/d1/catalog-storage"
@@ -327,6 +332,15 @@ export class RevisionStore implements RevisionPort {
 
       if (error instanceof Error && /constraint|catalog_revision_conflict/i.test(error.message)) {
         return new ConflictError("catalog_write_conflict")
+      }
+
+      // 要求の本文は受け付けても、承認の本文などを足した版が一行に入らないことがある。
+      if (error instanceof Error && /SQLITE_TOOBIG/.test(error.message)) {
+        throw new PayloadTooLargeError(
+          "記録が、保存できる大きさを超えています",
+          "record_too_large",
+          { cause: error },
+        )
       }
 
       throw error

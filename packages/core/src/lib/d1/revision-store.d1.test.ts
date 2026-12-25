@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError } from "@open-base/core/lib/errors"
+import { ConflictError, NotFoundError, PayloadTooLargeError } from "@open-base/core/lib/errors"
 import { RevisionStore } from "@open-base/core/lib/d1/revision-store"
 import { sql } from "drizzle-orm"
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
@@ -81,6 +81,17 @@ test("最新の版を前提に全ての版を消し、同じバッチで監査�
   expect(await audits()).toEqual([{ action: "note.record.deleted", target_id: id, revision: 2 }])
   expectFailure(await revisions.delete(storage, input), NotFoundError, "catalog_record_not_found")
   expect(await audits()).toHaveLength(1)
+})
+
+test("一行に入らない大きさの版は、大きさを理由に断り、監査も残さない", async () => {
+  const { revisions, count, audits, storage } = await setup()
+  const id = crypto.randomUUID()
+  const command = { id, expected_revision: 0, body: "a".repeat(3_000_000) }
+  const refused = revisions.save(storage, { command, key: "too-large" })
+  await expect(refused).rejects.toBeInstanceOf(PayloadTooLargeError)
+  await expect(refused).rejects.toMatchObject({ code: "record_too_large" })
+  expect(await count(id)).toBe(0)
+  expect(await audits()).toEqual([])
 })
 
 test("保存の監査に、対象、版、操作の名前を渡す。読み取りでは監査の文を求めない", async () => {
