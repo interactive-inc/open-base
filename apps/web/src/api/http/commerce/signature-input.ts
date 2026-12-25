@@ -23,7 +23,7 @@ export const signatureInputSchema = z
         revision,
       })
       .nullable(),
-    /** 署名してもらう人。送る順に並べる。 */
+    /** 署名する人。送る順に並べ、控えを受け取るだけの人は入れない。 */
     signers: z.array(
       z.strictObject({
         name: text,
