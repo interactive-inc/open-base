@@ -1,6 +1,6 @@
 import { taskResultInputSchema } from "@/api/http/work/task-result-input"
 import { SubmitSystemWorkResult } from "@open-base/core/work/task/application/submit-system-work-result"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import { requireWorkAccess } from "@/api/http/work/require-work-access"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { workCommandResponseSchema } from "@/api/http/work/work-command-response.schema"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
@@ -14,33 +14,22 @@ export const POST = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("param", z.object({ task: z.uuid().lowercase() })),
   zValidator("json", taskResultInputSchema),
-  async (context) => {
-    context.header("Cache-Control", "no-store")
-    const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
-    const authorization = await systemWorkAuthorizationAdapter.authorize(
-      context.var.bearerReadAuthentication,
-      {
-        permission: "system:work:perform",
-        stepUpToken: null,
-      },
-    )
-    if (authorization instanceof Error) {
-      throw new SystemWorkItemHttpError(authorization)
-    }
+  async (c) => {
+    const { authorization, context } = await requireWorkAccess(c, "system:work:perform")
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const submitSystemWorkResult = new SubmitSystemWorkResult(context, {
       systemWorkItemRepository,
     })
     const saved = await submitSystemWorkResult.execute({
       authorization,
-      ...context.req.valid("json"),
+      ...c.req.valid("json"),
       kind: "submit",
-      id: context.req.valid("param").task,
+      id: c.req.valid("param").task,
     })
     if (saved instanceof Error) {
       throw new SystemWorkItemHttpError(saved)
     }
-    return context.json(
+    return c.json(
       workCommandResponseSchema.parse({
         workItem: saved.workItem,
         replayed: saved.replayed,

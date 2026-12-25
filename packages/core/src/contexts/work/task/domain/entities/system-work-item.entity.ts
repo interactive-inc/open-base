@@ -4,22 +4,8 @@ import { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/sy
 import { SystemWorkAuthenticationValue } from "@open-base/core/work/task/domain/values/system-work-authentication.value"
 import { SystemWorkHandoverValue } from "@open-base/core/work/task/domain/values/system-work-handover.value"
 import { SystemWorkResultValue } from "@open-base/core/work/task/domain/values/system-work-result.value"
-import { SystemAuditEventValue } from "@open-base/core/system/audit/domain/values/system-audit-event.value"
-import { SystemAuditActionValue } from "@open-base/core/system/audit/domain/values/system-audit-action.value"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkDigestValue } from "@open-base/core/work/task/domain/values/system-work-digest.value"
-
-const systemWorkAuditActions = Object.freeze({
-  create: new SystemAuditActionValue({ name: "systemWorkCreate" }).value,
-  accept: new SystemAuditActionValue({ name: "systemWorkAccept" }).value,
-  submit: new SystemAuditActionValue({ name: "systemWorkSubmit" }).value,
-  approve: new SystemAuditActionValue({ name: "systemWorkApprove" }).value,
-  return: new SystemAuditActionValue({ name: "systemWorkReturn" }).value,
-  request_handover: new SystemAuditActionValue({ name: "systemWorkRequestHandover" }).value,
-  accept_handover: new SystemAuditActionValue({ name: "systemWorkAcceptHandover" }).value,
-  decline_handover: new SystemAuditActionValue({ name: "systemWorkDeclineHandover" }).value,
-  cancel: new SystemAuditActionValue({ name: "systemWorkCancel" }).value,
-})
 
 const content = z
   .string()
@@ -88,10 +74,6 @@ type Transition = Readonly<{
   recipient?: SystemWorkActorValue
   recovery?: boolean
 }>
-
-function requiresStepUp(kind: SystemWorkChangeValue["action"]["kind"]): boolean {
-  return kind !== "create" && kind !== "accept" && kind !== "submit"
-}
 
 /** 依頼・成果・確認・責任者の引継ぎを、変更不能な版として保持する。 */
 export class SystemWorkItemEntity {
@@ -167,7 +149,6 @@ export class SystemWorkItemEntity {
       (value.state === "cancelled" && value.action !== "cancel") ||
       ((value.state === "completed" || value.state === "cancelled") && value.handover !== null) ||
       !value.authentication.fits(value.actor) ||
-      (requiresStepUp(value.action) && !value.authentication.isSteppedUpBy(value.actor)) ||
       (value.recovery && value.action !== "request_handover")
     ) {
       return new SystemWorkItemError("invalid")
@@ -263,7 +244,7 @@ export class SystemWorkItemEntity {
 
     if (
       value.action === "decline_handover" &&
-      (value.handover !== null || value.actor.equals(value.accountable))
+      (value.handover !== null || !value.actor.isHuman || value.actor.equals(value.accountable))
     ) {
       return new SystemWorkItemError("invalid")
     }
@@ -377,10 +358,6 @@ export class SystemWorkItemEntity {
       this.state === "cancelled"
     ) {
       return new SystemWorkItemError("conflict")
-    }
-
-    if (requiresStepUp(command.action.kind) && !input.authentication.isSteppedUpBy(input.actor)) {
-      return new SystemWorkItemError("forbidden")
     }
 
     if (
@@ -574,29 +551,5 @@ export class SystemWorkItemEntity {
   /** 消せる作業か。成果を承認した作業は、承認の記録を残すため消さない。 */
   get isDeletable(): boolean {
     return this.state !== "completed"
-  }
-
-  audit(before: SystemWorkItemEntity | null): SystemAuditEventValue | Error {
-    return SystemAuditEventValue.restore({
-      eventId: this.auditEventId,
-      actorAccountId: this.actor.accountId,
-      action: systemWorkAuditActions[this.action],
-      targetType: "system:work-item",
-      targetId: this.id,
-      outcome: "succeeded",
-      reasonCode: null,
-      authorizationJson: JSON.stringify({
-        principal_id: this.actor.principalId,
-        principal_kind: this.actor.kind,
-        token_version: this.authentication.tokenVersion,
-        credential_id: this.authentication.credentialId,
-        step_up_grant_id: this.authentication.stepUpGrantId,
-        recovery: this.recovery,
-      }),
-      beforeJson: before === null ? null : JSON.stringify(before),
-      afterJson: JSON.stringify(this),
-      metadataJson: null,
-      occurredAtEpochMilliseconds: Date.parse(this.recordedAt),
-    })
   }
 }

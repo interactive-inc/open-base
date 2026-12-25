@@ -4,8 +4,8 @@ type Props = Readonly<{ cause: unknown }>
 const markers = {
   machine:
     /(?:bad JSON path:|JSON path error near)\s*['"]system_machine_authorization_changed['"]/i,
-  human: /(?:bad JSON path:|JSON path error near)\s*['"]system_human_authorization_changed['"]/i,
   read: /(?:bad JSON path:|JSON path error near)\s*['"]system_read_authorization_changed['"]/i,
+  human: /(?:bad JSON path:|JSON path error near)\s*['"]system_human_authorization_changed['"]/i,
 }
 
 /** 保存の失敗が、保存時の認可の再照合による拒否かどうかを判定する。それ以外の障害と混ぜない。 */

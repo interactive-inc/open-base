@@ -201,26 +201,27 @@ describe("System work responsibility and result acceptance", () => {
     expect(first.result?.summary).toBe("Source observations")
   })
 
-  test("human decisions require a step-up attestation and cannot spoof an agent as human", async () => {
+  test("a decision without a step-up mark can be read back, and an agent cannot carry the mark", async () => {
     const item = await submitted()
-    const command = {
-      kind: "approve",
-      id: item.id,
-      commandId: crypto.randomUUID(),
-      expectedRevision: item.revision,
-      reason: "Confirm",
-      resultId: item.result!.id,
-      resultDigest: item.result!.digest,
-    }
-    expect(
+    const approved = must(
       await item.transition({
         auditEventId,
-        command,
+        command: {
+          kind: "approve",
+          id: item.id,
+          commandId: crypto.randomUUID(),
+          expectedRevision: item.revision,
+          reason: "Confirm",
+          resultId: item.result!.id,
+          resultDigest: item.result!.digest,
+        },
         actor: owner,
         authentication: authentication(owner, false),
         now,
       }),
-    ).toMatchObject({ kind: "forbidden" })
+    )
+    expect(approved.authentication.stepUpGrantId).toBeNull()
+    expect(SystemWorkItemEntity.restore(omitKeys(approved, []))).toEqual(approved)
     expect(
       SystemWorkItemEntity.restore({
         ...omitKeys(item, []),

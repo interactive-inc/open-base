@@ -181,7 +181,7 @@ const dependencies: Record<string, readonly string[]> = {
   "attendance/shift": ["system/workflow"],
   "talent/recognition": [],
   "talent/recruitment": ["system/workflow"],
-  "work/task": ["system/audit", "system/identity", "system/workflow", "system/attachment"],
+  "work/task": ["system/identity", "system/workflow", "system/attachment"],
   "work/routine": [
     "system/audit",
     "system/authorization",

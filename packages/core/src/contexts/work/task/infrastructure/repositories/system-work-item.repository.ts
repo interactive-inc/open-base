@@ -7,10 +7,12 @@ import { SystemWorkHandoverValue } from "@open-base/core/work/task/domain/values
 import { SystemWorkResultValue } from "@open-base/core/work/task/domain/values/system-work-result.value"
 import { taskEvidence, taskRevisions, tasks } from "@open-base/core/database/schema/work/task"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { SystemAuditWriter } from "@open-base/core/system/audit/interface/operations/system-audit-writer"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization"
+import { abortUnless } from "@open-base/core/lib/database/abort-unless"
+import { ActiveAccountIdsSql } from "@open-base/core/system/identity/interface/queries/active-account-ids-sql"
+import { omitKeys } from "@open-base/core/lib/utils"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 const actorSchema = z.strictObject({
@@ -82,7 +84,10 @@ type Snapshot = z.infer<typeof snapshotSchema>
 type Row = Readonly<{ snapshot_json: string; access_command: string }>
 const latest = sql`current.revision=(SELECT max(revision) FROM ${taskRevisions} WHERE work_item_id=current.work_item_id)`
 
-/** 依頼・成果・証拠・監査を同じtransactionで追記し、現在の参加者だけに履歴を開示する。 */
+/**
+ * 依頼・成果・証拠・監査を同じtransactionで追記し、現在の参加者だけに履歴を開示する。読み書きする主体の資格は、
+ * `c.var.revisions.access` の `guards` を同じバッチに並べて確かめる。断られた理由は、失敗の `cause` に残す。
+ */
 export class SystemWorkItemRepository {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -182,20 +187,16 @@ export class SystemWorkItemRepository {
     statement: D1PreparedStatement,
     readable = this.visible(authorization),
   ): Promise<ReadonlyArray<SystemWorkItemEntity> | SystemWorkItemError> {
-    const assertions = authorization.assertions()
-
-    if (assertions instanceof Error) {
-      return assertions
-    }
+    const access = this.c.var.revisions.access
 
     try {
-      const batch = await this.c.env.DB.batch<Row>([...assertions, statement, ...assertions])
+      const batch = await this.c.env.DB.batch<Row>([...access.guards, statement, ...access.guards])
 
-      if (batch.length !== assertions.length * 2 + 1 || batch.some((item) => !item.success)) {
+      if (batch.length !== access.guards.length * 2 + 1 || batch.some((item) => !item.success)) {
         return new SystemWorkItemError("unavailable")
       }
 
-      const rows = batch.at(assertions.length)?.results
+      const rows = batch.at(access.guards.length)?.results
 
       if (rows === undefined) {
         return new SystemWorkItemError("unavailable")
@@ -213,22 +214,16 @@ export class SystemWorkItemRepository {
         entities.push(entity)
       }
 
-      const finalAssertions = authorization.assertions()
+      const guards = [
+        ...access.guards,
+        ...rows.map((row) =>
+          this.prepareReadAssertion(authorization, row.access_command, readable),
+        ),
+      ]
 
-      if (finalAssertions instanceof Error) {
-        return finalAssertions
-      }
+      const verified = await this.c.env.DB.batch(guards)
 
-      const guards = rows.map((row) =>
-        this.prepareReadAssertion(authorization, row.access_command, readable),
-      )
-
-      const verified = await this.c.env.DB.batch([...finalAssertions, ...guards])
-
-      if (
-        verified.length !== finalAssertions.length + guards.length ||
-        verified.some((item) => !item.success)
-      ) {
+      if (verified.length !== guards.length || verified.some((item) => !item.success)) {
         return new SystemWorkItemError("unavailable")
       }
 
@@ -244,16 +239,10 @@ export class SystemWorkItemRepository {
     before: SystemWorkItemEntity | null,
   ): Promise<void | SystemWorkItemError> {
     const value = entity
-    const audit = entity.audit(before)
+    const access = this.c.var.revisions.access
 
-    if (audit instanceof Error || !(await entity.verifyResult())) {
-      return new SystemWorkItemError("invalid", audit)
-    }
-
-    const assertions = authorization.assertions()
-
-    if (assertions instanceof Error) {
-      return assertions
+    if (!(await entity.verifyResult())) {
+      return new SystemWorkItemError("invalid")
     }
 
     if (
@@ -266,8 +255,17 @@ export class SystemWorkItemRepository {
 
     try {
       const statements: D1PreparedStatement[] = [
-        ...assertions,
-        ...new SystemAuditWriter(this.c).prepareAppend(audit),
+        ...access.guards,
+        ...this.prepareRecipientAssertion(value),
+        ...access.audit({
+          eventId: value.auditEventId,
+          targetType: "system:work-item",
+          targetId: value.id,
+          revision: value.revision,
+          action: `system.work.${value.action}`,
+          before: before === null ? undefined : this.toAuditRecord(before),
+          after: this.toAuditRecord(value),
+        }),
       ]
 
       if (before === null) {
@@ -291,7 +289,7 @@ export class SystemWorkItemRepository {
         VALUES (${this.c.var.uuid()},${value.id},${value.revision},${value.commandId},${value.action},${value.state},${value.actor.accountId},${value.actor.principalId},${value.accountable.accountId},${value.accountable.principalId},${value.assignee.accountId},${value.assignee.principalId},${Date.parse(value.recordedAt)},${JSON.stringify(this.toSnapshot(value))},${value.auditEventId})`,
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
-        ...assertions,
+        ...access.guards,
       )
 
       const batch = await this.c.env.DB.batch(statements)
@@ -314,16 +312,11 @@ export class SystemWorkItemRepository {
     entity: SystemWorkItemEntity,
   ): Promise<void | SystemWorkItemError> {
     const value = entity
-    const assertions = authorization.assertions()
-
-    if (assertions instanceof Error) {
-      return assertions
-    }
-
     const db = this.c.env.DB
+    const access = this.c.var.revisions.access
 
     const statements = [
-      ...assertions,
+      ...access.guards,
       toD1Statement(
         db,
         sql`SELECT CASE WHEN EXISTS (
@@ -343,7 +336,7 @@ export class SystemWorkItemRepository {
       ),
       toD1Statement(db, sql`DELETE FROM ${tasks} WHERE ${tasks.id}=${value.id}`),
       abortWhenPreviousStatementChangedNoRows(db),
-      ...assertions,
+      ...access.guards,
     ]
 
     try {
@@ -369,6 +362,33 @@ export class SystemWorkItemRepository {
 
       return this.failure(cause)
     }
+  }
+
+  /** 担当者か引き継ぎ先を新しく決める版は、その人のアカウントが保存する時にも有効なことを確かめる。 */
+  private prepareRecipientAssertion(
+    entity: SystemWorkItemEntity,
+  ): ReadonlyArray<D1PreparedStatement> {
+    const recipient = entity.action === "create" ? entity.assignee : entity.handover?.to
+
+    if (recipient === undefined) {
+      return []
+    }
+
+    return [
+      toD1Statement(
+        this.c.env.DB,
+        abortUnless({
+          database: this.c.var.database,
+          condition: sql`EXISTS ${new ActiveAccountIdsSql().execute({ accountIds: [recipient.accountId] })}`,
+          reason: "work_item_recipient_unavailable",
+        }),
+      ),
+    ]
+  }
+
+  /** 監査に残す版。指示と受入基準は、全ての版で同じで長くなるので、依頼の行と版だけに残す。 */
+  private toAuditRecord(entity: SystemWorkItemEntity) {
+    return omitKeys(this.toSnapshot(entity), ["instructions", "acceptanceCriteria"])
   }
 
   private toSnapshot(entity: SystemWorkItemEntity): Snapshot {
@@ -530,12 +550,6 @@ export class SystemWorkItemRepository {
 
     for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
       visited.add(error)
-
-      if (
-        /work_item_(authorization_changed|actor_unavailable|permission_denied)/.test(error.message)
-      ) {
-        return new SystemWorkItemError("forbidden", cause)
-      }
 
       if (
         /UNIQUE constraint failed|work_item_(revision_conflict|read_changed|previous_unavailable)/.test(

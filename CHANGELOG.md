@@ -22,6 +22,11 @@
   - `AttachmentReconciliationAdapter` を無くした。照合は `ReconcileAttachments` が結果を返し、実行の記録は `SystemBatchJobRunAdapter`、知らせることは入口が受け持つ。
   - `AuthorizeAuditPolicy` の名前を `AuthorizeAdministratorOperation` に変えた。動きは変わらない。
 - `RevisionAccess` の `audit` に、理由の符号（`reasonCode`）と記録のID（`eventId`）を渡せるようにし、版（`revision`）を省けるようにした。`audit` を自分で作る利用側は、渡された値を残す。
+- 作業の依頼の版を保存するtriggerが、アカウント、主体、機械の資格、再認証、ロール、監査の表を読まないようにした。更新の前に `0086_task_revision_checks.sql` を当てる。`tasks`、`task_revisions`、`task_evidence` を作り直し、主体と監査への外部キーを外す。行は変わらない。同じ条件は、これまでどおり保存と同じバッチで確かめ、受け付けてから保存するまでに資格を失った人の変更は、何も残さずに403で断る。APIとMCPの入力と応答は変わらない。
+  - 作業の監査に残す内容が変わる。`authorization_json` に、変更を許した権限の `permission` が増え、`recovery` は変更の後（`after_json`）だけに残る。`metadata_json` に、版と要求のIDが入る。変更の前後から、指示と受入基準（`instructions`、`acceptanceCriteria`）を外した。どの版でも同じ内容で、依頼と版に残っている。
+  - 互換性のない変更。Core の `SystemWorkAuthorizationAdapter` をなくした。`SystemWorkAuthorization` は `assertions` を持たず、確かめる文と監査は `withRevisionAccess` で渡す。直前の本人確認を済ませたかは `isReauthenticated` で渡す。`CreateSystemWorkItem` と `RequestSystemWorkHandover` は、入口が読んだ担当者か引き継ぎ先を `recipient` で受け取る。組み立て方は `packages/core/README.md` にある。
+  - 再認証の印（`stepUpGrantId`）が無い承認、差し戻し、引き継ぎ、取消の版も、Core で保存して読める。このリポジトリのAPIは、これまでどおり再認証を求める。
+  - `RevisionAccess` の `audit` に、監査のID（`eventId`）を渡せるようにした。`audit` を自分で作る利用側は、渡されたIDで残す。
 - 互換性のない変更。`system:admin` が、会社の台帳のほかの権限を兼ねなくなった。`system:admin` でできるのは会社の初期化だけになり、会社の台帳の読み書きは、操作ごとの権限で決まる。
   - 用意しているシステム管理者のロール（`company:root`）には、足りなかった `employee:attributes:read` を `0082_company_open_identifiers.sql` で足す。用意しているどのロールも、これまでできたことが続けてできる。
   - 自分で作ったロールのうち、`system:admin` だけで会社の台帳を読み書きしていたものには、更新の前に権限を足す。会社、組織、定義の読み書きは `org:manage`、人と従業員の閲覧は `employee:read`、等級の履歴と確定した発令の閲覧は `employee:attributes:read`、従業員の編集は `employee:update`、人事発令の確定は `employee:lifecycle:apply`、役員等の任期は `officer:manage`、等級と役職の定義は `grade:manage` と `position:manage`。人と従業員の登録と取消は `org:manage` と `employee:lifecycle:apply`、等級の割当は `org:manage` と `employee_event:manage`、アカウントとの対応は `org:manage` と `account:manage` の両方が要る。足さないと403になる。

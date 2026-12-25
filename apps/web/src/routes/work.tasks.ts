@@ -1,7 +1,8 @@
 import { taskCreateInputSchema } from "@/api/http/work/task-create-input"
 import { z } from "zod"
 import { CreateSystemWorkItem } from "@open-base/core/work/task/application/create-system-work-item"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import { readWorkRecipient } from "@/api/http/work/read-work-recipient"
+import { requireWorkAccess } from "@/api/http/work/require-work-access"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { workCommandResponseSchema } from "@/api/http/work/work-command-response.schema"
 import { workItemSchema } from "@/api/http/work/work-item.schema"
@@ -20,33 +21,23 @@ const workListResponseSchema = z.strictObject({
 export const POST = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("json", taskCreateInputSchema),
-  async (context) => {
-    context.header("Cache-Control", "no-store")
-    const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
-    const authorization = await systemWorkAuthorizationAdapter.authorize(
-      context.var.bearerReadAuthentication,
-      {
-        permission: "system:work:create",
-        stepUpToken: null,
-      },
-    )
-    if (authorization instanceof Error) {
-      throw new SystemWorkItemHttpError(authorization)
-    }
+  async (c) => {
+    const { authorization, context } = await requireWorkAccess(c, "system:work:create")
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const createSystemWorkItem = new CreateSystemWorkItem(context, {
       systemWorkItemRepository,
-      systemWorkAuthorizationAdapter,
     })
+    const input = c.req.valid("json")
     const saved = await createSystemWorkItem.execute({
       authorization,
-      ...context.req.valid("json"),
+      recipient: await readWorkRecipient(context, input.assigneeAccountId),
+      ...input,
       kind: "create",
     })
     if (saved instanceof Error) {
       throw new SystemWorkItemHttpError(saved)
     }
-    return context.json(
+    return c.json(
       workCommandResponseSchema.parse({
         workItem: saved.workItem,
         replayed: saved.replayed,
@@ -68,21 +59,10 @@ export const GET = systemFactory.createHandlers(
       })
       .strict(),
   ),
-  async (context) => {
-    context.header("Cache-Control", "no-store")
-    const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
-    const authorization = await systemWorkAuthorizationAdapter.authorize(
-      context.var.bearerReadAuthentication,
-      {
-        permission: "system:work:read",
-        stepUpToken: null,
-      },
-    )
-    if (authorization instanceof Error) {
-      throw new SystemWorkItemHttpError(authorization)
-    }
+  async (c) => {
+    const { authorization, context } = await requireWorkAccess(c, "system:work:read")
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
-    const query = context.req.valid("query")
+    const query = c.req.valid("query")
     const workItems = await systemWorkItemRepository.list(authorization, {
       after: query.after ?? null,
       limit: query.limit + 1,
@@ -91,7 +71,7 @@ export const GET = systemFactory.createHandlers(
       throw new SystemWorkItemHttpError(workItems)
     }
     const page = workItems.slice(0, query.limit)
-    return context.json(
+    return c.json(
       workListResponseSchema.parse({
         workItems: page,
         nextCursor: workItems.length > query.limit ? (page.at(-1)?.id ?? null) : null,

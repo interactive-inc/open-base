@@ -47,6 +47,7 @@ async function fixture() {
     .use("*", systemDatabaseMiddleware)
     .use("*", async (c, next) => {
       c.set("now", () => f.clock.now)
+      c.set("auditContext", f.requestAudit)
       await next()
     })
     .onError((error, c) =>

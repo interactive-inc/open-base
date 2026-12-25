@@ -33,7 +33,7 @@ export class AcceptSystemWorkHandover {
     if (
       props.authorization.permission !== "system:work:manage" ||
       props.authorization.actor.kind !== "human" ||
-      props.authorization.authentication.stepUpGrantId === null
+      !props.authorization.isReauthenticated
     ) {
       return new SystemWorkItemError("forbidden")
     }

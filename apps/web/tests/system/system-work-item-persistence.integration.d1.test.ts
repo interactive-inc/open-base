@@ -1,11 +1,20 @@
 import { omitKeys } from "@open-base/core/lib/utils"
 import { createContext } from "@open-base/core/lib/database/create-context"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import { readWorkRecipient } from "@/api/http/work/read-work-recipient"
+import { SystemWorkItemHttpError } from "@/api/http/work/errors"
 import { execSql } from "@tests/system/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createSystemWorkTestFixture } from "@tests/system/create-system-work-test-fixture.test-support"
+import { ApproveSystemWorkResult } from "@open-base/core/work/task/application/approve-system-work-result"
+import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
+import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
+
+/** 入口が返す応答の状態。バッチの確かめが断った理由は、失敗の `cause` から読む。 */
+function httpStatus(result: unknown) {
+  return result instanceof SystemWorkItemError ? new SystemWorkItemHttpError(result).status : null
+}
 
 async function fixture() {
   const f = await createSystemWorkTestFixture()
@@ -24,9 +33,10 @@ async function fixture() {
     dueAt: null,
     previousRevisionId: null,
   }
-  const recipient = await f
-    .adapter("45712a13-6a79-4dff-b2b0-d518052d6101")
-    .recipient("caf47224-b967-45fd-85b2-8d67e7bdd8c9")
+  const recipient = await readWorkRecipient(
+    createContext(f.db),
+    "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
+  )
   if (recipient instanceof Error) {
     throw recipient
   }
@@ -55,7 +65,7 @@ async function fixture() {
     )
     const to =
       kind === "request_handover"
-        ? await f.adapter(account).recipient(String(props.toAccountId))
+        ? await readWorkRecipient(createContext(f.db), String(props.toAccountId))
         : undefined
     if (to instanceof Error) {
       throw to
@@ -154,9 +164,7 @@ test("同じ版への競合、保存途中の失権、監査無視は全変更�
     `CREATE TRIGGER revoke_on_work AFTER INSERT ON task_revisions WHEN NEW.action='submit'
     BEGIN UPDATE system_accounts SET token_version=token_version+1 WHERE id='caf47224-b967-45fd-85b2-8d67e7bdd8c9'; END;`,
   )
-  expect(await submitted.repository.append(submitted.next, first.next)).toMatchObject({
-    kind: "forbidden",
-  })
+  expect(httpStatus(await submitted.repository.append(submitted.next, first.next))).toBe(403)
   expect(
     await f.db
       .prepare(
@@ -276,34 +284,247 @@ test("証拠のclaimと添付linkが成果と同時に保存され、部分成�
 
 test("現在のpermission、credential、step-upを失った主体を拒否する", async () => {
   const f = await fixture()
-  const context = createContext(f.db)
-  const authorizationAdapter = new SystemWorkAuthorizationAdapter(context)
-  const unauthenticated = await authorizationAdapter.authorize(undefined, {
-    permission: "system:work:read",
-    stepUpToken: null,
-  })
-  expect(unauthenticated).toMatchObject({ kind: "forbidden" })
   await execSql(
     f.db,
     "DELETE FROM system_iam_role_permissions WHERE role_id=(SELECT id FROM system_iam_roles WHERE key='role:worker') AND permission_key='system:work:perform'",
   )
   expect(
-    await f
-      .adapter("caf47224-b967-45fd-85b2-8d67e7bdd8c9")
-      .authorize({ permission: "system:work:perform", stepUpToken: null }),
+    await f.access("caf47224-b967-45fd-85b2-8d67e7bdd8c9", "system:work:perform"),
   ).toMatchObject({ kind: "forbidden" })
   expect(
-    await f
-      .adapter("45712a13-6a79-4dff-b2b0-d518052d6101")
-      .authorize({ permission: "system:work:review", stepUpToken: "invalid" }),
-  ).toMatchObject({ kind: "forbidden" })
+    await f.access("45712a13-6a79-4dff-b2b0-d518052d6101", "system:work:review", {
+      stepUpToken: "invalid",
+    }),
+  ).toMatchObject({ status: 403 })
   await f.db
     .prepare(
       "UPDATE system_machine_credentials SET status='revoked',revoked_at=?1,updated_at=?1 WHERE id='087f472e-41a4-42b5-a66f-c625597754b0'",
     )
     .bind(f.clock.now.getTime())
     .run()
-  expect(await f.worker.repository.findCurrent(f.command.id)).toMatchObject({ kind: "forbidden" })
+  expect(httpStatus(await f.worker.repository.findCurrent(f.command.id))).toBe(403)
+})
+
+const owner = "45712a13-6a79-4dff-b2b0-d518052d6101"
+const worker = "caf47224-b967-45fd-85b2-8d67e7bdd8c9"
+const receiver = "86bb9cb9-9f16-4b64-865d-2e7954cf484d"
+const admin = "282b84eb-787d-4655-a88b-c072960fc970"
+
+test.each([
+  [
+    "停止したアカウント",
+    "accept",
+    worker,
+    `UPDATE system_accounts SET status='suspended',token_version=token_version+1,updated_at=101 WHERE id='${worker}'`,
+    403,
+  ],
+  [
+    "無効になったtoken",
+    "accept",
+    worker,
+    `UPDATE system_accounts SET token_version=1,updated_at=101 WHERE id='${worker}'`,
+    403,
+  ],
+  [
+    "取り消した機械の資格",
+    "accept",
+    worker,
+    "UPDATE system_machine_credentials SET status='revoked',revoked_at=updated_at,last_used_at=updated_at",
+    403,
+  ],
+  [
+    "外した権限",
+    "accept",
+    worker,
+    "DELETE FROM system_iam_role_permissions WHERE permission_key='system:work:perform'",
+    403,
+  ],
+  [
+    "外したロール",
+    "cancel",
+    owner,
+    `UPDATE system_role_bindings SET revoked_at=101 WHERE account_id='${owner}'`,
+    403,
+  ],
+  [
+    "取り消した再認証",
+    "cancel",
+    owner,
+    "UPDATE system_step_up_grants SET revoked_at=last_used_at",
+    403,
+  ],
+  [
+    "管理者から外れた人",
+    "request_handover",
+    admin,
+    "DELETE FROM system_iam_role_permissions WHERE permission_key='system:admin'",
+    403,
+  ],
+  [
+    "停止した引き継ぎ先",
+    "request_handover",
+    owner,
+    `UPDATE system_accounts SET status='suspended',token_version=token_version+1,updated_at=101 WHERE id='${receiver}'`,
+    400,
+  ],
+] as const)(
+  "入口が確かめてから保存するまでに変わった資格を、保存のバッチが断る: %s",
+  async (_reason, kind, account, change, status) => {
+    const f = await fixture()
+    const changed = await f.transition(
+      f.entity,
+      kind,
+      account,
+      kind === "request_handover" ? { toAccountId: receiver } : {},
+    )
+    await execSql(f.db, change)
+
+    expect(httpStatus(await changed.repository.append(changed.next, f.entity))).toBe(status)
+    expect(
+      await f.db
+        .prepare(
+          "SELECT (SELECT count(*) FROM task_revisions) AS revisions, (SELECT count(*) FROM system_audit_events) AS audits",
+        )
+        .first<Record<string, unknown>>(),
+    ).toEqual({ revisions: 1, audits: 1 })
+  },
+)
+
+test("依頼を保存する直前に停止した担当者には依頼できない", async () => {
+  const f = await fixture()
+  const entity = await SystemWorkItemEntity.create({
+    auditEventId: crypto.randomUUID(),
+    command: { ...f.command, id: crypto.randomUUID(), commandId: crypto.randomUUID() },
+    actor: f.owner.authorization.actor,
+    authentication: f.owner.authorization.authentication,
+    now: f.clock.now,
+    recipient: f.entity.assignee,
+  })
+  if (entity instanceof Error) {
+    throw entity
+  }
+  await execSql(
+    f.db,
+    `UPDATE system_accounts SET status='suspended',token_version=token_version+1,updated_at=101 WHERE id='${worker}'`,
+  )
+  expect(await f.owner.repository.append(entity, null)).toMatchObject({ kind: "invalid" })
+  expect(await f.db.prepare("SELECT count(*) AS total FROM tasks").first("total")).toBe(1)
+})
+
+test("監査は版が指すIDで残り、変更の前後と操作した資格を持つ", async () => {
+  const f = await fixture()
+  const accepted = await f.transition(f.entity, "accept")
+  expect(await accepted.repository.append(accepted.next, f.entity)).toBeUndefined()
+  const row = await f.db
+    .prepare(
+      `SELECT audit.* FROM system_audit_events audit JOIN task_revisions revision ON revision.audit_event_id=audit.event_id
+      WHERE revision.command_id=?1`,
+    )
+    .bind(accepted.next.commandId)
+    .first<Record<string, string>>()
+  expect(row).toMatchObject({
+    event_id: accepted.next.auditEventId,
+    actor_account_id: worker,
+    action: "system.work.accept",
+    target_type: "system:work-item",
+    target_id: f.command.id,
+    outcome: "succeeded",
+  })
+  expect(JSON.parse(row?.authorization_json ?? "")).toEqual({
+    permission: "system:work:perform",
+    principal_id: accepted.next.actor.principalId,
+    principal_kind: "agent",
+    token_version: 0,
+    credential_id: "087f472e-41a4-42b5-a66f-c625597754b0",
+    step_up_grant_id: null,
+  })
+  expect(JSON.parse(row?.metadata_json ?? "")).toEqual({ request_id: "work-request", revision: 2 })
+  expect(JSON.parse(row?.before_json ?? "")).toMatchObject({ revision: 1, state: "offered" })
+  const after = JSON.parse(row?.after_json ?? "")
+  expect(after).toMatchObject({ revision: 2, state: "active", title: f.command.title })
+  expect(after).not.toHaveProperty("instructions")
+  expect(after).not.toHaveProperty("acceptanceCriteria")
+})
+
+test("再認証を求めず、監査を別の所に残す入口でも、承認の版を保存して読める", async () => {
+  const f = await fixture()
+  const accepted = await f.transition(f.entity, "accept")
+  expect(await accepted.repository.append(accepted.next, f.entity)).toBeUndefined()
+  const submitted = await f.transition(accepted.next, "submit", worker, {
+    result: { summary: "確認用の成果", evidence: [] },
+  })
+  expect(await submitted.repository.append(submitted.next, accepted.next)).toBeUndefined()
+
+  const audited: unknown[] = []
+  const context = withRevisionAccess(createContext(f.db), {
+    guards: [f.db.prepare("SELECT 1")],
+    accountId: owner,
+    requestId: "request",
+    now: f.clock.now,
+    disclose: async () => {},
+    audit: (change) => {
+      audited.push(change.eventId)
+      return []
+    },
+  })
+  const repository = new SystemWorkItemRepository(context)
+  const approve = (isReauthenticated: boolean) =>
+    new ApproveSystemWorkResult(context, { systemWorkItemRepository: repository }).execute({
+      kind: "approve",
+      id: f.command.id,
+      commandId: crypto.randomUUID(),
+      expectedRevision: 3,
+      reason: "確認した",
+      resultId: submitted.next.result?.id ?? "",
+      resultDigest: submitted.next.result?.digest ?? "",
+      authorization: {
+        ...f.owner.authorization,
+        permission: "system:work:review",
+        isReauthenticated,
+      },
+    })
+
+  expect(await approve(false)).toMatchObject({ kind: "forbidden" })
+  const approved = await approve(true)
+  if (approved instanceof Error) {
+    throw approved
+  }
+  expect(approved.workItem.authentication.stepUpGrantId).toBeNull()
+  expect(audited).toEqual([approved.workItem.auditEventId])
+  expect(await f.owner.repository.findCurrent(f.command.id)).toMatchObject({
+    state: "completed",
+    auditEventId: approved.workItem.auditEventId,
+  })
+})
+
+test("全ての本文が上限の長さの依頼と成果も、監査と一緒に保存する", async () => {
+  const f = await fixture()
+  const long = "確".repeat(10_000)
+  const entity = await SystemWorkItemEntity.create({
+    auditEventId: crypto.randomUUID(),
+    command: {
+      ...f.command,
+      id: crypto.randomUUID(),
+      commandId: crypto.randomUUID(),
+      instructions: long,
+      acceptanceCriteria: long,
+    },
+    actor: f.owner.authorization.actor,
+    authentication: f.owner.authorization.authentication,
+    now: f.clock.now,
+    recipient: f.entity.assignee,
+  })
+  if (entity instanceof Error) {
+    throw entity
+  }
+  expect(await f.owner.repository.append(entity, null)).toBeUndefined()
+  const accepted = await f.transition(entity, "accept", worker, { id: entity.id })
+  expect(await accepted.repository.append(accepted.next, entity)).toBeUndefined()
+  const submitted = await f.transition(accepted.next, "submit", worker, {
+    id: entity.id,
+    result: { summary: long, evidence: [] },
+  })
+  expect(await submitted.repository.append(submitted.next, accepted.next)).toBeUndefined()
 })
 
 test("domainを迂回する直接SQLでも不正な遷移、主体の差替え、欠落した状態を拒否する", async () => {
@@ -332,34 +553,19 @@ test("domainを迂回する直接SQLでも不正な遷移、主体の差替え�
     { ...value, recovery: true },
     {
       ...value,
-      authentication: {
-        tokenVersion: 1,
-        credentialId: "087f472e-41a4-42b5-a66f-c625597754b0",
-        stepUpGrantId: null,
-      },
+      authentication: { tokenVersion: 0, credentialId: null, stepUpGrantId: null },
     },
   ]
   for (const corrupted of corruptions) {
     const snapshot = JSON.stringify(corrupted)
-    const transaction = f.db.batch([
-      f.db
-        .prepare(`INSERT INTO system_audit_events (event_id,actor_account_id,action,target_type,target_id,outcome,
-        authorization_json,before_json,after_json,occurred_at)
-        SELECT json_extract(?1,'$.auditEventId'),json_extract(?1,'$.actor.accountId'),'system.work.'||json_extract(?1,'$.action'),
-          'system:work-item',json_extract(?1,'$.id'),'succeeded',
-          json_object('principal_id',json_extract(?1,'$.actor.principalId'),'principal_kind',json_extract(?1,'$.actor.kind'),
-            'token_version',json_extract(?1,'$.authentication.tokenVersion'),'credential_id',json_extract(?1,'$.authentication.credentialId'),
-            'step_up_grant_id',json_extract(?1,'$.authentication.stepUpGrantId'),'recovery',json_extract(?1,'$.recovery')),
-          ?2,?1,?3`)
-        .bind(snapshot, JSON.stringify(f.entity), Date.parse(corrupted.recordedAt)),
-      f.db
-        .prepare(`INSERT INTO task_revisions (work_item_id,revision,command_id,action,state,actor_account_id,actor_principal_id,
+    const transaction = f.db
+      .prepare(`INSERT INTO task_revisions (work_item_id,revision,command_id,action,state,actor_account_id,actor_principal_id,
         accountable_account_id,accountable_principal_id,assignee_account_id,assignee_principal_id,recorded_at,snapshot_json,audit_event_id)
         SELECT json_extract(?1,'$.id'),json_extract(?1,'$.revision'),json_extract(?1,'$.commandId'),json_extract(?1,'$.action'),json_extract(?1,'$.state'),
           json_extract(?1,'$.actor.accountId'),json_extract(?1,'$.actor.principalId'),json_extract(?1,'$.accountable.accountId'),json_extract(?1,'$.accountable.principalId'),
           json_extract(?1,'$.assignee.accountId'),json_extract(?1,'$.assignee.principalId'),?2,?1,json_extract(?1,'$.auditEventId')`)
-        .bind(snapshot, Date.parse(corrupted.recordedAt)),
-    ])
+      .bind(snapshot, Date.parse(corrupted.recordedAt))
+      .run()
     await expect(transaction).rejects.toThrow("work_item_")
   }
   expect(
@@ -385,22 +591,16 @@ test("外部Identityで準備した作業認可は保存直前のIdentity失効�
     (id,account_id,provider,subject,created_at,activated_at,revoked_at)
     VALUES ('efcee2ea-dc22-4eb2-8e42-31e4515c717f','45712a13-6a79-4dff-b2b0-d518052d6101','oidc','external-owner',0,0,NULL)`)
     .run()
-  const adapter = f.adapter(
-    "45712a13-6a79-4dff-b2b0-d518052d6101",
-    "efcee2ea-dc22-4eb2-8e42-31e4515c717f",
-  )
-  const authorization = await adapter.authorize({
-    permission: "system:work:create",
-    stepUpToken: null,
-  })
-  if (authorization instanceof Error) {
-    throw authorization
+  const access = () =>
+    f.access(owner, "system:work:create", {
+      identityBindingId: "efcee2ea-dc22-4eb2-8e42-31e4515c717f",
+    })
+  const granted = await access()
+  if (granted instanceof Error) {
+    throw granted
   }
-  const assertions = authorization.assertions()
-  if (assertions instanceof Error) {
-    throw assertions
-  }
-  await f.db.batch([...assertions])
+  const guards = [...granted.context.var.revisions.access.guards]
+  await f.db.batch(guards)
   await expect(
     f.db
       .prepare(
@@ -414,10 +614,8 @@ test("外部Identityで準備した作業認可は保存直前のIdentity失効�
     )
     .bind(f.clock.now.getTime())
     .run()
-  await expect(f.db.batch([...assertions])).rejects.toThrow()
-  expect(
-    await adapter.authorize({ permission: "system:work:create", stepUpToken: null }),
-  ).toBeInstanceOf(SystemWorkItemError)
+  await expect(f.db.batch(guards)).rejects.toThrow()
+  expect(await access()).toBeInstanceOf(SystemWorkItemError)
 })
 
 test("Sessionから発行したtokenの作業認可は保存直前のfamily失効を拒否する", async () => {
@@ -429,29 +627,19 @@ test("Sessionから発行したtokenの作業認可は保存直前のfamily失�
     .bind("d".repeat(64), f.clock.now.getTime() + 3_600_000)
     .run()
   expect(
-    await f
-      .adapter("45712a13-6a79-4dff-b2b0-d518052d6101", null, "missing-family")
-      .authorize({ permission: "system:work:create", stepUpToken: null }),
+    await f.access(owner, "system:work:create", { sessionFamilyId: "missing-family" }),
   ).toBeInstanceOf(SystemWorkItemError)
-  const adapter = f.adapter("45712a13-6a79-4dff-b2b0-d518052d6101", null, "owner-family")
-  const authorization = await adapter.authorize({
-    permission: "system:work:create",
-    stepUpToken: null,
-  })
-  if (authorization instanceof Error) {
-    throw authorization
+  const access = () => f.access(owner, "system:work:create", { sessionFamilyId: "owner-family" })
+  const granted = await access()
+  if (granted instanceof Error) {
+    throw granted
   }
-  const assertions = authorization.assertions()
-  if (assertions instanceof Error) {
-    throw assertions
-  }
-  await f.db.batch([...assertions])
+  const guards = [...granted.context.var.revisions.access.guards]
+  await f.db.batch(guards)
   await f.db
     .prepare("UPDATE system_sessions SET revoked_at=?1 WHERE family_id='owner-family'")
     .bind(f.clock.now.getTime())
     .run()
-  await expect(f.db.batch([...assertions])).rejects.toThrow()
-  expect(
-    await adapter.authorize({ permission: "system:work:create", stepUpToken: null }),
-  ).toBeInstanceOf(SystemWorkItemError)
+  await expect(f.db.batch(guards)).rejects.toThrow()
+  expect(await access()).toBeInstanceOf(SystemWorkItemError)
 })

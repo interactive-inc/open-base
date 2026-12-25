@@ -4,7 +4,7 @@ import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import { requireWorkAccess } from "@/api/http/work/require-work-access"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
@@ -21,21 +21,10 @@ export const GET = systemFactory.createHandlers(
     "param",
     z.object({ task: z.uuid().lowercase(), attachmentId: z.string().min(1).max(64) }),
   ),
-  async (context) => {
-    context.header("Cache-Control", "no-store")
-    const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
-    const authorization = await systemWorkAuthorizationAdapter.authorize(
-      context.var.bearerReadAuthentication,
-      {
-        permission: "system:work:read",
-        stepUpToken: null,
-      },
-    )
-    if (authorization instanceof Error) {
-      throw new SystemWorkItemHttpError(authorization)
-    }
+  async (c) => {
+    const { authorization, context } = await requireWorkAccess(c, "system:work:read")
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
-    const parameters = context.req.valid("param")
+    const parameters = c.req.valid("param")
     const workItem = await systemWorkItemRepository.findCurrent(authorization, parameters.task)
     if (workItem instanceof Error) {
       throw new SystemWorkItemHttpError(workItem)
@@ -66,15 +55,12 @@ export const GET = systemFactory.createHandlers(
       attachment,
       now: context.var.now(),
     })
-    const initial = authorization.assertions()
-    if (initial instanceof Error) {
-      throw new SystemWorkItemHttpError(initial)
-    }
-    const verified = await evidence.verify([...initial, workGuard, evidenceGuard])
+    const guards = [...context.var.revisions.access.guards, workGuard, evidenceGuard]
+    const verified = await evidence.verify(guards)
     if (verified instanceof Error) {
       throw new SystemWorkItemHttpError(verified)
     }
-    const registry = AttachmentKekRegistryValue.fromEnv(context.env.ATTACHMENT_KEKS)
+    const registry = AttachmentKekRegistryValue.fromEnv(c.env.ATTACHMENT_KEKS)
     if (registry instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", registry))
     }
@@ -83,7 +69,7 @@ export const GET = systemFactory.createHandlers(
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", kek))
     }
     const attachmentObjectAdapter = new AttachmentObjectAdapter(context)
-    const ciphertext = await attachmentObjectAdapter.get(context, attachment.objectKey)
+    const ciphertext = await attachmentObjectAdapter.get(c, attachment.objectKey)
     if (ciphertext instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", ciphertext))
     }
@@ -96,10 +82,6 @@ export const GET = systemFactory.createHandlers(
     })
     if (plaintext instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", plaintext))
-    }
-    const assertions = authorization.assertions()
-    if (assertions instanceof Error) {
-      throw new SystemWorkItemHttpError(assertions)
     }
     const audit = SystemAuditEventValue.create(context.var.uuid(), {
       actorAccountId: authorization.actor.accountId,
@@ -126,11 +108,7 @@ export const GET = systemFactory.createHandlers(
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", audit))
     }
     const systemAuditEventRepository = new SystemAuditWriter(context)
-    const saved = await systemAuditEventRepository.append(
-      audit,
-      [...assertions, workGuard, evidenceGuard],
-      [...assertions, workGuard, evidenceGuard],
-    )
+    const saved = await systemAuditEventRepository.append(audit, guards, guards)
     if (saved instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", saved))
     }

@@ -38,6 +38,7 @@ test("記録を許可した機械の権限ガードを返す", async () => {
   vi.spyOn(AuthorizeSystemRead.prototype, "execute").mockResolvedValue({
     permissionKeys: new Set(["routine:record"]),
     principalId: null,
+    principalKind: null,
     assertions: () => [guard],
   })
   const authorize = new AuthorizeRoutine(context)

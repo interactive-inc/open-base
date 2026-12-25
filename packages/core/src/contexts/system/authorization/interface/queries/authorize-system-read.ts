@@ -7,6 +7,7 @@ import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorizati
 
 const snapshotSchema = z.object({
   principal_id: z.string().nullable(),
+  principal_kind: z.string().nullable(),
   proof: z.string(),
   permissions: z.string(),
 })
@@ -78,6 +79,7 @@ export class AuthorizeSystemRead {
       return {
         permissionKeys: keys,
         principalId: snapshot.principal_id,
+        principalKind: snapshot.principal_kind,
         assertions: (now: Date): ReadonlyArray<D1PreparedStatement> | Error => {
           if (!Number.isSafeInteger(now.getTime()) || now.getTime() < props.at.getTime()) {
             return new Error("read authorization time changed")
@@ -124,7 +126,7 @@ export class AuthorizeSystemRead {
     AND (binding.revoked_at IS NULL OR (SELECT at FROM evaluation) < binding.revoked_at)
   ORDER BY binding.id, permission.permission_key
 )
-SELECT principal.id AS principal_id, json_array(account.updated_at, principal.id, principal.kind, principal.revision,
+SELECT principal.id AS principal_id, principal.kind AS principal_kind, json_array(account.updated_at, principal.id, principal.kind, principal.revision,
   principal.created_at, principal.updated_at, principal.connector_id,
   credential.id, credential.updated_at, credential.last_used_at, credential.expires_at,
   identity.id, identity.provider, identity.subject, identity.created_at, identity.activated_at,

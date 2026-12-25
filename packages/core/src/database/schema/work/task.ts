@@ -9,8 +9,6 @@ import {
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-account"
-import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
-import { systemPrincipals } from "@open-base/core/database/schema/system/identity/system-principal"
 import { systemAttachments } from "@open-base/core/database/schema/system/attachment"
 
 export const tasks = sqliteTable(
@@ -23,9 +21,7 @@ export const tasks = sqliteTable(
     createdByAccountId: text("created_by_account_id")
       .notNull()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
-    createdByPrincipalId: text("created_by_principal_id")
-      .notNull()
-      .references(() => systemPrincipals.id, { onDelete: "restrict" }),
+    createdByPrincipalId: text("created_by_principal_id").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     dueAt: integer("due_at", { mode: "timestamp_ms" }),
     previousRevisionId: text("previous_revision_id").references(
@@ -79,27 +75,18 @@ export const taskRevisions = sqliteTable(
     actorAccountId: text("actor_account_id")
       .notNull()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
-    actorPrincipalId: text("actor_principal_id")
-      .notNull()
-      .references(() => systemPrincipals.id, { onDelete: "restrict" }),
+    actorPrincipalId: text("actor_principal_id").notNull(),
     accountableAccountId: text("accountable_account_id")
       .notNull()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
-    accountablePrincipalId: text("accountable_principal_id")
-      .notNull()
-      .references(() => systemPrincipals.id, { onDelete: "restrict" }),
+    accountablePrincipalId: text("accountable_principal_id").notNull(),
     assigneeAccountId: text("assignee_account_id")
       .notNull()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
-    assigneePrincipalId: text("assignee_principal_id")
-      .notNull()
-      .references(() => systemPrincipals.id, { onDelete: "restrict" }),
+    assigneePrincipalId: text("assignee_principal_id").notNull(),
     recordedAt: integer("recorded_at", { mode: "timestamp_ms" }).notNull(),
     snapshotJson: text("snapshot_json").notNull(),
-    auditEventId: text("audit_event_id")
-      .notNull()
-      .unique()
-      .references(() => systemAuditEvents.eventId, { onDelete: "restrict" }),
+    auditEventId: text("audit_event_id").notNull().unique(),
   },
   (table) => [
     unique().on(table.workItemId, table.revision),

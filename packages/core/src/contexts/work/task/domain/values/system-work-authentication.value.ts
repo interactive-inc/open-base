@@ -10,7 +10,7 @@ const schema = z.object({
 
 type Props = z.output<typeof schema>
 
-/** 作業を変えた要求の本人確認。どの資格で操作し、直前に再認証したかを版に残す。 */
+/** 作業を変えた要求の本人確認。どの資格で操作し、直前のどの再認証を使ったかを版に残す。再認証を求めない入口の版は印を持たない。 */
 export class SystemWorkAuthenticationValue {
   readonly tokenVersion
 
@@ -42,11 +42,6 @@ export class SystemWorkAuthenticationValue {
     }
 
     return this.credentialId !== null && this.stepUpGrantId === null
-  }
-
-  /** 人が直前に再認証したか。責任者の判断と引き継ぎに求める。 */
-  isSteppedUpBy(actor: SystemWorkActorValue): boolean {
-    return actor.isHuman && this.stepUpGrantId !== null
   }
 
   equals(other: SystemWorkAuthenticationValue): boolean {

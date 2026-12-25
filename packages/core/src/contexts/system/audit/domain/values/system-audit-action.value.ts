@@ -47,16 +47,7 @@ const actions = Object.freeze({
   systemRecordSourceFreezeCreated: "system.record.source.freeze.created",
   systemRecordSourceFreezeReleased: "system.record.source.freeze.released",
   systemRecordSourceRetired: "system.record.source.retired",
-  systemWorkAccept: "system.work.accept",
-  systemWorkAcceptHandover: "system.work.accept_handover",
-  systemWorkApprove: "system.work.approve",
-  systemWorkCancel: "system.work.cancel",
-  systemWorkCreate: "system.work.create",
-  systemWorkDeclineHandover: "system.work.decline_handover",
   systemWorkEvidenceRead: "system.work.evidence.read",
-  systemWorkRequestHandover: "system.work.request_handover",
-  systemWorkReturn: "system.work.return",
-  systemWorkSubmit: "system.work.submit",
 } as const)
 
 type Props = Readonly<{ name: keyof typeof actions }>

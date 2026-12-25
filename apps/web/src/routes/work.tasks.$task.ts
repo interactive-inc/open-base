@@ -2,7 +2,7 @@ import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/api/http/system/system-factory"
 import { authenticateSystemAccessToken } from "@/api/http/system/authenticate-system-access-token"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import { requireWorkAccess } from "@/api/http/work/require-work-access"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
@@ -15,23 +15,12 @@ const workItemResponseSchema = z.strictObject({ workItem: workItemSchema })
 export const GET = systemFactory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("param", z.object({ task: z.uuid().lowercase() })),
-  async (context) => {
-    context.header("Cache-Control", "no-store")
-    const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
-    const authorization = await systemWorkAuthorizationAdapter.authorize(
-      context.var.bearerReadAuthentication,
-      {
-        permission: "system:work:read",
-        stepUpToken: null,
-      },
-    )
-    if (authorization instanceof Error) {
-      throw new SystemWorkItemHttpError(authorization)
-    }
+  async (c) => {
+    const { authorization, context } = await requireWorkAccess(c, "system:work:read")
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const workItem = await systemWorkItemRepository.findCurrent(
       authorization,
-      context.req.valid("param").task,
+      c.req.valid("param").task,
     )
     if (workItem instanceof Error) {
       throw new SystemWorkItemHttpError(workItem)
@@ -39,7 +28,7 @@ export const GET = systemFactory.createHandlers(
     if (workItem === null) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
     }
-    return context.json(workItemResponseSchema.parse({ workItem: workItem }), 200)
+    return c.json(workItemResponseSchema.parse({ workItem: workItem }), 200)
   },
 )
 
@@ -53,31 +42,20 @@ export const DELETE = systemFactory.createHandlers(
       expected_revision: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     }),
   ),
-  async (context) => {
-    context.header("Cache-Control", "no-store")
-    const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
-    const authorization = await systemWorkAuthorizationAdapter.authorize(
-      context.var.bearerReadAuthentication,
-      {
-        permission: "system:work:read",
-        stepUpToken: null,
-      },
-    )
-    if (authorization instanceof Error) {
-      throw new SystemWorkItemHttpError(authorization)
-    }
+  async (c) => {
+    const { authorization, context } = await requireWorkAccess(c, "system:work:read")
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const deleteSystemWorkItem = new DeleteSystemWorkItem(context, {
       systemWorkItemRepository,
     })
     const deleted = await deleteSystemWorkItem.execute({
       authorization,
-      id: context.req.valid("param").task,
-      expectedRevision: context.req.valid("query").expected_revision,
+      id: c.req.valid("param").task,
+      expectedRevision: c.req.valid("query").expected_revision,
     })
     if (deleted instanceof Error) {
       throw new SystemWorkItemHttpError(deleted)
     }
-    return context.json(deleted, 200)
+    return c.json(deleted, 200)
   },
 )

@@ -1,8 +1,10 @@
 import { SystemHTTPException } from "@/api/http/system/errors"
-import type { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
+import { AuthorizationRecheckFailureValue } from "@open-base/core/system/authorization/domain/values/authorization-recheck-failure.value"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
+/** 作業の失敗をHTTPの応答にする。読み書きと同じバッチの確かめが、主体の資格か再認証を断った失敗は403にする。 */
 export class SystemWorkItemHttpError extends SystemHTTPException {
-  constructor(error: SystemWorkItemError) {
+  constructor(cause: SystemWorkItemError) {
     const statuses = {
       invalid: 400,
       forbidden: 403,
@@ -12,6 +14,13 @@ export class SystemWorkItemHttpError extends SystemHTTPException {
       approved: 409,
       referenced: 409,
     } as const
+
+    const recheck = new AuthorizationRecheckFailureValue({ cause })
+
+    const error =
+      recheck.rejects("read") || recheck.rejects("human")
+        ? new SystemWorkItemError("forbidden", cause)
+        : cause
 
     super({
       status: statuses[error.kind],

@@ -1,6 +1,6 @@
 import type { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization"
-import type { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import type { SystemWorkActorValue } from "@open-base/core/work/task/domain/values/system-work-actor.value"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { omitKeys } from "@open-base/core/lib/utils"
@@ -8,7 +8,6 @@ import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 type Deps = Readonly<{
   systemWorkItemRepository: SystemWorkItemRepository
-  systemWorkAuthorizationAdapter: SystemWorkAuthorizationAdapter
 }>
 
 type Props = Readonly<{
@@ -23,6 +22,8 @@ type Props = Readonly<{
   assigneeAccountId: string
   dueAt: string | null
   previousRevisionId: string | null
+  /** 入口が読んだ、担当者。読めないか、指定できない相手なら断る理由。再送は、相手が後で変わっていても前の結果を返す。 */
+  recipient: SystemWorkActorValue | SystemWorkItemError
   authorization: SystemWorkAuthorization
 }>
 
@@ -36,7 +37,7 @@ export class CreateSystemWorkItem {
   }
 
   async execute(props: Props) {
-    const command = omitKeys(props, ["authorization"])
+    const command = omitKeys(props, ["authorization", "recipient"])
 
     if (
       props.authorization.permission !== "system:work:create" ||
@@ -88,12 +89,8 @@ export class CreateSystemWorkItem {
       }
     }
 
-    const recipient = await this.deps.systemWorkAuthorizationAdapter.recipient(
-      props.assigneeAccountId,
-    )
-
-    if (recipient instanceof Error) {
-      return recipient
+    if (props.recipient instanceof Error) {
+      return props.recipient
     }
 
     const workItem = await SystemWorkItemEntity.create({
@@ -102,7 +99,7 @@ export class CreateSystemWorkItem {
       actor: props.authorization.actor,
       authentication: props.authorization.authentication,
       now: this.c.var.now(),
-      recipient,
+      recipient: props.recipient,
       recovery: props.authorization.isAdmin,
     })
 

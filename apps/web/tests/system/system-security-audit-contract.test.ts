@@ -64,7 +64,7 @@ describe("System audit action catalog", () => {
     const actions = catalogActions()
 
     expect(actions).toContain(new SystemAuditActionValue({ name: "systemAuditList" }).value)
-    expect(actions.length).toBeGreaterThan(50)
+    expect(actions.length).toBeGreaterThan(40)
     expect(new Set(actions).size).toBe(actions.length)
     for (const action of actions) {
       expect(action).toMatch(/^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/u)

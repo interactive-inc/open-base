@@ -1,15 +1,25 @@
 import { AccountIdValue } from "@open-base/core/system/identity/domain/values/account-id.value"
-import { createContext } from "@open-base/core/lib/database/create-context"
+import { requireSystemStepUp } from "@/api/http/system/require-system-step-up"
+import { systemFactory } from "@/api/http/system/system-factory"
+import { SystemWorkItemHttpError } from "@/api/http/work/errors"
+import { requireWorkAccess } from "@/api/http/work/require-work-access"
+import { systemDatabaseMiddleware } from "@tests/system/system-database-middleware.test-support"
 import { testAccountId, testDerivedId } from "@tests/system/system-test-id.test-support"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { SystemSecretValue } from "@open-base/core/system/identity/domain/values/system-secret.value"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 
 /** 他のcontextと製品migrationを使わず、作業の権限・監査・証拠を検証する。 */
 export async function createSystemWorkTestFixture() {
   const db = await createLocalD1Database()
   const clock = { now: new Date() }
+  /** 作業の入口が受け取る、要求の出どころ。 */
+  const requestAudit = {
+    requestId: "work-request",
+    clientName: "api",
+    clientIp: null,
+    externalRequestId: null,
+  } as const
   const issuedAt = clock.now.getTime() - 1000
   const stepUpToken =
     crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "")
@@ -93,53 +103,81 @@ export async function createSystemWorkTestFixture() {
         testAccountId(account) === testAccountId("worker")
           ? "087f472e-41a4-42b5-a66f-c625597754b0"
           : null,
+      identityBindingId: null,
+      sessionFamilyId: null,
     }
   }
-  function adapter(
+  /** 入口と同じ道で主体を確かめ、読み書きの実行環境と資格か、断った理由を返す。 */
+  async function access(
     account: string,
-    identityBindingId: string | null = null,
-    sessionFamilyId: string | null = null,
+    permission: Parameters<typeof requireWorkAccess>[1],
+    options: Readonly<{
+      stepUpToken?: string
+      identityBindingId?: string
+      sessionFamilyId?: string
+    }> = {},
   ) {
-    const c = createContext(db)
-    const adapter = new SystemWorkAuthorizationAdapter({
-      env: c.env,
-      var: { ...c.var, now: () => clock.now },
-    })
+    const results: Awaited<ReturnType<typeof requireWorkAccess>>[] = []
+    const failures: Error[] = []
     const authentication = {
       ...claims(account),
-      identityBindingId,
-      sessionFamilyId,
+      identityBindingId: options.identityBindingId ?? null,
+      sessionFamilyId: options.sessionFamilyId ?? null,
     }
-    return {
-      authorize: adapter.authorize.bind(adapter, authentication),
-      recipient: adapter.recipient.bind(adapter),
+    const app = systemFactory
+      .createApp()
+      .use(systemDatabaseMiddleware, async (c, next) => {
+        c.set("now", () => clock.now)
+        c.set("userId", authentication.accountId)
+        c.set("bearerReadAuthentication", authentication)
+        c.set("auditContext", requestAudit)
+        await next()
+      })
+      .onError((error, c) => {
+        failures.push(
+          error instanceof SystemWorkItemHttpError && error.cause instanceof Error
+            ? error.cause
+            : error,
+        )
+        return c.body(null)
+      })
+    if (options.stepUpToken !== undefined) {
+      app.use(requireSystemStepUp)
     }
+    app.get("/", async (c) => {
+      results.push(await requireWorkAccess(c, permission))
+      return c.body(null)
+    })
+    await app.request(
+      "/",
+      { headers: { "x-system-step-up": options.stepUpToken ?? "" } },
+      { DB: db },
+    )
+    return results[0] ?? failures[0] ?? new Error("work access was not requested")
   }
   async function authorized(
     account: string,
-    permission = "system:work:read",
+    permission: Parameters<typeof requireWorkAccess>[1] = "system:work:read",
     protectedOperation = false,
   ) {
-    const authorization = await adapter(account).authorize({
-      permission,
-      stepUpToken: protectedOperation ? (stepUpTokens.get(testAccountId(account)) ?? "") : null,
+    const granted = await access(account, permission, {
+      stepUpToken: protectedOperation ? stepUpTokens.get(testAccountId(account)) : undefined,
     })
-    if (authorization instanceof Error) {
-      throw authorization
+    if (granted instanceof Error) {
+      throw granted
     }
-    const repository = new SystemWorkItemRepository(createContext(db))
+    const repository = new SystemWorkItemRepository(granted.context)
     return {
-      authorization,
+      authorization: granted.authorization,
       repository: {
-        append: repository.append.bind(repository, authorization),
-        findCurrent: repository.findCurrent.bind(repository, authorization),
-        findCommand: repository.findCommand.bind(repository, authorization),
-        prepareReadAssertion: repository.prepareReadAssertion.bind(repository, authorization),
-        list: repository.list.bind(repository, authorization),
-        history: repository.history.bind(repository, authorization),
-        delete: repository.delete.bind(repository, authorization),
+        append: repository.append.bind(repository, granted.authorization),
+        findCurrent: repository.findCurrent.bind(repository, granted.authorization),
+        findCommand: repository.findCommand.bind(repository, granted.authorization),
+        list: repository.list.bind(repository, granted.authorization),
+        history: repository.history.bind(repository, granted.authorization),
+        delete: repository.delete.bind(repository, granted.authorization),
       },
     }
   }
-  return { db, clock, claims, adapter, authorized, stepUpTokens }
+  return { db, clock, requestAudit, claims, access, authorized, stepUpTokens }
 }

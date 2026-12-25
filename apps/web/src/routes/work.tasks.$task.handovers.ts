@@ -1,6 +1,7 @@
 import { taskHandoverRequestInputSchema } from "@/api/http/work/task-handover-request-input"
 import { RequestSystemWorkHandover } from "@open-base/core/work/task/application/request-system-work-handover"
-import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/system-work-authorization.adapter"
+import { readWorkRecipient } from "@/api/http/work/read-work-recipient"
+import { requireWorkAccess } from "@/api/http/work/require-work-access"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/system-work-item.repository"
 import { workCommandResponseSchema } from "@/api/http/work/work-command-response.schema"
 import { SystemWorkItemHttpError } from "@/api/http/work/errors"
@@ -17,34 +18,24 @@ export const POST = systemFactory.createHandlers(
   requireSystemStepUp,
   zValidator("header", z.object({ "x-system-step-up": z.string().regex(/^[0-9a-f]{64}$/) })),
   zValidator("json", taskHandoverRequestInputSchema),
-  async (context) => {
-    context.header("Cache-Control", "no-store")
-    const systemWorkAuthorizationAdapter = new SystemWorkAuthorizationAdapter(context)
-    const authorization = await systemWorkAuthorizationAdapter.authorize(
-      context.var.bearerReadAuthentication,
-      {
-        permission: "system:work:manage",
-        stepUpToken: context.req.header("x-system-step-up") ?? "",
-      },
-    )
-    if (authorization instanceof Error) {
-      throw new SystemWorkItemHttpError(authorization)
-    }
+  async (c) => {
+    const { authorization, context } = await requireWorkAccess(c, "system:work:manage")
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const requestSystemWorkHandover = new RequestSystemWorkHandover(context, {
       systemWorkItemRepository,
-      systemWorkAuthorizationAdapter,
     })
+    const input = c.req.valid("json")
     const saved = await requestSystemWorkHandover.execute({
       authorization,
-      ...context.req.valid("json"),
+      recipient: await readWorkRecipient(context, input.toAccountId),
+      ...input,
       kind: "request_handover",
-      id: context.req.valid("param").task,
+      id: c.req.valid("param").task,
     })
     if (saved instanceof Error) {
       throw new SystemWorkItemHttpError(saved)
     }
-    return context.json(
+    return c.json(
       workCommandResponseSchema.parse({
         workItem: saved.workItem,
         replayed: saved.replayed,
