@@ -6,6 +6,7 @@ import { interruptLocalD1 } from "@tests/system/interrupt-local-d1.test-support"
 import { suspend } from "@open-base/core/system/notification/test/notification.test-support"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/kernel/domain/services/resolve-company-business-date.service"
 import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
+import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 import { ReadEffectiveRegulations } from "@open-base/core/governance/regulation/interface/queries/read-effective-regulations"
 
@@ -463,6 +464,21 @@ test("原本はSystemの添付の内容と名前で固定し、版と同じバ�
   expect((await api.save({ ...draft, documents: [original] })).status).toBe(200)
   expect(await attachments.findById(original.attachment_id)).toMatchObject({ status: "linked" })
   expect((await api.establish({ ...draft, documents: [original] }, 1)).status).toBe(200)
+})
+
+test("合計の上限までの原本を、1回で紐付ける", async () => {
+  const { save, today, db, person, fixture } = await setup()
+  const documents = await insertPendingAttachments(db, {
+    count: 20,
+    ownerAccountId: person.accountId,
+    at: fixture.at,
+  })
+  expect((await save(rules(today, { documents }))).status).toBe(200)
+  expect(
+    await db
+      .prepare("SELECT count(*) AS linked FROM system_attachments WHERE status = 'linked'")
+      .first("linked"),
+  ).toBe(20)
 })
 
 test("題名に改行やタブのある協定も、更新の担当者に空白へ替えた題名で知らせる", async () => {

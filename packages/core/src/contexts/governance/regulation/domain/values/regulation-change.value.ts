@@ -45,9 +45,6 @@ type Content = Readonly<{
  * （cancelled）を `change` で区別する。改定は確定した規程に下書きを足し、承認を受けてから確定の版を足す。
  */
 export class RegulationChangeValue {
-  /** 一度に紐付ける原本の上限。添付の確認は一度に10件までを扱う。 */
-  private static readonly MAX_ADDED_DOCUMENTS = 10
-
   private static readonly idSchema = z.uuid().lowercase()
 
   private static readonly dateSchema = z.iso
@@ -183,7 +180,7 @@ export class RegulationChangeValue {
     )
   }
 
-  /** 前の版に無い原本。同じ添付を別の内容で指すときと、一度に足せる数を超えるときは null。 */
+  /** 前の版に無い原本。同じ添付を別の内容で指すときは null。 */
   documentsAddedTo(previous: RegulationChangeValue | null) {
     const kept = new Map(
       (previous?.documents ?? []).map((document) => [document.attachment_id, document]),
@@ -195,9 +192,7 @@ export class RegulationChangeValue {
       return prior !== undefined && JSON.stringify(prior) !== JSON.stringify(document)
     })
 
-    const added = this.documents.filter((document) => !kept.has(document.attachment_id))
-
-    return rewritten || added.length > RegulationChangeValue.MAX_ADDED_DOCUMENTS ? null : added
+    return rewritten ? null : this.documents.filter((document) => !kept.has(document.attachment_id))
   }
 
   private get content() {

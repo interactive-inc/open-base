@@ -10,9 +10,6 @@ type Props = Readonly<{
 
 /** 契約の版。締結した版は変えず、変更、更新、訂正、解約、取消を新しい版として足す。 */
 export class ContractEntity {
-  /** 一度に紐付ける原本の上限。添付の確認は一度に10件までを扱う。 */
-  private static readonly MAX_ADDED_DOCUMENTS = 10
-
   readonly version
   readonly addedDocuments
 
@@ -28,10 +25,7 @@ export class ContractEntity {
       return new ConflictError("contract_revision_conflict")
     }
 
-    if (
-      command.change.type !== "concluded" ||
-      command.documents.length > ContractEntity.MAX_ADDED_DOCUMENTS
-    ) {
+    if (command.change.type !== "concluded") {
       return new ConflictError("invalid_contract_transition")
     }
 
@@ -61,16 +55,14 @@ export class ContractEntity {
     }
 
     const kept = this.version.documents.length
-    const added = command.documents.slice(kept)
 
     if (
       !new ContractTransitionService().allowsTransition(this.version, command) ||
-      JSON.stringify(command.documents.slice(0, kept)) !== JSON.stringify(this.version.documents) ||
-      added.length > ContractEntity.MAX_ADDED_DOCUMENTS
+      JSON.stringify(command.documents.slice(0, kept)) !== JSON.stringify(this.version.documents)
     ) {
       return new ConflictError("invalid_contract_transition")
     }
 
-    return new ContractEntity({ version: command, addedDocuments: added })
+    return new ContractEntity({ version: command, addedDocuments: command.documents.slice(kept) })
   }
 }

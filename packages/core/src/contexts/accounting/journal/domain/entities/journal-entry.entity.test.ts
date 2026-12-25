@@ -216,14 +216,14 @@ describe("下書きと計上", () => {
       constructor: ConflictError,
       code: "journal_entry_revision_conflict",
     })
-    const evidence = (index: number) => ({
+    const receipt = {
       attachment_id: crypto.randomUUID(),
-      sha256: String(index % 10).repeat(64),
-      file_name: `receipt-${index}.pdf`,
+      sha256: "1".repeat(64),
+      file_name: "receipt.pdf",
       content_type: "application/pdf",
       byte_size: 100,
-    })
-    const one = revise({ evidence: [evidence(1)] })
+    }
+    const one = revise({ evidence: [receipt] })
     if (one instanceof ApplicationError) {
       throw one
     }
@@ -240,11 +240,6 @@ describe("下書きと計上", () => {
       {},
     )
     expect(dropped).toMatchObject({
-      constructor: ConflictError,
-      code: "invalid_journal_entry_transition",
-    })
-    const many = revise({ evidence: Array.from({ length: 11 }, (_, index) => evidence(index)) })
-    expect(many).toMatchObject({
       constructor: ConflictError,
       code: "invalid_journal_entry_transition",
     })

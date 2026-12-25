@@ -82,7 +82,7 @@ export class ReadUnlinkedAttachment {
           this.c.env.DB,
           abortUnless({
             database: this.c.var.database,
-            condition: repository.currentCondition(attachment),
+            condition: repository.currentCondition([attachment]),
             reason: "attachment_changed",
           }),
         ),

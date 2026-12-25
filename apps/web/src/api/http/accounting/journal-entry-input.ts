@@ -81,7 +81,7 @@ export const journalEntryInputSchema = z
     corrects: z
       .strictObject({ entry_id: z.uuid().lowercase(), kind: z.enum(["reversal", "replacement"]) })
       .nullable(),
-    evidence: z.array(evidence).max(50),
+    evidence: z.array(evidence),
     status: z.enum(["draft", "posted", "discarded"]),
     change,
     reason: z.string().trim().min(1).max(1000),

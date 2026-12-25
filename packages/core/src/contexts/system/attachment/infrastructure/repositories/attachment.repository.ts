@@ -12,6 +12,18 @@ import { and, eq, getTableColumns, inArray, isNull, lt, sql, type SQL } from "dr
 /** 読んだ添付が変わっていないかを確かめる列。掃除を後へ回す印は、添付の中身ではないので含めない。 */
 const columns = Object.entries(omitKeys(getTableColumns(systemAttachments), ["purgeFailedAt"]))
 
+/** 紐付けと閲覧の直前に確かめる列。誰が、どの状態の、どの内容を、どの鍵で開くか。残りの列は、この列と一緒にしか変わらない。 */
+const watched = [
+  "ownerAccountId",
+  "status",
+  "scanState",
+  "plaintextSha256",
+  "fileName",
+  "contentType",
+  "byteSize",
+  "wrappedDek",
+] as const
+
 /** 添付の行の読み書き。本体の所在と復号鍵を持つ唯一の場所。 */
 export class AttachmentRepository {
   constructor(private readonly c: Context) {
@@ -26,6 +38,28 @@ export class AttachmentRepository {
         .where(eq(systemAttachments.id, id))
 
       return rows[0] === undefined ? null : new AttachmentEntity(rows[0])
+    } catch (cause) {
+      return new SystemAttachmentError(
+        "unexpected",
+        "attachment_read_failed",
+        "添付の取得に失敗しました",
+        { cause },
+      )
+    }
+  }
+
+  /** 識別子の順に返す。行の無い識別子は抜ける。 */
+  async findByIds(
+    ids: ReadonlyArray<string>,
+  ): Promise<ReadonlyArray<AttachmentEntity> | SystemAttachmentError> {
+    try {
+      const rows = await this.c.var.database
+        .select()
+        .from(systemAttachments)
+        .where(this.isOneOf(ids))
+        .orderBy(systemAttachments.id)
+
+      return rows.map((row) => new AttachmentEntity(row))
     } catch (cause) {
       return new SystemAttachmentError(
         "unexpected",
@@ -77,9 +111,35 @@ export class AttachmentRepository {
     }
   }
 
-  /** 行が読んだ時のままかを確かめる条件。並べるバッチに合わせて、止める文にして使う。 */
-  currentCondition(attachment: AttachmentEntity): SQL {
-    return sql`EXISTS (SELECT 1 FROM ${systemAttachments} WHERE ${this.unchanged(attachment)})`
+  /**
+   * どの添付も読んだ時のままかを確かめる条件。並べるバッチに合わせて、止める文にして使う。件数によらず一つの文にする。
+   */
+  currentCondition(attachments: ReadonlyArray<AttachmentEntity>): SQL {
+    const expected = JSON.stringify(
+      attachments.map((attachment) => [
+        attachment.id,
+        ...watched.map((column) => attachment[column]),
+      ]),
+    )
+
+    const changed = watched.map((column, index) => {
+      return sql`${systemAttachments[column]} IS NOT json_extract(expected.value, ${`$[${index + 1}]`})`
+    })
+
+    return sql`NOT EXISTS (SELECT 1 FROM json_each(${expected}) expected
+      LEFT JOIN ${systemAttachments} ON ${systemAttachments.id} = json_extract(expected.value, '$[0]')
+      WHERE ${sql.join(changed, sql` OR `)})`
+  }
+
+  /** 添付を業務の記録に紐付ける文。読んだ時のままかは、同じバッチで先に並べる `currentCondition` が確かめる。 */
+  prepareLink(ids: ReadonlyArray<string>, at: Date): D1PreparedStatement {
+    return toD1Statement(
+      this.c.env.DB,
+      this.c.var.database
+        .update(systemAttachments)
+        .set({ status: "linked", linkedAt: at })
+        .where(this.isOneOf(ids)),
+    )
   }
 
   /** 読んだ時のままの行だけを書き換える文。変わっていれば、並べたバッチごと止める。 */
@@ -197,6 +257,10 @@ export class AttachmentRepository {
         { cause },
       )
     }
+  }
+
+  private isOneOf(ids: ReadonlyArray<string>): SQL {
+    return sql`${systemAttachments.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`
   }
 
   private unchanged(attachment: AttachmentEntity): SQL {

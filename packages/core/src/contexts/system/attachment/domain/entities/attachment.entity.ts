@@ -113,10 +113,6 @@ export class AttachmentEntity {
     return new AttachmentEntity({ ...this, status: "pending" })
   }
 
-  link(at: Date): AttachmentEntity {
-    return new AttachmentEntity({ ...this, status: "linked", linkedAt: at })
-  }
-
   /** 鍵を捨てる。本体が残っていても、もう復号できない。 */
   erase(at: Date): AttachmentEntity {
     return new AttachmentEntity({

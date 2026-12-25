@@ -42,7 +42,7 @@ test("予約は本体の置き場所を識別子から決め、名前の前後�
 })
 
 test("消去は鍵だけを捨て、ほかの項目を残す", () => {
-  const linked = reserve().completeUpload().link(at)
+  const linked = new AttachmentEntity({ ...reserve(), status: "linked", linkedAt: at })
   expect(linked.erase(later)).toEqual({
     ...linked,
     status: "erased",

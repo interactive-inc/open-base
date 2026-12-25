@@ -50,9 +50,6 @@ type Props = Readonly<{
  * 新しい仕訳（`replacement`）で行う。
  */
 export class EntryChangeValue {
-  /** 一度に紐付ける証憑の上限。添付の確認は一度に10件までを扱う。 */
-  private static readonly MAX_ADDED_EVIDENCE = 10
-
   private static readonly date = z.iso
     .date()
     .refine((value) => value >= "1900-01-01", "date out of range")
@@ -148,7 +145,7 @@ export class EntryChangeValue {
       corrects: z
         .strictObject({ entry_id: z.uuid(), kind: z.enum(["reversal", "replacement"]) })
         .nullable(),
-      evidence: z.array(EntryChangeValue.evidence).max(50),
+      evidence: z.array(EntryChangeValue.evidence),
       status: z.enum(["draft", "posted", "discarded"]),
       change: EntryChangeValue.change,
       reason: z.string().trim().min(1).max(1000),
@@ -288,17 +285,13 @@ export class EntryChangeValue {
     return sameJson(this.content, other.content)
   }
 
-  /** 前の版に足した証憑。前の版の証憑を外したか、一度に確かめられる数を超えれば null。 */
+  /** 前の版に足した証憑。前の版の証憑を外したら null。 */
   evidenceAddedTo(previous: EntryChangeValue | null) {
     const kept = previous?.evidence ?? []
 
-    if (!sameJson(this.evidence.slice(0, kept.length), kept)) {
-      return null
-    }
-
-    const added = this.evidence.slice(kept.length)
-
-    return added.length <= EntryChangeValue.MAX_ADDED_EVIDENCE ? added : null
+    return sameJson(this.evidence.slice(0, kept.length), kept)
+      ? this.evidence.slice(kept.length)
+      : null
   }
 
   private get content() {

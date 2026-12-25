@@ -4,6 +4,7 @@ import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-a
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
+import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { seedSystemStepUpGrant } from "@tests/system/seed-system-step-up-grant.test-support"
 import { JournalDrafts } from "@open-base/core/accounting/journal/interface/operations/journal-drafts"
 
@@ -254,6 +255,29 @@ test("預けていない添付を証憑にした下書きは理由を返して�
   expect(refused.status).toBe(409)
   expect(await refused.text()).toContain("journal_evidence_invalid")
   expect(await read<{ data: Json[] }>("entries", `?id=${draft.id}`)).toMatchObject({ data: [] })
+})
+
+test("50件を超える証憑を1回で結び、次の版にさらに足せる", async () => {
+  const { send, register, db, person, fixture } = await setup()
+  await register()
+  const owned = { count: 60, ownerAccountId: person.accountId, at: fixture.at }
+  const receipts = await insertPendingAttachments(db, owned)
+  const more = await insertPendingAttachments(db, owned)
+  const draft = sale(1000, { evidence: receipts })
+  expect((await send("entries", draft)).status).toBe(200)
+  const revised = {
+    ...draft,
+    expected_revision: 1,
+    evidence: [...receipts, ...more],
+    change: { type: "revised" },
+    reason: "Add receipts",
+  }
+  expect((await send("entries", revised)).status).toBe(200)
+  expect(
+    await db
+      .prepare("SELECT count(*) AS linked FROM system_attachments WHERE status = 'linked'")
+      .first("linked"),
+  ).toBe(120)
 })
 
 test("計上は本人以外の承認を受けた下書きの版だけで、同時の計上は一つだけ通り、計上した版は変えない", async () => {

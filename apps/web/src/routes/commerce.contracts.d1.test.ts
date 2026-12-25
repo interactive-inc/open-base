@@ -2,6 +2,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { insertPendingAttachment } from "@tests/system/insert-pending-attachment.test-support"
+import { insertPendingAttachments } from "@tests/system/insert-pending-attachments.test-support"
 import { AttachmentRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachment.repository"
 
 async function setup() {
@@ -134,6 +135,33 @@ test("原本は本人が預けた未使用の添付だけを内容を固定し�
     .bind(contract.id)
     .first<number>("n")
   expect(saved).toBe(2)
+})
+
+test("原本を1回に30件ずつ結べ、再送しても一度だけ結ぶ", async () => {
+  const { subjectOf, call, grant, person, db, fixture } = await setup()
+  await grant("counterparty:read").run()
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
+  const owned = { count: 30, ownerAccountId: person.accountId, at: fixture.at }
+  const originals = await insertPendingAttachments(db, owned)
+  const annexes = await insertPendingAttachments(db, owned)
+  expect((await call(path, { ...contract, documents: originals })).status).toBe(200)
+  const amended = {
+    ...contract,
+    expected_revision: 1,
+    pricing: { ...contract.pricing, amount_minor: 60000 },
+    documents: [...originals, ...annexes],
+    change: { type: "amended", agreed_on: "2026-08-01", effective_on: "2026-09-01" },
+    reason: "Annexes",
+  }
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    expect(await (await call(path, amended, key)).json()).toEqual({ id: contract.id, revision: 2 })
+  }
+  expect(
+    await db
+      .prepare("SELECT count(*) AS linked FROM system_attachments WHERE status = 'linked'")
+      .first("linked"),
+  ).toBe(60)
 })
 
 test("変更、更新、解約を版として足し、期限の近い契約と履歴を返す", async () => {
