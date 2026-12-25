@@ -16,6 +16,8 @@ type ListedAction = PersonnelActionRecord & {
   corrected: boolean
 }
 
+type CorrectedAction = Pick<PersonnelActionRecord, "id" | "employeeId" | "kind">
+
 type PersonnelActionRow = {
   id: string
   employee_id: EmployeeId
@@ -87,11 +89,36 @@ export class PersonnelActionAdapter {
   async findByOperationId(
     operationId: string,
   ): Promise<PersonnelActionRecord | null | CompanyOperationError> {
-    return this.findWhere("operation_id", operationId)
+    try {
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT ${selectedActionColumns} FROM company_personnel_actions WHERE operation_id = ${operationId}`,
+      ).first<PersonnelActionRow>()
+
+      return row === null ? null : toAction(row)
+    } catch (cause) {
+      return repositoryError(cause)
+    }
   }
 
-  async findById(id: string): Promise<PersonnelActionRecord | null | CompanyOperationError> {
-    return this.findWhere("id", id)
+  /** `id` の発令と、それが訂正した発令。訂正の訂正では、最初の発令までさかのぼる。 */
+  async listCorrected(id: string): Promise<ReadonlyArray<CorrectedAction> | CompanyOperationError> {
+    try {
+      const actions = await toD1Statement(
+        this.c.env.DB,
+        sql`WITH RECURSIVE corrected (id, employeeId, kind, corrects_action_id) AS (
+            SELECT id, employee_id, kind, corrects_action_id FROM company_personnel_actions WHERE id = ${id}
+            UNION
+            SELECT action.id, action.employee_id, action.kind, action.corrects_action_id
+            FROM corrected JOIN company_personnel_actions AS action ON action.id = corrected.corrects_action_id
+          )
+          SELECT id, employeeId, kind FROM corrected`,
+      ).all<CorrectedAction>()
+
+      return actions.results
+    } catch (cause) {
+      return repositoryError(cause)
+    }
   }
 
   async maxRowIdForEmployee(props: {
@@ -160,22 +187,6 @@ export class PersonnelActionAdapter {
       }
 
       return result
-    } catch (cause) {
-      return repositoryError(cause)
-    }
-  }
-
-  private async findWhere(
-    column: "id" | "operation_id",
-    value: string,
-  ): Promise<PersonnelActionRecord | null | CompanyOperationError> {
-    try {
-      const row = await toD1Statement(
-        this.c.env.DB,
-        sql`SELECT ${selectedActionColumns} FROM company_personnel_actions WHERE ${sql.identifier(column)} = ${value}`,
-      ).first<PersonnelActionRow>()
-
-      return row === null ? null : toAction(row)
     } catch (cause) {
       return repositoryError(cause)
     }

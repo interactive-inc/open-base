@@ -347,12 +347,12 @@ export class EmployeeHistoryEntity {
     return this.records.some((record) => record.isChangedBy(actionId))
   }
 
-  /** 発令の前の履歴に戻す。 */
-  undo(actionId: string): EmployeeHistoryEntity | CompanyConflictError {
+  /** `actionIds` の発令の前の履歴に戻す。 */
+  undo(actionIds: ReadonlyArray<string>): EmployeeHistoryEntity | CompanyConflictError {
     const records: LedgerRecordValue[] = []
 
     for (const record of this.records) {
-      const undone = record.undo(actionId)
+      const undone = record.undo(actionIds)
 
       if (undone instanceof CompanyConflictError) {
         return undone

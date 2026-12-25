@@ -21,12 +21,15 @@ type ActionOf<Kind extends Action["kind"]> = Extract<Action, { kind: Kind }>
 type Props = Readonly<{
   actionId: string
   input: PersonnelActionInputValue
+  /** 訂正する発令。訂正の訂正では、最初の発令までの全て。訂正でなければ空。 */
+  correctedActionIds: ReadonlyArray<string>
   history: EmployeeHistoryEntity
   references: PersonnelReferencesValue
 }>
 
 /** 一つの発令を当てるときの、当てる前の履歴と参照先。 */
-type Step<Input extends Action> = Omit<Props, "input"> & Readonly<{ action: Input }>
+type Step<Input extends Action> = Omit<Props, "input" | "correctedActionIds"> &
+  Readonly<{ action: Input }>
 
 type Applied = Readonly<{
   history: EmployeeHistoryEntity
@@ -43,8 +46,7 @@ export class ProjectPersonnelActionService {
   project(props: Props): PersonnelActionProjection | CompanyOperationError {
     const correction = props.input.action.kind === "corrected" ? props.input.action : null
 
-    const restored =
-      correction === null ? props.history : props.history.undo(correction.correctsActionId)
+    const restored = props.history.undo(props.correctedActionIds)
 
     if (restored instanceof CompanyOperationError) {
       return restored

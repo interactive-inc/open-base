@@ -123,13 +123,13 @@ export class PersonnelActionCompletionAdapter {
       return new CompanyValidationError("対象従業員が一致しません", "personnel_action_invalid")
     }
 
-    const uncorrectable =
+    const correctedActionIds =
       props.input.kind === "corrected"
-        ? await this.uncorrectable(props.input.correctsActionId, ledger.history)
-        : null
+        ? await this.corrected(props.input.correctsActionId, ledger.history)
+        : []
 
-    if (uncorrectable !== null) {
-      return uncorrectable
+    if (correctedActionIds instanceof CompanyOperationError) {
+      return correctedActionIds
     }
 
     const actionId = this.c.var.uuid()
@@ -137,6 +137,7 @@ export class PersonnelActionCompletionAdapter {
     const projection = new ProjectPersonnelActionService().project({
       actionId,
       input,
+      correctedActionIds,
       history: ledger.history,
       references,
     })
@@ -207,22 +208,27 @@ export class PersonnelActionCompletionAdapter {
         }
   }
 
-  /** 訂正できない理由。台帳に版を残していない発令は、戻す期間が分からない。雇用の無い初期状態だけは戻す期間が無い。 */
-  private async uncorrectable(
+  /**
+   * 訂正のために、台帳の版を外す発令。訂正の訂正では、前の訂正だけを外すと誤っていた最初の発令が戻るので、最初までの全て。
+   * どれも台帳に版を残していなければ、戻す期間が分からない。雇用の無い初期状態だけは戻す期間が無い。
+   */
+  private async corrected(
     actionId: string,
     history: EmployeeHistoryEntity,
-  ): Promise<CompanyOperationError | null> {
+  ): Promise<ReadonlyArray<string> | CompanyOperationError> {
     const actions = new PersonnelActionAdapter(this.c)
-    const original = await actions.findById(actionId)
+    const originals = await actions.listCorrected(actionId)
 
-    if (original instanceof CompanyOperationError) {
-      return original
+    if (originals instanceof CompanyOperationError) {
+      return originals
     }
 
     if (
-      original === null ||
-      original.employeeId !== history.employeeId ||
-      (original.kind !== "initial_state" && !history.isChangedBy(actionId))
+      !originals.some(
+        (action) =>
+          action.employeeId === history.employeeId &&
+          (action.kind === "initial_state" || history.isChangedBy(action.id)),
+      )
     ) {
       return new CompanyConflictError(
         "訂正対象の人事発令が見つかりません",
@@ -241,7 +247,7 @@ export class PersonnelActionCompletionAdapter {
           "この発令は既に訂正されています",
           "personnel_action_already_corrected",
         )
-      : null
+      : originals.map((action) => action.id)
   }
 
   private newEmployeeResources(

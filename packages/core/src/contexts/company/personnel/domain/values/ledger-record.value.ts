@@ -145,16 +145,19 @@ export class LedgerRecordValue {
     return matched?.[1] ?? matched?.[2]
   }
 
-  /** 発令が書いた版を外し、その前の期間に戻す。後から別の変更を受けた記録は戻せない。 */
-  undo(actionId: string): LedgerRecordValue | CompanyConflictError {
-    const written = this.versions.map((version) => LedgerRecordValue.actionOf(version) === actionId)
+  /** 発令が書いた版を外し、最も早い版の前の期間に戻す。後から別の変更を受けた記録は戻せない。 */
+  undo(actionIds: ReadonlyArray<string>): LedgerRecordValue | CompanyConflictError {
+    const written = this.versions.map((version) =>
+      actionIds.some((actionId) => actionId === LedgerRecordValue.actionOf(version)),
+    )
+
     const first = written.indexOf(true)
 
     if (first === -1) {
       return this
     }
 
-    if (written.lastIndexOf(true) !== written.length - 1) {
+    if (written.includes(false, first)) {
       return new CompanyConflictError(
         "訂正対象の期間は後続の変更で更新されています",
         "personnel_action_stale",

@@ -641,6 +641,72 @@ test("上長の交代は、開始日を後ろへ直した上長関係の、直�
   ).toEqual([second.employeeId])
 })
 
+test("訂正をもう一度訂正すると、誤っていた最初の発令を戻さずに、直した内容だけを当てる", async () => {
+  const f = await createCompanyAssignmentResourceTestContext()
+  await f.initializeAssignment()
+  const manager = f.people[1]
+
+  if (manager === undefined) {
+    throw new Error("manager fixture is missing")
+  }
+
+  await f.assignEmployeeCode(manager.employeeId, "MANAGER-001")
+
+  type Correction = Extract<PersonnelActionInputValue["action"], { kind: "corrected" }>
+
+  /** 最初の内容を発令し、残りの内容で一つ前の発令を順に訂正する。 */
+  const correctInTurn = async (contents: ReadonlyArray<Correction["replacementAction"]>) => {
+    let correctsActionId: string | null = null
+
+    for (const content of contents) {
+      const applied = await f.personnel(
+        correctsActionId === null
+          ? content
+          : {
+              kind: "corrected",
+              correctsActionId,
+              eventOn: CalendarDateValue.restore("2030-06-01"),
+              reason: "Confirm the original document",
+              replacementAction: content,
+            },
+        crypto.randomUUID(),
+      )
+
+      if (applied instanceof Error) {
+        throw applied
+      }
+
+      correctsActionId = applied.action.id
+    }
+  }
+
+  const changed = (eventOn: string) => ({
+    kind: "manager_changed" as const,
+    employeeCode: "EMPLOYEE-001",
+    eventOn: CalendarDateValue.restore(eventOn),
+    departmentCode: "TEAM",
+    assignmentType: "primary" as const,
+    managerEmployeeCode: "MANAGER-001",
+  })
+
+  const retired = (retirementOn: string) => ({
+    kind: "retired" as const,
+    employeeCode: "EMPLOYEE-001",
+    retirementOn: CalendarDateValue.restore(retirementOn),
+  })
+
+  await correctInTurn([changed("2030-03-01"), changed("2030-05-01"), changed("2030-04-01")])
+
+  expect(await f.publicReporting("2030-03-15")).toEqual([])
+  expect(await f.publicReporting("2030-04-01")).toHaveLength(1)
+
+  // 同じ内容の訂正は台帳に版を残さない。その訂正も、退職日を後ろへ直す訂正もできる。
+  await correctInTurn([retired("2030-06-30"), retired("2030-06-30"), retired("2030-08-31")])
+
+  expect(await f.publicReporting("2030-08-31")).toHaveLength(1)
+  expect(await f.publicReporting("2030-09-01")).toEqual([])
+})
+
 test("人事発令の責務の開始日を後ろへ直すと、直す前の期間を外す", async () => {
   const f = await createCompanyAssignmentResourceTestContext()
   await f.initializeAssignment()

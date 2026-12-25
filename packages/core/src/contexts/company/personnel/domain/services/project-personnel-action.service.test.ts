@@ -27,6 +27,7 @@ function project(initialStatus: "active" | "retired", employmentType: "PART_TIME
   return new ProjectPersonnelActionService().project({
     actionId: "0190005b-0000-7000-8000-000000000001",
     input,
+    correctedActionIds: [],
     history: new EmployeeHistoryEntity({ employeeId, records: [] }),
     references: new PersonnelReferencesValue({
       units: [],
