@@ -17,7 +17,7 @@ const LOOKBACK_DAYS = 7
 const WHISTLEBLOWING_INTAKE_NOTICE = {
   kind: "whistleblowing:intake_received",
   title: "新しい受付があります",
-  body: "担当する窓口に、新しい通報か通報者からの情報の追加があります。base whistleblowing reports で確かめてください。",
+  body: "担当する窓口に、新しい通報か通報者からの情報の追加があります。通報の一覧で確かめてください。",
 } as const
 
 function addDays(date: string, days: number) {
