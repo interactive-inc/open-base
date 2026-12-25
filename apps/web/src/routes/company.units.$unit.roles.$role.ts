@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator"
 import { withRevisionAccess } from "@open-base/core/lib/database/with-revision-access"
 import { BindGroupRole } from "@open-base/core/system/authorization/application/bind-group-role"
 import { RevokeGroupRole } from "@open-base/core/system/authorization/application/revoke-group-role"
+import { IamRoleIdValue } from "@open-base/core/system/authorization/domain/values/iam-role-id.value"
 import { GroupRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/group-role-binding.repository"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/system-role-catalog.repository"
 import { z } from "zod"
@@ -16,7 +17,7 @@ import { toHttpException } from "@/lib/to-http-exception"
 
 const paramSchema = z.object({
   unit: z.string().min(1).max(128),
-  role: z.string().min(1).max(255),
+  role: z.custom<IamRoleIdValue["value"]>((value) => IamRoleIdValue.isValid(value)),
 })
 
 // @authorization permission iam:write - 部署かチームにロールを付ける。自分の持たない権限を含むロールと、ロールを割り当てられるロールは断る

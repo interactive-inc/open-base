@@ -254,10 +254,7 @@ test("配る力のあるロール、対象を限ったロール、無いロー�
     status: 404,
     body: { code: "role_not_found" },
   })
-  expect(await f.put(team, "missing")).toMatchObject({
-    status: 404,
-    body: { code: "role_not_found" },
-  })
+  expect((await f.put(team, "missing")).status).toBe(400)
   expect(await f.put("missing", reader)).toMatchObject({
     status: 404,
     body: { code: "unit_not_found" },
@@ -387,7 +384,8 @@ test("付けるのと強くするのが同時に届いても、強いロール�
 
   for (const attempt of [1, 2, 3, 4]) {
     const contested = await f.role(["report:read"])
-    const bind = () => new BindGroupRole(system, deps).execute({ groupId: team, roleId: contested })
+    const roleId = new IamRoleIdValue({ value: contested }).value
+    const bind = () => new BindGroupRole(system, deps).execute({ groupId: team, roleId })
     const strengthen = () => revise(f, contested, ["iam:write", "report:read"])
     await Promise.all(attempt % 2 === 0 ? [bind(), strengthen()] : [strengthen(), bind()])
   }

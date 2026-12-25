@@ -12,7 +12,6 @@ type Props = Readonly<{
 }>
 
 type Binding = Readonly<{
-  id: string
   groupId: string
   roleId: string
   roleKey: string
@@ -30,7 +29,6 @@ export class ReadGroupRoleBindings {
     try {
       return await this.c.var.database
         .select({
-          id: systemGroupRoleBindings.id,
           groupId: systemGroupRoleBindings.groupId,
           roleId: systemGroupRoleBindings.roleId,
           roleKey: systemIamRoles.key,

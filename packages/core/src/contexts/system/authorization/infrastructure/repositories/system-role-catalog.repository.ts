@@ -3,6 +3,7 @@ import type { AccountIdValue } from "@open-base/core/system/identity/domain/valu
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { abortUnless } from "@open-base/core/lib/database/abort-unless"
 import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { accountChanges } from "@open-base/core/database/statements/system/identity"
 import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/system-actor-role-guard.adapter"
@@ -297,10 +298,12 @@ export class SystemRoleCatalogRepository {
   private prepareNoGroupGuard(roleId: IamRoleIdValue["value"]): D1PreparedStatement {
     return toD1Statement(
       this.c.env.DB,
-      sql`SELECT CASE WHEN NOT EXISTS (
-         SELECT 1 FROM system_group_role_bindings
-         WHERE role_id = ${roleId} AND revoked_at IS NULL
-       ) THEN 1 ELSE json_extract('{}', 'role_grants_roles') END AS ok`,
+      abortUnless({
+        database: this.c.var.database,
+        condition: sql`NOT EXISTS (SELECT 1 FROM system_group_role_bindings
+          WHERE role_id = ${roleId} AND revoked_at IS NULL)`,
+        reason: "role_grants_roles",
+      }),
     )
   }
 
