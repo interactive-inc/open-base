@@ -104,7 +104,7 @@ export class AffiliationChangeValue {
     return sameJson(this, other)
   }
 
-  /** 部署の名前を省いた版に、前の版の名前を引き継ぐ。 */
+  /** 部署の名前を省いた版に、前の版の名前を引き継ぐ。部署を指す版は名前を持てないので引き継がない。 */
   carriedFrom(previous: AffiliationChangeValue) {
     return new AffiliationChangeValue({
       id: this.id,
@@ -113,7 +113,9 @@ export class AffiliationChangeValue {
       organization_id: this.organization_id,
       department_id: this.department_id,
       department_name:
-        this.department_name === undefined ? previous.department_name : this.department_name,
+        this.department_name === undefined && this.department_id === null
+          ? previous.department_name
+          : this.department_name,
       title: this.title,
       starts_on: this.starts_on,
       ends_on: this.ends_on,

@@ -167,6 +167,12 @@ test("部署の名前を省いた版は前の版の名前を引き継ぎ、null 
       new AffiliationChangeValue({ ...unaware, title: "Director", department_name: "Other" }),
     ),
   ).toBe(false)
+  // 同じ冪等キーで別の部署を指す依頼は、引き継がずに違う依頼と見分ける。
+  expect(
+    titled.isRecordOf(
+      new AffiliationChangeValue({ ...unaware, title: "Director", department_id: departmentId }),
+    ),
+  ).toBe(false)
   const cleared = changeAffiliation(titled.version, {
     ...unaware,
     expected_revision: 2,
