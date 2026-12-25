@@ -12,6 +12,8 @@ export async function employedApiFixture(
   personIndex = 1,
   directory: Pick<
     Bindings,
+    | "ATTACHMENTS"
+    | "ATTACHMENT_KEKS"
     | "PROJECT_REFERENCE_DIRECTORY"
     | "PROJECT_CUSTOMER_CONNECTOR"
     | "PROJECT_OFFERING_CONNECTOR"

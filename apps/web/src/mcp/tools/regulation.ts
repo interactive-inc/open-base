@@ -20,7 +20,7 @@ const path = (id: string, resource: string) => `/governance/regulations/${segmen
 export function registerRegulationTools(server: McpServer) {
   server.tool(
     "regulation_records",
-    "List work rules, other internal rules and labor-management agreements with every version field: kind, title, body, effective dates, agreed limit values, original documents fixed by hash and name, the renewal owner, status and the last established version. Drafts include the approval_payload to submit as an application request. Set status, kind or expires_by (the last established version ends on or before that date) to narrow, search to match the title, and history with an ID to read every version.",
+    "List work rules, other internal rules and labor-management agreements with every version field: kind, title, body, effective dates, agreed limit values, original documents fixed by hash and name, the renewal owner, status and the last established version. Drafts include the approval_payload to submit as an application request. Set status, kind or expires_by (the last established version ends on or before that date) to narrow, search to match the title, and history with an ID to read every version. record_attachment_url gives the URL that saves an original.",
     {
       id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),
@@ -50,7 +50,7 @@ export function registerRegulationTools(server: McpServer) {
   )
   server.tool(
     "regulation_effective",
-    "List the established version of each rule and agreement in effect on a date (today if omitted) that has a notice recorded by that date, with its body, limits, version number and whether you acknowledged it. A version in effect without a notice is withheld and never passed as in effect; readers of every version also see the withheld ones. Use the returned regulation ID, revision and version when another record relies on a limit.",
+    "List the established version of each rule and agreement in effect on a date (today if omitted) that has a notice recorded by that date, with its body, limits, version number and whether you acknowledged it. A version in effect without a notice is withheld and never passed as in effect; readers of every version also see the withheld ones. Use the returned regulation ID, revision and version when another record relies on a limit. record_attachment_url gives the URL that saves an original of a returned version.",
     { on: z.iso.date().optional(), kind: regulationKindSchema.optional() },
     toolAnnotations.readOnly,
     async (query) => jsonResult(await apiRequest("/governance/regulations/effective", { query })),

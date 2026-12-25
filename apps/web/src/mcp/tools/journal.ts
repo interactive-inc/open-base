@@ -42,7 +42,7 @@ export function registerJournalTools(server: McpServer) {
   )
   server.tool(
     "journal_entry_records",
-    "Search journal entries by entry date range, amount range (debit total in yen), counterparty ID, status, or description and source record ID. Drafts include the approval_payload to submit as an application request; posted entries include their posting number and corrections.",
+    "Search journal entries by entry date range, amount range (debit total in yen), counterparty ID, status, or description and source record ID. Drafts include the approval_payload to submit as an application request; posted entries include their posting number and corrections. record_attachment_url gives the URL that saves a piece of evidence.",
     {
       ...catalogQuery,
       from: z.iso.date().optional(),

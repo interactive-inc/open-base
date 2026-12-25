@@ -50,9 +50,7 @@ export class AcknowledgeRegulation {
 
     const events = await this.deps.eventsRepository.list(props.regulationId)
 
-    const noticed = events.some((event) => event.notifies(props.revision, events))
-
-    if (version?.status !== "established" || !noticed) {
+    if (!version?.isNoticed(events)) {
       return new NotFoundError("regulation_not_found")
     }
 

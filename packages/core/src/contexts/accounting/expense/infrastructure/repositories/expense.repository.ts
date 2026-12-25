@@ -248,6 +248,11 @@ export class ExpenseRepository {
     }
   }
 
+  /** 指定した版を読む。無ければ null。 */
+  async find(id: string, revision: number) {
+    return this.c.var.revisions.snapshot(expenses, { id, revision }, (value) => this.restore(value))
+  }
+
   /** 取り消した経費を直して申請し直すときの、元の経費の最新の版。照合に使い、利用者には返さない。 */
   async findCorrected(id: string) {
     const statement = toD1Statement(

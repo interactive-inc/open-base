@@ -9,7 +9,7 @@ import { expenseInputSchema } from "@/api/http/accounting/expense-input"
 export function registerExpenseTools(server: McpServer) {
   server.tool(
     "expense_records",
-    "Search expense claims and their receipts by the date paid, the amount range including tax, the payee counterparty ID, the claimant employee ID or status, or by payee name, registration number, purpose, note and receipt file name. Scanned receipts can be filtered by days from receipt to input. Without audit or settle permission only your own claims are returned. Drafts include the approval_payload to submit for approval and approved claims the payload to submit for voiding. Set history with an id to read every revision with who changed what.",
+    "Search expense claims and their receipts by the date paid, the amount range including tax, the payee counterparty ID, the claimant employee ID or status, or by payee name, registration number, purpose, note and receipt file name. Scanned receipts can be filtered by days from receipt to input. Without audit or settle permission only your own claims are returned. Drafts include the approval_payload to submit for approval and approved claims the payload to submit for voiding. Set history with an id to read every revision with who changed what. record_attachment_url gives the URL that saves a receipt.",
     {
       id: z.uuid().lowercase().optional(),
       search: z.string().trim().min(1).max(200).optional(),

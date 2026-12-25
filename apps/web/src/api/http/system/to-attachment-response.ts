@@ -39,7 +39,8 @@ async function send(
  * 途中で圧縮されて見出しが消えないように種類を `application/octet-stream` にそろえるので、受け取った側は足りないと分かる。
  */
 export function toAttachmentResponse(
-  c: Context<SystemHonoEnv>,
+  c: Pick<Context, "header" | "body"> &
+    Readonly<{ var: Pick<SystemHonoEnv["Variables"], "auditContext"> }>,
   props: Readonly<{
     attachment: Pick<AttachmentEntity, "id" | "fileName" | "contentType">
     range: AttachmentRangeValue
@@ -62,18 +63,17 @@ export function toAttachmentResponse(
     }
   })
 
-  return new Response(body.readable, {
-    status: props.range.isPartial ? 206 : 200,
-    headers: {
-      "accept-ranges": "bytes",
-      "content-type": "application/octet-stream",
-      "content-length": String(props.range.length),
-      ...(props.range.isPartial ? { "content-range": props.range.contentRange } : {}),
-      "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(props.attachment.fileName)}`,
-      "content-security-policy": "sandbox",
-      "x-content-type-options": "nosniff",
-      "cache-control": "private, no-store, no-transform",
-      "x-attachment-content-type": props.attachment.contentType,
-    },
+  // 資格の確かめが先に付けた `no-store` は、返す応答に付けた見出しより優先されるので、ここで替える。
+  c.header("cache-control", "private, no-store, no-transform")
+
+  return c.body(body.readable, props.range.isPartial ? 206 : 200, {
+    "accept-ranges": "bytes",
+    "content-type": "application/octet-stream",
+    "content-length": String(props.range.length),
+    ...(props.range.isPartial ? { "content-range": props.range.contentRange } : {}),
+    "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(props.attachment.fileName)}`,
+    "content-security-policy": "sandbox",
+    "x-content-type-options": "nosniff",
+    "x-attachment-content-type": props.attachment.contentType,
   })
 }

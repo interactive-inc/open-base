@@ -1,9 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { registerApiTool } from "@/mcp/lib/api-tool"
+import { apiUrl } from "@/mcp/lib/api-url"
+import { currentClient } from "@/mcp/lib/current-client"
 import { toolAnnotations } from "@/mcp/lib/tool-annotations"
 import { segment } from "@/mcp/lib/segment"
 import { intentNote } from "@/mcp/lib/intent-note"
+import { jsonResult } from "@/mcp/lib/json-result"
 import { outputPath } from "@/mcp/lib/output-path"
 import { stepUpNote } from "@/mcp/lib/step-up-note"
 import { stepUpToken } from "@/mcp/lib/step-up-token"
@@ -13,6 +16,14 @@ const attachmentId = z
   .string()
   .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
   .describe("Attachment ID")
+
+/** 結んだ原本と証憑を取り出せる記録と、その道。 */
+const linkedRecords = {
+  contract: { path: "/commerce/contracts", attachments: "documents" },
+  expense: { path: "/accounting/expenses", attachments: "evidence" },
+  journal_entry: { path: "/accounting/journals/entries", attachments: "evidence" },
+  regulation: { path: "/governance/regulations", attachments: "documents" },
+} as const
 
 /** 添付の取り出し、未紐づけ添付の削除、保全（削除停止）とその解除を扱う。 */
 export function registerAttachmentTools(server: McpServer) {
@@ -27,6 +38,48 @@ export function registerAttachmentTools(server: McpServer) {
       outputPath: output_path,
     }),
   })
+  // 本体は会話に載せない。人がサインインしたブラウザーで開くURLだけを返す。
+  server.registerTool(
+    "record_attachment_url",
+    {
+      description:
+        "Return the URL that saves an original or a receipt attached to a contract, an expense, a journal entry or a regulation. The content is not returned in the conversation: a signed-in person who can read that record opens the URL in a browser, and the download is audited. Take the ID, revision and attachment_id from the record tools; an attachment is found only under a revision that lists it. A person deciding an expense request can open its receipts with expense:read and application_number: use the expense_record_id and expense_record_revision of the request payload and an ID in evidence of its expense_terms.",
+      inputSchema: {
+        kind: z.enum(["contract", "expense", "journal_entry", "regulation"]),
+        id: z.uuid().lowercase().describe("ID of the record"),
+        revision: z.number().int().min(1),
+        attachment_id: z.uuid().lowercase(),
+        application_number: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("Request number, only to open an expense as a person who decides it"),
+      },
+      annotations: toolAnnotations.readOnly,
+    },
+    async ({ kind, id, revision, attachment_id, application_number }) => {
+      if (application_number !== undefined && kind !== "expense") {
+        return {
+          isError: true,
+          content: [{ type: "text" as const, text: "application_number applies only to expense" }],
+        }
+      }
+      const record = linkedRecords[kind]
+      const url = apiUrl(
+        `${record.path}/${segment(id)}/revisions/${segment(revision)}/${record.attachments}/${segment(attachment_id)}`,
+        currentClient().origin,
+      )
+      if (application_number !== undefined) {
+        url.searchParams.set("application_number", String(application_number))
+      }
+      return jsonResult({
+        url: url.toString(),
+        instruction:
+          "Ask a person who can read the record to open this URL in a signed-in browser and save the file. Nothing was read here.",
+      })
+    },
+  )
   registerApiTool(server, {
     name: "attachments_purge_unlinked",
     description: `Physically delete attachments that stayed unlinked past the retention period, up to 100 at a time. If some cannot be deleted, the rest are still deleted and the 503 error gives purged_count and failed_attachment_ids; the next call retries them. Cannot be undone. Requires system:admin. ${intentNote}`,

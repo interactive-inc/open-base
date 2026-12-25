@@ -1,5 +1,6 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { RegulationEventEntity } from "@open-base/core/governance/regulation/domain/entities/regulation-event.entity"
 import type { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
 
 type Props = Readonly<{
@@ -110,6 +111,13 @@ export class RegulationEntity {
         amendment_summary: this.version.amendment_summary,
       }),
     }
+  }
+
+  /** 従業員が読んで確認する版か。確定していて、取り消していない周知がある。 */
+  isNoticed(events: readonly RegulationEventEntity[]) {
+    return (
+      this.status === "established" && events.some((event) => event.notifies(this.revision, events))
+    )
   }
 
   /** その日が、施行日から終了日までに入る確定の版か。 */

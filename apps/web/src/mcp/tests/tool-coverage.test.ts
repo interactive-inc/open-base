@@ -85,6 +85,7 @@ const coveredElsewhere = new Set([
   "offering_records",
   "offering_save",
   "decision_url",
+  "record_attachment_url",
 ])
 
 /** 書き込みのツールは明示の意図を求め、step-up が要るものは人がCLIで取ったトークンを受ける。 */

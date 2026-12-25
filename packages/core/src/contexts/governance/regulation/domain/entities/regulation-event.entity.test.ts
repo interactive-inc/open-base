@@ -175,6 +175,20 @@ describe("誤った記録の取消", () => {
   })
 })
 
+test("従業員が読んで確認する版は、確定していて、取り消していない周知のある版だけにする", () => {
+  const notice = eventOf({})
+  expect(established.isNoticed([notice])).toBe(true)
+  for (const events of [
+    [],
+    [eventOf({ kind: "filed", method: null })],
+    [eventOf({ revision: 3 })],
+    [notice, eventOf({ kind: "retracted", method: null, retracts_id: notice.id })],
+  ]) {
+    expect(established.isNoticed(events)).toBe(false)
+  }
+  expect(drafted.isNoticed([eventOf({ revision: 1 })])).toBe(false)
+})
+
 const stored = {
   id: "id",
   regulation_id: "rule",

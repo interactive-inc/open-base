@@ -159,6 +159,10 @@ test("承認の版は直前の下書きの版を本文にした、本人以外�
     expense_record_id: draft.id,
     expense_record_revision: 1,
   })
+  // 判断する人が領収書を開けるように、証憑の識別子を本文に載せる。
+  expect(JSON.parse(payload.expense_terms)).toMatchObject({
+    evidence: draft.version.evidence.map((item) => item.attachment_id),
+  })
   expect(changed(draft, command, contextOf(command))).toMatchObject({
     constructor: ConflictError,
     code: "expense_approval_invalid",

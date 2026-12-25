@@ -48,14 +48,14 @@ reviewed: 2026-12-19
 ## できること
 
 - 勘定科目と補助科目を、導入先が決める番号、名称、区分（資産、負債、純資産、収益、費用）、有効期間付きの版として定義する。登録、変更、取消を版として足す。
-- 仕訳を下書きし、訂正し、承認を経て計上するか、下書きを取り消す。一つの仕訳は2行から1000行で、各行に借方か貸方、科目、補助科目、金額、消費税の区分と取引の日付を持ち、仕訳に日付、摘要、取引先の参照、元の記録、証憑を持つ。
+- 仕訳を下書きし、訂正し、承認を経て計上するか、下書きを取り消す。一つの仕訳は2行から1000行で、各行に借方か貸方、科目、補助科目、金額、消費税の区分と取引の日付を持ち、仕訳に日付、摘要、取引先の参照、元の記録、証憑を持つ。仕訳を読める人は、版が指す証憑を取り出せる。
 - 消費税の区分を付けた行の税額を、[[consumption-tax|消費税]]の公開操作で借方と貸方ごとに計算し、消費税の行の金額と照合して、当てた規則の版とともに仕訳の版に固定する。
 - 他のcontext（[[invoicing|請求と入金]]、[[expenses|経費精算]]、[[fixed-assets|固定資産と償却]]）から、元の記録を付けた仕訳の下書きを受ける公開操作を持つ。下書きは計上せず、仕訳の権限を持つ人が承認を受けてから計上する。
 - 総勘定元帳、補助簿（補助科目か取引先ごと）、試算表を、任意の期間で見る。元帳は期首の残高、各行と相手の科目、残高の推移、期末の残高を返す。
 - 月と年度を締め、締めを解除する。計上した仕訳の訂正は、元の仕訳を打ち消す取消の仕訳と、新しい仕訳で行う。
 - 仕訳を取引の日付、金額、取引先の範囲で、組み合わせて検索する。
 
-APIは `/api/accounting/journals/accounts`（勘定科目）、`/api/accounting/journals/entries`（仕訳）、`/api/accounting/journals/periods`（締め）、`/api/accounting/journals/ledgers`（元帳と補助簿）、`/api/accounting/journals/trial-balances`（試算表）、MCPは `journal_account_records`、`journal_account_save`、`journal_entry_records`、`journal_entry_save`、`journal_ledger`、`journal_trial_balance`、`journal_period_records`、`journal_period_save` を使う。他のcontextからの下書きは `accounting/journal/interface/operations/journal-drafts` で受け、合成側が元の記録の版の追記と同じバッチに並べる。[[budgets|予算と実績]]には、勘定科目の最新の版と、読んだ後に科目が変われば保存のバッチを取り消す文を `interface/queries/read-journal-accounts` で、計上した明細の科目と月ごとの借方と貸方の合計、締めてある月、最後に計上した番号を `interface/queries/read-posted-account-totals` で一度に渡す。どちらも科目と月の一覧を一つのJSONの値で束縛し、下書きを含めない。
+APIは `/api/accounting/journals/accounts`（勘定科目）、`/api/accounting/journals/entries`（仕訳）、`/api/accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId`（証憑）、`/api/accounting/journals/periods`（締め）、`/api/accounting/journals/ledgers`（元帳と補助簿）、`/api/accounting/journals/trial-balances`（試算表）、MCPは `journal_account_records`、`journal_account_save`、`journal_entry_records`、`journal_entry_save`、`journal_ledger`、`journal_trial_balance`、`journal_period_records`、`journal_period_save` と、証憑を開くURLを示す `record_attachment_url` を使う。他のcontextからの下書きは `accounting/journal/interface/operations/journal-drafts` で受け、合成側が元の記録の版の追記と同じバッチに並べる。[[budgets|予算と実績]]には、勘定科目の最新の版と、読んだ後に科目が変われば保存のバッチを取り消す文を `interface/queries/read-journal-accounts` で、計上した明細の科目と月ごとの借方と貸方の合計、締めてある月、最後に計上した番号を `interface/queries/read-posted-account-totals` で一度に渡す。どちらも科目と月の一覧を一つのJSONの値で束縛し、下書きを含めない。
 
 計上、締め、締めの解除に使う承認の手続きを `JOURNAL_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `journal_action`、`journal_record_id`、`journal_terms` と、数の `journal_record_revision` を必須の項目として置く。`journal_action` は `post`、`close`、`reopen` のどれか。設定が無ければ計上と締めの確定を受け付けない。下書きと申請中の締めの一覧は、申請に回す本文を `approval_payload` として返す。
 
@@ -67,6 +67,7 @@ APIは `/api/accounting/journals/accounts`（勘定科目）、`/api/accounting/
 - 勘定科目の番号と区分は変えない。補助科目は足せるが外せない。同じ番号の取り消していない科目は一つに限る。計上した明細が使う科目は取り消せない。取り消した科目は版を足せない。
 - 行の科目と補助科目は、仕訳の日付で有効な、取り消していない最新の版でなければならない。有効期間の終わりの日は含まない。データベースも計上した明細ごとに確かめる。
 - 下書きは訂正できる。訂正の版は元の記録と訂正の対象を変えず、証憑は外さずに後ろに足す。証憑の数に上限は無い。証憑はSystemの添付の内容のハッシュ、名前、形式、大きさと照合する。
+- 経費から作った仕訳は、経費と同じ証憑を指す。仕訳を読める人は、経費を読む権限が無くても、その領収書を取り出せる。取り出しは、仕訳と版を対象に監査に残す（[[audit|監査と証跡]]）。
 - 計上は、直前の下書きの版を本文にした申請を、下書きの版を記録した人以外が承認したときだけ行う。計上の版は下書きの内容と税額を変えない。計上と取消の後は版を足さない。
 - 計上すると、データベースが計上の番号（1からの連番）と明細の行を仕訳の版から導いて記録する。同時の計上は版の一意制約で一つだけが通り、他は競合になる。
 - 締めた期間の日付の仕訳は計上できない。下書きは締めた期間の日付でも作れる。データベースも計上の版を拒否する。

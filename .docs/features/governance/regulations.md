@@ -36,7 +36,7 @@ reviewed: 2026-12-20
 ## できること
 
 - 規程と協定の種類、題名、本文、施行日、終了日を版として下書きする。種類は就業規則（`work_rules`）、その他の規程（`rule`）、時間外・休日労働の協定（`overtime_agreement`）、その他の協定（`agreement`）。協定には上限の値と更新の担当者を持たせる。上限の値はキー、名前、整数の値、単位（分、時間、日、回）で、一つの版に50件まで。
-- 原本をSystemの添付の内容のハッシュ、名前、形式、大きさで版に固定する。一つの版に20件まで。
+- 原本をSystemの添付の内容のハッシュ、名前、形式、大きさで版に固定する。一つの版に20件まで。版を読める人は、その版の原本を取り出せる。
 - 下書きを承認に回し、下書きを記録した人以外の承認を受けた版を確定する。確定の版には1から始まる通し番号を付ける。一度も確定していない下書きは取り消せる。
 - 改定は、確定した規程に改定の要点と理由を持つ下書きを足して確定する。改定前の版は本文、上限の値、原本ごと残り、一覧の `history` で並べて読める。
 - 確定の版ごとに周知の方法（掲示か備え付け、書面の交付、電子）と日付を記録する。届出の日付と、過半数代表者の意見などの意見を聴いた日付と要旨も記録できる。意見の聴取は下書きの版にも記録できる。誤った記録は理由とともに取り消す。
@@ -44,11 +44,11 @@ reviewed: 2026-12-20
 - 最後に確定した協定の版の終了日の `notice_days` 日前から終了日まで、更新の担当者に題名だけを通知し、知らせた記録を残す。終了日が指定の日までの規程を一覧で探せる。
 - ある日に有効で、その日までに周知を記録した規程と協定の版を出す。他の機能はこの版の識別子、版、通し番号、上限の値を読み、計算に使った版を自分の記録に残す。
 
-APIは `/api/governance/regulations`（版の一覧と保存）、`/api/governance/regulations/effective`（ある日に有効な版）、`/api/governance/regulations/:regulation/events`（手続きの記録）、`/api/governance/regulations/:regulation/acknowledgments`（確認）。MCPは `regulation_records`、`regulation_save`、`regulation_effective`、`regulation_events`、`regulation_event_record`、`regulation_acknowledgments`、`regulation_acknowledge`。一覧は状態、種類、題名、`expires_by`（最後に確定した版の終了日）で絞れる。有効な版は `on` に日付を指定し、省略すると会社の暦日の今日を使う。
+APIは `/api/governance/regulations`（版の一覧と保存）、`/api/governance/regulations/:regulation/revisions/:revision/documents/:attachmentId`（原本）、`/api/governance/regulations/effective`（ある日に有効な版）、`/api/governance/regulations/:regulation/events`（手続きの記録）、`/api/governance/regulations/:regulation/acknowledgments`（確認）。MCPは `regulation_records`、`regulation_save`、`regulation_effective`、`regulation_events`、`regulation_event_record`、`regulation_acknowledgments`、`regulation_acknowledge` と、原本を開くURLを示す `record_attachment_url`。一覧は状態、種類、題名、`expires_by`（最後に確定した版の終了日）で絞れる。有効な版は `on` に日付を指定し、省略すると会社の暦日の今日を使う。
 
 確定に使う承認の手続きを `REGULATION_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `regulation_action`、`regulation_record_id`、`regulation_terms` と、数の `regulation_record_revision` を必須の項目として置く。`regulation_action` はいまは `establish` だけ。設定が無ければ確定を受け付けない。
 
-権限は、有効な版と自分の確認を読み、確認を記録するのが `regulation:acknowledge`、すべての版、手続きの記録、全員の確認を読むのが `regulation:read`、下書き、確定、取消、手続きの記録が `regulation:write`。書き込みは `regulation:read` と在籍も求める。機能のキーは `regulation` で、前提の機能は無い。
+権限は、有効な版と自分の確認を読み、確認を記録するのが `regulation:acknowledge`、すべての版と原本、手続きの記録、全員の確認を読むのが `regulation:read`、下書き、確定、取消、手続きの記録が `regulation:write`。書き込みは `regulation:read` と在籍も求める。機能のキーは `regulation` で、前提の機能は無い。
 
 ## 業務の規則
 
@@ -60,6 +60,7 @@ APIは `/api/governance/regulations`（版の一覧と保存）、`/api/governan
 - 確認は、取り消していない周知の記録がある確定の版だけを受け付け、同じ人の同じ版の確認は一つにする。確定していない版と周知の無い版の確認は、規程が無いときと同じ404にする。
 - 更新の担当者は、決めるときと変えるときにCompanyの名簿で今日在籍していることを確かめる。知らせるときは、今日在籍しアカウントと結び付いていることを確かめ、そうでなければ知らせない。通知は記録と同じバッチに並べ、同じ記録の通知は一度だけにする。題名の改行やタブは空白に替えて送る。
 - 原本は前の版に無いものだけをSystemの添付で照合し、版の追記と同じバッチで紐付ける。添付の内容か名前が違えば保存しない。
+- 確認の権限だけの人が取り出せる原本は、確認を記録できる版（確定していて、取り消していない周知の記録がある版）のものに限る。それ以外は、規程が無いときと同じ404にする。取り出しは、規程と版を対象に監査に残す（[[audit|監査と証跡]]）。
 - 版、手続きの記録、確認は追記だけで、更新と削除をデータベースが拒否する。種類の変更、下書きでない版からの確定と取消、確定の記録の書き換え、施行日の逆転、上限の値と原本の重複、確定でない版への周知と届出、担当者以外への知らせ、周知の無い版の確認もtriggerが拒否する。
 - 版の前提が古い書込みと、同じ冪等キーで内容の違う再送は競合として拒否し、同じ内容の再送は保存済みの記録を返す。手続きの記録は、読んだ後に規程の版が足されたら保存を取り消す。読んだ版と保存した版を監査に残し、監査を記録できなければ内容を返さない。
 

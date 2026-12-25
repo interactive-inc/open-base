@@ -25,7 +25,7 @@
 規程のユースケースは、更新の担当者の在籍と承認を、CompanyとSystemの公開クラスを直接呼んで保存の前に確かめる。原本の照合は `RegulationAttachmentAdapter`、更新の通知の宛先と内容は `RegulationRenewalAdapter` が作り、それぞれの文は保存するRepositoryの中でだけ使う。
 
 - 更新の担当者の在籍はCompanyの `company-employee-directory`、アカウントとの対応は `read-company-account-employee-links` で今日の状態を読む。
-- 原本はSystemの `system-attachment-evidence` で照合し、紐付ける文を版の追記と同じバッチに並べる。
+- 原本はSystemの `system-attachment-evidence` で照合し、紐付ける文を版の追記と同じバッチに並べる。開く時は `interface/queries/read-regulation-document` が、読んでよい版か（`regulation:read` の無い人には `RegulationEntity` の `isNoticed`）と、版が指す原本かを確かめ、Systemの `read-linked-attachment` が監査を残してから返す。
 - 担当者への通知はSystemの `prepare-system-notification` で題名だけを送り、手続きの記録と同じバッチに並べる。通知の題名は制御文字を受け付けないので、規程の題名の改行やタブは空白に替える。
 - 社内告知は使わない。周知の方法と日付はこのcontextが記録する。
 

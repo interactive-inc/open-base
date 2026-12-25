@@ -8,12 +8,14 @@ import { PrepareWorkflowExecution } from "@open-base/core/system/workflow/interf
 import { PrepareWorkflowGrant } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-grant"
 import { PrepareWorkflowReassignment } from "@open-base/core/system/workflow/interface/operations/prepare-workflow-reassignment"
 import { SaveWorkflowCase } from "@open-base/core/system/workflow/interface/operations/save-workflow-case"
+import { AuthorizeSubmissionDecider } from "@open-base/core/system/workflow/interface/queries/authorize-submission-decider"
 import { FindWorkflowCase } from "@open-base/core/system/workflow/interface/queries/find-workflow-case"
 import { RevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/queries/revalidate-system-execution-attestations"
 import { SystemProposals } from "@open-base/core/system/workflow/interface/queries/system-proposals"
 import { createLocalD1Database } from "@tests/system/create-local-d1-database.test-support"
 import { createWorkflowDriver } from "@tests/system/create-workflow-driver.test-support"
 import { execSql } from "@tests/system/exec-sql.test-support"
+import { openSystemAccess } from "@tests/system/open-system-access.test-support"
 import { testDerivedId } from "@tests/system/system-test-id.test-support"
 
 const creator = new AccountIdValue({ value: "3d1063a4-6a8f-4d72-af2a-90c6e9594c0e" }).value
@@ -729,5 +731,87 @@ describe("実行の許可", () => {
       await new SaveWorkflowCase(f.context).execute({ statements: granted.statements }),
     ).toMatchObject({ code: "workflow_account_unavailable" })
     expect(await f.total("system_execution_authorizations")).toBe(0)
+  })
+})
+
+describe("申請の本文に載せない残りを見せてよい、判断する人", () => {
+  const body = { record_id: "record", record_revision: 1 }
+
+  const submitted = async (task: Partial<ResolvedDecisionTask> = {}) => {
+    const f = await createFixture()
+    await execSql(
+      f.database,
+      "INSERT INTO system_procedure_numbers (procedure_key) VALUES ('change')",
+    )
+    return { ...f, ...(await f.start({ body, task })) }
+  }
+
+  /** 判断する人なら、見せる時にも同じことを確かめる文を返す。 */
+  const authorize = (
+    f: Awaited<ReturnType<typeof submitted>>,
+    accountId: AccountIdValue["value"],
+    patch: Partial<Parameters<AuthorizeSubmissionDecider["execute"]>[0]> & { at?: Date } = {},
+  ) => {
+    const { at = new Date(210), ...props } = patch
+    return new AuthorizeSubmissionDecider(openSystemAccess(f.context, accountId, at)).execute({
+      number: f.number,
+      procedure: "change@1",
+      payload: { record_revision: 1, record_id: "record" },
+      author: creator,
+      ...props,
+    })
+  }
+
+  test("今の段階で判断できる候補と、もう判断した人に限り、段階が決まったら残りの候補を外す", async () => {
+    const f = await submitted({
+      candidates: [
+        ...candidatesOf(reviewer),
+        ...candidatesOf(second).map((candidate) => ({
+          ...candidate,
+          source: "escalation" as const,
+          eligibleFrom: new Date(300),
+        })),
+      ],
+    })
+    expect(await authorize(f, reviewer)).not.toBeNull()
+    for (const accountId of [creator, second, third]) {
+      expect(await authorize(f, accountId)).toBeNull()
+    }
+    // 期限の後に加わる候補は、加わる時刻から。
+    const late = await authorize(f, second, { at: new Date(300) })
+    if (late === null || late instanceof Error) {
+      throw late ?? new Error("escalated candidate was refused")
+    }
+    await f.database.batch([late])
+    await f.decide(f.workflowCase.id)
+    expect(await authorize(f, second, { at: new Date(300) })).toBeNull()
+    await expect(f.database.batch([late])).rejects.toThrow()
+    expect(await authorize(f, reviewer)).not.toBeNull()
+  })
+
+  test("候補から委任を受けた人は、委任を認める段階で、外されていないときだけ含める", async () => {
+    for (const [task, allowed] of [
+      [{}, true],
+      [{ delegationPolicy: "forbidden" }, false],
+      [{ excludedAccountIds: [second] }, false],
+    ] as const) {
+      const f = await submitted(task)
+      await insertDelegation(f.database, "5f0d8b9e-2a64-4c1b-9d7e-8a3c6f1e2b40", second)
+      expect((await authorize(f, second)) !== null).toBe(allowed)
+    }
+  })
+
+  test("手続き、本文、申請した人の違う申請では、候補も断る", async () => {
+    const f = await submitted()
+    for (const patch of [
+      { procedure: "change@2" },
+      { procedure: undefined },
+      { payload: { ...body, record_revision: 2 } },
+      { author: third },
+      { number: f.number + 1 },
+    ]) {
+      expect(await authorize(f, reviewer, patch)).toBeNull()
+    }
+    expect(await authorize(f, reviewer, { author: null })).not.toBeNull()
   })
 })

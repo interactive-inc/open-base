@@ -24,6 +24,10 @@ export const operationRiskCatalog = {
       { match: { "change.type": ["reimbursed"] }, level: "high" },
     ],
   },
+  "GET /accounting/expenses/:expense/revisions/:revision/evidence/:attachmentId": {
+    feature: "expenses",
+    level: "medium",
+  },
   "GET /accounting/fixed-assets": { feature: "fixed-assets", level: "medium" },
   "POST /accounting/fixed-assets": {
     feature: "fixed-assets",
@@ -61,6 +65,10 @@ export const operationRiskCatalog = {
         approval: true,
       },
     ],
+  },
+  "GET /accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId": {
+    feature: "journals",
+    level: "medium",
   },
   "GET /accounting/journals/ledgers": { feature: "journals", level: "medium" },
   "GET /accounting/journals/periods": { feature: "journals", level: "medium" },
@@ -124,6 +132,10 @@ export const operationRiskCatalog = {
   "GET /commerce/activities/counts": { feature: "activities", level: "low" },
   "GET /commerce/contracts": { feature: "contracts", level: "medium" },
   "POST /commerce/contracts": { feature: "contracts", level: "medium" },
+  "GET /commerce/contracts/:contract/revisions/:revision/documents/:attachmentId": {
+    feature: "contracts",
+    level: "medium",
+  },
   "GET /marketing/leads": { feature: "leads", level: "medium" },
   "POST /marketing/leads": { feature: "leads", level: "medium" },
   "DELETE /marketing/leads/:lead": { feature: "leads", level: "medium" },
@@ -442,6 +454,10 @@ export const operationRiskCatalog = {
   },
   "GET /governance/regulations/:regulation/events": { feature: "regulations", level: "medium" },
   "POST /governance/regulations/:regulation/events": { feature: "regulations", level: "medium" },
+  "GET /governance/regulations/:regulation/revisions/:revision/documents/:attachmentId": {
+    feature: "regulations",
+    level: "medium",
+  },
   "GET /governance/resolution-articles": { feature: "corporate-meetings", level: "low" },
   "POST /governance/resolution-articles": { feature: "corporate-meetings", level: "medium" },
   "GET /governance/resolution-inspections": { feature: "corporate-meetings", level: "medium" },

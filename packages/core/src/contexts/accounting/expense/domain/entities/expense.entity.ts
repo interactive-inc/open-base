@@ -134,7 +134,8 @@ export class ExpenseEntity {
   /**
    * 承認の申請の本文。経費の承認と、承認した経費の取消を同じ手続きで判断し、`expense_action` で区別する。
    * 他の版は申請に回せないので null。版は追記だけで変えないため、経費の識別子と版で承認する内容が一つに
-   * 決まる。`expense_terms` は判断の画面に出す要約で、証憑は件数だけを載せる。
+   * 決まる。`expense_terms` は判断の画面に出す要約で、証憑は添付の識別子だけを載せ、判断する人が
+   * `ReadExpenseEvidence` で開く。
    */
   get approvalPayload() {
     if (this.version.status !== "draft" && this.version.status !== "approved") {
@@ -153,7 +154,7 @@ export class ExpenseEntity {
         purpose: this.version.purpose,
         total_minor: this.version.totalMinor,
         tax_minor: this.taxing.tax.tax_minor,
-        evidence_count: this.version.evidence.length,
+        evidence: this.version.evidence.map((item) => item.attachment_id),
         corrects: this.version.corrects?.expense_id ?? null,
       }),
     }

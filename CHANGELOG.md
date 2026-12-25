@@ -11,6 +11,12 @@
   - 購買、請求、ソフトウェアの契約は、締結前の契約を断る。締結した後も、締結前の版の番号は断るので、締結した版の番号を指す。
   - 一覧は、`status`、`owner_employee_id`、`due_from` でも絞れる。`due_from` と `due_by` を渡すと、期限を過ぎた契約を除いて、判断が近い契約だけを返す。`due_by` は、履歴（`history`）とも一緒に使える。
   - Coreの `RecordContract` を直接呼ぶ利用側は、`owner_employee_id` と、担当の従業員が在籍しているか（`isOwnerActive`）を渡す。担当がいなければ `false` でよい。
+- 互換性のない変更。契約と規程の原本、経費と仕訳の証憑を、記録に結んだ後も、その記録を読める人が取り出せるようにした（`.docs/decisions/039-return-linked-files-through-their-record.md`）。これまでは、結んだ時から、預けた本人も取り出せなかった。
+  - APIはどれも `GET` で、`/api/commerce/contracts/:contract/revisions/:revision/documents/:attachmentId`、`/api/accounting/expenses/:expense/revisions/:revision/evidence/:attachmentId`、`/api/accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId`、`/api/governance/regulations/:regulation/revisions/:revision/documents/:attachmentId`。`Range` の一つの範囲も返す。指定した版が指す添付だけを返し、無い記録、読めない記録、版が指さない添付は、同じ404（`attachment_not_found`）で断る。取り出しは、記録と版を対象に監査に残り、残せなければ返さない。
+  - MCPは `record_attachment_url` が、サインインしたブラウザで開くURLを示す。本体は会話に載せない。
+  - 経費を承認する人は、全員の経費を見る権限が無くても、自分が判断する申請が指す版の証憑を開ける。証憑のURLに `application_number` で申請の番号を付ける。承認する人のロールに `expense:read` を付ける。
+  - 経費の申請の本文（`expense_terms`）は、証憑の件数（`evidence_count`）の代わりに、添付の識別子（`evidence`）を持つ。更新の前に出した申請の本文とは合わなくなるので、承認待ちの申請と、承認されたがまだ経費に記録していない申請は、出し直す。
+  - `regulation:acknowledge` だけを持つ人も、確認を記録できる版の原本を開ける。`journal:read` を持つ人は、経費から作った仕訳の証憑として、経費の領収書を開ける。
 - 作業の証拠（`GET /api/work/tasks/:task/evidence/:attachment`）は、結んだ後に検査し直して断られたファイルを返さず、503で断る。取り出しの監査は、操作した資格（`authorization`）を作業のほかの操作と同じ形で残し、要求の番号（`request_id`）も持つ。
 - 互換性のない変更。備品と施設の点検に、確かめた日、結果、メモ（`inspection`）を残し、現物が無かった物を一覧で絞れるようにした（`.docs/features/asset/assets.md`）。APIは `/api/asset/equipment`、MCPは `equipment_save` と `equipment_records`。
   - 点検（`action` が `inspect`）を書くときは、`inspection` に、確かめた日（`on`）、結果（`result`。`present`、`damaged`、`missing` のどれか）、メモ（`note`。無ければ `null`）を必ず送る。省くか、ほかの操作に付けると400、会社の今日（`COMPANY_TIME_ZONE`）より後の日は409の `asset_inspected_in_future` で断る。

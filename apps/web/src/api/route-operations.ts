@@ -9,6 +9,7 @@ export const routeOperations = {
   "GET /accounting/budgets/:budget/variance": "permission",
   "GET /accounting/expenses": "permission",
   "POST /accounting/expenses": "permission",
+  "GET /accounting/expenses/:expense/revisions/:revision/evidence/:attachmentId": "permission",
   "GET /accounting/fixed-assets": "permission",
   "POST /accounting/fixed-assets": "permission",
   "GET /accounting/fixed-assets/property-tax": "permission",
@@ -24,6 +25,8 @@ export const routeOperations = {
   "POST /accounting/journals/accounts": "permission",
   "GET /accounting/journals/entries": "permission",
   "POST /accounting/journals/entries": "permission",
+  "GET /accounting/journals/entries/:entry/revisions/:revision/evidence/:attachmentId":
+    "permission",
   "GET /accounting/journals/ledgers": "permission",
   "GET /accounting/journals/periods": "permission",
   "POST /accounting/journals/periods": "permission",
@@ -72,6 +75,7 @@ export const routeOperations = {
   "DELETE /commerce/activities/:activity": "permission",
   "GET /commerce/contracts": "permission",
   "POST /commerce/contracts": "permission",
+  "GET /commerce/contracts/:contract/revisions/:revision/documents/:attachmentId": "permission",
   "GET /commerce/inventory/items": "permission",
   "POST /commerce/inventory/items": "permission",
   "DELETE /commerce/inventory/items/:item": "permission",
@@ -302,6 +306,8 @@ export const routeOperations = {
   "POST /governance/regulations/:regulation/acknowledgments": "permission",
   "GET /governance/regulations/:regulation/events": "permission",
   "POST /governance/regulations/:regulation/events": "permission",
+  "GET /governance/regulations/:regulation/revisions/:revision/documents/:attachmentId":
+    "permission",
   "GET /governance/resolution-articles": "permission",
   "POST /governance/resolution-articles": "permission",
   "GET /governance/resolution-inspections": "permission",

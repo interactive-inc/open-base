@@ -12,7 +12,7 @@ type Props = Readonly<{
   range: string | undefined
 }>
 
-/** 紐付け前の添付を、預けた本人にだけ開く。紐付いた後の閲覧は、親の記録を持つ業務が認可する。 */
+/** 紐付け前の添付を、預けた本人にだけ開く。紐付いた後は、添付を指す記録を持つ業務が `ReadLinkedAttachment` で開く。 */
 export class ReadUnlinkedAttachment {
   constructor(private readonly c: Context) {
     Object.freeze(this)
