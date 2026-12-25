@@ -364,6 +364,51 @@ test("価格表の単価は、指した商品の版の、その価格表と通�
   }
 })
 
+test("料金の切り替えと見積の期限は、会社の時間帯の日付で決まる", async () => {
+  const { call, answer, line, draft } = await prepareOffer()
+  const price = { currency: "JPY", starts_on: "2020-01-01", ends_on: null }
+  const plan = {
+    id: crypto.randomUUID(),
+    name: "Standard",
+    prices: [
+      { ...price, amount_minor: 120, ends_on: "2099-03-31" },
+      { ...price, amount_minor: 130, starts_on: "2099-04-01" },
+    ],
+  }
+  const product = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Repriced service",
+    code: "NEW",
+    type: "service",
+    status: "active",
+    plans: [plan],
+  }
+  expect(await answer("catalog/offerings", product)).toMatchObject({ status: 200 })
+  const item = { ...line, offering_id: product.id, offering_name: product.name, plan_id: plan.id }
+  const offer = { ...draft, price_list_id: undefined, valid_through: "2099-04-30" }
+  const quoteAt = async (now: string, list_unit_minor: number, change: object = {}) => {
+    const lines = [{ ...item, list_unit_minor }]
+    const response = await call(
+      "commerce/quotations",
+      { ...offer, id: crypto.randomUUID(), lines, ...change },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      now,
+    )
+    return response.status === 200 ? "saved" : response.text()
+  }
+  // 会社の時間帯で3月31日の終わりと、4月1日の始まり。
+  const [before, after] = ["2099-03-31T14:59:59.999Z", "2099-03-31T15:00:00.000Z"]
+  expect(await quoteAt(before, 120, { valid_through: "2099-03-31" })).toBe("saved")
+  expect(await quoteAt(before, 130)).toContain("quotation_list_price_mismatch")
+  expect(await quoteAt(after, 130)).toBe("saved")
+  expect(await quoteAt(after, 120)).toContain("quotation_list_price_mismatch")
+  expect(await quoteAt(after, 130, { valid_through: "2099-03-31" })).toContain("quotation_expired")
+})
+
 test("見積で使った価格表は、商品がどれも指していなくても消せない", async () => {
   const { call, answer, quote, priceList, line, draft } = await prepareOffer()
   const unused = { ...priceList, id: crypto.randomUUID(), name: "Retail" }

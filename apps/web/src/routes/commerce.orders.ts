@@ -94,7 +94,7 @@ export const POST = factory.createHandlers(
         (await new IsQuotationCurrent(context).execute({
           id: command.quotation_id,
           revision: command.quotation_revision,
-          today: actor.now.toISOString().slice(0, 10),
+          today: c.var.businessDateOf(actor.now.toISOString()),
         })),
     })
     if (result instanceof ApplicationError) {

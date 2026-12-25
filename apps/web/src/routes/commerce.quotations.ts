@@ -76,7 +76,7 @@ export const POST = factory.createHandlers(
     const recordQuotation = new RecordQuotation(context, {
       quotationRepository: repository,
     })
-    const today = actor.now.toISOString().slice(0, 10)
+    const today = c.var.businessDateOf(actor.now.toISOString())
     const result = await recordQuotation.execute({
       ...command,
       key: key.data,

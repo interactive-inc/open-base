@@ -402,6 +402,15 @@ test("契約を参照する依頼は、契約の権限と、同じ取引先と�
     ).status,
   ).toBe(409)
   expect((await call(path, linked)).status).toBe(200)
+  // 契約は、会社の時間帯で終わりの日が過ぎるまで指せる。
+  const ending = { ...contract, id: crypto.randomUUID(), ends_on: "2099-03-31" }
+  expect((await call("commerce/contracts", ending)).status).toBe(200)
+  const requestAt = (now: string) => {
+    const dated = { ...request, id: crypto.randomUUID(), contract: { id: ending.id, revision: 1 } }
+    return call(path, dated, undefined, undefined, undefined, undefined, now)
+  }
+  expect((await requestAt("2099-03-31T14:59:59.999Z")).status).toBe(200)
+  expect((await requestAt("2099-03-31T15:00:00.000Z")).status).toBe(409)
   expect((await call("commerce/contracts", terminated)).status).toBe(200)
   expect(
     (

@@ -69,7 +69,7 @@ export const POST = factory.createHandlers(
     const recordPurchase = new RecordPurchase(context, {
       purchaseRepository: repository,
     })
-    const today = actor.now.toISOString().slice(0, 10)
+    const today = c.var.businessDateOf(actor.now.toISOString())
     const result = await recordPurchase.execute({
       ...command,
       key: key.data,

@@ -625,6 +625,19 @@ test("承認を省く設定があるときだけ、値引きも単価の引き�
   })
 })
 
+test("見積は、会社の時間帯で期限の日の終わりまで受注できる", async () => {
+  const sale = await prepareSale({ ORDER_APPROVAL_WAIVED_AT_LIST_PRICE: "true" })
+  const quotation = { ...(await preparePricedQuotation(sale))({}), valid_through: "2099-03-31" }
+  await submitQuotation(sale, quotation)
+  const order = sale.orderOf(quotation.id, null)
+  const takeAt = (now: string) =>
+    sale.call("commerce/orders", order, undefined, undefined, undefined, undefined, now)
+  const expired = await takeAt("2099-03-31T15:00:00.000Z")
+  expect(expired.status).toBe(409)
+  expect(await expired.text()).toContain("order_quotation_outdated")
+  expect((await takeAt("2099-03-31T14:59:59.999Z")).status).toBe(200)
+})
+
 test("承認を省く設定があっても、値引きのある見積は承認を受けて受注する", async () => {
   const sale = await prepareSale({ ORDER_APPROVAL_WAIVED_AT_LIST_PRICE: "true" })
   const quotation = (await preparePricedQuotation(sale))({ discount_minor: 10 })
