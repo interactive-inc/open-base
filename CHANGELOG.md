@@ -11,6 +11,7 @@
   - 購買、請求、ソフトウェアの契約は、締結前の契約を断る。締結した後も、締結前の版の番号は断るので、締結した版の番号を指す。
   - 一覧は、`status`、`owner_employee_id`、`due_from` でも絞れる。`due_from` と `due_by` を渡すと、期限を過ぎた契約を除いて、判断が近い契約だけを返す。`due_by` は、履歴（`history`）とも一緒に使える。
   - Coreの `RecordContract` を直接呼ぶ利用側は、`owner_employee_id` と、担当の従業員が在籍しているか（`isOwnerActive`）を渡す。担当がいなければ `false` でよい。
+- 作業の証拠（`GET /api/work/tasks/:task/evidence/:attachment`）は、結んだ後に検査し直して断られたファイルを返さず、503で断る。取り出しの監査は、操作した資格（`authorization`）を作業のほかの操作と同じ形で残し、要求の番号（`request_id`）も持つ。
 - 互換性のない変更。備品と施設の点検に、確かめた日、結果、メモ（`inspection`）を残し、現物が無かった物を一覧で絞れるようにした（`.docs/features/asset/assets.md`）。APIは `/api/asset/equipment`、MCPは `equipment_save` と `equipment_records`。
   - 点検（`action` が `inspect`）を書くときは、`inspection` に、確かめた日（`on`）、結果（`result`。`present`、`damaged`、`missing` のどれか）、メモ（`note`。無ければ `null`）を必ず送る。省くか、ほかの操作に付けると400、会社の今日（`COMPANY_TIME_ZONE`）より後の日は409の `asset_inspected_in_future` で断る。
   - 一覧は、最後の点検の結果を `inspection` で返し、`inspection_result` で絞れる。絞った一覧に、廃棄した物は入らない。これまでの点検は `inspection` を `null` で返し、記録した時刻（`inspected_at`）は変わらない。

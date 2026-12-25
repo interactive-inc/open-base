@@ -541,7 +541,29 @@ test("証拠の本文を参加者だけに開示し、内容と版を開示監�
     sha256: f.uploaded.sha256,
     byteSize: new TextEncoder().encode(f.plaintext).byteLength,
     revision: 3,
+    request_id: expect.any(String),
   })
+})
+
+test("結んだ後の検査で断られた証拠は、参加者にも渡さず開示監査も残さない", async () => {
+  const f = await evidenceFixture()
+  await execSql(
+    f.db,
+    `UPDATE system_attachments SET scan_state='pending', scanned_at=NULL;
+     UPDATE system_attachments SET scan_state='infected', scanned_at=1;`,
+  )
+  const response = await f.request(f.path, {
+    headers: f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"),
+  })
+  expect(response.status).toBe(503)
+  expect(await response.text()).not.toContain(f.plaintext)
+  expect(
+    await f.db
+      .prepare(
+        "SELECT count(*) AS total FROM system_audit_events WHERE action='system.work.evidence.read'",
+      )
+      .first<Record<string, unknown>>(),
+  ).toEqual({ total: 0 })
 })
 
 test.each([
