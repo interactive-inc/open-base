@@ -5,7 +5,6 @@ slug: sales-pipeline
 aliases:
   - 見込み客
   - 引き合い
-  - リード
 layer: business
 context: commerce/opportunity
 status: 実装済
@@ -60,4 +59,5 @@ reviewed: 2026-12-25
 ## 対象外
 
 - 営業目標と売上予測。[[sales-targets|営業目標と予測]]で扱う。
+- まだ取引の話になっていない相手の氏名と連絡先。[[leads|リード]]で扱う。
 - 営業メールの一斉送信。

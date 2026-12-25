@@ -9,6 +9,7 @@
   - 重複は、残さない方を対象外にして残した方を指す。電話を断られた記録か宣伝のメールの同意と拒否を持つリードと、断られて対象外にしたリードは消せない。
   - リードが指す社外の組織は、消そうとすると409の `organization_referenced` で断る。
   - Coreに分類 `marketing` を足した（`@open-base/core/marketing/*`）。`DeleteOrganization` を直接呼ぶ利用側でリードを使うものは、`IsOrganizationReferencedByLeads` の答えも `isReferenced` に含める。
+- MCPの `opportunity_records`、`opportunity_save`、`opportunity_delete` の説明から、商談をリードと呼ぶ言い方を外した。動きは変わらない。
 - 互換性のない変更。活動（`/api/commerce/activities`、MCPの `activity_records`、`activity_save`、`activity_delete`）を、商談に限らず使え、予定も置ける形に作り替えた（`.docs/features/commerce/activities.md`）。更新の前に、名前が `activity_records` で終わるmigrationを当てる。
   - 活動が指す相手と用件は `references` の並びで渡す。社外の人物、組織、商談、契約のうち一つ以上を指し、同席した従業員も足せる。`opportunity_id` はなくなり、商談の無い活動も記録できる。指す記録は後から替えられ、失注か取消の商談の活動も新しく記録できる。
   - `status` は `planned`、`done`、`cancelled` の三つになる。`recorded` は `done`、`void` は `cancelled` に当たる。済みの電話には、結果の `outcome` を付けられる。
