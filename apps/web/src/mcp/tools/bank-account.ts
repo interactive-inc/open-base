@@ -8,11 +8,11 @@ import { apiRequest } from "@/mcp/lib/api-request"
 
 const root = "/external/bank-accounts"
 
-/** 取引先の口座。銀行、支店、種類、番号、名義を持つ。送金はしない。 */
+/** 取引先の口座。銀行、支店、種類、番号、名義とその読みを持つ。送金はしない。 */
 export function registerBankAccountTools(server: McpServer) {
   server.tool(
     "bank_account_records",
-    "List the bank accounts you pay your counterparties into: bank, branch, type, number and holder name, one record per account. Filter by counterparty_id and status; search matches a part of the holder name or the bank name, never the number. The history of one account keeps every earlier number with the reason it changed. This never sends money or contacts a bank. Reads record the account IDs and revisions in the audit, never numbers, holder names or search words.",
+    "List the bank accounts you pay your counterparties into: bank, branch, type, number and holder name, one record per account. Filter by counterparty_id and status; search matches a part of the holder name, its kana reading or the bank name, never the number. The history of one account keeps every earlier number with the reason it changed. This never sends money or contacts a bank. Reads record the account IDs and revisions in the audit, never numbers, holder names or search words.",
     {
       id: z.uuid().lowercase().optional(),
       counterparty_id: z.uuid().lowercase().optional(),
@@ -27,7 +27,7 @@ export function registerBankAccountTools(server: McpServer) {
   )
   server.tool(
     "bank_account_save",
-    "Record or correct a counterparty's bank account only with explicit user intent. Expected revision 0 records it. A changed number is a common start of payment fraud: before saving one, confirm it with the counterparty through a contact you already know, not through the message that asked for the change, and write how you confirmed it in reason, which is always required. Send every field and null for what is unknown. Keep leading zeros. In Japan bank_code has 4 digits and branch_code 3 digits. For an account in another country put the BIC, or the bank number used in that country, in bank_code, the IBAN or account number in number, and null in branch_code. type is ordinary, checking, savings or other. The counterparty never changes; the same active account of the same counterparty is refused. Close an account that is no longer used. Retry with the same body and key.",
+    "Record or correct a counterparty's bank account only with explicit user intent. Expected revision 0 records it. A changed number is a common start of payment fraud: before saving one, confirm it with the counterparty through a contact you already know, not through the message that asked for the change, and write how you confirmed it in reason, which is always required. Send every field and null for what is unknown. Only holder_name_kana, the kana reading of the holder name that a transfer form asks for, may be omitted: it then keeps the reading of the previous version while holder_name stays the same, and null clears it. Keep leading zeros. In Japan bank_code has 4 digits and branch_code 3 digits. For an account in another country put the BIC, or the bank number used in that country, in bank_code, the IBAN or account number in number, and null in branch_code. type is ordinary, checking, savings or other. The counterparty never changes; the same active account of the same counterparty is refused. Close an account that is no longer used. Retry with the same body and key.",
     { idempotency_key: z.uuid().lowercase(), record: bankAccountInputSchema },
     { ...toolAnnotations.write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

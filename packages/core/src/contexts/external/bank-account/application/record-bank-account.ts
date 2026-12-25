@@ -19,6 +19,7 @@ type Props = Readonly<{
   type: "ordinary" | "checking" | "savings" | "other"
   number: string
   holder_name: string
+  holder_name_kana?: string | null | undefined
   status: "active" | "closed"
   reason: string
   key: string
@@ -51,6 +52,7 @@ export class RecordBankAccount {
       type: props.type,
       number: props.number,
       holder_name: props.holder_name,
+      holder_name_kana: props.holder_name_kana,
       status: props.status,
       reason: props.reason,
     })
@@ -58,7 +60,7 @@ export class RecordBankAccount {
     const loaded = await this.deps.bankAccountRepository.load(props.id, props.key)
 
     if (loaded.replay) {
-      return loaded.replay.version.equals(command)
+      return loaded.replay.isRecordOf(command)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
     }

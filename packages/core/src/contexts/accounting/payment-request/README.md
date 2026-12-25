@@ -15,7 +15,7 @@
 
 `PaymentRequestEntity.approvalPayload` が申請の本文を作り、ユースケースがSystemの `ApprovedSubmission` で、申請した人以外の承認を保存の前に確かめる。手続きは `PAYMENT_REQUEST_APPROVAL_PROCEDURE` で、入口が値として渡す。
 
-本文には、指した版の口座の銀行、番号、名義を載せる。中身は `external/bank-account` の `interface/queries/read-bank-account-versions` で、本文を作るときと照らすときに読む。一覧は、口座を読む権限の無い人には、口座を指した依頼の本文を返さない。
+本文には、指した版の口座の銀行、番号、名義と、あれば名義の読みを載せる。読みの無い版では項目ごと省き、読みを載せる前に出した申請の本文と一致させる。中身は `external/bank-account` の `interface/queries/read-bank-account-versions` で、本文を作るときと照らすときに読む。一覧は、口座を読む権限の無い人には、口座を指した依頼の本文を返さない。
 
 ## 閲覧と監査
 

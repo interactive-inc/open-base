@@ -146,7 +146,7 @@ test("期日で絞ると期日の順に並べ、直す前の版の期日は数�
 
 test("口座の番号は、口座を読める人に返す承認の本文にだけ入れ、読んだ口座の版を監査に残す", async () => {
   const { disclosed, requests, save, saveAccount } = await setup()
-  const account = payeeAccountOf()
+  const account = payeeAccountOf({ holder_name_kana: "エグザンプル" })
   await saveAccount(account)
   await saveAccount({ ...account, revision: 2, number: "7654321" })
   const request = await save(transferTo(account))

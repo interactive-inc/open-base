@@ -67,7 +67,7 @@ async function setup() {
 
 test("取引先、状態、名義と銀行の名前の一部で絞り、番号では探さない", async () => {
   const { accounts, save } = await setup()
-  const first = await save({ holder_name: "Alex Example" })
+  const first = await save({ holder_name: "Alex Example", holder_name_kana: "アレックス" })
   const second = await save({ bank_name: "Sample Bank", number: "7654321" })
   await save({ ...second, expected_revision: 1, status: "closed", bank_name: "Renamed Bank" })
 
@@ -76,6 +76,7 @@ test("取引先、状態、名義と銀行の名前の一部で絞り、番号�
   expect(await idsOf({ counterparty_id: first.counterparty_id })).toEqual([first.id])
   expect(await idsOf({ status: "closed" })).toEqual([second.id])
   expect(await idsOf({ search: "alex" })).toEqual([first.id])
+  expect(await idsOf({ search: "アレックス" })).toEqual([first.id])
   expect(await idsOf({ search: "RENAMED" })).toEqual([second.id])
   expect(await idsOf({ search: "sample" })).toEqual([])
   expect(await idsOf({ search: "7654321" })).toEqual([])
@@ -88,11 +89,16 @@ test("同じ口座は、取引先、銀行、支店、種類、番号が同じ�
   const hasSame = (extra: Parameters<typeof bankAccountOf>[0]) =>
     accounts.hasSame(new BankAccountChangeValue({ ...account, id: crypto.randomUUID(), ...extra }))
 
-  // 自分自身とは比べない。銀行と支店の番号が同じなら、名前と名義の書き方が違っても同じ口座とみなす。
+  // 自分自身とは比べない。銀行と支店の番号が同じなら、名前と名義と読みの書き方が違っても同じ口座とみなす。
   expect(await hasSame({ id: account.id })).toBe(false)
-  expect(await hasSame({ bank_name: "EXAMPLE", branch_name: null, holder_name: "Other" })).toBe(
-    true,
-  )
+  expect(
+    await hasSame({
+      bank_name: "EXAMPLE",
+      branch_name: null,
+      holder_name: "Other",
+      holder_name_kana: "アザー",
+    }),
+  ).toBe(true)
   for (const extra of [
     { counterparty_id: crypto.randomUUID() },
     { bank_code: "0009" },
@@ -160,6 +166,7 @@ test("指した版の口座の中身だけを読み、人に見せるときだ�
       type: account.type,
       number: account.number,
       holder_name: account.holder_name,
+      holder_name_kana: null,
     },
   ])
   expect(await read([], true)).toEqual([])
@@ -168,6 +175,35 @@ test("指した版の口座の中身だけを読み、人に見せるときだ�
 
   expect(await read([second], true)).toMatchObject([{ number: "7654321" }])
   expect(disclosed).toEqual([{ target: "bank_account", records: [second] }])
+})
+
+test("名義の読みの項目が無い前の版を、一覧、最新の版、指した版のどれでも null として読む", async () => {
+  const { db, context, accounts } = await setup()
+  const account = bankAccountOf()
+  await db
+    .prepare(
+      "INSERT INTO bank_account_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) SELECT ?,1,id,?,?,?,? FROM system_accounts",
+    )
+    .bind(
+      account.id,
+      crypto.randomUUID(),
+      crypto.randomUUID(),
+      "2027-04-01T00:00:00.000Z",
+      JSON.stringify(account),
+    )
+    .run()
+
+  expect(await accounts.list({ ...page })).toMatchObject([
+    { id: account.id, holder_name_kana: null },
+  ])
+  const { latest } = await accounts.load(account.id, crypto.randomUUID())
+  expect(latest?.version.holder_name_kana).toBeNull()
+  expect(
+    await new ReadBankAccountVersions(context).execute({
+      versions: [{ id: account.id, revision: 1 }],
+      isShown: false,
+    }),
+  ).toMatchObject([{ holder_name_kana: null }])
 })
 
 test("取引先の口座は、全件を読まずに索引で引く", async () => {

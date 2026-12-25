@@ -9,15 +9,18 @@ import { bankAccountOf } from "@open-base/core/external/bank-account/test/bank-a
 
 type Fields = ReturnType<typeof bankAccountOf>
 
-const entityOf = (fields: Fields) =>
-  new BankAccountEntity({ version: new BankAccountChangeValue(fields) })
+/** 保存した版。持たない項目は、Repositoryと同じく null にする。 */
+const stored = (fields: Fields) =>
+  new BankAccountEntity({
+    version: new BankAccountChangeValue({ holder_name_kana: null, ...fields }),
+  })
 
 function record(state: { latest?: Fields; replay?: Fields; hasSame?: boolean } = {}) {
   const saved: BankAccountEntity[] = []
   const bankAccountRepository = repositoryFake(BankAccountRepository, {
     load: async () => ({
-      replay: state.replay ? entityOf(state.replay) : null,
-      latest: state.latest ? entityOf(state.latest) : null,
+      replay: state.replay ? stored(state.replay) : null,
+      latest: state.latest ? stored(state.latest) : null,
     }),
     hasSame: async () => state.hasSame ?? false,
     save: async (account: BankAccountEntity) => {
@@ -87,4 +90,11 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
     code: "idempotency_key_reused",
   })
   expect(saved).toEqual([])
+
+  // 名義の読みを省いた依頼の再送は、保存した版が引き継いだ読みと比べる。
+  const carried = record({ replay: { ...account, holder_name_kana: "エグザンプル" } })
+  expect(await carried.execute(account)).toEqual({ id: account.id, revision: 1 })
+  expect(await carried.execute({ ...account, holder_name_kana: "ベツ" })).toMatchObject({
+    code: "idempotency_key_reused",
+  })
 })

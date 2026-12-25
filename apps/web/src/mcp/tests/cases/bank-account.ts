@@ -12,6 +12,7 @@ const account = {
   type: "ordinary",
   number: "0012345",
   holder_name: "Example Holdings",
+  holder_name_kana: "エグザンプルホールディングス",
   status: "active",
   reason: "Confirmed by phone",
 }

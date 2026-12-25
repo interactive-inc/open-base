@@ -9,4 +9,6 @@ export type PayeeAccount = Readonly<{
   type: "ordinary" | "checking" | "savings" | "other"
   number: string
   holder_name: string
+  /** 名義の読み。分からなければ null。 */
+  holder_name_kana: string | null
 }>

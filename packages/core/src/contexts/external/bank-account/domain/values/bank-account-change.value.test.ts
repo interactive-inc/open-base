@@ -39,6 +39,18 @@ test("国外の口座は、BIC かその国の銀行の番号と、IBAN か口�
   }
 })
 
+test("名義の読みは、省けば同じ名義の前の版から引き継ぎ、名義を変えた版では引き継がず、null で外す", () => {
+  const previous = create({ holder_name_kana: "エグザンプル" })
+  const carried = (extra: Parameters<typeof bankAccountOf>[0]) =>
+    create(extra).carriedFrom(previous).holder_name_kana
+
+  expect(carried({ number: "7654321" })).toBe("エグザンプル")
+  expect(carried({ holder_name: "Renamed" })).toBeNull()
+  expect(carried({ holder_name_kana: null })).toBeNull()
+  expect(carried({ holder_name_kana: "カ）エグザンプル" })).toBe("カ）エグザンプル")
+  expect(create({}).carriedFrom(null).holder_name_kana).toBeNull()
+})
+
 test("先頭の0が落ちた番号、番号でない文字、理由の無い版を断る", () => {
   for (const extra of [
     { bank_code: "5" },
@@ -51,6 +63,7 @@ test("先頭の0が落ちた番号、番号でない文字、理由の無い版�
     { number: "1".repeat(35) },
     { bank_name: " " },
     { holder_name: "a".repeat(201) },
+    { holder_name_kana: " " },
     { reason: "" },
   ]) {
     expect(() => create(extra)).toThrow()

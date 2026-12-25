@@ -15,7 +15,7 @@ export class BankAccountEntity {
   /** 最初の版。 */
   static open(command: BankAccountChangeValue) {
     return command.expected_revision === 0
-      ? new BankAccountEntity({ version: command })
+      ? new BankAccountEntity({ version: command.carriedFrom(null) })
       : new ConflictError("bank_account_revision_conflict")
   }
 
@@ -37,6 +37,11 @@ export class BankAccountEntity {
       return new ConflictError("bank_account_counterparty_fixed")
     }
 
-    return new BankAccountEntity({ version: command })
+    return new BankAccountEntity({ version: command.carriedFrom(this.version) })
+  }
+
+  /** この版を足した依頼の再送か。省いた名義の読みは、この版が引き継いだ読みと比べる。 */
+  isRecordOf(command: BankAccountChangeValue) {
+    return this.version.equals(command.carriedFrom(this.version))
   }
 }

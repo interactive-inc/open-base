@@ -10,7 +10,7 @@ import { checkCondition } from "@open-base/core/lib/d1/check-condition"
 import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
 
-/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。 */
+/** 保存した一つの版。`expected_revision` は一つ前の版の番号を表す。名義の読みは、それを持つ前の版には無い。 */
 const rowSchema = z.strictObject({
   id: z.string(),
   expected_revision: z.number(),
@@ -22,6 +22,7 @@ const rowSchema = z.strictObject({
   type: z.enum(["ordinary", "checking", "savings", "other"]),
   number: z.string(),
   holder_name: z.string(),
+  holder_name_kana: z.string().nullable().default(null),
   status: z.enum(["active", "closed"]),
   reason: z.string(),
 })
@@ -41,15 +42,16 @@ export class BankAccountRepository {
   constructor(private readonly c: Context) {}
 
   /**
-   * 口座の版を識別子の順に一覧する。検索語は名義と銀行の名前の一部に一致させる。読んだ識別子と版だけを監査に残し、番号、名義、
-   * 検索語は残さない。
+   * 口座の版を識別子の順に一覧する。検索語は名義とその読みと銀行の名前の一部に一致させる。読んだ識別子と版だけを監査に残し、
+   * 番号、名義、検索語は残さない。前の版に無い名義の読みは null で返す。
    */
-  list(query: BankAccountQuery) {
-    return this.c.var.revisions.read<z.infer<typeof rowSchema>>(
+  async list(query: BankAccountQuery) {
+    const rows = await this.c.var.revisions.read<z.input<typeof rowSchema>>(
       {
         ...storage,
         predicate: (search) =>
           sql`instr(lower(${this.at("$.holder_name")}), lower(${search})) > 0
+            OR instr(lower(${this.at("$.holder_name_kana")}), lower(${search})) > 0
             OR instr(lower(${this.at("$.bank_name")}), lower(${search})) > 0`,
         scope: and(
           query.counterparty_id === undefined
@@ -60,6 +62,8 @@ export class BankAccountRepository {
       },
       query,
     )
+
+    return rows.map((row) => ({ ...row, holder_name_kana: row.holder_name_kana ?? null }))
   }
 
   /** 同じ冪等キーで記録した版と、最新の版を読む。 */
@@ -74,7 +78,7 @@ export class BankAccountRepository {
 
   /**
    * 同じ取引先の別の使用中の口座が、銀行、支店、種類、番号のどれも同じか。銀行と支店は、両方に番号があれば番号で、どちらかに
-   * 無ければ名前で比べる。
+   * 無ければ名前で比べる。名義とその読みは、書き方が揺れるので比べない。
    */
   hasSame(account: BankAccountChangeValue) {
     return checkCondition(
@@ -124,6 +128,7 @@ export class BankAccountRepository {
       type: account.version.type,
       number: account.version.number,
       holder_name: account.version.holder_name,
+      holder_name_kana: account.version.holder_name_kana ?? null,
       status: account.version.status,
       reason: account.version.reason,
     }

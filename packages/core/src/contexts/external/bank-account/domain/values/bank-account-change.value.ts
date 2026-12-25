@@ -12,6 +12,7 @@ type Props = Readonly<{
   type: "ordinary" | "checking" | "savings" | "other"
   number: string
   holder_name: string
+  holder_name_kana?: string | null | undefined
   status: "active" | "closed"
   reason: string
 }>
@@ -37,15 +38,17 @@ const schema = z.strictObject({
   /** 口座番号か IBAN。IBAN の最も長い34文字まで。 */
   number: code.regex(/^[A-Z0-9]{1,34}$/),
   holder_name: text,
+  holder_name_kana: text.nullable().optional(),
   status: z.enum(["active", "closed"]),
   /** 番号や名義を変えた理由。履歴に並べて読むので、1000字まで。 */
   reason: z.string().trim().min(1).max(1000),
 })
 
 /**
- * 取引先の口座の一つの版。銀行、支店、種類、番号、名義を持つ。種類は、普通（ordinary）、当座（checking）、貯蓄（savings）、
+ * 取引先の口座の一つの版。銀行、支店、種類、番号、名義とその読みを持つ。種類は、普通（ordinary）、当座（checking）、貯蓄（savings）、
  * その他（other）のどれかで、状態は、使用中（active）か、使わない（closed）のどちらか。国外の口座は、銀行の番号に BIC か
- * その国の銀行の番号を、口座の番号に IBAN か口座番号を入れ、支店の番号は空にする。
+ * その国の銀行の番号を、口座の番号に IBAN か口座番号を入れ、支店の番号は空にする。名義の読み（holder_name_kana）は、省けば
+ * 同じ名義の前の版から引き継ぎ、null で外す。
  */
 export class BankAccountChangeValue {
   readonly id
@@ -58,6 +61,7 @@ export class BankAccountChangeValue {
   readonly type
   readonly number
   readonly holder_name
+  readonly holder_name_kana
   readonly status
   readonly reason
 
@@ -74,6 +78,7 @@ export class BankAccountChangeValue {
     this.type = value.type
     this.number = value.number
     this.holder_name = value.holder_name
+    this.holder_name_kana = value.holder_name_kana
     this.status = value.status
     this.reason = value.reason
     Object.freeze(this)
@@ -87,6 +92,28 @@ export class BankAccountChangeValue {
   /** 項目が全て同じか。同じ依頼の再送を見分ける。 */
   equals(other: BankAccountChangeValue) {
     return sameJson(this, other)
+  }
+
+  /** 省いた名義の読みを、前の版から引き継ぐ。名義を変えた版には、前の名義の読みを引き継がない。 */
+  carriedFrom(previous: BankAccountChangeValue | null) {
+    return new BankAccountChangeValue({
+      id: this.id,
+      expected_revision: this.expected_revision,
+      counterparty_id: this.counterparty_id,
+      bank_code: this.bank_code,
+      bank_name: this.bank_name,
+      branch_code: this.branch_code,
+      branch_name: this.branch_name,
+      type: this.type,
+      number: this.number,
+      holder_name: this.holder_name,
+      holder_name_kana:
+        (this.holder_name_kana === undefined && this.holder_name === previous?.holder_name
+          ? previous.holder_name_kana
+          : this.holder_name_kana) ?? null,
+      status: this.status,
+      reason: this.reason,
+    })
   }
 
   /**

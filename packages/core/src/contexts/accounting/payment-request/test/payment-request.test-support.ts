@@ -58,6 +58,7 @@ export function payeeAccountOf(extra: Partial<PayeeAccount> = {}): PayeeAccount 
     type: "ordinary",
     number: "1234567",
     holder_name: "EXAMPLE SUPPLIER",
+    holder_name_kana: null,
     ...extra,
   }
 }

@@ -92,7 +92,10 @@ export class PaymentRequestEntity {
       payment_request_record_revision: this.revision,
       payment_request_terms: JSON.stringify({
         ...this.version.terms,
-        bank_account: account ?? null,
+        // 名義の読みは、あるときだけ載せる。読みを持たない版の本文を、読みを載せる前に出した申請と同じに保つ。
+        bank_account: account
+          ? { ...account, holder_name_kana: account.holder_name_kana ?? undefined }
+          : null,
         evidence: this.version.evidence.map((item) => item.attachment_id),
       }),
       currency: this.version.currency,

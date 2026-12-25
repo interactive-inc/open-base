@@ -57,7 +57,7 @@ reviewed: 2026-12-26
 - 版が指す証憑を取り出す。開けるのは、依頼した人、全ての依頼を読める人と、その版の承認か取り消しの申請を判断する人。
 - APIは `GET`・`POST /api/accounting/payment-requests` と `GET /api/accounting/payment-requests/:paymentRequest/revisions/:revision/evidence/:attachmentId`（証憑）。MCPは `payment_request_records`、`payment_request_save` と、証憑を開くURLを示す `record_attachment_url`。判断する人は、`application_number` に申請の番号を付けて証憑を開く。
 
-承認と取り消しに使う手続きを `PAYMENT_REQUEST_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `payment_request_action`、`payment_request_record_id`、`payment_request_terms`、`currency` と、数の `payment_request_record_revision`、`amount_minor` を必須の項目として置く。`payment_request_action` は `approve` か `void`。`payment_request_terms` は判断する人に見せる内容で、相手、額、期日、口座の銀行と番号と名義、購買を載せ、証憑は添付の識別子（`evidence`）で載せる。設定が無ければ、承認も取り消しも記録しない。通貨と額は書式の項目なので、額の大きさで承認する人を変える流れを、[[approvals|申請と承認]]の条件で作れる。一覧は、申請できる版に、この本文を `approval_payload` として付ける。
+承認と取り消しに使う手続きを `PAYMENT_REQUEST_APPROVAL_PROCEDURE` に `手続きのキー@版` で指定する。申請の書式には、文字の `payment_request_action`、`payment_request_record_id`、`payment_request_terms`、`currency` と、数の `payment_request_record_revision`、`amount_minor` を必須の項目として置く。`payment_request_action` は `approve` か `void`。`payment_request_terms` は判断する人に見せる内容で、相手、額、期日、口座の銀行と番号と名義、あれば名義の読み、購買を載せ、証憑は添付の識別子（`evidence`）で載せる。設定が無ければ、承認も取り消しも記録しない。通貨と額は書式の項目なので、額の大きさで承認する人を変える流れを、[[approvals|申請と承認]]の条件で作れる。一覧は、申請できる版に、この本文を `approval_payload` として付ける。
 
 権限は、依頼すること、自分の依頼を読み、直し、取り下げ、承認と取り消しを記録することが `payment_request:request`、全ての依頼と証憑の参照が `payment_request:read`、ほかの人の依頼の承認と取り消しの記録と取り下げが `payment_request:write`。ほかの人の依頼を扱うには、三つとも要る。どの操作も在籍を求める。下書きで取引先、口座、購買を指すには、それぞれの機能と参照の権限が要る（`counterparty_reference_forbidden`、`bank_account_reference_forbidden`、`purchase_reference_forbidden`）。判断する人が証憑を開くにも、`payment_request:request` が要る。
 
@@ -67,7 +67,7 @@ reviewed: 2026-12-26
 - 下書きを直せるのは、依頼した人だけ（`payment_request_requester_only`）。ほかの人が直せると、額や口座を決めた人が自分で承認できてしまう。
 - 承認は、証憑が一つ以上ある下書きの版を本文にした申請を、依頼した人が出し、申請した人ともその代理とも異なる人が最後に承認したときだけ記録する。証憑が無ければ `payment_request_evidence_required`、承認が合わなければ `payment_request_approval_invalid`、確かめられなければ `payment_request_approval_unavailable` で断る。申請した後に下書きを直すと、承認を取り直す。
 - 承認、取り消し、取り下げの版では、相手、額、期日、口座、証憑のどれも変えない（`invalid_payment_request_transition`）。承認の後に違いに気づいたら、承認した版を本文にした別の申請で承認を受けて取り消し、新しい依頼を作る。取り消しの申請は、取り消しを記録する人が出す。
-- 口座は、振り込む（`bank_transfer`）依頼だけが指せ、相手の取引先の、使用中の口座の最新の版に限る（`payment_request_bank_account_unavailable`）。引き落としの依頼に振込先が付くと、二重に払うため。申請してから承認されるまでに番号が変わることがあるので、承認を記録するときにも確かめ直す。
+- 口座は、振り込む（`bank_transfer`）依頼だけが指せ、相手の取引先の、使用中の口座の最新の版に限る（`payment_request_bank_account_unavailable`）。引き落としの依頼に振込先が付くと、二重に払うため。申請してから承認されるまでに番号が変わることがあるので、承認を記録するときにも確かめ直す。口座を直すと新しい版になるので、名義の読みだけを足したときも、出してある依頼は新しい版を指して出し直す。
 - 口座の番号は、依頼の版、一覧、検索、監査、通知のどれにも入れず、承認の本文にだけ載せる。本文は[[approvals|申請と承認]]に残り、申請した人、判断する人、全ての申請を読む権限（`application:read:all`）か全ての提案の履歴を読む権限（`system:procedure:read:all`）を持つ人が読める。口座を指した依頼の `approval_payload` は、口座を読む権限の無い人には `null` で返す。
 - 口座の番号を、依頼の名前、備考、理由に書かない。口座を読む権限の無い人も、一覧でその欄を読めるため。名前だけの相手の振込先は、承認する人が証憑で見る。本文に載せるには、相手と口座を台帳に登録して指す。
 - 口座の変更だけの承認は無いので、変えた口座を確かめるのも、依頼を承認する人になる。取引先を装って振込先を変えさせる詐欺があるため、本文の番号と名義を、前に承認した依頼の口座と見比べ、違えば、相手にどう確かめたかを依頼した人に聞く。

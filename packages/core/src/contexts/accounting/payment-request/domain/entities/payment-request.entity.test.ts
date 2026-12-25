@@ -93,8 +93,8 @@ test("下書きは依頼した人だけが直せ、証憑は足すだけで外�
   }
 })
 
-test("承認の本文に相手、額、期日、口座の番号と名義を載せ、口座の中身が無ければ本文を作らない", () => {
-  const account = payeeAccountOf()
+test("承認の本文に相手、額、期日、口座の番号と名義とその読みを載せ、口座の中身が無ければ本文を作らない", () => {
+  const account = payeeAccountOf({ holder_name_kana: "エグザンプル" })
   const request = paymentRequestEntityOf(transferTo(account))
   const payload = request.approvalPayload([payeeAccountOf(), account])
   expect(payload).toMatchObject({
@@ -111,6 +111,10 @@ test("承認の本文に相手、額、期日、口座の番号と名義を載�
     bank_account: account,
     evidence: request.version.evidence.map((item) => item.attachment_id),
   })
+  // 読みの無い口座の本文には、読みの項目を置かない。
+  const unread = request.approvalPayload([{ ...account, holder_name_kana: null }])
+  expect(unread?.payment_request_terms).toContain(account.holder_name)
+  expect(unread?.payment_request_terms).not.toContain("holder_name_kana")
   expect(request.approvalPayload([])).toBeNull()
   expect(request.approvalPayload([{ ...account, revision: 2 }])).toBeNull()
 

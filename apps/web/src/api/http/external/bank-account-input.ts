@@ -7,7 +7,10 @@ const text = z.string().trim().min(1).max(200)
 /** 銀行、支店、口座の番号。書き方をそろえてから、形を確かめる。 */
 const code = z.string().overwrite(BankAccountChangeValue.plainCode)
 
-/** 取引先の口座の一つの版。分からない番号と支店は null で渡す。省いた項目を空とみなさないので、訂正で値を消してしまうことが無い。 */
+/**
+ * 取引先の口座の一つの版。分からない番号と支店は null で渡す。省いた項目を空とみなさないので、訂正で値を消してしまうことが無い。
+ * 名義の読みだけは省け、省くと同じ名義の前の版から引き継ぎ、null を渡すと外す。
+ */
 export const bankAccountInputSchema = z.strictObject({
   id,
   expected_revision: z.number().int().min(0).max(2147483646),
@@ -22,6 +25,7 @@ export const bankAccountInputSchema = z.strictObject({
   /** 口座番号か IBAN。 */
   number: code.regex(/^[A-Z0-9]{1,34}$/),
   holder_name: text,
+  holder_name_kana: text.nullable().optional(),
   status: z.enum(["active", "closed"]),
   /** 登録、訂正、使わなくなった理由。 */
   reason: z.string().trim().min(1).max(1000),

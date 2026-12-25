@@ -14,6 +14,8 @@ const accountSchema = z.object({
   type: z.enum(["ordinary", "checking", "savings", "other"]),
   number: z.string(),
   holder_name: z.string(),
+  /** 名義の読み。それを持つ前の版では null にする。 */
+  holder_name_kana: z.string().nullable().default(null),
 })
 
 type Props = Readonly<{
@@ -24,7 +26,7 @@ type Props = Readonly<{
 }>
 
 /**
- * 指した版の口座の銀行、支店、種類、番号、名義を読む。口座の版は変えられないので、払うと決めた時の振込先が一つに決まる。ほかの
+ * 指した版の口座の銀行、支店、種類、番号、名義とその読みを読む。口座の版は変えられないので、払うと決めた時の振込先が一つに決まる。ほかの
  * 記録は、番号を写さずに識別子と版で指し、要るときにここで読む。無い版は返さない。
  */
 export class ReadBankAccountVersions {

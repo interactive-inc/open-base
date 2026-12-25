@@ -174,6 +174,29 @@ test("番号を直すと前の番号と理由が履歴に残り、理由の無�
   expect((await call("external/bank-accounts", account, "not-a-uuid")).status).toBe(400)
 })
 
+test("名義の読みで探せ、読みを知らない利用側の訂正では消えず、名義を変えた版には引き継がない", async () => {
+  const { save, list, accountOf } = await setup()
+  const account = accountOf()
+  expect(await save({ ...account, holder_name_kana: "アレックス" })).toMatchObject({ status: 200 })
+  expect((await list(`search=${encodeURIComponent("アレックス")}`)).data).toMatchObject([
+    { id: account.id, holder_name_kana: "アレックス" },
+  ])
+  const key = crypto.randomUUID()
+  const moved = { ...account, expected_revision: 1, number: "7654321" }
+  for (let i = 0; i < 2; i++) {
+    expect(await save(moved, key)).toEqual({ status: 200, id: account.id, revision: 2 })
+  }
+  expect(await save({ ...moved, expected_revision: 2, holder_name: "Renamed" })).toMatchObject({
+    status: 200,
+  })
+  const history = await list(`id=${account.id}&history=true`)
+  expect(history.data.map((row) => row.holder_name_kana)).toEqual([
+    null,
+    "アレックス",
+    "アレックス",
+  ])
+})
+
 test("記録の無い取引先と、参照の権限の無い取引先の口座を登録せず、取引先は後から変えない", async () => {
   const { db, role, save, accountOf } = await setup()
   const unknown = accountOf({ counterparty_id: crypto.randomUUID() })
