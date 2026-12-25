@@ -71,7 +71,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_member_records",
-    "List the members of one campaign, or the campaigns one lead or person is a member of. Only types and IDs are returned: read their names with lead_records or external_person_records, passing the IDs as ids. Never contact a member whose is_reachable is false: they are excluded or inactive, or refused this campaign's means of contact, possibly after they were added. Pass status pending to find whom to approach next.",
+    "List the members of one campaign, or the campaigns one lead or person is a member of. Only types and IDs are returned: read their names with lead_records or external_person_records, passing the IDs as ids. Never contact a member whose is_reachable is false: they are excluded or inactive, or refused this campaign's means of contact, possibly after they were added. A lead is judged by its own record only: before you call one, look its number up with phone in lead_records and value in external_contact_records, and do not call when any of them has call_refusal. is_reachable true does not mean that they consented to marketing email. Pass status pending to find whom to approach next. Save each of them that you handled, or must not contact, as done and read that list again from offset 0: saved members leave it, so next_offset would skip some.",
     {
       campaign_id: z.uuid().lowercase().optional(),
       member: z.strictObject(member).optional(),
@@ -121,7 +121,7 @@ export function registerCampaignTools(server: McpServer) {
   )
   server.tool(
     "campaign_member_delete",
-    "Take one member off a campaign. The lead or person is kept. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
+    "Take one member off a campaign. The lead or person is kept. Adding by the same conditions later puts them back, so to stop approaching someone save them as done instead. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.",
     {
       campaign_id: z.uuid().lowercase(),
       ...member,
